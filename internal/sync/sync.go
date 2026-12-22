@@ -607,6 +607,16 @@ func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
 	return utils.PathsEqual(raw, source), nil
 }
 
+func replaceTargetLink(targetPath, modeName string) error {
+	if err := os.Remove(targetPath); err != nil {
+		return fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
+	}
+	if err := os.MkdirAll(targetPath, 0755); err != nil {
+		return fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
+	}
+	return nil
+}
+
 // ensureRealTargetDir handles symlink→merge/copy conversion and verifies the
 // target directory exists. Returns an error if the directory is missing or
 // inaccessible (never auto-creates to catch typos).
@@ -621,13 +631,7 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 				fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, targetPath)
 				return false, nil
 			}
-			if err := os.Remove(targetPath); err != nil {
-				return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
-			}
-			if err := os.MkdirAll(targetPath, 0755); err != nil {
-				return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
-			}
-			return false, nil // converted — directory exists
+			return false, replaceTargetLink(targetPath, modeName)
 		}
 		// else: target is an external symlink (dotfiles manager, etc.) — keep it
 	}

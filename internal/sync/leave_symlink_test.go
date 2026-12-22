@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -18,9 +19,7 @@ func TestLeaveSymlinkMode(t *testing.T) {
 				if err := os.Remove(tgt); err != nil {
 					t.Fatal(err)
 				}
-				if err := CreateSymlink(tgt, src, root); err != nil {
-					t.Fatal(err)
-				}
+				dirLink(t, tgt, src)
 				name := "guide.md"
 				if kind == "agents" {
 					name = "team__guide.md"
@@ -66,9 +65,7 @@ func TestLeaveSymlinkMode(t *testing.T) {
 func TestLeaveSymlinkModeUnrelatedLink(t *testing.T) {
 	src, other := setupExtrasTest(t, map[string]string{"guide.md": "guide"})
 	tgt := filepath.Join(filepath.Dir(src), "target")
-	if err := CreateSymlink(tgt, other, ""); err != nil {
-		t.Fatal(err)
-	}
+	dirLink(t, tgt, other)
 	agents := []resource.DiscoveredResource{{FlatName: "guide.md", AbsPath: filepath.Join(src, "guide.md")}}
 	if _, err := SyncAgents(agents, src, tgt, "copy", false, false); err != nil {
 		t.Fatal(err)
@@ -82,13 +79,12 @@ func TestLeaveSymlinkModeUnrelatedLink(t *testing.T) {
 }
 
 func TestLeaveSymlinkModeExtraTransform(t *testing.T) {
-	src, _ := setupExtrasTest(t, map[string]string{"guide.md": "guide"})
-	root := filepath.Dir(src)
-	tgt := filepath.Join(root, "target")
-	if err := CreateSymlink(tgt, src, ""); err != nil {
+	src, tgt, spec := transformFixture(t)
+	spec.OutputExt = "md"
+	if err := os.Remove(tgt); err != nil {
 		t.Fatal(err)
 	}
-	spec := &ExtensionSpec{Run: []string{"cat"}, Dir: root, Name: "id", OutputExt: "md"}
+	dirLink(t, tgt, src)
 	for _, dry := range []bool{true, false} {
 		r, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{DryRun: dry})
 		if err != nil || r.Synced != 1 || len(r.Errors) != 0 || LinksTo(tgt, src) != dry {
@@ -97,5 +93,60 @@ func TestLeaveSymlinkModeExtraTransform(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(src, ManifestFile)); !os.IsNotExist(err) {
 		t.Fatalf("unexpected source manifest: %v", err)
+	}
+}
+
+func TestRunAgentSync_LeaveSymlinkModePruning(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt, spec := transformFixture(t)
+			if err := os.Remove(tgt); err != nil {
+				t.Fatal(err)
+			}
+			dirLink(t, tgt, src)
+			opts := AgentRunOptions{Source: src, ResolveExtension: noExtension}
+			if mode == "merge" {
+				if err := os.Symlink(filepath.Join(src, "missing.md"), filepath.Join(src, "old.md")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				opts.ResolveExtension = func(string) (*ExtensionSpec, error) { return spec, nil }
+			}
+			agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(src, "a.md")}}
+			targets := []AgentTarget{{Name: "claude", Path: tgt, Config: config.ResourceTargetConfig{Mode: mode}}}
+			run := func(dry bool) []string {
+				t.Helper()
+				opts.DryRun = dry
+				r := RunAgentSync(targets, agents, opts)[0]
+				if !r.Synced || r.Err != nil || r.SyncErr != nil || r.PruneErr != nil {
+					t.Fatalf("dry=%v: %+v", dry, r)
+				}
+				return r.Pruned
+			}
+			if preview, actual := run(true), run(false); !slices.Equal(preview, actual) || len(actual) != 0 {
+				t.Fatalf("preview pruned %v, sync pruned %v", preview, actual)
+			}
+		})
+	}
+}
+
+func TestLeaveSymlinkModeSourceUsesTarget(t *testing.T) {
+	for _, layout := range []string{"same path", "source links to target"} {
+		t.Run(layout, func(t *testing.T) {
+			real, _, _ := transformFixture(t)
+			tgt := filepath.Join(filepath.Dir(real), "target")
+			dirLink(t, tgt, real)
+			src := tgt
+			if layout == "source links to target" {
+				src = filepath.Join(filepath.Dir(real), "source")
+				dirLink(t, src, tgt)
+			}
+			for _, dry := range []bool{true, false} {
+				empty, err := preparePerFileTarget(src, tgt, dry)
+				if err != nil || empty || !LinksTo(tgt, real) {
+					t.Errorf("dry=%v: empty=%v, err=%v, target preserved=%v", dry, empty, err, LinksTo(tgt, real))
+				}
+			}
+		})
 	}
 }

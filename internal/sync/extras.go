@@ -198,7 +198,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// matching the non-dry-run skip path below — while a missing target, a
 		// leftover symlink, or --force would be (re)written and counts as synced.
 		if dryRun {
-			if info, lstatErr := os.Lstat(tgtFile); !previewEmpty && lstatErr == nil &&
+			if previewEmpty {
+				result.Synced++
+				continue
+			}
+			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil &&
 				!utils.IsLinkMode(tgtFile, info.Mode()) && !force {
 				result.Skipped++
 			} else {
@@ -832,22 +836,39 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 	return managed, nil
 }
 
+// A source link may itself depend on the target. Compare its immediate
+// destination, since resolving both paths fully loses the link direction.
+func shouldReplacePerFileTarget(source, target string) bool {
+	if !LinksTo(target, source) {
+		return false
+	}
+	src, err := filepath.Abs(source)
+	if err != nil {
+		return false
+	}
+	tgt, err := filepath.Abs(target)
+	if err != nil || utils.PathsEqual(src, tgt) {
+		return false
+	}
+	if utils.IsSymlinkOrJunction(src) {
+		dest, err := utils.ResolveLinkTarget(src)
+		if err != nil || utils.PathsEqual(dest, tgt) {
+			return false
+		}
+	}
+	return true
+}
+
 // preparePerFileTarget replaces a whole-folder source link before any
 // per-file writes. A preview sees the empty directory sync would create.
 func preparePerFileTarget(source, target string, dryRun bool) (previewEmpty bool, err error) {
-	if !LinksTo(target, source) {
+	if !shouldReplacePerFileTarget(source, target) {
 		return false, nil
 	}
 	if dryRun {
 		return true, nil
 	}
-	if err := os.Remove(target); err != nil {
-		return false, fmt.Errorf("failed to remove directory symlink: %w", err)
-	}
-	if err := os.Mkdir(target, 0755); err != nil {
-		return false, fmt.Errorf("failed to create target directory: %w", err)
-	}
-	return false, nil
+	return false, replaceTargetLink(target, "per-file")
 }
 
 // LinksTo reports whether link is a symlink to dir, comparing the link text
