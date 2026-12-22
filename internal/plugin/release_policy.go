@@ -189,8 +189,13 @@ func (s *Service) reviewReleaseSwitch(ctx context.Context, r Request, old Bindin
 	}
 	c.RequiresRevision = true
 	c.MessageKey = "plugins.note.releaseReview"
-	c.MessageArgs = map[string]string{"from": old.Commit, "tag": next.ReleaseTag, "to": next.Commit}
-	c.Message = fmt.Sprintf("Switch from %s to release %s (%s) requires review. Preview a named plugin update and apply it with --revision.", old.Commit, next.ReleaseTag, next.Commit)
+	c.MessageArgs = map[string]string{"tag": next.ReleaseTag}
+	installed := "the installed commit"
+	if old.Commit != "" {
+		// The CLI prints the release's commit above this, but the installed one only here.
+		installed += " " + old.Commit[:min(7, len(old.Commit))]
+	}
+	c.Message = fmt.Sprintf("%s doesn't include %s, or that couldn't be confirmed, so switching may drop changes you have now. Preview an update of only this plugin with --dry-run, then apply it with --revision.", next.ReleaseTag, installed)
 	if r.Action == "sync" || r.All || r.batch {
 		c.Action = "skip"
 		c.Guidance = true

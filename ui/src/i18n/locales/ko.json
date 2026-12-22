@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "이 컴퓨터에 {target} CLI가 설치되어 있지 않아 건너뛰었습니다.",
   "plugins.note.codexUpgrade": "Codex 마켓플레이스 {market}을(를) 업그레이드하며, 여기서 설치된 모든 플러그인을 다시 설치합니다.",
   "plugins.note.marketplaceCleanup": "plugin은 이미 없습니다. 동기화하면 Skillshare가 등록한 marketplace를 제거합니다.",
-  "plugins.note.releaseReview": "적용하기 전에 플러그인을 개별 업데이트하여 {from}에서 {tag}({to})(으)로 변경되는 내용을 검토하세요.",
+  "plugins.note.releaseReview": "{tag}에 설치된 커밋이 포함되어 있지 않거나 포함 여부를 확인할 수 없어, 전환하면 현재 있는 변경 사항이 사라질 수 있습니다. 이 플러그인만 업데이트하면 적용하기 전에 전환 내용을 검토할 수 있습니다.",
   "plugins.note.sourceChanged": "소스 내용이 바뀌었습니다. 적용하기 전에 업데이트를 검토하세요.",
   "plugins.note.nativeCheck": "가져온 설치 항목입니다. 새 버전은 Agent 자체 marketplace에서 확인하세요.",
   "plugins.note.skillsDirClash": "Claude의 skills 폴더에도 {name} plugin이 있습니다. 둘 중 하나의 이름을 바꾸거나 제거할 때까지 Claude는 이 plugin을 불러오고 그쪽은 건너뜁니다.",

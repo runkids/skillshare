@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "Die CLI von {target} ist auf diesem Rechner nicht installiert; übersprungen.",
   "plugins.note.codexUpgrade": "Aktualisiert den Codex-Marketplace {market} und installiert alle daraus installierten Plugins neu.",
   "plugins.note.marketplaceCleanup": "Das plugin ist bereits entfernt; beim Synchronisieren wird der von Skillshare registrierte marketplace entfernt.",
-  "plugins.note.releaseReview": "Prüfe den Wechsel von {from} zu {tag} ({to}) vor dem Anwenden in einem Einzelupdate des Plugins.",
+  "plugins.note.releaseReview": "{tag} enthält den installierten Commit nicht, oder das ließ sich nicht bestätigen; beim Wechsel können daher Änderungen verloren gehen, die du jetzt hast. Aktualisiere nur dieses Plugin, um den Wechsel vor dem Anwenden zu prüfen.",
   "plugins.note.sourceChanged": "Die Quelle hat sich geändert; prüfen Sie das Update, bevor Sie es anwenden.",
   "plugins.note.nativeCheck": "Importierte Installation: Suchen Sie im eigenen marketplace des Agents nach neuen Versionen.",
   "plugins.note.skillsDirClash": "Im skills-Ordner von Claude gibt es auch ein plugin {name}; Claude lädt dieses plugin und überspringt die andere Kopie, bis eines davon umbenannt oder entfernt wird.",

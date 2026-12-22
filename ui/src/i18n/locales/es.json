@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "La CLI de {target} no está instalada en esta máquina; se omitió.",
   "plugins.note.codexUpgrade": "Actualiza el marketplace de Codex {market}, lo que reinstala todos los plugins instalados desde él.",
   "plugins.note.marketplaceCleanup": "El plugin ya no está; al sincronizar se elimina el marketplace que registró Skillshare.",
-  "plugins.note.releaseReview": "Antes de aplicar el cambio de {from} a {tag} ({to}), revísalo en una actualización individual del plugin.",
+  "plugins.note.releaseReview": "{tag} no incluye el commit instalado, o no se pudo confirmar, así que el cambio puede eliminar modificaciones que tienes ahora. Actualiza solo este plugin para revisar el cambio antes de aplicarlo.",
   "plugins.note.sourceChanged": "El origen cambió; revisa la actualización antes de aplicarla.",
   "plugins.note.nativeCheck": "Instalación importada: busca nuevas versiones en el marketplace propio del Agent.",
   "plugins.note.skillsDirClash": "La carpeta skills de Claude también tiene un plugin {name}; Claude cargará este plugin y omitirá esa copia hasta que se cambie el nombre de uno de ellos o se elimine.",

@@ -197,7 +197,7 @@ func TestPluginReleaseFlowReviewBranchAhead(t *testing.T) {
 	before := *calls
 	for _, req := range []Request{{Action: "sync"}, {Action: "update", All: true}} {
 		p := b.preview(req)
-		if len(p.Changes) != 1 || p.Changes[0].Action != "skip" || !strings.Contains(p.Changes[0].Message, f.first[:7]) || !strings.Contains(p.Changes[0].Message, f.head[:7]) {
+		if len(p.Changes) != 1 || p.Changes[0].Action != "skip" || p.Changes[0].Binding.Commit != f.first || !strings.Contains(p.Changes[0].Message, f.tag) || !strings.Contains(p.Changes[0].Message, f.head[:7]) {
 			t.Fatalf("missing review warning: %+v", p.Changes)
 		}
 		b.apply(req)

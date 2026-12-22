@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "{target} CLI is not installed on this machine; skipped.",
   "plugins.note.codexUpgrade": "Upgrades the Codex marketplace {market}, which reinstalls every plugin installed from it.",
   "plugins.note.marketplaceCleanup": "The plugin is already gone; Sync removes the marketplace Skillshare registered for it.",
-  "plugins.note.releaseReview": "Review the switch from {from} to {tag} ({to}) in a named plugin update before applying it.",
+  "plugins.note.releaseReview": "{tag} doesn't include the installed commit, or that couldn't be confirmed, so switching may drop changes you have now. Updating only this plugin lets you review the switch before it applies.",
   "plugins.note.sourceChanged": "The source changed; review the update before applying it.",
   "plugins.note.nativeCheck": "Imported installation: check for releases in the Agent's own marketplace.",
   "plugins.note.skillsDirClash": "Claude's skills folder also has a {name} plugin; Claude will load this plugin and skip that copy until one of them is renamed or removed.",

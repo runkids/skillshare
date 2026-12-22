@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "CLI {target} tidak terpasang di mesin ini; dilewati.",
   "plugins.note.codexUpgrade": "Meng-upgrade marketplace Codex {market}, yang memasang ulang semua plugin yang dipasang darinya.",
   "plugins.note.marketplaceCleanup": "plugin sudah tidak ada; sinkronisasi akan menghapus marketplace yang didaftarkan Skillshare.",
-  "plugins.note.releaseReview": "Tinjau peralihan dari {from} ke {tag} ({to}) melalui pembaruan plugin secara terpisah sebelum menerapkannya.",
+  "plugins.note.releaseReview": "{tag} tidak memuat commit yang terpasang, atau hal itu tidak dapat dipastikan, sehingga peralihan ini dapat menghilangkan perubahan yang Anda miliki sekarang. Perbarui plugin ini saja untuk meninjau peralihan sebelum menerapkannya.",
   "plugins.note.sourceChanged": "Sumber berubah; tinjau pembaruan sebelum menerapkannya.",
   "plugins.note.nativeCheck": "Instalasi yang diimpor: periksa versi baru di marketplace milik Agent sendiri.",
   "plugins.note.skillsDirClash": "Folder skills Claude juga berisi plugin {name}; Claude akan memuat plugin ini dan melewati salinan itu sampai salah satunya diganti nama atau dihapus.",

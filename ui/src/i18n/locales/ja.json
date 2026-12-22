@@ -3137,7 +3137,7 @@
   "plugins.skip.cliMissing": "{target} の CLI がこのマシンにインストールされていないため、スキップしました。",
   "plugins.note.codexUpgrade": "Codex の marketplace {market} をアップグレードし、そこからインストールされたすべてのプラグインを再インストールします。",
   "plugins.note.marketplaceCleanup": "plugin はすでにありません。同期すると、Skillshare が登録した marketplace を削除します。",
-  "plugins.note.releaseReview": "{from} から {tag}（{to}）への切り替えは、対象のプラグインを個別に更新して、適用前に確認してください。",
+  "plugins.note.releaseReview": "{tag} にインストール済みのコミットが含まれていないか、含まれているか確認できなかったため、切り替えると現在の変更が失われる可能性があります。このプラグインだけを更新すると、適用前に切り替え内容を確認できます。",
   "plugins.note.sourceChanged": "ソースの内容が変わりました。適用する前に更新内容を確認してください。",
   "plugins.note.nativeCheck": "インポートしたインストールです。新しいバージョンは Agent 自身の marketplace で確認してください。",
   "plugins.note.skillsDirClash": "Claude の skills フォルダにも {name} plugin があります。名前を変えるかどちらかを削除するまで、Claude はこの plugin を読み込み、そちらはスキップします。",
