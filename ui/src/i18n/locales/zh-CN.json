@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "会先备份 {path} 再覆盖。",
   "instructions.warning.target_directory": "{path} 是文件夹，没有覆盖。",
   "instructions.warning.file_link_fallback": "Windows 没开“开发者模式”，文件链接改用副本。",
-  "instructions.warning.goose_link": "Goose 会忽略指向自身文件夹之外的链接，可能读不到 {path}；请改用 copy 模式。",
+  "instructions.warning.goose_link": "Goose 会忽略指向自身文件夹之外的链接；请改用 copy 模式。",
   "instructions.error.instructions_invalid_json": "JSON 内容无效。",
   "instructions.error.instructions_invalid_mode": "mode 必须是 import、symlink 或 copy。",
   "instructions.error.instructions_file_links_unavailable": "Windows 要开启“开发者模式”才能创建文件链接，请改用 copy。",

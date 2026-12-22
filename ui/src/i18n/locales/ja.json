@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "置換前に {path} をバックアップします。",
   "instructions.warning.target_directory": "{path} はディレクトリのため、置換しませんでした。",
   "instructions.warning.file_link_fallback": "ファイルリンクには Windows Developer Mode が必要です。代わりにコピーしました。",
-  "instructions.warning.goose_link": "Goose は自身のフォルダー外のファイルへのリンクを無視するため、{path} を読まない可能性があります。copy モードを使ってください。",
+  "instructions.warning.goose_link": "Goose は自身のフォルダー外のファイルへのリンクを無視します。copy モードを使ってください。",
   "instructions.error.instructions_invalid_json": "JSON 本文が無効です。",
   "instructions.error.instructions_invalid_mode": "mode は import、symlink、copy のいずれかにしてください。",
   "instructions.error.instructions_file_links_unavailable": "ファイルリンクには Windows Developer Mode が必要です。copy を使用してください。",

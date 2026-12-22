@@ -359,7 +359,7 @@ export type RowHint =
   | { kind: 'directory' }
   | { kind: 'notSynced' | 'drift'; mode: string }
   | { kind: 'noSource' }
-  | { kind: 'gooseLink'; path: string }
+  | { kind: 'gooseLink' }
   | { kind: 'tooLong'; max: number }
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
@@ -377,7 +377,7 @@ export function rowHint(
     return { kind: a.status === 'drift' ? 'drift' : 'notSynced', mode: a.mode };
   if (a?.status === 'no source') return { kind: 'noSource' };
   if (a && pickedMode(a.mode) === 'symlink' && dropsLinks(target.path))
-    return { kind: 'gooseLink', path: target.path };
+    return { kind: 'gooseLink' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
   const others = usesOf(target).filter((n) => n !== file.name);

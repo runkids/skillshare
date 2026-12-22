@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "پیش از جایگزینی، از {path} پشتیبان گرفته خواهد شد.",
   "instructions.warning.target_directory": "{path} یک پوشه است؛ جایگزین نشد.",
   "instructions.warning.file_link_fallback": "پیوند فایل به Windows Developer Mode نیاز دارد؛ به‌جای آن کپی شد.",
-  "instructions.warning.goose_link": "Goose پیوند به فایلی بیرون از پوشهٔ خودش را نادیده می‌گیرد، پس ممکن است {path} را نخواند؛ از حالت copy استفاده کنید.",
+  "instructions.warning.goose_link": "Goose پیوند به فایلی بیرون از پوشهٔ خودش را نادیده می‌گیرد؛ از حالت copy استفاده کنید.",
   "instructions.error.instructions_invalid_json": "بدنهٔ JSON نامعتبر است.",
   "instructions.error.instructions_invalid_mode": "mode باید import، symlink یا copy باشد.",
   "instructions.error.instructions_file_links_unavailable": "پیوند فایل به Windows Developer Mode نیاز دارد؛ از copy استفاده کنید.",

@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "Seria feito um backup de {path} antes da substituição.",
   "instructions.warning.target_directory": "{path} é um diretório; não foi substituído.",
   "instructions.warning.file_link_fallback": "Links de arquivos exigem Windows Developer Mode; foi feita uma cópia.",
-  "instructions.warning.goose_link": "O Goose ignora links para arquivos fora da própria pasta, então talvez não leia {path}; use o modo copy.",
+  "instructions.warning.goose_link": "O Goose ignora links para arquivos fora da própria pasta; use o modo copy.",
   "instructions.error.instructions_invalid_json": "Conteúdo JSON inválido.",
   "instructions.error.instructions_invalid_mode": "mode deve ser import, symlink ou copy.",
   "instructions.error.instructions_file_links_unavailable": "Links de arquivos exigem Windows Developer Mode; use copy.",

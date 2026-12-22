@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "{path} akan dicadangkan sebelum diganti.",
   "instructions.warning.target_directory": "{path} adalah direktori; tidak diganti.",
   "instructions.warning.file_link_fallback": "Tautan berkas memerlukan Windows Developer Mode; berkas disalin sebagai gantinya.",
-  "instructions.warning.goose_link": "Goose mengabaikan tautan ke file di luar foldernya, jadi {path} mungkin tidak dibaca; gunakan mode copy.",
+  "instructions.warning.goose_link": "Goose mengabaikan tautan ke file di luar foldernya; gunakan mode copy.",
   "instructions.error.instructions_invalid_json": "Isi JSON tidak valid.",
   "instructions.error.instructions_invalid_mode": "mode harus import, symlink, atau copy.",
   "instructions.error.instructions_file_links_unavailable": "Tautan berkas memerlukan Windows Developer Mode; gunakan copy.",

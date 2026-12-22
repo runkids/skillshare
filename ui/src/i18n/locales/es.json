@@ -3647,7 +3647,7 @@
   "instructions.warning.would_back_up": "Se crearía una copia de seguridad de {path} antes de reemplazarlo.",
   "instructions.warning.target_directory": "{path} es un directorio; no se reemplazó.",
   "instructions.warning.file_link_fallback": "Los enlaces de archivos requieren Windows Developer Mode; se copió en su lugar.",
-  "instructions.warning.goose_link": "Goose ignora los enlaces a archivos fuera de su carpeta, así que puede que no lea {path}; usa el modo copy.",
+  "instructions.warning.goose_link": "Goose ignora los enlaces a archivos fuera de su carpeta; usa el modo copy.",
   "instructions.error.instructions_invalid_json": "Contenido JSON no válido.",
   "instructions.error.instructions_invalid_mode": "mode debe ser import, symlink o copy.",
   "instructions.error.instructions_file_links_unavailable": "Los enlaces de archivos requieren Windows Developer Mode; usa copy.",

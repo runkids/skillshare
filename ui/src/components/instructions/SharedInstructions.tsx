@@ -544,7 +544,7 @@ function FilePanel({
       case 'noSource':
         return t('instructions.hint.noSource', { name });
       case 'gooseLink':
-        return t('instructions.warning.goose_link', { path: shortenHome(h.path) });
+        return t('instructions.warning.goose_link');
       case 'tooLong':
         return t('instructions.shared.tooLong', {
           name,

@@ -211,8 +211,8 @@ describe('connect and restore plans', () => {
     const path = 'C:\\Users\\a\\goose\\.goosehints';
     const goose = (mode: string, status = 'synced') =>
       tg('goose', { path, assigned: [{ name: 'general', mode, status }] });
-    expect(rowHint(goose('symlink'), general)).toEqual({ kind: 'gooseLink', path });
-    expect(rowHint(goose('merge'), general)).toEqual({ kind: 'gooseLink', path });
+    expect(rowHint(goose('symlink'), general)).toEqual({ kind: 'gooseLink' });
+    expect(rowHint(goose('merge'), general)).toEqual({ kind: 'gooseLink' });
     expect(rowHint(goose('copy'), general)).toBeNull();
     expect(rowHint(goose('symlink', 'drift'), general)).toEqual({ kind: 'drift', mode: 'symlink' });
   });
