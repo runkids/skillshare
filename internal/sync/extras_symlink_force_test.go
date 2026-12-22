@@ -88,7 +88,7 @@ func TestSyncExtraSymlinkForce_ReplacesFolderOfEarlierOutputs(t *testing.T) {
 		if err := copyFile(filepath.Join(src, "a.md"), filepath.Join(tgt, "a.md")); err != nil {
 			t.Fatal(err)
 		}
-		copies.record("a.md")
+		copies.record("a.md", "")
 		if err := copies.save(); err != nil {
 			t.Fatal(err)
 		}

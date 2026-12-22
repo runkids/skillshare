@@ -232,9 +232,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			default:
 				// Regular file: idempotent if identical, otherwise needs --force.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
-					copies.record(tgtRel)
+					copies.record(tgtRel, sourcePath)
 					copies.recordSource(tgtRel, srcFile)
-					copies.recordSourceDir(tgtRel, sourcePath)
 					result.Synced++
 					continue
 				}
@@ -254,9 +253,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: write target: %v", rel, wErr))
 			continue
 		}
-		copies.record(tgtRel)
+		copies.record(tgtRel, sourcePath)
 		copies.recordSource(tgtRel, srcFile)
-		copies.recordSourceDir(tgtRel, sourcePath)
 		result.Synced++
 	}
 
@@ -603,7 +601,7 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
-			copies.record(tgtRel)
+			copies.record(tgtRel, "")
 		}
 	}
 

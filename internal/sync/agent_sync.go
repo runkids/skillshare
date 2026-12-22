@@ -232,7 +232,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 				// Already the source's content: taking it over needs no rewrite,
 				// only the record that lets later syncs update it.
 				if !dryRun {
-					copies.record(name)
+					copies.record(name, "")
 				}
 				result.Updated = append(result.Updated, name)
 			default:
@@ -253,7 +253,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 			if err := copyFile(agent.AbsPath, targetPath); err != nil {
 				return nil, fmt.Errorf("failed to copy %s: %w", name, err)
 			}
-			copies.record(name)
+			copies.record(name, "")
 		}
 		if exists {
 			result.Updated = append(result.Updated, name)
@@ -453,7 +453,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 				if err := os.WriteFile(targetPath, srcData, 0644); err != nil {
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Updated = append(result.Updated, agent.FlatName)
 			continue
@@ -464,7 +464,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 			tgtData, readErr := os.ReadFile(targetPath)
 			if readErr == nil && string(tgtData) == string(srcData) && !force {
 				if !dryRun {
-					copies.record(agent.FlatName) // adopts copies made before tracking
+					copies.record(agent.FlatName, "") // adopts copies made before tracking
 				}
 				result.Linked = append(result.Linked, agent.FlatName)
 				continue
@@ -474,7 +474,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 				if err := os.WriteFile(targetPath, srcData, 0644); err != nil {
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Updated = append(result.Updated, agent.FlatName)
 		} else {
@@ -483,7 +483,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 				if err := os.WriteFile(targetPath, srcData, 0644); err != nil {
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Linked = append(result.Linked, agent.FlatName)
 		}
@@ -558,7 +558,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		}
 		existing, readErr := os.ReadFile(tgtFile)
 		if readErr == nil && bytes.Equal(existing, out) && !force {
-			copies.record(name) // adopts outputs made before tracking
+			copies.record(name, "") // adopts outputs made before tracking
 			copies.recordSource(name, agent.AbsPath)
 			result.Linked = append(result.Linked, name)
 			continue
@@ -570,7 +570,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			errs = append(errs, fmt.Errorf("%s: write target: %w", agent.FlatName, err))
 			continue
 		}
-		copies.record(name)
+		copies.record(name, "")
 		copies.recordSource(name, agent.AbsPath)
 		if readErr == nil {
 			result.Updated = append(result.Updated, name)
@@ -677,7 +677,7 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 		}
 		stale := filepath.Join(targetDir, a.FlatName)
 		if info, err := os.Lstat(stale); err == nil && info.Mode().IsRegular() && contentEqual(a.AbsPath, stale) {
-			copies.record(a.FlatName)
+			copies.record(a.FlatName, "")
 		}
 	}
 	copies.keepOtherExtraOutputs(expected, "")

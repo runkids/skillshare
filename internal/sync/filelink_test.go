@@ -337,8 +337,8 @@ func TestCopyTracker_PruneOrphansContinuesAfterRemoveFailure(t *testing.T) {
 	os.WriteFile(filepath.Join(locked, "a.md"), []byte("a"), 0644)
 	os.WriteFile(filepath.Join(dir, "b.md"), []byte("b"), 0644)
 	tracker := loadCopyTracker(dir)
-	tracker.record(filepath.Join("locked", "a.md"))
-	tracker.record("b.md")
+	tracker.record(filepath.Join("locked", "a.md"), "")
+	tracker.record("b.md", "")
 	os.Chmod(locked, 0555)
 	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
@@ -356,7 +356,7 @@ func TestCopyTracker_PruneOrphansPreservesOwnershipOnRemoveFailure(t *testing.T)
 		t.Skip("requires a read-only proc file")
 	}
 	tracker := loadCopyTracker("/proc")
-	tracker.record("version")
+	tracker.record("version", "")
 	if !tracker.owns("version") {
 		t.Fatal("expected readable proc file")
 	}
