@@ -259,13 +259,17 @@ func Rules() ([]rule, error) {
 	return globalRules, globalRulesErr
 }
 
-// RulesWithProject returns compiled rules for project mode
-// (builtin + global user + project user overrides).
-// An empty root selects only global rules.
-func RulesWithProject(projectRoot string) ([]rule, error) {
+// RulesForScope selects global rules unless a project root is supplied.
+func RulesForScope(projectRoot string) ([]rule, error) {
 	if projectRoot == "" {
 		return Rules()
 	}
+	return RulesWithProject(projectRoot)
+}
+
+// RulesWithProject returns compiled rules for project mode
+// (builtin + global user + project user overrides).
+func RulesWithProject(projectRoot string) ([]rule, error) {
 	// Start from global rules' YAML (builtin + global user merged)
 	builtin, err := loadBuiltinRules()
 	if err != nil {

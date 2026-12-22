@@ -241,7 +241,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if status == "changed" && len(review.Changes) == 0 {
 		return nil, nil
 	}
-	rules, auditErr := audit.RulesWithProject(scope)
+	rules, auditErr := audit.RulesForScope(scope)
 	var warnings []CheckFinding
 	if auditErr != nil {
 		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-change", Message: "tool definitions were not audited: " + auditErr.Error()})
