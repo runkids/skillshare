@@ -166,7 +166,7 @@ targets:
   claude:
     agents:
       path: ~/.claude/agents
-      include: [team__*]
+      include: [team__backend__reviewer]
 EOF
 
 ss sync agents -g >/dev/null
