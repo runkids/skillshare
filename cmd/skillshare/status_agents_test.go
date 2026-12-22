@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -176,7 +177,11 @@ func TestAgentDirectorySymlinkEmptySource(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0644); err != nil {
 		t.Fatal(err)
 	}
-	for _, ac.Path = range []string{path, filepath.Join(path, "child")} {
+	paths := []string{path}
+	if runtime.GOOS != "windows" { // Windows reports a path under a file as missing
+		paths = append(paths, filepath.Join(path, "child"))
+	}
+	for _, ac.Path = range paths {
 		var result doctorResult
 		checkAgentTargetInline("claude", target, nil, src, nil, &result, func(_, _, _ string) {})
 		if len(result.checks) != 1 || result.checks[0].Status != checkError {
