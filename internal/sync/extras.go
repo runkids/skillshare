@@ -295,6 +295,10 @@ func ExtraDirLinkState(sourcePath, targetPath string) string {
 // CanRepairExtraDirLink reports whether plain sync can replace a link
 // pointing to the project's former location after a folder move.
 func CanRepairExtraDirLink(sourcePath, targetPath string) bool {
+	return brokenFormerLink(sourcePath, targetPath)
+}
+
+func brokenFormerLink(sourcePath, targetPath string) bool {
 	old := projectdir.BeforeMove(sourcePath)
 	_, err := os.Stat(targetPath)
 	return old != "" && os.IsNotExist(err) && LinksTo(targetPath, old)

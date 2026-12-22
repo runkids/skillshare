@@ -1261,3 +1261,25 @@ func TestHandleExtrasCreate_SingleFileTargetHeld(t *testing.T) {
 		t.Errorf("extras after rejected create = %+v, want unchanged", s.cfg.Extras)
 	}
 }
+
+func TestBuildExtrasDiffItems_SymlinkModeMovedProject(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "skillshare")
+	sourceDir := filepath.Join(project, "extras", "rules")
+	targetDir := filepath.Join(root, "rules")
+	if err := os.MkdirAll(sourceDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "config.yaml"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(".skillshare", "extras", "rules"), targetDir); err != nil {
+		t.Fatal(err)
+	}
+
+	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "symlink", false, "")
+	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked to previous project folder"}}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("got %+v, want %+v", items, want)
+	}
+}

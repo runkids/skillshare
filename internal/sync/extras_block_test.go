@@ -620,3 +620,21 @@ func TestVisibleAfterRenameFileLink(t *testing.T) {
 		})
 	}
 }
+
+func TestVisibleLivePersonalLink(t *testing.T) {
+	f := movedExtraFile(t, "symlink")
+	old := f.beforeMove()
+	writeFile(t, old.Source, "personal\n")
+	if err := os.Symlink(old.Source, f.Target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.Readlink(f.Target); err != nil || got != old.Source {
+		t.Errorf("restored link = %q, %v, want %q", got, err, old.Source)
+	}
+}

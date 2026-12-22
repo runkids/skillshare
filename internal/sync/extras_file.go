@@ -90,13 +90,9 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
-// A former link is still ours to restore, but needs relinking on sync.
+// A broken former link is still ours to restore, but needs relinking on sync.
 func (f ExtraFile) ownsFileLink() bool {
-	if f.isOurLink() {
-		return true
-	}
-	old := f.beforeMove()
-	return old.Source != "" && old.isOurLink()
+	return f.isOurLink() || brokenFormerLink(f.Source, f.Target)
 }
 
 // SyncExtraFile writes one single-file extra target. A real target file that
