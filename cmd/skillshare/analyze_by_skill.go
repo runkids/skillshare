@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
@@ -44,11 +45,10 @@ type skillCell struct {
 func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets map[string]config.TargetConfig, sourcePath string, opts *analyzeOptions) []*skillRow {
 	rows := []*skillRow{}
 	byPath := map[string]*skillRow{}
-	// Multiple readers of one directory expose a single listing. A load
-	// through any of them rules it out as an unused listing.
+	resolver := listing.NewResolver(targets)
 	type listingKey struct {
-		row  *skillRow
-		root string
+		row *skillRow
+		id  string
 	}
 	type listingUsage struct {
 		cost   int
@@ -58,9 +58,13 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 	filter := strings.ToLower(opts.filter)
 	for i, e := range entries {
 		target := targets[e.Name]
-		listing, _ := config.TargetSkillListing(e.Name, target)
+		spec, ok := resolver.Listing(e.Name, target)
+		if !ok {
+			spec.Agent = config.ScanAgent(e.Name, target)
+		}
 		// Separate symlink-mode targets each list the source independently.
 		root := ssync.ResolveTargetRoot(filepath.Clean(config.ExpandPath(target.SkillsConfig().Path)), sourcePath)
+		id := listing.Key(root, spec)
 		for j, s := range e.Skills {
 			// Usage was matched against the copy on disk. Group and filter
 			// this report by its original source, even with sync turned off.
@@ -83,7 +87,7 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				rows = append(rows, r)
 			}
 			cell := skillCell{Target: e.Name, ListingTokens: s.DescriptionTokens, BodyTokens: s.BodyTokens, Usage: s.Usage}
-			if listing.HidesManualOnly && s.manualOnly {
+			if spec.HidesManualOnly && s.manualOnly {
 				cell.ListingTokens = 0
 			}
 			if u := s.Usage; u != nil {
@@ -93,9 +97,15 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				if e.Usage != nil {
 					cell.Who, cell.From = e.Usage.Who, e.Usage.From
 				}
-				key := listingKey{r, root}
+				key := listingKey{r, id}
+				loaded := u.Count > 0
+				// Universal also reads Pi's logs. When Codex has sessions,
+				// only its loads clear the listing universal represents.
+				if loaded && spec.Via != "" && slices.Contains(cell.From, spec.Agent) {
+					loaded = used[i].LoadedBy(j, spec.Agent)
+				}
 				prev := listings[key]
-				listings[key] = listingUsage{max(prev.cost, cell.ListingTokens), prev.loaded || u.Count > 0}
+				listings[key] = listingUsage{max(prev.cost, cell.ListingTokens), prev.loaded || loaded}
 				if u.Count > 0 {
 					if r.seen == nil {
 						r.seen = make(usage.LoadSet)

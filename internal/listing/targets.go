@@ -229,7 +229,7 @@ func preferred(a, b candidate) bool {
 // check reports the groups over their limit, or with all every group, each
 // with the strictest of its limits.
 func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool, all bool) []Warning {
-	r := newResolver(targets)
+	r := NewResolver(targets)
 	names := make([]string, 0, len(skills))
 	for name := range skills {
 		names = append(names, name)
@@ -246,14 +246,11 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if _, own := skills[m.name]; own && m.name != name {
 				continue // analyzed as a target of its own
 			}
-			l, ok := r.listing(m.name, m.tc)
+			l, ok := r.Listing(m.name, m.tc)
 			if !ok {
 				continue
 			}
-			key := folder + "\x00" + l.Agent
-			if l.Setting != nil {
-				key += "\x00" + filepath.Clean(l.Setting.File)
-			}
+			key := Key(folder, l)
 			if _, seen := groups[key]; !seen {
 				order = append(order, key)
 			}
@@ -355,6 +352,15 @@ func budgetTarget(target string, l config.SkillListing, project bool) string {
 	}
 }
 
+// Key identifies one Agent's listing of a folder under one settings file.
+func Key(folder string, l config.SkillListing) string {
+	key := folder + "\x00" + l.Agent
+	if l.Setting != nil {
+		key += "\x00" + filepath.Clean(l.Setting.File)
+	}
+	return key
+}
+
 // folderKey names the folder an analyzed target writes: the writers that
 // share it, or the target alone.
 func folderKey(name string, tc config.TargetConfig) string {
@@ -454,7 +460,8 @@ type resolver struct {
 	accountDirs map[string][]string // by Agent: the directories of its account targets' settings
 }
 
-func newResolver(targets map[string]config.TargetConfig) resolver {
+// NewResolver accounts for settings shared by plain and account targets.
+func NewResolver(targets map[string]config.TargetConfig) resolver {
 	r := resolver{accountDirs: map[string][]string{}}
 	for name, tc := range targets {
 		if tc.Agent == "" || tc.ConfigDir == "" || tc.ProjectRoot() != "" {
@@ -467,12 +474,12 @@ func newResolver(targets map[string]config.TargetConfig) resolver {
 	return r
 }
 
-// listing is a target's listing limit. When the Agent's environment variable
+// Listing is a target's listing limit. When the Agent's environment variable
 // points a plain target at an account target's directory, the plain target
 // uses the Agent's default directory, so it neither reads nor writes the
 // account's value. Directories are compared by filesystem identity, so a
 // symlink or a case alias counts as the account's directory too.
-func (r resolver) listing(name string, tc config.TargetConfig) (config.SkillListing, bool) {
+func (r resolver) Listing(name string, tc config.TargetConfig) (config.SkillListing, bool) {
 	l, ok := config.TargetSkillListing(name, tc)
 	if !ok || l.Setting == nil || tc.Agent != "" {
 		return l, ok
@@ -543,14 +550,14 @@ func Wants(targets map[string]config.TargetConfig, invalid map[string]error) []W
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	r := newResolver(targets)
+	r := NewResolver(targets)
 	var wants []Want
 	for _, name := range names {
 		tc := targets[name]
 		if tc.ProjectRoot() != "" {
 			continue
 		}
-		l, ok := r.listing(name, tc)
+		l, ok := r.Listing(name, tc)
 		if !ok || l.Setting == nil {
 			continue
 		}

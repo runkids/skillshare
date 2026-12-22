@@ -975,6 +975,56 @@ func TestAnalyze_BySkillCountsSharedUnusedListingOnce(t *testing.T) {
 	}
 }
 
+func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
+	for _, names := range [][]string{{"codex", "pi"}, {"codex", "pi", "universal"}} {
+		t.Run(strings.Join(names, "-"), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			shared := filepath.Join(sb.Home, ".agents", "skills")
+			cfg := "source: " + sb.SourcePath + "\ntargets:\n"
+			for _, name := range names {
+				cfg += "  " + name + ":\n    path: " + shared + "\n"
+			}
+			sb.WriteConfig(cfg)
+			for _, skill := range []string{"idle", "codex-only", "pi-only"} {
+				sb.CreateSkill(skill, map[string]string{"SKILL.md": analyzeCleanSkill})
+			}
+			now := time.Now().UTC().Format(time.RFC3339)
+			sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
+				`{"timestamp":"`+now+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/codex-only/SKILL.md\"]}"}}`+"\n")
+			sb.WriteFile(filepath.Join(sb.Home, ".pi", "agent", "sessions", "p", "a.jsonl"),
+				`{"type":"message","timestamp":"`+now+`","message":{"role":"assistant","content":[{"type":"toolCall","name":"read","arguments":{"path":"`+shared+`/pi-only/SKILL.md"}}]}}`+"\n")
+
+			result := sb.RunCLI("analyze", "--by-skill=unused", "--json")
+			result.AssertSuccess(t)
+			var report struct {
+				Skills []struct {
+					Name    string `json:"name"`
+					Unused  int    `json:"unused_tokens"`
+					Targets []struct {
+						Listing int `json:"listing_tokens"`
+					} `json:"targets"`
+				} `json:"skills"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil || len(report.Skills) != 3 {
+				t.Fatalf("expected three skills: %s (%v)", result.Stdout, err)
+			}
+			for _, row := range report.Skills {
+				if len(row.Targets) != len(names) || row.Targets[0].Listing == 0 {
+					t.Fatalf("unexpected listings: %+v", row)
+				}
+				want := row.Targets[0].Listing
+				if row.Name == "idle" {
+					want *= 2
+				}
+				if row.Unused != want {
+					t.Errorf("%s unused tokens = %d, want %d", row.Name, row.Unused, want)
+				}
+			}
+		})
+	}
+}
+
 func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
