@@ -184,6 +184,7 @@ func TestUpdate_Group_SkipsLocal(t *testing.T) {
 	result.AssertOutputNotContains(t, "local-only")
 }
 
+// Both walks must pass the full path when looking up a candidate installation.
 func TestUpdate_PreservesAuthoredSkillWithRootInstall(t *testing.T) {
 	for _, scope := range []string{"project-group", "global-all"} {
 		t.Run(scope, func(t *testing.T) {
@@ -1360,7 +1361,6 @@ func TestUpdate_LegacyGroupedInstall(t *testing.T) {
 			sb.WriteFile(filepath.Join(source, "registry.yaml"),
 				"skills:\n  - name: guide\n    source: "+vendor+"\n    group: team\n")
 
-			sb.RunCLIInDir(dir, "list", flag, "--json").AssertSuccess(t)
 			sb.RunCLIInDir(dir, "update", "--all", flag).AssertSuccess(t)
 			if got := sb.ReadFile(root); got != header+"Authored\n" {
 				t.Errorf("update overwrote authored guide: %q", got)

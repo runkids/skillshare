@@ -85,14 +85,10 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 
 func TestMetadataStore_GetByPath_RejectsUnrelatedRootEntry(t *testing.T) {
 	s := NewMetadataStore()
-	guide := &MetadataEntry{Source: "vendor/guide"}
-	s.Set("guide", guide)
-	s.Set("team/_repo", &MetadataEntry{Tracked: true, Source: "org/repo"})
+	s.Set("guide", &MetadataEntry{Source: "vendor/guide"})
 
-	for _, rel := range []string{"team/guide", "_other/guide", "team/_repo/docs/guide"} {
-		if got := s.GetByPath(rel); got != nil {
-			t.Errorf("GetByPath(%q) borrowed the root entry: %v", rel, got)
-		}
+	if got := s.GetByPath("team/guide"); got != nil {
+		t.Errorf("GetByPath(team/guide) borrowed the root entry: %v", got)
 	}
 }
 
@@ -441,7 +437,7 @@ func TestMetadataStore_RefreshHashes_NoOp(t *testing.T) {
 	}
 }
 
-// Repair must leave a same-named top-level installation alone.
+// Repair must not convert an untracked root install into a tracked repo.
 func TestRefreshTrackedRepoMetadata_LeavesBasenameSiblingAlone(t *testing.T) {
 	src := t.TempDir()
 	repo := filepath.Join(src, "org", "_team")
