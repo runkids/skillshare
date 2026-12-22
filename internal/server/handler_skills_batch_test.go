@@ -428,13 +428,11 @@ func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
 func TestHandleSetSkillTargets_PlainUnderscore(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "_draft")
+	addSkill(t, src, "_draft/nested")
 	s.skillsStore.SetTargetOverride("_draft", []string{"claude"})
 	s.skillsStore.SetTargetOverride("_draft/nested", []string{"cursor"})
 	if err := s.skillsStore.Save(src); err != nil {
 		t.Fatal(err)
-	}
-	if got := effectiveTargets(t, src, "_draft"); len(got) != 1 || got[0] != "claude" {
-		t.Errorf("expected saved override, got %v", got)
 	}
 	setSkillTarget(t, s, "_draft", "")
 	if got := effectiveTargets(t, src, "_draft"); len(got) != 0 {

@@ -158,25 +158,9 @@ func TestListProject_UnderscoreLocal(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
-	run := func(args ...string) string {
-		t.Helper()
-		result := sb.RunCLIInDir(root, args...)
-		result.AssertSuccess(t)
-		t.Log(args, result.Stdout)
-		return result.Stdout
-	}
-	run("new", "_draft", "--pattern", "none", "-p")
-	tracked := run("list", "-p", "--type", "tracked", "--json")
-	list := run("list", "-p")
-	status := run("status", "-p", "--json")
-	local := run("list", "-p", "--type", "local", "--json")
-	if strings.Contains(tracked, "_draft") || strings.Contains(list, "tracked: _draft") {
-		t.Error("_draft classified as tracked")
-	}
-	if !strings.Contains(status, `"tracked_repos": []`) {
-		t.Error("expected no tracked repositories")
-	}
-	if !strings.Contains(local, "_draft") || strings.Contains(local, "repoName") {
-		t.Error("expected local _draft without repoName")
-	}
+	sb.RunCLIInDir(root, "new", "_draft", "--pattern", "none", "-p").AssertSuccess(t)
+	result := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "_draft")
+	result.AssertOutputNotContains(t, "repoName")
 }

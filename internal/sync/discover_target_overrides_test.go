@@ -43,11 +43,17 @@ func discoveredTargets(t *testing.T, src string) map[string][]string {
 }
 
 func TestDiscover_TargetOverrideReplacesTrackedFrontmatter(t *testing.T) {
-	src := setupTrackedSkills(t, map[string][]string{"_repo/skills/tracked": {"claude"}})
+	src := setupTrackedSkills(t, map[string][]string{
+		"_repo/skills/tracked": {"claude"},
+		"local":                {"claude"},
+	})
 
 	got := discoveredTargets(t, src)
 	if !reflect.DeepEqual(got["_repo/skills/tracked"], []string{"claude"}) {
 		t.Errorf("tracked skill: want [claude], got %v", got["_repo/skills/tracked"])
+	}
+	if !reflect.DeepEqual(got["local"], []string{"claude"}) {
+		t.Errorf("regular skill: want [claude], got %v", got["local"])
 	}
 }
 
@@ -64,13 +70,5 @@ func TestDiscover_NoTargetOverrideUsesFrontmatter(t *testing.T) {
 
 	if got := discoveredTargets(t, src)["_repo/skills/tracked"]; !reflect.DeepEqual(got, []string{"cursor"}) {
 		t.Errorf("tracked skill: want [cursor], got %v", got)
-	}
-}
-
-func TestDiscover_TargetOverrideAppliesAfterReclassification(t *testing.T) {
-	src := setupTrackedSkills(t, map[string][]string{"local": {"claude"}})
-
-	if got := discoveredTargets(t, src)["local"]; !reflect.DeepEqual(got, []string{"claude"}) {
-		t.Errorf("regular skill: want saved override [claude], got %v", got)
 	}
 }
