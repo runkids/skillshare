@@ -223,6 +223,10 @@ targets:
 	sb.WriteFile(filepath.Join(claudeAgents, "local-helper.md"), "# Local helper")
 
 	sb.RunCLI("backup", "--all", "-g").AssertSuccess(t)
+	list := sb.RunCLI("backup", "--list", "-g")
+	list.AssertSuccess(t)
+	list.AssertAnyOutputContains(t, "claude-agents")
+	list.AssertOutputNotContains(t, "claude-agents.skills")
 	sb.RunCLI("restore", "agents", "claude", "--force", "-g").AssertSuccess(t)
 	sb.RunCLI("restore", "claude-agents", "--force", "-g").AssertSuccess(t)
 	if !sb.FileExists(filepath.Join(skills, "local-skill", "SKILL.md")) || !sb.FileExists(filepath.Join(claudeAgents, "local-helper.md")) {

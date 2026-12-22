@@ -272,6 +272,14 @@ func previewBackup(targetName, targetPath string, width int) error {
 	return nil
 }
 
+func backupTargetNames(entries []string) string {
+	names := make([]string, len(entries))
+	for i, entry := range entries {
+		names[i] = backup.SkillsEntryTarget(entry)
+	}
+	return strings.Join(names, ", ")
+}
+
 func backupList(backupDir string) error {
 	backups, err := backup.ListInDir(backupDir)
 	if err != nil {
@@ -286,7 +294,7 @@ func backupList(backupDir string) error {
 	fmt.Println(theme.Primary().Bold(true).Render("Backups") + "  " + utils.FoldHomePath(backupDir))
 	width := ui.RowWidth(backups[0].Timestamp)
 	for _, b := range backups {
-		ui.Row(ui.MarkNone, b.Timestamp, strings.Join(b.Targets, ", ")+ui.DimText(" · "+formatBytes(backup.Size(b.Path))), width)
+		ui.Row(ui.MarkNone, b.Timestamp, backupTargetNames(b.Targets)+ui.DimText(" · "+formatBytes(backup.Size(b.Path))), width)
 	}
 	totalSize, _ := backup.TotalSizeInDir(backupDir)
 	fmt.Println()
@@ -313,7 +321,7 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	size := backup.Size(info.Path)
 	if dryRun {
 		ui.Done(ui.MarkNone, "Would delete backup "+timestamp, 0)
-		ui.Note(fmt.Sprintf("%s · %s", strings.Join(info.Targets, ", "), formatBytes(size)))
+		ui.Note(fmt.Sprintf("%s · %s", backupTargetNames(info.Targets), formatBytes(size)))
 		fmt.Println()
 		ui.DryRun()
 		return nil

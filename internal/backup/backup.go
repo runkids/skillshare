@@ -394,16 +394,23 @@ func copyFile(src, dst string) error {
 // listedEntry gives legacy skills folders the same identity as new snapshots.
 func listedEntry(root, name string) string {
 	encoded := SkillsEntryName(name)
-	if encoded == name {
+	if encoded == name || filepath.Dir(root) != BackupDir() {
 		return name
+	}
+	if _, ok := AgentsEntryTarget(name); !ok {
+		return encoded
 	}
 	dir := filepath.Join(root, name)
 	// Skills manage links in merge mode and directories in copy mode. Agents manage files.
 	if data, err := os.ReadFile(filepath.Join(dir, ".skillshare-manifest.json")); err == nil {
 		var manifest struct {
-			Managed map[string]string `json:"managed"`
+			Managed, Naming, Origins map[string]string
+			Mtimes                   map[string]int64
 		}
 		if json.Unmarshal(data, &manifest) == nil {
+			if len(manifest.Mtimes)+len(manifest.Naming)+len(manifest.Origins) > 0 {
+				return encoded
+			}
 			for key, value := range manifest.Managed {
 				if value == "symlink" {
 					return encoded
@@ -414,25 +421,18 @@ func listedEntry(root, name string) string {
 			}
 		}
 	}
-
 	var topAgent, skill bool
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || path == dir {
 			return err
 		}
-		if d.IsDir() {
-			// A skill settles the nested evidence, but a later root agent wins.
-			if skill {
-				return filepath.SkipDir
-			}
+		if d.IsDir() && skill {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || utils.IsOSMetadataFile(d.Name()) {
 			return nil
 		}
-		if utils.IsOSMetadataFile(d.Name()) {
-			return nil
-		}
-		if d.Name() == "SKILL.md" {
-			skill = true
-		}
+		skill = skill || d.Name() == "SKILL.md"
 		if filepath.Dir(path) == dir && !utils.IsHidden(d.Name()) && !resource.ConventionalExcludes[d.Name()] {
 			topAgent = true
 			return filepath.SkipAll
