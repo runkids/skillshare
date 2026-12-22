@@ -709,6 +709,14 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 
+// A damaged block still needs its restore point after repair.
+func clearExtraAttachIfUnmanaged(target, content string) {
+	blocks, ok := parseContentBlocks(strings.Split(content, "\n"))
+	if _, imports := splitImportBlock(content); ok && len(blocks) == 0 && len(imports) == 0 {
+		clearExtraAttach(target)
+	}
+}
+
 func restoreExtraImport(f ExtraFile) (bool, error) {
 	data, err := os.ReadFile(f.Target)
 	if os.IsNotExist(err) {
@@ -719,11 +727,8 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 		return false, fmt.Errorf("failed to read target: %w", err)
 	}
 	updated, changed := f.removeImport(string(data))
-	_, remaining := splitImportBlock(updated)
 	if !changed {
-		if len(remaining) == 0 {
-			clearExtraAttach(f.Target)
-		}
+		clearExtraAttachIfUnmanaged(f.Target, updated)
 		return false, nil
 	}
 	// Only the managed block was left: the file is what skillshare wrote, so
@@ -750,9 +755,7 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 	if err := os.WriteFile(f.Target, []byte(updated), info.Mode().Perm()); err != nil {
 		return false, fmt.Errorf("failed to write target: %w", err)
 	}
-	if len(remaining) == 0 {
-		clearExtraAttach(f.Target)
-	}
+	clearExtraAttachIfUnmanaged(f.Target, updated)
 	return true, nil
 }
 

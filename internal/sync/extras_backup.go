@@ -373,3 +373,21 @@ func extraCreated(path string) bool {
 	_, err := os.Stat(filepath.Join(extraBackupDir(path), "created"))
 	return err == nil
 }
+
+// Keep placement across clearExtraAttach: --remove-target can leave a block in place.
+func (f ExtraFile) blockModePath() string {
+	return filepath.Join(extraBackupDir(f.Target), "block-mode-"+contentBlockHash(f.Source))
+}
+
+func (f ExtraFile) lastBlockMode() string {
+	mode, _ := os.ReadFile(f.blockModePath())
+	return string(mode)
+}
+
+func (f ExtraFile) recordBlockMode() error {
+	dir := extraBackupDir(f.Target)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(f.blockModePath(), []byte(f.Mode), 0600)
+}

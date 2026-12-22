@@ -364,3 +364,43 @@ func TestExtrasFile_ProjectSharedSourceFolder(t *testing.T) {
 		t.Errorf("b.md after removing a = %q, want %q", got, "# b")
 	}
 }
+
+func TestExtrasFile_SharedBlockAndImport(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("placeholder", map[string]string{"SKILL.md": "# P"})
+	setupSingleFileExtra(t, sb, "body", "body.md", "body\n")
+	setupSingleFileExtra(t, sb, "reference", "reference.md", "reference\n")
+	dir := filepath.Join(sb.Home, ".claude")
+	target := filepath.Join(dir, "CLAUDE.md")
+	sb.WriteConfig(singleFileConfig(sb, `  - name: body
+    file: body.md
+    targets:
+      - path: `+dir+`
+        mode: prepend
+        as: CLAUDE.md
+  - name: reference
+    file: reference.md
+    targets:
+      - path: `+dir+`
+        mode: import
+        as: CLAUDE.md
+`))
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	first := sb.ReadFile(target)
+	if !strings.HasPrefix(first, extrasImportBegin) || !strings.Contains(first, "\nbody\n") {
+		t.Fatalf("unexpected first sync: %q", first)
+	}
+	for i := 2; i <= 3; i++ {
+		sb.RunCLI("sync", "extras").AssertSuccess(t)
+		if got := sb.ReadFile(target); got != first {
+			t.Errorf("sync %d changed file to %q", i, got)
+		}
+	}
+	for _, name := range []string{"reference", "body"} {
+		sb.RunCLI("extras", "remove", name, "--force").AssertSuccess(t)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("expected no target, stat error = %v", err)
+	}
+}

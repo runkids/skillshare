@@ -282,19 +282,23 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			if endsInOpenFence(content) {
 				return nil, fmt.Errorf("%s ends inside an open code fence; close it before appending %s, or the block would read as code", f.Target, f.Source)
 			}
-			if !strings.HasSuffix(content, "\n") {
-				content += eol
-			}
+			// A blank separator means the preceding text already ended in a newline.
 			updated = content + eol + block
 		}
 	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
 		return nil, fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
 	case found.body == body && contentBlockHash(found.body) == found.hash:
-		return result, nil
+		updated = content
 	default:
 		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
 		next := append(append(append([]string{}, lines[:found.start]...), block...), lines[found.end+1:]...)
 		updated = strings.Join(next, "\n")
+	}
+	if !ourLink && updated == string(data) {
+		if !dryRun && f.lastBlockMode() != f.Mode {
+			return result, f.recordBlockMode()
+		}
+		return result, nil
 	}
 	// Read the result back: a source line that reads as a marker would end the
 	// block early and leave the file damaged for every later sync.
@@ -332,13 +336,16 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			return nil, fmt.Errorf("failed to record created file: %w", err)
 		}
 	}
-	return result, nil
+	return result, f.recordBlockMode()
 }
 
 // blockInPlace reports whether b sits where f.Mode puts a block: nothing but
 // blank lines and other managed blocks before it (prepend) or after it
 // (append). Sibling blocks on the same side keep their order.
 func (f ExtraFile) blockInPlace(b *contentBlock, lines []string) bool {
+	if mode := f.lastBlockMode(); mode != "" && mode != f.Mode {
+		return false
+	}
 	managed := make([]bool, len(lines))
 	blocks, _ := parseContentBlocks(lines)
 	for _, o := range blocks {
@@ -349,6 +356,10 @@ func (f ExtraFile) blockInPlace(b *contentBlock, lines []string) bool {
 	from, to := 0, b.start
 	if f.Mode == "append" {
 		from, to = b.end+1, len(lines)
+	} else if begin, end := findImportBlock(lines); begin >= 0 {
+		for i := begin; i <= end; i++ {
+			managed[i] = true
+		}
 	}
 	for i := from; i < to; i++ {
 		if !managed[i] && strings.TrimSpace(lines[i]) != "" {
@@ -434,8 +445,11 @@ func (f ExtraFile) removeContentBlock(content string) (string, bool) {
 	switch {
 	case end < len(lines)-1 && strings.TrimSpace(lines[end]) == "":
 		end++ // prepend: the blank line after the block
-	case start > 0 && strings.TrimSpace(lines[start-1]) == "":
+	case start > 0 && strings.TrimSuffix(lines[start-1], "\r") == "":
 		start-- // append: the blank line before it
+	case start > 0 && (end == len(lines) || end == len(lines)-1 && lines[end] == ""):
+		// Without a separator the break before the block belongs to us.
+		return strings.TrimSuffix(strings.Join(lines[:start], "\n"), "\r"), true
 	}
 	return strings.Join(append(append([]string{}, lines[:start]...), lines[end:]...), "\n"), true
 }
@@ -478,11 +492,6 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 	if err := os.WriteFile(f.Target, []byte(updated), info.Mode().Perm()); err != nil {
 		return false, fmt.Errorf("failed to write target: %w", err)
 	}
-	// What is left is the user's own file once no managed part remains; a
-	// later attach must take its restore point from that, not from this one.
-	blocks, _ := parseContentBlocks(strings.Split(updated, "\n"))
-	if _, imports := splitImportBlock(updated); len(blocks) == 0 && len(imports) == 0 {
-		clearExtraAttach(f.Target)
-	}
+	clearExtraAttachIfUnmanaged(f.Target, updated)
 	return true, nil
 }

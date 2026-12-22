@@ -515,3 +515,120 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 		t.Fatalf("want no changes for a synced import, got %+v, %v", got, err)
 	}
 }
+
+func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
+	for _, modes := range [][]string{{"append"}, {"append", "append"}, {"append", "import"}, {"prepend", "import"}} {
+		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  "} {
+			for _, reverse := range []bool{false, true} {
+				if reverse && len(modes) == 1 {
+					continue
+				}
+				order := "forward"
+				if reverse {
+					order = "reverse"
+				}
+				t.Run(strings.Join(modes, "+")+"/"+order+"/"+initial, func(t *testing.T) {
+					src, tgt := setupExtraFileTest(t, "body")
+					target := filepath.Join(tgt, "CLAUDE.md")
+					if initial != "absent" {
+						if err := os.WriteFile(target, []byte(initial), 0644); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.WriteFile(filepath.Join(src, "TEAM.md"), []byte("team"), 0644); err != nil {
+						t.Fatal(err)
+					}
+					var files []ExtraFile
+					for i, mode := range modes {
+						f := NewExtraFile(src, []string{"AGENTS.md", "TEAM.md"}[i], tgt, "CLAUDE.md", mode)
+						if _, err := SyncExtraFile(f, false, ""); err != nil {
+							t.Fatal(err)
+						}
+						files = append(files, f)
+					}
+					if reverse {
+						files[0], files[1] = files[1], files[0]
+					}
+					for _, f := range files {
+						if _, err := RestoreExtraTarget(f); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if initial == "absent" {
+						if _, err := os.Stat(target); !os.IsNotExist(err) {
+							t.Fatalf("expected no target, stat error = %v", err)
+						}
+					} else if got := readFile(t, target); got != initial {
+						t.Fatalf("restored %q, want %q", got, initial)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestSyncExtraFile_SwitchSiblingBlockMode(t *testing.T) {
+	for _, from := range []string{"append", "prepend"} {
+		t.Run(from, func(t *testing.T) {
+			to := "prepend"
+			if from == "prepend" {
+				to = "append"
+			}
+			src, tgt := setupExtraFileTest(t, "alpha")
+			if err := os.WriteFile(filepath.Join(src, "TEAM.md"), []byte("beta"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			syncPair := func(dir, mode string) ExtraFile {
+				t.Helper()
+				a := NewExtraFile(src, "AGENTS.md", dir, "CLAUDE.md", from)
+				b := NewExtraFile(src, "TEAM.md", dir, "CLAUDE.md", mode)
+				for _, f := range []ExtraFile{a, b} {
+					if _, err := SyncExtraFile(f, false, ""); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return b
+			}
+			b := syncPair(tgt, from)
+			before := readFile(t, b.Target)
+			fresh := syncPair(t.TempDir(), to)
+			want := readFile(t, fresh.Target)
+			b.Mode = to
+			result, err := SyncExtraFile(b, true, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.planned == nil || *result.planned != want || readFile(t, b.Target) != before || b.lastBlockMode() != from {
+				t.Fatal("dry run should plan the move without changing file or mode")
+			}
+			for i := 0; i < 3; i++ {
+				syncPair(tgt, to)
+				if got := readFile(t, b.Target); got != want {
+					t.Fatalf("sync %d = %q, want %q", i+1, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestSyncExtraFile_LoneBlockSwitchPlansNothing(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "body")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.Mode = "prepend"
+	result, err := SyncExtraFile(f, true, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.planned != nil || f.lastBlockMode() != "append" {
+		t.Fatal("dry run planned a change or updated the mode")
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if f.lastBlockMode() != "prepend" {
+		t.Fatal("unchanged sync did not record mode")
+	}
+}
