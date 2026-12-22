@@ -423,7 +423,7 @@ function FilePanel({
         steps.map((s) => ({
           target: s.target,
           note: connectNote(s),
-          warn: s.note !== 'import' && s.note !== 'block' && s.note !== 'link',
+          warn: s.note === 'held' || s.note === 'tooLong',
         })),
         t('instructions.connectAll.message'),
       ),
@@ -543,6 +543,8 @@ function FilePanel({
           : t('instructions.hint.drift', { name });
       case 'noSource':
         return t('instructions.hint.noSource', { name });
+      case 'gooseLink':
+        return t('instructions.warning.goose_link', { path: shortenHome(h.path) });
       case 'tooLong':
         return t('instructions.shared.tooLong', {
           name,
@@ -753,7 +755,7 @@ function FilePanel({
                   )}
                   {hint && (
                     <span
-                      className={`text-[12px] ${hint.kind === 'tooLong' || hint.kind === 'noSource' || hint.kind === 'folderLink' || hint.kind === 'directory' ? 'text-warn' : 'text-ink-3'}`}
+                      className={`text-[12px] ${hint.kind === 'tooLong' || hint.kind === 'noSource' || hint.kind === 'folderLink' || hint.kind === 'directory' || hint.kind === 'gooseLink' ? 'text-warn' : 'text-ink-3'}`}
                     >
                       {hintText(hint)}
                     </span>

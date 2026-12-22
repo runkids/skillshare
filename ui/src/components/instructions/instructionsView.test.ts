@@ -201,6 +201,22 @@ describe('connect and restore plans', () => {
     expect(modeOptions(tg('cursor'), true).find((o) => o.isDefault)?.mode).toBe('symlink');
   });
 
+  it('connects Goose with a copy, since it ignores a link outside its folder', () => {
+    const goose = tg('goose', { path: '/h/.config/goose/.goosehints' });
+    expect(connectPlan([goose], general)[0]).toMatchObject({ note: 'copy' });
+    expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
+  });
+
+  it('warns about a Goose file set to a link, unless a sync is due first', () => {
+    const path = 'C:\\Users\\a\\goose\\.goosehints';
+    const goose = (mode: string, status = 'synced') =>
+      tg('goose', { path, assigned: [{ name: 'general', mode, status }] });
+    expect(rowHint(goose('symlink'), general)).toEqual({ kind: 'gooseLink', path });
+    expect(rowHint(goose('merge'), general)).toEqual({ kind: 'gooseLink', path });
+    expect(rowHint(goose('copy'), general)).toBeNull();
+    expect(rowHint(goose('symlink', 'drift'), general)).toEqual({ kind: 'drift', mode: 'symlink' });
+  });
+
   it('removes only the block when restoring a block target that holds another file', () => {
     const cursor = tg('cursor', {
       assigned: [
