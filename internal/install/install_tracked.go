@@ -267,7 +267,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	if replacing {
-		// Keep the old repo until the new one is in place, as swapStagedIntoSource does.
+		// Keep the old repo until the new one is in place, as SwapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)
 		if err := src.Rename(destRel, backup); err != nil {
 			return nil, fmt.Errorf("failed to move the existing repo aside: %w", err)

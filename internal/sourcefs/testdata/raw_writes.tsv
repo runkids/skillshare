@@ -386,8 +386,6 @@ internal/sourcefs/sourcefs.go	(*Root).MoveIn	os.Rename	src, filepath.Join(r.dir,
 internal/sourcefs/sourcefs.go	(*Root).moveInAnchored	os.RemoveAll	src	sourcefs
 internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
 internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
-internal/sync/agent_sync.go	PullAgent	os.RemoveAll	destPath	agents
-internal/sync/agent_sync.go	PullAgent	os.WriteFile	destPath	agents
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	targetDir	target
@@ -485,7 +483,6 @@ internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
 internal/sync/manifest.go	WriteManifest	os.WriteFile	filepath.Join(targetPath, ManifestFile)	target
-internal/sync/pull.go	PullSkill	os.RemoveAll	destPath	source-unmigrated
 internal/sync/relative.go	reformatLink	os.Remove	linkPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target

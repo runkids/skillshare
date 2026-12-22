@@ -37,7 +37,7 @@ func TestSwapStagedIntoSource(t *testing.T) {
 		filepath.Join(source, "linked"),          // the skill is a link
 		filepath.Join(source, "linked", "child"), // the skill is below one
 	} {
-		if err := swapStagedIntoSource(source, stage(), dest, nil); !errors.Is(err, sourcefs.ErrLink) {
+		if err := SwapStagedIntoSource(source, stage(), dest, nil); !errors.Is(err, sourcefs.ErrLink) {
 			t.Errorf("swap into %s: got %v, want ErrLink", dest, err)
 		}
 	}
@@ -48,7 +48,7 @@ func TestSwapStagedIntoSource(t *testing.T) {
 		t.Fatalf("external tree changed: %v", entries)
 	}
 
-	if err := swapStagedIntoSource(source, stage(), filepath.Join(source, "plain"), nil); err != nil {
+	if err := SwapStagedIntoSource(source, stage(), filepath.Join(source, "plain"), nil); err != nil {
 		t.Fatalf("swap into a real directory: %v", err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(source, "plain", "SKILL.md")); string(data) != "staged" {
@@ -77,7 +77,7 @@ func TestSwapStagedIntoSource_FollowedLinkReplacesInCheckout(t *testing.T) {
 	}
 
 	follow := sourcewalk.NewFollow(source, nil)
-	if err := swapStagedIntoSource(source, staged, filepath.Join(source, "_dev-skills", "foo"), follow); err != nil {
+	if err := SwapStagedIntoSource(source, staged, filepath.Join(source, "_dev-skills", "foo"), follow); err != nil {
 		t.Fatalf("swap below a followed link: %v", err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(checkout, "foo", "SKILL.md")); string(data) != "staged" {
@@ -110,7 +110,7 @@ func TestSwapStagedIntoSource_FollowedCopyFailureKeepsOldSkill(t *testing.T) {
 	if err := os.Symlink("z-loop", filepath.Join(staged, "z-loop")); err != nil {
 		t.Skip(err)
 	}
-	if err := swapStagedIntoSource(source, staged, filepath.Join(source, "linked", "foo"), sourcewalk.NewFollow(source, nil)); err == nil {
+	if err := SwapStagedIntoSource(source, staged, filepath.Join(source, "linked", "foo"), sourcewalk.NewFollow(source, nil)); err == nil {
 		t.Fatal("expected copy failure")
 	}
 	if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "old skill" {
