@@ -453,3 +453,22 @@ func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
 		})
 	}
 }
+
+func TestUnlink_ProjectRelinkInstallPreservesPersonalTrackedClone(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, root, bump := trackedPair(t, sb)
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	const name = "_remote.git"
+	run("link", filepath.Join(project, ".skillshare", "skills", name), "--name", name, "-p").AssertSuccess(t)
+	run("unlink", name, "-p").AssertSuccess(t)
+
+	before := bump("v2")
+	dir := filepath.Join(root, "personal")
+	testutil.RunGit(t, root, "clone", filepath.Join(sb.Root, "remote.git"), dir)
+	run("link", dir, "--name", name, "-p").AssertSuccess(t)
+	run("install", "-p").AssertSuccess(t)
+	if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != before {
+		t.Fatalf("install moved personal clone HEAD from %s to %s", before, got)
+	}
+}

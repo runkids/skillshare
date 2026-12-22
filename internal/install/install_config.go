@@ -255,7 +255,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		relock := false
 		if _, err := os.Stat(destPath); err == nil {
 			// A reused link can point at an authored skill with no install record.
-			if locked == "" || (!opts.Force && (!opts.Update || (!skill.Tracked && store.GetExact(displayName) == nil))) ||
+			if locked == "" || (!opts.Force && (!opts.Update || store.GetExact(displayName) == nil)) ||
 				InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
