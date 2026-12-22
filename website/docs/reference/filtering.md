@@ -92,13 +92,19 @@ agents ship the same skill path in the same place. A copy that only one agent ha
 is an ordinary skill. Agent folders can use aliases such as `claude-code`, but two
 aliases of one agent count as one agent.
 
+A folder of skills directly below `<agent>/skills/` that is itself named after an agent
+or alias, such as `agents`, `pi`, `warp` or `continue`, is read as the `skills/<agent>/` layout.
+So `claude/skills/agents/planner` and `codex/skills/agents/planner` stay ordinary
+skills that reach every target.
+
 Merge and copy sync give each target its own agent's copy. A target whose agent has
 no copy gets none of them. A target with `agent: codex`, such as a second Codex
 account, gets the Codex copy. `universal` depends on the layout:
 
-- `<agent>/skills/`: `universal` also gets the copy of an agent whose global skills
-  folder is `~/.agents/skills`, such as Codex, Warp or Zed. If more than one copy of
-  a skill qualifies, it gets none of them and sync warns.
+- `<agent>/skills/`: `universal` gets the copy in the repository's own `agents/skills/`
+  or `universal/skills/` folder. Only when there is none does it get the copy of an
+  agent whose global skills folder is `~/.agents/skills`, such as Codex, Warp or Zed.
+  If several of those qualify, it gets none of them and sync warns.
 - `skills/<agent>/`: `universal` does not get the Codex copy on its own.
 
 A repository installed under an agent's folder, for example with
@@ -106,6 +112,9 @@ A repository installed under an agent's folder, for example with
 but not to `codex`. This goes by target name, so a second account's target does not
 get them, while targets that share a built-in skills folder with the agent do. If the
 repository itself ships variants, its own agent folders decide where those go.
+`agy` is now an alias of `antigravity-cli`, so skills in `agy/skills/` in the source,
+including repositories installed with `--into agy/skills`, now sync only to Antigravity
+CLI and targets that share its built-in skills folder, not to every target.
 
 The repository, complete path before the agent component, and complete path after
 it identify one logical skill. Different repositories, prefixes, or suffixes

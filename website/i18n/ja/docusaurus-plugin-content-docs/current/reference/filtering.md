@@ -93,14 +93,14 @@ _team/claude/skills/review/SKILL.md
 _team/codex/skills/review/SKILL.md
 ```
 
-Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を提供できます。バリアントとして扱われるのは、同じ場所で2つ以上の Agent が同じスキルパスを提供している場合だけです。1つの Agent にしかないコピーは通常の Skill です。`claude-code` などのエイリアスも使えますが、同じ Agent のエイリアス同士は1つの Agent と数えます。リポジトリ、Agent より前の完全なパス、Agent より後の完全なパスで1つの論理 Skill を識別します。片方の Agent のコピーを ignore しても、残りが通常の Skill に変わることはありません。
+Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を提供できます。バリアントとして扱われるのは、同じ場所で2つ以上の Agent が同じスキルパスを提供している場合だけです。1つの Agent にしかないコピーは通常の Skill です。`claude-code` などのエイリアスも使えますが、同じ Agent のエイリアス同士は1つの Agent と数えます。`<agent>/skills/` 直下にある、Skill を収めたフォルダの名前が `agents`、`pi`、`warp`、`continue` など Agent 名やエイリアスの場合は、`skills/<agent>/` 配置として扱います。そのため `claude/skills/agents/planner` と `codex/skills/agents/planner` は、すべての Target に届く通常の Skill のままです。リポジトリ、Agent より前の完全なパス、Agent より後の完全なパスで1つの論理 Skill を識別します。片方の Agent のコピーを ignore しても、残りが通常の Skill に変わることはありません。
 
 **merge/copy:** 各 Target は自分の Agent のコピーだけを受け取ります。該当するコピーがない Target には、どのコピーも入りません。2つ目の Codex アカウントなど、`agent: codex` を設定した Target は Codex 用を受け取ります。同じグループに同一 Agent のエイリアスが重複する場合は警告してスキップするので、フィルターや上書き設定で明示的に選択してください。`universal` の扱いは配置によって異なります。
 
-- `<agent>/skills/`：グローバルの skills フォルダが `~/.agents/skills` である Agent（Codex、Warp、Zed など）のコピーを `universal` も受け取ります。1つの Skill で該当するコピーが複数ある場合はどれも受け取らず、sync が警告します。
+- `<agent>/skills/`：`universal` はリポジトリ自身の `agents/skills/` または `universal/skills/` にあるコピーを受け取ります。それがない場合に限り、グローバルの skills フォルダが `~/.agents/skills` である Agent（Codex、Warp、Zed など）のコピーを受け取ります。後者に該当するコピーが複数ある場合はどれも受け取らず、sync が警告します。
 - `skills/<agent>/`：`universal` だけでは Codex 用を受け取りません。
 
-**`--into`:** `--into claude/skills` のように Agent のフォルダ配下へインストールしたリポジトリは、その Agent 専用のままです。通常の Skill は `claude` に同期され、`codex` には同期されません。判定は Target 名で行うため、2つ目のアカウントの Target には届きませんが、その Agent と組み込みの skills フォルダを共有する Target には届きます。リポジトリ自体がバリアントを含む場合、その振り分け先はリポジトリ内の Agent フォルダで決まります。
+**`--into`:** `--into claude/skills` のように Agent のフォルダ配下へインストールしたリポジトリは、その Agent 専用のままです。通常の Skill は `claude` に同期され、`codex` には同期されません。判定は Target 名で行うため、2つ目のアカウントの Target には届きませんが、その Agent と組み込みの skills フォルダを共有する Target には届きます。リポジトリ自体がバリアントを含む場合、その振り分け先はリポジトリ内の Agent フォルダで決まります。`agy` が `antigravity-cli` のエイリアスになったため、Source の `agy/skills/` にある Skill（`--into agy/skills` でインストールしたリポジトリを含む）は、全 Target ではなく、Antigravity CLI とその組み込みの skills フォルダを共有する Target にのみ同期されます。
 
 優先順位は Source の `.metadata.json` にある Target の上書き > 空でない frontmatter targets > バリアントの Agent 推論 > 従来のホストパス推論です。Source の空の上書きは全 Target を意味し、明示的な Target 宣言の既存の照合規則は維持されます。`.skillignore` と include/exclude は引き続き物理パスに適用されます。未知の Agent、`shared`/`default`、tracked repo 外の配置は通常の discovery のままで、代替バリアントは推論しません。
 

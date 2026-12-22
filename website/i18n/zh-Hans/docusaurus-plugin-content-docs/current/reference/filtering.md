@@ -83,14 +83,14 @@ _team/claude/skills/review/SKILL.md
 _team/codex/skills/review/SKILL.md
 ```
 
-Tracked repo 可以用上面任一种布局为各个 Agent 提供不同的说明。只有至少两个 Agent 在同一位置提供相同的技能路径时，这些副本才算同一 Skill 的变体；只有一个 Agent 提供的副本是普通 Skill。Agent 文件夹可以使用 `claude-code` 等别名，但同一 Agent 的多个别名只算一个 Agent。逻辑 Skill 由仓库、Agent 前的完整路径和 Agent 后的完整路径共同确定。忽略其中一个 Agent 的副本，不会让另一个变成普通 Skill。
+Tracked repo 可以用上面任一种布局为各个 Agent 提供不同的说明。只有至少两个 Agent 在同一位置提供相同的技能路径时，这些副本才算同一 Skill 的变体；只有一个 Agent 提供的副本是普通 Skill。Agent 文件夹可以使用 `claude-code` 等别名，但同一 Agent 的多个别名只算一个 Agent。如果 `<agent>/skills/` 下一层存放 Skill 的文件夹本身以 Agent 名称或别名命名（如 `agents`、`pi`、`warp`、`continue`），则按 `skills/<agent>/` 布局处理；因此 `claude/skills/agents/planner` 和 `codex/skills/agents/planner` 仍是普通 Skill，会同步到所有 Target。逻辑 Skill 由仓库、Agent 前的完整路径和 Agent 后的完整路径共同确定。忽略其中一个 Agent 的副本，不会让另一个变成普通 Skill。
 
 **merge/copy：** 每个 Target 只获得自己 Agent 的副本；没有对应副本的 Target 一份也不会得到。设置了 `agent: codex` 的 Target（例如第二个 Codex 账户）会获得 Codex 副本。同一组中有多个匹配同一 Agent 的别名变体时会跳过并提示，需用过滤器或覆盖设置明确选择。`universal` 的行为取决于布局：
 
-- `<agent>/skills/`：如果某个 Agent 的全局 skills 文件夹是 `~/.agents/skills`（如 Codex、Warp、Zed），`universal` 也会获得它的副本。同一 Skill 有多份副本符合条件时，`universal` 一份也不会得到，sync 会发出警告。
+- `<agent>/skills/`：`universal` 会获得仓库自身 `agents/skills/` 或 `universal/skills/` 文件夹中的副本。只有在没有这种副本时，它才会获得全局 skills 文件夹为 `~/.agents/skills` 的 Agent（如 Codex、Warp、Zed）的副本；如果有多份这样的副本，`universal` 一份也不会得到，sync 会发出警告。
 - `skills/<agent>/`：仅有 `universal` 时不会获得 Codex 副本。
 
-**`--into`：** 安装到某个 Agent 文件夹下的仓库（例如使用 `--into claude/skills`）只归该 Agent 使用：其中的普通 Skill 会同步到 `claude`，不会同步到 `codex`。这里按 Target 名称判断，因此第二个账户的 Target 不会获得它们，而与该 Agent 共用内置 skills 文件夹的 Target 会获得。如果仓库自身带有变体，则由仓库内的 Agent 文件夹决定这些变体的去向。
+**`--into`：** 安装到某个 Agent 文件夹下的仓库（例如使用 `--into claude/skills`）只归该 Agent 使用：其中的普通 Skill 会同步到 `claude`，不会同步到 `codex`。这里按 Target 名称判断，因此第二个账户的 Target 不会获得它们，而与该 Agent 共用内置 skills 文件夹的 Target 会获得。如果仓库自身带有变体，则由仓库内的 Agent 文件夹决定这些变体的去向。`agy` 现在是 `antigravity-cli` 的别名，因此 Source 中 `agy/skills/` 下的 Skill（包括用 `--into agy/skills` 安装的仓库）现在只同步到 Antigravity CLI 以及与它共用内置 skills 文件夹的 Target，不再同步到所有 Target。
 
 路由优先级为：Source 的 `.metadata.json` Target 覆盖 > 非空 frontmatter targets > 变体 Agent 推断 > 原有主机路径推断。空的 Source 覆盖表示所有 Target；显式 Target 声明保留原有匹配规则。`.skillignore` 和 include/exclude 仍按物理路径生效。未知 Agent、`shared`/`default` 及 tracked repo 外的布局保留普通发现行为，不推断回退。
 

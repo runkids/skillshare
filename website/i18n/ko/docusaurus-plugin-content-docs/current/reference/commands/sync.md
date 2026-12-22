@@ -19,7 +19,7 @@ skill symlink 대신 entry ownership과 conflict check를 사용합니다. [mcp]
 
 Tracked repository의 `skills/<known-agent>/<skill-path>/SKILL.md`는 같은 `skills/` 상위 폴더 아래 서로 다른 정식 에이전트 두 개 이상에 동일한 전체 스킬 경로가 있을 때만 에이전트별 변형으로 인식합니다. 저장소 루트의 `<known-agent>/skills/<skill-path>/SKILL.md`에도 같은 규칙이 적용되며, 다른 에이전트 폴더에도 같은 스킬 경로가 있어야 합니다. 한 에이전트의 별칭들만으로는 해당하지 않습니다. 단독 `skills/agents/planner` 분류는 일반 스킬로 유지됩니다.
 
-Merge/copy mode에서는 별칭과 계정 target을 포함해 일치하는 에이전트로 라우팅합니다. 같은 skills 폴더를 공유하는 호환 가능한 targets는 에이전트 ID의 합집합을 선택합니다. Codex와 `universal`이 `~/.agents/skills`를 공유하면 Codex 변형이 유지됩니다. `<known-agent>/skills/` 구조에서는 전역 skills 폴더가 `~/.agents/skills`인 에이전트(예: Codex)의 사본을 `universal` 단독으로도 받습니다. 각 읽기 도구는 이 합집합을 보며, 호환되지 않는 설정에는 기존 중복·충돌 진단이 계속 표시됩니다. 명시적인 소스 로컬 target 재정의와 frontmatter 라우팅이 우선하며, 무시 규칙과 include/exclude 필터도 적용됩니다. 업그레이드 후 첫 sync가 제거하는 항목과 복원 방법은 [Agent별 변형본](/docs/reference/filtering#agent-specific-variants-in-tracked-repositories)을 참고하세요.
+Merge/copy mode에서는 별칭과 계정 target을 포함해 일치하는 에이전트로 라우팅합니다. 같은 skills 폴더를 공유하는 호환 가능한 targets는 에이전트 ID의 합집합을 선택합니다. Codex와 `universal`이 `~/.agents/skills`를 공유하면 Codex 변형이 유지됩니다. `<known-agent>/skills/` 구조에서는 `universal` 단독이면 저장소의 `agents/skills/` 또는 `universal/skills/` 사본을 받고, 없으면 전역 skills 폴더가 `~/.agents/skills`인 에이전트(예: Codex)의 사본을 받습니다. 각 읽기 도구는 이 합집합을 보며, 호환되지 않는 설정에는 기존 중복·충돌 진단이 계속 표시됩니다. 명시적인 소스 로컬 target 재정의와 frontmatter 라우팅이 우선하며, 무시 규칙과 include/exclude 필터도 적용됩니다. 업그레이드 후 첫 sync가 제거하는 항목과 복원 방법은 [Agent별 변형본](/docs/reference/filtering#agent-specific-variants-in-tracked-repositories)을 참고하세요.
 
 Source 및 repository 요약은 논리 스킬을 한 번만 세고 `2 skills, 4 variants`처럼 물리 변형을 따로 표시합니다. Target별 동기화 작업은 물리적 수를 유지합니다. 폴더 전체의 symlink mode는 모든 변형을 노출합니다. `status`와 `doctor`가 이 제한을 설명하고 자동 라우팅에는 merge 또는 copy를 권장합니다.
 

@@ -83,14 +83,14 @@ _team/claude/skills/review/SKILL.md
 _team/codex/skills/review/SKILL.md
 ```
 
-Tracked 저장소는 위의 두 구조 중 어느 쪽으로든 Agent별 지침을 제공할 수 있습니다. 같은 위치에서 둘 이상의 Agent가 같은 스킬 경로를 제공할 때만 변형본으로 처리합니다. 한 Agent에만 있는 사본은 일반 Skill입니다. `claude-code` 같은 별칭도 쓸 수 있지만, 같은 Agent의 별칭들은 하나의 Agent로 셉니다. 저장소, Agent 앞의 전체 경로, Agent 뒤의 전체 경로로 하나의 논리 Skill을 구분합니다. 한 Agent의 사본을 ignore해도 남은 사본이 일반 Skill로 바뀌지는 않습니다.
+Tracked 저장소는 위의 두 구조 중 어느 쪽으로든 Agent별 지침을 제공할 수 있습니다. 같은 위치에서 둘 이상의 Agent가 같은 스킬 경로를 제공할 때만 변형본으로 처리합니다. 한 Agent에만 있는 사본은 일반 Skill입니다. `claude-code` 같은 별칭도 쓸 수 있지만, 같은 Agent의 별칭들은 하나의 Agent로 셉니다. `<agent>/skills/` 바로 아래에 있는, Skill을 담은 폴더의 이름이 `agents`, `pi`, `warp`, `continue`처럼 Agent 이름이나 별칭이면 `skills/<agent>/` 구조로 읽습니다. 따라서 `claude/skills/agents/planner`와 `codex/skills/agents/planner`는 모든 Target에 전달되는 일반 Skill로 유지됩니다. 저장소, Agent 앞의 전체 경로, Agent 뒤의 전체 경로로 하나의 논리 Skill을 구분합니다. 한 Agent의 사본을 ignore해도 남은 사본이 일반 Skill로 바뀌지는 않습니다.
 
 **merge/copy:** 각 Target은 자기 Agent의 사본만 받습니다. 맞는 사본이 없는 Target은 어떤 사본도 받지 않습니다. 두 번째 Codex 계정처럼 `agent: codex`를 설정한 Target은 Codex 사본을 받습니다. 같은 그룹에 동일 Agent를 가리키는 별칭 변형본이 중복되면 경고하고 건너뛰므로 필터나 재정의로 하나를 명시적으로 선택하세요. `universal`은 구조에 따라 다릅니다.
 
-- `<agent>/skills/`: 전역 skills 폴더가 `~/.agents/skills`인 Agent(Codex, Warp, Zed 등)의 사본을 `universal`도 받습니다. 한 Skill에 해당하는 사본이 여러 개면 아무것도 받지 않고 sync가 경고합니다.
+- `<agent>/skills/`: `universal`은 저장소 자체의 `agents/skills/` 또는 `universal/skills/` 폴더에 있는 사본을 받습니다. 그런 사본이 없을 때만 전역 skills 폴더가 `~/.agents/skills`인 Agent(Codex, Warp, Zed 등)의 사본을 받습니다. 이런 Agent의 사본이 여러 개면 아무것도 받지 않고 sync가 경고합니다.
 - `skills/<agent>/`: `universal`만으로는 Codex 사본을 받지 않습니다.
 
-**`--into`:** `--into claude/skills`처럼 Agent 폴더 아래에 설치한 저장소는 그 Agent에만 속합니다. 일반 Skill은 `claude`로 동기화되고 `codex`로는 동기화되지 않습니다. Target 이름으로 판단하므로 두 번째 계정의 Target은 받지 못하지만, 그 Agent와 기본 skills 폴더를 공유하는 Target은 받습니다. 저장소 자체에 변형본이 있으면 저장소 안의 Agent 폴더가 그 변형본의 대상을 정합니다.
+**`--into`:** `--into claude/skills`처럼 Agent 폴더 아래에 설치한 저장소는 그 Agent에만 속합니다. 일반 Skill은 `claude`로 동기화되고 `codex`로는 동기화되지 않습니다. Target 이름으로 판단하므로 두 번째 계정의 Target은 받지 못하지만, 그 Agent와 기본 skills 폴더를 공유하는 Target은 받습니다. 저장소 자체에 변형본이 있으면 저장소 안의 Agent 폴더가 그 변형본의 대상을 정합니다. 이제 `agy`는 `antigravity-cli`의 별칭이므로, Source의 `agy/skills/`에 있는 Skill(`--into agy/skills`로 설치한 저장소 포함)은 모든 Target이 아니라 Antigravity CLI와 그 기본 skills 폴더를 공유하는 Target에만 동기화됩니다.
 
 라우팅 우선순위는 Source의 `.metadata.json` Target 재정의 > 비어 있지 않은 frontmatter targets > 변형본 Agent 추론 > 기존 호스트 경로 추론입니다. 빈 Source 재정의는 모든 Target을 뜻하며, 명시적 Target 선언의 기존 일치 규칙은 유지됩니다. `.skillignore`와 include/exclude는 계속 물리 경로에 적용됩니다. 알 수 없는 Agent, `shared`/`default`, tracked 저장소 밖의 구조는 일반 discovery 동작을 유지하며 대체 변형본을 추론하지 않습니다.
 

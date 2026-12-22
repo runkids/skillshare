@@ -42,8 +42,9 @@ Tracked repositories with `skills/<known-agent>/<skill-path>/SKILL.md` use exact
 agent routing in merge/copy mode only when the same complete suffix occurs beneath
 at least two distinct canonical agents under the same `skills/` parent. Copies at
 `<known-agent>/skills/<skill-path>/SKILL.md` below the repository root follow the same
-rule; there a `universal` target also gets the copy of an agent whose global skills
-folder is `~/.agents/skills`, such as Codex, or none if several qualify. A lone
+rule; there a `universal` target gets the `agents/skills/` or `universal/skills/` copy;
+only without one does it get the copy of an agent whose global skills folder is
+`~/.agents/skills`, such as Codex, or none if several qualify. A lone
 agent-like category remains ordinary. A repository installed under an agent's folder
 (`--into claude/skills`) stays with that agent, unless its own variants route a skill.
 Canonical aliases and account `agent:` identities match. Compatible targets sharing a skills folder select the union of
