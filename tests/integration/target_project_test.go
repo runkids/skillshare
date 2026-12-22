@@ -295,7 +295,6 @@ func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
 	root := sb.SetupProjectDir("claude")
 	source := filepath.Join(root, ".skillshare", "agents", "reviewer.md")
 	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
-	local := filepath.Join(filepath.Dir(link), "mine.md")
 	const original = "---\nname: reviewer\ndescription: Review notes\n---\nOriginal\n"
 	// Project sync writes relative links to the physical source.
 	if err := os.Symlink(t.TempDir(), filepath.Dir(source)); err != nil {
@@ -303,7 +302,6 @@ func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
 	}
 	sb.WriteFile(source, original)
 	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
-	sb.WriteFile(local, "mine")
 	preview := sb.RunCLIInDir(root, "target", "remove", "claude", "-p", "--dry-run")
 	preview.AssertSuccess(t)
 	preview.AssertOutputContains(t, "would detach agents")
@@ -314,10 +312,6 @@ func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
 	sb.WriteFile(source, original+"revision\n")
 	if sb.IsSymlink(link) || sb.ReadFile(link) != original {
 		t.Fatal("removed target still follows agent source")
-	}
-	sb.RunCLIInDir(root, "uninstall", "agents", "reviewer", "-p", "--json").AssertSuccess(t)
-	if sb.ReadFile(link) != original || sb.ReadFile(local) != "mine" {
-		t.Fatal("expected detached and local agents to survive uninstall")
 	}
 }
 

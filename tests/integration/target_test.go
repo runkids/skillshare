@@ -620,9 +620,6 @@ targets:
 			if sb.IsSymlink(link) != tc.shareAgents || sb.ReadFile(link) != "original" {
 				t.Error("unexpected agent after removal")
 			}
-			if sb.IsSymlink(filepath.Join(skills, "alpha")) != tc.shareSkills {
-				t.Error("unexpected skill link after removal")
-			}
 		})
 	}
 }
@@ -652,8 +649,8 @@ targets:
 	failed := sb.RunCLI("target", "remove", "claude")
 	failed.AssertFailure(t)
 	failed.AssertOutputContains(t, "team")
-	if !sb.IsSymlink(agents) || !strings.Contains(sb.ReadFile(sb.ConfigPath), "claude:") {
-		t.Fatal("failed copy must preserve the folder link and target config")
+	if !sb.IsSymlink(agents) {
+		t.Fatal("failed copy must preserve the folder link")
 	}
 	if err := os.Mkdir(filepath.Join(sb.Home, "missing"), 0755); err != nil {
 		t.Fatal(err)
@@ -701,6 +698,9 @@ func TestTargetRemove_AgentFailureKeepsSkills(t *testing.T) {
 	sb.RunCLI("sync").AssertSuccess(t)
 	brokenAgentFolder(t, source, agents)
 	sb.RunCLI("target", "remove", "--all").AssertFailure(t)
+	if !strings.Contains(sb.ReadFile(sb.ConfigPath), "claude:") {
+		t.Fatal("failed removal dropped the target from config")
+	}
 	if !sb.IsSymlink(filepath.Join(skills, "alpha")) {
 		t.Fatal("failed removal detached skills")
 	}

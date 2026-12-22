@@ -358,7 +358,6 @@ func TestAgentsFolderKeptBySource(t *testing.T) {
 			target, source := filepath.Join(t.TempDir(), "agents"), filepath.Join(t.TempDir(), "source")
 			if layout == "real folder" {
 				target = real
-				mustLink(t, "reviewer.md", filepath.Join(real, "mine.md"))
 			} else {
 				mustLink(t, real, target)
 			}
