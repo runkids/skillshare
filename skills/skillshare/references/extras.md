@@ -77,6 +77,8 @@ where the project is declared (`config.yaml` or this machine's registry).
   default `projects/<project>` folder. The last target cannot be removed.
 - `extras remove <p>@<x> --prune` and `--remove-target <path> --prune` take delivered files out
   of the folder (single file restored, directory loses sync's files); without `--prune` they stay.
+  In `copy` mode without an extension, a file that does not match its source stays, including a
+  copy whose source changed since the last sync.
   `--prune` on a top-level `remove` is an error.
 
 ```bash
