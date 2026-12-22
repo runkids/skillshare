@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "同じ名前がソースに既にあります",
   "collectDialog.replaces": "ソースの版を置き換えます",
-  "collectDialog.hint": "収集した項目はソースにコピーされ、次回の同期で他のすべてのターゲットに届きます。",
+  "collectDialog.hint": "収集した項目はソースにコピーされ、次回の同期で他のすべてのターゲットに届きます。同じ名前を複数のターゲットで選択した場合、一覧で最初にあるものだけが収集されます。",
   "collectDialog.run.skill.one": "{count} 件のスキルを収集",
   "collectDialog.run.skill.other": "{count} 件のスキルを収集",
   "collectDialog.run.agent.one": "{count} 件の Agent を収集",

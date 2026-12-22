@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "Name already exists in your source",
   "collectDialog.replaces": "Replaces the version in your source",
-  "collectDialog.hint": "Collected items are copied into your source. On the next sync they go to every other target.",
+  "collectDialog.hint": "Collected items are copied into your source. On the next sync they go to every other target. If you check the same name in more than one target, only the first one listed is collected.",
   "collectDialog.run.skill.one": "Collect {count} skill",
   "collectDialog.run.skill.other": "Collect {count} skills",
   "collectDialog.run.agent.one": "Collect {count} agent",

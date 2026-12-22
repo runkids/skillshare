@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "來源裡已有同名項目",
   "collectDialog.replaces": "會取代來源中的版本",
-  "collectDialog.hint": "收集的項目會複製到來源，下次同步時送到其他所有目標。",
+  "collectDialog.hint": "收集的項目會複製到來源，下次同步時送到其他所有目標。如果在多個目標中勾選了同一名稱，只會收集清單中的第一個。",
   "collectDialog.run.skill.one": "收集 {count} 個 Skill",
   "collectDialog.run.skill.other": "收集 {count} 個 Skills",
   "collectDialog.run.agent.one": "收集 {count} 個 Agent",

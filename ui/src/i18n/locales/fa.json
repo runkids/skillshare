@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "این نام از قبل در منبع شما هست",
   "collectDialog.replaces": "نسخه منبع شما را جایگزین می‌کند",
-  "collectDialog.hint": "موارد جمع‌آوری‌شده به منبع شما کپی می‌شوند. در همگام‌سازی بعدی به همه هدف‌های دیگر می‌روند.",
+  "collectDialog.hint": "موارد جمع‌آوری‌شده به منبع شما کپی می‌شوند. در همگام‌سازی بعدی به همه هدف‌های دیگر می‌روند. اگر یک نام را در بیش از یک هدف انتخاب کنید، فقط اولین مورد فهرست‌شده جمع‌آوری می‌شود.",
   "collectDialog.run.skill.one": "جمع‌آوری {count} اسکیل",
   "collectDialog.run.skill.other": "جمع‌آوری {count} اسکیل",
   "collectDialog.run.agent.one": "جمع‌آوری {count} Agent",

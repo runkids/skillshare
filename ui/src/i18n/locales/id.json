@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "Nama sudah ada di sumber Anda",
   "collectDialog.replaces": "Menggantikan versi di sumber Anda",
-  "collectDialog.hint": "Item yang dikumpulkan disalin ke sumber Anda. Pada sinkronisasi berikutnya item dikirim ke semua target lain.",
+  "collectDialog.hint": "Item yang dikumpulkan disalin ke sumber Anda. Pada sinkronisasi berikutnya item dikirim ke semua target lain. Jika Anda mencentang nama yang sama di lebih dari satu target, hanya yang pertama dalam daftar yang dikumpulkan.",
   "collectDialog.run.skill.one": "Kumpulkan {count} skill",
   "collectDialog.run.skill.other": "Kumpulkan {count} skill",
   "collectDialog.run.agent.one": "Kumpulkan {count} agent",

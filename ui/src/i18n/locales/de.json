@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "Name gibt es bereits in deiner Quelle",
   "collectDialog.replaces": "Ersetzt die Version in deiner Quelle",
-  "collectDialog.hint": "Gesammelte Einträge werden in deine Quelle kopiert. Beim nächsten Sync gehen sie an alle anderen Ziele.",
+  "collectDialog.hint": "Gesammelte Einträge werden in deine Quelle kopiert. Beim nächsten Sync gehen sie an alle anderen Ziele. Wenn du denselben Namen in mehr als einem Ziel auswählst, wird nur der zuerst aufgeführte Eintrag gesammelt.",
   "collectDialog.run.skill.one": "{count} Skill sammeln",
   "collectDialog.run.skill.other": "{count} Skills sammeln",
   "collectDialog.run.agent.one": "{count} Agent sammeln",

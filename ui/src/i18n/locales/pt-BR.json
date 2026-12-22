@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "O nome já existe na sua origem",
   "collectDialog.replaces": "Substitui a versão na sua origem",
-  "collectDialog.hint": "Os itens coletados são copiados para a sua origem. Na próxima sincronização vão para todos os outros destinos.",
+  "collectDialog.hint": "Os itens coletados são copiados para a sua origem. Na próxima sincronização vão para todos os outros destinos. Se você marcar o mesmo nome em mais de um destino, só o primeiro da lista será coletado.",
   "collectDialog.run.skill.one": "Coletar {count} skill",
   "collectDialog.run.skill.other": "Coletar {count} skills",
   "collectDialog.run.agent.one": "Coletar {count} agent",

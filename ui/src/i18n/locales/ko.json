@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "같은 이름이 소스에 이미 있습니다",
   "collectDialog.replaces": "소스의 버전을 대체합니다",
-  "collectDialog.hint": "수집한 항목은 소스로 복사되고, 다음 동기화 때 다른 모든 대상으로 전달됩니다.",
+  "collectDialog.hint": "수집한 항목은 소스로 복사되고, 다음 동기화 때 다른 모든 대상으로 전달됩니다. 둘 이상의 대상에서 같은 이름을 선택하면 목록에서 첫 번째 항목만 수집됩니다.",
   "collectDialog.run.skill.one": "skill {count}개 수집",
   "collectDialog.run.skill.other": "skill {count}개 수집",
   "collectDialog.run.agent.one": "agent {count}개 수집",

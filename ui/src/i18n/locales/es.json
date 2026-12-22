@@ -2382,7 +2382,7 @@
   "collectDialog.groupCount": "· {count}",
   "collectDialog.exists": "El nombre ya existe en tu origen",
   "collectDialog.replaces": "Reemplaza la versión de tu origen",
-  "collectDialog.hint": "Los elementos recopilados se copian a tu origen. En la próxima sincronización llegan a los demás destinos.",
+  "collectDialog.hint": "Los elementos recopilados se copian a tu origen. En la próxima sincronización llegan a los demás destinos. Si marcas el mismo nombre en más de un destino, solo se recopila el primero de la lista.",
   "collectDialog.run.skill.one": "Recopilar {count} skill",
   "collectDialog.run.skill.other": "Recopilar {count} skills",
   "collectDialog.run.agent.one": "Recopilar {count} agent",
