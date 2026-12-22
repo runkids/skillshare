@@ -1334,9 +1334,26 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			sb.WriteFile(solo, "---\nname: solo\ndescription: Notes\n---\nOriginal.\n")
 			sb.RunCLIInDir(root, "install", "./solo", "--into", "team/pack", mode, "--json").AssertSuccess(t)
 			sb.WriteFile(solo, sb.ReadFile(solo)+"Changed.\n")
-			sb.RunCLIInDir(root, "update", "--all", mode, "--json").AssertSuccess(t)
+			alpha := filepath.Join(root, "pack", "alpha", "SKILL.md")
+			installed := filepath.Join(source, "team", "pack", "alpha", "SKILL.md")
+			before := sb.ReadFile(installed)
+			sb.WriteFile(alpha, sb.ReadFile(alpha)+"Pending.\n")
+			result := sb.RunCLIInDir(root, "update", "--all", mode)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "team/pack was not updated because it contains a separately installed skill")
+			if got := sb.ReadFile(installed); got != before {
+				t.Errorf("protected folder changed: %s", got)
+			}
 			if got := sb.ReadFile(filepath.Join(source, "team", "pack", "solo", "SKILL.md")); !strings.Contains(got, "Changed.") {
 				t.Errorf("nested install was not updated: %s", got)
+			}
+
+			// A named update replaces the folder, leaving solo's record behind.
+			sb.RunCLIInDir(root, "update", "team/pack", mode, "--json").AssertSuccess(t)
+			sb.WriteFile(alpha, sb.ReadFile(alpha)+"Latest.\n")
+			sb.RunCLIInDir(root, "update", "--all", mode, "--json").AssertSuccess(t)
+			if got := sb.ReadFile(installed); !strings.Contains(got, "Latest.") {
+				t.Errorf("stale nested record blocked folder update: %s", got)
 			}
 		})
 	}

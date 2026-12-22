@@ -22,11 +22,14 @@ type updateTarget struct {
 
 // A folder update replaces its entire directory. Keep walking through
 // ancestors of separate installs so --all updates those installs safely.
-func installParents(store *install.MetadataStore) map[string]bool {
+func installParents(root string, store *install.MetadataStore) map[string]bool {
 	parents := make(map[string]bool)
 	if store != nil {
 		for key, entry := range store.Entries {
 			rel := install.KeyToRelPath(key, entry)
+			if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil || !info.IsDir() {
+				continue
+			}
 			for dir := path.Dir(rel); dir != "." && dir != "/" && !parents[dir]; dir = path.Dir(dir) {
 				parents[dir] = true
 			}
@@ -35,16 +38,19 @@ func installParents(store *install.MetadataStore) map[string]bool {
 	return parents
 }
 
-func updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool) {
+func updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool, string) {
 	rel, _ := filepath.Rel(root, dir)
 	if install.IsTrackedCheckout(dir) {
-		return updateTarget{name: rel, path: dir, isRepo: true}, true
+		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
 	}
 	entry := store.GetExact(rel)
-	if parents[filepath.ToSlash(rel)] || entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
-		return updateTarget{}, false
+	if entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
+		return updateTarget{}, false, ""
 	}
-	return updateTarget{name: rel, path: dir, meta: entry}, true
+	if parents[filepath.ToSlash(rel)] {
+		return updateTarget{}, false, fmt.Sprintf("%s was not updated because it contains a separately installed skill", rel)
+	}
+	return updateTarget{name: rel, path: dir, meta: entry}, true, ""
 }
 
 // resolveByBasename searches nested skills and tracked repos by their
