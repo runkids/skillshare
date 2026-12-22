@@ -187,9 +187,9 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집한 복사본이 해당됩니다. `prefixed` naming 때문에 copy mode가 `name:`을 다시 쓴 복사본도 편집된 것으로 간주됩니다. 같은 sync에서 `target_naming`도 바꾸면 복사본의 항목 이름이 달라지므로, 편집 여부와 관계없이 orphan으로 제거됩니다. 일반 `sync`의 백업에 남아 있습니다.
+copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집했거나 `.git` 폴더를 넣은 복사본이 해당됩니다. `prefixed` naming 때문에 copy mode가 `name:`을 다시 쓴 복사본도 편집된 것으로 간주됩니다. 같은 sync에서 `target_naming`도 바꾸면 복사본의 항목 이름이 달라지므로, 편집 여부와 관계없이 orphan으로 제거됩니다. 일반 `sync`의 백업에 남아 있습니다.
 
-symlink mode로 바꾸면 target 폴더 전체가 링크로 교체됩니다. skillshare가 만든 링크와 편집하지 않은 복사본은 제거되고, 직접 만든 파일은 source로 옮겨집니다. target의 파일이 source의 내용과 다르거나, 그 뒤에 옮기거나 제거한 skill의 편집된 복사본이 있거나, source 밖의 폴더를 가리키는 링크가 있으면, sync는 아무것도 바꾸지 않고 멈춘 뒤 그 이름을 알려 줍니다. 편집한 내용을 source에 복사하고 다시 sync하거나, `sync --force`로 source의 내용을 유지하세요. source에 대응하는 항목이 없는 링크는 직접 삭제해야 합니다. 여기서도 `prefixed` naming 때문에 `name:`이 다시 쓰인 복사본은 편집된 것으로 간주됩니다.
+symlink mode로 바꾸면 target 폴더 전체가 링크로 교체됩니다. skillshare가 만든 링크와 편집하지 않은 복사본은 제거되고, 직접 만든 파일은 source로 옮겨집니다. target의 파일이 source의 내용과 다르거나, 그 뒤에 옮기거나 제거한 skill의 편집된 복사본이 있거나, source 밖의 폴더를 가리키는 링크가 있으면, sync는 아무것도 바꾸지 않고 멈춘 뒤 그 이름을 알려 줍니다. 편집한 내용을 source에 복사하고 다시 sync하거나, `sync --force`로 source의 내용을 유지하세요. source에 대응하는 항목이 없는 링크는 직접 삭제해야 합니다. copy mode가 `prefixed` naming 때문에 다시 쓴 `name:`은 편집으로 보지 않습니다. 단, 복사본을 만든 뒤 source의 skill이 바뀐 경우는 예외입니다. 복사본 안의 `.git` 폴더는 직접 만든 파일로 보고 source로 옮깁니다. source의 같은 위치에 이미 `.git`이 있으면 sync가 멈춥니다.
 
 ### Target별 재정의 (권장)
 

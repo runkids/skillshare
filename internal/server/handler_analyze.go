@@ -48,10 +48,23 @@ type analyzeTargetResponse struct {
 	ListingUsage []listing.Warning `json:"listing_usage,omitempty"`
 }
 
+// handleAnalyze reports what each target's skills cost and how often they were used.
+// Counting use reads every session log that changed; ?usage=cached answers from the last
+// count instead, so the dashboard can show the skills right away.
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
-	source := s.cfg.EffectiveSkillsSource()
 	targets := s.cfg.Targets
+	s.mu.RUnlock()
+	// The logs come first: reading them can take a minute, and the config and skills read
+	// after them are then current when the answer leaves.
+	reader := usage.NewReader(r.URL.Query().Get("usage") == "cached", targets)
+	for name, target := range targets {
+		reader.Target(name, target, s.projectRoot)
+	}
+
+	s.mu.RLock()
+	source := s.cfg.EffectiveSkillsSource()
+	targets = s.cfg.Targets
 	defaultMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	mcpService := s.mcpService()
@@ -65,7 +78,6 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 
 	entries := make([]analyzeTargetResponse, 0)
 	var used []*usage.Target // by entry
-	reader := usage.NewReader(false, targets)
 	for name, target := range targets {
 		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
 		if ferr != nil || len(filtered) == 0 {
@@ -143,7 +155,8 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	attachListing(entries, targets, s.IsProjectMode(), pools)
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {
-		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
+		// Targets synced alike cost the same, and the map gave them no order.
+		return cmp.Or(cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars), cmp.Compare(a.Name, b.Name))
 	})
 
 	writeJSON(w, map[string]any{"targets": entries})

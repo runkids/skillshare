@@ -1088,6 +1088,14 @@
     "note": "Copy individual skill directory contents"
   },
   {
+    "file": "internal/sync/manifest.go",
+    "function": "hasGitDir",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "target",
+    "note": "Look for a repository in one copy of a target before sync replaces it"
+  },
+  {
     "file": "internal/sync/symlink_migrate.go",
     "function": "planMigration",
     "callee": "os.ReadDir",
