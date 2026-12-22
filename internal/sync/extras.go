@@ -539,9 +539,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 func previewExtraParent(tgtFile string) error {
 	dir := filepath.Dir(tgtFile)
 	for {
-		_, err := os.Lstat(dir)
+		info, err := os.Stat(dir)
 		if err == nil {
-			break
+			if !info.IsDir() {
+				return fmt.Errorf("%s: not a directory", dir)
+			}
+			return nil
 		}
 		parent := filepath.Dir(dir)
 		if !os.IsNotExist(err) || parent == dir {
@@ -549,14 +552,6 @@ func previewExtraParent(tgtFile string) error {
 		}
 		dir = parent
 	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("%s: not a directory", dir)
-	}
-	return nil
 }
 
 // syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
