@@ -446,9 +446,10 @@ type Config struct {
 	// Projects are project folders synced from this config, keyed by root as written.
 	Projects       map[string]ManagedProject `yaml:"projects,omitempty"`
 	projectOverlay *projectOverlay
+	// TrackedSetups are the reviewed hook setups, keyed by tracked repo path.
+	TrackedSetups map[string]TrackedSetup `yaml:"tracked_setups,omitempty"`
 	// projectExtras are the extras of existing project folders, resolved by
 	// expandProjects. Save never writes them; EffectiveExtras adds them.
-	TrackedSetups map[string]TrackedSetup `yaml:"tracked_setups,omitempty"`
 	projectExtras []ExtraConfig
 	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
 	Ignore        []string            `yaml:"ignore,omitempty"`

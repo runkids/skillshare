@@ -15,7 +15,7 @@ import (
 )
 
 // CheckPlugin refuses the same repository installed by Skillshare's native
-// plugin manager: it can already publish both agents and hooks.
+// plugin manager: it can already publish these hooks.
 func CheckPlugin(cfg *config.Config, source string) error {
 	if cfg.Plugins.Kind == 0 {
 		return nil
