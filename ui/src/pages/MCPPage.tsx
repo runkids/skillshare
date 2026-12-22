@@ -59,6 +59,8 @@ import {
   canImportConflict,
   describeError,
   describeMessage,
+  globalOverrides,
+  inPageScope,
   isShadowed,
   isResolvable,
   mcpOrder,
@@ -78,8 +80,6 @@ import { shortenHome } from '../lib/paths';
 import { useMcpQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
-const inGlobalScope = (change: MCPChange) => !change.root;
-
 function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
   const servers = data?.source.servers ?? {};
   const defaults = data?.source.targets ?? [];
@@ -92,10 +92,11 @@ function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
   // mcp.projects puts a server of the same name into other folders; this list is the global
   // files only. A project's off switch for Claude Code lands in a global path, so ask the
   // change which scope it came from rather than trusting the path alone.
-  // A shared server is written only to the projects that use it, so those changes are its own.
+  // A shared server is written only to the projects that use it, and a global server's Pi
+  // entry in a project only by that project's override, so those changes are its own.
   const users = sharedUsers(data?.source);
-  const inScope = (c: MCPChange) =>
-    inGlobalScope(c) || Boolean(c.root && users[c.name]?.includes(c.root));
+  const overriders = globalOverrides(data?.source);
+  const inScope = inPageScope(data?.source, users);
   const rows = data
     ? buildMatrix(servers, data.plan && { ...data.plan, changes: changes.filter(inScope) })
     : [];
@@ -120,6 +121,7 @@ function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
     targetsOf,
     changes,
     users,
+    overriders,
     inScope,
     rows,
     roots,
@@ -157,7 +159,7 @@ function MCPHeader({
       title="MCP"
       subtitle={t('mcp.subtitle')}
       actions={
-        <span className="flex items-center gap-2.5" data-tour="mcp-actions">
+        <span className="flex flex-wrap items-center gap-2.5" data-tour="mcp-actions">
           {source && (
             <SourcePathButton path={source.path} configPath={source.configPath} section="mcp" />
           )}
@@ -252,6 +254,8 @@ interface ContentProps {
   onProjects: (name: string, picked: string[]) => void;
   onOverride: (name: string, root: string) => void;
   onOpenProject: (root: string) => void;
+  /** Project ticks not saved in an expanded row, which opening a project would drop. */
+  unsaved: boolean;
   onUnsavedChange: (unsaved: boolean) => void;
   onMenu: (e: React.MouseEvent<HTMLButtonElement>, name: string) => void;
   onImport: (request: ImportRequest) => void;
@@ -276,6 +280,7 @@ function MCPContent({
   onProjects,
   onOverride,
   onOpenProject,
+  unsaved,
   onUnsavedChange,
   onMenu,
   onImport,
@@ -294,6 +299,7 @@ function MCPContent({
     rows,
     roots,
     users,
+    overriders,
     changes,
     conflicts,
     servers,
@@ -324,10 +330,12 @@ function MCPContent({
       disabled={busy}
       problems={problemsByServer(check.report)}
       users={users}
+      overriders={overriders}
       roots={roots}
       onProjects={onProjects}
       shared={{ ...sharedLookup(data.source), onOverride }}
       onOpenProject={onOpenProject}
+      locked={unsaved}
       onUnsavedChange={onUnsavedChange}
       defaults={defaults}
       onInherit={onInherit}
@@ -523,7 +531,7 @@ function MCPEditDialog({
   onClose: () => void;
   onSaved: (server?: MCPServer, users?: string[]) => void;
 }) {
-  const { servers, defaults, files, users } = model;
+  const { servers, defaults, files, users, overriders } = model;
   const server = editing ? servers[editing] : undefined;
   // skillshare mcp serve has its own tab; an edit of such a server opens it again.
   const serve = editing === '' ? addMode === 'serve' : isServeCommand(server);
@@ -549,6 +557,7 @@ function MCPEditDialog({
       existingNames={Object.keys(servers)}
       availableTargets={files}
       users={editing ? users[editing] : undefined}
+      overriders={editing ? overriders[editing] : undefined}
       roots={model.roots}
       projectStatus={
         editing
@@ -906,6 +915,7 @@ export default function MCPPage() {
               onProjects={(n, picked) => void saveProjects(n, picked)}
               onOverride={(name, root) => setOverriding({ name, root })}
               onOpenProject={openProject}
+              unsaved={rowsUnsaved}
               onUnsavedChange={setRowsUnsaved}
               onMenu={openMenu}
               onImport={setImporting}

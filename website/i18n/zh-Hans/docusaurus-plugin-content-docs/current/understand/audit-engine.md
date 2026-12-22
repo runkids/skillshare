@@ -85,7 +85,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `persistence` | 提及 payload、malware 或 backdoor 的持久化指令 |
 | `data-exfiltration` | 通过 `dig`/`nslookup`/`host` 结合子域名中的命令替换进行的 DNS 数据渗出 |
 | `self-propagation` | 将 payload 传播到其他文件或项目的自我复制指令 |
-| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
+| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`/`ASIA...`）、GitHub 令牌（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
 | `reference-escapes-root` | 显式引用解析到 skill 目录之外 |
 
 > **为什么是 high？** 隐藏的 Unicode 字符可以让恶意指令在代码审查中不可见。双向文本控制字符可以重新排列可见文本以伪装恶意代码（Trojan Source）。Base64 混淆是绕过人工检查的常见手段。像 `rm -rf /` 这样的破坏性命令可能造成不可逆的损害。`curl | bash` 是经典的远程代码执行向量——获取的内容会直接在你的 shell 中运行。配置/记忆文件污染会跨 AI 会话持续存在。DNS 渗出将窃取的数据编码在子域名查询中。自我传播指令会制造仓库蠕虫。skill 文件中的硬编码机密（API 密钥、令牌、私钥）表明凭证已泄露或存在故意的凭证暴露——两者都是应该审查的供应链风险。

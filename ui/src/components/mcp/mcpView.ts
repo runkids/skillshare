@@ -101,6 +101,47 @@ export function sharedUsers(source?: {
   return users;
 }
 
+/** The projects that override each global server; removing it or making it shared drops those overrides. */
+export function globalOverrides(source?: {
+  servers: Record<string, MCPServer>;
+  projects?: Record<string, MCPProject>;
+}): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const root of Object.keys(source?.projects ?? {}).sort()) {
+    for (const name of Object.keys(source?.projects?.[root].overrides ?? {})) {
+      const server = source?.servers[name];
+      if (!server || isShared(server)) continue;
+      (out[name] ??= []).push(root);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether a change belongs on the MCP page: a global file, a shared server's entry in a
+ * project that uses it, or a global server's Pi entry in a project, which only its override
+ * writes, or removes once cleared. A project's own server of that name and its switches stay
+ * on that project's tab.
+ */
+export const inPageScope =
+  (
+    source:
+      | { servers: Record<string, MCPServer>; projects?: Record<string, MCPProject> }
+      | undefined,
+    users: Record<string, string[]>,
+  ) =>
+  (change: { name: string; target: string; root?: string; switch?: boolean }) => {
+    if (!change.root || users[change.name]?.includes(change.root)) return true;
+    const server = source?.servers[change.name];
+    return (
+      change.target === 'pi' &&
+      !change.switch &&
+      Boolean(server) &&
+      !isShared(server) &&
+      !source?.projects?.[change.root]?.servers?.[change.name]
+    );
+  };
+
 /**
  * Where a shared server goes: in each project that uses it, the targets that project's
  * override names, else the server's own, else the project's, else the default. Used by no

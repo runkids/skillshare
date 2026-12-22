@@ -132,15 +132,7 @@ func TestScan_CountsOnlyLoadsInsideTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cache := t.TempDir()
-	src := Source{Agent: "claude", ConfigDir: root}
-	if got := scanAt(src, since, cache, false, now, false); len(got.Events) != 1 {
-		t.Fatalf("read-only scan: %+v", got)
-	}
-	if files, err := os.ReadDir(cache); err != nil || len(files) != 0 {
-		t.Fatalf("read-only scan changed cache: %v, %v", files, err)
-	}
-	report := Scan(src, since, cache, false)
+	report := Scan(Source{Agent: "claude", ConfigDir: root}, since, t.TempDir(), false)
 
 	if report.Sessions != 1 {
 		t.Errorf("sessions = %d, want 1", report.Sessions)
@@ -215,7 +207,7 @@ func TestScan_CacheOnlyIgnoresAScanTooOldToTrust(t *testing.T) {
 
 	// The scan above ran at the machine's clock; ask as if much later.
 	later := time.Now().Add(maxCacheAge + time.Hour)
-	report := scanAt(src, now.AddDate(0, 0, -Days), cache, true, later, true)
+	report := scanAt(src, now.AddDate(0, 0, -Days), cache, true, later)
 
 	if report.Sessions != 0 {
 		t.Fatalf("a stale scan still answered: %+v", report)
@@ -668,16 +660,6 @@ func TestReaderTarget_NamesTheTargetsThatCountedTheSameLoads(t *testing.T) {
 	lint := codex.Skill("/src/lint", "lint", 10)
 	universal.Skill("/src/review", "review", 10)
 
-	loads := make(LoadSet)
-	loads.Add(codex, 0)
-	loads.Add(universal, 0)
-	if len(loads) != 1 {
-		t.Fatalf("duplicate shared load: %d", len(loads))
-	}
-	loads.Add(codex, 1)
-	if len(loads) != 2 {
-		t.Fatalf("lost independent load: %d", len(loads))
-	}
 	if got := strings.Join(codex.Summary().Shared, " "); got != "universal" {
 		t.Errorf("codex shared = %q, want universal", got)
 	}
@@ -707,5 +689,77 @@ func TestSharingLogs_NamesTheTargetsReadingTheSameLogs(t *testing.T) {
 
 	if got := strings.Join(SharingLogs("universal", targets, ""), " "); got != "codex universal" {
 		t.Errorf("sharing = %q, want codex universal", got)
+	}
+}
+
+func TestCodexSkips(t *testing.T) {
+	cases := map[string]struct {
+		line string
+		want bool
+	}{
+		"the conversation so far":  {`{"timestamp":"t","ordinal":7,"type":"compacted","payload":{"type":"function_call"}}`, true},
+		"a tool call":              {`{"timestamp":"t","type":"response_item","payload":{"type":"function_call"}}`, false},
+		"the session's folder":     {`{"timestamp":"t","type":"session_meta","payload":{"cwd":"/w"}}`, false},
+		"a turn's folder":          {`{"timestamp":"t","type":"turn_context","payload":{"cwd":"/w"}}`, false},
+		"type after the payload":   {`{"payload":{"type":"function_call"},"type":"response_item"}`, false},
+		"type written with spaces": {`{"type": "response_item", "payload": {"type": "function_call"}}`, false},
+		"no type near the start":   {`{"timestamp":"` + strings.Repeat("0", 300) + `","type":"compacted"}`, false},
+	}
+	for name, c := range cases {
+		if got := codexSkips([]byte(c.line)); got != c.want {
+			t.Errorf("%s: skipped = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// A compacted line is dropped whole, however long, and the lines around it still count.
+func TestParseCodex_ReadsOnAfterALongSkippedLine(t *testing.T) {
+	call := func(skill string) string {
+		return `{"timestamp":"` + stamp(1) + `","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"cmd\":\"cat /s/` + skill + `/SKILL.md\"}"}}` + "\n"
+	}
+	compacted := `{"timestamp":"` + stamp(1) + `","type":"compacted","payload":{"text":"` + strings.Repeat("/s/old/SKILL.md ", 10_000) + `"}}` + "\n"
+
+	events := parseText(t, parseCodex, call("before")+compacted+compacted+call("after")+strings.TrimSuffix(compacted, "\n"))
+
+	if len(events) != 2 || events[0].Dir != "/s/before" || events[1].Dir != "/s/after" {
+		t.Fatalf("events = %+v", events)
+	}
+}
+
+func TestScan_KeepsEachLogsLoadsWhenReadingManyAtOnce(t *testing.T) {
+	config, cache := t.TempDir(), t.TempDir()
+	const logs = 5 * scanWorkers
+	for i := range logs {
+		id := strconv.Itoa(i)
+		write(t, filepath.Join(config, "projects", "p", id+".jsonl"), claudeNote(id, "/s/"+id, "", 1))
+	}
+
+	report := scanAt(Source{Agent: "claude", ConfigDir: config}, now.AddDate(0, 0, -Days), cache, false, now)
+
+	dirs := map[string]bool{}
+	for _, e := range report.Events {
+		dirs[e.Dir] = true
+	}
+	if report.Sessions != logs || len(report.Events) != logs || len(dirs) != logs {
+		t.Fatalf("sessions = %d, events = %d, skills = %d, want %d of each", report.Sessions, len(report.Events), len(dirs), logs)
+	}
+}
+
+func TestReaderTarget_CacheOnlyDoesNotWaitForAScan(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	scanMu.Lock() // a scan in progress
+	defer scanMu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		NewReader(true, nil).Target("claude", config.TargetConfig{Path: filepath.Join(home, ".claude", "skills")}, "")
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cache-only read waited for the scan")
 	}
 }

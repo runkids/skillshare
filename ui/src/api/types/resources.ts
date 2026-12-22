@@ -279,5 +279,6 @@ export interface CollectScanResult {
 export interface CollectResult {
   pulled: string[];
   skipped: string[];
+  warnings?: Record<string, string>;
   failed: Record<string, string>;
 }

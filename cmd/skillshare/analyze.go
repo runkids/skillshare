@@ -429,15 +429,13 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		}
 	}
 	reader := usage.NewReader(false, targets)
-	if opts.bySkill != "" {
-		reader.ReadOnlyAt = time.Now()
-	}
 	used := readUsage(counted, targets, projectRoot, reader)
 	entries = counted[:len(entries)]
 	failures := lintFailures(discovered, entries, opts)
 	if opts.bySkill != "" {
 		rows := groupBySkill(entries, used, targets, sourcePath, opts)
-		report := skillReport{Days: usage.Days, From: reader.ReadOnlyAt.AddDate(0, 0, -usage.Days), To: reader.ReadOnlyAt, Skills: rows}
+		now := time.Now()
+		report := skillReport{Days: usage.Days, From: now.AddDate(0, 0, -usage.Days), To: now, Skills: rows}
 		if opts.json {
 			return writeJSONResult(&report, lintGateError(failures, opts))
 		}

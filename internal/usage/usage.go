@@ -247,11 +247,9 @@ var scanMu sync.Mutex
 // Reader reads usage for the targets of one command or request. Targets that share
 // an agent's logs, as a project's target does with the global one, read them once.
 type Reader struct {
-	// ReadOnlyAt fixes the window end and skips cache writes when nonzero.
-	ReadOnlyAt time.Time
-	cacheOnly  bool
-	accounts   []Source // the logs of configured accounts, such as a second Codex
-	indexes    map[Source]*index
+	cacheOnly bool
+	accounts  []Source // the logs of configured accounts, such as a second Codex
+	indexes   map[Source]*index
 }
 
 // NewReader returns a reader. With cacheOnly it answers from the last scan and
@@ -267,6 +265,16 @@ func NewReader(cacheOnly bool, targets map[string]config.TargetConfig) *Reader {
 		}
 	}
 	return r
+}
+
+// scan reads one source's loads. The cache file is replaced whole, so a cache-only
+// read needs no turn and never waits for a scan in progress, which can take a minute.
+func (r *Reader) scan(src Source) Report {
+	if !r.cacheOnly {
+		scanMu.Lock()
+		defer scanMu.Unlock()
+	}
+	return Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
 }
 
 // Target is the usage of one target's skills.
@@ -302,13 +310,7 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	for _, src := range srcs {
 		ix, done := r.indexes[src]
 		if !done {
-			scanMu.Lock()
-			now := r.ReadOnlyAt
-			if now.IsZero() {
-				now = time.Now()
-			}
-			report := scanAt(src, now.AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly, now, r.ReadOnlyAt.IsZero())
-			scanMu.Unlock()
+			report := r.scan(src)
 			if report.Sessions > 0 {
 				ix = newIndex(src.Agent, report.Events)
 			}
