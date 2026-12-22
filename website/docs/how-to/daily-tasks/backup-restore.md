@@ -27,7 +27,7 @@ Backups are created automatically before:
 - `skillshare sync agents` (agent targets only)
 - `skillshare target remove`
 
-**Location:** `~/.local/share/skillshare/backups/<timestamp>/` (agent backups appear as `<target>-agents/` next to the regular `<target>/` directories).
+**Location:** `~/.local/share/skillshare/backups/<timestamp>/` (agent backups appear as `<target>-agents/` next to the regular `<target>/` directories; if a target name ends in `-agents`, its skills are stored under `<target>.skills/`).
 
 **Scope:** Only local target content is captured. Merge-mode symlinks are skipped because they point into your source — `sync` recreates them. See [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up).
 

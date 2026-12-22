@@ -26,7 +26,7 @@ flowchart LR
 - `skillshare sync agents` (agent target만)
 - `skillshare target remove`
 
-**위치:** `~/.local/share/skillshare/backups/<timestamp>/` (agent 백업은 일반 `<target>/` 디렉터리 옆에 `<target>-agents/`로 나타남).
+**위치:** `~/.local/share/skillshare/backups/<timestamp>/` (agent 백업은 일반 `<target>/` 디렉터리 옆에 `<target>-agents/`로 나타남. 대상 이름이 `-agents`로 끝나면 skill은 `<target>.skills/`에 저장됩니다).
 
 **범위:** 로컬 target 콘텐츠만 캡처됩니다. Merge 모드 symlink는 source를 가리키고 있어 건너뜁니다 — `sync`가 이를 다시 생성합니다. 자세한 내용은 [백업 대상](/docs/reference/commands/backup#what-gets-backed-up)을 참고하세요.
 

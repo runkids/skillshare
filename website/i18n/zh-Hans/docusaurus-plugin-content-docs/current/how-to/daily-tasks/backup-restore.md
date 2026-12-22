@@ -26,7 +26,7 @@ flowchart LR
 - `skillshare sync agents`（仅 agent Target）
 - `skillshare target remove`
 
-**位置：** `~/.local/share/skillshare/backups/<timestamp>/`（agent 备份会以 `<target>-agents/` 的形式出现在常规 `<target>/` 目录旁边）。
+**位置：** `~/.local/share/skillshare/backups/<timestamp>/`（agent 备份会以 `<target>-agents/` 的形式出现在常规 `<target>/` 目录旁边；如果目标名称以 `-agents` 结尾，skill 备份会存储在 `<target>.skills/` 下）。
 
 **范围：** 只会捕获本地 Target 内容。merge 模式的符号链接会被跳过，因为它们指向你的 Source — `sync` 会重新创建它们。参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)。
 
