@@ -74,7 +74,7 @@ Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`, `herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
+| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
 | `--plugin NAME` | 從 source marketplace 選擇一個 plugin |
 | `--name NAME` | 新增或匯入時使用的邏輯套件名稱 |
 | `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
@@ -169,7 +169,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
-| [T3 Code](#t3) | 指定目錄或 Git 儲存庫 | 是 | 否 | 取代已審核的檔案 |
+| [T3 Code](#t3) | 指定目錄或 Git 儲存庫 | 是 | 否 | 記錄新的來源版本 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
@@ -257,19 +257,17 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-在 CLI 的全域模式下單獨指定 `--target t3` 來探索前端，無需清單。範例只檢查 `v0.11.0` 標籤。要追蹤分支，請用 `--source-ref` 指定分支名稱。省略此選項可追蹤預設分支。用 `update --source-ref REF --dry-run` 預覽其他版本。儲存的選擇可能與執行中的前端不同。
+Skillshare 依來源、ref 和提交追蹤 T3 Code 自訂前端，不會複製或建置前端，也不會變更 T3 的設定。
 
-僅在 macOS arm64 上，對 Roam Chat Context v0.11.0 原始提交，T3 0.1.16 顯示 `version-matched`，其他已識別版本顯示 `incompatible` 並阻止安裝。其他來源、平台或無法識別的版本顯示 `unknown`。簽章和輔助程式仍由 Roam 檢查。
+在全域模式下單獨指定 `--target t3`。來源可以是 Git 儲存庫或本機目錄，不需要 manifest。範例只檢查 `v0.11.0` 標籤，不會提示較新的標籤。要追蹤分支，請用 `--source-ref` 指定分支名稱；省略則追蹤預設分支。用 `update --source-ref REF --dry-run` 預覽其他 ref。要追蹤兩個儲存庫名稱相同的 fork，請分別指定不同的 `--name`。如果某台機器不需要追蹤，請在同步前執行 `disable --machine-local`。
 
-如需建置或安裝輔助程式，請依專案說明在受管目錄外手動操作。在 T3 中透過 **View → Use Custom Frontend… → Trust and Use** 選擇含 `index.html` 的建置目錄。
+只有 macOS arm64 上 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) 的原始提交有經過驗證的版本需求：T3 0.1.16 顯示 `version-matched`，其他版本顯示 `incompatible`。其他來源或平台，以及無法讀取 T3 版本時，顯示 `unknown`。版本相符不代表簽章、封存檔和輔助程式已通過檢查，這些由 Roam 檢查。
 
-更新受管原始碼不會重新建置另行選取的前端。請依照專案說明在工作副本中重新建置，再於 T3 中選取建置結果。
+Skillshare 不會新增不相容的前端，也不會更新到不相容的版本。同步時會略過它，將其回報為失敗並說明原因，其他 plugin 照常套用。
 
-如果更新會移除 T3 所選受管目錄中的 `index.html`，Skillshare 會阻止更新。如需更新至僅含原始碼的版本，請先在 T3 中選擇 **View → Restore Bundled Frontend**。
+請依照專案的設定說明自行建置前端並安裝所需的輔助程式，然後在 T3 中選擇 **View → Use Custom Frontend… → Trust and Use**，並選取包含 `index.html` 的資料夾。更新後，請以相同方式重新建置。Skillshare 顯示的是 T3 中已儲存的前端選擇，可能與執行中的前端不同。
 
-如果選擇受管的建置目錄，更新成功後，Skillshare 會在原處取代其中的檔案。T3 可能會直接重新載入新前端，無需再次確認信任。如需保留目前的建置，請將其複製到受管快照之外，並在 T3 中選擇該副本。
-
-先用 **View → Restore Bundled Frontend** 還原，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 僅刪除受管檔案。輔助程式與憑證由 Roam 管理。
+`skillshare plugin remove roam-chat-context --target t3 -g` 只會停止追蹤。要恢復 T3 內建的介面，請在 T3 中選擇 **View → Restore Bundled Frontend**。輔助程式和圖譜憑證由 Roam 管理。
 
 ### Herdr app {#herdr-app}
 

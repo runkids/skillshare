@@ -170,7 +170,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | 刷新经审核的来源后再次 add，仅限在 Codex 中为启用状态 |
-| [T3 Code](#t3) | 指定目录或 Git 仓库 | 是 | 否 | 替换已审核的文件 |
+| [T3 Code](#t3) | 指定目录或 Git 仓库 | 是 | 否 | 记录新的来源版本 |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目录下的 `plugin.json`（须明确指定名称） | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
@@ -257,19 +257,17 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-在 CLI 的全局模式下单独指定 `--target t3` 来发现前端，无需清单。示例只检查 `v0.11.0` 标签。要跟踪分支，请用 `--source-ref` 指定分支名。省略此选项可跟踪默认分支。用 `update --source-ref REF --dry-run` 预览其他版本。保存的选择可能与正在运行的前端不同。
+Skillshare 按来源、ref 和提交跟踪 T3 Code 自定义前端，不会复制或构建前端，也不会更改 T3 的设置。
 
-仅在 macOS arm64 上，对 Roam Chat Context v0.11.0 原始提交，T3 0.1.16 显示 `version-matched`，其他已识别版本显示 `incompatible` 并阻止安装。其他来源、平台或无法识别的版本显示 `unknown`。签名和辅助程序仍由 Roam 检查。
+在全局模式下单独指定 `--target t3`。来源可以是 Git 仓库或本地目录，无需清单。示例只检查 `v0.11.0` 标签，不会提示更新的标签。要跟踪分支，请用 `--source-ref` 指定分支名；省略则跟踪默认分支。用 `update --source-ref REF --dry-run` 预览其他 ref。要跟踪两个仓库名相同的 fork，请分别指定不同的 `--name`。如果某台机器不需要跟踪，请在同步前运行 `disable --machine-local`。
 
-如需构建或安装辅助程序，请按项目说明在托管目录外手动操作。在 T3 中通过 **View → Use Custom Frontend… → Trust and Use** 选择含 `index.html` 的构建目录。
+只有 macOS arm64 上 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) 的原始提交有经过验证的版本要求：T3 0.1.16 显示 `version-matched`，其他版本显示 `incompatible`。其他来源或平台，以及无法读取 T3 版本时，显示 `unknown`。版本匹配不代表签名、归档文件和辅助程序已通过检查，这些由 Roam 检查。
 
-更新托管源码不会重新构建单独选择的前端。请按照项目说明在工作副本中重新构建，然后在 T3 中选择构建结果。
+Skillshare 不会添加不兼容的前端，也不会更新到不兼容的版本。同步时会跳过它，将其报告为失败并说明原因，其他 plugin 照常应用。
 
-如果更新会移除 T3 所选托管目录中的 `index.html`，Skillshare 会阻止更新。如需更新到仅含源码的版本，请先在 T3 中选择 **View → Restore Bundled Frontend**。
+请按照项目的设置说明自行构建前端并安装所需的辅助程序，然后在 T3 中选择 **View → Use Custom Frontend… → Trust and Use**，并选取包含 `index.html` 的文件夹。更新后，请用同样的方法重新构建。Skillshare 显示的是 T3 中已保存的前端选择，可能与正在运行的前端不同。
 
-如果选择托管的构建目录，更新成功后，Skillshare 会原地替换其中的文件。T3 可能会直接重新加载新前端，无需再次确认信任。如需保持当前构建不变，请将其复制到托管快照之外，并在 T3 中选择该副本。
-
-先用 **View → Restore Bundled Frontend** 恢复，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 仅删除托管文件。辅助程序和凭据由 Roam 管理。
+`skillshare plugin remove roam-chat-context --target t3 -g` 只会停止跟踪。要恢复 T3 自带的界面，请在 T3 中选择 **View → Restore Bundled Frontend**。辅助程序和图谱凭据由 Roam 管理。
 
 ### Herdr app {#herdr-app}
 

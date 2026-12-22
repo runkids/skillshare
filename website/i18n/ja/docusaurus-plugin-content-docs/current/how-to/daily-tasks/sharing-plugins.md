@@ -39,7 +39,7 @@ Cursor と Antigravity
 コンテナ内で動作しているダッシュボードは、ホストマシンにのみインストールされているプラグインを
 管理できません。ローカルの CLI を使うか、ネイティブクライアントと並べて skillshare を実行してください。
 
-インストール Target は **Claude Code、Codex、Cursor、[T3 Code](../../reference/commands/plugin.md#t3)、Antigravity Desktop、Antigravity CLI、
+インストール Target は **Claude Code、Codex、Cursor、[T3 Code](../../reference/commands/plugin.md#t3)（ソースの追跡のみ）、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Pi、OpenCode** です。Grok は Import 前にネイティブなインストールと信頼設定が
 必要です。Muse Code は、プラグインの hooks と MCP サーバーを `muse plugins approve` で承認した後にのみ
 実行します。Skillshare がそれらを承認することはありません。Kimi、Hermes、Devin のフォーマットは検出可能ですが、自動インストールは利用できず、

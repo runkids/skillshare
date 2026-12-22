@@ -69,7 +69,7 @@ Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォ
 
 | オプション | 意味 |
 |---|---|
-| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`, `herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
+| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`、`herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
 | `--plugin NAME` | source のマーケットプレイスから 1 つの plugin を選択 |
 | `--name NAME` | 追加またはインポート時の論理的な package 名 |
 | `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
@@ -162,7 +162,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins ルートマニフェスト、または Claude マニフェスト | Yes | No | レビュー済みの Source を更新して再度 add。Codex で有効な場合のみ |
-| [T3 Code](#t3) | 明示したディレクトリまたは Git | はい | いいえ | 確認したファイルを置換 |
+| [T3 Code](#t3) | 明示したディレクトリまたは Git | はい | いいえ | 新しいソースのリビジョンを記録 |
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
 | Pi | `pi` resources を持つ `package.json`、または `pi-package` キーワードと慣例的な resource フォルダ | Yes | Yes（ネイティブな project trust が必要） | 管理下 source スナップショットを更新 |
@@ -238,19 +238,17 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-検出は CLI のグローバルモードで `--target t3` を単独指定します。マニフェストは不要です。例では `v0.11.0` タグのみを確認します。ブランチを追跡するには `--source-ref` にその名前を指定します。省略すると既定のブランチを追跡します。別の ref は `update --source-ref REF --dry-run` で確認します。保存済みの選択と実行中の画面は異なる場合があります。
+Skillshare は T3 Code のカスタムフロントエンドを、ソース、ref、コミットで追跡します。ファイルのコピーやビルド、T3 の設定変更は行いません。
 
-macOS arm64 で Roam Chat Context v0.11.0 の元のコミットに限り、T3 0.1.16 は `version-matched`、他の既知の版は `incompatible` でインストールを止めます。他のソースや環境、版が不明な場合は `unknown` です。署名やヘルパーは Roam が確認します。
+グローバルモードで `--target t3` だけを指定します。ソースには Git リポジトリかローカルディレクトリを使え、マニフェストは不要です。例では `v0.11.0` タグだけを確認し、新しいタグは通知しません。ブランチを追跡するには `--source-ref` にブランチ名を指定します。省略すると既定のブランチを追跡します。別の ref は `update --source-ref REF --dry-run` でプレビューできます。同じリポジトリ名のフォークを 2 つ追跡するには、それぞれに別の `--name` を付けます。特定のマシンで追跡しない場合は、同期前に `disable --machine-local` を実行します。
 
-必要なビルドやヘルパーの導入はプロジェクトの手順に従い、管理外のコピーで行います。T3 の **View → Use Custom Frontend… → Trust and Use** で `index.html` のあるビルドを選びます。
+要件を確認済みなのは、macOS arm64 での [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) の元のコミットだけです。T3 0.1.16 なら `version-matched`、それ以外のバージョンなら `incompatible` です。ほかのソースやプラットフォーム、T3 のバージョンを読み取れない場合は `unknown` になります。バージョンが一致しても、署名、アーカイブ、ヘルパーは確認されません。これらは Roam が確認します。
 
-管理対象のソースを更新しても、別に選択したフロントエンドは再ビルドされません。プロジェクトの手順に従って作業コピーで再ビルドし、T3 で選択してください。
+互換性のないフロントエンドは追加できず、そのバージョンへの更新もできません。同期ではスキップして理由とともに失敗と報告し、ほかのプラグインはそのまま適用します。
 
-T3 で選択した管理対象のビルドから `index.html` がなくなる更新はブロックされます。ソースのみの更新を適用するには、先に T3 で **View → Restore Bundled Frontend** を選びます。
+ビルドとヘルパーのインストールは、プロジェクトのセットアップ手順に従って自分で行います。その後、T3 で **View → Use Custom Frontend… → Trust and Use** を選び、`index.html` のあるフォルダーを指定します。更新後も同じ手順で再ビルドしてください。Skillshare が表示する保存済みのフロントエンドは T3 に保存された選択で、実行中のものとは異なる場合があります。
 
-管理対象のビルドを選ぶと、更新に成功したときに同じ場所のファイルが置き換わります。T3 は信頼の確認を再度求めずに新しいフロントエンドを読み込むことがあります。選択したビルドをそのまま使い続けるには、管理対象のスナップショットの外にコピーし、T3 でそのコピーを選んでください。
-
-**View → Restore Bundled Frontend** で戻してから `skillshare plugin remove roam-chat-context --target t3 -g` で管理ファイルだけを削除します。ヘルパーと認証情報は Roam で管理します。
+`skillshare plugin remove roam-chat-context --target t3 -g` は追跡をやめるだけです。T3 標準の画面に戻すには、T3 で **View → Restore Bundled Frontend** を選びます。ヘルパーとグラフの認証情報は Roam で管理します。
 
 ### Herdr app {#herdr-app}
 

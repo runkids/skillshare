@@ -39,7 +39,7 @@ Cursor and Antigravity desktop instead receive complete files in their local plu
 A dashboard running inside a container cannot manage plugins installed only on
 the host machine. Use the local CLI, or run Skillshare beside the native clients.
 
-Install targets are **Claude Code, Codex, Cursor, [T3 Code](../../reference/commands/plugin.md#t3), Antigravity Desktop, Antigravity CLI,
+Install targets are **Claude Code, Codex, Cursor, [T3 Code](../../reference/commands/plugin.md#t3) (source tracking only), Antigravity Desktop, Antigravity CLI,
 GitHub Copilot CLI, Muse Code, Pi, and OpenCode**. Grok requires native installation and trust
 before import. Muse Code runs a plugin's hooks and MCP servers only after you approve
 them with `muse plugins approve`; Skillshare never approves them. Kimi, Hermes, and Devin formats are discoverable; their automatic

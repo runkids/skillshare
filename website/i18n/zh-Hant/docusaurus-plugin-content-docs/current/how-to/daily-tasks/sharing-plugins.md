@@ -31,7 +31,7 @@ Codex 的話，Codex 桌面 app 內附的 CLI 也算；Codex 裝在其他位置�
 Cursor 與 Antigravity desktop 則是直接在其本機 plugin 目錄中接收完整的檔案。
 在容器中執行的 dashboard 無法管理僅安裝在主機上的 plugin。請改用本機 CLI，或將 Skillshare 與原生 client 並行執行。
 
-安裝 target 包含 **Claude Code、Codex、Cursor、[T3 Code](../../reference/commands/plugin.md#t3)、Antigravity Desktop、Antigravity CLI、
+安裝 target 包含 **Claude Code、Codex、Cursor、[T3 Code](../../reference/commands/plugin.md#t3)（僅追蹤來源）、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Pi 與 OpenCode**。Grok 需要先在原生環境安裝並信任後才能匯入。
 Muse Code 只有在你用 `muse plugins approve` 核准後，才會執行 plugin 的 hooks 與 MCP server；
 Skillshare 絕不會核准它們。

@@ -39,7 +39,7 @@ Cursor와 Antigravity 데스크톱은 대신 로컬 플러그인 디렉터리에
 컨테이너 안에서 실행되는 대시보드는 호스트 머신에만 설치된 플러그인을 관리할 수
 없습니다. 로컬 CLI를 사용하거나, 네이티브 클라이언트 옆에서 Skillshare를 실행하세요.
 
-설치 Target은 **Claude Code, Codex, Cursor, [T3 Code](../../reference/commands/plugin.md#t3), Antigravity Desktop, Antigravity CLI,
+설치 Target은 **Claude Code, Codex, Cursor, [T3 Code](../../reference/commands/plugin.md#t3)(소스 추적만), Antigravity Desktop, Antigravity CLI,
 GitHub Copilot CLI, Muse Code, Pi, OpenCode**입니다. Grok은 import 전에 네이티브 설치와 신뢰
 설정이 필요합니다. Muse Code는 plugin의 hooks와 MCP 서버를 `muse plugins approve`로 승인한 뒤에만
 실행하며, Skillshare는 이를 승인하지 않습니다. Kimi, Hermes, Devin 형식은 검색은 가능하지만 자동 설치는 불가능하며

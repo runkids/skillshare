@@ -162,7 +162,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트 |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins 루트 매니페스트, 또는 Claude 매니페스트 | 예 | 아니요 | 검토된 Source를 갱신한 뒤 다시 add, Codex에서 활성화된 경우에만 |
-| [T3 Code](#t3) | 명시한 디렉터리 또는 Git | 예 | 아니요 | 검토한 파일 교체 |
+| [T3 Code](#t3) | 명시한 디렉터리 또는 Git | 예 | 아니요 | 새 소스 리비전 기록 |
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |
 | Pi | `pi` 리소스가 있는 `package.json`, 또는 `pi-package` 키워드와 관례적인 리소스 폴더 | 예 | 예, 네이티브 project trust 사용 시 | 관리되는 source 스냅샷 새로고침 |
@@ -237,19 +237,17 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-CLI 전역 모드에서 `--target t3`만 지정해 검색합니다. 매니페스트는 필요 없습니다. 예시에서는 `v0.11.0` 태그만 확인합니다. 브랜치를 추적하려면 `--source-ref`에 이름을 지정하세요. 생략하면 기본 브랜치를 추적합니다. 다른 ref는 `update --source-ref REF --dry-run`으로 확인합니다. 저장된 선택과 실행 중인 화면은 다를 수 있습니다.
+Skillshare는 T3 Code 사용자 지정 프런트엔드의 소스, ref, 커밋을 추적합니다. 파일을 복사하거나 빌드하지 않으며 T3 설정도 바꾸지 않습니다.
 
-macOS arm64에서 Roam Chat Context v0.11.0 원본 커밋만 T3 0.1.16과 `version-matched`로 표시합니다. 확인된 다른 버전은 `incompatible`로 설치를 차단합니다. 다른 소스와 플랫폼 또는 버전 확인 실패 시 `unknown`입니다. 서명과 도우미는 Roam에서 확인합니다.
+전역 모드에서 `--target t3`만 지정하세요. 소스는 Git 저장소나 로컬 디렉터리일 수 있으며 매니페스트는 필요 없습니다. 예시는 `v0.11.0` 태그만 확인하고 새 태그는 알리지 않습니다. 브랜치를 추적하려면 `--source-ref`에 브랜치 이름을 지정하세요. 생략하면 기본 브랜치를 추적합니다. 다른 ref는 `update --source-ref REF --dry-run`으로 미리 볼 수 있습니다. 저장소 이름이 같은 포크 두 개를 추적하려면 각각 다른 `--name`을 지정하세요. 특정 컴퓨터에서 추적하지 않으려면 동기화 전에 `disable --machine-local`을 실행하세요.
 
-빌드 또는 도우미 설치가 필요하면 프로젝트 안내에 따라 관리 폴더 밖에서 직접 진행하세요. T3의 **View → Use Custom Frontend… → Trust and Use**에서 `index.html`이 있는 빌드를 선택합니다.
+요구 사항이 확인된 것은 macOS arm64에서 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0)의 원본 커밋뿐입니다. T3 0.1.16이면 `version-matched`, 다른 버전이면 `incompatible`입니다. 다른 소스나 플랫폼이거나 T3 버전을 읽을 수 없으면 `unknown`입니다. 버전이 일치해도 서명, 아카이브, 도우미까지 확인된 것은 아닙니다. 이는 Roam이 확인합니다.
 
-관리 소스를 업데이트해도 별도로 선택한 프런트엔드는 다시 빌드되지 않습니다. 프로젝트 지침에 따라 작업 복사본에서 다시 빌드한 후 T3에서 선택하세요.
+호환되지 않는 프런트엔드는 추가할 수 없고, 그런 버전으로 업데이트할 수도 없습니다. 동기화할 때는 건너뛰고 이유와 함께 실패로 표시하며, 다른 플러그인은 그대로 적용합니다.
 
-T3에서 선택한 관리 빌드의 `index.html`을 삭제하는 업데이트는 차단됩니다. 소스만 포함된 업데이트를 적용하려면 먼저 T3에서 **View → Restore Bundled Frontend**를 선택하세요.
+빌드와 도우미 설치는 프로젝트의 설정 안내에 따라 직접 진행하세요. 그런 다음 T3에서 **View → Use Custom Frontend… → Trust and Use**를 선택하고 `index.html`이 있는 폴더를 지정하세요. 업데이트한 뒤에도 같은 방법으로 다시 빌드하세요. Skillshare에 표시되는 저장된 프런트엔드는 T3에 저장된 선택이며, 실행 중인 것과 다를 수 있습니다.
 
-관리 중인 빌드를 선택하면 업데이트 성공 시 같은 경로의 파일이 교체됩니다. T3는 신뢰 여부를 다시 묻지 않고 새 프런트엔드를 불러올 수 있습니다. 현재 빌드를 그대로 유지하려면 관리 스냅샷 밖에 복사한 뒤 T3에서 그 복사본을 선택하세요.
-
-**View → Restore Bundled Frontend**로 복원한 뒤 `skillshare plugin remove roam-chat-context --target t3 -g`로 관리 파일만 제거하세요. 도우미와 인증 정보는 Roam에서 관리합니다.
+`skillshare plugin remove roam-chat-context --target t3 -g`는 추적만 중지합니다. T3 기본 화면으로 돌아가려면 T3에서 **View → Restore Bundled Frontend**를 선택하세요. 도우미와 그래프 인증 정보는 Roam에서 관리합니다.
 
 ### Herdr app {#herdr-app}
 

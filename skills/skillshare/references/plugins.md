@@ -2,7 +2,7 @@
 
 Plugins are complete native packages, not standalone skills. Keep their components
 together. Install targets: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias),
-`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, `t3`, and `herdr-app`. Grok supports native import/removal,
+`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, `t3` (source tracking only), and `herdr-app`. Grok supports native import/removal,
 with trust/install handled in Grok. Kimi, Hermes, and Devin are discovery-only.
 Read `targetDefinitions` from JSON output instead of assuming every format supports
 all operations. `targetInfo` reports per-target components, version, and problems.
@@ -429,16 +429,14 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-Discover a T3 frontend from the CLI with `--target t3` alone in global mode. A local directory needs no manifest. Share the repository and ref across machines. The example checks the `v0.11.0` tag only and won’t announce newer tags. To follow a branch, pass its name to `--source-ref` or omit the flag for the default branch. Preview a different one with `update --source-ref REF --dry-run`. Each machine can opt out with `disable --machine-local` before syncing.
+Skillshare tracks a T3 Code custom frontend by its source, ref and commit. It doesn't copy or build the frontend, or change T3's settings.
 
-The saved frontend can differ from what is running. Only the original Roam Chat Context v0.11.0 commit on macOS arm64 has a verified requirement. T3 0.1.16 is `version-matched`. Other identified versions are `incompatible` and block installation. Missing or ambiguous builds and other sources or platforms are `unknown`. A version match leaves signature, archive and helper checks to Roam.
+Pass `--target t3` on its own, in global mode. The source can be a Git repository or a local directory, and needs no manifest. The example checks the `v0.11.0` tag only and won't announce newer tags. To follow a branch, pass its name to `--source-ref`, or omit the flag for the default branch. Preview a different ref with `update --source-ref REF --dry-run`. To track two forks with the same repository name, give each its own `--name`. A machine can opt out with `disable --machine-local` before syncing.
 
-Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`.
+Only the original Roam Chat Context v0.11.0 commit on macOS arm64 has a verified requirement: T3 0.1.16 is `version-matched`, and any other version is `incompatible`. Other sources and platforms are `unknown`, as is a T3 version Skillshare can't read. A version match doesn't cover signatures, archives or helpers; Roam checks those.
 
-Updating the managed source does not rebuild a separately selected frontend. Rebuild it in your working copy using the project’s instructions, then select the resulting build in T3.
+Skillshare won't add an incompatible frontend or update to one. Sync skips it, reports it as failed with the reason, and still applies your other plugins.
 
-If T3’s saved directory points to a managed build, Skillshare blocks updates that would remove its `index.html`. To accept a source-only update, choose **View → Restore Bundled Frontend** in T3 first.
+Build the frontend and install any helper yourself, following the project's setup instructions. Then choose **View → Use Custom Frontend… → Trust and Use** in T3 and pick the folder that contains `index.html`. After an update, rebuild it the same way. The saved frontend Skillshare shows is T3's saved choice, which can differ from what is running.
 
-If you select a managed build, a successful update replaces its files in place. T3 can reload the new frontend without asking you to trust it again. To keep the selected build unchanged, copy it outside the managed snapshot and select that copy in T3.
-
-Choose **View → Restore Bundled Frontend** before `skillshare plugin remove roam-chat-context --target t3 -g`. Removal deletes only managed files. Manage helpers and graph credentials through Roam.
+`skillshare plugin remove roam-chat-context --target t3 -g` only stops tracking. To go back to T3's own interface, choose **View → Restore Bundled Frontend** in T3. Manage helpers and graph credentials through Roam.
