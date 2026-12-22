@@ -461,7 +461,7 @@ skillshare install owner/repo-b --name my-skill
 # ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace.
 ```
 
-`--name` や `--into` などのオプションはそのままにして、同じコマンドに `--force` を付けて再実行してください。`--force` はコマンドが選択するすべてに適用されるため、複数の skill が選択される場合は、置き換えたいものだけを `--skill` で選択してください。
+`--name` や `--into` などのオプションはそのままにして、同じコマンドに `--force` を付けて再実行してください。`--force` はコマンドが選択するすべてに適用されるため、一部の skill だけを置き換えるには、`--all` や `--yes` の代わりに `--skill` を使ってください。`--track` では常にリポジトリ全体が置き換えられます。
 
 ## よくある使用例
 

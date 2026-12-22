@@ -461,7 +461,7 @@ skillshare install owner/repo-b --name my-skill
 # ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace.
 ```
 
-保留 `--name`、`--into` 等其他選項，加上 `--force` 重新執行同一個指令。`--force` 會套用到該指令選取的所有項目；如果選取了多個 skill，請用 `--skill` 只選取要取代的 skill。
+保留 `--name`、`--into` 等其他選項，加上 `--force` 重新執行同一個指令。`--force` 會套用到該指令選取的所有項目；如果只想取代部分 skill，請用 `--skill` 代替 `--all` 或 `--yes`。使用 `--track` 時，一律取代整個儲存庫。
 
 ## 常見情境
 
