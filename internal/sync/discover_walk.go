@@ -150,10 +150,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	walkRoot := utils.ResolveSymlink(sourcePath)
 	metadata := sync.OnceValue(func() *install.MetadataStore {
-		store, _, err := install.ReadMetadata(walkRoot)
-		if err != nil {
-			return nil
-		}
+		store, _, _ := install.ReadMetadata(walkRoot)
 		return store
 	})
 
@@ -410,7 +407,9 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	confirmSkillVariants(skills, walkRoot)
 	if opts.parseFrontmatter || opts.collectContext {
-		applyTargetOverrides(skills, walkRoot)
+		if store := metadata(); store != nil {
+			applyTargetOverrides(skills, store.TargetOverrides)
+		}
 	}
 
 	return skills, trackedRepos, stats, nil
@@ -476,8 +475,7 @@ func walkRepoAgentsSkills(walkRoot string, repoRoots map[string]bool, skills []D
 
 // applyTargetOverrides honors saved dashboard targets even for skills formerly
 // classified as tracked. An empty override means all targets.
-func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
-	overrides := install.LoadTargetOverrides(sourceDir)
+func applyTargetOverrides(skills []DiscoveredSkill, overrides map[string][]string) {
 	for i := range skills {
 		targets, ok := overrides[skills[i].RelPath]
 		if !ok {
