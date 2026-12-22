@@ -66,6 +66,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		return items
 	}
 
+	// Build expected set
 	expected := make(map[string]resource.DiscoveredResource, len(agents))
 	for _, a := range agents {
 		expected[a.FlatName] = a
