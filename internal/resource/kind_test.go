@@ -383,8 +383,8 @@ func TestFindAgent(t *testing.T) {
 		{"solo", "old/solo.md"},                        // a disabled name match is still found
 		{"team__reviewer.md", "team/reviewer.md"},      // flat name
 		{"docs/guide", "docs/guide.MD"},
-		{"team__guide.md", "team__guide.md"},           // exact path beats an earlier flat name
-		{"team__lead.md", "team__lead.md.md"},          // a stem beats an earlier flat name
+		{"team__guide.md", "team__guide.md"},  // exact path beats an earlier flat name
+		{"team__lead.md", "team__lead.md.md"}, // a stem beats an earlier flat name
 		{"missing", ""},
 	}
 	for _, tt := range tests {
