@@ -1,0 +1,150 @@
+package sync
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"skillshare/internal/skillignore"
+	"skillshare/internal/utils"
+)
+
+// migrationFile is a file or folder of a target and its place in the source.
+type migrationFile struct {
+	path string
+	rel  string // slash path under the target, for messages
+	dst  string
+	mode os.FileMode
+}
+
+// migrationPlan lists what moves into the source before a target folder is
+// replaced with a link to it.
+type migrationPlan struct {
+	dirs  []migrationFile
+	files []migrationFile
+	kept  []string // files the source already has
+}
+
+// planMigration compares the target with the source and writes nothing. It
+// leaves out the entries skillshare made and nobody edited: the source has
+// them, and a nested skill would return under its flat name. It fails, naming
+// the files, when the replacement would lose one. force keeps the source's
+// version of a file that differs, as --force does in the other modes.
+func planMigration(targetPath, sourcePath string, ignorePatterns []string, force bool) (*migrationPlan, error) {
+	manifest, err := ReadManifest(targetPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read manifest: %w", err)
+	}
+	entries, err := os.ReadDir(targetPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read target: %w", err)
+	}
+
+	plan := &migrationPlan{}
+	var differ, links []string
+	planned := map[string]string{} // place in the source → file that goes there
+	junk := skillignore.Compile([]string{".DS_Store", "__pycache__/"})
+
+	for _, entry := range entries {
+		name := entry.Name()
+		root := filepath.Join(targetPath, name)
+		if name == ManifestFile {
+			continue
+		}
+		if utils.IsSymlinkOrJunction(root) {
+			if manifest.OwnsLink(name, root, sourcePath) {
+				continue
+			}
+		} else if entry.IsDir() && manifest.OwnsCopy(name, root, ignorePatterns) {
+			continue
+		}
+
+		dstRoot := filepath.Join(sourcePath, migrationOrigin(manifest, sourcePath, name))
+		err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			sub, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			file := migrationFile{path: path, rel: filepath.ToSlash(filepath.Join(name, sub)), dst: filepath.Join(dstRoot, sub), mode: info.Mode()}
+			existing, statErr := os.Stat(file.dst)
+
+			if info.IsDir() {
+				if statErr == nil && !existing.IsDir() {
+					if !force {
+						differ = append(differ, file.rel)
+					}
+					return filepath.SkipDir
+				}
+				plan.dirs = append(plan.dirs, file)
+				return nil
+			}
+
+			// A link to a folder, or a broken one, has no content to copy.
+			resolved, err := os.Stat(path)
+			isLink := err != nil || !resolved.Mode().IsRegular()
+			other := planned[file.dst]
+			if statErr == nil {
+				other = file.dst
+			}
+			if other != "" {
+				switch {
+				case force || junk.Match(file.rel, false):
+				case isLink:
+					links = append(links, file.rel)
+				case !contentEqual(path, other):
+					differ = append(differ, file.rel)
+				}
+				plan.kept = append(plan.kept, file.rel)
+				return nil
+			}
+			if isLink {
+				links = append(links, file.rel)
+				return nil
+			}
+			planned[file.dst] = path
+			plan.files = append(plan.files, file)
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to read target: %w", err)
+		}
+	}
+
+	var problems []string
+	if len(differ) > 0 {
+		problems = append(problems, fmt.Sprintf("local files differ from the source: %s (copy your edits into the source, or run sync --force to discard them)", ListNames(differ)))
+	}
+	if len(links) > 0 {
+		problems = append(problems, fmt.Sprintf("links to other folders cannot move into the source: %s (remove them from the target first)", ListNames(links)))
+	}
+	if len(problems) > 0 {
+		return nil, errors.New(strings.Join(problems, "; "))
+	}
+	return plan, nil
+}
+
+// migrationOrigin is the source path of the skill a target entry stands for.
+// An edited copy of a nested skill, or a folder the user put in the place of
+// its link, belongs to that skill, not to a new one under the flat name.
+func migrationOrigin(manifest *Manifest, sourcePath, name string) string {
+	if origin := filepath.FromSlash(manifest.Origins[name]); origin != "" && filepath.IsLocal(origin) {
+		return origin
+	}
+	// Merge mode and older versions record no origin.
+	if _, err := os.Stat(filepath.Join(sourcePath, name)); err == nil {
+		return name
+	}
+	nested := filepath.FromSlash(utils.FlatNameToPath(name))
+	if !filepath.IsLocal(nested) {
+		return name
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, nested, "SKILL.md")); err != nil {
+		return name
+	}
+	return nested
+}

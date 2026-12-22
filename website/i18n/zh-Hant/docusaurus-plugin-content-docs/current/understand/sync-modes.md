@@ -189,6 +189,8 @@ skillshare sync
 
 copy mode 建立且未被編輯的副本，會在這次 sync 中被替換為連結，不需要 `--force`。其他項目會保留，直到執行 `sync --force`：自建的資料夾（manifest 沒有記錄），以及 copy mode 建立後被編輯過的副本。為 `prefixed` naming 而被 copy mode 改寫 `name:` 的副本，也視為已編輯。若在同一次 sync 中同時變更 `target_naming`，副本會有新的項目名稱，因此不論是否編輯過，都會被當成孤兒項目移除；一般 `sync` 的備份中會保留它。
 
+切換到 symlink mode 時，整個 target 資料夾會被替換為連結。skillshare 建立的連結和未被編輯的副本會被移除，你自己的檔案會移入 source。如果 target 中的檔案與 source 的版本不同，或有連結指向 source 以外的資料夾，sync 會在做任何變更之前停止，並列出它們的名稱。請把你的修改複製到 source 後再次 sync，或執行 `sync --force` 保留 source 的版本。source 中沒有對應項目的連結需要手動刪除。同樣地，為 `prefixed` naming 而被改寫 `name:` 的副本也視為已編輯。
+
 ### 依 target 覆寫（建議做法）
 
 你不需要為每個 target 使用同一個全域 mode。常見的做法是：
