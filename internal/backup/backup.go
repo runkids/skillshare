@@ -448,19 +448,16 @@ func listedEntry(root, name string) string {
 	return name
 }
 
-// EntryDir resolves a listed entry to its physical directory, returning an
-// empty path if a legacy folder belongs to the other resource kind.
+// EntryDir resolves only identities listed under their actual on-disk spelling.
 func EntryDir(root, entry string) string {
-	path := filepath.Join(root, entry)
-	if target := SkillsEntryTarget(entry); target != entry {
-		if _, err := os.Stat(path); os.IsNotExist(err) {
-			if listedEntry(root, target) == entry {
-				return filepath.Join(root, target)
-			}
-			return ""
-		}
-	} else if listedEntry(root, entry) != entry {
+	dirs, err := os.ReadDir(root)
+	if err != nil || entry == "" {
 		return ""
 	}
-	return path
+	for _, d := range dirs {
+		if d.IsDir() && listedEntry(root, d.Name()) == entry {
+			return filepath.Join(root, d.Name())
+		}
+	}
+	return ""
 }

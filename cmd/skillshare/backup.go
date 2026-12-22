@@ -272,10 +272,17 @@ func previewBackup(targetName, targetPath string, width int) error {
 	return nil
 }
 
+func backupEntryLabel(entry string) string {
+	if target, ok := backup.AgentsEntryTarget(entry); ok {
+		return target + " agents"
+	}
+	return backup.SkillsEntryTarget(entry)
+}
+
 func backupTargetNames(entries []string) string {
 	names := make([]string, len(entries))
 	for i, entry := range entries {
-		names[i] = backup.SkillsEntryTarget(entry)
+		names[i] = backupEntryLabel(entry)
 	}
 	return strings.Join(names, ", ")
 }

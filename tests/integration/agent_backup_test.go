@@ -227,6 +227,7 @@ targets:
 	list.AssertSuccess(t)
 	list.AssertAnyOutputContains(t, "claude-agents")
 	list.AssertOutputNotContains(t, "claude-agents.skills")
+	list.AssertAnyOutputContains(t, "claude agents")
 	sb.RunCLI("restore", "agents", "claude", "--force", "-g").AssertSuccess(t)
 	sb.RunCLI("restore", "claude-agents", "--force", "-g").AssertSuccess(t)
 	if !sb.FileExists(filepath.Join(skills, "local-skill", "SKILL.md")) || !sb.FileExists(filepath.Join(claudeAgents, "local-helper.md")) {

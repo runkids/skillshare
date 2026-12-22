@@ -717,3 +717,14 @@ func TestSnapshotScope(t *testing.T) {
 		})
 	}
 }
+
+func TestEntryDirStoredCase(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	root := filepath.Join(BackupDir(), "2025-01-01_00-00-00")
+	if err := os.MkdirAll(filepath.Join(root, "claude-agents"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got := EntryDir(root, SkillsEntryName("claude-AGENTS")); got != "" {
+		t.Fatalf("resolved skills to %q", got)
+	}
+}

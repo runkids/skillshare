@@ -260,7 +260,7 @@ func (m restoreTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.resultMsg = theme.Danger().Render("✗") + " " + msg.err.Error()
 		} else {
-			m.resultMsg = theme.Success().Render("✓") + fmt.Sprintf(" Restored %s from %s", backup.SkillsEntryTarget(m.selectedTarget), m.selectedVersion.Label)
+			m.resultMsg = theme.Success().Render("✓") + fmt.Sprintf(" Restored %s from %s", backupEntryLabel(m.selectedTarget), m.selectedVersion.Label)
 		}
 		return m, nil
 
@@ -687,11 +687,7 @@ func (m restoreTUIModel) renderTitleLine() string {
 	if m.selectedTarget == "" {
 		return renderFrameTitle(m.termWidth, "restore", []string{countNoun(len(m.targetItems), "target")}, nil)
 	}
-	name := m.selectedTarget
-	if target, ok := backup.AgentsEntryTarget(name); ok {
-		name = target + " agents"
-	}
-	return renderFrameTitle(m.termWidth, "restore", []string{backup.SkillsEntryTarget(name), countNoun(len(m.versionItems), "backup")}, nil)
+	return renderFrameTitle(m.termWidth, "restore", []string{backupEntryLabel(m.selectedTarget), countNoun(len(m.versionItems), "backup")}, nil)
 }
 
 // renderRight renders the detail panel, or the key list while ? is on.
@@ -714,7 +710,7 @@ func (m restoreTUIModel) renderBottom() string {
 	var line string
 	switch {
 	case m.phase == phaseExecuting:
-		verb := "Restoring " + backup.SkillsEntryTarget(m.selectedTarget) + " from "
+		verb := "Restoring " + backupEntryLabel(m.selectedTarget) + " from "
 		if m.confirmAction == "delete" {
 			verb = "Deleting backup "
 		}
@@ -726,7 +722,7 @@ func (m restoreTUIModel) renderBottom() string {
 		if m.confirmAction == "delete" {
 			line = renderConfirmLine(m.termWidth, "Delete backup "+m.selectedVersion.Label+"?", true, "")
 		} else {
-			line = renderConfirmLine(m.termWidth, "Restore "+backup.SkillsEntryTarget(m.selectedTarget)+" from "+m.selectedVersion.Label+"?", false, "")
+			line = renderConfirmLine(m.termWidth, "Restore "+backupEntryLabel(m.selectedTarget)+" from "+m.selectedVersion.Label+"?", false, "")
 		}
 	case m.filtering:
 		line = renderFilterLine(m.termWidth, m.filterInput.View(), m.matchCount)
@@ -836,7 +832,7 @@ func (m restoreTUIModel) renderTargetDetail(s backup.TargetBackupSummary) string
 		b.WriteString("\n")
 	}
 
-	b.WriteString(theme.Primary().Bold(true).Render(backup.SkillsEntryTarget(s.TargetName)))
+	b.WriteString(theme.Primary().Bold(true).Render(backupEntryLabel(s.TargetName)))
 	b.WriteString("\n\n")
 
 	if isAgentBackupEntry(s.TargetName) {

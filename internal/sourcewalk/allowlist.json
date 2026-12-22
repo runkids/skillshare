@@ -321,6 +321,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "EntryDir",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "backup",
+    "note": "Resolve snapshot entries by stored name"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListInDir",
     "callee": "os.ReadDir",
     "root": "backupDir",
