@@ -122,59 +122,44 @@ func TestTargetSkills_SkillsOffMatchesStandardLinkByDestination(t *testing.T) {
 	}
 }
 
-func TestTargetSkills_SkillsOffPreservesFlatAliases(t *testing.T) {
-	src, tgt, checkout := t.TempDir(), t.TempDir(), t.TempDir()
+func TestTargetSkills_SkillsOffPreservesAliases(t *testing.T) {
+	src, checkout := t.TempDir(), t.TempDir()
 	createTempSkill(t, checkout, "notes", "notes")
 	for _, alias := range []string{"alpha", "beta"} {
-		root := filepath.Join(src, alias)
-		if err := createLink(root, checkout, false); err != nil {
-			t.Skip("links unavailable:", err)
-		}
-		if err := createLink(filepath.Join(tgt, alias+"__notes"), filepath.Join(root, "notes"), false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
-	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
-	if err != nil {
-		t.Fatal(err)
-	}
-	off := false
-	target := skillTarget(tgt, "merge")
-	target.Skills.Enabled = &off
-	got, err := TargetSkills("cursor", target, "merge", src, discovered)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertFlatNames(t, got, []string{"alpha__notes", "beta__notes"})
-}
-
-func TestTargetSkills_SkillsOffPreservesStandardAlias(t *testing.T) {
-	src, tgt, checkout := t.TempDir(), t.TempDir(), t.TempDir()
-	createTempSkill(t, checkout, "notes", "notes")
-	for _, alias := range []string{"alpha", "beta"} {
-		root := filepath.Join(src, alias)
-		if err := createLink(root, checkout, false); err != nil {
+		if err := createLink(filepath.Join(src, alias), checkout, false); err != nil {
 			t.Skip("links unavailable:", err)
 		}
 	}
-	// Only beta is included by the sharing target, under standard naming.
-	if err := createLink(filepath.Join(tgt, "notes"), filepath.Join(src, "beta", "notes"), true, src); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name  string
+		links map[string]string
+		want  []string
+	}{
+		{"flat", map[string]string{"alpha__notes": "alpha", "beta__notes": "beta"}, []string{"alpha__notes", "beta__notes"}},
+		{"standard", map[string]string{"notes": "beta"}, []string{"beta__notes"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tgt := t.TempDir()
+			for name, alias := range tc.links {
+				if err := createLink(filepath.Join(tgt, name), filepath.Join(src, alias, "notes"), tc.name == "standard", src); err != nil {
+					t.Fatal(err)
+				}
+			}
+			walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
+			if err != nil {
+				t.Fatal(err)
+			}
+			off := false
+			target := skillTarget(tgt, "merge")
+			target.Skills.Enabled = &off
+			got, err := TargetSkills("cursor", target, "merge", src, discovered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertFlatNames(t, got, tc.want)
+		})
 	}
-	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
-	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
-	if err != nil {
-		t.Fatal(err)
-	}
-	off := false
-	target := skillTarget(tgt, "merge")
-	target.Skills.Enabled = &off
-	got, err := TargetSkills("cursor", target, "merge", src, discovered)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertFlatNames(t, got, []string{"beta__notes"})
 }
 
 // With skills off nothing is synced, but links a sharing target keeps and

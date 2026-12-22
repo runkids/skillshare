@@ -291,3 +291,36 @@ func TestCleanMovedProjectDirs_DisabledTargetDoesNotSweep(t *testing.T) {
 		t.Error("disabled target must not start a legacy sweep")
 	}
 }
+
+func TestDetachSkills_RelativeLinkThroughSourceAlias(t *testing.T) {
+	if !canCreateRelativeLink() {
+		t.Skip("relative symlinks unavailable")
+	}
+	root := evalOrClean(linkedRepoSource(t))
+	src := filepath.Join(evalOrClean(t.TempDir()), "source")
+	mustLink(t, root, src)
+	tgt := evalOrClean(t.TempDir())
+	skill := filepath.Join(src, "_dev-skills", "foo")
+	managed := filepath.Join(tgt, "foo")
+	if err := createLink(managed, skill, true, src); err != nil {
+		t.Fatal(err)
+	}
+	if dest, err := os.Readlink(managed); err != nil || filepath.IsAbs(dest) {
+		t.Fatalf("expected relative link, got %q, %v", dest, err)
+	}
+	external := filepath.Join(tgt, "external")
+	if err := createLink(external, evalOrClean(skill), false); err != nil {
+		t.Fatal(err)
+	}
+
+	if status, linked, local := CheckStatusMerge(tgt, src); status != StatusMerged || linked != 1 || local != 0 {
+		t.Errorf("status = %s, %d linked, %d local; want merged, 1, 0", status, linked, local)
+	}
+	res, err := DetachSkills(onlyTarget(tgt), "gemini", src, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Removed, []string{"foo"}) || exists(managed) || !exists(external) {
+		t.Fatalf("expected only the source link to be removed: %+v", res)
+	}
+}
