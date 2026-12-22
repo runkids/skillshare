@@ -11,7 +11,7 @@ import (
 
 // ProjectDeliveries lists what sync has placed in the project folder root (an
 // absolute path): skills and agents in the project's targets, and the files of
-// extras whose target lies inside root. It reads what is on disk now, so the
+// project and top-level extras targeting this folder. It reads the disk, so the
 // list does not depend on which part of sync ran last. A link counts when it
 // points into its source; a copy counts when the target's manifest records it,
 // or for an extra when it matches its source. The paths are absolute and sorted.
@@ -35,7 +35,12 @@ func ProjectDeliveries(cfg *config.Config, root string) []string {
 		}
 	}
 	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
+	key, registered := cfg.ProjectKey(root)
 	for _, extra := range cfg.EffectiveExtras() {
+		// A nested project's targets also lie inside root, but belong to its own block.
+		if owner, _, scoped := config.SplitProjectTarget(extra.Name); scoped && (!registered || owner != cfg.Projects[key].ProjectName(key)) {
+			continue
+		}
 		source := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), skillsSource)
 		for _, target := range extra.Targets {
 			path := config.ExpandPath(target.Path)

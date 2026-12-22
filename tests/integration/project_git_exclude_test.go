@@ -172,3 +172,40 @@ func TestProjectGitExclude_ShowInheritedDefault(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, `"gitExcludeOn": true`)
 }
+
+func TestProjectGitExclude_NestedProjectOptsOut(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("note", map[string]string{"SKILL.md": "---\nname: note\n---\n# Note"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	repo := filepath.Join(sb.Home, "suite")
+	app := filepath.Join(repo, "app")
+	if err := os.MkdirAll(app, 0755); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, repo, "init", "-q")
+	sb.RunCLI("project", "add", repo, "--target", "claude", "--git-exclude").AssertSuccess(t)
+	sb.RunCLI("project", "add", app, "--target", "claude", "--no-git-exclude").AssertSuccess(t)
+	for _, name := range []string{"suite", "app"} {
+		sb.RunCLI("extras", "init", name+"@rules", "--target", ".claude/rules", "--mode", "merge").AssertSuccess(t)
+		sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "extras", "projects", name, "rules", "rule.md"), "rule")
+	}
+
+	const rule = "app/.claude/rules/rule.md"
+	for _, name := range []string{"app", "suite"} {
+		sb.RunCLI("project", "sync", name).AssertSuccess(t)
+		if status := gitStatus(t, repo); !strings.Contains(status, rule) {
+			t.Fatalf("missing rule after syncing %s:\n%s\ninfo/exclude:\n%s", name, status, excludeFile(t, repo))
+		}
+	}
+
+	if exclude := excludeFile(t, repo); !strings.Contains(exclude, "\n/.claude/rules/rule.md\n") {
+		t.Fatalf("missing suite's own rule:\n%s", exclude)
+	}
+
+	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(repo, rule), "draft")
+	if status := gitStatus(t, repo); !strings.Contains(status, rule) {
+		t.Fatalf("missing draft after removing app:\n%s", status)
+	}
+}
