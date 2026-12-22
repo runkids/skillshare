@@ -38,19 +38,30 @@ func (pl *planner) collectGitRetired(d *desired, state ledger) {
 	}
 }
 
-func (pl *planner) warnGitLeftover(d *desired, state ledger) {
-	if pl.s.ProjectRoot == "" || len(state.Records) == 0 {
+func (pl *planner) warnGitLeftover(d *desired) {
+	if pl.s.ProjectRoot == "" {
 		return
+	}
+	for _, w := range d.git {
+		if w.destination.root == "" && len(w.commands) > 0 {
+			return
+		}
 	}
 	dest, err := pl.s.gitDestination("")
-	if err != nil || len(d.git[dest.identity].commands) > 0 {
+	if err != nil {
 		return
 	}
-	r, ok := state.Records[fileKey(dest.hooksFile)]
-	if !ok || !pathExists(dest.hooksFile) || !ownerGone(r.Owner) {
+	data, exists, _, err := safeRead(dest.hooksFile)
+	if err != nil || !exists {
 		return
 	}
-	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s may still run, but the config that created them, %s, no longer exists. Check the file, then delete it to stop the hooks, or keep them by declaring them in an entry file and running 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, r.Owner))
+	header, _, _ := strings.Cut(string(data), "\n")
+	source, generated := strings.CutPrefix(header, gitHeaderPrefix)
+	owner, complete := strings.CutSuffix(source, ".")
+	if !generated || !complete || owner == "" || !ownerGone(owner) {
+		return
+	}
+	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s may still run, but the config that created them, %s, no longer exists. Check the file, then delete it to stop the hooks, or keep them by declaring every one you want in an entry file and running 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, owner))
 }
 
 func (d *desired) skipGitRoot(root string) {
@@ -101,6 +112,7 @@ func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error)
 	f := &filePlan{path: d.hooksFile, target: "git", root: d.root, base: d.base, kind: kindFile, before: data, after: data, exists: exists, mode: 0644, section: current}
 	filekey := fileKey(d.hooksFile)
 	r, owned := state.Records[filekey]
+	owned = owned && (exists || !ownerGone(r.Owner))
 	blocked, message := false, ""
 	switch {
 	case owned && r.Owner != owner && (!ownerGone(r.Owner) || !replace):

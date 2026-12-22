@@ -79,6 +79,11 @@ func TestGitHooksCLILifecycle(t *testing.T) {
 }
 
 func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
+	t.Run("replace", func(t *testing.T) { testGitHooksRemovedWorktree(t, false) })
+	t.Run("delete then add", func(t *testing.T) { testGitHooksRemovedWorktree(t, true) })
+}
+
+func testGitHooksRemovedWorktree(t *testing.T, deleteFile bool) {
 	sb := newHooksSandbox(t)
 	defer sb.Cleanup()
 	t.Setenv("HOME", sb.Home)
@@ -112,7 +117,15 @@ func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
 			}
 		}
 	}
-	sb.RunCLIInDir(root, "hooks", "add", "demo", "-p", "--file", entry, "--sync", "--replace").AssertSuccess(t)
+	args := []string{"hooks", "add", "demo", "-p", "--file", entry, "--sync"}
+	if deleteFile {
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		args = append(args, "--replace")
+	}
+	sb.RunCLIInDir(root, args...).AssertSuccess(t)
 	r := sb.RunCLIInDir(root, "hooks", "list", "-p")
 	r.AssertSuccess(t)
 	if strings.Contains(r.Stdout+r.Stderr, owner) {
