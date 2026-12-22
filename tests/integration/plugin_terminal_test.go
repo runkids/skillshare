@@ -11,6 +11,23 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestPluginNamedList(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	root := filepath.Join(sb.Home, "fixture")
+	const manifest = `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","description":"Demo"}`
+	sb.WriteFile(filepath.Join(root, "plugin.json"), manifest)
+	const skill = "skills/alpha/SKILL.md"
+	const original = "---\nname: alpha\ndescription: Alpha skill\n---\nAlpha body\n"
+	sb.WriteFile(filepath.Join(root, skill), original)
+	sb.RunCLI("plugin", "unpack", root, "--all-skills", "--no-mcp", "--json", "-g").AssertSuccess(t)
+	out, _ := runInTerminalOn(t, sb, "Update a plugin", "\x1b", map[string]string{"SKILLSHARE_THEME": "dark"}, "plugin", "list", "demo", "-g")
+	if !strings.Contains(out, "Bundle: demo") {
+		t.Fatalf("expected named bundle inspection, got %q", out)
+	}
+}
+
 func TestPluginNamedTargetCancel(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -42,12 +59,10 @@ func TestPluginNamedTargetCancel(t *testing.T) {
 	sb.RunCLI("plugin", "unpack", root, "--all-skills", "--no-mcp", "--json", "-g").AssertSuccess(t)
 	sb.WriteFile(filepath.Join(root, skill), original+"Updated\n")
 
-	for _, action := range []string{"update", "remove"} {
-		confirmAndCancel(t, action)
-		for _, path := range []string{filepath.Join(sb.Home, ".cursor/plugins/local/demo", skill), filepath.Join(sb.SourcePath, "alpha/SKILL.md")} {
-			if got := sb.ReadFile(path); got != original {
-				t.Errorf("%s changed %s: %q", action, path, got)
-			}
+	confirmAndCancel(t, "update")
+	for _, path := range []string{filepath.Join(sb.Home, ".cursor/plugins/local/demo", skill), filepath.Join(sb.SourcePath, "alpha/SKILL.md")} {
+		if got := sb.ReadFile(path); got != original {
+			t.Errorf("update changed %s: %q", path, got)
 		}
 	}
 }

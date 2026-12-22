@@ -227,15 +227,13 @@ func runPluginCommand(args []string) error {
 		}
 	}
 	interactive := mcpInteractive(mcpOptions{json: o.json, noTUI: o.noTUI})
-	if interactive && !o.dryRun {
+	isBundleTarget, _ := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
+	if interactive && !o.dryRun && !isBundleTarget {
 		if o.request.Action == "list" {
 			return runPluginManager(s)
 		}
 		if o.request.Action == "add" || o.request.Action == "import" || o.request.Action == "unimport" || o.request.Action == "remove" || o.request.Action == "update" || o.request.Action == "enable" || o.request.Action == "disable" || o.request.Action == "sync" {
-			isBundleTarget, _ := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
-			if !isBundleTarget {
-				return pluginWizard(s, o)
-			}
+			return pluginWizard(s, o)
 		}
 	}
 	return s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
@@ -246,7 +244,7 @@ func pluginBundleTarget(s *plugin.Service, bundles *bundle.Service, r plugin.Req
 		return false, nil
 	}
 	has, err := bundles.HasBundle(r.Name)
-	if err != nil || !has || len(r.Targets) == 0 || (r.Action != "update" && r.Action != "check" && r.Action != "remove") {
+	if err != nil || !has || len(r.Targets) == 0 || (r.Action != "update" && r.Action != "check") {
 		return has, err
 	}
 	inv, err := s.Packages()
