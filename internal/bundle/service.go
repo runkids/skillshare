@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
 	"skillshare/internal/sourcefs"
@@ -959,8 +960,7 @@ func (s *Service) publishBundleSkills(
 				warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
 				// The bundle lets it go, as remove does: it is the user's to uninstall,
 				// and later updates leave it alone.
-				entry.Bundle = ""
-				store.Set(rel, entry)
+				s.releaseEditedSkill(store, rel, entry)
 				continue
 			}
 		}
@@ -970,11 +970,8 @@ func (s *Service) publishBundleSkills(
 	// Save the records of the skills written above even when the move to
 	// trash fails, so the next update does not take them for local edits.
 	trashErr := s.trashSkills(root, store, removed)
-	if err := store.Save(s.SkillsSource); err != nil {
-		return nil, items, warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
-	}
-	if trashErr != nil {
-		return nil, items, warnings, trashErr
+	if err := s.saveBundleSkills(store, owned, skillsToRemove, trashErr); err != nil {
+		return nil, items, warnings, err
 	}
 	return owned, items, warnings, nil
 }
@@ -1467,7 +1464,8 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 	var mutations []mcp.Mutation
 	var removed []string
 
-	for _, rel := range slices.Sorted(maps.Keys(ownedSkills)) {
+	paths := sortedMapKeys(ownedSkills)
+	for _, rel := range paths {
 		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
 		entry := store.GetByPath(rel)
 		if entry != nil && len(entry.FileHashes) > 0 && !force {
@@ -1479,9 +1477,8 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 					Reason: "edited locally; kept on disk (use --force to remove)",
 				})
 				res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept (use --force to remove)", rel))
-				if !dryRun && entry != nil {
-					entry.Bundle = ""
-					store.Set(rel, entry)
+				if !dryRun {
+					s.releaseEditedSkill(store, rel, entry)
 				}
 				continue
 			}
@@ -1513,19 +1510,17 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		return res, nil
 	}
 
+	var trashErr error
 	if len(removed) > 0 {
 		root, err := sourcefs.Open(s.SkillsSource)
 		if err != nil {
 			return res, err
 		}
-		err = s.trashSkills(root, store, removed)
+		trashErr = s.trashSkills(root, store, removed)
 		root.Close()
-		if err != nil {
-			return res, err
-		}
 	}
-	if err := store.Save(s.SkillsSource); err != nil {
-		return res, fmt.Errorf("save skill metadata: %w", err)
+	if err := s.saveBundleSkills(store, nil, paths, trashErr); err != nil {
+		return res, err
 	}
 	if len(mutations) > 0 {
 		if _, err := s.mcpService().MutateBatch(mutations, "", false); err != nil {
@@ -1745,4 +1740,28 @@ func mcpServerFields(s mcp.Server) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{}
 	_ = json.Unmarshal(data, &fields)
 	return fields
+}
+
+func (s *Service) releaseEditedSkill(store *install.MetadataStore, rel string, entry *install.MetadataEntry) {
+	if s.ProjectRoot != "" {
+		// A source record would make project reconciliation ignore the local copy again.
+		store.ForgetEntry(rel)
+		return
+	}
+	entry.Bundle = ""
+	store.Set(rel, entry)
+}
+
+func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, trashErr error) error {
+	if err := store.Save(s.SkillsSource); err != nil {
+		return errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
+	}
+	var released []string
+	for _, rel := range removed {
+		// Failed moves keep their record and their ignore rule.
+		if store.GetExact(rel) == nil {
+			released = append(released, rel)
+		}
+	}
+	return errors.Join(trashErr, config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released))
 }

@@ -146,6 +146,35 @@ func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed []strin
 	return lock.Save(dir)
 }
 
+// ReconcileProjectBundleIgnores updates only the rules affected by a plugin write.
+func ReconcileProjectBundleIgnores(projectRoot, sourcePath string, owned, released []string) error {
+	if projectRoot == "" {
+		return nil
+	}
+	dir, prefix := ProjectGitignoreTarget(projectRoot, sourcePath)
+	if dir == "" {
+		return nil
+	}
+	entries := func(paths []string) []string {
+		rules := make([]string, len(paths))
+		for i, rel := range paths {
+			rules[i] = prefix + "/" + rel
+		}
+		return rules
+	}
+	if len(released) > 0 {
+		if _, err := install.RemoveFromGitIgnoreBatch(dir, entries(released)); err != nil {
+			return fmt.Errorf("remove plugin rules from .gitignore: %w", err)
+		}
+	}
+	if len(owned) > 0 {
+		if err := install.UpdateGitIgnoreBatch(dir, entries(owned)); err != nil {
+			return fmt.Errorf("add plugin rules to .gitignore: %w", err)
+		}
+	}
+	return ignoreProjectMetadata(projectRoot, sourcePath)
+}
+
 // ignoreProjectMetadata keeps each source's .metadata.json out of Git. It
 // records this machine's installs (hashes, timestamps) for folders that are
 // themselves ignored; teammates share config.yaml and skills.lock.json instead.

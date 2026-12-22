@@ -459,3 +459,52 @@ func TestMCPRunChanges_ArgumentBoundaries(t *testing.T) {
 		t.Fatalf("expected one args change, got %q", got)
 	}
 }
+
+func TestUnpack_ProjectSkillIgnores(t *testing.T) {
+	for _, scenario := range []string{"deselect", "trash-failure"} {
+		t.Run(scenario, func(t *testing.T) {
+			svc, tmp := newTestService(t)
+			svc.ProjectRoot = tmp
+			ctx := context.Background()
+			req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core",
+				Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}
+			if _, err := svc.Unpack(ctx, req); err != nil {
+				t.Fatal(err)
+			}
+			store, err := install.LoadMetadata(svc.SkillsSource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store.AuditAccepted = map[string][]string{"aws-cdk": {"accepted"}}
+			if err := store.Save(svc.SkillsSource); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "my edits")
+			fail := scenario == "trash-failure"
+			if fail {
+				svc.TrashDir = filepath.Join(tmp, "not-a-folder")
+				writeFile(t, svc.TrashDir, "x")
+			}
+			req.Skills = &SkillSelection{Include: StringList{"amazon-bedrock"}}
+			if _, err := svc.Unpack(ctx, req); (err != nil) != fail {
+				t.Fatalf("Unpack error = %v, want failure = %v", err, fail)
+			}
+			store, err = install.LoadMetadata(svc.SkillsSource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(store.AuditAccepted["aws-cdk"], []string{"accepted"}) {
+				t.Errorf("lost audit acceptance: %v", store.AuditAccepted)
+			}
+			data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, want := range map[string]bool{"aws-cdk": false, "aws-investigation": fail, "amazon-bedrock": true} {
+				if (store.GetByPath(name) != nil) != want || strings.Contains(string(data), "skills/"+name+"/") != want {
+					t.Errorf("%s: want record and ignore rule = %v, got entries %v and\n%s", name, want, store.List(), data)
+				}
+			}
+		})
+	}
+}
