@@ -56,3 +56,33 @@ func TestGroupAnalyzeTargets_KeepsTargetsWithDifferentCountsApart(t *testing.T) 
 		t.Fatalf("groups = %+v, want codex alone and the two pi targets together", groups)
 	}
 }
+
+func TestGroupAnalyzeTargets_SkillsAndTokens(t *testing.T) {
+	entry := func(name, skill string, desc, body int) analyzeTargetEntry {
+		return analyzeTargetEntry{
+			Name:         name,
+			SkillCount:   1,
+			AlwaysLoaded: analyzeCharTokens{Chars: 12, EstimatedTokens: desc},
+			OnDemandMax:  analyzeCharTokens{Chars: 6, EstimatedTokens: body},
+			Skills:       []analyzeSkillEntry{{Name: skill}},
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		other analyzeTargetEntry
+		same  bool
+	}{
+		{"same skills", entry("codex", "east", 13, 1), true},
+		{"different skills", entry("codex", "west", 13, 1), false},
+		{"description tokens", entry("codex", "east", 4, 1), false},
+		{"body tokens", entry("codex", "east", 13, 2), false},
+	} {
+		entries := []analyzeTargetEntry{entry("claude", "east", 13, 1), tc.other}
+		if got := allTargetsIdentical(entries); got != tc.same {
+			t.Errorf("%s: text grouped = %v, want %v", tc.name, got, tc.same)
+		}
+		if got := len(groupAnalyzeTargets(entries)) == 1; got != tc.same {
+			t.Errorf("%s: TUI grouped = %v, want %v", tc.name, got, tc.same)
+		}
+	}
+}

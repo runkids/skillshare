@@ -603,16 +603,34 @@ func truncateName(name string, maxLen int) string {
 	return string(runes[:maxLen-1]) + "…"
 }
 
+type analyzeGroupKey struct {
+	skillCount                int
+	alwaysLoaded, onDemandMax analyzeCharTokens
+	skills, usage             string
+}
+
+func (e analyzeTargetEntry) groupKey() analyzeGroupKey {
+	names := make([]string, len(e.Skills))
+	for i, skill := range e.Skills {
+		names[i] = skill.Name
+	}
+	slices.Sort(names)
+	return analyzeGroupKey{
+		skillCount:   e.SkillCount,
+		alwaysLoaded: e.AlwaysLoaded,
+		onDemandMax:  e.OnDemandMax,
+		skills:       strings.Join(names, "\x00"),
+		usage:        usageKey(e),
+	}
+}
+
 func allTargetsIdentical(entries []analyzeTargetEntry) bool {
 	if len(entries) <= 1 {
 		return false
 	}
-	first := entries[0]
+	first := entries[0].groupKey()
 	for _, e := range entries[1:] {
-		if e.SkillCount != first.SkillCount ||
-			e.AlwaysLoaded.Chars != first.AlwaysLoaded.Chars ||
-			e.OnDemandMax.Chars != first.OnDemandMax.Chars ||
-			usageKey(e) != usageKey(first) {
+		if e.groupKey() != first {
 			return false
 		}
 	}
@@ -620,7 +638,7 @@ func allTargetsIdentical(entries []analyzeTargetEntry) bool {
 }
 
 // printAnalyzeSection prints one target, or several with identical
-// numbers, as a section: token rows and, when showTopN is set, the
+// skills, totals and usage, as a section: token rows and, when showTopN is set, the
 // largest descriptions.
 func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first bool) {
 	if !first {
