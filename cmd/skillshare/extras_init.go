@@ -165,6 +165,8 @@ func (o extrasInitOptions) extra() config.ExtraConfig {
 		et := config.ExtraTargetConfig{Path: t.path, Flatten: t.flatten, As: t.as, Include: t.include, Exclude: t.exclude}
 		if t.mode != "" {
 			et.Mode = t.mode
+		} else if o.file != "" && sync.NeedsCopy(singleFileTargetPath(extra, et)) {
+			et.Mode = "copy"
 		}
 		extra.Targets = append(extra.Targets, et)
 	}

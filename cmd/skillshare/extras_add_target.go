@@ -7,6 +7,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -76,6 +77,9 @@ func cmdExtrasAddTarget(args []string) error {
 	}
 	if err := config.ValidateExtraFlatten(flatten, syncMode); err != nil {
 		return err
+	}
+	if syncMode == "" && sync.NeedsCopy(as) {
+		syncMode = "copy"
 	}
 	if isProjectExtra {
 		return extrasAddTargetProjectExtra(project, projectExtra, addPath, syncMode, as, flatten, start)

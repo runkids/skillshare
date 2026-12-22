@@ -114,7 +114,7 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 		if err == nil && f.linkFallback {
 			result.addFileWarning("file_link_fallback", FileLinkFallbackWarning, map[string]string{})
 		}
-		if err == nil && result.Skipped == 0 && f.Mode != "copy" && NeedsCopy(f.Target) {
+		if err == nil && result.Skipped == 0 && f.Mode != "copy" && NeedsCopy(f.Target) && !shouldUseRelative(projectRoot, f.Source, f.Target) {
 			result.addFileWarning("goose_link", fmt.Sprintf("Goose ignores a link to a file outside its folder, so it may not read %s; use copy mode", f.Target), map[string]string{"path": f.Target})
 		}
 		return result, err

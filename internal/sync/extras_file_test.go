@@ -569,6 +569,18 @@ func TestSyncExtraFile_ModeSwitchPreservesEmptyImportBase(t *testing.T) {
 }
 
 func TestSyncExtraFile_GooseLinkWarning(t *testing.T) {
+	t.Run("inside project", func(t *testing.T) {
+		src, tgt := setupExtraFileTest(t, "team")
+		f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "merge")
+		res, err := SyncExtraFile(f, false, filepath.Dir(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.FileWarnings) != 0 {
+			t.Fatalf("unexpected warnings: %v", res.FileWarnings)
+		}
+	})
+
 	for _, tc := range []struct {
 		name, mode string
 		warn       bool

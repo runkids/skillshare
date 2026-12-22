@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"skillshare/internal/config"
 )
 
 func TestValidateExtrasInit(t *testing.T) {
@@ -35,5 +37,27 @@ func TestValidateExtrasInit(t *testing.T) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestExtrasGooseTargetModes(t *testing.T) {
+	root := writeProjectTargetConfig(t, nil)
+	t.Chdir(root)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := cmdExtrasInit([]string{"-p", "team", "--file", ".goosehints", "--target", "first"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasAddTarget([]string{"-p", "team", "--add-target", "second", "--as", ".goosehints"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range cfg.Extras[0].Targets {
+		if target.Mode != "copy" {
+			t.Errorf("%s mode = %q, want copy", target.Path, target.Mode)
+		}
 	}
 }
