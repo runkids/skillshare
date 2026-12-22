@@ -26,7 +26,7 @@ target 디렉터리에서 직접 리소스를 생성하거나 수정했고, 이�
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다.
+스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다. 타깃을 copy mode에서 merge mode로 전환한 뒤에는 다음 `sync` 전이거나 원본 스킬이 source에 더 이상 없더라도 skillshare가 만든 편집되지 않은 복사본은 collect되지 않습니다. `target_naming: prefixed` 때문에 `name:`이 다시 쓰인 복사본은 편집된 것으로 간주됩니다. source로 가져오지 않으려면 먼저 `sync`를 실행하세요. 이때 복사본은 직접 편집한 내용과 함께 제거됩니다.
 
 ## 동작 방식
 

@@ -27,7 +27,7 @@ Examples:
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**.
+A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. After you switch a target from copy to merge mode, an unedited copy that skillshare made is not collected, even before the next `sync` or when its skill is no longer in the source. A copy whose `name:` was rewritten for `target_naming: prefixed` counts as edited: run `sync` first to keep it out of the source, which removes the copy along with any edits you made to it.
 
 ## What Happens
 

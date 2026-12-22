@@ -26,7 +26,7 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。
+スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。ターゲットを copy mode から merge mode に切り替えた後は、次の `sync` の前でも、元の Skill が Source に残っていなくても、skillshare が作った未編集のコピーは collect されません。`target_naming: prefixed` のために `name:` が書き換えられたコピーは編集済みとして扱われます。Source に取り込まないようにするには、先に `sync` を実行してください。その場合、コピーは加えた編集ごと削除されます。
 
 ## 何が起きるか
 
