@@ -334,7 +334,8 @@ func TestList_FilterByType_Github(t *testing.T) {
 	})
 
 	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Notes"})
-	writeListMeta(t, sb.SourcePath, "notes", &install.MetadataEntry{Source: "./notes", Type: "local"})
+	notesSource := filepath.Join(sb.Root, "notes")
+	writeListMeta(t, sb.SourcePath, "notes", &install.MetadataEntry{Source: notesSource, Type: "local"})
 
 	sb.WriteConfig(`source: ` + sb.SourcePath + `
 targets: {}
@@ -349,7 +350,7 @@ targets: {}
 
 	local := sb.RunCLI("list", "--type", "local", "--json")
 	local.AssertSuccess(t)
-	local.AssertOutputContains(t, "./notes")
+	local.AssertOutputContains(t, notesSource)
 	local.AssertOutputNotContains(t, "from-github")
 }
 
