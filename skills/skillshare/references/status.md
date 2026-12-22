@@ -95,7 +95,7 @@ tokens per MCP target (and `--json` adds `mcp`) once `skillshare mcp check --liv
 servers. A run without `--filter` also lists every shared `AGENTS.md` file with estimated tokens
 (`instruction_files` in `--json`; not with a target argument), then the files attached to each
 target with their status (`instructions`). Only synced files add to a target's total; its own
-instruction text is not counted. In a project, a target that reads `./AGENTS.md` also gets the
+instruction text is not counted. In a project, a target that reads the project-root `AGENTS.md` also gets the
 files put there, and a file put in both counts once. The lint warns when a SKILL.md body passes 500 lines
 (`body-too-long`) or about 5000 tokens, when name and description pass about 300 tokens, and on
 hidden files or symlinks in the skill folder. `skillshare analyze --fail-on error` (or
