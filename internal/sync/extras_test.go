@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -321,6 +322,43 @@ func TestSyncExtra_DryRun(t *testing.T) {
 	entries, _ := os.ReadDir(tgt)
 	if len(entries) != 0 {
 		t.Errorf("expected empty target in dry-run, got %d entries", len(entries))
+	}
+}
+
+func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode string
+		spec       *ExtensionSpec
+	}{
+		{"copy", "copy", nil},
+		{"merge", "merge", nil},
+		{"extension", "copy", &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rel := filepath.Join("docs", "guide.md")
+			src, tgt := setupExtrasTest(t, map[string]string{rel: "guide", "other.md": "other"})
+			blocker := filepath.Join(tgt, "docs")
+			if err := os.WriteFile(blocker, []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			for _, dryRun := range []bool{true, false} {
+				result, err := syncExtraDir(src, tgt, tc.mode, config.ExtraTargetConfig{}, tc.spec, ExtraSyncOptions{DryRun: dryRun})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 0 || len(result.Errors) != 1 || !strings.HasPrefix(result.Errors[0], rel+":") {
+					t.Errorf("dryRun=%v: unexpected result %+v", dryRun, result)
+				}
+				if data, err := os.ReadFile(blocker); err != nil || string(data) != "local" {
+					t.Fatalf("dryRun=%v: blocker changed: %q, %v", dryRun, data, err)
+				}
+				if dryRun {
+					if entries, err := os.ReadDir(tgt); err != nil || len(entries) != 1 {
+						t.Fatalf("preview changed target: %v, %v", entries, err)
+					}
+				}
+			}
+		})
 	}
 }
 
