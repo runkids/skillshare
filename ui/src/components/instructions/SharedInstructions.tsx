@@ -1,5 +1,5 @@
 import Tooltip from '../Tooltip';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -201,14 +201,7 @@ export default function SharedInstructions({
                         {t(plural('instructions.shared.count', using.length), {
                           count: using.length,
                         })}
-                        {!!f.tokens && (
-                          <>
-                            {' · '}
-                            <span className="whitespace-nowrap">
-                              {tokenEstimate(f.tokens, t, locale)}
-                            </span>
-                          </>
-                        )}
+                        {!!f.tokens && ` · ${tokenEstimate(f.tokens, t, locale)}`}
                       </span>
                     </span>
                   </button>
@@ -723,14 +716,7 @@ function FilePanel({
                 t('instructions.shared.fromShared', {
                   amount: tokenEstimate(tokens, t, locale),
                 })}
-              {left.map((x, i) => (
-                <Fragment key={x.name}>
-                  {(tokens > 0 || i > 0) && ' · '}
-                  <span className="whitespace-nowrap">
-                    {x.name}: {x.status}
-                  </span>
-                </Fragment>
-              ))}
+              {left.map((x, i) => `${tokens > 0 || i > 0 ? ' · ' : ''}${x.name}: ${x.status}`)}
               {sized && hint && ' · '}
               {hint && (
                 <span

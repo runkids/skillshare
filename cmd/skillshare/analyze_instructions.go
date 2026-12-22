@@ -60,11 +60,7 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 	for _, extra := range shared {
 		sources[extra.Name] = extra
 	}
-	sizes := make(map[string]analyzeInstructionFile)
 	estimate := func(name string) analyzeInstructionFile {
-		if f, ok := sizes[name]; ok {
-			return f
-		}
 		extra := sources[name]
 		f := analyzeInstructionFile{Name: name}
 		if data, err := os.ReadFile(filepath.Join(res.SourceDir(extra), extra.File)); err == nil {
@@ -73,7 +69,6 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 		} else {
 			f.Status = "no source"
 		}
-		sizes[name] = f
 		return f
 	}
 	for _, name := range slices.Sorted(maps.Keys(paths)) {
