@@ -16,23 +16,27 @@ type configStop struct {
 	release func()         // ends the latest hold; nil before the first
 }
 
-// hold catches an interrupt, SIGTERM or hangup until release. Only the first is
+// hold catches any unignored interrupt, SIGTERM or hangup. Only the first is
 // held: the signals then act as before, so a second one ends the process.
 // SIGKILL and power loss cannot be caught and leave pending records unsaved.
 func (s *configStop) hold() {
-	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
-	if !signal.Ignored(syscall.SIGHUP) { // nohup
-		signals = append(signals, syscall.SIGHUP)
+	var signals []os.Signal
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
+		if !signal.Ignored(sig) { // nohup, trap ''
+			signals = append(signals, sig)
+		}
 	}
 	held := make(chan os.Signal, 1)
 	// A closed progress pipe can signal on every write. Record it as a
 	// stop request, but keep catching repeated writes until the batch is saved.
 	signal.Notify(held, append(signals, syscall.SIGPIPE)...)
+	pipe := make(chan os.Signal, 1) // outlives the first signal, until unhold
+	signal.Notify(pipe, syscall.SIGPIPE)
 	// ctx ends on the first signal; held keeps one that lands during release.
 	ctx, stop := signal.NotifyContext(context.Background(), signals...)
 	release := func() { stop(); signal.Stop(held) }
 	context.AfterFunc(ctx, release)
-	s.held, s.release = held, release
+	s.held, s.release = held, func() { release(); signal.Stop(pipe) }
 }
 
 func (s *configStop) unhold() {

@@ -7,9 +7,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,15 +24,18 @@ import (
 
 func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		sig    os.Signal
-		repeat bool
+		name                                  string
+		sig                                   os.Signal
+		repeat, closePipe, ignored, dashboard bool
 	}{
-		{os.Interrupt.String(), os.Interrupt, false},
-		{syscall.SIGTERM.String(), syscall.SIGTERM, false},
-		{syscall.SIGHUP.String(), syscall.SIGHUP, false},
-		{"closed_stdout", syscall.SIGPIPE, false},
-		{"second_interrupt", os.Interrupt, true},
+		{name: os.Interrupt.String(), sig: os.Interrupt},
+		{name: syscall.SIGTERM.String(), sig: syscall.SIGTERM},
+		{name: syscall.SIGHUP.String(), sig: syscall.SIGHUP},
+		{name: "closed_stdout", closePipe: true},
+		{name: "interrupt_then_closed_stdout", sig: os.Interrupt, closePipe: true},
+		{name: "ignored_sigint", sig: os.Interrupt, ignored: true},
+		{name: "dashboard_hangup", sig: syscall.SIGHUP, dashboard: true},
+		{name: "second_interrupt", sig: os.Interrupt, repeat: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
@@ -48,15 +54,28 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 			if err := syscall.Mkfifo(pipe, 0600); err != nil {
 				t.Fatal(err)
 			}
-			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", "-p")
+			var addr string
+			if tc.dashboard {
+				ln, err := net.Listen("tcp", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				addr = ln.Addr().String()
+				port := ln.Addr().(*net.TCPAddr).Port
+				ln.Close()
+				cmd = exec.CommandContext(ctx, sb.BinaryPath, "ui", "-p", "--no-open", "--host", "127.0.0.1", "--port", strconv.Itoa(port))
+			} else if tc.ignored {
+				cmd = exec.CommandContext(ctx, "sh", "-c", `trap '' INT; exec "$@"`, "sh", sb.BinaryPath, "install", "-p")
+			}
 			cmd.Dir = root
 			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+root)
 			var output bytes.Buffer
 			cmd.Stderr = &output
 			var reader io.ReadCloser
-			if tc.sig == syscall.SIGPIPE {
+			if tc.closePipe {
 				r, err := cmd.StdoutPipe()
 				if err != nil {
 					t.Fatal(err)
@@ -64,7 +83,9 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 				defer r.Close()
 				reader = r
 			} else {
-				cmd.Args = append(cmd.Args, "--json")
+				if !tc.dashboard {
+					cmd.Args = append(cmd.Args, "--json")
+				}
 				cmd.Stdout = &output
 			}
 			cmd.WaitDelay = time.Second
@@ -80,6 +101,27 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 				cancel()
 				<-done
 			}()
+			if tc.dashboard {
+				req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/api/install/from-config", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Header.Set("Origin", "http://"+addr)
+				req.Header.Set("Content-Type", "application/json")
+				go func() {
+					for {
+						resp, err := http.DefaultClient.Do(req)
+						if err == nil {
+							resp.Body.Close()
+							return
+						}
+						if !errors.Is(err, syscall.ECONNREFUSED) || ctx.Err() != nil {
+							return
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+			}
 			// Wait for the copy to open the FIFO before interrupting it.
 			for {
 				writer, err := os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
@@ -93,7 +135,7 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 					time.Sleep(10 * time.Millisecond)
 					continue
 				}
-				if reader != nil {
+				if tc.sig == nil {
 					reader.Close()
 					writer.Close()
 					break
@@ -115,15 +157,33 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 					return
 				}
 				time.Sleep(100 * time.Millisecond)
+				if reader != nil {
+					reader.Close()
+				}
 				writer.Close()
 				break
 			}
 			select {
 			case err := <-done:
+				if tc.dashboard {
+					if ctx.Err() != nil {
+						t.Fatal("dashboard still running after SIGHUP")
+					}
+					return
+				}
+				if tc.ignored {
+					if err != nil || install.LoadMetadataOrNew(skills).Get("four") == nil {
+						t.Fatalf("ignored SIGINT should allow all four installs, exit: %v, output: %s", err, output.String())
+					}
+					return
+				}
 				if reader == nil && (err == nil || !strings.Contains(output.String(), "install interrupted")) {
 					t.Fatalf("exit: %v, output: %s", err, output.String())
 				}
 			case <-ctx.Done():
+				if tc.dashboard {
+					t.Fatal("dashboard still running after SIGHUP")
+				}
 				t.Fatal(ctx.Err())
 			}
 			store := install.LoadMetadataOrNew(skills)

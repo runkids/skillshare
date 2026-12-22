@@ -471,9 +471,13 @@ func (s *Server) withConfigAutoReload(next http.Handler) http.Handler {
 	})
 }
 
-// Start starts the HTTP server with graceful shutdown on SIGTERM/SIGINT.
+// Start starts the HTTP server with graceful shutdown on SIGTERM/SIGINT/SIGHUP.
 func (s *Server) Start() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) { // nohup
+		signals = append(signals, syscall.SIGHUP)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), signals...)
 	defer stop()
 	return s.StartWithContext(ctx)
 }
