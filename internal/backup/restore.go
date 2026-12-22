@@ -17,10 +17,8 @@ type RestoreOptions struct {
 
 // ValidateRestore checks if a restore would succeed without modifying the destination.
 func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOptions) error {
-	return validateRestoreDir(EntryDir(backupPath, targetName), targetName, destPath, opts)
-}
+	targetBackupPath := EntryDir(backupPath, targetName)
 
-func validateRestoreDir(targetBackupPath, targetName, destPath string, opts RestoreOptions) error {
 	// Verify backup source exists
 	if _, err := os.Stat(targetBackupPath); err != nil {
 		if os.IsNotExist(err) {
@@ -59,10 +57,11 @@ func validateRestoreDir(targetBackupPath, targetName, destPath string, opts Rest
 // targetName is the name of the target to restore (e.g., "claude")
 // destPath is where to restore to (e.g., ~/.claude/skills)
 func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
-	targetBackupPath := EntryDir(backupPath, targetName)
-	if err := validateRestoreDir(targetBackupPath, targetName, destPath, opts); err != nil {
+	if err := ValidateRestore(backupPath, targetName, destPath, opts); err != nil {
 		return err
 	}
+
+	targetBackupPath := EntryDir(backupPath, targetName)
 
 	// Check if destination exists
 	info, err := os.Lstat(destPath)
