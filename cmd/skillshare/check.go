@@ -65,6 +65,7 @@ type checkOutput struct {
 
 // checkOptions holds parsed arguments for check command
 type checkOptions struct {
+	setupConfig   *config.Config
 	setupWarnings []string
 	names         []string // positional (0+ = all)
 	groups        []string // --group/-G
@@ -289,26 +290,23 @@ func runCheckCommand(args []string) error {
 	}
 
 	opts.parseOpts = parseOptsFromConfig(cfg)
-	opts.setupWarnings = trackedsetup.Warnings(cfg)
-	if !opts.json {
-		for _, w := range opts.setupWarnings {
-			ui.Warning("%s", w)
-		}
-	}
-
-	// No names and no groups → check all (existing behavior)
+	var cmdErr error
 	if len(opts.names) == 0 && len(opts.groups) == 0 {
+		opts.setupWarnings = trackedsetup.Warnings(cfg)
+		if !opts.json {
+			for _, w := range opts.setupWarnings {
+				ui.Warning("%s", w)
+			}
+		}
 		agentsDir := ""
 		if opts.allKinds {
 			agentsDir = cfg.EffectiveAgentsSource()
 		}
-		cmdErr := runCheck(cfg.EffectiveSkillsSource(), agentsDir, "", opts, targetNamesFromConfig(cfg.Targets), cfg.SkillsWalk())
-		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
-		return cmdErr
+		cmdErr = runCheck(cfg.EffectiveSkillsSource(), agentsDir, "", opts, targetNamesFromConfig(cfg.Targets), cfg.SkillsWalk())
+	} else {
+		opts.setupConfig = cfg
+		cmdErr = runCheckFiltered(cfg.EffectiveSkillsSource(), "", opts, cfg.SkillsWalk())
 	}
-
-	// Filtered check: resolve targets then check only those
-	cmdErr := runCheckFiltered(cfg.EffectiveSkillsSource(), "", opts, cfg.SkillsWalk())
 	logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 	return cmdErr
 }
@@ -658,6 +656,19 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
+	addTargets := func(matches ...updateTarget) {
+		for _, m := range matches {
+			if !seen[m.name] {
+				seen[m.name] = true
+				targets = append(targets, m)
+				if m.isRepo && opts.setupConfig != nil {
+					if err := trackedsetup.Pending(opts.setupConfig, filepath.ToSlash(m.name)); err != nil {
+						resolveWarnings = append(resolveWarnings, err.Error())
+					}
+				}
+			}
+		}
+	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
@@ -675,12 +686,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			if !opts.json {
 				ui.Note(fmt.Sprintf("'%s' is a group — expanding to %s", name, plural(len(groupMatches), "updatable skill")))
 			}
-			for _, m := range groupMatches {
-				if !seen[m.name] {
-					seen[m.name] = true
-					targets = append(targets, m)
-				}
-			}
+			addTargets(groupMatches...)
 			continue
 		}
 
@@ -695,10 +701,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
 		}
-		if !seen[match.name] {
-			seen[match.name] = true
-			targets = append(targets, match)
-		}
+		addTargets(match)
 	}
 
 	for _, group := range opts.groups {
@@ -711,12 +714,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: no updatable skills in group", group))
 			continue
 		}
-		for _, m := range groupMatches {
-			if !seen[m.name] {
-				seen[m.name] = true
-				targets = append(targets, m)
-			}
-		}
+		addTargets(groupMatches...)
 	}
 
 	if resolveSpinner != nil {
@@ -804,7 +802,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			TrackedRepos: repoResults,
 			Skills:       skillResults,
 			NewSkills:    newSkills,
-			Warnings:     append(resolveWarnings, opts.setupWarnings...),
+			Warnings:     resolveWarnings,
 		}
 		if output.NewSkills == nil {
 			output.NewSkills = []checkNewSkill{}
