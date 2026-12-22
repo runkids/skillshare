@@ -1083,7 +1083,7 @@ func TestSyncExtra_TransformCollision(t *testing.T) {
 				if !tc.flatten {
 					out = filepath.Join("a", out)
 				}
-				want := filepath.FromSlash(tc.second) + " skipped (" + out + " already synced from " + filepath.FromSlash(tc.first) + ")"
+				want := filepath.FromSlash(tc.second) + " skipped (" + out + " is taken by " + filepath.FromSlash(tc.first) + ")"
 				if !strings.Contains(result.Warnings[0], want) {
 					t.Errorf("warning %q missing %q", result.Warnings[0], want)
 				}

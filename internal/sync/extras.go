@@ -173,7 +173,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			}
 			result.Skipped++
 			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("%s conflict: %s skipped (%s already synced from %s)", kind, rel, tgtRel, prev))
+				fmt.Sprintf("%s conflict: %s skipped (%s is taken by %s)", kind, rel, tgtRel, prev))
 			continue
 		}
 		seen[tgtRel] = rel
@@ -467,7 +467,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			if prev, exists := seen[base]; exists {
 				result.Skipped++
 				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
+					fmt.Sprintf("flatten conflict: %s skipped (%s is taken by %s)", rel, base, prev))
 				continue
 			}
 			seen[base] = rel
