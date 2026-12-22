@@ -128,6 +128,8 @@ skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
 
+If several targets hold the same name, `collect --all` takes it from the first target in name order and skips the others, even with `--force`; to take another version, run `collect <target>`, with `--force` if the source already has the name.
+
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
 ## commit and Git scope

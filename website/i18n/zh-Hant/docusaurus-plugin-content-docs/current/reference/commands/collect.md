@@ -134,6 +134,23 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
+如果多個 target 中有同名項目，`collect --all` 會收集依名稱排序的第一個 target 中的版本，並跳過其餘版本，無論是否使用 `--force`：
+
+```bash
+$ skillshare collect --all
+Local skills in targets
+  notes  claude · ~/.claude/skills/notes
+  notes  cursor · ~/.cursor/skills/notes
+? Collect these skills to source? [y/N] y
+
+✓ notes  copied to source
+! notes  in more than one target; selected the one from claude
+
+! Collected 1 skill, 1 skipped · 0.0s
+```
+
+若要使用其他 target 中的版本，請指定該 target 進行收集，例如 `skillshare collect cursor`。如果 source 中已有同名項目，請加上 `--force`。
+
 ## 工作流程
 
 在 target 中建立 skill 之後的典型工作流程：

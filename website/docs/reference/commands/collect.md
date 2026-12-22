@@ -135,6 +135,23 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
+If several targets hold an item with the same name, `collect --all` takes the one from the first target in name order and skips the others, with or without `--force`:
+
+```bash
+$ skillshare collect --all
+Local skills in targets
+  notes  claude · ~/.claude/skills/notes
+  notes  cursor · ~/.cursor/skills/notes
+? Collect these skills to source? [y/N] y
+
+✓ notes  copied to source
+! notes  in more than one target; selected the one from claude
+
+! Collected 1 skill, 1 skipped · 0.0s
+```
+
+To take another target's version, collect from that target: `skillshare collect cursor`. Add `--force` if the source already has the name.
+
 ## Workflow
 
 Typical workflow after creating a skill in a target:
