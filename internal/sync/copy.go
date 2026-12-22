@@ -247,15 +247,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// Copy skill to target
 		if dryRun {
 			if !quietDryRun {
-				dest := targetSkillPath
-				// A dry run leaves an entry it would rename at its old name.
-				if !onDesiredName {
-					newPath := filepath.Join(sc.Path, resolved.TargetName)
-					if _, err := os.Lstat(newPath); os.IsNotExist(err) {
-						dest = newPath
-					}
-				}
-				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, filepath.Join(sc.Path, activeName))
 			}
 		} else {
 			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {

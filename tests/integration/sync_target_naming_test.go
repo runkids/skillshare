@@ -174,31 +174,50 @@ func TestSync_TargetNamingStandard_FollowsACollisionBothWays(t *testing.T) {
 	}
 }
 
+// checkNamingPreview checks that a dry run leaves the target alone and reports
+// the counts and warnings of the sync that follows, which it also runs.
 func checkNamingPreview(t *testing.T, sb *testutil.Sandbox, targetPath string) {
 	t.Helper()
-	manifest := filepath.Join(targetPath, ssync.ManifestFile)
-	before := sb.ReadFile(manifest)
-	type counts struct {
-		Linked, Updated, Local, Pruned int
-		Warnings                       []string
+	state := func() []string {
+		return append(sb.ListDir(targetPath), sb.ReadFile(filepath.Join(targetPath, ssync.ManifestFile)))
 	}
-	run := func(args ...string) counts {
+	run := func(args ...string) map[string]any {
 		t.Helper()
 		result := sb.RunCLI(args...)
 		result.AssertSuccess(t)
-		var got counts
-		if err := json.Unmarshal([]byte(result.Stdout), &got); err != nil {
-			t.Fatalf("sync --json: %v\n%s", err, result.Stdout)
-		}
-		return got
+		return parseJSON(t, result.Stdout)
 	}
+	before := state()
 	preview := run("sync", "--dry-run", "--json")
-	if !sb.FileExists(filepath.Join(targetPath, "frontend__dev")) || sb.FileExists(filepath.Join(targetPath, "dev")) || sb.ReadFile(manifest) != before {
-		t.Fatal("dry run changed target entries or manifest")
+	if after := state(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("dry run changed the target from %v to %v", before, after)
 	}
-	if applied := run("sync", "--json"); !reflect.DeepEqual(preview, applied) {
-		t.Fatalf("preview %+v differs from sync %+v", preview, applied)
+	applied := run("sync", "--json")
+	// details holds each target's own counts and warnings.
+	for _, field := range []string{"linked", "updated", "local", "pruned", "warnings", "details"} {
+		if !reflect.DeepEqual(preview[field], applied[field]) {
+			t.Errorf("preview %s = %v, sync %s = %v", field, preview[field], field, applied[field])
+		}
 	}
+}
+
+// Copy sync replaces a link merge mode made, so the preview names the copy's
+// new path and not the link's old one.
+func TestSync_TargetNamingStandard_DryRunCopiesMergeLinkToNewName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateNestedSkill("frontend/dev", map[string]string{
+		"SKILL.md": "---\nname: dev\n---\n# Dev",
+	})
+	targetPath := sb.CreateTarget("claude")
+	writeNamingConfig(sb, targetPath, "flat", "merge")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	writeNamingConfig(sb, targetPath, "standard", "copy")
+	preview := sb.RunCLI("sync", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "Would copy: "+filepath.Join(sb.SourcePath, "frontend", "dev")+" -> "+filepath.Join(targetPath, "dev")+"\n")
 }
 
 func TestSync_TargetNamingStandard_MergeMigratesManagedFlatEntry(t *testing.T) {
@@ -294,52 +313,39 @@ targets:
 }
 
 func TestSync_TargetNamingStandard_PreservesLegacyManagedEntryWhenDestinationExists(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	for _, mode := range []string{"copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
 
-	sb.CreateNestedSkill("frontend/dev", map[string]string{
-		"SKILL.md": "---\nname: dev\n---\n# Dev",
-	})
-	targetPath := sb.CreateTarget("claude")
+			sb.CreateNestedSkill("frontend/dev", map[string]string{
+				"SKILL.md": "---\nname: dev\n---\n# Dev",
+			})
+			targetPath := sb.CreateTarget("claude")
+			writeNamingConfig(sb, targetPath, "flat", mode)
+			sb.RunCLI("sync").AssertSuccess(t)
 
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  claude:
-    path: ` + targetPath + `
-    mode: merge
-`)
-	sb.RunCLI("sync").AssertSuccess(t)
+			localFile := filepath.Join(targetPath, "dev", "SKILL.md")
+			sb.WriteFile(localFile, "# Local")
+			writeNamingConfig(sb, targetPath, "standard", mode)
 
-	legacyPath := filepath.Join(targetPath, "frontend__dev")
-	localPath := filepath.Join(targetPath, "dev")
-	if err := os.MkdirAll(localPath, 0755); err != nil {
-		t.Fatalf("mkdir local path: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(localPath, "SKILL.md"), []byte("# Local"), 0644); err != nil {
-		t.Fatalf("write local skill: %v", err)
-	}
+			preview := sb.RunCLI("sync", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "kept legacy managed entry")
+			checkNamingPreview(t, sb, targetPath)
 
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-target_naming: standard
-targets:
-  claude:
-    path: ` + targetPath + `
-    mode: merge
-`)
+			result := sb.RunCLI("sync")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "kept legacy managed entry")
 
-	preview := sb.RunCLI("sync", "--dry-run")
-	preview.AssertSuccess(t)
-	preview.AssertAnyOutputContains(t, "kept legacy managed entry")
-
-	result := sb.RunCLI("sync")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "kept legacy managed entry")
-
-	if !sb.IsSymlink(legacyPath) {
-		t.Fatal("expected legacy managed entry to be preserved when bare name already exists")
-	}
-	if !sb.FileExists(filepath.Join(localPath, "SKILL.md")) {
-		t.Fatal("expected existing bare-name local skill to be preserved")
+			legacyPath := filepath.Join(targetPath, "frontend__dev")
+			if sb.IsSymlink(legacyPath) != (mode == "merge") || !sb.FileExists(filepath.Join(legacyPath, "SKILL.md")) {
+				t.Fatal("expected legacy managed entry to be preserved when bare name already exists")
+			}
+			if sb.ReadFile(localFile) != "# Local" {
+				t.Fatal("expected existing bare-name local skill to be preserved")
+			}
+		})
 	}
 }
 
