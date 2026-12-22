@@ -14,17 +14,22 @@ import (
 
 func TestCheckAgentsSource_CountsListedAgents(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		files []string
-		want  string
+		name   string
+		files  []string
+		ignore string
+		want   string
 	}{
-		{"nested", []string{"team/reviewer.md", "team/writer.md"}, "2 agents"},
-		{"readme only", []string{"README.md"}, "0 agents"},
+		{"nested", []string{"team/reviewer.md", "team/writer.md"}, "", "2 agents"},
+		{"readme only", []string{"README.md"}, "", "0 agents"},
+		{"ignored directory", []string{"team/reviewer.md", "writer.md"}, "team/\n", "2 agents"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			for _, file := range tc.files {
 				writeTestFile(t, root, file, "# Instructions")
+			}
+			if tc.ignore != "" {
+				writeTestFile(t, root, ".agentignore", tc.ignore)
 			}
 			cfg := &config.Config{AgentsSource: root}
 			result := &doctorResult{}
