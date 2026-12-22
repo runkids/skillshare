@@ -323,7 +323,7 @@ skillshare sync
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
-| `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
+| `--kind <skill\|agent\|extra>` | | 安裝 skill、agent 或 extra |
 | `--agent <names>` | `-a` | 從 repo 中選擇特定 agents（以逗號分隔） |
 | `--skill` | `-s` | 從多 skill repo 中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
@@ -905,6 +905,8 @@ skillshare sync  # ← 別忘了！
 
 
 使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安裝 Git 目錄。透過 `skillshare extras` 設定 target，再執行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安裝會經過一般稽核；`--skip-audit` 與 `--force` 的意思與 skill 相同。不帶參數的 `skillshare install -p` 依 `.skillshare/extras.lock.json` 中的 pin 還原缺少的 extra；全域安裝使用分支最新版本。`--frozen` 只檢查 skill。 一般專案安裝也會將沒有本機修改的現有 extra 移至鎖定的 commit。 使用 `--json` 時，只有加上 `--force` 才會更新現有 extra。
+
+安裝 extra 時必須指定正確的目錄路徑。安裝整個儲存庫時不保留 `.git`。安裝程式會將 URL 中的 ref 記錄在 `branch` 中。即使分支已刪除，只要遠端仍能提供鎖定的 commit，就能還原該版本。在專案中重複安裝會修復兩筆 `.gitignore` 項目，並保留原本鎖定的版本。
 
 ## 另見
 

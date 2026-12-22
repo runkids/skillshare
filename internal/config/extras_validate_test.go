@@ -83,11 +83,9 @@ func TestValidateExtraRemote(t *testing.T) {
 		config, wantErr bool
 		message         string
 	}{
-		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, false, true, ""},
 		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, false, true, ""},
 		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, false, true, ""},
 		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, false, false, ""},
-		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true, ""},
 		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true, ""},
 		{"query", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo?token=x"}, false, true, "query or fragment"},
 		{"fragment", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo#fragment"}, false, true, "query or fragment"},

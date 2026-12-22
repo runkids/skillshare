@@ -323,7 +323,7 @@ skillshare sync
 | `--update` | `-u` | 존재하면 업데이트 (git pull 또는 재설치) |
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
-| `--kind <skill\|agent>` | | 설치를 하나의 리소스 종류로 제한 |
+| `--kind <skill\|agent\|extra>` | | 스킬, 에이전트 또는 extra 설치 |
 | `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
 | `--skill` | `-s` | multi-skill repo에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
@@ -905,6 +905,8 @@ skillshare sync  # ← 잊지 마세요!
 
 
 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다. 일반 프로젝트 설치는 로컬 수정이 없는 기존 extra도 고정된 커밋으로 이동합니다. `--json`을 사용하면 `--force` 없이 기존 extra를 업데이트하지 않습니다.
+
+extra에는 정확한 디렉터리 경로가 필요합니다. 저장소 전체를 설치해도 `.git`은 제외됩니다. URL의 ref는 `branch`에 기록됩니다. 브랜치가 삭제되어도 원격에서 고정된 커밋을 가져올 수 있으면 복원할 수 있습니다. 프로젝트에서 같은 설치를 반복하면 고정된 커밋을 유지하면서 `.gitignore` 항목 두 개를 복구합니다.
 
 ## 참고 항목
 

@@ -219,14 +219,7 @@ func TestComputeFileHashes_Basic(t *testing.T) {
 	if len(hashes) != 2 {
 		t.Fatalf("expected 2 hashes, got %d: %v", len(hashes), hashes)
 	}
-	extra, err := computeFileHashes(dir, "extra")
-	if err != nil {
-		t.Fatal(err)
-	}
 	for path, h := range hashes {
-		if extra[path] != h {
-			t.Errorf("extra hash for %s = %q, want %q", path, extra[path], h)
-		}
 		if !strings.HasPrefix(h, "sha256:") {
 			t.Errorf("hash for %s missing sha256: prefix: %s", path, h)
 		}

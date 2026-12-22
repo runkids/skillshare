@@ -143,7 +143,7 @@ or `--kind agent` to choose which resource to manage.
 |------|-------------|
 | `-p, --project` | Install to project source |
 | `--name <n>` | Override skill name |
-| `--kind <skill\|agent>` | Restrict resource discovery |
+| `--kind <skill\|agent\|extra>` | Install a skill, agent, or extra |
 | `--agent, -a <names>` | Select agents by name (comma-separated) |
 | `--branch, -b <name>` | Select a Git branch, tag or commit SHA (overrides a ref in a web URL) |
 | `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept |
@@ -381,5 +381,7 @@ Without `-P`, a terminal may offer pattern selection. Available patterns: `tool-
 **After create:** Edit SKILL.md → `skillshare sync`
 
 Remote extras: `skillshare install owner/ai-hub/rules --kind extra --name rules -p`. `--name` names the extra; `--as` in extras commands names a target file. Bare install restores missing extras; project pins live in `.skillshare/extras.lock.json`. `--frozen` checks skills only.
+
+An extra requires the exact directory path. Installing a whole repository omits `.git`. The installer records the URL ref in `branch` so a project can restore a pinned commit after the branch is deleted if the remote still serves that commit. A repeat project install repairs both `.gitignore` entries without moving the pin.
 
 For remote extras, reinstalling without `--branch` keeps the recorded branch, even with `--force`. Use `--update --branch BRANCH` to switch branches, including after removal if the files remain. Skipping an install preserves the project pin. An executable-bit change counts as a local edit. Bare installs name restored extras and list failed names in the JSON `failed` array. Project installs with `--json` leave installed extras alone unless forced. Removing a remote extra keeps its files and drops the project ignore entry for its folder. Copy-mode sync keeps differing target files unless forced. Forced local init refuses a declared remote extra.

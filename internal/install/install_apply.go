@@ -584,6 +584,11 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
+	if opts.Kind == "extra" {
+		if err := removeAll(filepath.Join(destPath, ".git")); err != nil {
+			return nil, fmt.Errorf("remove extra Git directory: %w", err)
+		}
+	}
 	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
@@ -933,6 +938,9 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 			return nil, err
 		}
 		if resolved != source.Subdir {
+			if opts.Kind == "extra" {
+				return nil, fmt.Errorf("subdirectory '%s' does not exist in repository", source.Subdir)
+			}
 			source.Subdir = resolved
 			source.Name = filepath.Base(resolved)
 			result.SkillName = source.Name

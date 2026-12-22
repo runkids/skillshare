@@ -330,7 +330,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--update` | `-u` | Update if exists (git pull or reinstall) |
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
-| `--kind <skill\|agent>` | | Limit install to one resource kind |
+| `--kind <skill\|agent\|extra>` | | Install a skill, agent, or extra |
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
 | `--skill` | `-s` | Select specific skills from multi-skill repo (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
@@ -923,5 +923,7 @@ skillshare sync  # ← Don't forget!
 Install a Git directory into the extras source with `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`. The `--name` option names the extra; in `extras` commands, `--as` names a target file. Configure its targets with `skillshare extras` and run `skillshare sync extras -p`. Use `--branch` to follow a branch. The install uses the normal audit gate; `--skip-audit` and `--force` have the same meaning as for skills.
 
 A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. A plain project install also moves existing extras to the pinned commit when they have no local edits. `--frozen` checks skills only and does not restore or verify extras. With `--json`, existing extras stay in place unless you pass `--force`.
+
+An extra requires the exact directory path. Installing a whole repository omits `.git`. The installer records the URL ref in `branch` so a project can restore a pinned commit after the branch is deleted if the remote still serves that commit. A repeat project install repairs both `.gitignore` entries without moving the pin.
 
 Reinstalling without `--branch` keeps the recorded branch, even with `--force`. Use `--update --branch BRANCH` to switch branches, including after removal if the files remain. Skipping an install preserves the project pin. An executable-bit change counts as a local edit. Bare installs name restored extras and list failed names in the JSON `failed` array. A copy-mode target keeps changed files as conflicts; run `skillshare sync extras --force` to replace them. Forced local init refuses a declared remote extra and leaves its declaration unchanged.

@@ -323,7 +323,7 @@ skillshare sync
 | `--update` | `-u` | 存在する場合は更新（git pull または再インストール） |
 | `--branch <ref>` | `-b` | インストール元の git ブランチ、タグ、または commit SHA（デフォルト: リモートのデフォルトブランチ） |
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
-| `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
+| `--kind <skill\|agent\|extra>` | | スキル、エージェント、または extra をインストール |
 | `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
 | `--skill` | `-s` | 複数 Skill リポジトリから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
@@ -905,6 +905,8 @@ skillshare sync  # ← 忘れずに！
 
 
 Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` でインストールできます。`skillshare extras` でターゲットを設定し、`skillshare sync extras -p` を実行します。`--branch` でブランチを指定できます。通常の監査が適用され、`--skip-audit` と `--force` の意味は Skill と同じです。引数なしの `skillshare install -p` は `.skillshare/extras.lock.json` のピンで欠けた extra を復元します。グローバルではブランチの先端を使います。`--frozen` は Skill のみを確認します。 通常のプロジェクト install は、ローカル編集のない既存の extra もピンされたコミットに移動します。 `--json` では `--force` を指定しない限り既存の extra は更新されません。
+
+extra には正確なディレクトリパスが必要です。リポジトリ全体をインストールしても `.git` は含まれません。URL の ref は `branch` に記録されます。ブランチの削除後も、リモートから固定コミットを取得できれば復元できます。プロジェクトで同じインストールを繰り返すと、固定コミットを変えずに `.gitignore` の 2 項目を修復します。
 
 ## 関連項目
 

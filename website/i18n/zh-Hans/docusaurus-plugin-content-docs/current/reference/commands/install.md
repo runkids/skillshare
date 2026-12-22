@@ -323,7 +323,7 @@ skillshare sync
 | `--update` | `-u` | 如果已存在则更新（git pull 或重新安装） |
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
-| `--kind <skill\|agent>` | | 限制只安装某一种资源类型 |
+| `--kind <skill\|agent\|extra>` | | 安装 skill、agent 或 extra |
 | `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
 | `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
@@ -905,6 +905,8 @@ skillshare sync  # ← 别忘了这一步！
 
 
 使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安装 Git 目录。通过 `skillshare extras` 配置 target，再运行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安装会经过常规审计；`--skip-audit` 和 `--force` 与 skill 的含义相同。不带参数的 `skillshare install -p` 按 `.skillshare/extras.lock.json` 中的 pin 恢复缺失的 extra；全局安装使用分支最新版本。`--frozen` 只检查 skill。 普通项目安装也会将没有本地修改的现有 extra 移动到锁定的提交。 使用 `--json` 时，只有加上 `--force` 才会更新现有 extra。
+
+安装 extra 时必须指定准确的目录路径。安装整个仓库时不保留 `.git`。安装程序将 URL 中的 ref 记录在 `branch` 中。即使分支已删除，只要远程仓库仍能提供锁定的提交，就能恢复该版本。在项目中重复安装会修复两条 `.gitignore` 记录，并保留原有的锁定版本。
 
 ## 另请参阅
 

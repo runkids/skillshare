@@ -17,7 +17,10 @@ import (
 )
 
 func installExtra(raw string, opts install.InstallOptions, root, projectRoot string, extras *[]config.ExtraConfig, declared []config.ExtraConfig, save func() error, parseOpts install.ParseOptions) (installLogSummary, error) {
-	summary := installLogSummary{Source: raw, DryRun: opts.DryRun}
+	summary := installLogSummary{
+		Source: raw, DryRun: opts.DryRun,
+		SkipAudit: opts.SkipAudit, AuditVerbose: opts.AuditVerbose, AuditThreshold: opts.AuditThreshold,
+	}
 	source, err := config.ParseRemoteExtra(config.ExtraConfig{Name: opts.Name, Remote: raw}, parseOpts)
 	if err != nil {
 		return summary, err
@@ -29,8 +32,8 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 			return summary, fmt.Errorf("extra %q already exists in config", name)
 		}
 		if e.Name == name {
-			if opts.Branch == "" {
-				opts.Branch = e.Branch
+			if opts.Branch == "" && e.Branch != "" {
+				source.ApplyRecordedBranch(e.Branch)
 			}
 			continue
 		}
@@ -70,7 +73,7 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	}
 	if skipped {
 		idx, existing := findExtraByName(*extras, name)
-		mismatch := existing.Branch != opts.Branch
+		mismatch := existing.Branch != source.Branch
 		if idx < 0 {
 			store, _, err := install.ReadMetadata(root)
 			if err != nil {
@@ -96,9 +99,9 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	}
 	idx, _ := findExtraByName(*extras, name)
 	if idx < 0 {
-		*extras = append(*extras, config.ExtraConfig{Name: name, Remote: raw, Branch: opts.Branch})
+		*extras = append(*extras, config.ExtraConfig{Name: name, Remote: raw, Branch: source.Branch})
 	} else if !skipped {
-		(*extras)[idx].Branch = opts.Branch
+		(*extras)[idx].Branch = source.Branch
 	}
 	if err := save(); err != nil {
 		return summary, err
@@ -110,8 +113,8 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	if skipped {
 		ui.Note(fmt.Sprintf("Extra %s already installed", name))
 		hint := "skillshare install " + raw + " --kind extra --name " + name + " --update"
-		if opts.Branch != "" {
-			hint += " --branch " + opts.Branch
+		if source.Branch != "" {
+			hint += " --branch " + source.Branch
 		}
 		ui.Next(hint, "update to the latest revision")
 	} else {
@@ -138,12 +141,14 @@ func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectR
 	if !install.IsFullCommitSHA(commit) {
 		return fmt.Errorf("extra %q installed but its commit could not be recorded", name)
 	}
-	if lock == nil {
-		return nil
+	if lock != nil {
+		lock.Set(name, remote, commit)
+		if err := lock.Save(projectdir.Resolve(projectRoot)); err != nil {
+			return err
+		}
 	}
-	lock.Set(name, remote, commit)
-	if err := lock.Save(projectdir.Resolve(projectRoot)); err != nil {
-		return err
+	if projectRoot == "" {
+		return nil
 	}
 	if dir, prefix := config.ProjectGitignoreTarget(projectRoot, root); dir != "" {
 		if err := install.UpdateGitIgnore(dir, path.Join(prefix, name)+"/"); err != nil {
@@ -191,6 +196,9 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 	source, err := config.ParseRemoteExtra(e, parseOpts)
 	if err != nil {
 		return false, err
+	}
+	if e.Branch != "" {
+		source.ApplyRecordedBranch(e.Branch)
 	}
 	dest := filepath.Join(root, e.Name)
 	pin := ""
