@@ -15,13 +15,13 @@ Add a global `t3` target to the plugin commands and dashboard. [#1402](https://g
 - **Compare** versions during `check` and `--dry-run`. A known mismatch is `incompatible` and blocks installs and updates, leaving the managed copy and T3's saved selection as they were. It doesn't control builds made elsewhere, such as by Roam's installer. Today only the Roam v0.11.0 commit on Apple silicon gets a verdict. Others show `unknown` and go ahead. Both link to setup instructions.
 - **Share** the repository and ref through the config. Each machine saves its own copy. In the prototype, a known mismatch that sync would install or update blocks that machine's whole plugin sync, other plugins included, until it opts out with `plugin disable NAME --target t3 --machine-local`.
 - **Leave builds and trust to the user.** Skillshare never runs build scripts or installs helpers. Users choose **Trust and Use** in T3.
-- **Undo** with **View → Restore Bundled Frontend** in T3, then `plugin remove`. This deletes only the managed copy.
+- **Undo** with **View → Restore Bundled Frontend** in T3, then `plugin remove`. This deletes only the managed copy, never helpers or credentials.
 
 Skillshare won't delete the `index.html` of a selected build in the managed copy. Files added or edited in that copy block updates and removal. To recover, move added files out and undo edits. Roam's helper runs from the checkout that installed it, so the docs should say to build and install from a separate copy.
 
 ## Alternatives Considered
 
-- **Report only, as a first version.** Track the repository and show versions, compatibility and updates, but save no copy and install nothing. It is smaller and avoids the selected-build questions, but leaves install, update and removal, which the issue also asks for, to a later step.
+- **Report only, as a first version.** Track the repository and show versions, compatibility and updates, but save no copy and install nothing. The issue calls tracking, showing updates and reporting incompatible builds a useful first step. It is smaller and avoids the selected-build questions. Install, update and removal would come later.
 - **Roam's own check.** `./install.sh --check` checks the T3 version on a Mac, but only by hand.
 - **Documentation only.** Skillshare couldn't report updates or mismatches.
 - **Automatic builds.** These would run third-party scripts.
