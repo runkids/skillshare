@@ -126,7 +126,7 @@ skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
 
-`--all` keeps disabled skills, any skill with one nested inside it, and the whole of any tracked repository or followed source link that contains one. To remove a kept tracked repository, name the repository, not a skill inside it.
+`--all` keeps skills disabled in the source's own `.skillignore` or `.skillignore.local`, any skill with one nested inside it, and the whole of any tracked repository or followed source link that contains one. A skill hidden only by a tracked repository's own `.skillignore` is removed with the repository when another skill there is enabled. To remove a kept tracked repository, name the repository, not a skill inside it.
 
 `--all` cannot be combined with skill names or `--group`.
 

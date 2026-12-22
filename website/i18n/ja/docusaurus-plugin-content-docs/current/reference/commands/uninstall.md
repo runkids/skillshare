@@ -125,7 +125,7 @@ skillshare uninstall --all --force         # 確認をスキップ
 skillshare uninstall --all -n              # 削除対象をプレビュー
 ```
 
-`--all` は、無効化された skill と、それが内側にネストされている skill を残し、無効化された skill を含む tracked repository やたどられた source リンクは丸ごと残します。残った tracked repository を削除するには、内側の skill ではなく repository の名前を指定してください。
+`--all` は、source 自身の `.skillignore` または `.skillignore.local` で無効化された skill と、それが内側にネストされている skill を残し、そのような skill を含む tracked repository やたどられた source リンクは丸ごと残します。tracked repository 自身の `.skillignore` だけで隠されている skill は、その repository に有効な skill がほかにあれば repository ごと削除されます。残った tracked repository を削除するには、内側の skill ではなく repository の名前を指定してください。
 
 `--all` は skill 名や `--group` と組み合わせることはできません。
 

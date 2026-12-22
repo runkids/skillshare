@@ -127,7 +127,7 @@ skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
 
-`--all` 会保留已禁用的 skills 以及内部嵌套了已禁用 skill 的 skill；包含已禁用 skill 的 tracked repository 或被跟随的 source link 则会整个保留。要移除保留下来的 tracked repository，请指定该 repository 的名称，而不是其中 skill 的名称。
+`--all` 会保留在 source 自己的 `.skillignore` 或 `.skillignore.local` 中禁用的 skills，以及内部嵌套了这类 skill 的 skill；包含这类 skill 的 tracked repository 或被跟随的 source link 则会整个保留。仅被 tracked repository 自己的 `.skillignore` 隐藏的 skill，在该 repository 中还有其他已启用的 skill 时，会随 repository 一起移除。要移除保留下来的 tracked repository，请指定该 repository 的名称，而不是其中 skill 的名称。
 
 `--all` 不能与 skill 名称或 `--group` 组合使用。
 

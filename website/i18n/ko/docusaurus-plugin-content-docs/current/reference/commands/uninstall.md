@@ -125,7 +125,7 @@ skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
 
-`--all`은 비활성화된 skill과 그런 skill이 안에 중첩된 skill을 남겨 두며, 비활성화된 skill을 포함하는 tracked repository나 따라간 source 링크는 통째로 남겨 둡니다. 남은 tracked repository를 제거하려면 안에 있는 skill이 아니라 repository의 이름을 지정하세요.
+`--all`은 source 자체의 `.skillignore` 또는 `.skillignore.local`에서 비활성화된 skill과 그런 skill이 안에 중첩된 skill을 남겨 두며, 그런 skill을 포함하는 tracked repository나 따라간 source 링크는 통째로 남겨 둡니다. tracked repository 자체의 `.skillignore`로만 숨겨진 skill은 그 repository에 활성화된 다른 skill이 있으면 repository와 함께 제거됩니다. 남은 tracked repository를 제거하려면 안에 있는 skill이 아니라 repository의 이름을 지정하세요.
 
 `--all`은 skill 이름이나 `--group`과 함께 사용할 수 없습니다.
 
