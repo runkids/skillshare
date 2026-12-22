@@ -107,7 +107,7 @@ func TestToolPinAcceptRebaselines(t *testing.T) {
 			t.Fatalf("findings before accept = %+v", got)
 		}
 	}
-	if got := probePinned(t, s, changed, true); len(got) != 1 || got[0].Level != "info" || !strings.Contains(got[0].Message, "accepted") {
+	if got := probePinned(t, s, changed, true); len(got) != 1 || got[0].Level != "info" || !strings.Contains(got[0].Message, "ls: changed, echo: removed") {
 		t.Fatalf("accept findings = %+v", got)
 	}
 	if got := probePinned(t, s, changed, false); len(got) != 0 {

@@ -100,8 +100,8 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		}()
 	}
 	wg.Wait()
-	s.saveToolCosts(report, costs)
 	if !opts.AcceptTools {
+		s.saveToolCosts(report, costs)
 		return nil
 	}
 	rev := opts.AcceptRevision
@@ -124,16 +124,30 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			result.Findings = append(result.Findings, CheckFinding{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("could not save the tool baseline: %v", err)})
 			continue
 		}
+		message := "accepted tool definitions"
+		var changes []string
+		for _, c := range result.Live.Review.Changes {
+			changes = append(changes, c.Tool+": "+c.Change)
+		}
+		if len(changes) > 0 {
+			message += ": " + strings.Join(changes, ", ")
+		}
 		result.Live.Review = nil
 		result.Findings = slices.DeleteFunc(result.Findings, func(f CheckFinding) bool { return f.Check == "tool-change" })
-		result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: "accepted tool definitions"})
+		result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: message})
 		if rev != "" {
+			s.saveToolCosts(report, costs)
 			return nil
 		}
 	}
 	if rev != "" {
-		return fmt.Errorf("revision %s no longer matches; run the live check again and review what it reports", rev)
+		for i := range report.Servers {
+			result := &report.Servers[i]
+			result.Findings = append(result.Findings, CheckFinding{Level: "error", Check: "tool-change", Message: fmt.Sprintf("revision %s matches no probed tool list; nothing was accepted; run the live check again and review what it reports", rev)})
+		}
+		return nil
 	}
+	s.saveToolCosts(report, costs)
 	return nil
 }
 

@@ -233,7 +233,7 @@ func TestMCPCheckLiveToolPins(t *testing.T) {
 	}
 	stale := sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", initialRevision, "-g")
 	stale.AssertFailure(t)
-	stale.AssertAnyOutputContains(t, "revision "+initialRevision+" no longer matches")
+	stale.AssertAnyOutputContains(t, "revision "+initialRevision+" matches no probed tool list")
 
 	// Older scripts can still accept the tools returned by this probe without a revision.
 	sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "-g").AssertSuccess(t)

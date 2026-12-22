@@ -74,8 +74,20 @@ func TestToolReviewRevisionAndFieldChanges(t *testing.T) {
 	opts.AcceptTools = true
 	opts.AcceptRevision = review.Revision
 	tools = `[{"name":"echo","description":"changed again"}]`
-	if _, err = s.Check(opts); err == nil || !strings.Contains(err.Error(), "no longer matches") {
-		t.Fatalf("stale: %v", err)
+	costs, err := os.ReadFile(s.toolCostsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range []string{tools, `[{}]`} {
+		tools = list
+		report, err := s.Check(opts)
+		if err != nil || report.Summary.Errors == 0 || !strings.Contains(fmt.Sprint(report.Servers), "matches no probed tool list") || (list == "[{}]" && !strings.Contains(fmt.Sprint(report.Servers), "invalid tool")) {
+			t.Errorf("stale: %+v %v", report, err)
+		}
+		afterCosts, err := os.ReadFile(s.toolCostsPath())
+		if err != nil || !bytes.Equal(costs, afterCosts) {
+			t.Error("stale acceptance changed costs")
+		}
 	}
 	after, _ := os.ReadFile(s.toolPinsPath())
 	if !bytes.Equal(before, after) {
@@ -288,7 +300,12 @@ func TestToolReviewInvalidStoreAcceptError(t *testing.T) {
 	if err := os.WriteFile(s.toolPinsPath(), []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	costs, _ := os.ReadFile(s.toolCostsPath())
 	_, err = s.Check(opts)
+	after, _ := os.ReadFile(s.toolCostsPath())
+	if !bytes.Equal(costs, after) {
+		t.Error("invalid store changed costs")
+	}
 	if err == nil || !strings.Contains(err.Error(), "tool-pins.json") || !strings.Contains(err.Error(), "invalid") {
 		t.Fatalf("store problem missing: %v", err)
 	}
