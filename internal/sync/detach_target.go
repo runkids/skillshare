@@ -141,18 +141,18 @@ func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, e
 			report.CopiedBack = append(report.CopiedBack, path)
 		}
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
-		// Remove manifest if present (merge/copy mode); another tool's link
-		// stays, and what sync wrote through it goes.
-		manifestPath := filepath.Join(path, ManifestFile)
-		if opts.DryRun {
-			_, err = os.Lstat(manifestPath)
-		} else {
-			err = removeTargetPath(manifestPath)
-		}
-		if err == nil {
-			report.Removed = append(report.Removed, manifestPath)
-		} else if !os.IsNotExist(err) {
-			return report, fmt.Errorf("failed to remove target manifest: %w", err)
+		if !agents {
+			manifestPath := filepath.Join(path, ManifestFile)
+			if opts.DryRun {
+				_, err = os.Lstat(manifestPath)
+			} else {
+				err = removeTargetPath(manifestPath)
+			}
+			if err == nil {
+				report.Removed = append(report.Removed, manifestPath)
+			} else if !os.IsNotExist(err) {
+				return report, fmt.Errorf("failed to remove target manifest: %w", err)
+			}
 		}
 		source, err := filepath.Abs(opts.Source)
 		if err != nil {
@@ -182,7 +182,7 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, owns func(name, 
 	}
 
 	for _, entry := range entries {
-		// The manifest is already accounted for, but remains present in previews.
+		// Skills handle the manifest separately. Agents leave it untouched.
 		if entry.Name() == ManifestFile {
 			continue
 		}

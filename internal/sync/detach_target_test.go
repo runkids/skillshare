@@ -327,11 +327,14 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 			}
 			mustLink(t, "../real.md", filepath.Join(source, "alias.md"))
 			mustLink(t, "../source/reviewer.md", filepath.Join(target, "reviewer.md"))
+			manifest := filepath.Join(target, ManifestFile)
+			writeDetachFile(t, manifest, `{"managed":{"alpha":"checksum"}}`)
 			link := filepath.Join(target, tc.name)
 			mustLink(t, tc.dest, link)
 			if _, err := DetachAgentsTarget(target, DetachOptions{Source: source}); err != nil {
 				t.Fatal(err)
 			}
+			assertDetachContent(t, manifest, `{"managed":{"alpha":"checksum"}}`)
 			if tc.keep {
 				if got, err := os.Readlink(link); err != nil || got != tc.dest {
 					t.Fatalf("user link: %q, %v", got, err)
