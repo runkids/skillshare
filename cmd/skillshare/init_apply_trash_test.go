@@ -61,6 +61,22 @@ func TestReplaceIdenticalCopiesKeepsLocalRepository(t *testing.T) {
 	}
 }
 
+func TestReplaceIdenticalCopiesIgnoresSourceGitDirectory(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	gitDir := filepath.Join(skills[0].SourcePath, ".git")
+	if err := os.Mkdir(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Lstat(filepath.Join(tgt, "alpha")); !os.IsNotExist(err) {
+		t.Fatalf("identical copy still in the target: %v", err)
+	}
+}
+
 func TestReplaceIdenticalCopiesKeepsSkillRoutedElsewhere(t *testing.T) {
 	cfg, skills, tgt := identicalCopySetup(t)
 	skills[0].Targets = []string{"codex"}

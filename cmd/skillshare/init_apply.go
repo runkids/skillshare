@@ -347,7 +347,8 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 }
 
 // sameTree reports whether two folders hold the same files with the same
-// bytes. Never treat a Git checkout as a replaceable copy.
+// bytes. Ignore Git directories in the source (a), but preserve any Git
+// metadata in the target (b).
 func sameTree(a, b string) bool {
 	files := func(root string) (map[string]string, error) {
 		out := map[string]string{}
@@ -355,10 +356,13 @@ func sameTree(a, b string) bool {
 			if err != nil {
 				return err
 			}
-			if d.Name() == ".git" {
+			if root == b && d.Name() == ".git" {
 				return fmt.Errorf("preserve Git metadata at %s", path)
 			}
 			if d.IsDir() {
+				if d.Name() == ".git" {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			rel, _ := filepath.Rel(root, path)
