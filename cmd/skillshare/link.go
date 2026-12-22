@@ -282,7 +282,7 @@ func printLinkHelp() {
 }
 
 func printUnlinkHelp() {
-	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIt also forgets the install records and audit acceptances kept under that name.",
+	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIt also forgets the install records, audit acceptances and target overrides kept\nunder that name, and in project mode their config.yaml entries and lockfile pins.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},

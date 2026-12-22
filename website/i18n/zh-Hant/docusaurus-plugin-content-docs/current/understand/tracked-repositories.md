@@ -187,7 +187,7 @@ skillshare uninstall _team-skills
 
 手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
-`unlink` 也會移除該連結名稱及其下的安裝紀錄和稽核接受紀錄；連結目標不受影響。在 project mode 中，`config.yaml` 保持不變。
+`unlink` 也會移除該連結名稱及其下的安裝紀錄、稽核接受紀錄和 target 覆寫設定；連結目標不受影響。在 project mode 中，還會移除 `config.yaml` 中的對應項目及其在 `skills.lock.json` 中的固定紀錄，因此之後執行 `install -p` 不會重新裝回這些 skills。對於安裝過的 skills，`trash restore` 會還原以上全部內容。
 
 ---
 

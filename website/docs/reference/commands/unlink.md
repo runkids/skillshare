@@ -29,7 +29,7 @@ Next
 
 ## What Happens
 
-`unlink` moves only the link entry to trash, including when the linked folder itself contains `SKILL.md`. The dashboard **Unlink** action does the same. The trash lists it as `link → <target>`, and `skillshare trash restore <name>` recreates the link (or junction), never a copy of its target. Run `skillshare sync` afterwards to remove its skills from your targets. `unlink` also forgets the install records and audit acceptances kept at or below that link name; its target remains untouched. In project mode, it leaves `config.yaml` as it is.
+`unlink` moves only the link entry to trash, including when the linked folder itself contains `SKILL.md`. The dashboard **Unlink** action does the same. The trash lists it as `link → <target>`, and `skillshare trash restore <name>` recreates the link (or junction), never a copy of its target. Run `skillshare sync` afterwards to remove its skills from your targets. `unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. In project mode, it also removes the matching entries from `config.yaml` and their pins from `skills.lock.json`, so a later `install -p` doesn't bring those skills back. `trash restore` brings all of it back for installed skills.
 
 If metadata cleanup fails after the link moves to trash, the CLI and dashboard warn that its record may remain. The unlink is already complete: resolve the metadata error before installing again instead of retrying the absent link.
 
