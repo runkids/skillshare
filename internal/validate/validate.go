@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"skillshare/internal/utils"
 )
 
 var validTargetNameRegex = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]*$`)
@@ -176,10 +178,11 @@ func FlatSkillName(name string) error {
 // Rules:
 //   - Cannot be empty
 //   - Cannot be an absolute path
-//   - Split by "/", each segment must pass SkillName() validation
+//   - Split by "/", each segment must pass SkillName() validation except
+//     an existing first-level link under linkSource (empty disables links)
 //   - No empty, ".", or ".." segments
 //   - Total length max 256 characters
-func IntoPath(p string) error {
+func IntoPath(p, linkSource string) error {
 	if p == "" {
 		return fmt.Errorf("--into path cannot be empty")
 	}
@@ -191,11 +194,14 @@ func IntoPath(p string) error {
 	}
 
 	segments := strings.Split(filepath.ToSlash(p), "/")
-	for _, seg := range segments {
+	for i, seg := range segments {
 		if seg == "" || seg == "." || seg == ".." {
 			return fmt.Errorf("--into path contains invalid segment: %q", seg)
 		}
 		if err := SkillName(seg); err != nil {
+			if i == 0 && linkSource != "" && !strings.Contains(seg, `\`) && filepath.Base(seg) == seg && utils.IsSymlinkOrJunction(filepath.Join(linkSource, seg)) {
+				continue
+			}
 			return fmt.Errorf("--into path segment %q: %w", seg, err)
 		}
 	}

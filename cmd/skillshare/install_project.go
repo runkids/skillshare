@@ -8,6 +8,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
+	"skillshare/internal/validate"
 )
 
 func cmdInstallProject(args []string, root string) (installLogSummary, error) {
@@ -72,6 +73,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 			parsed.opts.Update = true
 		}
 		return installFromProjectConfig(runtime, parsed.opts)
+	}
+
+	if parsed.opts.Into != "" {
+		if err := validate.IntoPath(parsed.opts.Into, runtime.sourcePath); err != nil {
+			return summary, err
+		}
 	}
 
 	// A forced reinstall moves a skill that is already pinned.

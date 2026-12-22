@@ -294,12 +294,6 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		}
 	}
 
-	if result.opts.Into != "" {
-		if err := validate.IntoPath(result.opts.Into); err != nil {
-			return nil, false, err
-		}
-	}
-
 	// On a terminal, findings at/above the threshold are put to the user
 	// instead of only blocking; --force and --skip-audit keep their meaning.
 	// --frozen refuses --force, and a yes would be the same override.
@@ -574,6 +568,14 @@ func cmdInstall(args []string) error {
 	}
 
 	parsed.opts.SourceDir = cfg.EffectiveSkillsSource()
+	if parsed.opts.Into != "" {
+		if err := validate.IntoPath(parsed.opts.Into, parsed.opts.SourceDir); err != nil {
+			if parsed.jsonOutput {
+				return jsonWriteError(err)
+			}
+			return err
+		}
+	}
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
 		source.Branch = parsed.opts.Branch

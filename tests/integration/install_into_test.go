@@ -154,3 +154,38 @@ func containsSubstring(s, sub string) bool {
 	}
 	return false
 }
+
+func TestInstall_Into_SourceLink(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			root := sb.SetupProjectDir("claude")
+			diary := filepath.Join(sb.Root, "diary")
+			sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
+			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
+
+			for _, dest := range []string{"_missing", "_dev-skills/_invalid"} {
+				sb.RunCLIInDir(root, "install", diary, "--into", dest, mode).AssertFailure(t)
+			}
+			sb.RunCLIInDir(root, "install", diary, "--into", "_dev-skills", mode).AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(checkout, "diary", "SKILL.md")) {
+				t.Fatal("missing diary in linked folder")
+			}
+		})
+	}
+}
+
+func TestInstall_Into_CustomSourceLink(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	diary := filepath.Join(sb.Root, "diary")
+	sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
+	sb.RunCLI("link", checkout, "--name", " team.notes", "--enable").AssertSuccess(t)
+	sb.RunCLI("install", diary, "--into", " team.notes/archive").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(checkout, "archive", "diary", "SKILL.md")) {
+		t.Fatal("missing diary under custom link")
+	}
+}

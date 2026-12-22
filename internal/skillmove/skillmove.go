@@ -211,7 +211,16 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
+	raw := filepath.ToSlash(dest)
 	dest = normalize(dest)
+	var linkSource string
+	if o.Install {
+		linkSource = o.SourceDir
+		// A link name can include spaces that normalize would trim.
+		if raw != dest && validate.IntoPath(raw, linkSource) == nil {
+			dest = raw
+		}
+	}
 	if dest == "." {
 		return "", nil
 	}
@@ -220,7 +229,7 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
 		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
 	}
-	if err := validate.IntoPath(dest); err != nil {
+	if err := validate.IntoPath(dest, linkSource); err != nil {
 		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	prefix := ""
