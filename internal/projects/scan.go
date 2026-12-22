@@ -179,8 +179,11 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 		if err != nil {
 			return nil, nil, err
 		}
-		if row == nil && ownsConfig(config.ExpandPath(key)) {
-			row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: "has its own .skillshare/ project config"}
+		if (row == nil || row.Result == ScanKept) && ownsConfig(config.ExpandPath(key)) {
+			if row == nil {
+				row = &ScanRow{Root: key, Name: path.Base(rel)}
+			}
+			row.Result, row.Skip, row.Reason = ScanSkipped, SkipOwnConfig, "has its own .skillshare/ project config"
 		}
 		if row != nil {
 			row.Path = rel

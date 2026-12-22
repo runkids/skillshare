@@ -248,3 +248,40 @@ func TestProjectScan_NoAgentsWarningWhenNothingRegistered(t *testing.T) {
 		t.Fatalf("warned about settings nothing was registered with: %v", warnings)
 	}
 }
+
+func TestProjectScan_RescanOwnConfig(t *testing.T) {
+	sb, suite := projectFixture(t)
+	sb.CreateSkill("global-note", map[string]string{"SKILL.md": "---\nname: global-note\n---\n# Global\n"})
+	early, late := filepath.Join(suite, "early"), filepath.Join(suite, "late")
+	mkCheckout(t, early)
+	mkCheckout(t, late)
+	initLocal := func(dir string) {
+		t.Helper()
+		sb.RunCLIInDir(dir, "init", "-p", "--targets", "claude", "--mode", "copy").AssertSuccess(t)
+		sb.WriteFile(filepath.Join(dir, ".skillshare", "skills", "local-note", "SKILL.md"), "---\nname: local-note\n---\n# Local\n")
+		sb.RunCLIInDir(dir, "sync", "-p").AssertSuccess(t)
+	}
+	initLocal(early)
+	args := []string{"project", "add", suite, "--scan", ".", "--target", "claude", "--skills-mode", "copy"}
+	sb.RunCLI(args...).AssertSuccess(t)
+	initLocal(late)
+
+	r := sb.RunCLI(append(args, "--sync", "--json")...)
+	r.AssertSuccess(t)
+	rows := scanRows(t, projectJSON(t, r))
+	for _, dir := range []string{early, late} {
+		if row := rows[dir]; row["result"] != "skipped" || row["skip"] != "own-config" || row["sync"] != nil {
+			t.Errorf("unexpected scan row: %v", row)
+		}
+		skills := filepath.Join(dir, ".claude", "skills")
+		if _, err := os.Stat(filepath.Join(skills, "local-note", "SKILL.md")); err != nil {
+			t.Errorf("local delivery missing: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(skills, "global-note")); !os.IsNotExist(err) {
+			t.Errorf("unexpected global delivery in %s: %v", dir, err)
+		}
+	}
+	if _, ok := loadProjects(t, sb)[late]; !ok {
+		t.Fatal("rescan lost late's registration")
+	}
+}
