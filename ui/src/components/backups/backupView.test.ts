@@ -26,6 +26,14 @@ describe('backupView', () => {
     });
   });
 
+  it('preserves a literal .skills suffix on the target', () => {
+    expect(backupItem('claude-agents.skills.skills')).toEqual({
+      name: 'claude-agents.skills.skills',
+      target: 'claude-agents.skills',
+      kind: 'skills',
+    });
+  });
+
   it("keeps one target's skills and agents folders under its filter", () => {
     const items = ['claude', 'claude-agents', 'codex'].map(backupItem);
     expect(filterItems(items, 'claude').map((i) => i.name)).toEqual(['claude', 'claude-agents']);

@@ -91,9 +91,11 @@ func AgentsEntryTarget(entry string) (string, bool) {
 
 const skillsEntrySuffix = ".skills"
 
+var skillsTargetPattern = regexp.MustCompile(`(?i)` + AgentsEntrySuffix + `(?:` + regexp.QuoteMeta(skillsEntrySuffix) + `)*$`)
+
 // SkillsEntryName disambiguates skills from agent entries even on case-insensitive disks.
 func SkillsEntryName(target string) string {
-	if strings.HasSuffix(strings.ToLower(target), AgentsEntrySuffix) {
+	if skillsTargetPattern.MatchString(target) {
 		return target + skillsEntrySuffix
 	}
 	return target

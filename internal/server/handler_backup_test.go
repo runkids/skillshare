@@ -273,3 +273,33 @@ func TestHandleBackups_ProjectModeUsesProjectBackupDir(t *testing.T) {
 		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleBackup_RestoreLiteralSkillsSuffix(t *testing.T) {
+	targets := map[string]string{"claude-agents": t.TempDir(), "claude-agents.skills": t.TempDir()}
+	s, _ := newTestServerWithTargets(t, targets)
+	for name, dir := range targets {
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/backup", `{}`); rr.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
+	}
+	backups, err := backup.ListInDir(backup.BackupDir())
+	if err != nil || len(backups) != 1 || len(backups[0].Targets) != 2 {
+		t.Fatalf("want two entries in one backup, got %+v, %v", backups, err)
+	}
+	for name, dir := range targets {
+		path := filepath.Join(dir, "SKILL.md")
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"timestamp":"` + backups[0].Timestamp + `","target":"` + name + `.skills","force":true}`
+		if rr := serveJSON(t, s, http.MethodPost, "/api/restore", body); rr.Code != http.StatusOK {
+			t.Fatalf("restore %s: %d %s", name, rr.Code, rr.Body.String())
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != name {
+			t.Fatalf("restored %s: %q, %v", name, data, err)
+		}
+	}
+}

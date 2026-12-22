@@ -394,7 +394,7 @@ func copyFile(src, dst string) error {
 // listedEntry gives legacy skills folders the same identity as new snapshots.
 func listedEntry(root, name string) string {
 	encoded := SkillsEntryName(name)
-	if encoded == name || filepath.Dir(root) != BackupDir() {
+	if encoded == name || SkillsEntryTarget(name) != name || filepath.Dir(root) != BackupDir() {
 		return name
 	}
 	if _, ok := AgentsEntryTarget(name); !ok {

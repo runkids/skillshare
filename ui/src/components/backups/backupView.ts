@@ -13,7 +13,7 @@ export interface BackupItem {
 }
 
 export function backupItem(name: string): BackupItem {
-  if (name.toLowerCase().endsWith('-agents.skills')) {
+  if (/-agents(?:\.skills)+$/i.test(name)) {
     return { name, target: name.slice(0, -'.skills'.length), kind: 'skills' };
   }
   return name.endsWith('-agents')
