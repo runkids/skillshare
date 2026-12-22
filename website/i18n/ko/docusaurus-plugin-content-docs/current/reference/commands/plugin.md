@@ -247,7 +247,7 @@ Skillshare는 T3 Code 사용자 지정 프런트엔드의 소스, ref, 커밋을
 
 빌드와 도우미 설치는 프로젝트의 설정 안내에 따라 직접 진행하세요. 그런 다음 T3에서 **View → Use Custom Frontend… → Trust and Use**를 선택하고 `index.html`이 있는 폴더를 지정하세요. 업데이트한 뒤에도 같은 방법으로 다시 빌드하세요. Skillshare에 표시되는 저장된 프런트엔드는 T3에 저장된 선택이며, 실행 중인 것과 다를 수 있습니다.
 
-`skillshare plugin remove roam-chat-context --target t3 -g`는 추적만 중지합니다. T3 기본 화면으로 돌아가려면 T3에서 **View → Restore Bundled Frontend**를 선택하세요. 도우미와 그래프 인증 정보는 Roam에서 관리합니다.
+`skillshare plugin remove roam-chat-context -g`는 추적만 중지합니다. T3 기본 화면으로 돌아가려면 T3에서 **View → Restore Bundled Frontend**를 선택하세요. 도우미와 그래프 인증 정보는 Roam에서 관리합니다.
 
 ### Herdr app {#herdr-app}
 
