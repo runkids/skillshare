@@ -765,18 +765,6 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				if b.ID == "" && !decl.Imported {
-					if r.Action == "check" && agent == "t3" {
-						c, err := s.sourceChange(ctx, name, target, decl, false, nil)
-						if err != nil {
-							return nil, err
-						}
-						if c.Action == "install" {
-							c.Action = "native-check"
-							c.Message = "Sync to track this frontend on this machine."
-						}
-						appendPrepared(c)
-						continue
-					}
 					if r.Action == "check" {
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
 						continue
@@ -1329,7 +1317,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
-	if (agent != "t3" || disc.Commit == b.Commit) && disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
+	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
 		c.Action = "noop"
 	} else if r.Action == "check" {
 		c.Action = "update-available"

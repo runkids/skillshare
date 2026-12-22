@@ -359,6 +359,10 @@ func discoverSource(ctx context.Context, source, ref, entry string, t3 bool) (*D
 				return nil, e
 			}
 		}
+		if t3 {
+			// T3 tracks the source revision. Local builds never change it.
+			d.Digest = hash([]byte(normalized + "\x00" + d.Commit))
+		}
 	}
 	return d, err
 }
@@ -368,18 +372,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 }
 
 func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Discovery, error) {
-	digest, skipped, err := hashTree(root, nil)
-	if err != nil {
-		return nil, err
-	}
-	result := &Discovery{TargetDefinitions: TargetDefinitions(), Source: source, Digest: digest, Candidates: []Candidate{}}
-	if len(skipped) > 0 {
-		links := slices.Sorted(maps.Keys(skipped))
-		if len(links) > 3 {
-			links = append(links[:3], "...")
-		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
-	}
+	result := &Discovery{TargetDefinitions: TargetDefinitions(), Source: source, Candidates: []Candidate{}}
 	if t3 {
 		name := filepath.Base(t3SourceIdentity(source))
 		if !namePattern.MatchString(name) {
@@ -389,6 +382,18 @@ func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Disc
 		c.collectTargets()
 		result.Candidates = append(result.Candidates, c)
 		return result, nil
+	}
+	digest, skipped, err := hashTree(root, nil)
+	if err != nil {
+		return nil, err
+	}
+	result.Digest = digest
+	if len(skipped) > 0 {
+		links := slices.Sorted(maps.Keys(skipped))
+		if len(links) > 3 {
+			links = append(links[:3], "...")
+		}
+		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
 	}
 	if link, kind := githubPluginLink(source); kind == "blob" {
 		if len(explicit) > 0 && explicit[0] != "" {

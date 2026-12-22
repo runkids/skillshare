@@ -12,7 +12,7 @@ import (
 
 func TestT3Lifecycle(t *testing.T) {
 	a, b := newHostFixture(t, false), newHostFixture(t, false)
-	source, next, _ := repairGitSourceRepo(t, "frontend")
+	source, next, repo := repairGitSourceRepo(t, "frontend")
 	r := Request{Action: "add", Targets: []string{"t3"}, Source: source, SourceRef: "main"}
 	result, err := a.service.Apply(t.Context(), r, a.preview(r).Revision)
 	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "saved" {
@@ -20,7 +20,7 @@ func TestT3Lifecycle(t *testing.T) {
 	}
 	b.receive(a)
 	p := b.preview(Request{Action: "check", Name: "frontend"})
-	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "unknown" || p.Changes[0].Action != "native-check" {
+	if len(p.Changes) != 1 || p.Changes[0].MessageKey != "plugins.note.installRequired" || p.Changes[0].Action != "native-check" {
 		t.Fatalf("%+v", p)
 	}
 	b.apply(Request{Action: "sync"})
@@ -35,12 +35,21 @@ func TestT3Lifecycle(t *testing.T) {
 	if len(p.Changes) != 1 || p.Changes[0].Action != "noop" || p.Changes[0].Frontend == nil {
 		t.Fatalf("%+v", p)
 	}
-	update := Request{Action: "update", Name: "frontend", Targets: r.Targets, SourceRef: "next"}
+	if _, err := runCommand(t.Context(), repo, nil, "git", "branch", "-f", "main", "next"); err != nil {
+		t.Fatal(err)
+	}
+	if c := b.preview(check).Changes[0]; c.Action != "update-available" || c.Binding.Commit != next {
+		t.Fatalf("moved branch: %+v", c)
+	}
+	update := Request{Action: "update", Name: "frontend", Targets: r.Targets}
 	u := b.preview(update)
 	if u.Blocked || u.Changes[0].Binding.Commit != next {
 		t.Fatalf("%+v", u)
 	}
 	b.apply(update)
+	if got := readState(t, b.service).state.Bindings["frontend"]["t3"].Applied; got == nil || got.Binding.Commit != next || got.Binding.Digest == "" {
+		t.Fatalf("updated receipt: %+v", got)
+	}
 	a.receive(b)
 	p = a.preview(check)
 	if p.Changes[0].Action != "update-available" || p.Changes[0].Binding.Commit != next {
@@ -214,7 +223,7 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	check := Request{Action: "check", Name: name}
 	// Only the shared recipe is present on a second machine before its first sync.
 	p = fx.preview(check)
-	if len(p.Changes) != 1 || p.Blocked || p.Changes[0].Failed || p.Changes[0].Action != "native-check" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
+	if len(p.Changes) != 1 || p.Blocked || p.Changes[0].Failed || p.Changes[0].Action != "native-check" || p.Changes[0].Frontend != nil || p.Changes[0].MessageKey != "plugins.note.installRequired" {
 		t.Fatalf("before sync: %+v", p)
 	}
 	if _, err := os.Stat(s.statePath()); !os.IsNotExist(err) {
@@ -278,5 +287,39 @@ func TestT3Forks(t *testing.T) {
 	r.Name = "duplicate"
 	if !fx.preview(r).Blocked {
 		t.Fatal("duplicate source accepted")
+	}
+}
+
+func TestT3LocalCheck(t *testing.T) {
+	a, b := newHostFixture(t, false), newHostFixture(t, false)
+	local := filepath.Join(a.home, "frontend.git")
+	writePluginFile(t, local, "README.md", "local")
+	a.apply(Request{Action: "add", Source: local, Targets: []string{"t3"}})
+	b.receive(a)
+	b.apply(Request{Action: "sync"})
+	writePluginFile(t, local, "dist/index.html", "built")
+	if c := b.preview(Request{Action: "check"}).Changes[0]; c.Action != "noop" || c.Binding.Digest == "" || c.Binding.Commit != "" {
+		t.Errorf("local build: %+v", c)
+	}
+	// A sparse build artifact exceeds the copy limit without allocating its contents.
+	if err := os.Truncate(filepath.Join(local, "dist/index.html"), 101<<20); err != nil {
+		t.Fatal(err)
+	}
+	d, err := b.service.DiscoverT3(t.Context(), local, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Frontend == nil || d.Frontend.Setup != local {
+		t.Errorf("expected setup path %q, got %+v", local, d.Frontend)
+	}
+	gone := filepath.Join(a.home, "missing")
+	writePluginFile(t, gone, "README.md", "local")
+	a.apply(Request{Action: "add", Source: gone, Targets: []string{"t3"}})
+	b.receive(a)
+	if err := os.Rename(gone, gone+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if p := b.preview(Request{Action: "check"}); len(p.Changes) != 2 {
+		t.Fatalf("check all: %+v", p)
 	}
 }

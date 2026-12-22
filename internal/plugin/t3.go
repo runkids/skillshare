@@ -130,7 +130,7 @@ func t3SourceIdentity(source string) string {
 
 func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
 	identity := t3SourceIdentity(b.Source)
-	setup := identity
+	setup := b.Source
 	const github = "https://github.com/"
 	if path, ok := strings.CutPrefix(identity, github); ok && b.Commit != "" {
 		parts := strings.SplitN(path, "/", 3)
