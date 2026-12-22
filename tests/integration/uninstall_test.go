@@ -581,17 +581,19 @@ targets: []
 	}
 	repeat := sb.RunCLIInDir(projectRoot, "uninstall", "--all", "--json", "-p")
 	repeat.AssertFailure(t)
-	repeat.AssertAnyOutputContains(t, "no skills found in project source")
+	repeat.AssertAnyOutputContains(t, "no skills to uninstall in project source (--all keeps disabled skills)")
 }
 
 func TestUninstall_AllSelection(t *testing.T) {
 	for _, tc := range []struct {
-		name, ignore               string
+		name, ignore, repoIgnore   string
 		links, repos, keep, remove []string
 	}{
-		{name: "disabled parent", ignore: "pkg/\n!pkg/child/\n", keep: []string{"pkg"}, remove: []string{"pkg/child"}},
+		{name: "disabled parent", ignore: "pkg/\n!pkg/child/\n", keep: []string{"pkg", "pkg/disabled"}, remove: []string{"pkg/child"}},
 		{name: "linked roots", ignore: "dev/\ngroup/one/\n", links: []string{"dev", "group"}, repos: []string{"group/_team"}, keep: []string{"dev", "group/one", "group/two", "group/_team/tool"}},
 		{name: "tracked repos", ignore: "_mixed/one/\n_parked/one/\n", repos: []string{"_mixed", "_parked"}, keep: []string{"_mixed/one", "_mixed/two", "_parked/one"}},
+		{name: "nested checkout", ignore: "_drafts/_team/one/\n", repos: []string{"_drafts/_team"}, keep: []string{"_drafts/_team/one", "_drafts/_team/two"}},
+		{name: "repo ignore", repoIgnore: "fixture/\n", repos: []string{"_team"}, remove: []string{"_team/fixture", "_team/two"}},
 		{name: "plain underscore folder", ignore: "_drafts/one/\n", keep: []string{"_drafts/one"}, remove: []string{"_drafts/two"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -607,6 +609,9 @@ func TestUninstall_AllSelection(t *testing.T) {
 			}
 			for _, repo := range tc.repos {
 				gitInit(t, filepath.Join(sb.SourcePath, repo), false)
+				if tc.repoIgnore != "" {
+					sb.WriteFile(filepath.Join(sb.SourcePath, repo, ".skillignore"), tc.repoIgnore)
+				}
 			}
 			remove := append(tc.remove, "active")
 			for _, name := range append(tc.keep, remove...) {

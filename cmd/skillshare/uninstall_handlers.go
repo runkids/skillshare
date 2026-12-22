@@ -11,6 +11,7 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"skillshare/internal/install"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
@@ -215,10 +216,10 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 }
 
 func uninstallAllDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) map[string]bool {
-	// Keep folders containing disabled skills, including any parent skill.
+	matcher := skillignore.ReadMatcher(mode.sourceDir)
 	held := map[string]bool{}
 	for _, d := range discovered {
-		if d.Disabled {
+		if d.Disabled && matcher.Match(d.RelPath, true) {
 			for dir := d.RelPath; dir != "."; dir = path.Dir(dir) {
 				held[dir] = true
 			}
@@ -235,8 +236,8 @@ func uninstallAllDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) ma
 				continue
 			}
 		}
-		if d.IsInRepo && install.IsTrackedCheckout(filepath.Join(mode.sourceDir, d.RepoRelPath)) {
-			dir = d.RepoRelPath
+		if repo, ok := install.TrackedAncestor(mode.sourceDir, d.RelPath, mode.walk.Follow); ok {
+			dir = repo
 		}
 		if held[dir] {
 			continue

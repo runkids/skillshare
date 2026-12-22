@@ -524,7 +524,7 @@ func cmdUninstall(args []string) error {
 		trashDir:       trash.TrashDir(),
 		configPath:     config.ConfigPath(),
 		store:          skillsStore,
-		emptySourceErr: "no skills found in source",
+		emptySourceErr: "no skills to uninstall in source (--all keeps disabled skills)",
 		globs:          true,
 		declarations:   true,
 		targetNames:    targetNames,
