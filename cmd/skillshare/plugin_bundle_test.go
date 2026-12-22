@@ -566,6 +566,16 @@ func testPluginNamedTarget(t *testing.T, scope, target, skills, native string) {
 	if got := readFileString(t, filepath.Join(native, skill)); got != original+"Updated\n" {
 		t.Errorf("native plugin skill = %q", got)
 	}
+	run("remove", "demo-bundle")
+	for _, action := range []string{"check", "update"} {
+		var err error
+		captureStdout(t, func() {
+			err = cmdPlugin([]string{action, "demo-bundle", "--target", target, "--revision", "stale", scope, "--json"})
+		})
+		if err == nil {
+			t.Errorf("%s with a stale native revision succeeded after removal", action)
+		}
+	}
 	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != original {
 		t.Errorf("unpacked skill = %q", got)
 	}

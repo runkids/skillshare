@@ -270,9 +270,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		if err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
 		}
-		namedBundle, err = pluginBundleTarget(s, bundleSvc, r)
-		if err != nil {
-			return err
+		// A targeted revision belongs to the native preview, even after removal.
+		if len(r.Targets) == 0 || o.revision == "" {
+			namedBundle, err = pluginBundleTarget(s, bundleSvc, r)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	switch r.Action {
