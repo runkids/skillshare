@@ -232,10 +232,7 @@ func runPluginCommand(args []string) error {
 			return runPluginManager(s)
 		}
 		if o.request.Action == "add" || o.request.Action == "import" || o.request.Action == "unimport" || o.request.Action == "remove" || o.request.Action == "update" || o.request.Action == "enable" || o.request.Action == "disable" || o.request.Action == "sync" {
-			isBundleTarget, err := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
-			if err != nil {
-				return err
-			}
+			isBundleTarget, _ := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
 			if !isBundleTarget {
 				return pluginWizard(s, o)
 			}
