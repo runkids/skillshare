@@ -11,6 +11,7 @@ import (
 	gosync "sync"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -214,6 +215,9 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 				return StatusBroken
 			}
 			return StatusLinked
+		}
+		if old := projectdir.BeforeMove(absSource); old != "" && utils.PathsEqual(absLink, old) {
+			return StatusBroken
 		}
 		return StatusConflict
 	}

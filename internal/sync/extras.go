@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
 
@@ -376,7 +377,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		result.Synced = 1
 		return result, nil
 	case ExtraLinkElsewhere:
-		if !force {
+		if old := projectdir.BeforeMove(absSrc); !force && (old == "" || !LinksTo(targetPath, old)) {
 			result.Skipped = 1
 			return result, nil
 		}

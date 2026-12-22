@@ -9,6 +9,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/textdiff"
 	"skillshare/internal/utils"
 )
@@ -314,6 +315,24 @@ func (f ExtraFile) hasImport(content string) bool {
 }
 
 func (f ExtraFile) removeImport(content string) (string, bool) {
+	content, moved := f.removeOldImport(content)
+	content, removed := f.removeSourceImport(content)
+	return content, moved || removed
+}
+
+func (f ExtraFile) beforeMove() ExtraFile {
+	f.Source = projectdir.BeforeMove(f.Source)
+	return f
+}
+
+func (f ExtraFile) removeOldImport(content string) (string, bool) {
+	if old := f.beforeMove(); old.Source != "" {
+		return old.removeSourceImport(content)
+	}
+	return content, false
+}
+
+func (f ExtraFile) removeSourceImport(content string) (string, bool) {
 	content, a := removeImportLine(content, "@"+f.Source)
 	content, b := removeImportLine(content, f.relativeImportLine())
 	return content, a || b
@@ -400,7 +419,8 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		stripped, _ := f.removeContentBlock(string(data))
 		data = []byte(stripped)
 	}
-	rest, others := splitImportBlock(string(data))
+	content, moved := f.removeOldImport(string(data))
+	rest, others := splitImportBlock(content)
 
 	// A whole-file copy is left over from copy mode: unedited when it is what
 	// skillshare wrote or, apart from other extras' import lines, the source.
@@ -423,10 +443,10 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		}
 		updated, _ = addImportLine(updated, f.importLine())
 	} else {
-		if f.hasImport(string(data)) {
-			updated, changed = string(data), false
+		if f.hasImport(content) {
+			updated, changed = content, moved
 		} else {
-			updated, changed = addImportLine(string(data), f.importLine())
+			updated, changed = addImportLine(content, f.importLine())
 		}
 	}
 	if editedCopy {

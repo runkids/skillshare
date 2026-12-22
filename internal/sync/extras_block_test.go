@@ -515,3 +515,42 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 		t.Fatalf("want no changes for a synced import, got %+v, %v", got, err)
 	}
 }
+
+func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
+	for _, tc := range []string{"unchanged", "edited", "duplicate"} {
+		t.Run(tc, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+			src := filepath.Join(root, "skillshare")
+			if err := os.Mkdir(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			f := NewExtraFile(src, "note.md", root, "CLAUDE.md", "append")
+			for _, path := range []string{filepath.Join(src, "config.yaml"), f.Source} {
+				if err := os.WriteFile(path, []byte("team\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			old := renderContentBlock(filepath.Join(root, ".skillshare", "note.md"), "team", "\n")
+			current := renderContentBlock(f.blockSrc(), "team", "\n")
+			switch tc {
+			case "edited":
+				old = strings.Replace(old, "team", "edited", 1)
+			case "duplicate":
+				old += "\n" + current
+			}
+			if err := os.WriteFile(f.Target, []byte(old), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := SyncExtraFile(f, false, "")
+			got := readFile(t, f.Target)
+			if tc == "unchanged" {
+				if err != nil || got != current {
+					t.Fatalf("expected rewritten marker, got %q, err=%v", got, err)
+				}
+			} else if err == nil || got != old {
+				t.Fatalf("expected refusal without changes, got %q, err=%v", got, err)
+			}
+		})
+	}
+}

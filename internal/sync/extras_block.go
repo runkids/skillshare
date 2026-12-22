@@ -156,6 +156,14 @@ func (f ExtraFile) blockSrc() string {
 // ownsContentBlock matches a block written for this source by either of the
 // names importLine can produce.
 func (f ExtraFile) ownsContentBlock(b contentBlock) bool {
+	if f.matchesBlockSource(b) {
+		return true
+	}
+	old := f.beforeMove()
+	return old.Source != "" && old.matchesBlockSource(b)
+}
+
+func (f ExtraFile) matchesBlockSource(b contentBlock) bool {
 	return b.src == filepath.ToSlash(f.Source) || b.src == filepath.ToSlash(strings.TrimPrefix(f.relativeImportLine(), "@"))
 }
 
@@ -289,7 +297,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		}
 	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
 		return nil, fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
-	case found.body == body && contentBlockHash(found.body) == found.hash:
+	case f.matchesBlockSource(*found) && found.body == body && contentBlockHash(found.body) == found.hash:
 		return result, nil
 	default:
 		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")

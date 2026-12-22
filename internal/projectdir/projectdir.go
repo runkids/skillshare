@@ -144,3 +144,20 @@ func Name(visible bool) string {
 	}
 	return Default
 }
+
+// BeforeMove returns the former hidden path of a source in an active visible
+// project directory, or "" when no such directory contains it.
+func BeforeMove(path string) string {
+	path = filepath.Clean(path)
+	for dir := filepath.Dir(path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if filepath.Base(dir) == Visible && Resolve(parent) == dir {
+			rel, err := filepath.Rel(dir, path)
+			if err != nil {
+				return ""
+			}
+			return filepath.Join(parent, Default, rel)
+		}
+	}
+	return ""
+}

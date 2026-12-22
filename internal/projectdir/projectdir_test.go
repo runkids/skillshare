@@ -205,3 +205,36 @@ func TestName(t *testing.T) {
 		t.Errorf("Name(true) = %q, want %q", got, Visible)
 	}
 }
+
+func TestBeforeMove(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, want string
+		logs, hidden     bool
+	}{
+		{"moved", "skillshare/skills", ".skillshare/skills", false, false},
+		{"logs remain", "skillshare/skills", ".skillshare/skills", true, false},
+		{"hidden active", "skillshare/skills", "", false, true},
+		{"outside", "docs/note.md", "", false, false},
+		{"extra named skillshare", "skillshare/extras/skillshare/note.md", ".skillshare/extras/skillshare/note.md", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeConfig(t, filepath.Join(root, Visible))
+			if tc.hidden {
+				writeConfig(t, filepath.Join(root, Default))
+			}
+			if tc.logs {
+				if err := os.MkdirAll(filepath.Join(root, Default, "logs"), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := tc.want
+			if want != "" {
+				want = filepath.Join(root, want)
+			}
+			if got := BeforeMove(filepath.Join(root, tc.path)); got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}

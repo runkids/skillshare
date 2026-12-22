@@ -105,3 +105,21 @@ func TestSyncSkillTarget_SymlinkConflictNeedsForce(t *testing.T) {
 		t.Fatalf("expected forced relink, got %+v", r)
 	}
 }
+
+func TestSyncSkillTarget_VisibleAfterRename(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "skillshare", "skills")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "target")
+	if err := os.Symlink(filepath.Join(root, ".skillshare", "skills"), link); err != nil {
+		t.Fatal(err)
+	}
+	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: link}}
+	st := SkillTarget{Name: "claude", Target: target, Mode: "symlink"}
+	r := SyncSkillTarget(st, nil, SkillRunOptions{Source: source})
+	if r.Err != nil || r.SymlinkStatus != StatusBroken || CheckStatus(link, source) != StatusLinked {
+		t.Fatalf("expected repaired link, got %+v", r)
+	}
+}
