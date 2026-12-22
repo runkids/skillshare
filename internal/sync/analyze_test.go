@@ -41,18 +41,42 @@ func TestEstimateTokens_WideRunesCostOneEach(t *testing.T) {
 	}
 }
 
-func TestTargetSkills_ConflictingSymlinkCountsOnlyEnabled(t *testing.T) {
-	target := filepath.Join(t.TempDir(), "skills")
-	if err := os.Symlink(t.TempDir(), target); err != nil {
-		t.Fatal(err)
-	}
+func TestTargetSkills_SymlinkVisibility(t *testing.T) {
+	src := t.TempDir()
+	folder := t.TempDir()
+	writeAnalyzeSkill(t, folder, "kept", "local")
 	discovered := []DiscoveredSkill{{FlatName: "kept"}, {FlatName: "off", Disabled: true}}
-	got, err := TargetSkills("claude", skillTarget(target, "symlink"), "merge", t.TempDir(), discovered)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].FlatName != "kept" {
-		t.Fatalf("want only kept, got %+v", got)
+	for _, tc := range []struct {
+		name string
+		link string
+		all  bool
+	}{
+		{"foreign link", folder, false},
+		{"real folder", "", false},
+		{"source alias", src, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := folder
+			if tc.link != "" {
+				target = filepath.Join(t.TempDir(), "skills")
+				if err := os.Symlink(tc.link, target); err != nil {
+					t.Fatal(err)
+				}
+			}
+			alias := filepath.Join(t.TempDir(), "source")
+			if err := os.Symlink(src, alias); err != nil {
+				t.Fatal(err)
+			}
+			got, err := TargetSkills("claude", skillTarget(target, "symlink"), "merge", alias, discovered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names := namesOf(got)
+			_, kept := names["kept"]
+			if !kept || names["off"].Disabled != tc.all {
+				t.Fatalf("want kept and disabled visible=%t, got %+v", tc.all, got)
+			}
+		})
 	}
 }
 
