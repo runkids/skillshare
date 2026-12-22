@@ -150,3 +150,31 @@ func TestLeaveSymlinkModeSourceUsesTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestLeaveSymlinkModeDryRun(t *testing.T) {
+	src, tgt, spec := transformFixture(t)
+	if err := os.Remove(tgt); err != nil {
+		t.Fatal(err)
+	}
+	dirLink(t, tgt, src)
+	const warning = "would replace the folder link with a real folder"
+	exclude := []string{"a*"}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(src, "a.md")}}
+	opts := AgentRunOptions{Source: src, DryRun: true, ResolveExtension: noExtension}
+	for _, mode := range []string{"copy", "merge", "symlink"} {
+		target := AgentTarget{Name: "claude", Path: tgt, Config: config.ResourceTargetConfig{Mode: mode, Exclude: exclude}}
+		r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]
+		if !r.Synced || r.SyncErr != nil || (mode != "symlink" && len(r.Linked) != 0) || slices.Contains(r.Warnings, "claude: agents "+warning) != (mode != "symlink") {
+			t.Errorf("agents %s: %+v", mode, r)
+		}
+	}
+	for _, ext := range []*ExtensionSpec{nil, spec} {
+		r, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Exclude: exclude}, ext, ExtraSyncOptions{DryRun: true})
+		if err != nil || r.Synced != 0 || !slices.Contains(r.Warnings, warning) {
+			t.Errorf("extras transform=%v: %+v, %v", ext != nil, r, err)
+		}
+	}
+	if !LinksTo(tgt, src) {
+		t.Fatal("dry run replaced the folder link")
+	}
+}

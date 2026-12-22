@@ -131,6 +131,9 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
 
+	if opts.DryRun && mode != "symlink" && shouldReplacePerFileTarget(opts.Source, t.Path) {
+		res.Warnings = append(res.Warnings, t.Name+": agents "+replaceFolderLinkWarning)
+	}
 	// A target that left symlink mode may still be a link to the source, and
 	// pruning through it would delete source files.
 	if utils.SameDir(t.Path, opts.Source) {

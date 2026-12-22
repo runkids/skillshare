@@ -155,6 +155,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	if err != nil {
 		return nil, err
 	}
+	if previewEmpty {
+		result.Warnings = append(result.Warnings, replaceFolderLinkWarning)
+	}
 
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
@@ -185,7 +188,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}
 		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
-		if force && HoldsSource(tgtFile, srcFile) {
+		if !previewEmpty && force && HoldsSource(tgtFile, srcFile) {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %s is the source file itself, which the converted file would overwrite", rel, tgtFile))
 			continue
 		}
@@ -463,6 +466,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	previewEmpty, err := preparePerFileTarget(sourcePath, targetPath, dryRun)
 	if err != nil {
 		return nil, err
+	}
+	if previewEmpty {
+		result.Warnings = append(result.Warnings, replaceFolderLinkWarning)
 	}
 
 	var copies *copyTracker
@@ -835,6 +841,8 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 	}
 	return managed, nil
 }
+
+const replaceFolderLinkWarning = "would replace the folder link with a real folder"
 
 // A source link may itself depend on the target. Compare its immediate
 // destination, since resolving both paths fully loses the link direction.
