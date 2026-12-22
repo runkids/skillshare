@@ -377,7 +377,8 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		result.Synced = 1
 		return result, nil
 	case ExtraLinkElsewhere:
-		if old := projectdir.BeforeMove(absSrc); !force && (old == "" || !LinksTo(targetPath, old)) {
+		_, statErr := os.Stat(targetPath)
+		if old := projectdir.BeforeMove(absSrc); !force && (!os.IsNotExist(statErr) || old == "" || !LinksTo(targetPath, old)) {
 			result.Skipped = 1
 			return result, nil
 		}

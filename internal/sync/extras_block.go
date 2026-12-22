@@ -177,6 +177,32 @@ func (f ExtraFile) blockBody() (string, error) {
 	return strings.TrimRight(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), nil
 }
 
+// Older versions could write a second block after a project move. Only
+// discard the former block if it still contains exactly what we wrote.
+func (f ExtraFile) removeDuplicateOldBlock(content string) string {
+	old := f.beforeMove()
+	if old.Source == "" {
+		return content
+	}
+	blocks, ok := parseContentBlocks(strings.Split(content, "\n"))
+	if !ok {
+		return content
+	}
+	var current, uneditedOld bool
+	for _, b := range blocks {
+		if f.matchesBlockSource(b) {
+			current = true
+		}
+		if old.matchesBlockSource(b) && contentBlockHash(b.body) == b.hash {
+			uneditedOld = true
+		}
+	}
+	if current && uneditedOld {
+		content, _ = old.removeContentBlock(content)
+	}
+	return content
+}
+
 // findContentBlock returns this source's block in lines. It fails on damaged
 // markers and when the source has more than one block.
 func (f ExtraFile) findContentBlock(lines []string) (*contentBlock, error) {
@@ -259,6 +285,8 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	}
 	// This extra's own @ line is left over from import mode; the block takes its place.
 	content, _ = f.removeImport(content)
+	beforeCleanup := content
+	content = f.removeDuplicateOldBlock(content)
 
 	eol := "\n"
 	if strings.Contains(content, "\r\n") {
@@ -297,7 +325,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		}
 	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
 		return nil, fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
-	case f.matchesBlockSource(*found) && found.body == body && contentBlockHash(found.body) == found.hash:
+	case content == beforeCleanup && f.matchesBlockSource(*found) && found.body == body && contentBlockHash(found.body) == found.hash:
 		return result, nil
 	default:
 		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
@@ -380,7 +408,7 @@ func extraBlockStatus(f ExtraFile) string {
 	if contentBlockHash(found.body) != found.hash {
 		return "modified"
 	}
-	if body, err := f.blockBody(); err == nil && body == found.body {
+	if body, err := f.blockBody(); err == nil && body == found.body && f.matchesBlockSource(*found) {
 		return "synced"
 	}
 	return "drift"
@@ -459,7 +487,8 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("failed to read target: %w", err)
 	}
-	found, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	content := f.removeDuplicateOldBlock(string(data))
+	found, err := f.findContentBlock(strings.Split(content, "\n"))
 	if err != nil {
 		return false, err // a damaged block stays configured until it is repaired, so it can still be removed
 	}
@@ -472,7 +501,7 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 			return false, err
 		}
 	}
-	updated, _ := f.removeContentBlock(string(data))
+	updated, _ := f.removeContentBlock(content)
 	if strings.TrimSpace(updated) == "" && extraAttached(f.Target) {
 		if err := os.Remove(f.Target); err != nil {
 			return false, fmt.Errorf("failed to remove target: %w", err)

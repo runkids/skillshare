@@ -516,40 +516,106 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 	}
 }
 
+func movedExtraFile(t *testing.T, mode string) ExtraFile {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	src := filepath.Join(root, "skillshare")
+	f := NewExtraFile(src, "note.md", root, "CLAUDE.md", mode)
+	writeFile(t, filepath.Join(src, "config.yaml"), "")
+	writeFile(t, f.Source, "team\n")
+	return f
+}
+
 func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
-	for _, tc := range []string{"unchanged", "edited", "duplicate"} {
-		t.Run(tc, func(t *testing.T) {
-			root := t.TempDir()
-			t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-			src := filepath.Join(root, "skillshare")
-			if err := os.Mkdir(src, 0755); err != nil {
+	for _, mode := range []string{"append", "prepend"} {
+		for _, tc := range []string{"unchanged", "edited", "duplicate", "remove", "edited duplicate", "import"} {
+			t.Run(mode+"/"+tc, func(t *testing.T) {
+				f := movedExtraFile(t, mode)
+				old := renderContentBlock(f.beforeMove().blockSrc(), "team", "\n")
+				current := renderContentBlock(f.blockSrc(), "team", "\n")
+				if strings.HasPrefix(tc, "edited") {
+					old = strings.Replace(old, "team", "edited", 1)
+				}
+				content := old
+				if tc != "unchanged" && tc != "edited" {
+					content = "personal\n\n" + old + "\n" + current
+					if mode == "prepend" {
+						content = current + "\n" + old + "\npersonal\n"
+					}
+				}
+				writeFile(t, f.Target, content)
+				if tc == "unchanged" && ExtraFileStatus(f) != "drift" {
+					t.Error("stale marker reported synced")
+				}
+				if tc == "remove" {
+					if _, err := RestoreExtraTarget(f); err != nil || readFile(t, f.Target) != "personal\n" {
+						t.Fatalf("remove: %v, %q", err, readFile(t, f.Target))
+					}
+					return
+				}
+				if tc == "import" {
+					f.Mode = "import"
+				}
+				_, err := SyncExtraFile(f, false, "")
+				got := readFile(t, f.Target)
+				if strings.HasPrefix(tc, "edited") {
+					if err == nil || got != content {
+						t.Fatalf("expected refusal without changes, got %q, err=%v", got, err)
+					}
+					return
+				}
+				want := strings.Replace(content, old+"\n", "", 1)
+				if tc == "unchanged" {
+					want = current
+				}
+				if tc == "import" {
+					want, _ = addImportLine("personal\n", f.importLine())
+				}
+				if err != nil || got != want {
+					t.Fatalf("want %q, got %q, err=%v", want, got, err)
+				}
+			})
+		}
+	}
+}
+
+func TestVisibleAfterRenameImport(t *testing.T) {
+	for _, both := range []bool{false, true} {
+		f := movedExtraFile(t, "import")
+		content, _ := addImportLine("personal\n", f.beforeMove().importLine())
+		if both {
+			content, _ = addImportLine(content, f.importLine())
+		}
+		writeFile(t, f.Target, "heading\n"+content)
+		if got := ExtraFileStatus(f); got != "drift" {
+			t.Errorf("both=%v: status %s", both, got)
+		}
+		want, _ := addImportLine("personal\n", f.importLine())
+		if _, err := SyncExtraFile(f, false, ""); err != nil || readFile(t, f.Target) != "heading\n"+want {
+			t.Errorf("both=%v: %v, %q", both, err, readFile(t, f.Target))
+		}
+	}
+}
+
+func TestVisibleAfterRenameFileLink(t *testing.T) {
+	for _, mode := range []string{"symlink", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			f := movedExtraFile(t, mode)
+			old := f.beforeMove()
+			writeFile(t, old.Source, "team\n")
+			writeFile(t, f.Target, "personal\n")
+			if _, err := SyncExtraFile(old, false, ""); err != nil {
 				t.Fatal(err)
 			}
-			f := NewExtraFile(src, "note.md", root, "CLAUDE.md", "append")
-			for _, path := range []string{filepath.Join(src, "config.yaml"), f.Source} {
-				if err := os.WriteFile(path, []byte("team\n"), 0644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			old := renderContentBlock(filepath.Join(root, ".skillshare", "note.md"), "team", "\n")
-			current := renderContentBlock(f.blockSrc(), "team", "\n")
-			switch tc {
-			case "edited":
-				old = strings.Replace(old, "team", "edited", 1)
-			case "duplicate":
-				old += "\n" + current
-			}
-			if err := os.WriteFile(f.Target, []byte(old), 0644); err != nil {
+			if err := os.Remove(old.Source); err != nil {
 				t.Fatal(err)
 			}
-			_, err := SyncExtraFile(f, false, "")
-			got := readFile(t, f.Target)
-			if tc == "unchanged" {
-				if err != nil || got != current {
-					t.Fatalf("expected rewritten marker, got %q, err=%v", got, err)
-				}
-			} else if err == nil || got != old {
-				t.Fatalf("expected refusal without changes, got %q, err=%v", got, err)
+			if r, err := SyncExtraFile(f, true, ""); err != nil || len(r.Warnings) > 0 {
+				t.Errorf("preview: %+v %v", r, err)
+			}
+			if ok, err := RestoreExtraTarget(f); err != nil || !ok || readFile(t, f.Target) != "personal\n" {
+				t.Errorf("restore: %v %v", ok, err)
 			}
 		})
 	}

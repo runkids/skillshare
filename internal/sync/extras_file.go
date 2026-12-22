@@ -90,6 +90,15 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
+// A former link is still ours to restore, but needs relinking on sync.
+func (f ExtraFile) ownsFileLink() bool {
+	if f.isOurLink() {
+		return true
+	}
+	old := f.beforeMove()
+	return old.Source != "" && old.isOurLink()
+}
+
 // SyncExtraFile writes one single-file extra target. A real target file that
 // differs from the source is backed up and replaced without --force: on first
 // attach it becomes the restore point, afterwards it is an edit and goes to
@@ -142,8 +151,9 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// destination and retain the user's base for a later mode switch.
 		data, _ := os.ReadFile(f.Target)
 		base, leavingImport := f.removeImport(string(data))
-		drift := attached && !f.isOurLink() && !leavingImport
-		if drift || !attached && !f.isOurLink() {
+		owned := f.ownsFileLink()
+		drift := attached && !owned && !leavingImport
+		if drift || !attached && !owned {
 			warning := replacementWarning(f.Target, dryRun)
 			result.addFileWarning(warning.Code, warning.Message, warning.Params)
 		}
@@ -173,7 +183,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// Any other symlink is left over from a mode change, or, on first
 		// attach, the user's own link: record it so restore can put it back.
 		if !dryRun {
-			if !attached && !f.isOurLink() {
+			if !attached && !owned {
 				if err := recordExtraRestoreLink(f.Target); err != nil {
 					return nil, err
 				}
@@ -406,7 +416,8 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	exists := ourLink || err == nil
 	// This extra's content block is left over from prepend or append mode; the
 	// import line takes its place. A hand-edited block is kept as a drift backup.
-	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	original := f.removeDuplicateOldBlock(string(data))
+	block, err := f.findContentBlock(strings.Split(original, "\n"))
 	if err != nil {
 		return nil, err // a damaged block must be repaired first, or the import line would double it
 	}
@@ -416,10 +427,9 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 				return nil, err
 			}
 		}
-		stripped, _ := f.removeContentBlock(string(data))
-		data = []byte(stripped)
+		original, _ = f.removeContentBlock(original)
 	}
-	content, moved := f.removeOldImport(string(data))
+	content, _ := f.removeOldImport(original)
 	rest, others := splitImportBlock(content)
 
 	// A whole-file copy is left over from copy mode: unedited when it is what
@@ -443,11 +453,12 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		}
 		updated, _ = addImportLine(updated, f.importLine())
 	} else {
-		if f.hasImport(content) {
-			updated, changed = content, moved
-		} else {
-			updated, changed = addImportLine(content, f.importLine())
+		updated = original
+		if !f.hasImport(updated) {
+			updated, _ = addImportLine(updated, f.importLine())
 		}
+		updated, _ = f.removeOldImport(updated)
+		changed = updated != string(data)
 	}
 	if editedCopy {
 		warning := replacementWarning(f.Target, dryRun)
@@ -646,7 +657,9 @@ func ExtraFileStatus(f ExtraFile) string {
 	if f.Mode == "import" {
 		data, err := os.ReadFile(f.Target)
 		if err == nil && !f.isOurLink() && f.hasImport(string(data)) {
-			return "synced"
+			if _, moved := f.removeOldImport(string(data)); !moved {
+				return "synced"
+			}
 		}
 		return "drift"
 	}
@@ -725,7 +738,7 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.ownsFileLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 

@@ -217,7 +217,9 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 			return StatusLinked
 		}
 		if old := projectdir.BeforeMove(absSource); old != "" && utils.PathsEqual(absLink, old) {
-			return StatusBroken
+			if _, err := os.Stat(targetPath); os.IsNotExist(err) {
+				return StatusBroken
+			}
 		}
 		return StatusConflict
 	}

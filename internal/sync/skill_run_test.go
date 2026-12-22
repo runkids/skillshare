@@ -109,17 +109,34 @@ func TestSyncSkillTarget_SymlinkConflictNeedsForce(t *testing.T) {
 func TestSyncSkillTarget_VisibleAfterRename(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "skillshare", "skills")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
+	mustMkdir(t, source)
 	link := filepath.Join(root, "target")
-	if err := os.Symlink(filepath.Join(root, ".skillshare", "skills"), link); err != nil {
-		t.Fatal(err)
-	}
+	old := filepath.Join(root, ".skillshare", "skills")
+	symlink(t, old, link)
 	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: link}}
 	st := SkillTarget{Name: "claude", Target: target, Mode: "symlink"}
 	r := SyncSkillTarget(st, nil, SkillRunOptions{Source: source})
 	if r.Err != nil || r.SymlinkStatus != StatusBroken || CheckStatus(link, source) != StatusLinked {
 		t.Fatalf("expected repaired link, got %+v", r)
+	}
+}
+
+func TestVisibleAfterRenameKeepsLiveLinks(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "skillshare", "config.yaml"), "")
+	for _, name := range []string{"skills", "extras/rules"} {
+		source := filepath.Join(root, "skillshare", name)
+		old := filepath.Join(root, ".skillshare", name)
+		mustMkdir(t, source)
+		mustMkdir(t, old)
+		link := filepath.Join(root, filepath.Base(name))
+		symlink(t, old, link)
+		if name == "skills" {
+			if got := CheckStatus(link, source); got != StatusConflict {
+				t.Errorf("live skills link: %v", got)
+			}
+		} else if r, err := syncExtraSymlinkMode(source, link, false, false, root); err != nil || r.Skipped != 1 || !LinksTo(link, old) {
+			t.Errorf("live extra link: %+v, %v", r, err)
+		}
 	}
 }
