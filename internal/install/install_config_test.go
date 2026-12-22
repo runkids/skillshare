@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -373,7 +374,12 @@ func TestInstallFromConfig_DeclaredGroups(t *testing.T) {
 }
 
 func TestCheckGroup_DeclaredPath(t *testing.T) {
-	for _, group := range []string{"missing/../guide", " team/guide", "guide "} {
+	groups := []string{"missing/../guide", " team/guide"}
+	// Windows strips trailing spaces from the final component when creating the fixture.
+	if runtime.GOOS != "windows" {
+		groups = append(groups, "guide ")
+	}
+	for _, group := range groups {
 		root := t.TempDir()
 		createLocalSkillSource(t, root, group)
 		if err := CheckGroup(root, group, nil); err == nil || !strings.Contains(err.Error(), "dest_is_skill") {
