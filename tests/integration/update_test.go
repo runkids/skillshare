@@ -1162,15 +1162,10 @@ func TestUpdate_TrackedRepo_OffRecordedBranchSkipped(t *testing.T) {
 }
 
 type updateAuditJSONOutput struct {
-	Updated        int `json:"updated"`
-	SecurityFailed int `json:"security_failed"`
-	Items          []struct {
-		Name   string `json:"name"`
-		Type   string `json:"type"`
-		Status string `json:"status"`
-		Error  string `json:"error"`
-	} `json:"items"`
-	Error string `json:"error"`
+	Updated        int              `json:"updated"`
+	SecurityFailed int              `json:"security_failed"`
+	Items          []updateTestItem `json:"items"`
+	Error          string           `json:"error"`
 }
 
 func runUpdateAllAuditJSON(t *testing.T, sb *testutil.Sandbox) updateAuditJSONOutput {
@@ -1189,10 +1184,16 @@ func assertSingleSecurityBlockedItem(t *testing.T, out updateAuditJSONOutput, wa
 	if out.SecurityFailed != 1 {
 		t.Fatalf("security_failed = %d, want 1; items=%+v", out.SecurityFailed, out.Items)
 	}
-	if len(out.Items) != 1 {
-		t.Fatalf("items = %+v, want 1 security_blocked item", out.Items)
+	var blocked []updateTestItem
+	for _, item := range out.Items {
+		if item.Status == "security_blocked" {
+			blocked = append(blocked, item)
+		}
 	}
-	it := out.Items[0]
+	if len(blocked) != 1 {
+		t.Fatalf("want one blocked item, got %+v", out.Items)
+	}
+	it := blocked[0]
 	if it.Name != wantName || it.Type != wantType || it.Status != "security_blocked" || !contains(it.Error, "blocked by security audit") {
 		t.Fatalf("item = %+v, want {Name:%q Type:%q Status:security_blocked Error:*blocked by security audit*}", it, wantName, wantType)
 	}
@@ -1298,5 +1299,120 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	out := runUpdateAllAuditJSON(t, sb)
 	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "skipped" || out.Items[0].Error == "" {
 		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
+	}
+}
+
+func TestUpdate_MissingSources(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	names := []string{"notes", "diary"}
+	for i, name := range names {
+		path := filepath.Join(sb.Root, name)
+		sb.WriteFile(filepath.Join(path, "SKILL.md"), "# Notes")
+		sb.RunCLI("install", path).AssertSuccess(t)
+		if err := os.Rename(path, path+"-old"); err != nil {
+			t.Fatal(err)
+		}
+		result := sb.RunCLI("update", "--all", "--json")
+		result.AssertExitCode(t, 1)
+		out := parseMergeJSON(t, result.Stdout)
+		if out.Skipped != i+1 || len(out.Items) != i+1 {
+			t.Fatalf("unexpected result: %+v", out)
+		}
+		for _, missing := range names[:i+1] {
+			item := out.item(t, missing)
+			if item.Status != "failed" || !strings.Contains(item.Error, "source path does not exist") || !strings.Contains(item.Error, filepath.Join(sb.Root, missing)) {
+				t.Errorf("missing source detail: %+v", item)
+			}
+		}
+	}
+	result := sb.RunCLI("update", "--all")
+	result.AssertExitCode(t, 1)
+	for _, name := range names {
+		result.AssertAnyOutputContains(t, name+":")
+		result.AssertAnyOutputContains(t, filepath.Join(sb.Root, name))
+	}
+}
+
+func TestUpdate_LocalResults(t *testing.T) {
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			dir, source := sb.Root, sb.SourcePath
+			var flags []string
+			if scope == "project" {
+				dir = sb.SetupProjectDir("claude")
+				source = filepath.Join(dir, ".skillshare", "skills")
+				flags = []string{"-p"}
+			}
+			runCLI := func(args ...string) *testutil.Result { return sb.RunCLIInDir(dir, append(args, flags...)...) }
+			names := []string{"notes", "diary"}
+			write := func(name, body string) { sb.WriteFile(filepath.Join(sb.Root, name, "SKILL.md"), body) }
+			for _, name := range names {
+				write(name, "# Original")
+				runCLI("install", filepath.Join(sb.Root, name)).AssertSuccess(t)
+			}
+			for _, diff := range []string{"", "--diff"} {
+				for _, target := range []string{"notes", "diary", "--all"} {
+					want := []string{target}
+					if target == "--all" {
+						want = names
+					}
+					for _, name := range want {
+						write(name, "# Changed "+target+diff)
+					}
+					args := []string{"update", target, "--json"}
+					if diff != "" {
+						args = append(args, diff)
+					}
+					result := runCLI(args...)
+					result.AssertSuccess(t)
+					out := parseMergeJSON(t, result.Stdout)
+					if out.Updated != len(want) || len(out.Items) != len(want) {
+						t.Fatalf("unexpected result: %+v", out)
+					}
+					for _, name := range want {
+						if out.item(t, name).Status != "updated" {
+							t.Errorf("expected %s updated: %+v", name, out)
+						}
+					}
+				}
+			}
+			path := filepath.Join(sb.Root, "notes")
+			if err := os.Rename(path, path+"-old"); err != nil {
+				t.Fatal(err)
+			}
+			write("diary", "# Latest")
+			result := runCLI("update", "--all", "--json")
+			result.AssertExitCode(t, 1)
+			out := parseMergeJSON(t, result.Stdout)
+			if out.Updated != 1 || out.Skipped != 1 || len(out.Items) != 2 || out.item(t, "notes").Status != "failed" || out.item(t, "diary").Status != "updated" {
+				t.Fatalf("unexpected mixed result: %+v", out)
+			}
+			if b, err := os.ReadFile(filepath.Join(source, "diary", "SKILL.md")); err != nil || string(b) != "# Latest" {
+				t.Fatalf("diary content %q, err %v", b, err)
+			}
+		})
+	}
+}
+
+func TestUpdate_TrackedPullFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	name := setupCleanTrackedRepo(t, sb, "gone")
+	clean := setupCleanTrackedRepo(t, sb, "clean")
+	if err := os.RemoveAll(filepath.Join(sb.Root, "gone-remote.git")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("update", "--all", "--json")
+	result.AssertSuccess(t)
+	out := parseMergeJSON(t, result.Stdout)
+	item := out.item(t, name)
+	if out.Skipped != 1 || item.Status != "failed" || item.Error == "" || out.item(t, clean).Status != "updated" {
+		t.Fatalf("unexpected pull results: %+v", out)
 	}
 }

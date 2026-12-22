@@ -12,12 +12,23 @@ import (
 	"skillshare/internal/testutil"
 )
 
+type updateTestItem struct{ Name, Type, Status, Error string }
+
+func (out mergeJSON) item(t *testing.T, name string) updateTestItem {
+	t.Helper()
+	for _, item := range out.Items {
+		if item.Name == name {
+			return item
+		}
+	}
+	t.Fatalf("missing %s in %+v", name, out.Items)
+	return updateTestItem{}
+}
+
 type mergeJSON struct {
-	Updated int `json:"updated"`
-	Skipped int `json:"skipped"`
-	Items   []struct {
-		Name, Status, Error string
-	} `json:"items"`
+	Updated int              `json:"updated"`
+	Skipped int              `json:"skipped"`
+	Items   []updateTestItem `json:"items"`
 }
 
 func parseMergeJSON(t *testing.T, stdout string) mergeJSON {
@@ -127,8 +138,8 @@ func TestUpdateAll_MergeNamesDirtyTrackedRepo(t *testing.T) {
 	jsonResult := sb.RunCLI("update", "--all", "--merge", "--json")
 	jsonResult.AssertSuccess(t)
 	out := parseMergeJSON(t, jsonResult.Stdout)
-	if len(out.Items) != 1 || out.Items[0].Name != dirty || out.Items[0].Status != "skipped" ||
-		!strings.Contains(out.Items[0].Error, "--merge does not apply to tracked repositories") {
+	if out.item(t, dirty).Status != "skipped" ||
+		!strings.Contains(out.item(t, dirty).Error, "--merge does not apply to tracked repositories") {
 		t.Fatalf("got items %+v, want %s skipped with the reason", out.Items, dirty)
 	}
 }
@@ -151,7 +162,7 @@ func TestUpdateAll_MergeLocallyModifiedSkill(t *testing.T) {
 	result := sb.RunCLI("update", "--all", "--merge", "--skip-audit", "--json")
 	result.AssertSuccess(t)
 	out := parseMergeJSON(t, result.Stdout)
-	if out.Updated != 2 || len(out.Items) != 1 || out.Items[0].Name != "alpha" || out.Items[0].Status != "merged" {
+	if out.Updated != 2 || out.item(t, "alpha").Status != "merged" {
 		t.Fatalf("update --all --merge: got %+v, want 2 updated with alpha merged", out)
 	}
 	for _, rel := range []string{"alpha/SKILL.md", "beta/SKILL.md"} {
@@ -333,7 +344,7 @@ func TestUpdateAll_MergeConflictIsNotMerged(t *testing.T) {
 	}
 
 	out := parseMergeJSON(t, sb.RunCLI("update", "--all", "--merge", "--skip-audit", "--json").Stdout)
-	if len(out.Items) != 1 || out.Items[0].Name != "alpha" || out.Items[0].Status != "conflict" {
+	if out.item(t, "alpha").Status != "conflict" {
 		t.Errorf("JSON items = %+v, want alpha as a conflict", out.Items)
 	}
 }

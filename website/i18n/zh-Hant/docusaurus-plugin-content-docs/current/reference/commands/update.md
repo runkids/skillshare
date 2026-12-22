@@ -118,6 +118,8 @@ skillshare update --all --json
 
 批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
 
+計入 `up_to_date` 或 `pruned` 的 skill 不會出現在 `items` 中。
+
 `new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋或安裝失敗的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
 
 當 tracked 儲存庫已在 metadata 中宣告但實際磁碟上缺失時，每個項目會被回報為已跳過的 `repo` 項目，附上簡短的 `error`（`clone directory absent`），並在彙總的 `missing_tracked_repos` 中列出名稱及一次性的復原提示：
@@ -184,6 +186,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 只有可更新的 skills（tracked 儲存庫或有 metadata 的 skills）會被處理。找不到的 skills 會有警告但不會導致失敗。不過，若任何 skill 被**安全性 audit 關卡封鎖**，批次指令會以非零狀態碼結束。
+
+如果無法讀取本機來源，命令會列出 skill 名稱和原因，繼續更新其他 skill，最後以結束碼 1 結束。
 
 ### Glob 模式
 

@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
 	"skillshare/internal/ui"
+	"skillshare/internal/update"
 )
 
 // cmdUpdateAgents handles "skillshare update agents [name|--all]".
@@ -181,6 +182,11 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			},
 		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
+		// Agent batches have historically counted failed pulls and discards as skips.
+		var opErr *update.Error
+		if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
+			err = nil
+		}
 		var dirtyRepo *dirtyRepoError
 		if errors.As(err, &dirtyRepo) {
 			for _, m := range members {

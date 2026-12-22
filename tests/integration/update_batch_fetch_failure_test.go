@@ -49,6 +49,18 @@ func TestUpdateAll_WarnsWhenRepoFetchFails(t *testing.T) {
 	result.AssertAnyOutputContains(t, "Could not fetch")
 	result.AssertAnyOutputContains(t, "unreachable.git")
 	result.AssertAnyOutputContains(t, "2 skipped")
+	result = sb.RunCLI("update", "--all", "--json", "--skip-audit")
+	result.AssertSuccess(t)
+	out := parseMergeJSON(t, result.Stdout)
+	if out.Skipped != 2 || len(out.Items) != 2 {
+		t.Fatalf("unexpected fetch results: %+v", out)
+	}
+	for _, name := range []string{"alpha", "beta"} {
+		item := out.item(t, name)
+		if item.Status != "failed" || item.Error == "" {
+			t.Errorf("expected fetch failure for %s: %+v", name, item)
+		}
+	}
 }
 
 // The stored repo URL can carry a token as userinfo or in its query. The

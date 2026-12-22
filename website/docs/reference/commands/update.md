@@ -119,6 +119,8 @@ Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, 
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
 
+Skills counted in `up_to_date` or `pruned` have no entry in `items`.
+
 `new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
 When tracked repos are declared in metadata but missing on disk, each is reported as a skipped `repo` item with a concise `error` (`clone directory absent`), and an aggregated `missing_tracked_repos` summary carries the names plus a one-shot rehydration hint:
@@ -185,6 +187,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 Only updatable skills (tracked repos or skills with metadata) are processed. Skills not found are warned but don't cause failure. However, if any skill is **blocked by the security audit gate**, the batch command exits with a non-zero code.
+
+If a local source cannot be read, the command reports the skill name and reason, continues updating the other skills, then exits with code 1.
 
 ### Glob Patterns
 

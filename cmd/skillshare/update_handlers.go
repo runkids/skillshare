@@ -131,7 +131,8 @@ func trackedRepoName(uc *updateContext, repoPath string) string {
 	return filepath.ToSlash(name)
 }
 
-func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error) {
+func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, updateErr error) {
+	defer func() { out.addSingleItem(repoName, "repo", updateErr) }()
 	repoPath := filepath.Join(uc.sourcePath, repoName)
 	startUpdate := time.Now()
 
@@ -244,21 +245,22 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	modified := !uc.opts.force && meta.LocallyModified(skillPath, uc.follow)
 	if modified && !uc.opts.merge {
+		skipped := updateResult{skipped: 1, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: modifiedSkillReason}}}
 		if uc.opts.dryRun {
 			printUpdateRow(ui.MarkWarn, skillName, "would skip — "+modifiedSkillReason, 0)
 			fmt.Println()
 			ui.DryRun()
-			return updateResult{skipped: 1}, nil
+			return skipped, nil
 		}
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
 			printModifiedSkillNext(skillName)
-			return updateResult{skipped: 1}, nil
+			return skipped, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
 		printModifiedSkillNext(skillName)
-		return updateResult{skipped: 1}, fmt.Errorf("local changes in skill")
+		return skipped, fmt.Errorf("local changes in skill")
 	}
 
 	from := "from " + sourceLabel(meta.Source)
@@ -407,9 +409,7 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 		return false, nil, conflict
 	}
 	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
-		// A failed discard or pull counts as skipped in a batch; a refused link
-		// and a conflict are reported, since the repository will not update until fixed.
-		return false, nil, nil
+		return false, nil, err
 	}
 	if err != nil {
 		return false, res.Audit, err
