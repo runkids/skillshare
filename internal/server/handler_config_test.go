@@ -163,15 +163,11 @@ func TestHandlePutConfig_Revision(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rr := httptest.NewRecorder()
-			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
-			var resp struct {
+			rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body))
+			resp := decodeBody[struct {
 				Success bool   `json:"success"`
 				Code    string `json:"error_code"`
-			}
-			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-				t.Fatal(err)
-			}
+			}](t, rr)
 			if tc.stale {
 				if rr.Code != http.StatusConflict || resp.Code != "config_changed" {
 					t.Fatalf("expected 409 config_changed, got %d: %s", rr.Code, rr.Body.String())
