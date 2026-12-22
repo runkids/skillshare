@@ -123,6 +123,7 @@ In global and project mode, doctor lists the installed version of each target's 
 
 - Each [account](../targets/configuration.md#agent-config-dir) has its own row. If the account sets `cli`, doctor checks that program.
 - When tools in a [registered project](./project.md) share a folder, each tool still has its own row, such as `app@codex`.
+- `doctor -g` reads every version from your home folder, even for registered projects, and `doctor -p` from the project root, so a version manager that picks by folder can give a different answer.
 - `not installed` means doctor could not find the CLI.
 - `version unknown` means the CLI failed, printed nothing, or took longer than 30 seconds.
 

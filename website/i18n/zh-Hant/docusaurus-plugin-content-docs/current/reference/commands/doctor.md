@@ -122,6 +122,7 @@ Agent CLIs
 
 - 每個[帳號](../targets/configuration.md#agent-config-dir)各有一行。如果帳號設定了 `cli`，doctor 會檢查該程式。
 - [已註冊的專案](./project.md)中的工具即使共用資料夾，也會各有一行，例如 `app@codex`。
+- `doctor -g` 會在家目錄中讀取所有版本（包括已註冊專案的行），`doctor -p` 則在專案根目錄中讀取，因此依資料夾選擇版本的版本管理工具可能給出不同的結果。
 - `not installed` 表示找不到該 CLI。
 - `version unknown` 表示 CLI 執行失敗、沒有輸出，或超過 30 秒沒有回應。
 

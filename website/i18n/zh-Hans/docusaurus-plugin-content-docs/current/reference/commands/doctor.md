@@ -122,6 +122,7 @@ Agent CLIs
 
 - 每个[账号](../targets/configuration.md#agent-config-dir)单独一行。如果账号设置了 `cli`，doctor 会检查该程序。
 - [已注册的项目](./project.md)中的工具即使共用文件夹，也各占一行，例如 `app@codex`。
+- `doctor -g` 在主目录中读取所有版本（包括已注册项目的行），`doctor -p` 则在项目根目录中读取，因此按文件夹选择版本的版本管理器可能给出不同的结果。
 - `not installed` 表示找不到该 CLI。
 - `version unknown` 表示 CLI 运行失败、没有输出，或超过 30 秒没有响应。
 

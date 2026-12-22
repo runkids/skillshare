@@ -122,6 +122,7 @@ global과 project mode 모두에서 doctor는 각 target의 Agent CLI에 대해 
 
 - [계정](../targets/configuration.md#agent-config-dir)마다 행이 하나씩 표시됩니다. 계정에 `cli`가 설정되어 있으면 doctor는 그 프로그램을 확인합니다.
 - [등록된 project](./project.md)의 도구들이 폴더를 공유해도 `app@codex`처럼 도구마다 행이 하나씩 표시됩니다.
+- `doctor -g`는 등록된 project의 행을 포함한 모든 버전을 홈 디렉터리에서 읽고 `doctor -p`는 project 루트에서 읽으므로, 폴더별로 버전을 고르는 버전 관리 도구를 쓰면 결과가 다를 수 있습니다.
 - `not installed`는 CLI를 찾지 못했다는 뜻입니다.
 - `version unknown`은 CLI가 실패했거나, 아무것도 출력하지 않았거나, 30초 안에 응답하지 않았다는 뜻입니다.
 
