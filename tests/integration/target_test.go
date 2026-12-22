@@ -558,3 +558,54 @@ func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 		t.Fatalf("dry run changed the folder: %v", err)
 	}
 }
+
+func TestTargetRemove_LinkedSkill(t *testing.T) {
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			diary := filepath.Join(checkout, "foo")
+			run := sb.RunCLI
+			var target, source string
+			files := map[string]string{"SKILL.md": "# Ordinary"}
+			if scope == "project" {
+				root := sb.SetupProjectDir("claude")
+				target = filepath.Join(root, ".claude", "skills")
+				source = filepath.Dir(sb.CreateProjectSkill(root, "ordinary", files))
+				run = func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, "-p")...) }
+			} else {
+				target = sb.CreateTarget("claude")
+				source = sb.SourcePath
+				sb.CreateSkill("ordinary", files)
+				sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n")
+			}
+			run("link", diary, "--name", "foo", "--enable").AssertSuccess(t)
+			run("sync").AssertSuccess(t)
+			broken := filepath.Join(diary, "broken")
+			if err := os.Symlink(filepath.Join(sb.Root, "missing"), broken); err != nil {
+				t.Fatal(err)
+			}
+			failed := run("target", "remove", "claude")
+			failed.AssertFailure(t)
+			failed.AssertAnyOutputContains(t, "broken")
+			for _, name := range []string{"foo", "ordinary"} {
+				if !sb.IsSymlink(filepath.Join(target, name)) {
+					t.Fatalf("%s link lost", name)
+				}
+			}
+			if err := os.Remove(broken); err != nil {
+				t.Fatal(err)
+			}
+			run("target", "remove", "claude").AssertSuccess(t)
+			if !sb.IsSymlink(filepath.Join(source, "foo")) {
+				t.Fatal("source link lost")
+			}
+			for _, name := range []string{"foo", "ordinary"} {
+				path := filepath.Join(target, name)
+				if sb.IsSymlink(path) || sb.ReadFile(filepath.Join(path, "SKILL.md")) != sb.ReadFile(filepath.Join(source, name, "SKILL.md")) {
+					t.Fatalf("expected independent copy of %s", name)
+				}
+			}
+		})
+	}
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -389,9 +390,7 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error)
 		}
 		return "unlinked and restored", nil
 	case unlinkSkillLinks:
-		// Remove manifest if present (merge/copy mode)
-		sync.RemoveManifest(sc.Path) //nolint:errcheck
-		if err := unlinkMergeMode(sc.Path, sourcePath); err != nil {
+		if _, err := sync.DetachSkillsTarget(sc.Path, sync.DetachOptions{Source: sourcePath}); err != nil {
 			return "", err
 		}
 		return "skill symlinks removed", nil
@@ -474,6 +473,7 @@ func targetRemove(args []string) error {
 		leaving[targetName] = true
 	}
 	var warnings []string
+	var failures []error
 	removed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
@@ -487,7 +487,7 @@ func targetRemove(args []string) error {
 			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
 			switch {
 			case err != nil:
-				ui.Row(ui.MarkFail, targetName, err.Error(), width)
+				failures = append(failures, fmt.Errorf("%s: %w", targetName, err))
 				continue
 			case done != "":
 				ui.Row(ui.MarkOK, targetName, done, width)
@@ -522,7 +522,7 @@ func targetRemove(args []string) error {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
 func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
@@ -583,49 +583,6 @@ func unlinkSymlinkMode(targetPath, sourcePath string) error {
 	// Copy source contents to target
 	if err := copyDir(sourcePath, targetPath); err != nil {
 		return fmt.Errorf("failed to copy skills: %w", err)
-	}
-
-	return nil
-}
-
-// unlinkMergeMode removes individual skill symlinks pointing to source and
-// copies the skill contents back so the target retains real files.
-func unlinkMergeMode(targetPath, sourcePath string) error {
-	entries, err := os.ReadDir(targetPath)
-	if err != nil {
-		return err
-	}
-
-	absSource, err := filepath.Abs(sourcePath)
-	if err != nil {
-		return fmt.Errorf("failed to resolve source path: %w", err)
-	}
-	absSourcePrefix := absSource + string(filepath.Separator)
-
-	for _, entry := range entries {
-		skillPath := filepath.Join(targetPath, entry.Name())
-
-		if !utils.IsSymlinkOrJunction(skillPath) {
-			continue // Not a symlink — preserve local skills
-		}
-
-		absLink, err := utils.ResolveLinkTarget(skillPath)
-		if err != nil {
-			continue // Can't resolve — skip
-		}
-
-		// Check if symlink points to anywhere under source directory
-		if !utils.PathHasPrefix(absLink, absSourcePrefix) {
-			continue // Not managed by skillshare — skip
-		}
-
-		// Remove symlink and copy the skill back if source still exists
-		os.Remove(skillPath)
-		if _, statErr := os.Stat(absLink); statErr == nil {
-			if err := copyDir(absLink, skillPath); err != nil {
-				return fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
-			}
-		}
 	}
 
 	return nil

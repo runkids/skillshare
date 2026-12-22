@@ -256,14 +256,6 @@
     "note": "Check whether a target folder linked to the source has entries that unlink copies back"
   },
   {
-    "file": "cmd/skillshare/target.go",
-    "function": "unlinkMergeMode",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Unlink managed merge target entries"
-  },
-  {
     "file": "cmd/skillshare/trash_tui.go",
     "function": "(trashTUIModel).renderTrashDetailPanel",
     "callee": "os.ReadDir",
@@ -846,14 +838,6 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Inspect merge target links"
-  },
-  {
-    "file": "internal/sync/detach_target.go",
-    "function": "copySkillDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "skill-dir",
-    "note": "Copy a skill to target"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",

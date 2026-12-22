@@ -2,7 +2,6 @@ package sync
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,19 +91,6 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 		}
 		report.Removed = append(report.Removed, path)
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
-		// Remove manifest if present (merge/copy mode); another tool's link
-		// stays, and what sync wrote through it goes.
-		manifestPath := filepath.Join(path, ManifestFile)
-		if opts.DryRun {
-			_, err = os.Lstat(manifestPath)
-		} else {
-			err = removeTargetPath(manifestPath)
-		}
-		if err == nil {
-			report.Removed = append(report.Removed, manifestPath)
-		} else if !os.IsNotExist(err) {
-			return report, fmt.Errorf("failed to remove target manifest: %w", err)
-		}
 		// Merge mode: remove individual skill symlinks pointing to source
 		if err := unlinkMergeSymlinks(path, opts, &report); err != nil {
 			return report, fmt.Errorf("failed to clean target symlinks: %w", err)
@@ -129,8 +115,12 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 	}
 	absSourcePrefix := absSource + string(filepath.Separator)
 
+	// Stage every copy on the target filesystem before removing any links.
+	var stage string
+	var links []string
+	copies := make(map[string]string)
 	for _, entry := range entries {
-		// The manifest is already accounted for, but remains present in previews.
+		// Handle the manifest separately after staging.
 		if entry.Name() == ManifestFile {
 			continue
 		}
@@ -152,55 +142,59 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 			continue
 		}
 
-		// Remove symlink and copy the skill back if source still exists
+		links = append(links, skillPath)
+		if _, err := os.Stat(absLink); os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("inspect %s: %w", absLink, err)
+		}
+		if opts.DryRun {
+			copies[skillPath] = ""
+			continue
+		}
+		if stage == "" {
+			stage, err = os.MkdirTemp(targetPath, ".skillshare-detach-*")
+			if err != nil {
+				return err
+			}
+			defer os.RemoveAll(stage)
+		}
+		staged := filepath.Join(stage, entry.Name())
+		if err := copyDirectory(absLink, staged); err != nil {
+			return fmt.Errorf("restore %s from %s: %w", skillPath, absLink, err)
+		}
+		copies[skillPath] = staged
+	}
+
+	// Remove manifest if present (merge/copy mode); another tool's link
+	// stays, and what sync wrote through it goes.
+	manifestPath := filepath.Join(targetPath, ManifestFile)
+	if opts.DryRun {
+		_, err = os.Lstat(manifestPath)
+	} else {
+		err = removeTargetPath(manifestPath)
+	}
+	if err == nil {
+		report.Removed = append(report.Removed, manifestPath)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("failed to remove target manifest: %w", err)
+	}
+
+	for _, skillPath := range links {
 		if !opts.DryRun {
 			if err := removeTargetPath(skillPath); err != nil {
 				return fmt.Errorf("remove %s: %w", skillPath, err)
 			}
 		}
 		report.Removed = append(report.Removed, skillPath)
-		if _, statErr := os.Stat(absLink); statErr == nil {
+		if staged, ok := copies[skillPath]; ok {
 			if !opts.DryRun {
-				if err := copySkillDir(absLink, skillPath); err != nil {
-					return fmt.Errorf("restore %s from %s: %w", skillPath, absLink, err)
+				if err := os.Rename(staged, skillPath); err != nil {
+					return fmt.Errorf("restore %s: %w", skillPath, err)
 				}
 			}
 			report.CopiedBack = append(report.CopiedBack, skillPath)
 		}
 	}
 	return nil
-}
-
-// copySkillDir copies a directory tree from src to dst.
-func copySkillDir(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		relPath, err := filepath.Rel(src, path)
-		if err != nil {
-			return fmt.Errorf("failed to compute relative path from %s to %s: %w", src, path, err)
-		}
-		dstPath := filepath.Join(dst, relPath)
-
-		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
-		}
-
-		srcFile, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer srcFile.Close()
-
-		dstFile, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
-		if err != nil {
-			return err
-		}
-		defer dstFile.Close()
-
-		_, err = io.Copy(dstFile, srcFile)
-		return err
-	})
 }

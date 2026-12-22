@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -167,19 +168,25 @@ func targetRemoveProject(args []string, root string) error {
 	for _, name := range toRemove {
 		leaving[name] = true
 	}
+	var failures []error
+	var removed []string
 	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
 			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
 			if _, err := unlinkTarget(target, sourcePath); err != nil {
-				ui.Warning("%s: %v", name, err)
+				failures = append(failures, fmt.Errorf("%s: %w", name, err))
+				continue
 			} else if warning != "" {
 				copyWarnings = append(copyWarnings, warning)
 			}
 		}
+		removed = append(removed, name)
 	}
-
-	cfg.Targets = filterProjectTargets(cfg.Targets, toRemove)
+	if len(removed) == 0 {
+		return errors.Join(failures...)
+	}
+	cfg.Targets = filterProjectTargets(cfg.Targets, removed)
 	if err := cfg.Save(root); err != nil {
 		return err
 	}
@@ -187,9 +194,9 @@ func targetRemoveProject(args []string, root string) error {
 		ui.Warning("%s", warning)
 	}
 
-	ui.Done(ui.MarkOK, "Removed "+plural(len(toRemove), "target"), 0)
+	ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)
 	ui.Next("skillshare sync", "update target links")
-	return nil
+	return errors.Join(failures...)
 }
 
 func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
