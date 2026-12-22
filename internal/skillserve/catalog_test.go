@@ -114,6 +114,7 @@ func TestBuild_AppliesTargetSelectionAndDisabledState(t *testing.T) {
 
 func TestBuild_ReportsAmbiguousTargetVariants(t *testing.T) {
 	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "_repo/.git/HEAD"), "ref: refs/heads/main")
 	for _, agent := range []string{"claude", "claude-code", "codex"} {
 		writeFile(t, filepath.Join(src, "_repo/skills", agent, "fix/SKILL.md"), skillMD("fix"))
 	}
@@ -542,6 +543,7 @@ func TestRead_ServesListedFileWithBackslashInName(t *testing.T) {
 
 func TestBuild_ServesParentWithDifferentlyRoutedVariant(t *testing.T) {
 	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "_repo/.git/HEAD"), "ref: refs/heads/main")
 	writeFile(t, filepath.Join(src, "_repo/parent/SKILL.md"), skillMD("parent"))
 	for _, agent := range []string{"claude", "codex"} {
 		writeFile(t, filepath.Join(src, "_repo/parent/skills", agent, "fix/SKILL.md"), skillMD("fix"))
@@ -584,6 +586,7 @@ func TestBuild_VariantParentRespectsExplicitChildTargets(t *testing.T) {
 	for _, override := range []bool{false, true} {
 		t.Run(fmt.Sprintf("override=%t", override), func(t *testing.T) {
 			src := t.TempDir()
+			writeFile(t, filepath.Join(src, "_repo/.git/HEAD"), "ref: refs/heads/main")
 			writeFile(t, filepath.Join(src, "_repo/parent/SKILL.md"), skillMD("parent"))
 			for _, agent := range []string{"claude", "codex"} {
 				content := skillMD("fix")

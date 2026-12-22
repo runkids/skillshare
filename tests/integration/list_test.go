@@ -78,6 +78,7 @@ func TestList_TrackedRepo_HiddenDirs(t *testing.T) {
 	defer sb.Cleanup()
 
 	// Simulate a tracked repo with skills inside hidden directories
+	grMkdir(t, filepath.Join(sb.SourcePath, "_openai-skills", ".git"))
 	sb.CreateNestedSkill("_openai-skills/skills/.curated/pdf", map[string]string{
 		"SKILL.md": "# PDF",
 	})
@@ -725,4 +726,15 @@ func TestList_TrackedRepoGitStatusError_ShowsUnknown(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "_broken-repo", "git status unknown")
 	result.AssertAnyOutputContains(t, "failed to check git status")
+}
+
+func TestList_UnderscoreLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("_draft", map[string]string{"SKILL.md": "# Draft"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	result := sb.RunCLI("list", "--type", "local", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "_draft")
+	result.AssertOutputNotContains(t, "repoName")
 }

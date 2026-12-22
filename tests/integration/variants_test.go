@@ -94,6 +94,7 @@ func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
 func TestVariants_CategoryAndNamingWarningsDoNotCreatePendingDiff(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_repo", ".git"))
 	sb.CreateNestedSkill("_repo/skills/agents/planner", map[string]string{"SKILL.md": "---\nname: planner\n---\n# Planner"})
 	sb.CreateSkill("invalid", map[string]string{"SKILL.md": "---\nname: wrong-name\n---\n# Invalid"})
 	target := sb.CreateTarget("claude")
@@ -122,6 +123,7 @@ func TestVariants_AccountSyncAndPrune(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
+			grMkdir(t, filepath.Join(sb.SourcePath, "_repo", ".git"))
 			for _, agent := range []string{"codex", "claude"} {
 				sb.CreateNestedSkill("_repo/skills/"+agent+"/fix", map[string]string{"SKILL.md": "# " + agent})
 			}
@@ -156,6 +158,7 @@ func TestVariants_ProjectAmbiguityAndOverrides(t *testing.T) {
 			source := filepath.Join(root, ".skillshare", "skills")
 			cfg := "targets:\n  - name: claude\n    mode: " + mode + "\n"
 			sb.WriteProjectConfig(root, cfg)
+			grMkdir(t, filepath.Join(source, "_repo", ".git"))
 			for _, agent := range []string{"claude", "claude-code", "codex"} {
 				dir := filepath.Join(source, "_repo", "skills", agent, "fix")
 				if err := os.MkdirAll(dir, 0755); err != nil {
@@ -200,6 +203,8 @@ func TestVariants_InitAndStatusAgree(t *testing.T) {
 	if err := os.Remove(sb.ConfigPath); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
+	// Git cannot carry a nested .git directory through the remote clone.
+	writeMissingTrackedRepoMeta(t, filepath.Join(sb.Root, "remote-work"), "_repo")
 	remote := createSkillsRemote(t, sb.Root, map[string]string{
 		"_repo/skills/codex/fix": "# codex fix", "_repo/skills/claude/fix": "# claude fix",
 		"_repo/skills/codex/review": "# codex review", "_repo/skills/claude/review": "# claude review",

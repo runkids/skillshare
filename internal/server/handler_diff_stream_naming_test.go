@@ -41,6 +41,9 @@ func TestComputeTargetDiff_MergeRelativeLinkThroughTargetAlias(t *testing.T) {
 
 func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "_emil-design", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	for _, dir := range []string{filepath.Join(source, "_emil-design", "skills", "prototype"), filepath.Join(target, "prototype")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -67,6 +70,9 @@ func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 func TestComputeTargetDiff_StaleRecordedNamingIsAnUpdate(t *testing.T) {
 	// A sync renamed the entry and saved the manifest, then stopped before re-copying it.
 	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "_emil-design", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	src := filepath.Join(source, "_emil-design", "skills", "prototype")
 	for _, dir := range []string{src, filepath.Join(target, "emil-design-prototype")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -97,6 +103,9 @@ func TestComputeTargetDiff_StaleRecordedNamingIsAnUpdate(t *testing.T) {
 
 func TestComputeTargetDiff_LocalFolderOnNewNameKeepsLegacyEntry(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "_emil-design", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	for _, dir := range []string{filepath.Join(source, "_emil-design", "skills", "prototype"), filepath.Join(target, "prototype"), filepath.Join(target, "emil-design-prototype")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)

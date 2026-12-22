@@ -13,6 +13,7 @@ import (
 func setupTrackedSkills(t *testing.T, overrides map[string][]string) string {
 	t.Helper()
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	fm := "---\nname: s\nmetadata:\n  targets:\n    - cursor\n---\n# s"
 	writeSkillMD(t, filepath.Join(src, "_repo", "skills", "tracked"), fm)
 	writeSkillMD(t, filepath.Join(src, "local"), fm)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/install"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -250,7 +251,7 @@ func TestDiscoverSourceSkills_SkipsRoot(t *testing.T) {
 
 func TestDiscoverSourceSkills_TrackedRepo(t *testing.T) {
 	src := t.TempDir()
-	// "_team" prefix indicates a tracked repo
+	markTrackedRepo(t, src, "_team")
 	writeSkillMD(t, filepath.Join(src, "_team", "coding"), "---\nname: coding\n---\n# Coding")
 
 	skills, err := DiscoverSourceSkills(src)
@@ -1100,6 +1101,44 @@ func TestDiscoverSourceSkills_DirOnlyRulesMatchSkillFolder(t *testing.T) {
 			}
 			if !slices.Equal(disabled, tt.ignored) {
 				t.Errorf("disabled = %v, want %v", disabled, tt.ignored)
+			}
+		})
+	}
+}
+
+func markTrackedRepo(t *testing.T, src, repo string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(src, repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDiscoverSourceSkills_WithoutCheckout(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry *install.MetadataEntry
+		want  string
+	}{
+		{"no record", nil, ""},
+		{"tracked", &install.MetadataEntry{Source: "example/team", Tracked: true}, "_team"},
+		{"untracked", &install.MetadataEntry{Source: "example/team"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := t.TempDir()
+			writeSkillMD(t, filepath.Join(src, "_team", "coding"), "# Coding")
+			if tc.entry != nil {
+				store := install.NewMetadataStore()
+				store.Set("_team", tc.entry)
+				if err := store.Save(src); err != nil {
+					t.Fatal(err)
+				}
+			}
+			skills, err := DiscoverSourceSkills(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(skills) != 1 || skills[0].IsInRepo != (tc.want != "") || skills[0].RepoRelPath != tc.want {
+				t.Fatalf("expected one skill with repo %q, got %+v", tc.want, skills)
 			}
 		})
 	}

@@ -204,6 +204,7 @@ func TestSync_TrackedRepoSkills_HiddenDirs(t *testing.T) {
 	// Simulate a tracked repo with skills inside hidden directories (like openai/skills)
 	// Structure: _openai-skills/.curated/pdf/SKILL.md
 	//            _openai-skills/.system/figma/SKILL.md
+	grMkdir(t, filepath.Join(sb.SourcePath, "_openai-skills", ".git"))
 	sb.CreateNestedSkill("_openai-skills/.curated/pdf", map[string]string{
 		"SKILL.md": "# PDF",
 	})

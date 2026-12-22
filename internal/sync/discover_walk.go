@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -148,12 +149,19 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	ignoreMatchers := make(map[string]*skillignore.Matcher) // tracked repo slash rel path → .skillignore matcher
 	repoRoots := make(map[string]bool)                      // slash rel paths of _-prefixed git repos seen so far, e.g. org/_team from --into
 
-	// repoOf returns the tracked repo root containing slash relPath, or "". A
-	// _-prefixed first segment always counts; a deeper one only when the walk
-	// saw it as a git repo, so a plain org/_drafts folder is not mistaken for a repo.
+	walkRoot := utils.ResolveSymlink(sourcePath)
+	missingRepos := sync.OnceValue(func() []string {
+		store, _, err := install.ReadMetadata(walkRoot)
+		if err != nil {
+			return nil
+		}
+		return install.DeclarationsWithoutCheckout(walkRoot, store)
+	})
+
+	// Only top-level tracked declarations still count without a Git checkout.
 	repoOf := func(relPath string) string {
 		first, _, _ := strings.Cut(relPath, "/")
-		if utils.IsTrackedRepoDir(first) {
+		if repoRoots[first] || (utils.IsTrackedRepoDir(first) && slices.Contains(missingRepos(), first)) {
 			return first
 		}
 		for i := len(first) + 1; i <= len(relPath); i++ {
@@ -164,7 +172,6 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 		return ""
 	}
 
-	walkRoot := utils.ResolveSymlink(sourcePath)
 	rootMatcher := skillignore.ReadMatcher(walkRoot)
 
 	// Stats collection (only allocated when needed)

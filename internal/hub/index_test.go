@@ -203,6 +203,9 @@ func TestBuildIndex_FullIncludesMetadata(t *testing.T) {
 	source := t.TempDir()
 
 	// Create a nested skill inside a _-prefixed directory (tracked repo).
+	if err := os.MkdirAll(filepath.Join(source, "_team", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	nested := filepath.Join(source, "_team", "frontend")
 	if err := os.MkdirAll(nested, 0755); err != nil {
 		t.Fatalf("mkdir: %v", err)

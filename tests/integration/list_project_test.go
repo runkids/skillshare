@@ -55,6 +55,7 @@ func TestListProject_TrackedRepo_ShowsSkills(t *testing.T) {
 
 	// Simulate a tracked repo with skills inside hidden directories (like openai/skills)
 	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	grMkdir(t, filepath.Join(skillsDir, "_openai-skills", ".git"))
 	for _, skill := range []struct{ dir, content string }{
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "pdf"), "# PDF"},
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "figma"), "# Figma"},
@@ -151,4 +152,31 @@ func TestListProject_FilterByStatus(t *testing.T) {
 	disabled.AssertSuccess(t)
 	disabled.AssertOutputContains(t, "off-skill")
 	disabled.AssertOutputNotContains(t, "on-skill")
+}
+
+func TestListProject_UnderscoreLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := func(args ...string) string {
+		t.Helper()
+		result := sb.RunCLIInDir(root, args...)
+		result.AssertSuccess(t)
+		t.Log(args, result.Stdout)
+		return result.Stdout
+	}
+	run("new", "_draft", "--pattern", "none", "-p")
+	tracked := run("list", "-p", "--type", "tracked", "--json")
+	list := run("list", "-p")
+	status := run("status", "-p", "--json")
+	local := run("list", "-p", "--type", "local", "--json")
+	if strings.Contains(tracked, "_draft") || strings.Contains(list, "tracked: _draft") {
+		t.Error("_draft classified as tracked")
+	}
+	if !strings.Contains(status, `"tracked_repos": []`) {
+		t.Error("expected no tracked repositories")
+	}
+	if !strings.Contains(local, "_draft") || strings.Contains(local, "repoName") {
+		t.Error("expected local _draft without repoName")
+	}
 }
