@@ -769,6 +769,10 @@ targets:
     skills:
       global: "~/.agents/skills"
       project: ".agents/skills"
+  - name: workbuddy
+    skills:
+      global: "~/.workbuddy/skills"
+      project: ".workbuddy/skills"
   - name: xcode-claude
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills"
