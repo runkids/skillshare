@@ -72,10 +72,6 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
-		root, rootOnly := explicitRootName(name)
-		if rootOnly {
-			name = root
-		}
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
@@ -99,6 +95,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 			continue
 		}
 
+		root, rootOnly := explicitRootName(name)
+		if rootOnly {
+			name = root
+		}
 		repoName, repoPath := install.FindTrackedCheckoutUnlessSkill(sourcePath, name)
 		if repoPath != "" && (!rootOnly || matchesRootRepo(sourcePath, name, repoName)) {
 			if !seen[repoPath] {
