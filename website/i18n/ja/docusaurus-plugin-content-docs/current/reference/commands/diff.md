@@ -98,7 +98,7 @@ cursor
 | Local only, skill kept under old name | 現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill は以前の管理対象エントリのまま（`name (stays at old-name)` と表示） | フォルダーの名前を変えるか削除してから `sync` |
 | Local override | symlink ではなくローカルコピー（編集済みの copy mode コピーを含む） | `sync --force` で置き換え |
 | Orphan | マニフェストにあるが Source にない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る |
-| Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート |
+| Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート（名前が無効化されている場合を除く） |
 | From another tool | skillshare が作成していない、Source 外の Skill へのリンク（別のツールがインストールしたものなど） | なし: sync と `collect` は触れない |
 
 ## ファイル単位の詳細
