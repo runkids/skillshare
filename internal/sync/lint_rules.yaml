@@ -91,5 +91,36 @@ rules:
     category: format
     check: field-not-matches
     field: description
-    pattern: '(?i)(use\s+(this\s+)?(skill\s+)?when|trigger\s+when|activate\s+when|invoke\s+when|use\s+for)'
+    patterns:
+      # English
+      - '(?i)\buse\s+(?:only\s+)?(?:(?:this|the)\s+)?(?:skill\s+)?(?:only\s+)?(?:when(?:ever)?|if|for|before)\b'
+      - '(?i)\b(?:trigger|activate|invoke)\s+(?:only\s+)?(?:(?:this|the)\s+)?(?:skill\s+)?(?:only\s+)?(?:when(?:ever)?|if|for|on)\b'
+      - '(?i)\b(?:apply|call|run)\s+(?:only\s+)?(?:(?:this|the)\s+)?(?:skill\s+)?(?:only\s+)?(?:when(?:ever)?|if)\b'
+      - '(?i)\btriggers?\s*:'
+      # Russian
+      - '(?i)(?:^|\P{L})(?:используй(?:те)?|использовать|используется|применяй(?:те)?|применять|применяется|вызывай(?:те)?|вызывать|вызывается|запускай(?:те)?|запускать|запускается|активируй(?:те)?|активировать|активируется|подключай(?:те)?|подключается|срабатывает)(?:[,\s]+(?:только|этот|данный|навык|скилл|скил)){0,3}[,\s]+(?:когда|если|при|для|перед|как)(?:\P{L}|$)'
+      - '(?i)(?:^|\P{L})(?:триггер(?:ы|ится)?\s*:|триггерится(?:\P{L}|$)|когда\s+пользовател[ья](?:\P{L}|$)|при\s+(?:просьбе|запросе|обращении|упоминании)(?:\P{L}|$))'
+      # Ukrainian
+      - '(?i)(?:^|\P{L})(?:використовуй(?:те)?|використовувати|використовується|застосовуй(?:те)?|застосовувати|викликай(?:те)?|викликати|викликається|запускай(?:те)?|запускається|активуй(?:те)?|активується)(?:[,\s]+(?:лише|тільки|цей|даний|навик|скіл|скілл)){0,3}[,\s]+(?:коли|якщо|при|для|перед|як)(?:\P{L}|$)'
+      # Chinese (Simplified & Traditional)
+      - '(?:时|時)(?:使用|触发|觸發|启用|啟用|调用|調用|激活)'
+      - '(?:使用时机|使用時機|触发条件|觸發條件|触发词|觸發詞|触发场景|觸發場景|适用场景|適用場景|适用于|適用於|使用(?:此|该|這個|这个)技能)'
+      # Japanese
+      - '(?:とき|時|際|場合)に(?:使用|使|起動|実行|呼び出)'
+      - '(?:このスキルを使用|トリガー|使用タイミング|起動条件)'
+      # Korean
+      - '(?:때|경우에?|시에?)\s*(?:사용|실행|호출|활성화)'
+      - '(?:트리거|사용\s*시점|이\s*스킬을\s*사용)'
+      # German
+      - '(?i)(?:^|\P{L})(?:verwende[nt]?|benutze[nt]?|nutze[nt]?|aktiviere[nt]?|auslösen)(?:\s+(?:nur|diesen|dieses|skill)){0,3}\s+(?:wenn|bei|für|falls)(?:\P{L}|$)'
+      # French
+      - '(?i)(?:^|\P{L})(?:utilise[rz]?|active[rz]?|déclenche[rz]?)(?:\s+(?:uniquement|seulement|ce|cette|skill|compétence)){0,3}\s+(?:quand|lorsque|pour|si)(?:\P{L}|$)'
+      # Spanish
+      - '(?i)(?:^|\P{L})(?:usa[r]?|utiliza[r]?|activa[r]?)(?:\s+(?:solo|sólo|esta|este|skill|habilidad)){0,3}\s+(?:cuando|para|si)(?:\P{L}|$)'
+      # Portuguese
+      - '(?i)(?:^|\P{L})(?:use|utilize|ative)(?:\s+(?:apenas|somente|esta|este|skill|habilidade)){0,3}\s+(?:quando|para|se)(?:\P{L}|$)'
+      # Indonesian
+      - '(?i)(?:^|\P{L})(?:gunakan|pakai|aktifkan)(?:\s+(?:hanya|skill|ini)){0,3}\s+(?:ketika|saat|jika|bila|untuk)(?:\P{L}|$)'
+      # Persian
+      - '(?:هنگامی\s*که|زمانی\s*که|وقتی\s*که).{0,40}(?:استفاده|فعال|اجرا)|(?:استفاده\s+کنید|به‌کار\s+ببرید)'
     message: "Description lacks trigger phrases (e.g. 'Use when...'); agents may not know when to invoke this skill"
