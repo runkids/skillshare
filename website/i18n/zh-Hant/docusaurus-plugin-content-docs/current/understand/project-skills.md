@@ -241,7 +241,7 @@ skills:
 
 Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍留在原本的分支上，讓 `skillshare update` 還是能繼續 pull。一旦 skill 在 `config.yaml` 中的 `source` 不再與釘選相符，該釘選就會被忽略。Local-path 來源沒有 commit，也不會被釘選。
 
-釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。Tracked repo 若有未 commit 的變更，`install -p` 不會移動它，請先 commit 或捨棄變更。既不是 Tracked repo、也沒有安裝紀錄的 skill，即使 lockfile 釘選了另一個 commit 也不會更動；`--force` 會將其移到該 commit。
+釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。Tracked repo 若有未 commit 的變更，`install -p` 不會移動它，請先 commit 或捨棄變更。沒有安裝紀錄的既有 skill（含 Tracked repo），即使 lockfile 釘選了另一個 commit 也不會更動；`--force` 會將其移到該 commit。
 
 用較舊版本 skillshare 安裝的 skill 沒有記錄 commit，會在下次更新或重新安裝時被釘選。
 
