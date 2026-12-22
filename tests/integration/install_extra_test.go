@@ -5,7 +5,6 @@ package integration
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -116,7 +115,12 @@ func TestInstallExtra_RestoreAndUpdate(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "extras/rules")); err != nil {
 		t.Fatal(err)
 	}
-	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	dry := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	dry.AssertSuccess(t)
+	dry.AssertAnyOutputContains(t, "would install")
+	restore := sb.RunCLIInDir(project, "install", "-p")
+	restore.AssertSuccess(t)
+	restore.AssertAnyOutputContains(t, "rules")
 	if got := sb.ReadFile(file); got != "first\n" {
 		t.Fatalf("restored %q", got)
 	}
@@ -355,21 +359,18 @@ func TestInstallExtra_UpdateKeepsRecordedBranch(t *testing.T) {
 	hub := filepath.Join(sb.Root, "hub")
 	sb.WriteFile(filepath.Join(hub, "rule.md"), "default\n")
 	initGitRepo(t, hub)
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = hub
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-	}
-	git("switch", "-c", "alternate")
+	testutil.RunGit(t, hub, "switch", "-c", "alternate")
 	commitHubFile(t, sb, hub, "rule.md", "alternate\n")
-	git("switch", "-")
+	testutil.RunGit(t, hub, "switch", "-")
 	project := sb.SetupProjectDir("claude")
 	args := []string{"install", "file://" + hub, "--kind", "extra", "--name", "rules", "-p"}
 	sb.RunCLIInDir(project, append(args, "--branch", "alternate")...).AssertSuccess(t)
 	sb.RunCLIInDir(project, append(args, "--update")...).AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(project, ".skillshare", "extras", "rules", "rule.md")); got != "alternate\n" {
+		t.Fatalf("update switched branches: %q", got)
+	}
+	sb.RunCLIInDir(project, args...).AssertSuccess(t)
+	sb.RunCLIInDir(project, append(args, "--force")...).AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(project, ".skillshare", "extras", "rules", "rule.md")); got != "alternate\n" {
 		t.Fatalf("install without --branch left the alternate checkout: %q", got)
 	}
@@ -400,6 +401,10 @@ func TestInstallExtra_ManifestUpdateFollowsMovedPin(t *testing.T) {
 	commitHubFile(t, sb, hub, "rules/a.mdc", "third\n")
 	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "-p").AssertSuccess(t)
 	sb.WriteFile(filepath.Join(root, "extras.lock.json"), newPin)
+	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	if sb.ReadFile(filepath.Join(root, "extras.lock.json")) != newPin {
+		t.Fatal("skipped install replaced the project pin")
+	}
 	sb.RunCLIInDir(project, "install", "-p", "--json").AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "third\n" {
 		t.Fatalf("JSON install moved installed extra: %q", got)
@@ -538,6 +543,14 @@ func TestRemoteExtrasRestoreContinuesAfterFailure(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(extras, "b/file.txt")); err != nil {
 				t.Errorf("second extra was not restored")
 			}
+			report := sb.RunCLIInDir(project, "install", flag, "--json")
+			report.AssertFailure(t)
+			var output struct {
+				Failed []string `json:"failed"`
+			}
+			if err := json.Unmarshal([]byte(report.Stdout), &output); err != nil || len(output.Failed) != 1 || output.Failed[0] != "a" {
+				t.Errorf("missing failed extra: %s", report.Stdout)
+			}
 		})
 	}
 }
@@ -605,7 +618,11 @@ func TestInstallExtra_SourceFolderCollision(t *testing.T) {
 func TestInstallExtra_ReinstallKeepsRemovedSource(t *testing.T) {
 	sb, hub, project := installRulesExtra(t, map[string]string{"rules/a.md": "original"})
 	sb.RunCLIInDir(project, "extras", "remove", "rules", "--force", "-p").AssertSuccess(t)
+	testutil.RunGit(t, hub, "switch", "-c", "alternate")
 	commitHubFile(t, sb, hub, "rules/a.md", "updated")
+	mismatch := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p", "--branch", "alternate")
+	mismatch.AssertFailure(t)
+	mismatch.AssertAnyOutputContains(t, "different branch")
 	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p", "--json")
 	r.AssertSuccess(t)
 	var output struct {
@@ -617,4 +634,15 @@ func TestInstallExtra_ReinstallKeepsRemovedSource(t *testing.T) {
 	if got := sb.ReadFile(filepath.Join(project, ".skillshare/extras/rules/a.md")); got != "original" {
 		t.Fatalf("reinstall replaced retained files: %q", got)
 	}
+}
+
+func TestInstallExtra_ExecutableEdit(t *testing.T) {
+	sb, hub, project := installRulesExtra(t, map[string]string{"rules/run.sh": "echo hello\n"})
+	if err := os.Chmod(filepath.Join(project, ".skillshare/extras/rules/run.sh"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	commitHubFile(t, sb, hub, "rules/run.sh", "echo changed\n")
+	result := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "-p")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "local edits")
 }

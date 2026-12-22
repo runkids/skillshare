@@ -126,6 +126,10 @@ func ValidateExtraConfig(extra ExtraConfig) error {
 	if err := ValidateExtraRemote(extra); err != nil {
 		return err
 	}
+	return validateExtraSettings(extra)
+}
+
+func validateExtraSettings(extra ExtraConfig) error {
 	if extra.File != "" {
 		if err := validateExtraFilename("file", extra.File); err != nil {
 			return fmt.Errorf("extra %q: %w", extra.Name, err)
@@ -206,6 +210,16 @@ func validateExtraPatterns(field string, patterns []string) error {
 
 // ValidateExtraRemote validates the remote origin of an extra.
 func ValidateExtraRemote(e ExtraConfig) error {
+	if err := validateExtraOrigin(e); err != nil || e.Remote == "" {
+		return err
+	}
+	if _, err := parseExtraGit(e, install.ParseOptions{}); err != nil {
+		return fmt.Errorf("extra %q: unsupported remote source form", e.Name)
+	}
+	return nil
+}
+
+func validateExtraOrigin(e ExtraConfig) error {
 	if e.Remote == "" {
 		if e.Branch != "" {
 			return fmt.Errorf("extra %q: branch requires remote", e.Name)
@@ -229,9 +243,47 @@ func ValidateExtraRemote(e ExtraConfig) error {
 	if clean != checked {
 		return fmt.Errorf("extra %q: remote must not contain credentials", e.Name)
 	}
-	source, err := install.ParseSource(r)
-	if err != nil || source == nil || !source.IsGit() {
-		return fmt.Errorf("extra %q: unsupported remote source form", e.Name)
-	}
 	return nil
+}
+
+func parseExtraGit(e ExtraConfig, opts install.ParseOptions) (*install.Source, error) {
+	source, err := install.ParseSourceWithOptions(e.Remote, opts)
+	if err != nil {
+		return nil, err
+	}
+	if source == nil || !source.IsGit() {
+		return nil, fmt.Errorf("extra source must be a git source")
+	}
+	return source, nil
+}
+
+// ParseRemoteExtra validates a remote extra and resolves its install source.
+func ParseRemoteExtra(e ExtraConfig, opts install.ParseOptions) (*install.Source, error) {
+	if err := validateExtraOrigin(e); err != nil {
+		return nil, err
+	}
+	if err := validateExtraSettings(e); err != nil {
+		return nil, err
+	}
+	source, err := parseExtraGit(e, opts)
+	if err != nil {
+		return nil, err
+	}
+	if e.Name != "" {
+		source.Name = e.Name
+	}
+	if err := ValidateExtraName(source.Name); err != nil {
+		return nil, err
+	}
+	if e.Branch != "" {
+		source.Branch = e.Branch
+	}
+	return source, nil
+}
+
+func ExtraRestoreCommand(project bool) string {
+	if project {
+		return "skillshare install -p"
+	}
+	return "skillshare install -g"
 }

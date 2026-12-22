@@ -22,9 +22,13 @@ func LoadExtrasLock(dir string) (*ExtrasLock, error) {
 	return &lock, nil
 }
 
+func IsFullCommitSHA(commit string) bool {
+	return (len(commit) == 40 || len(commit) == 64) && IsCommitSHA(commit)
+}
+
 func (l *ExtrasLock) PinFor(name, source string) string {
 	e := l.Extras[name]
-	if e.Source == source && (len(e.Commit) == 40 || len(e.Commit) == 64) && IsCommitSHA(e.Commit) {
+	if e.Source == source && IsFullCommitSHA(e.Commit) {
 		return e.Commit
 	}
 	return ""

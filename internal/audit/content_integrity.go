@@ -105,7 +105,7 @@ func checkContentIntegrity(skillPath string, cache map[string][]byte, allFiles m
 				continue
 			}
 		}
-		if "sha256:"+actual != expected {
+		if "sha256:"+actual != strings.TrimSuffix(expected, ":x") {
 			findings = append(findings, Finding{
 				Severity:   SeverityMedium,
 				Pattern:    "content-tampered",

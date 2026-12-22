@@ -1274,6 +1274,15 @@ func TestHandleExtrasSync_MissingRemoteSourceHint(t *testing.T) {
 	if len(results) != 1 || len(results[0].Warnings) != 1 || !strings.Contains(results[0].Warnings[0], "skillshare install -p") {
 		t.Fatalf("missing install hint: %+v", results)
 	}
+	dir := t.TempDir()
+	global, _ := newTestServerWithExtras(t, extras, dir)
+	if err := os.Remove(filepath.Join(dir, "rules")); err != nil {
+		t.Fatal(err)
+	}
+	results = global.syncExtras("rules", false, false)
+	if len(results) != 1 || len(results[0].Warnings) != 1 || !strings.Contains(results[0].Warnings[0], "skillshare install -g") {
+		t.Fatalf("missing global install hint: %+v", results)
+	}
 }
 
 func TestDeleteRemoteExtraDropsProjectPin(t *testing.T) {

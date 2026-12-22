@@ -928,11 +928,12 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		AuditVerbose: opts.AuditVerbose,
 	}
 
-	restored, extraErr := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
+	restored, failed, extraErr := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
 	if extraErr != nil {
 		ui.StepFail("extras", extraErr.Error())
 	}
 	summary.InstalledExtras = restored
+	summary.FailedSkills = failed
 	store, storeErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
 	if storeErr != nil {
 		return summary, fmt.Errorf("failed to load metadata: %w", storeErr)
@@ -962,7 +963,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	result, err := install.InstallFromConfig(ctx, opts)
 
 	summary.InstalledSkills = result.InstalledSkills
-	summary.FailedSkills = result.FailedSkills
+	summary.FailedSkills = append(summary.FailedSkills, result.FailedSkills...)
 	summary.SkippedSkills = result.SkippedSkills
 	summary.SkillCount = len(result.InstalledSkills)
 

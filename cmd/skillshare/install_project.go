@@ -115,11 +115,12 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		DryRun: opts.DryRun,
 	}
 
-	restored, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
+	restored, failed, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
 	if extraErr != nil {
 		ui.StepFail("extras", extraErr.Error())
 	}
 	summary.InstalledExtras = restored
+	summary.FailedSkills = failed
 	ctx := &projectInstallContext{runtime: runtime}
 
 	lock, err := install.LoadLock(projectdir.Resolve(runtime.root))
@@ -140,14 +141,14 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	if err != nil {
 		spinner.Fail("Install failed")
 		summary.InstalledSkills = result.InstalledSkills
-		summary.FailedSkills = result.FailedSkills
+		summary.FailedSkills = append(summary.FailedSkills, result.FailedSkills...)
 		summary.SkippedSkills = result.SkippedSkills
 		summary.SkillCount = len(result.InstalledSkills)
 		return summary, errors.Join(extraErr, err)
 	}
 
 	summary.InstalledSkills = result.InstalledSkills
-	summary.FailedSkills = result.FailedSkills
+	summary.FailedSkills = append(summary.FailedSkills, result.FailedSkills...)
 	summary.SkippedSkills = result.SkippedSkills
 	summary.SkillCount = len(result.InstalledSkills)
 

@@ -915,4 +915,4 @@ Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules 
 - [sync](/docs/reference/commands/sync) — Skill をターゲットへ sync
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — トラック対象リポジトリによる組織共有
 
-元のコマンドに `--update` を付けると、記録されたブランチを更新します。ブランチを切り替えるには `--branch` を指定します。 copy モードでは、異なるターゲットファイルは `skillshare sync extras --force` で置き換えられます。強制ローカル init は宣言済みのリモート extra を拒否し、宣言を維持します。
+`--branch` を省略して再インストールすると、`--force` を付けても記録済みのブランチを維持します。削除後にファイルが残っている場合も、ブランチの変更には `--update --branch BRANCH` を使います。スキップ時はプロジェクトの固定コミットを維持します。実行ビットの変更もローカル編集として扱います。引数なしのインストールでは復元した extra の名前を表示し、失敗した名前を JSON の `failed` 配列に含めます。 copy モードでは、異なるターゲットファイルは `skillshare sync extras --force` で置き換えられます。強制ローカル init は宣言済みのリモート extra を拒否し、宣言を維持します。

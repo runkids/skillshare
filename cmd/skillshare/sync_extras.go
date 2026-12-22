@@ -401,7 +401,11 @@ func printMissingExtraSource(extra config.ExtraConfig, sourceDir string, jsonOut
 	if jsonOutput {
 		return
 	}
-	ui.Row(ui.MarkWarn, extra.Name, "source folder not found: "+shortenPath(sourceDir)+missingExtraRestoreHint(extra, project), ui.RowWidth(extra.Name))
+	hint := ""
+	if extra.Remote != "" {
+		hint = " · run " + config.ExtraRestoreCommand(project)
+	}
+	ui.Row(ui.MarkWarn, extra.Name, "source folder not found: "+shortenPath(sourceDir)+hint, ui.RowWidth(extra.Name))
 	if extra.Remote == "" {
 		ui.Note("Create it to start syncing " + extra.Name)
 	}

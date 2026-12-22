@@ -147,6 +147,9 @@ func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (ma
 		if hashErr != nil {
 			return fmt.Errorf("hashing %s: %w", path, hashErr)
 		}
+		if kind == "extra" && info.Mode()&0111 != 0 {
+			formatted += ":x"
+		}
 		// Normalize path separators to /
 		hashes[filepath.ToSlash(rel)] = formatted
 		return nil

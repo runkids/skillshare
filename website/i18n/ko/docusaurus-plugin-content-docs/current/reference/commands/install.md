@@ -915,4 +915,4 @@ skillshare sync  # ← 잊지 마세요!
 - [sync](/docs/reference/commands/sync) — skill을 target에 동기화
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — tracked repo를 이용한 조직 공유
 
-원래 명령에 `--update`를 추가하면 기록된 브랜치를 따릅니다. 브랜치를 바꾸려면 `--branch`를 지정하세요. copy 모드에서 다른 대상 파일은 `skillshare sync extras --force`로 교체할 수 있습니다. 강제 로컬 init은 선언된 원격 extra를 거부하고 선언을 유지합니다.
+`--branch` 없이 다시 설치하면 `--force`를 사용해도 기록된 브랜치를 유지합니다. 삭제 후 파일이 남아 있는 경우에도 브랜치를 바꾸려면 `--update --branch BRANCH`를 사용하세요. 설치를 건너뛰면 프로젝트의 고정 커밋을 유지합니다. 실행 비트 변경도 로컬 수정으로 간주합니다. 소스 없이 설치하면 복원된 extra 이름을 표시하고 실패한 이름을 JSON `failed` 배열에 넣습니다. copy 모드에서 다른 대상 파일은 `skillshare sync extras --force`로 교체할 수 있습니다. 강제 로컬 init은 선언된 원격 extra를 거부하고 선언을 유지합니다.

@@ -915,4 +915,4 @@ skillshare sync  # ← 別忘了！
 - [sync](/docs/reference/commands/sync) — 把 skills 同步到 targets
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — 用 tracked repos 進行組織共享
 
-在原命令加上 `--update` 即可沿用已記錄的分支。使用 `--branch` 切換分支。 copy 模式會保留不同的目標檔案；使用 `skillshare sync extras --force` 取代。強制本地 init 會拒絕已宣告的遠端 extra，並保留其宣告。
+重新安裝時若省略 `--branch`，即使使用 `--force` 也會沿用已記錄的分支。使用 `--update --branch BRANCH` 切換分支，移除後仍保留檔案時也一樣。略過安裝會保留專案鎖定的提交。變更執行權限也算本機修改。未指定來源時，安裝命令會顯示已還原的 extra 名稱，並在 JSON 的 `failed` 陣列中列出失敗的名稱。 copy 模式會保留不同的目標檔案；使用 `skillshare sync extras --force` 取代。強制本地 init 會拒絕已宣告的遠端 extra，並保留其宣告。

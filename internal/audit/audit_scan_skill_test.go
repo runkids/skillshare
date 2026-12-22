@@ -1009,10 +1009,19 @@ func TestScanSkill_ContentTampered(t *testing.T) {
 	content := []byte("# Original content")
 	os.WriteFile(filepath.Join(skillDir, "SKILL.md"), content, 0644)
 
-	// Write meta with correct hash
-	writeMetaWithHashes(t, skillDir, map[string]string{
-		"SKILL.md": "sha256:" + sha256hex(content),
+	t.Run("executable extra", func(t *testing.T) {
+		writeMetaWithHashes(t, skillDir, map[string]string{"SKILL.md": "sha256:" + sha256hex(content) + ":x"})
+		result, err := ScanSkill(skillDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range result.Findings {
+			if f.Pattern == "content-tampered" {
+				t.Error("executable marker changed content comparison")
+			}
+		}
 	})
+	writeMetaWithHashes(t, skillDir, map[string]string{"SKILL.md": "sha256:" + sha256hex(content)})
 
 	// Verify clean scan
 	result, err := ScanSkill(skillDir)
