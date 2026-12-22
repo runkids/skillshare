@@ -117,10 +117,10 @@ read [install.md](references/install.md) and [sync.md](references/sync.md).
 
 To use a local skills checkout in place, run `skillshare link <path> --enable`, then
 `sync`; `skillshare unlink <name>` moves only the link to trash and
-forgets the install records, audit acceptances and target overrides at or below that name; `trash restore`
-brings them back. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later
+forgets the install records, audit acceptances and target overrides at or below that name.
+In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later
 `install -p` can install a declared skill again if its folder is missing, including into another folder linked
-under the same name; remove its `config.yaml` entry to stop that. A metadata warning means the link
+under the same name. A metadata warning means the link
 is gone but its record may remain; resolve the metadata error before installing again. Its target stays untouched. Read
 [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) for how such links are followed.
 
