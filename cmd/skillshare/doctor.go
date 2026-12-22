@@ -247,7 +247,9 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	checkTrashStatus(result, trash.TrashDir())
 	checkSkillListingState(result, listing.StatePath())
 	checkVersionDoctor(cfg, result, false, skillCh)
+	sp := ui.StartSpinner("Checking agent CLI versions...")
 	result.agentCLIs = <-agentCLIs
+	sp.Stop()
 
 	if jsonMode {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
@@ -313,7 +315,9 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	checkBackupStatus(result, true, "")
 	checkTrashStatus(result, trash.ProjectTrashDir(root))
 	checkVersionDoctor(cfg, result, true, skillCh)
+	sp := ui.StartSpinner("Checking agent CLI versions...")
 	result.agentCLIs = <-agentCLIs
+	sp.Stop()
 
 	if jsonMode {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
