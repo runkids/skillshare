@@ -150,22 +150,22 @@ func nextTrashPath(name, trashBase string) (string, error) {
 		return "", fmt.Errorf("invalid trash name: %w", err)
 	}
 
-	now := time.Now()
-	for {
-		trashPath := filepath.Join(trashBase, name+"_"+now.Format(trashTimeLayout))
-		if err := ensureUnderBase(trashBase, trashPath); err != nil {
-			return "", fmt.Errorf("trash path unsafe: %w", err)
-		}
-		if _, err := os.Lstat(trashPath); os.IsNotExist(err) {
-			if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
-				return "", fmt.Errorf("failed to create trash directory: %w", err)
-			}
-			return trashPath, nil
-		} else if err != nil {
-			return "", fmt.Errorf("failed to check trash destination: %w", err)
-		}
-		now = now.Add(time.Second)
+	// Compare wall-clock seconds in the same zone-free form that List reads.
+	now, err := time.Parse(trashTimeLayout, time.Now().Format(trashTimeLayout))
+	if err != nil {
+		return "", fmt.Errorf("invalid trash timestamp: %w", err)
 	}
+	if latest := FindByName(trashBase, name); latest != nil && !latest.Date.Before(now) {
+		now = latest.Date.Add(time.Second)
+	}
+	trashPath := filepath.Join(trashBase, name+"_"+now.Format(trashTimeLayout))
+	if err := ensureUnderBase(trashBase, trashPath); err != nil {
+		return "", fmt.Errorf("trash path unsafe: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
+		return "", fmt.Errorf("failed to create trash directory: %w", err)
+	}
+	return trashPath, nil
 }
 
 // MoveAgentToTrash moves an agent file (and its metadata) to the trash directory.

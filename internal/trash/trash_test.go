@@ -124,6 +124,75 @@ func TestMoveToTrashSameSecond(t *testing.T) {
 	})
 }
 
+func TestMoveToTrashRemovalOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want string
+	}{
+		{"Gap", "third"},
+		{"DST", "second"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				base := t.TempDir()
+				src := filepath.Join(t.TempDir(), "notes")
+				remove := func(version string) string {
+					t.Helper()
+					if err := os.Mkdir(src, 0755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(version), 0644); err != nil {
+						t.Fatal(err)
+					}
+					path, err := MoveToTrash(src, "notes", base)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return path
+				}
+
+				if tc.name == "Gap" {
+					first := remove("first")
+					remove("second")
+					if err := Delete(first); err != nil {
+						t.Fatal(err)
+					}
+					remove("third")
+				} else {
+					loc, err := time.LoadLocation("America/Los_Angeles")
+					if err != nil {
+						t.Fatal(err)
+					}
+					old := time.Local
+					time.Local = loc
+					defer func() { time.Local = old }()
+					// One second before 01:59:59 PDT rolls back to 01:00:00 PST.
+					time.Sleep(time.Until(time.Date(2025, 11, 2, 8, 59, 59, 0, time.UTC)))
+					remove("first")
+					time.Sleep(time.Second)
+					remove("second")
+				}
+
+				entry := FindByName(base, "notes")
+				if entry == nil {
+					t.Fatal("missing notes")
+				}
+				dest := t.TempDir()
+				if err := Restore(entry, dest); err != nil {
+					t.Fatal(err)
+				}
+				data, err := os.ReadFile(filepath.Join(dest, "notes", "SKILL.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(data) != tc.want {
+					t.Fatalf("restored %q, want %q", data, tc.want)
+				}
+			})
+		})
+	}
+}
+
 func TestMoveToTrashOccupiedCopyDestination(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "notes")
