@@ -29,24 +29,6 @@ func TestLogMCPAcceptToolsListsUnsavedBaselinesAsFailed(t *testing.T) {
 	}
 }
 
-func TestLogMCPAcceptToolsCountsFirstPinsAndReportErrors(t *testing.T) {
-	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
-	report := &mcp.CheckReport{Servers: []mcp.CheckServer{
-		{Name: "new", Findings: []mcp.CheckFinding{{Level: "info", Check: "tool-change", Message: "pinned 2 tool definition(s) as the baseline"}}},
-		{Name: "broken", Findings: []mcp.CheckFinding{{Level: "error", Check: "command", Message: "command nope was not found on PATH"}}},
-	}}
-	logMCPAcceptTools(cfgPath, time.Now(), report, nil)
-
-	entries, err := oplog.Read(cfgPath, oplog.OpsFile, 1)
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("entries = %+v, err = %v", entries, err)
-	}
-	e := entries[0]
-	if e.Status != "error" || e.Args["accepted"].([]any)[0] != "new" || e.Args["failed"].([]any)[0] != "broken" {
-		t.Fatalf("entry = %+v", e)
-	}
-}
-
 func TestMCPCheckReviewFlags(t *testing.T) {
 	cases := []struct {
 		args []string
@@ -65,14 +47,14 @@ func TestMCPCheckReviewFlags(t *testing.T) {
 
 func TestMCPCheckPrintsReview(t *testing.T) {
 	change := mcp.ToolChange{
-		Tool: "read", Change: "changed", Fields: []string{"description"},
-		Definition:    "{\n  \"name\": \"read\"\n}",
-		AuditFindings: []mcp.ToolAuditFinding{{Severity: "HIGH", Pattern: "prompt-injection", Message: "Review instructions"}},
+		Tool: "read\u202e", Change: "changed", Fields: []string{"description\u202e"},
+		Definition:    "{\n  \"name\": \"read\u009b\u202e\u200f\"\n}",
+		AuditFindings: []mcp.ToolAuditFinding{{Severity: "HIGH", Pattern: "prompt-injection", Message: "Review instructions\u202e"}},
 	}
 	live := &mcp.CheckLive{Review: &mcp.ToolReview{Status: "changed", Revision: "revision", Changes: []mcp.ToolChange{change}}}
 	report := &mcp.CheckReport{Servers: []mcp.CheckServer{{Name: "docs", OK: true, Live: live}}}
 	out := captureStdout(t, func() { printMCPCheck(report) })
-	for _, want := range []string{"read: changed", "description", "HIGH", "prompt-injection", "Review instructions", `"name": "read"`} {
+	for _, want := range []string{"read<U+202E>: changed", "description<U+202E>", "HIGH", "prompt-injection", "Review instructions<U+202E>", `"name": "read\u009B\u202E\u200F"`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q: %s", want, out)
 		}

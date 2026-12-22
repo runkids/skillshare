@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode"
 
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
@@ -115,7 +116,7 @@ func printMCPCheck(report *mcp.CheckReport) {
 		}
 		fmt.Println(ui.StyledMark(mark) + " " + heading)
 		for _, f := range server.Findings {
-			message := f.Message
+			message := printableText(f.Message)
 			if f.Target != "" {
 				message = f.Target + ": " + message
 			}
@@ -127,16 +128,20 @@ func printMCPCheck(report *mcp.CheckReport) {
 		}
 		if server.Live != nil && server.Live.Review != nil {
 			for _, change := range server.Live.Review.Changes {
-				fmt.Printf("    %s: %s", change.Tool, change.Change)
+				fmt.Printf("    %s: %s", printableName(change.Tool), change.Change)
 				if len(change.Fields) > 0 {
-					fmt.Printf(" (%s)", strings.Join(change.Fields, ", "))
+					fields := make([]string, len(change.Fields))
+					for i, field := range change.Fields {
+						fields[i] = printableName(field)
+					}
+					fmt.Printf(" (%s)", strings.Join(fields, ", "))
 				}
 				fmt.Println()
 				for _, finding := range change.AuditFindings {
-					fmt.Printf("      %s %s: %s\n", finding.Severity, finding.Pattern, finding.Message)
+					fmt.Printf("      %s %s: %s\n", finding.Severity, finding.Pattern, printableText(finding.Message))
 				}
 				if change.Definition != "" {
-					fmt.Println("      " + strings.ReplaceAll(change.Definition, "\n", "\n      "))
+					fmt.Println("      " + strings.ReplaceAll(printableDefinition(change.Definition), "\n", "\n      "))
 				}
 			}
 		}
@@ -157,6 +162,18 @@ func printMCPCheck(report *mcp.CheckReport) {
 	ui.Done(mark, text, 0)
 }
 
+func printableDefinition(definition string) string {
+	var b strings.Builder
+	for _, r := range definition {
+		if r >= 0x80 && r <= 0x9f || unicode.Is(unicode.Bidi_Control, r) {
+			fmt.Fprintf(&b, "\\u%04X", r)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return printableText(b.String())
+}
+
 func mcpCheckHasWarning(server mcp.CheckServer) bool {
 	for _, f := range server.Findings {
 		if f.Level == "warning" {
@@ -167,7 +184,7 @@ func mcpCheckHasWarning(server mcp.CheckServer) bool {
 }
 
 // logMCPAcceptTools records which servers' tool baselines --accept-tools recorded, so a later
-// review can tell when a changed definition was approved. A first pin counts too. A server
+// review can tell when a changed definition was approved. A server
 // with an error, or whose baseline could not be saved, is listed as failed, and so is the entry.
 func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, err error) {
 	entry := oplog.NewEntry("mcp check --accept-tools", statusFromErr(err), time.Since(start))
@@ -178,7 +195,7 @@ func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, er
 			recorded, ok := false, true
 			for _, f := range server.Findings {
 				pin := f.Check == "tool-change"
-				recorded = recorded || pin && (strings.HasPrefix(f.Message, "accepted ") || strings.HasPrefix(f.Message, "pinned "))
+				recorded = recorded || pin && strings.HasPrefix(f.Message, "accepted ")
 				ok = ok && f.Level != "error" && !(pin && strings.HasPrefix(f.Message, "could not save the tool baseline"))
 			}
 			switch {
