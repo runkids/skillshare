@@ -2,7 +2,6 @@ package sync
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,7 +121,7 @@ func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, e
 				}
 				defer os.RemoveAll(tmp)
 				staged = filepath.Join(tmp, "agents")
-				if err := copyDirectory(opts.Source, staged); err != nil {
+				if err := copyDirectorySkipGit(opts.Source, staged); err != nil {
 					return report, fmt.Errorf("restore agents from %s: %w", opts.Source, err)
 				}
 			}
@@ -241,19 +240,6 @@ func copySkillDir(src, dst string) error {
 			return os.MkdirAll(dstPath, info.Mode())
 		}
 
-		srcFile, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer srcFile.Close()
-
-		dstFile, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
-		if err != nil {
-			return err
-		}
-		defer dstFile.Close()
-
-		_, err = io.Copy(dstFile, srcFile)
-		return err
+		return copyFile(path, dstPath)
 	})
 }

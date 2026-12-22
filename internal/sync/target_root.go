@@ -114,12 +114,7 @@ func AgentsFolderKeptBy(targets map[string]config.TargetConfig, name string, lea
 	if path == "" {
 		return "", ""
 	}
-	// Count the source itself, including when it links through the target.
-	if !utils.PathsEqual(path, source) && utils.IsSymlinkOrJunction(source) {
-		if dest, err := utils.ResolveLinkTarget(source); err == nil {
-			source = dest
-		}
-	}
+	// Count the source itself.
 	folders["the agents source"] = config.TargetConfig{Path: source}
 	return path, SkillsFolderKeptBy(folders, name, leaving, source)
 }

@@ -320,3 +320,20 @@ func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
 		t.Fatal("expected detached and local agents to survive uninstall")
 	}
 }
+
+func TestTargetProject_RemoveAgentFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude", "codex")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	brokenAgentFolder(t, filepath.Join(root, ".skillshare", "agents"), filepath.Join(root, ".claude", "agents"))
+	sb.RunCLIInDir(root, "target", "remove", "--all", "-p").AssertFailure(t)
+	if !sb.IsSymlink(filepath.Join(root, ".claude", "skills", "alpha")) {
+		t.Error("failed removal detached Claude skills")
+	}
+	cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if !strings.Contains(cfg, "claude") || strings.Contains(cfg, "codex") {
+		t.Errorf("expected only Claude to remain configured, got %s", cfg)
+	}
+}

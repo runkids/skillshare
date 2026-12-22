@@ -314,6 +314,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 		{"gone.md", "../source/gone.md", false},
 		{"team__nested.MD", "../source/team/nested.MD", false},
 		{"alias.md", "../real.md", false},
+		{"alias.md", "../source/alias.md", false},
 		{"mine.md", "reviewer.md", true},
 		{"mine.md", "../source/reviewer.md", true},
 		{"mine.txt", "../source/mine.txt", true},
@@ -342,13 +343,16 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 					t.Fatal("agent still linked")
 				}
 				assertDetachContent(t, link, "original")
+				if info, err := os.Stat(link); err != nil || info.Mode().Perm()&0111 != 0 {
+					t.Fatalf("expected non-executable agent, got %v, %v", info, err)
+				}
 			}
 		})
 	}
 }
 
 func TestAgentsFolderKeptBySource(t *testing.T) {
-	for _, layout := range []string{"same link", "real folder", "through target link"} {
+	for _, layout := range []string{"same link", "real folder"} {
 		t.Run(layout, func(t *testing.T) {
 			real := t.TempDir()
 			target, source := filepath.Join(t.TempDir(), "agents"), filepath.Join(t.TempDir(), "source")
@@ -369,4 +373,17 @@ func TestAgentsFolderKeptBySource(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDetachAgentsTarget_SkipsGit(t *testing.T) {
+	source := t.TempDir()
+	target := filepath.Join(t.TempDir(), "agents")
+	writeDetachFile(t, filepath.Join(source, ".git", "config"), "local")
+	writeDetachFile(t, filepath.Join(source, "reviewer.md"), "original")
+	mustLink(t, source, target)
+	if _, err := DetachAgentsTarget(target, DetachOptions{Source: source}); err != nil {
+		t.Fatal(err)
+	}
+	assertDetachAbsent(t, filepath.Join(target, ".git"))
+	assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
 }

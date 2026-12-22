@@ -477,6 +477,14 @@ func targetRemove(args []string) error {
 	removed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
+		msg, err := detachAgents(cfg.Targets, targetName, leaving, cfg.EffectiveAgentsSource(), false, false)
+		if err != nil {
+			ui.Row(ui.MarkFail, targetName, err.Error(), width)
+			continue
+		}
+		if msg != "" {
+			ui.Row(ui.MarkOK, targetName, msg, width)
+		}
 		// Another target writing the same folder (codex and universal) still owns its links.
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "skills off, folder left as is", width)
@@ -497,14 +505,6 @@ func targetRemove(args []string) error {
 			default:
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 			}
-		}
-		msg, err := detachAgents(cfg.Targets, targetName, leaving, cfg.EffectiveAgentsSource(), false, false)
-		if err != nil {
-			ui.Row(ui.MarkFail, targetName, err.Error(), width)
-			continue
-		}
-		if msg != "" {
-			ui.Row(ui.MarkOK, targetName, msg, width)
 		}
 		// Read the MCP config before it is saved without the target: afterwards its
 		// own name no longer resolves, so the config no longer loads.

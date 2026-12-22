@@ -359,6 +359,14 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, name+" belongs to a project; remove the project instead")
 		return
 	}
+	source := s.agentsSource()
+	if path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode()); path != "" && keeper == "" {
+		if _, err := ssync.DetachAgentsTarget(path, ssync.DetachOptions{Source: source}); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+
 	// Another target writing the same folder (codex and universal) still owns its
 	// links; a target with skills off no longer manages its folder.
 	var warnings []string
@@ -373,14 +381,6 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 			if warning := ssync.CopiesAlsoReadWarning(s.cfg.Targets, sc.Path, s.projectRoot, map[string]bool{name: true}); warning != "" {
 				warnings = append(warnings, warning)
 			}
-		}
-	}
-
-	source := s.agentsSource()
-	if path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode()); path != "" && keeper == "" {
-		if _, err := ssync.DetachAgentsTarget(path, ssync.DetachOptions{Source: source}); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
 		}
 	}
 

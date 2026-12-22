@@ -667,3 +667,54 @@ targets:
 		t.Fatal("expected linked subfolder restored as a directory")
 	}
 }
+
+func TestTargetRemove_RegisteredProjectKeepsAgents(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := t.TempDir()
+	agents := filepath.Join(root, ".claude", "agents")
+	createAgentSource(t, sb, map[string]string{"reviewer.md": "original"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + sb.CreateTarget("claude") + "\n    agents:\n      path: " + agents + "\n")
+	sb.RunCLI("project", "add", root, "--target", "claude", "--no-skills", "--agents").AssertSuccess(t)
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	link := filepath.Join(agents, "reviewer.md")
+	if !sb.IsSymlink(link) {
+		t.Fatal("expected synced agent")
+	}
+	preview := sb.RunCLI("target", "remove", "claude", "--dry-run")
+	preview.AssertSuccess(t)
+	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+	if !sb.IsSymlink(link) {
+		t.Error("registered project lost its agent link")
+	}
+	preview.AssertOutputContains(t, "agents kept")
+}
+
+func TestTargetRemove_AgentFailureKeepsSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	skills := sb.CreateTarget("claude")
+	source := createAgentSource(t, sb, nil)
+	agents := filepath.Join(t.TempDir(), "agents")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n      mode: symlink\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	brokenAgentFolder(t, source, agents)
+	sb.RunCLI("target", "remove", "claude").AssertFailure(t)
+	if !sb.IsSymlink(filepath.Join(skills, "alpha")) {
+		t.Fatal("failed removal detached skills")
+	}
+}
+
+func brokenAgentFolder(t *testing.T, source, folder string) {
+	t.Helper()
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing", filepath.Join(source, "broken.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, folder); err != nil {
+		t.Fatal(err)
+	}
+}
