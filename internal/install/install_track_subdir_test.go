@@ -249,8 +249,8 @@ func TestInstallTrackedRepo_OtherSubdirOfSameRepo(t *testing.T) {
 			if err == nil || errors.Is(err, ErrSkipSameRepo) || !strings.Contains(err.Error(), "not "+subdir+".") {
 				t.Fatalf("%s, update=%v: err = %v, want a refusal naming %s", subdir, update, err, subdir)
 			}
-			if !strings.Contains(err.Error(), " -g --name repo. To replace") || !strings.Contains(err.Error(), " -g --name repo --track --force") {
-				t.Fatalf("missing scoped retry commands: %v", err)
+			if !strings.Contains(err.Error(), "without --track") || !strings.Contains(err.Error(), "--force without --update") {
+				t.Fatalf("missing retry guidance: %v", err)
 			}
 		}
 	}

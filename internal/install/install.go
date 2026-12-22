@@ -219,6 +219,8 @@ type TrackedRepoResult struct {
 // friendly skip, not a hard failure.
 var ErrSkipSameRepo = errors.New("already installed from same repo")
 
+const forceHint = "To overwrite, run skillshare install again with the same source and options plus --force. It applies to everything selected, so select only this item to keep the others."
+
 // checkExistingConflict compares the repo_url and subdir recorded for an
 // existing skill with the incoming source. recorded is the skill's entry in
 // the source's .metadata.json, or nil; skills installed before that store
@@ -226,7 +228,7 @@ var ErrSkipSameRepo = errors.New("already installed from same repo")
 //   - nil when the directory is empty/invalid (caller should overwrite)
 //   - ErrSkipSameRepo when it is the same skill of the same repo (caller should skip gracefully)
 //   - a descriptive error otherwise, or when no record is found (real conflict)
-func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingCloneURL, incomingSubdir, forceHint string) error {
+func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingCloneURL, incomingSubdir string) error {
 	repoURL, subdir := "", ""
 	if recorded != nil {
 		repoURL, subdir = recorded.RepoURL, recorded.Subdir
@@ -242,7 +244,7 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 			return nil
 		}
 		// Non-empty directory without a record — unknown origin.
-		return fmt.Errorf("already exists. To overwrite: %s", forceHint)
+		return fmt.Errorf("already exists. %s", forceHint)
 	}
 
 	// Updating a skill installed from ".../skills/" records "skills//name".
@@ -251,7 +253,7 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 	}
 
 	// Another repo, or another skill of it — real conflict with provenance info.
-	return fmt.Errorf("already exists (installed from %s). To overwrite: %s", repoURL, forceHint)
+	return fmt.Errorf("already exists (installed from %s). %s", repoURL, forceHint)
 }
 
 // dirIsEmpty returns true if the directory has no entries (or only OS junk
@@ -296,33 +298,6 @@ func normalizeCloneURL(u string) string {
 	u = strings.TrimPrefix(u, "https://")
 	u = strings.TrimPrefix(u, "http://")
 	return strings.ToLower(u)
-}
-
-func (opts InstallOptions) skillForceHint(rawSource string) string {
-	scope := "-g"
-	if opts.AuditProjectRoot != "" {
-		scope = "-p"
-	}
-	cmd := "skillshare install " + rawSource + " " + scope
-	if opts.Name != "" {
-		cmd += " --name " + opts.Name
-	}
-	if opts.Branch != "" {
-		cmd += " --branch " + opts.Branch
-	}
-	return appendForceFlags(cmd, opts.Into)
-}
-
-func buildForceHint(rawSource, into string) string {
-	return appendForceFlags("skillshare install "+rawSource, into)
-}
-
-func appendForceFlags(cmd, into string) string {
-	if into != "" {
-		cmd += " --into " + into
-	}
-	cmd += " --force"
-	return cmd
 }
 
 // removeAll is a test hook used by audit/install paths.

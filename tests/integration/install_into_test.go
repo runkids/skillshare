@@ -5,7 +5,6 @@ package integration
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -157,68 +156,54 @@ func containsSubstring(s, sub string) bool {
 }
 
 func TestInstall_Into_ForceHint(t *testing.T) {
-	for _, scope := range []string{"-p", "-g"} {
-		for _, format := range []string{"", "--json"} {
-			t.Run(scope+format, func(t *testing.T) {
-				sb := testutil.NewSandbox(t)
-				defer sb.Cleanup()
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLIInDir(sb.Root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+	team := filepath.Join(sb.Root, ".skillshare", "skills", "team")
+	writeSkill(t, sb.Root, "notes", "notes", "incoming")
+	writeSkill(t, team, "notes", "notes", "sibling")
+	writeSkill(t, team, "drafts", "drafts", "old")
+	notes := filepath.Join(team, "notes", "SKILL.md")
+	sibling := sb.ReadFile(notes)
+	incoming := sb.ReadFile(filepath.Join(sb.Root, "notes", "SKILL.md"))
+	args := []string{"install", "./notes", "-p", "--name", "drafts", "--into", "team", "--json"}
+	result := sb.RunCLIInDir(sb.Root, args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "already exists. To overwrite, run skillshare install again")
+	sb.RunCLIInDir(sb.Root, append(args, "--force")...).AssertSuccess(t)
+	if sb.ReadFile(filepath.Join(team, "drafts", "SKILL.md")) != incoming || sb.ReadFile(notes) != sibling {
+		t.Error("retry should replace only team/drafts")
+	}
+}
 
-				root := sb.Root
-				src := sb.SourcePath
-				if scope == "-p" {
-					sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
-					src = filepath.Join(root, ".skillshare", "skills")
-				} else {
-					sb.WriteConfig("source: " + src + "\n")
-				}
-				writeSkill(t, root, "notes", "notes", "incoming")
-				team := filepath.Join(src, "team")
-				writeSkill(t, team, "notes", "notes", "sibling")
-				writeSkill(t, team, "drafts", "drafts", "old")
-				args := []string{"install", "./notes", scope, "--name", "drafts", "--into", "team"}
-				if format != "" {
-					args = append(args, format)
-				}
-				result := sb.RunCLIInDir(root, args...)
-				result.AssertFailure(t)
-				source := "./notes"
-				if scope == "-g" {
-					source = filepath.Join(root, "notes")
-				}
-				hint := "skillshare install " + source + " " + scope + " --name drafts --into team --force"
-				result.AssertAnyOutputContains(t, hint)
-				if scope == "-p" && format == "--json" {
-					message, _ := parseJSON(t, result.Stdout)["error"].(string)
-					_, retry, ok := strings.Cut(message, "To overwrite: skillshare ")
-					if !ok {
-						t.Fatalf("missing retry in %q", message)
-					}
-					notes := filepath.Join(team, "notes", "SKILL.md")
-					sibling := sb.ReadFile(notes)
-					incoming := sb.ReadFile(filepath.Join(root, "notes", "SKILL.md"))
-					sb.RunCLIInDir(root, strings.Fields(retry)...).AssertSuccess(t)
-					if sb.ReadFile(filepath.Join(team, "drafts", "SKILL.md")) != incoming || sb.ReadFile(notes) != sibling {
-						t.Error("retry should replace only team/drafts")
-					}
-				}
-			})
-		}
+func TestInstall_TrackAgentForce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\n")
+	repo := filepath.Join(sb.Home, "mixed")
+	writeSkill(t, repo, "notes", "notes", "incoming")
+	sb.WriteFile(filepath.Join(repo, "reviewer.md"), "# Reviewer")
+	initGitRepo(t, repo)
+	agent := filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_drafts", "reviewer.md")
+	sb.WriteFile(agent, "old")
+	writeSkill(t, sb.SourcePath, "_drafts", "drafts", "sibling")
+	skill := filepath.Join(sb.SourcePath, "_drafts", "SKILL.md")
+	sibling := sb.ReadFile(skill)
+	args := []string{"install", "file://" + repo, "--track", "--kind", "agent", "--name", "drafts"}
+	result := sb.RunCLI(args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "tracked repo '_drafts' already exists. To overwrite, run skillshare install again")
+	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
+	if sb.ReadFile(agent) != "# Reviewer" || sb.ReadFile(skill) != sibling {
+		t.Error("retry should replace only the tracked agent repo")
 	}
 
-	t.Run("repository", func(t *testing.T) {
-		sb := testutil.NewSandbox(t)
-		defer sb.Cleanup()
-		sb.WriteConfig("source: " + sb.SourcePath + "\n")
-		setupWebRefRemote(t, sb)
-		team := filepath.Join(sb.SourcePath, "team")
-		writeSkill(t, team, "bar", "bar", "old")
-		writeSkill(t, team, "_drafts", "drafts", "old")
-		args := []string{"install", "acme/skills", "-g", "--branch", "feature/x", "--into", "team", "--json"}
-		result := sb.RunCLI(append(args, "--skill", "bar")...)
-		result.AssertFailure(t)
-		result.AssertAnyOutputContains(t, "skillshare install github.com/acme/skills --skill bar -g --branch feature/x --into team --force")
-		result = sb.RunCLI(append(args, "--track", "--name", "drafts")...)
-		result.AssertFailure(t)
-		result.AssertAnyOutputContains(t, "skillshare install github.com/acme/skills -g --name drafts --branch feature/x --into team --track --force")
-	})
+	other := filepath.Join(sb.Home, "other")
+	sb.WriteFile(filepath.Join(other, "reviewer.md"), "# Other")
+	initGitRepo(t, other)
+	args[1] = "file://" + other
+	result = sb.RunCLI(args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "already exists (installed from")
+	result.AssertAnyOutputContains(t, "same source and options plus --force")
 }

@@ -301,7 +301,6 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
 			skillName = body.Name
-			installOpts.Name = body.Name
 		} else if source.Type == install.SourceTypeArchive && !isAgent {
 			skillName = install.ArchiveSkillName(skillName)
 			key := strings.ToLower(skillName)
@@ -648,8 +647,6 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := install.Install(source, destPath, install.InstallOptions{
-		Into:           body.Into,
-		SourceDir:      s.cfg.EffectiveSkillsSource(),
 		SourceFollow:   s.skillsWalk().Follow,
 		Name:           body.Name,
 		Force:          body.Force,

@@ -64,7 +64,7 @@ func TestCheckExistingConflict_SameRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "")
 	if !errors.Is(err, ErrSkipSameRepo) {
 		t.Errorf("expected ErrSkipSameRepo, got: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestCheckExistingConflict_SameRepoInStore(t *testing.T) {
 	}
 
 	recorded := LoadMetadataOrNew(dir).GetExact("my-skill")
-	err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/my-skill", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/my-skill")
 	if !errors.Is(err, ErrSkipSameRepo) {
 		t.Errorf("expected ErrSkipSameRepo, got: %v", err)
 	}
@@ -100,11 +100,11 @@ func TestCheckExistingConflict_SameRepoOtherSkill(t *testing.T) {
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/bar", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/bar")
 	if err == nil || errors.Is(err, ErrSkipSameRepo) {
 		t.Errorf("expected a conflict for another skill of the same repo, got: %v", err)
 	}
-	if err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/foo", "skillshare install ... --force"); !errors.Is(err, ErrSkipSameRepo) {
+	if err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/foo"); !errors.Is(err, ErrSkipSameRepo) {
 		t.Errorf("expected ErrSkipSameRepo for the same skill, got: %v", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestCheckExistingConflict_SameSkillDoubleSlash(t *testing.T) {
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/foo", "skillshare install ... --force"); !errors.Is(err, ErrSkipSameRepo) {
+	if err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/foo"); !errors.Is(err, ErrSkipSameRepo) {
 		t.Errorf("expected ErrSkipSameRepo, got: %v", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestCheckExistingConflict_DifferentRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "")
 	if errors.Is(err, ErrSkipSameRepo) {
 		t.Error("should not be ErrSkipSameRepo for different repo")
 	}
@@ -145,8 +145,8 @@ func TestCheckExistingConflict_DifferentRepo(t *testing.T) {
 		t.Error("expected error for different repo")
 	}
 	// Should mention the other repo URL
-	if got := err.Error(); !strings.Contains(got, "other/repo") {
-		t.Errorf("error should mention existing repo, got: %s", got)
+	if got := err.Error(); !strings.Contains(got, "other/repo") || !strings.Contains(got, "same source and options plus --force") {
+		t.Errorf("error should mention existing repo and overwrite options, got: %s", got)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestCheckExistingConflict_EmptyDir(t *testing.T) {
 	}
 	// Empty directory — no meta, no SKILL.md
 
-	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "")
 	if err != nil {
 		t.Errorf("empty dir should return nil (safe to overwrite), got: %v", err)
 	}
@@ -175,26 +175,11 @@ func TestCheckExistingConflict_HasSkillMdNoMeta(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "", "skillshare install ... --force")
+	err := checkExistingConflict(skillDir, nil, "https://github.com/owner/repo.git", "")
 	if errors.Is(err, ErrSkipSameRepo) {
 		t.Error("should not be ErrSkipSameRepo when meta is absent")
 	}
 	if err == nil {
 		t.Error("expected error when SKILL.md exists but no meta")
-	}
-}
-
-func TestBuildForceHint(t *testing.T) {
-	tests := []struct {
-		raw, into, want string
-	}{
-		{"https://github.com/o/r", "", "skillshare install https://github.com/o/r --force"},
-		{"https://github.com/o/r", "frontend/vue", "skillshare install https://github.com/o/r --into frontend/vue --force"},
-	}
-	for _, tt := range tests {
-		got := buildForceHint(tt.raw, tt.into)
-		if got != tt.want {
-			t.Errorf("buildForceHint(%q, %q) = %q, want %q", tt.raw, tt.into, got, tt.want)
-		}
 	}
 }
