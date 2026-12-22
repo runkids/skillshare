@@ -216,7 +216,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Project レベルの Skill（`.skillshare/`）を分析 |
 | `--global`, `-g` | グローバルの Skill（`~/.config/skillshare`）を分析 |
 | `--filter <text>` | 名前/パスの部分文字列で Skill をフィルタ |
-| `--by-skill`, `--by-skill=unused` | ターゲットをまたいで Skill をソース別に集計し、30 日間の重複を除いた読み込み数（既定）または未使用の一覧トークン数（読み込み 0 件のターゲットの推定一覧コスト）で並べ替えます。フォルダを共有する Agent の一覧はそれぞれ別に数えます。`universal` は Codex と一覧を共有するため、どちらかで読み込みがあれば、その一覧は未使用に数えません。データなしも未使用に数えません。[MCP ツール定義](#mcp-tool-definitions)のコストは含まず、キャッシュには書き込みません。`--json` では下記の通常・絞り込み JSON に代わり、期間を示す `from` と `to`、および `skills` を返します。`skills` の各行は `source`、`loads`（データなしは null）、`unused_tokens`、`targets`（一覧と本文のコストと利用状況）を含みます。 |
+| `--by-skill`, `--by-skill=unused` | ターゲットをまたいで Skill をソース別に集計し、30 日間の重複を除いた読み込み数（既定）または未使用の一覧トークン数（読み込み 0 件のターゲットの推定一覧コスト）で並べ替えます。フォルダを共有する Agent の一覧はそれぞれ別に数えます。`universal` は Codex と一覧を共有するため、どちらかで読み込みがあれば、その一覧は未使用に数えません。30 日間に Codex のセッションがない場合も同様です。データなしも未使用に数えません。[MCP ツール定義](#mcp-tool-definitions)のコストは含みません。`--json` では下記の通常・絞り込み JSON に代わり、期間を示す `from` と `to`、および `skills` を返します。`skills` の各行は `source`、`loads`（データなしは null）、`unused_tokens`、`targets`（一覧と本文のコストと利用状況）を含みます。 |
 | `--fail-on <severity>` | `error` または `warning` 以上の lint 問題を持つ Skill があれば終了コード 1 で終了。TUI は起動しない |
 | `--json` | JSON として出力（スクリプト/CI 向け） |
 | `--help`, `-h` | ヘルプを表示 |

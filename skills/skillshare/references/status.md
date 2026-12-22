@@ -110,7 +110,8 @@ last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 Use `skillshare analyze --by-skill --json` for distinct 30-day loads per source across targets.
 `--by-skill=unused` ranks by listing tokens on targets with zero loads, excluding missing data.
 Agents that share a folder each count their own listing; `universal` shares Codex's, so a load through
-either clears it. `--by-skill` leaves out the cost of MCP tool definitions.
+either clears it, and it counts as unused only if Codex has a session in those 30 days.
+`--by-skill` leaves out the cost of MCP tool definitions.
 
 ## updates
 

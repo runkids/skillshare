@@ -216,7 +216,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 分析 project 層級的 skill（`.skillshare/`） |
 | `--global`, `-g` | 分析 global 的 skill（`~/.config/skillshare`） |
 | `--filter <text>` | 依名稱／路徑的子字串篩選 skill |
-| `--by-skill`, `--by-skill=unused` | 跨目標依來源分組 skills，依 30 天內去重後的載入次數（預設）或未使用的清單 token 數（零載入目標的預估清單成本）排序。共用同一資料夾的 Agent 各自計算自己的清單；`universal` 與 Codex 共用同一清單，任一方載入過，該清單就不算未使用。缺少資料的目標也不算未使用。不包含 [MCP 工具定義](#mcp-tool-definitions)的成本，也不寫入快取。使用 `--json` 時，此格式取代下方預設和篩選後的 JSON：`from` 和 `to` 表示時間範圍，`skills` 每列包含 `source`、`loads`（無資料時為 null）、`unused_tokens` 和 `targets`（清單與內文成本及使用情形）。 |
+| `--by-skill`, `--by-skill=unused` | 跨目標依來源分組 skills，依 30 天內去重後的載入次數（預設）或未使用的清單 token 數（零載入目標的預估清單成本）排序。共用同一資料夾的 Agent 各自計算自己的清單；`universal` 與 Codex 共用同一清單，任一方載入過，該清單就不算未使用；30 天內沒有 Codex session 時也不算。缺少資料的目標也不算未使用。不包含 [MCP 工具定義](#mcp-tool-definitions)的成本。使用 `--json` 時，此格式取代下方預設和篩選後的 JSON：`from` 和 `to` 表示時間範圍，`skills` 每列包含 `source`、`loads`（無資料時為 null）、`unused_tokens` 和 `targets`（清單與內文成本及使用情形）。 |
 | `--fail-on <severity>` | 有 skill 存在 `error` 或 `warning` 以上等級的 lint 問題時以結束代碼 1 結束；不啟動 TUI |
 | `--json` | 以 JSON 輸出（用於腳本／CI） |
 | `--help`, `-h` | 顯示說明 |
