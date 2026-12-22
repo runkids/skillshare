@@ -154,6 +154,32 @@ func TestRestoreExtraTarget_AfterResolvingEditRestoresPreAttachState(t *testing.
 	}
 }
 
+func TestRestoreExtraTarget_KeepsIdenticalCopy(t *testing.T) {
+	for _, name := range []string{"before sync", "after sync"} {
+		t.Run(name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "# agents")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+			if err := os.WriteFile(f.Target, []byte("# agents"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if name == "after sync" {
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if p := PreviewRestoreExtraTarget(f); p.Kind != RestoreKindContent || p.Content != "# agents" || p.Drift {
+				t.Errorf("preview = %+v, want unchanged file", p)
+			}
+			if restored, err := RestoreExtraTarget(f); err != nil || restored {
+				t.Fatalf("restored = %v, err = %v", restored, err)
+			}
+			if got := readFile(t, f.Target); got != "# agents" {
+				t.Fatalf("content = %q", got)
+			}
+		})
+	}
+}
+
 func TestRestoreExtraTarget_KeepsUserFile(t *testing.T) {
 	src, tgt := setupExtraFileTest(t, "# agents")
 	target := filepath.Join(tgt, "AGENTS.md")

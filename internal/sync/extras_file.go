@@ -705,8 +705,15 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
-	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
+	if f.isOurLink() {
+		return true, false
+	}
+	// Sync leaves an identical preexisting file untouched, without attaching it.
+	if !info.Mode().IsRegular() || !extraAttached(f.Target) {
+		return false, false
+	}
+	owned = f.Mode == "copy" && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	return owned, !owned
 }
 
 func restoreExtraImport(f ExtraFile) (bool, error) {
