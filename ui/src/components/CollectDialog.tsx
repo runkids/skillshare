@@ -26,7 +26,12 @@ import { useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 type Kind = 'skill' | 'agent';
-type Outcome = { item: LocalSkillInfo; outcome: 'pulled' | 'skipped' | 'failed'; error?: string; reason?: string };
+type Outcome = {
+  item: LocalSkillInfo;
+  outcome: 'pulled' | 'skipped' | 'failed';
+  error?: string;
+  reason?: string;
+};
 
 const keyOf = (i: LocalSkillInfo) => `${i.targetName}/${i.kind ?? 'skill'}/${i.name}`;
 const displayName = (i: LocalSkillInfo) =>
