@@ -62,6 +62,36 @@ func TestLeaveSymlinkMode(t *testing.T) {
 	}
 }
 
+func TestLeaveSymlinkModeForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, kind := range []string{"agents", "extras"} {
+			t.Run(kind+"/"+mode, func(t *testing.T) {
+				src, _ := setupExtrasTest(t, map[string]string{"top.md": "top"})
+				tgt := filepath.Join(filepath.Dir(src), "target")
+				dirLink(t, tgt, src)
+				file := filepath.Join(src, "top.md")
+				if kind == "agents" {
+					agents := []resource.DiscoveredResource{{FlatName: "top.md", AbsPath: file}}
+					if _, err := SyncAgents(agents, src, tgt, mode, false, true); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					r, err := syncExtraDir(src, tgt, mode, config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Force: true})
+					if err != nil || len(r.Errors) > 0 {
+						t.Fatalf("sync: %+v, %v", r, err)
+					}
+				}
+				if info, err := os.Lstat(file); err != nil || !info.Mode().IsRegular() {
+					t.Fatalf("expected regular source file: %v, %v", info, err)
+				}
+				if data, err := os.ReadFile(file); err != nil || string(data) != "top" {
+					t.Fatalf("source: %q, %v", data, err)
+				}
+			})
+		}
+	}
+}
+
 func TestLeaveSymlinkModeUnrelatedLink(t *testing.T) {
 	src, other := setupExtrasTest(t, map[string]string{"guide.md": "guide"})
 	tgt := filepath.Join(filepath.Dir(src), "target")
