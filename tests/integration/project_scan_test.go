@@ -269,14 +269,13 @@ func TestProjectScan_RescanOwnConfig(t *testing.T) {
 	r := sb.RunCLI(append(args, "--sync", "--json")...)
 	r.AssertSuccess(t)
 	rows := scanRows(t, projectJSON(t, r))
-	if reason, _ := rows[late]["reason"].(string); !strings.Contains(reason, "skillshare project remove late") {
-		t.Errorf("late reason missing removal command: %q", reason)
-	}
-	if reason, _ := rows[early]["reason"].(string); strings.Contains(reason, "skillshare project remove") {
-		t.Errorf("early reason suggests removing an unregistered project: %q", reason)
-	}
-	for _, dir := range []string{early, late} {
-		if row := rows[dir]; row["result"] != "skipped" || row["skip"] != "own-config" || row["sync"] != nil {
+	const ownConfig = "has its own .skillshare/ project config"
+	for _, want := range []struct{ dir, skip, reason string }{
+		{early, "own-config", ownConfig},
+		{late, "still-registered", ownConfig + " but is still registered; skillshare sync still writes to it"},
+	} {
+		dir := want.dir
+		if row := rows[dir]; row["result"] != "skipped" || row["skip"] != want.skip || row["reason"] != want.reason || row["sync"] != nil {
 			t.Errorf("unexpected scan row: %v", row)
 		}
 		skills := filepath.Join(dir, ".claude", "skills")
