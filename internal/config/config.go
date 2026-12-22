@@ -1236,10 +1236,10 @@ func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
 	}
 	checkExtra := func(extra ExtraConfig, dir string) {
 		name := filepath.Join("extras", dir, extra.File)
-		check(filepath.ToSlash(name), filepath.Join(extra.Source, extra.File), filepath.Join(base, name), filepath.Join(extras, dir, extra.File))
+		check(filepath.ToSlash(name), filepath.Join(ResolveExtrasSourceDir(extra, extras, c.EffectiveSkillsSource()), extra.File), filepath.Join(base, name), filepath.Join(extras, dir, extra.File))
 	}
 	for _, extra := range c.Extras {
-		if extra.Source != "" {
+		if _, inside := relative(canonicalRoot, sourcewalk.Canonical(extras)); inside || extra.Source != "" {
 			checkExtra(extra, extra.Name)
 		}
 	}

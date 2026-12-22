@@ -99,9 +99,19 @@ func TestGitRootSources(t *testing.T) {
 			"one": {Name: "one", Extras: []ExtraConfig{{Name: "a", Source: out}}},
 			"two": {Name: "two", Extras: []ExtraConfig{{Name: "b", Source: out}}},
 		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/one": false, "extras/projects/two": false}, []string{"extras/projects/one", "extras/projects/two"}},
+		{"moved parent", Config{GitRoot: "root", ExtrasSource: out, Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": false}, []string{"extras"}},
+		{"linked default", Config{GitRoot: "root", Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/rules": false}, []string{"extras/rules"}},
 		{"custom parent", Config{GitRoot: "extras", ExtrasSource: t.TempDir(), Extras: []ExtraConfig{{Name: "rules", Source: out}}}, map[string]bool{".": true, "rules": false}, []string{"extras/rules"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.name == "linked default" {
+				if err := os.MkdirAll(filepath.Dir(rules), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(out, rules); err != nil {
+					t.Fatal(err)
+				}
+			}
 			got, warnings := tc.cfg.GitRootSources()
 			if !maps.Equal(got, tc.want) || len(warnings) != len(tc.warnings) {
 				t.Fatalf("got %v, %v", got, warnings)

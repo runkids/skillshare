@@ -1014,7 +1014,23 @@ func TestCheckMovedSources(t *testing.T) {
 	if err := CheckMovedSources(dir, moved); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("uncommitted addition: %v", err)
+	}
+	gitExec(t, dir, "restore", "--worktree", "extras/rules")
 	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Error("expected refusal for tracked file replaced by link")
+	}
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}

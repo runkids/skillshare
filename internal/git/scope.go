@@ -698,7 +698,7 @@ func checkSourceDeletions(dir string, folders map[string]bool) error {
 	}
 	var deleted []string
 	for _, change := range changes {
-		if !strings.Contains(change.Code, "D") || untracked[change.Path] {
+		if change.Code[0] == 'A' || !strings.ContainsAny(change.Code, "DT") || untracked[change.Path] {
 			continue
 		}
 		// The most specific configured source owns the file.
