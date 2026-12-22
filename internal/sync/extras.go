@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -590,7 +591,6 @@ func ExtraMergeOrphans(sourcePath string, target config.ExtraTargetConfig, files
 	}
 	copies := loadCopyTracker(target.Path)
 	removed, _ := copies.pruneExtraMerge(sourcePath, files, target.Flatten, ExtraTargetMode(target.Mode, false), true)
-	sort.Strings(removed)
 	return removed
 }
 
@@ -620,7 +620,9 @@ func (copies *copyTracker) pruneExtraMerge(sourcePath string, files []string, fl
 			cleanEmptyParents(filepath.Dir(filepath.Join(copies.dir, rel)), copies.dir)
 		}
 	}
-	return append(removed, pruned...), errs
+	removed = append(removed, pruned...)
+	sort.Strings(removed)
+	return slices.Compact(removed), errs
 }
 
 func extraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) []string {

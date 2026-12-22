@@ -420,6 +420,37 @@ func TestSyncExtra_PrunesOrphans(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(tgt, "keep.md")); err != nil {
 		t.Error("expected keep.md to still exist")
 	}
+
+	t.Run("excluded copy relinked by collect", func(t *testing.T) {
+		src, tgt := setupExtrasTest(t, map[string]string{"keep.md": "keep", "draft.md": "draft"})
+		target := config.ExtraTargetConfig{Path: tgt, Mode: "merge"}
+		restore := SetFileLinksForTest(false)
+		_, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{})
+		restore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(src, "draft.md")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := CollectExtraFiles(src, tgt, target, ExtraSyncOptions{}); err != nil {
+			t.Fatal(err)
+		}
+
+		if isRegularFile(t, filepath.Join(tgt, "draft.md")) {
+			t.Fatal("collect did not replace the copy with a link")
+		}
+		target.Exclude = []string{"draft.md"}
+		if got := ExtraMergeOrphans(src, target, []string{"keep.md"}); len(got) != 1 || got[0] != "draft.md" {
+			t.Errorf("orphans = %v, want [draft.md]", got)
+		}
+		for _, dryRun := range []bool{true, false} {
+			result, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{DryRun: dryRun})
+			if err != nil || result.Pruned != 1 {
+				t.Errorf("dryRun=%v: want one removal, got %+v, err %v", dryRun, result, err)
+			}
+		}
+	})
 }
 
 // --- CollectExtraFiles tests ---
