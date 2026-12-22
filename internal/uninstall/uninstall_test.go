@@ -143,6 +143,35 @@ func TestRun_DirtyRepoNeedsForce(t *testing.T) {
 	}
 }
 
+// Issue 1475: a folder took a dirty tracked repo inside it to the trash.
+func TestRun_FolderWithDirtyRepoNeedsForce(t *testing.T) {
+	f := newFixture(t)
+	repo := f.repo(t, "tools/_papers")
+	f.skill(t, "tools/other")
+	folder := Item{Name: "tools", Path: filepath.Join(f.source, "tools"), TrashName: "tools"}
+	if errs := Preflight([]Item{folder}, f.opts); errs[0] != nil {
+		t.Fatalf("a folder with a clean repo should pass, got %v", errs[0])
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "wip.txt"), []byte("wip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, err := range []error{Preflight([]Item{folder}, f.opts)[0], Run([]Item{folder}, f.opts).Results[0].Err} {
+		var nested *NestedRepoError
+		if !errors.Is(err, ErrDirty) || !errors.As(err, &nested) || nested.Repo != "tools/_papers" {
+			t.Fatalf("err = %v, want ErrDirty naming tools/_papers", err)
+		}
+	}
+	if !exists(repo.Path) {
+		t.Fatal("refused folder must stay")
+	}
+
+	f.opts.Force = true
+	if out := Run([]Item{folder}, f.opts); out.Results[0].Err != nil || exists(folder.Path) {
+		t.Errorf("forced uninstall = %v", out.Results[0].Err)
+	}
+}
+
 func TestRun_UnreadableGitStatusNeedsForce(t *testing.T) {
 	f := newFixture(t)
 	repo := f.repo(t, "_team")
