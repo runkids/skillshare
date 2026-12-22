@@ -228,6 +228,10 @@ func targetAdd(args []string) error {
 		return fmt.Errorf("target '%s' already exists", name)
 	}
 
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
+	}
 	skills := &config.ResourceTargetConfig{Path: path, Mode: config.NewTargetSkillsMode(cfg.TargetNaming, cfg.Mode)}
 	skills.SetEnabled(!noSkills)
 	cfg.Targets[name] = config.TargetConfig{Skills: skills}
