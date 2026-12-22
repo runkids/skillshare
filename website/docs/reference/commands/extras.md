@@ -441,7 +441,7 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` places newly collected files in the source root (no subdirectory mapping for new files)
+- `collect` matches each file by name to the source files the target syncs: a match keeps its source path, and a file with no match goes to the source root. If several source files match, or the match is a symlink, the file is skipped with a warning, even with `--force`
 
 ---
 

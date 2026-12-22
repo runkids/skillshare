@@ -1134,7 +1134,7 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 			destRel = filepath.Base(rel)
 			matches := byName[destRel]
 			if len(matches) > 1 {
-				result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: ambiguous flattened sources: %s", rel, strings.Join(matches, ", ")))
+				result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: several source files have this name: %s", rel, strings.Join(matches, ", ")))
 				return nil
 			}
 			if len(matches) == 1 {

@@ -131,6 +131,8 @@ After removal, run `sync extras` to clean up orphaned links. A single-file extra
 
 Collect local (non-symlinked) files from a target back into the extras source directory. Merge-mode targets get symlinks in place of collected files; copy-mode targets keep their files. Files already in source are skipped unless `--force`.
 
+On a `flatten` target, a file goes back to the source file of the same name among those the target syncs, or to the source root if there is none. If several match, or the match is a symlink, it is skipped with a warning, even with `--force`.
+
 ```bash
 skillshare extras collect rules
 skillshare extras collect rules --from ~/.claude/rules --dry-run
