@@ -458,3 +458,32 @@ func TestReleasePolicyUninstalledCheck(t *testing.T) {
 		t.Fatalf("expected installation required: %+v", p.Changes)
 	}
 }
+
+func TestReleasePolicyMissingBinding(t *testing.T) {
+	h, _ := releaseHost(t)
+	writePluginFile(t, h.home, "config.yaml", `plugins:
+  version: 2
+  packages:
+    demo:
+      source: owner/demo
+      bindings:
+        claude: {}
+    empty:
+      source: owner/empty
+      bindings: {}
+`)
+	for _, r := range []Request{
+		{Action: "update", Name: "demo", Targets: []string{"pi"}, Track: "release"},
+		{Action: "update", Name: "demo", Targets: []string{"pi"}, SourceRef: "main"},
+		{Action: "update", Name: "empty", Track: "release"},
+		{Action: "update", Name: "empty", SourceRef: "main"},
+	} {
+		want := "pi"
+		if len(r.Targets) == 0 {
+			want = "plugin add"
+		}
+		if _, err := h.service.Preview(t.Context(), r); err == nil || !strings.Contains(err.Error(), r.Name) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: %v", r, err)
+		}
+	}
+}

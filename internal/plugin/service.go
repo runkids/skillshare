@@ -645,7 +645,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				continue
 			}
-			if r.Action == "unimport" {
+			policyUpdate := r.Action == "update" && len(picked) > 0 && (r.SourceRef != "" || r.Track != "")
+			if policyUpdate && len(r.Targets) == 0 && len(d.packages[name].Bindings) == 0 {
+				return nil, fmt.Errorf("%s has no bindings; use plugin add to bind it to an agent", name)
+			}
+			if r.Action == "unimport" || policyUpdate {
 				for _, target := range r.Targets {
 					if _, ok := d.packages[name].Bindings[target]; !ok {
 						return nil, agentError{key: "plugins.error.unimportTargetMissing", message: fmt.Sprintf("%s has no binding for target %s", name, target), args: map[string]string{"name": name, "target": target}}
