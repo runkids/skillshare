@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -218,11 +217,14 @@ func intPtr(v int) *int {
 }
 
 func (s *Server) requireAbsoluteGlobalPath(w http.ResponseWriter, path string) bool {
-	if s.IsProjectMode() || path == "" || filepath.IsAbs(config.ExpandPath(path)) {
+	if s.IsProjectMode() {
 		return true
 	}
-	writeError(w, http.StatusBadRequest, "global path must be absolute")
-	return false
+	if err := config.GlobalPathError(path); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {

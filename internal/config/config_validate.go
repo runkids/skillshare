@@ -19,7 +19,34 @@ const errAgentsEnabled = "agents.enabled is not supported (only skills.enabled)"
 func ValidateConfig(cfg *Config) (warnings []string, err error) {
 	warnings, invalid, err := ValidateConfigForSync(cfg)
 	// A raw config (the dashboard's config save) has not expanded projects into targets yet.
-	return warnings, errors.Join(joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode), ProjectFilterError(cfg.Projects))
+	return warnings, errors.Join(globalTargetPathError(cfg), joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode), ProjectFilterError(cfg.Projects))
+}
+
+// GlobalPathError checks a supplied global path before saving it.
+func GlobalPathError(path string) error {
+	if path != "" && !filepath.IsAbs(ExpandPath(path)) {
+		return fmt.Errorf("folder must be an absolute path or start with ~: %s", path)
+	}
+	return nil
+}
+
+func globalTargetPathError(cfg *Config) error {
+	for name, target := range cfg.Targets {
+		if err := GlobalPathError(target.SkillsConfig().Path); err != nil {
+			return fmt.Errorf("target %q skills: %w", name, err)
+		}
+		if err := GlobalPathError(target.AgentsConfig().Path); err != nil {
+			return fmt.Errorf("target %q agents: %w", name, err)
+		}
+	}
+	for _, extra := range cfg.Extras {
+		for _, target := range extra.Targets {
+			if err := GlobalPathError(target.Path); err != nil {
+				return fmt.Errorf("extra %q target: %w", extra.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // ValidateConfigForSync validates a global config for sync, which runs every
