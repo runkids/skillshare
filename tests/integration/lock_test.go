@@ -357,3 +357,33 @@ func TestLock_GroupUninstallDropsItsPins(t *testing.T) {
 		t.Fatalf("pins of the removed group are still in the lockfile: %v", readLock(t, project).Skills)
 	}
 }
+
+// The lock can pin a commit that upstream has since removed. Installing it does
+// not make it the user's: --force still moves the repo to upstream (#1498).
+func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, bump := lockRemote(t, sb)
+	// As on GitHub, where the clone is partial and fetches missing commits itself.
+	testutil.RunGit(t, filepath.Join(sb.Root, "remote.git"), "config", "uploadpack.allowFilter", "true")
+	bump("leaked")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "-p").AssertSuccess(t)
+	pinned := readLock(t, project).Skills["_remote.git"].Commit
+	other := teammate(t, sb, project)
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "reset", "--hard", "HEAD~1")
+	testutil.RunGit(t, seed, "push", "--force", "origin", "HEAD:main")
+	upstream := bump("rewritten")
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != pinned || head == upstream {
+		t.Fatalf("head after install = %s, want the pin %s", head, pinned)
+	}
+	sb.RunCLIInDir(other, "update", "_remote.git", "--force", "-p").AssertSuccess(t)
+
+	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != upstream {
+		t.Fatalf("head = %s, want upstream %s", head, upstream)
+	}
+}

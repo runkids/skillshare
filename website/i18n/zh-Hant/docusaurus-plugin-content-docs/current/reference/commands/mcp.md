@@ -699,6 +699,7 @@ Pi 1.0.1 起，沒有 `command`、`url` 或 `type` 的項目只改 global server
 - 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 的 tool exposure，則顯示該值，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、**Pi tool exposure**（只有 Pi 會讀取，其資訊圖示也這樣說明）和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
 - Pi 在該 project 中載入的 global server，在 project 的 **MCP** 分頁上也有同樣的鉛筆按鈕，
   用來 [override Pi 的 exposure](#override-a-global-server)。它的對話框只提供 **Pi tool exposure**。
+  在 MCP 頁面上，該 server 的列會統計這些 override，並列出每個 project 及其改動，點 project 連結可開啟它的 **MCP** 分頁。
 - 已關閉的 server 會顯示它在哪些 Agents 中被關閉的 logo。已開啟的 server 會顯示載入它的 Agents；
   被同名的 project server 取代時則不顯示。當 project 的某個 Agent
   不支援個別 project 開關時，該列會說明這個 server 在那裡仍會載入。如果項目列出了

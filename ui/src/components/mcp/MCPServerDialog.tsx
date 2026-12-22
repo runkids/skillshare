@@ -183,6 +183,8 @@ interface Props {
   copyFrom?: CopyableServer[];
   /** The projects that use this server, when it loads only in those (`global: false`). */
   users?: string[];
+  /** The projects that override Pi's exposure of this global server. */
+  overriders?: string[];
   /** The mcp.projects roots; given, a server that loads only in chosen projects has them ticked here. */
   roots?: string[];
   /** What a listed project does with the saved server, such as its override. */
@@ -211,6 +213,7 @@ interface ServerFormProps {
   isProject: boolean;
   project?: string;
   users: string[];
+  overriders: string[];
   /** Saved as loading only in the projects that use it. */
   wasShared: boolean;
   /** The projects to tick, when the dialog offers them. */
@@ -257,6 +260,7 @@ function LoadsIn({
   shared,
   wasShared,
   users,
+  overriders,
   pick,
   disabled,
   onChange,
@@ -265,6 +269,7 @@ function LoadsIn({
   wasShared: boolean;
   pick?: ProjectPick;
   users: string[];
+  overriders: string[];
   disabled: boolean;
   onChange: (shared: boolean) => void;
 }) {
@@ -332,6 +337,17 @@ function LoadsIn({
           </span>
         </div>
       )}
+      {/* Only a global server takes a project's Pi override, and saving drops them all, ticked or not. */}
+      {!wasShared && shared && overriders.length > 0 && (
+        <div className="ss-note warn">
+          <span className="flex-1">
+            {t(plural('mcp.shared.dropsOverrides', overriders.length), {
+              count: overriders.length,
+              projects: overriders.map(shortenHome).join(', '),
+            })}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -348,6 +364,7 @@ function ServerForm({
   isProject,
   project,
   users,
+  overriders,
   wasShared,
   pick,
   serve,
@@ -567,6 +584,7 @@ function ServerForm({
               shared={draft.shared}
               wasShared={wasShared}
               users={users}
+              overriders={overriders}
               pick={pick}
               disabled={saving}
               onChange={(shared) => patch({ shared })}
@@ -855,6 +873,7 @@ export default function MCPServerDialog({
   copyFrom = [],
   copy = false,
   users = [],
+  overriders = [],
   roots,
   projectStatus,
   onOpenProject,
@@ -1001,6 +1020,7 @@ export default function MCPServerDialog({
           isProject={isProject}
           project={project}
           users={users}
+          overriders={overriders}
           wasShared={server?.global === false}
           pick={
             roots && {
