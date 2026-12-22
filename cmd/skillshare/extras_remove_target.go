@@ -145,7 +145,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 		var managedFiles map[string]bool
 		if extras[idx].File == "" && targetMode == "copy" {
 			var managedErr error
-			managedFiles, managedErr = sync.ManagedExtraTargetFiles(target, sourceDir, extensionsDir)
+			managedFiles, managedErr = sync.ManagedExtraTargetFiles(target, sourceDir, resolved, extensionsDir)
 			if managedErr != nil {
 				return managedErr
 			}

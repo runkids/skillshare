@@ -746,10 +746,9 @@ func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles
 	return pruned, false, errors
 }
 
-// ManagedExtraTargetFiles lists the files a directory extra places in target,
-// after flatten and the output extension of the target's extension: the
-// managedFiles ClearExtraTarget takes for a copy-mode target.
-func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensionsDir string) (map[string]bool, error) {
+// ManagedExtraTargetFiles lists unedited directory extra outputs that match
+// their recorded hash or, for plain copies, their current source file.
+func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (map[string]bool, error) {
 	files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
 	if err != nil {
 		return nil, err
@@ -766,12 +765,16 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 	}
 	seen := make(map[string]bool)
 	managed := make(map[string]bool)
+	copies := loadCopyTracker(targetPath)
 	for _, rel := range files {
 		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
 		if !ok {
 			continue
 		}
-		managed[ApplyOutputExt(tgtRel, outputExt)] = true
+		out := ApplyOutputExt(tgtRel, outputExt)
+		if copies.owns(out) || (target.Extension == "" && contentEqual(filepath.Join(sourceDir, rel), filepath.Join(targetPath, out))) {
+			managed[out] = true
+		}
 	}
 	return managed, nil
 }

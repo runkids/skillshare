@@ -169,3 +169,49 @@ func TestClearExtraTarget_KeepsRealDirectoryThatResolvesToSource(t *testing.T) {
 		t.Errorf("kept = %v, errs = %v; want the real directory kept", kept, errs)
 	}
 }
+
+func TestManagedExtraTargetFiles(t *testing.T) {
+	src, _ := setupExtrasTest(t, map[string]string{"guide.md": "shared", "sub/guide.md": "nested"})
+	exts := t.TempDir()
+	writeFile(t, filepath.Join(exts, "upper", "extension.yaml"), "run: [tr, a-z, A-Z]\noutput_ext: toml\n")
+
+	for _, tc := range []struct {
+		name, content            string
+		flatten, transform, want bool
+	}{
+		{"matching copy", "shared", false, false, true},
+		{"different copy", "mine", false, false, false},
+		{"wrong source", "nested", false, false, false},
+		{"flattened copy", "nested", true, false, true},
+		{"recorded output", "SHARED", false, true, true},
+		{"edited output", "shared", false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := t.TempDir()
+			target := config.ExtraTargetConfig{Flatten: tc.flatten}
+			out := "guide.md"
+			if tc.flatten {
+				target.Include = []string{"sub/*"}
+			}
+			if tc.transform {
+				target.Extension = "upper"
+				out = "guide.toml"
+				writeFile(t, filepath.Join(dst, out), "SHARED")
+				copies := loadCopyTracker(dst)
+				copies.record(out)
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeFile(t, filepath.Join(dst, out), tc.content)
+
+			got, err := ManagedExtraTargetFiles(target, src, dst, exts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[out] != tc.want || len(got) > 1 {
+				t.Errorf("managed = %v, want %s managed: %t", got, out, tc.want)
+			}
+		})
+	}
+}

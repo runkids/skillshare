@@ -597,3 +597,43 @@ func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectExtras_RemovePreservesLocalCopies(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: .claude/rules\n            mode: copy\n")
+	defer sb.Cleanup()
+	dst := filepath.Join(root, ".claude", "rules")
+	sb.WriteFile(filepath.Join(extras, "rules", "guide.md"), "shared")
+	sb.WriteFile(filepath.Join(dst, "guide.md"), "my-original")
+	sb.WriteFile(filepath.Join(dst, "misc.md"), "unrelated")
+
+	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+
+	for name, want := range map[string]string{"guide.md": "my-original", "misc.md": "unrelated"} {
+		if got, err := os.ReadFile(filepath.Join(dst, name)); err != nil || string(got) != want {
+			t.Errorf("%s: got %q, %v, want %q", name, got, err, want)
+		}
+	}
+}
+
+func TestProjectExtras_RemovePruneKeepsSkippedCopy(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: .claude/rules\n            mode: copy\n")
+	defer sb.Cleanup()
+	dst := filepath.Join(root, ".claude", "rules")
+	sb.WriteFile(filepath.Join(extras, "rules", "guide.md"), "shared")
+	sb.WriteFile(filepath.Join(dst, "guide.md"), "my-original")
+	sb.WriteFile(filepath.Join(extras, "rules", "style.md"), "delivered")
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	style := filepath.Join(dst, "style.md")
+	if got, err := os.ReadFile(style); err != nil || string(got) != "delivered" {
+		t.Fatalf("sync: got %q, %v, want delivered", got, err)
+	}
+
+	sb.RunCLI("extras", "remove", "app@rules", "--force", "--prune").AssertSuccess(t)
+
+	if _, err := os.Lstat(style); !os.IsNotExist(err) {
+		t.Errorf("style.md should be gone, got %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dst, "guide.md")); err != nil || string(got) != "my-original" {
+		t.Errorf("guide.md: got %q, %v, want my-original", got, err)
+	}
+}

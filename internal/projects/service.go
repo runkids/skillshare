@@ -367,7 +367,7 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 	var managed map[string]bool
 	if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
 		extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
-		files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
+		files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, target.Path, extensionsDir)
 		if err != nil {
 			return []string{err.Error()}
 		}
