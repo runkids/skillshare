@@ -350,10 +350,10 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 // If targetDir already exists as a real directory, it's replaced only with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
-	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 
 	info, err := os.Lstat(targetDir)
 	if err == nil {
+		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 		if utils.IsLinkMode(targetDir, info.Mode()) {
 			// Already a symlink — check if correct
 			absLink, linkErr := utils.ResolveLinkTarget(targetDir)
