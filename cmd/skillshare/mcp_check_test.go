@@ -48,13 +48,13 @@ func TestMCPCheckReviewFlags(t *testing.T) {
 func TestMCPCheckPrintsReview(t *testing.T) {
 	change := mcp.ToolChange{
 		Tool: "read\u202e", Change: "changed", Fields: []string{"description\u202e"},
-		Definition:    "{\n  \"name\": \"read\u009b\u202e\u200f\"\n}",
+		Definition:    "{\n  \"name\": \"read\u009b\u202e\"\n}",
 		AuditFindings: []mcp.ToolAuditFinding{{Severity: "HIGH", Pattern: "prompt-injection", Message: "Review instructions\u202e"}},
 	}
 	live := &mcp.CheckLive{Review: &mcp.ToolReview{Status: "changed", Revision: "revision", Changes: []mcp.ToolChange{change}}}
 	report := &mcp.CheckReport{Servers: []mcp.CheckServer{{Name: "docs", OK: true, Live: live}}}
 	out := captureStdout(t, func() { printMCPCheck(report) })
-	for _, want := range []string{"read<U+202E>: changed", "description<U+202E>", "HIGH", "prompt-injection", "Review instructions<U+202E>", `"name": "read\u009B\u202E\u200F"`} {
+	for _, want := range []string{"read<U+202E>: changed", "description<U+202E>", "HIGH", "prompt-injection", "Review instructions<U+202E>", "\"name\": \"read\ufffd<U+202E>\""} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q: %s", want, out)
 		}

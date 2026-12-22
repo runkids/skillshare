@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode"
 
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
@@ -141,7 +140,7 @@ func printMCPCheck(report *mcp.CheckReport) {
 					fmt.Printf("      %s %s: %s\n", finding.Severity, finding.Pattern, printableText(finding.Message))
 				}
 				if change.Definition != "" {
-					fmt.Println("      " + strings.ReplaceAll(printableDefinition(change.Definition), "\n", "\n      "))
+					fmt.Println("      " + strings.ReplaceAll(printableText(change.Definition), "\n", "\n      "))
 				}
 			}
 		}
@@ -160,18 +159,6 @@ func printMCPCheck(report *mcp.CheckReport) {
 	}
 	fmt.Println()
 	ui.Done(mark, text, 0)
-}
-
-func printableDefinition(definition string) string {
-	var b strings.Builder
-	for _, r := range definition {
-		if r >= 0x80 && r <= 0x9f || unicode.Is(unicode.Bidi_Control, r) {
-			fmt.Fprintf(&b, "\\u%04X", r)
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return printableText(b.String())
 }
 
 func mcpCheckHasWarning(server mcp.CheckServer) bool {

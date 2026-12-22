@@ -603,7 +603,6 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 			tools[tool.Name] = probedTool{v1: hash, fields: fieldHashes, raw: raw}
 			tokens += tool.tokens()
 		}
-
 		if next == nil || emptyEnds && *next == "" {
 			return names, tools, tokens, nil
 		}
