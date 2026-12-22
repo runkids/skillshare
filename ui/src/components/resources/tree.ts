@@ -1,5 +1,6 @@
 import type { Skill, SourceLink } from '../../api/client';
 import { repoOf, sourceLinkOf } from '../../lib/resourceGrouping';
+import { resourceId } from '../../lib/resourceNames';
 
 /* Pure helpers behind the Skills page tree view: folder tree, visible rows, selection. */
 
@@ -31,7 +32,7 @@ export type TreeRow =
   | { type: 'item'; id: string; skill: Skill; depth: number };
 
 export const folderId = (path: string) => `f:${path}`;
-export const skillId = (flatName: string) => `s:${flatName}`;
+export const skillId = (id: string) => `s:${id}`;
 
 /** A tracked repo root, as marked by buildTree from its skills' repo paths. */
 export function isRepoRoot(node: FolderNode): boolean {
@@ -117,7 +118,7 @@ export function flattenTree(
       if (!isCollapsed) walk(deepest, depth + 1);
     }
     for (const skill of node.skills)
-      rows.push({ type: 'item', id: skillId(skill.flatName), skill, depth });
+      rows.push({ type: 'item', id: skillId(resourceId(skill)), skill, depth });
   };
   walk(root, 0);
   return rows;
@@ -169,7 +170,7 @@ export function rangeIds(rows: TreeRow[], anchor: string | null, id: string): st
 export function selectedSkills(
   root: FolderNode,
   selection: ReadonlySet<string>,
-  byName: ReadonlyMap<string, Skill>,
+  byId: ReadonlyMap<string, Skill>,
 ): Skill[] {
   const out = new Map<string, Skill>();
   for (const id of selection) {
@@ -177,9 +178,9 @@ export function selectedSkills(
     const list = found
       ? skillsUnder(found)
       : id.startsWith('s:')
-        ? [byName.get(id.slice(2))].filter((s): s is Skill => !!s)
+        ? [byId.get(id.slice(2))].filter((s): s is Skill => !!s)
         : [];
-    for (const s of list) out.set(s.flatName, s);
+    for (const s of list) out.set(resourceId(s), s);
   }
   return [...out.values()];
 }

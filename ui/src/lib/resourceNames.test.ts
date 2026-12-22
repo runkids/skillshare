@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { folderOf, formatAgentDisplayName, formatSkillDisplayName } from './resourceNames';
+import {
+  folderOf,
+  formatAgentDisplayName,
+  formatSkillDisplayName,
+  resourceHref,
+} from './resourceNames';
 
 describe('resourceNames', () => {
   it('formats nested agent flat names as slash paths without markdown suffix', () => {
@@ -12,6 +17,13 @@ describe('resourceNames', () => {
 
   it('formats nested skill flat names as slash paths', () => {
     expect(formatSkillDisplayName('_team__frontend__ui')).toBe('_team/frontend/ui');
+  });
+
+  it('opens each of two agents that share a flat name by its path', () => {
+    const agent = (relPath: string) =>
+      resourceHref({ kind: 'agent', flatName: 'team__guide.md', relPath });
+    expect(agent('team/guide.md')).toBe('/agents/team%2Fguide.md');
+    expect(agent('team__guide.md')).toBe('/agents/team__guide.md');
   });
 
   it('puts an item inside a tracked repo in the repo folder', () => {

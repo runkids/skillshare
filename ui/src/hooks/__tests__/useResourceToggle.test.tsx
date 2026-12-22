@@ -26,7 +26,7 @@ function setup() {
   });
   const flags = () =>
     client.getQueryData<{ resources: Skill[] }>(key)?.resources.map((s) => !!s.disabled);
-  return { result, flags, skill, feedback };
+  return { result, flags, skill, feedback, client };
 }
 
 it('keeps successful batch changes and does not touch a same-named agent', async () => {
@@ -66,4 +66,21 @@ it('runs a queued single toggle after a failed overlapping batch rolls back', as
   reject(new Error('write failed'));
   await waitFor(() => expect(result.current.toggleOne.isSuccess).toBe(true));
   expect(flags()).toEqual([true, false, false]);
+});
+
+it('turns off only the agent file whose path it names, when two share a flat name', async () => {
+  const { result, client } = setup();
+  const nested = { ...resource('team__guide.md', 'agent'), relPath: 'team/guide.md' };
+  const literal = resource('team__guide.md', 'agent');
+  client.setQueryData(queryKeys.skills.all, { resources: [nested, literal] });
+  const single = vi
+    .spyOn(api, 'disableResource')
+    .mockResolvedValue({ name: 'team/guide.md', success: true, disabled: true });
+  await act(() => result.current.toggleOne.mutateAsync({ s: nested, disable: true }));
+  expect(single).toHaveBeenCalledWith('team/guide.md', 'agent');
+  expect(
+    client
+      .getQueryData<{ resources: Skill[] }>(queryKeys.skills.all)
+      ?.resources.map((s) => !!s.disabled),
+  ).toEqual([true, false]);
 });

@@ -464,6 +464,45 @@ describe('Select a group', () => {
   });
 });
 
+describe('Agents that share a flat name', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    const agent = (name: string, relPath: string) =>
+      at(relPath, { name, kind: 'agent', flatName: 'team__guide.md' });
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [agent('nested', 'team/guide.md'), agent('literal', 'team__guide.md')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as unknown as Awaited<
+      ReturnType<typeof api.getSyncMatrix>
+    >);
+    vi.mocked(api.batchUninstall).mockResolvedValue({
+      results: [],
+      summary: { succeeded: 1, failed: 0 },
+    });
+  });
+
+  it('uninstalls only the one whose box is ticked', async () => {
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'nested' }));
+    expect(screen.getByRole('checkbox', { name: 'literal' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['team/guide.md'],
+        kind: 'agent',
+        force: false,
+      }),
+    );
+  });
+});
+
 /** Link folder sits in the menu beside Install. */
 async function openLinkFolder() {
   fireEvent.click(await screen.findByRole('button', { name: 'More ways to add' }));

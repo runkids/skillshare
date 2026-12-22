@@ -19,7 +19,7 @@ import {
 } from '../../lib/frontmatter';
 import { highlightLines } from '../../lib/highlight';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
-import { folderOf, formatTrackedRepoName } from '../../lib/resourceNames';
+import { folderOf, formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import { useI18n, useT, plural } from '../../i18n';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -137,8 +137,8 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     setSaving(true);
     try {
       if (sourceChanged)
-        await api.updateSkillSource(resource.flatName, source.trim(), resource.kind);
-      if (dirty) await api.saveSkillContent(resource.flatName, next, resource.kind);
+        await api.updateSkillSource(resourceId(resource), source.trim(), resource.kind);
+      if (dirty) await api.saveSkillContent(resourceId(resource), next, resource.kind);
       setReviewing(false);
       toast(t('skillEditor.toast.saved', { name: resource.name }), 'success');
       onSaved(next);
