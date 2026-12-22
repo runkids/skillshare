@@ -294,21 +294,3 @@ func TestFileBackupsAPI_RestoreValidatesScopeUnderWriteLock(t *testing.T) {
 		t.Fatalf("external content: %q, %v", data, err)
 	}
 }
-
-func TestFileBackupRestoreConfigGitExclude(t *testing.T) {
-	s, path, exclude := gitExcludeLocation(t)
-	current := readFile(t, path)
-	seedFileHistory(t, path, strings.Replace(current, "git_exclude: true", "git_exclude: false", 1), syncpkg.BackupReasonEdit, current)
-	versions, err := syncpkg.FileBackupVersions(path)
-	if err != nil || len(versions) == 0 {
-		t.Fatalf("versions: %v, %v", versions, err)
-	}
-	body, _ := json.Marshal(map[string]string{"path": path, "id": versions[0].ID})
-	rr := serveJSON(t, s, http.MethodPost, "/api/file-backups/restore", string(body))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
-	}
-	if got := readFile(t, exclude); strings.Contains(got, "/AGENTS.md") {
-		t.Fatalf("stale exclude after restore: %q", got)
-	}
-}

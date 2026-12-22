@@ -216,9 +216,6 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 	if err != nil {
 		return err
 	}
-	if cfg, err := config.Load(); err == nil {
-		syncGitExclude(cfg, false, false)
-	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s to version %s", utils.FoldHomePath(abs), id), time.Since(start))
 	if saved != "" {
 		ui.Note("The previous content was saved as version " + saved)
