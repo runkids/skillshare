@@ -102,6 +102,6 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 	if err := p.validate(cfg); err != nil {
 		return nil, err
 	}
-	p.Revision = fingerprint([]any{p, p.digest})
+	p.Revision = fingerprint([]any{p, p.digest, p.configRevision})
 	return p, nil
 }
