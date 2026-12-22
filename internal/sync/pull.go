@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"skillshare/internal/install"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -74,7 +75,8 @@ const (
 )
 
 // ClassifyLocal reports what the entry name in targetPath is. The target
-// status count, collect and diff all use it, so they list the same skills.
+// status count, collect and diff share this classification. Collect also
+// checks the source ignore rules.
 // In copy mode, folders the manifest records are skillshare's copies; in merge
 // mode they are listed until sync prunes them, so collect can still keep them.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
@@ -101,7 +103,7 @@ func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Mani
 }
 
 // FindLocalSkills finds the skills collect can copy from a target directory:
-// the entries ClassifyLocal reports as LocalSkill.
+// local skills enabled by the source ignore rules.
 // syncMode should be the target's current sync mode ("merge", "copy", or "symlink").
 func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo, error) {
 	var skills []LocalSkillInfo
@@ -139,8 +141,9 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		return nil, err
 	}
 
+	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
+		if ignore.Match(entry.Name(), true) || ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
 		skillPath := filepath.Join(targetPath, entry.Name())
@@ -215,7 +218,14 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 		Warnings: make(map[string]string),
 	}
 
+	// Dashboard requests can arrive after the source rules have changed.
+	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, skill := range skills {
+		if ignore.Match(skill.Name, true) {
+			result.Skipped = append(result.Skipped, skill.Name)
+			result.Warnings[skill.Name] = "disabled in source"
+			continue
+		}
 		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = ErrSelfCollect.Error()
