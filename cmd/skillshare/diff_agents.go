@@ -177,27 +177,27 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 // source, which decides whether sync would prune an orphan link.
 func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
 	mode, _ := agentStatusLabel(ac)
-	r := targetDiffResult{
-		name:   targetName,
-		mode:   mode,
-		synced: true,
-	}
+	r := targetDiffResult{name: targetName, mode: mode, synced: true}
 
 	if mode == "symlink" && ac.Extension == "" && dirExists(sourceDir) {
 		root := sync.ClassifyTargetRoot(targetDir, sourceDir)
 		r.synced = root == sync.TargetRootSourceLink
 		if !r.synced {
+			reason := "not in target"
+			if root == sync.TargetRootPlain && pathExists(targetDir) {
+				reason = "real folder (sync agents --force to replace)"
+			}
 			r.items = append(r.items, copyDiffEntry{
 				action: "add", name: "(directory)", kind: "agent",
-				reason: "not in target", isSync: true,
+				reason: reason, isSync: true,
 			})
 			r.syncCount++
 		}
 		if root != sync.TargetRootPlain {
 			return r
 		}
+		agents = nil
 	}
-
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
 		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it

@@ -77,12 +77,12 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 // expects only these, so a target that leaves some agents out is not drift.
 func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, agents []resource.DiscoveredResource) ([]resource.DiscoveredResource, error) {
 	agents = resource.ActiveAgents(agents)
-	if ac.Mode == "symlink" && ac.Extension == "" {
-		return agents, nil
-	}
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		return nil, fmt.Errorf("target %s has invalid agent include/exclude config: %w", targetName, err)
+	}
+	if ac.Mode == "symlink" && ac.Extension == "" {
+		return agents, nil
 	}
 	return sync.FilterAgentsByTarget(filtered, targetName), nil
 }

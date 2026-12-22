@@ -120,7 +120,7 @@ export function resourceGroups(
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
           icon: 'add',
           text: 'sync.row.folder',
           counts: true,

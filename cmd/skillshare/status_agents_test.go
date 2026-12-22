@@ -81,6 +81,9 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := os.Symlink(filepath.Join(src, "plain.md"), filepath.Join(root, "real", "plain.md")); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "real", "local.md"), nil, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +100,9 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 				}},
 			}
 			ok := name == "linked"
-			want, changes := 0, 1
-			switch name {
-			case "real":
-				changes = 4
-			case "missing":
-				changes = 3
+			want, changes, reason := 0, 1, "not in target"
+			if name == "real" {
+				changes, reason = 2, "real folder (sync agents --force to replace)"
 			}
 			if ok {
 				want, changes = 2, 0
@@ -129,7 +129,7 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 			if diff.mode != "symlink" || diff.inSync() != ok || len(diff.items) != changes {
 				t.Errorf("agent diff = %+v", diff)
 			}
-			if !ok && (len(diff.items) == 0 || diff.items[0].reason != "not in target") {
+			if !ok && (len(diff.items) == 0 || diff.items[0].reason != reason) {
 				t.Errorf("directory reason = %+v", diff.items)
 			}
 			if ok && len(mergeAgentResults(nil, []targetDiffResult{diff})) != 0 {
@@ -170,5 +170,12 @@ func TestAgentDirectorySymlinkEmptySource(t *testing.T) {
 		if len(result.checks) != 1 || result.checks[0].Status != checkError {
 			t.Errorf("doctor = %+v", result.checks)
 		}
+	}
+}
+
+func TestAgentDirectorySymlinkInvalidPattern(t *testing.T) {
+	ac := config.ResourceTargetConfig{Mode: "symlink", Include: []string{"["}}
+	if _, err := expectedAgentsForTarget(ac, "claude", []resource.DiscoveredResource{{FlatName: "plain.md"}}); err == nil {
+		t.Fatal("accepted invalid agent include pattern")
 	}
 }

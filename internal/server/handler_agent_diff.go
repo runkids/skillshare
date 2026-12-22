@@ -27,12 +27,13 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				return nil
 			}
 			items = append(items, diffItem{
-				Skill: "(directory)", Action: "link", Kind: kindAgent,
+				Skill: "(entire directory)", Action: "link", Kind: kindAgent,
 				Reason: "agents directory is not linked to source",
 			})
 			if root != sync.TargetRootPlain {
 				return items
 			}
+			agents = nil
 		}
 	} else {
 		filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
@@ -65,7 +66,6 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		return items
 	}
 
-	// Build expected set
 	expected := make(map[string]resource.DiscoveredResource, len(agents))
 	for _, a := range agents {
 		expected[a.FlatName] = a
