@@ -556,7 +556,6 @@ function ResultGroup({
         >
           {result.skillName}
         </Link>
-        {result.skillName.startsWith('_') && <span className="ss-tag">tracked</span>}
         <span className="flex-1" />
         {(result.skippedFiles ?? 0) > 0 && (
           <span className="text-[12px] text-ink-2">

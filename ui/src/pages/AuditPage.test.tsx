@@ -88,6 +88,46 @@ it('expands related locations only for findings with usage context', async () =>
   expect(screen.getAllByText(/Related locations/)).toHaveLength(1);
 });
 
+it('does not call a resource tracked because its name starts with an underscore', () => {
+  renderAudit({
+    results: [
+      {
+        skillName: '_draft',
+        findings: [
+          {
+            severity: 'CRITICAL',
+            pattern: 'critical',
+            message: 'finding',
+            file: 'SKILL.md',
+            line: 1,
+            snippet: '',
+          },
+        ],
+        riskScore: 90,
+        riskLabel: 'critical',
+        threshold: 'HIGH',
+        isBlocked: true,
+      },
+    ],
+    summary: {
+      total: 1,
+      passed: 0,
+      warning: 0,
+      failed: 1,
+      critical: 1,
+      high: 0,
+      medium: 0,
+      low: 0,
+      info: 0,
+      threshold: 'HIGH',
+      riskScore: 90,
+      riskLabel: 'critical',
+    },
+  });
+  expect(screen.getByRole('link', { name: '_draft' })).toBeInTheDocument();
+  expect(screen.queryByText('tracked')).not.toBeInTheDocument();
+});
+
 it('retains a blocked resource when the selected floor hides its findings', async () => {
   Element.prototype.scrollIntoView = vi.fn();
   const result: AuditAllResponse = {

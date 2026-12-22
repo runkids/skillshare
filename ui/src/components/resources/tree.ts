@@ -38,6 +38,11 @@ export function isRepoRoot(node: FolderNode): boolean {
   return !!node.repo;
 }
 
+/** Whether a folder is a tracked repo or inside one: a leading "_" alone is only a name. */
+export function isTrackedFolder(node: FolderNode, skills: Skill[]): boolean {
+  return node.path.startsWith('_') && skills.every((s) => s.isInRepo);
+}
+
 export function buildTree(skills: Skill[], links: SourceLink[] = []): FolderNode {
   const root: FolderNode = { name: '', path: '', children: new Map(), skills: [], count: 0 };
   for (const skill of skills) {

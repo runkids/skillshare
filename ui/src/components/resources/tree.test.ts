@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../../api/client';
-import { buildTree, flattenTree, rangeIds, selectedSkills, treeLines } from './tree';
+import {
+  buildTree,
+  findFolder,
+  flattenTree,
+  isTrackedFolder,
+  rangeIds,
+  selectedSkills,
+  skillsUnder,
+  treeLines,
+} from './tree';
 
 const skill = (relPath: string, extra: Partial<Skill> = {}): Skill => {
   const name = relPath.split('/').pop()!;
@@ -28,6 +37,21 @@ const labels = (rows: ReturnType<typeof flattenTree>) =>
   rows.map(
     (r) => `${'  '.repeat(r.depth)}${r.type === 'folder' ? r.names.join(' / ') : r.skill.name}`,
   );
+
+describe('isTrackedFolder', () => {
+  it('needs a repo behind the leading underscore', () => {
+    const tree = buildTree([
+      skill('_repo/skills/gamma'),
+      skill('_drafts/idea', { isInRepo: false }),
+    ]);
+    const tracked = (path: string) => {
+      const node = findFolder(tree, path)!;
+      return isTrackedFolder(node, skillsUnder(node));
+    };
+
+    expect(['_repo', '_repo/skills', '_drafts'].map(tracked)).toEqual([true, true, false]);
+  });
+});
 
 describe('flattenTree', () => {
   it('gives a repo whose skill is its root SKILL.md its own repo row', () => {

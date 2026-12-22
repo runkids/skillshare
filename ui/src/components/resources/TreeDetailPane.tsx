@@ -9,7 +9,7 @@ import Button from '../Button';
 import Switch from '../Switch';
 import GroupTargets from './GroupTargets';
 import { canUninstall } from '../../lib/resourceGrouping';
-import { isRepoRoot } from './tree';
+import { isRepoRoot, isTrackedFolder } from './tree';
 import type { FolderNode } from './tree';
 
 export type PaneSubject =
@@ -79,7 +79,7 @@ export default function TreeDetailPane({
     const repo = !link && isRepoRoot(node);
     path = node.path.slice(0, node.path.length - node.name.length);
     title = link ? link.name : repo ? formatTrackedRepoName(node.name) : node.name;
-    tracked = !link && node.path.startsWith('_');
+    tracked = !link && isTrackedFolder(node, skills);
     meta = [link?.warning ?? count(skills.length), repo ? skills[0]?.branch : '']
       .filter(Boolean)
       .join(' · ');
