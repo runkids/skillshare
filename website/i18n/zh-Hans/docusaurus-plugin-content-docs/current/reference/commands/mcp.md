@@ -869,8 +869,9 @@ skillshare mcp check docs --live --timeout 30s --json
 | 远程 server 需要登录（HTTP 401） | warning |
 | 命令无法启动、提前退出，或未及时响应 | error |
 | 协议错误、不支持的协议版本、重复同一个分页 cursor 或到时间限制仍未结束的工具列表，或其他任何 HTTP 状态 | error |
-| 格式错误的工具列表：某页没有 `tools` 数组、某个工具不是带字符串 `name` 的对象、工具名或 JSON 键重复，或工具名或顶层字段名含控制字符 | error |
+| 格式错误的工具列表：某页没有 `tools` 数组、某个工具不是带字符串 `name` 的对象、`description` 不是字符串、`inputSchema` 不是对象、JSON 键重复、工具名或顶层字段名含控制字符，或工具名或字段名重复（包括移除配置的值后重复） | error |
 | server 的工具从未被批准，或批准后工具或连接有变化 | warning |
+| `--accept-tools --revision` 与任何被探测的 server 都不匹配 | error |
 
 本地 server 失败时，消息末尾会附上其 stderr 的最多五行。`env`、`headers` 和 `bearerToken`
 的值会从每条消息中移除；短于四个字符的值保持原样。值按写入的原样传递：Skillshare 永远不会
@@ -909,7 +910,7 @@ Agent 在调用任何工具之前，就会把每个工具的名称、描述和�
 server 可能在你审阅之后修改某个工具的描述或它接受的输入，而 Agent 会不加询问地照做。因此 `--live` 会把
 每个 server 的工具与你批准过的工具比较，有差异就请你审阅。只有 `--accept-tools` 会批准工具。
 
-- **固定的内容。** 每个工具除 `name` 外的每个顶层字段（例如 `description`、`inputSchema` 和 `annotations`）
+- **固定的内容。** 每个工具的每个顶层字段（例如 `name`、`description`、`inputSchema` 和 `annotations`）
   各一个 SHA-256 哈希，按规范化 JSON 计算：键的顺序和空白不影响结果。同时保存 server 连接的哈希，覆盖配置中的
   `command`、`args`、`url`、`env`、`headers` 和 `bearerToken`；`fromEnv` 引用按名称计算，而不是按值。
   哈希按范围（global、`mcp.projects` root，或 `-p` 选定的 project）和 server 名称保存在 Skillshare state
@@ -924,9 +925,9 @@ server 可能在你审阅之后修改某个工具的描述或它接受的输入�
   都有 `tool` 和 `change`（`new`、`changed`、`removed` 或 `unchanged`），适用时还有 `fields`、`definition` 和
   `auditFindings`。
 - **接受。** 审阅这些工具后，运行 warning 给出的命令，例如
-  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`。它会再探测一次，只批准工具和连接仍与
-  该 revision 匹配的 server。如果没有匹配的 server，它不写入任何内容并失败：请重新运行 live 检查，并审阅它报告
-  的内容。不带 `--revision` 时，`--accept-tools` 会批准每个已选 server 现在列出的内容。名称会选中全局和每个
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`。它会再探测一次，只批准工具和连接仍与
+  该 revision 匹配的 server。如果没有匹配的 server，它不批准任何内容，也不保存 token 数，并在每个已选
+  server 上报告一个 `error`：请重新运行 live 检查，并审阅它报告的内容。不带 `--revision` 时，`--accept-tools` 会批准每个已选 server 现在列出的内容。名称会选中全局和每个
   `mcp.projects` root 中的同名 server，并全部接受，所以请逐一审阅报告列出的每一个。不带 `--live` 使用
   `--accept-tools`，或不带 `--accept-tools` 使用 `--revision`，都是 error。每次接受都会连同被接受的 server
   记录到操作日志（`skillshare log`）。无法读取的 `tool-pins.json`（包括较新版本写入的）

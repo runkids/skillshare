@@ -895,8 +895,9 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 | 원격 서버가 로그인을 요구함 (HTTP 401) | warning |
 | 명령을 시작할 수 없거나, 일찍 종료되었거나, 제한 시간 안에 응답하지 않음 | error |
 | 프로토콜 error, 지원되지 않는 프로토콜 버전, 같은 페이지 커서를 반복하거나 제한 시간까지 페이지가 이어지는 도구 목록, 또는 그 밖의 HTTP 상태 | error |
-| 잘못된 도구 목록: `tools` 배열이 없는 페이지, 문자열 `name`을 가진 객체가 아닌 도구, 중복된 도구 이름이나 JSON 키, 도구 이름이나 최상위 필드 이름의 제어 문자 | error |
+| 잘못된 도구 목록: `tools` 배열이 없는 페이지, 문자열 `name`을 가진 객체가 아닌 도구, 문자열이 아닌 `description`, 객체가 아닌 `inputSchema`, 중복된 JSON 키, 도구 이름이나 최상위 필드 이름의 제어 문자, 중복된 도구 이름이나 필드 이름(설정한 값을 제거하면 중복되는 경우 포함) | error |
 | 서버의 도구가 한 번도 승인되지 않았거나, 승인 후 도구 또는 연결이 바뀜 | warning |
+| `--accept-tools --revision`이 프로브한 어떤 서버와도 일치하지 않음 | error |
 
 로컬 서버가 실패하면 메시지 끝에 해당 서버 stderr의 최대 다섯 줄이 붙습니다. `env`, `headers`,
 `bearerToken`의 값은 모든 메시지에서 제거되며, 네 글자보다 짧은 값은 그대로 남습니다. 값은 작성된
@@ -939,7 +940,7 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
 묻지 않고 그대로 따릅니다. 그래서 `--live`는 각 서버의 도구를 사용자가 승인한 것과 비교하고, 다른 점이 있으면
 검토를 요청합니다. 도구를 승인하는 것은 `--accept-tools`뿐입니다.
 
-- **고정되는 것.** 각 도구에서 `name`을 제외한 최상위 필드(`description`, `inputSchema`, `annotations` 등)마다
+- **고정되는 것.** 각 도구의 최상위 필드(`name`, `description`, `inputSchema`, `annotations` 등)마다
   SHA-256 해시 하나입니다. 해시는 정규화한 JSON으로 계산하므로 키 순서와 공백은 영향을 주지 않습니다. 서버
   연결의 해시도 함께 저장합니다. 설정에 적힌 `command`, `args`, `url`, `env`, `headers`, `bearerToken`이
   대상이며, `fromEnv` 참조는 값이 아니라 이름으로 계산합니다. 해시는 범위(global, `mcp.projects`
@@ -956,9 +957,9 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   도구를 `new`로 나열함) 중 하나입니다. 각 change에는 `tool`과 `change`(`new`, `changed`, `removed`,
   `unchanged`)가 있고, 해당하면 `fields`, `definition`, `auditFindings`도 있습니다.
 - **수락.** 도구를 검토한 뒤 warning에 나온 명령을 실행합니다. 예:
-  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`. 다시 프로브하고, 도구와 연결이 그
-  revision과 여전히 일치하는 서버만 승인합니다. 일치하는 서버가 없으면 아무것도 쓰지 않고 실패합니다. live 검사를
-  다시 실행하고 보고된 내용을 검토하세요. `--revision` 없이 `--accept-tools`를 쓰면 선택된 각 서버가 지금 나열한
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`. 다시 프로브하고, 도구와 연결이 그
+  revision과 여전히 일치하는 서버만 승인합니다. 일치하는 서버가 없으면 아무것도 승인하지 않고, 토큰 수도 저장하지
+  않으며, 선택된 각 서버에 `error`를 보고합니다. live 검사를 다시 실행하고 보고된 내용을 검토하세요. `--revision` 없이 `--accept-tools`를 쓰면 선택된 각 서버가 지금 나열한
   내용을 그대로 승인합니다. 이름은 전역과 각 `mcp.projects` root의 같은 이름 서버를 모두 선택하고 그 모두를
   수락하므로, 보고서에 나온 서버를 하나씩 검토하세요. `--live` 없는 `--accept-tools`와 `--accept-tools` 없는
   `--revision`은 error입니다. 수락할 때마다 수락한 서버와 함께 작업 로그(`skillshare log`)에 기록됩니다. 읽을 수 없는

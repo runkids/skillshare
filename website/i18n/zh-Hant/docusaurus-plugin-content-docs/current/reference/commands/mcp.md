@@ -841,8 +841,9 @@ skillshare mcp check docs --live --timeout 30s --json
 | 遠端 server 需要登入（HTTP 401） | warning |
 | 指令無法啟動、提早結束，或未在時限內回應 | error |
 | protocol error、不支援的 protocol 版本、重複同一個分頁 cursor 或到時間上限仍未結束的工具清單，或任何其他 HTTP 狀態 | error |
-| 格式錯誤的工具清單：某頁沒有 `tools` 陣列、某個工具不是帶字串 `name` 的物件、工具名稱或 JSON 鍵重複，或工具名稱或頂層欄位名稱含控制字元 | error |
+| 格式錯誤的工具清單：某頁沒有 `tools` 陣列、某個工具不是帶字串 `name` 的物件、`description` 不是字串、`inputSchema` 不是物件、JSON 鍵重複、工具名稱或頂層欄位名稱含控制字元，或工具名稱或欄位名稱重複（包括移除設定的值後重複） | error |
 | server 的工具從未被核准，或核准後工具或連線有變化 | warning |
+| `--accept-tools --revision` 與任何被探測的 server 都不相符 | error |
 
 本機 server 失敗時，訊息結尾會附上最多五行它的 stderr。`env`、`headers` 與 `bearerToken` 的值會從每則
 訊息中移除；短於四個字元的值則維持原樣。值會照原樣傳遞：Skillshare 永遠不會執行 Pi 的 `!command` 值，
@@ -881,7 +882,7 @@ Agent 在呼叫任何工具之前，就會把每個工具的名稱、描述與�
 server 可能在你審閱之後修改某個工具的描述或它接受的輸入，而 Agent 會不經詢問就照做。因此 `--live` 會把
 每個 server 的工具與你核准過的工具比較，有差異就請你審閱。只有 `--accept-tools` 會核准工具。
 
-- **釘選的內容。** 每個工具除了 `name` 以外的每個頂層欄位（例如 `description`、`inputSchema` 與 `annotations`）
+- **釘選的內容。** 每個工具的每個頂層欄位（例如 `name`、`description`、`inputSchema` 與 `annotations`）
   各一個 SHA-256 雜湊，依正規化 JSON 計算：鍵的順序與空白不影響結果。同時儲存 server 連線的雜湊，涵蓋設定中的
   `command`、`args`、`url`、`env`、`headers` 與 `bearerToken`；`fromEnv` 參照以名稱計算，而非以值計算。
   雜湊依範圍（global、`mcp.projects` root，或 `-p` 選定的 project）與 server 名稱存放在 Skillshare state
@@ -896,9 +897,9 @@ server 可能在你審閱之後修改某個工具的描述或它接受的輸入�
   都有 `tool` 與 `change`（`new`、`changed`、`removed` 或 `unchanged`），適用時還有 `fields`、`definition` 與
   `auditFindings`。
 - **接受。** 審閱這些工具後，執行 warning 給出的指令，例如
-  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`。它會再探測一次，只核准工具與連線仍與
-  該 revision 相符的 server。如果沒有相符的 server，它不寫入任何內容並失敗：請重新執行即時檢查，並審閱它回報
-  的內容。未搭配 `--revision` 時，`--accept-tools` 會核准每個已選 server 現在列出的內容。名稱會選到全域和每個
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`。它會再探測一次，只核准工具與連線仍與
+  該 revision 相符的 server。如果沒有相符的 server，它不核准任何內容，也不儲存 token 數，並在每個已選
+  server 上回報一個 `error`：請重新執行即時檢查，並審閱它回報的內容。未搭配 `--revision` 時，`--accept-tools` 會核准每個已選 server 現在列出的內容。名稱會選到全域和每個
   `mcp.projects` root 中的同名 server，並全部接受，所以請逐一審閱報告列出的每一個。未搭配 `--live` 使用
   `--accept-tools`，或未搭配 `--accept-tools` 使用 `--revision`，都會是 error。每次接受都會連同被接受的 server
   記錄到操作日誌（`skillshare log`）。無法讀取的 `tool-pins.json`（包含較新版本寫入的）

@@ -1019,8 +1019,9 @@ an error.
 | A remote server needs sign-in (HTTP 401) | warning |
 | The command could not start, exited early, or did not answer in time | error |
 | A protocol error, an unsupported protocol version, a tool list that repeats a page cursor or is still paging when the time limit runs out, or any other HTTP status | error |
-| A malformed tool list: a page without a `tools` array, a tool that is not an object with a string `name`, a repeated tool name or JSON key, or a control character in a tool name or top-level field name | error |
+| A malformed tool list: a page without a `tools` array, a tool that is not an object with a string `name`, a `description` that is not a string, an `inputSchema` that is not an object, a repeated JSON key, a control character in a tool name or top-level field name, or a tool or field name that repeats, including after configured values are removed | error |
 | The server's tools were never approved, or its tools or its connection changed since you approved them | warning |
+| `--accept-tools --revision` matches no probed server | error |
 
 When a local server fails, the message ends with up to five lines of its stderr. The
 values of `env`, `headers` and `bearerToken` are removed from every message; values
@@ -1065,8 +1066,8 @@ then follows without asking. `--live` therefore compares each server's tools wit
 ones you approved, and asks you to review any difference. Only `--accept-tools` approves
 tools.
 
-- **What is pinned.** One SHA-256 hash per top-level field of each tool except `name`, such
-  as `description`, `inputSchema` and `annotations`, computed from canonical JSON: key
+- **What is pinned.** One SHA-256 hash per top-level field of each tool, such as
+  `name`, `description`, `inputSchema` and `annotations`, computed from canonical JSON: key
   order and whitespace do not matter. A hash of the server's connection is stored with
   them: `command`, `args`, `url`, `env`, `headers` and `bearerToken` as configured, where a
   `fromEnv` reference counts by its name, not its value.
@@ -1086,11 +1087,11 @@ tools.
   change has a `tool` and a `change` (`new`, `changed`, `removed` or `unchanged`), and
   `fields`, `definition` and `auditFindings` where they apply.
 - **Accept.** Review the tools, then run the command from the warning, such as
-  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`. It probes again
-  and approves only the server whose tools and connection still match that revision. If
-  none matches, it writes nothing and fails: run the live check again and review what it
-  reports. Without `--revision`, `--accept-tools` approves whatever each selected server
-  lists now. A name selects that server globally and in each `mcp.projects` root, and each
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`.
+  It probes again and approves only the server whose tools and connection still match that
+  revision. If none matches, it approves nothing, saves no token counts and reports an
+  `error` on each selected server: run the live check again and review what it reports.
+  Without `--revision`, `--accept-tools` approves whatever each selected server lists now. A name selects that server globally and in each `mcp.projects` root, and each
   of them is accepted, so review every one the report lists. `--accept-tools` without
   `--live`, and `--revision` without `--accept-tools`, are errors. Each acceptance is
   recorded in the operations log (`skillshare log`) with the servers it accepted.
