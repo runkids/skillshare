@@ -459,3 +459,50 @@ func TestMCPRunChanges_ArgumentBoundaries(t *testing.T) {
 		t.Fatalf("expected one args change, got %q", got)
 	}
 }
+
+func TestUpdateParentKeepsModifiedBundleSkill(t *testing.T) {
+	svc, _ := newTestService(t)
+	ctx := context.Background()
+	_, err := svc.Unpack(ctx, UnpackRequest{
+		Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core",
+		Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, Into: "tools",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Recreate a layout older versions allowed unpacking into.
+	dest := filepath.Join(svc.SkillsSource, "tools")
+	upstream := filepath.Join(t.TempDir(), "tools")
+	const original = "---\nname: tools\ndescription: Tools\n---\nOriginal.\n"
+	writeFile(t, filepath.Join(dest, "SKILL.md"), original)
+	writeFile(t, filepath.Join(upstream, "SKILL.md"), original+"revised")
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set("tools", &install.MetadataEntry{Source: upstream, Type: "local"})
+	if err := store.Save(svc.SkillsSource); err != nil {
+		t.Fatal(err)
+	}
+	child := filepath.Join(dest, "aws-cdk", "SKILL.md")
+	const edited = "---\nname: aws-cdk\ndescription: CDK\n---\nauthored"
+	writeFile(t, child, edited)
+	src, err := install.ParseSource(upstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.Install(src, dest, install.InstallOptions{SourceDir: svc.SkillsSource, Update: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != original+"revised" {
+		t.Errorf("parent = %q, %v", got, err)
+	}
+	if got, err := os.ReadFile(child); err != nil || string(got) != edited {
+		t.Errorf("child = %q, %v", got, err)
+	}
+	res, err := svc.Check(ctx)
+	if err != nil || len(res) != 1 || res[0].Status != "modified" {
+		t.Fatalf("Check = %+v, %v, want modified", res, err)
+	}
+}
