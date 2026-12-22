@@ -198,6 +198,12 @@ func TestExtraFileStatus_SourceEditAfterCollectingUnattachedCopy(t *testing.T) {
 	if got := ExtraFileStatus(f); got != "drift" {
 		t.Fatalf("status = %q, want drift", got)
 	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.Target); got != "local" {
+		t.Fatalf("restored target = %q, want local", got)
+	}
 }
 
 func TestRestoreExtraTarget_KeepsUserFile(t *testing.T) {
