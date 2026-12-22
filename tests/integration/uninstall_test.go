@@ -959,3 +959,38 @@ func TestUninstall_DeclarationWithUnreachableSource(t *testing.T) {
 		})
 	}
 }
+
+func writeUninstallPack(sb *testutil.Sandbox, root string) {
+	for _, name := range []string{"alpha", "beta"} {
+		sb.WriteFile(filepath.Join(root, "pack", name, "SKILL.md"), "---\nname: "+name+"\ndescription: Notes\n---\nOriginal.")
+	}
+}
+
+func assertUninstallPackRecord(t *testing.T, source string, want bool) {
+	t.Helper()
+	store, err := install.LoadMetadata(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.GetExact("team/pack") != nil; got != want {
+		t.Errorf("team/pack record present = %v, want %v", got, want)
+	}
+}
+
+func TestUninstall_GroupInstalledFolderRestore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	writeUninstallPack(sb, sb.Root)
+	sb.RunCLIInDir(sb.Root, "install", "./pack", "--into", "team", "-g").AssertSuccess(t)
+	assertUninstallPackRecord(t, sb.SourcePath, true)
+	sb.RunCLI("uninstall", "--group", "team/pack", "-g", "-f").AssertSuccess(t)
+	assertUninstallPackRecord(t, sb.SourcePath, false)
+	sb.RunCLI("trash", "restore", "team/pack", "-g").AssertSuccess(t)
+	assertUninstallPackRecord(t, sb.SourcePath, true)
+	for _, name := range []string{"alpha", "beta"} {
+		if !sb.FileExists(filepath.Join(sb.SourcePath, "team", "pack", name, "SKILL.md")) {
+			t.Errorf("%s missing after restore", name)
+		}
+	}
+}

@@ -232,9 +232,8 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 	return targets, nil
 }
 
-// resolveGroupSkills finds all skills under a group directory (prefix match).
-// Returns uninstallTargets for each skill found.
-func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
+// resolveGroupSkills keeps installed folders intact unless the caller omits the store.
+func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
 	group = strings.TrimRight(strings.TrimSpace(group), `/\`)
 	group = normalizeUninstallName(group)
 	if group == "" || group == "." {
@@ -266,10 +265,10 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		if err != nil {
 			return err
 		}
-		if path == walkRoot || !fi.IsDir() {
+		if !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if path != walkRoot && fi.Name() == ".git" {
 			return filepath.SkipDir
 		}
 
@@ -286,18 +285,26 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		}
 		isRepo := install.IsTrackedCheckout(path)
 
-		if hasSkillMD || isRepo {
-			rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
-			if relErr == nil && !strings.HasPrefix(rel, "..") {
-				targets = append(targets, &uninstallTarget{
-					name:          normalizeUninstallName(rel),
-					path:          logicalPath,
-					isTrackedRepo: isRepo,
-				})
-			}
-			return filepath.SkipDir // don't descend into skill dirs
+		rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
+		if relErr != nil || strings.HasPrefix(rel, "..") {
+			return filepath.SkipDir
 		}
-		return nil
+		name := normalizeUninstallName(rel)
+		if hasSkillMD || isRepo {
+			if path == walkRoot {
+				return nil
+			}
+		} else {
+			// A folder installed as one unit owns the record for all its skills.
+			entry := store.GetExact(name)
+			dir, _ := filepath.Split(name)
+			parent := strings.TrimSuffix(dir, "/")
+			if entry == nil || entry.Source == "" || entry.Tracked || entry.Group != parent {
+				return nil
+			}
+		}
+		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo})
+		return filepath.SkipDir
 	}); walkErr != nil {
 		return nil, fmt.Errorf("failed to walk group '%s': %w", group, walkErr)
 	}

@@ -262,3 +262,38 @@ func TestUninstallMode_WithoutBundleSkills(t *testing.T) {
 		t.Fatalf("undeclared bundle: kept %d, refused %+v; want both targets untouched", len(kept), refused)
 	}
 }
+
+func TestResolveGroupSkills_NamedSkillAndLegacyGroup(t *testing.T) {
+	for _, tc := range []struct {
+		name, group string
+		skill       bool
+	}{
+		{"named skill", "", true},
+		{"legacy record in another group", "team", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := t.TempDir()
+			nested := filepath.Join(source, "pack", "nested")
+			if err := os.MkdirAll(nested, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(nested, "SKILL.md"), nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.skill {
+				if err := os.WriteFile(filepath.Join(source, "pack", "SKILL.md"), nil, 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store := install.NewMetadataStore()
+			store.Entries["pack"] = &install.MetadataEntry{Source: "./pack", Group: tc.group}
+			targets, err := resolveGroupSkills("pack", source, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(targets) != 1 || targets[0].name != "pack/nested" {
+				t.Fatalf("expected only pack/nested, got %v", targets)
+			}
+		})
+	}
+}

@@ -104,7 +104,7 @@ func (m *uninstallMode) withoutBundleSkills(targets []*uninstallTarget) (kept []
 			continue
 		}
 		// resolveGroupSkills fails on a group with no skill left; none is kept then.
-		skills, err := resolveGroupSkills(t.name, m.sourceDir, m.walk)
+		skills, err := resolveGroupSkills(t.name, m.sourceDir, nil, m.walk)
 		if err != nil {
 			continue
 		}
@@ -313,7 +313,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	for _, group := range opts.groups {
-		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.walk)
+		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.store, mode.walk)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
