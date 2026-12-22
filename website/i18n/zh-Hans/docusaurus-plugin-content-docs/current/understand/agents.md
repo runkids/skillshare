@@ -164,7 +164,7 @@ targets:
 - `extension` 隐含 `copy` mode。同时设置 `mode: merge` 或 `mode: symlink` 会报错。
 - Extension 与 extras 使用的是同一套：裸名称会解析到 `~/.config/skillshare/extensions/` 下（project mode 下为 `.skillshare/extensions/`），路径则会被直接使用。脚本约定参见 [Extension 转换](/docs/reference/commands/extras#extension-transforms)。
 - 当 extension 改变了文件扩展名时，孤立清理会跟随新的名称——一旦 target 得到了 `tutor.toml`，遗留的 `tutor.md` 副本就会被移除。
-- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。
+- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。它之前的转换结果会被删除，但你自己编写或修改过的文件会保留。
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
 

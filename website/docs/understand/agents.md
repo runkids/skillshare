@@ -165,7 +165,7 @@ targets:
 - `extension` implies `copy` mode. Setting `mode: merge` or `mode: symlink` alongside it is an error.
 - Extensions are the same ones extras use: a bare name resolves under `~/.config/skillshare/extensions/` (`.skillshare/extensions/` in project mode), a path is used directly. See [Extension transforms](/docs/reference/commands/extras#extension-transforms) for the script contract.
 - When an extension changes the file extension, orphan cleanup follows the new name, so a leftover `tutor.md` copy is removed once the target gets `tutor.toml`.
-- A failing agent is reported and not written; the other agents still sync.
+- A failing agent is reported and not written; the other agents still sync. Its earlier output is removed, but a file you wrote or edited yourself stays.
 
 The web dashboard sets this from the target's **Agents** tab.
 

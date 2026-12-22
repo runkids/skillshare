@@ -164,7 +164,7 @@ targets:
 - `extension` は `copy` モードを暗黙的に指定します。`extension` と併せて `mode: merge` または `mode: symlink` を設定するとエラーになります。
 - Extension は extras で使われるものと同じです。裸の名前は `~/.config/skillshare/extensions/`（Project モードでは `.skillshare/extensions/`）配下で解決され、パスはそのまま使われます。スクリプトの契約については [Extension transforms](/docs/reference/commands/extras#extension-transforms) を参照してください。
 - extension がファイル拡張子を変更する場合、孤立ファイルの掃除は新しい名前に追従します。そのため、Target が `tutor.toml` を取得すると、残っていた `tutor.md` のコピーは削除されます。
-- 失敗した agent は報告され、書き込まれません。他の agent は引き続き sync されます。
+- 失敗した agent は報告され、書き込まれません。他の agent は引き続き sync されます。以前の変換結果は削除されますが、自分で作成または編集したファイルは残ります。
 
 Web ダッシュボードでは、Target の **Agents** タブからこれを設定します。
 
