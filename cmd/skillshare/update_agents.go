@@ -61,7 +61,6 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 			ui.Done(ui.MarkNone, "No agents source directory "+ui.DimText(shortenPath(agentsDir)), 0)
 			return nil
 		}
-
 	}
 
 	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
@@ -531,22 +530,26 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 	if err != nil {
 		return nil, err
 	}
-	var results []check.AgentCheckResult
+	var selected []resource.DiscoveredResource
 	seen := make(map[string]bool)
-	add := func(r check.AgentCheckResult) {
-		if !seen[r.Name] {
-			results = append(results, r)
-			seen[r.Name] = true
+	add := func(r resource.DiscoveredResource) {
+		if !seen[r.RelPath] {
+			selected = append(selected, r)
+			seen[r.RelPath] = true
 		}
 	}
 	if len(names) > 0 {
-		all := check.CheckAllAgents(dir)
+		all, err := resource.AgentKind{}.DiscoverAll(dir)
+		if err != nil {
+			return nil, err
+		}
 		for _, name := range names {
 			stem := strings.TrimSuffix(name, ".md")
 			found := false
 			for _, r := range all {
-				base := filepath.Base(r.Name)
-				if r.Name == name || r.Name == stem || base == name || base == stem {
+				key := strings.TrimSuffix(r.RelPath, ".md")
+				base := filepath.Base(key)
+				if key == name || key == stem || base == name || base == stem {
 					found = true
 					add(r)
 				}
@@ -557,11 +560,14 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 		}
 	}
 	if len(normalized) > 0 {
-		visible := check.CheckAgents(dir)
+		visible, err := resource.AgentKind{}.Discover(dir)
+		if err != nil {
+			return nil, err
+		}
 		for _, group := range normalized {
 			found := false
 			for _, r := range visible {
-				if strings.HasPrefix(r.Name, group+"/") {
+				if matchesAnyGroup(strings.TrimSuffix(r.RelPath, ".md"), []string{group}) {
 					found = true
 					add(r)
 				}
@@ -571,7 +577,7 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 			}
 		}
 	}
-	return results, nil
+	return check.CheckDiscoveredAgents(dir, selected), nil
 }
 
 // validateAgentGroups checks that each group name corresponds to a subdirectory
@@ -742,7 +748,6 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 			ui.Done(ui.MarkNone, "No project agents directory "+ui.DimText(shortenPath(agentsDir)), 0)
 			return nil
 		}
-
 	}
 
 	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
