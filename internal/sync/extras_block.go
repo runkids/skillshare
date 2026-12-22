@@ -298,7 +298,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	}
 	if !ourLink && updated == string(data) {
 		if !dryRun && f.lastBlockMode() != f.Mode {
-			return result, f.recordBlockMode()
+			_ = f.recordBlockMode()
 		}
 		return result, nil
 	}
@@ -340,7 +340,8 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			return nil, fmt.Errorf("failed to record created file: %w", err)
 		}
 	}
-	return result, f.recordBlockMode()
+	_ = f.recordBlockMode()
+	return result, nil
 }
 
 // blockInPlace reports whether b sits where f.Mode puts a block: nothing but

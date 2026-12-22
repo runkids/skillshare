@@ -517,28 +517,39 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 	}
 }
 
+func testBlockReadOnlyState(t *testing.T) {
+	skipUnlessPermissionsEnforced(t)
+	src, tgt := setupExtraFileTest(t, "body")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if err := os.WriteFile(f.Target, []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	dir := extraBackupDir(f.Target)
+	if err := os.MkdirAll(filepath.Dir(dir), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0555); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err == nil {
+		t.Fatal("expected read-only state directory to prevent sync")
+	}
+	if got := readFile(t, f.Target); got != "local" {
+		t.Errorf("failed sync wrote %q", got)
+	}
+	f.Mode = "prepend"
+	for i := 1; i <= 2; i++ {
+		if _, err := SyncExtraFile(f, false, ""); err != nil {
+			t.Errorf("prepend sync %d: %v", i, err)
+		}
+	}
+	if got := readFile(t, f.Target); !strings.Contains(got, "body") || !strings.HasSuffix(got, "local") {
+		t.Errorf("unexpected prepend result %q", got)
+	}
+}
+
 func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
-	t.Run("readonly", func(t *testing.T) {
-		skipUnlessPermissionsEnforced(t)
-		src, tgt := setupExtraFileTest(t, "body")
-		f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
-		if err := os.WriteFile(f.Target, []byte("local"), 0644); err != nil {
-			t.Fatal(err)
-		}
-		dir := extraBackupDir(f.Target)
-		if err := os.MkdirAll(filepath.Dir(dir), 0755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(dir, 0555); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := SyncExtraFile(f, false, ""); err == nil {
-			t.Fatal("expected read-only state directory to prevent sync")
-		}
-		if got := readFile(t, f.Target); got != "local" {
-			t.Errorf("failed sync wrote %q", got)
-		}
-	})
+	t.Run("readonly", testBlockReadOnlyState)
 
 	for _, tc := range []struct {
 		modes   []string
