@@ -23,7 +23,12 @@ func pluginReleaseRepo(source string) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err == nil && strings.EqualFold(u.Host, "github.com") {
-		repo := strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(u.EscapedPath(), "/"), "/"), ".git")
+		path := u.EscapedPath()
+		// Claude git-subdir bindings save a folder URL with a separate policy.
+		if base, folder, ok := strings.Cut(path, "/tree/HEAD/"); ok && validPluginSubdir(folder) {
+			path = base
+		}
+		repo := strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(path, "/"), "/"), ".git")
 		if _, name, _ := strings.Cut(repo, "/"); githubRepo.MatchString(repo) && strings.Trim(name, ".") != "" {
 			return repo, nil
 		}

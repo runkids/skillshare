@@ -227,6 +227,13 @@ func TestPluginReleaseFlowReviewBranchAhead(t *testing.T) {
 	if decl.Track != "" || decl.TagPrefix != nil || decl.SourceRef != "main" {
 		t.Fatalf("ref did not clear policy: %+v", decl)
 	}
+	named.SourceRef, named.Track, named.TagPrefix = "", "release", releaseAddRequest().TagPrefix
+	b.apply(named)
+	decl = readState(t, b.service).intent["demo"].Bindings["claude"]
+	if decl.SourceRef != "" || decl.Track != "release" {
+		t.Fatalf("release did not clear ref: %+v", decl)
+	}
+	assertReleaseSnapshot(t, b, f.tag, f.first, "Hello")
 }
 
 func TestPluginReleaseFlowFailureIsolated(t *testing.T) {

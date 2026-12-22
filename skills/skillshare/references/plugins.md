@@ -40,6 +40,10 @@ To follow a branch again after a pin, run `plugin update NAME --source-ref BRANC
 ref becomes that branch, and later updates fetch its latest commit. Pin a tag or commit only
 when the user asks for that version.
 
+Upgrade every machine sharing the configuration before choosing release tracking. Older versions reject the new fields.
+
+A named update with `--track release` replaces the saved ref. Changing the prefix switches release series, so version comparisons apply only within the same prefix.
+
 For a GitHub Git source managed by Skillshare, use `--track release` on
 `plugin add` or a named `plugin update` only when the user wants stable releases.
 The literal tag prefix defaults to `v`. Use `--tag-prefix ""` for bare versions
@@ -65,7 +69,7 @@ link. For a Herdr mod, pass its package folder (containing `mods/`) or the GitHu
 A local source takes no `--source-ref`; run `git -C CLONE pull --ff-only` before checking for
 updates. Do not check out a release tag unless the user asked for that version.
 
-For a Claude marketplace `git-subdir` entry, verify the repository, folder and ref in discovery. Only the same GitHub repository is supported. Add from the marketplace; `check` and `update` follow the saved folder and ref. Stop if preview shows an ID change: Claude settings do not transfer automatically.
+For a Claude marketplace `git-subdir` entry, verify the repository, folder and ref in discovery. Only the same GitHub repository is supported. Add from the marketplace; `check` and `update` follow the saved folder and ref. Stop if preview shows an ID change: Claude settings do not transfer automatically. With `--track release`, Skillshare reads the folder at the selected release commit and ignores the entry’s ref. Preview shows the tag and commit. If the folder is missing, the existing installation stays in place.
 
 After installing or updating a Codex plugin that declares hooks, remind the user to review them in `/hooks`. Resume an open session if it still reports the old error.
 

@@ -61,7 +61,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync` は、この環境に CLI がインストールされていない Agent をスキップします。共有 config が一部の環境にしかない Agent に package をバインドしていても動作します。スキップした Agent ごとに `skipped: omp (not installed here)` のような行を 1 行表示し、残りを適用して終了コードは 0 のままです。`--json` では `skippedTargets` に一覧されます。スキップした binding は宣言、レシート、保留中の削除を保持するため、CLI をインストールした後の次の sync で完了します。その source は取得しないため、この環境に存在しなくてもかまいません。そのような環境で `sync --target omp` を指定した場合、インストール済みでも失敗する CLI、ほかのすべてのアクションは、これまでどおりブロックされます。
 
-Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。
+Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。 `--track release` ではエントリの ref を無視し、選択したリリースのコミットからフォルダを読みます。プレビューにはタグとコミットが表示され、フォルダがなければ既存のインストールを維持します。
 
 フックを宣言する Codex プラグインのインストールや更新に成功すると、Skillshare は `/hooks` での確認を促します。開いているセッションに以前のエラーが残る場合は、そのセッションを再開してください。
 
@@ -491,6 +491,10 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
 ダッシュボードでプラグインを追加または編集する場合は、**GitHub の安定版リリースを追跡** を選び、**タグの接頭辞** に `codex-v` を入力します。CLI では `--track release` と `--source-ref` のどちらか一方を指定します。適用前に JSON プレビューの `releaseTag` と `commit` を確認してください。
 
 Skillshare は接頭辞が完全に一致する公開リリースから、接頭辞を除いた SemVer が最も高い安定版を選びます。この例では `codex-v0.8.0-rc.1` や `claude-code-v3.12.0` を除外して `codex-v0.7.1` を選びます。下書き、プレリリース、タグだけのものは対象外です。Skillshare が直接解決する GitHub の Git ソース専用で、ローカルディレクトリ、npm、ネイティブマーケットプレイスからのインポート、展開済みバンドルには使えません。
+
+旧バージョンは新しい設定項目を拒否するため、リリース追跡を選ぶ前に設定を共有するすべてのマシンをアップグレードしてください。
+
+名前を指定した更新で `--track release` を使うと保存済みの ref を置き換えます。バージョンは同じ接頭辞の中でのみ比較します。
 
 共有設定には `track: release` と任意の `tag_prefix`、ローカルには `release_tag`、コミット、ダイジェストを保存します。初回同期と設定変更時にリリースを解決し、通常の同期では現行版を維持します。`plugin check` で候補を確認し、`plugin update --all` で一度だけ更新します。取得失敗、該当なし、タグの移動、旧版への後退があれば、その対象を変更せず他の更新を続けます。
 

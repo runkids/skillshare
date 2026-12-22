@@ -61,7 +61,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
-Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지정할 수 있습니다. `discover`는 저장소, 폴더, ref를 표시합니다. `add`는 해당 위치에서 매니페스트를 읽고 `check`와 `update`에 사용할 폴더와 ref를 저장합니다. 브랜치가 사라져도 설치된 사본은 유지됩니다. Claude ID가 바뀌면 미리보기에 두 ID를 표시하고 중복 설치를 막습니다. 설정은 자동으로 이전되지 않습니다.
+Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지정할 수 있습니다. `discover`는 저장소, 폴더, ref를 표시합니다. `add`는 해당 위치에서 매니페스트를 읽고 `check`와 `update`에 사용할 폴더와 ref를 저장합니다. 브랜치가 사라져도 설치된 사본은 유지됩니다. Claude ID가 바뀌면 미리보기에 두 ID를 표시하고 중복 설치를 막습니다. 설정은 자동으로 이전되지 않습니다. `--track release`는 항목의 ref를 무시하고 선택한 릴리스 커밋에서 폴더를 읽습니다. 미리보기에 태그와 커밋이 표시되며 폴더가 없으면 기존 설치를 유지합니다.
 
 훅을 선언하는 Codex 플러그인을 설치하거나 업데이트하면 성공 후 `/hooks`에서 검토하라는 안내가 표시됩니다. 열려 있는 세션에 이전 오류가 계속 표시되면 세션을 재개하세요.
 
@@ -388,6 +388,10 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
 대시보드에서 플러그인을 추가하거나 편집할 때 **GitHub 안정 릴리스 추적**을 선택하고 **태그 접두사**에 `codex-v`를 입력합니다. CLI에서는 `--track release`와 `--source-ref` 중 하나만 지정합니다. 적용 전에 JSON 미리보기에서 `releaseTag`와 `commit`을 확인하세요.
 
 Skillshare는 접두사가 정확히 일치하는 공개 릴리스에서 접두사를 뺀 SemVer가 가장 높은 안정판을 선택합니다. 이 예에서는 `codex-v0.8.0-rc.1`과 `claude-code-v3.12.0`을 제외하고 `codex-v0.7.1`을 선택합니다. 초안, 사전 릴리스, 릴리스 없는 태그는 무시합니다. Skillshare가 직접 해석하는 GitHub Git 소스만 지원하며 로컬 디렉터리, npm, 네이티브 마켓플레이스에서 가져온 항목과 압축 해제한 번들은 제외합니다.
+
+이전 버전은 새 필드를 거부하므로 릴리스 추적을 선택하기 전에 설정을 공유하는 모든 기기를 업그레이드하세요.
+
+이름을 지정한 업데이트에서 `--track release`는 저장된 ref를 대체합니다. 버전은 접두사가 같을 때만 비교합니다.
 
 공유 설정에는 `track: release`와 선택 사항인 `tag_prefix`를, 로컬에는 `release_tag`, 커밋과 다이제스트를 저장합니다. 최초 동기화 또는 정책 변경 시 릴리스를 조회하고 일반 동기화에서는 설치 버전을 유지합니다. `plugin check`로 후보를 확인하고 `plugin update --all`로 한 번만 업데이트합니다. 조회 실패, 일치하는 릴리스 없음, 태그 이동 또는 버전 하락 시 해당 바인딩을 그대로 두고 다른 업데이트를 계속합니다.
 

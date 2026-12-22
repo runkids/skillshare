@@ -66,7 +66,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync` 會略過 CLI 未安裝在本機的 Agent，因此共用設定可以把套件綁定到只有部分機器才有的 Agent。每個被略過的 Agent 輸出一行，例如 `skipped: omp (not installed here)`，其餘照常套用，結束碼仍為 0；`--json` 會把它們列在 `skippedTargets`。被略過的綁定保留其宣告、回執與待處理的移除，安裝 CLI 後下一次 sync 會完成。它的 source 不會被抓取，所以本機上不需要有。在這樣的機器上以 `sync --target omp` 指定它、CLI 已安裝但執行失敗，以及其他所有動作，仍會被擋下。
 
-Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資料夾。`discover` 會顯示儲存庫、資料夾和 ref。`add` 從該位置讀取 manifest，並儲存資料夾和 ref 供 `check` 與 `update` 使用。分支消失時，已安裝的副本保持不變。如果 Claude ID 會改變，預覽會列出新舊 ID 並阻止重複安裝。設定不會自動轉移。
+Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資料夾。`discover` 會顯示儲存庫、資料夾和 ref。`add` 從該位置讀取 manifest，並儲存資料夾和 ref 供 `check` 與 `update` 使用。分支消失時，已安裝的副本保持不變。如果 Claude ID 會改變，預覽會列出新舊 ID 並阻止重複安裝。設定不會自動轉移。 使用 `--track release` 時，Skillshare 會忽略項目的 ref，從所選發布版本的提交讀取資料夾。預覽顯示標籤和提交。若資料夾不存在，則保留現有安裝。
 
 成功安裝或更新宣告 hooks 的 Codex 外掛後，Skillshare 會提醒你到 `/hooks` 檢查。若已開啟的工作階段仍顯示舊錯誤，請重新接續該工作階段。
 
@@ -492,6 +492,10 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
 在儀表板新增或編輯外掛時，勾選**追蹤 GitHub 穩定版本**，將**標籤前綴**設為 `codex-v`。在命令列中，`--track release` 和 `--source-ref` 只能擇一使用。套用前請檢查 JSON 預覽中的 `releaseTag` 和 `commit`。
 
 Skillshare 從已發行版本中篩選前綴完全相符的標籤，移除前綴後依 SemVer 選擇最高穩定版。本例會排除 `codex-v0.8.0-rc.1` 和 `claude-code-v3.12.0`，選取 `codex-v0.7.1`。草稿、預發行版與未發行的標籤都會略過。僅支援 Skillshare 直接解析的 GitHub Git 來源，不支援本機目錄、npm、從原生市集匯入的外掛或已解開的外掛。
+
+舊版不接受新欄位，請先升級共用設定的所有機器，再選擇追蹤發布版本。
+
+按名稱更新時，`--track release` 會取代已儲存的 ref。僅在前綴相同時比較版本。
 
 共用設定儲存 `track: release` 和選用的 `tag_prefix`，本機記錄儲存 `release_tag`、commit 和摘要。首次同步或策略變更時會解析版本，日常同步保留已安裝的版本。用 `plugin check` 查看候選版本，`plugin update --all` 只安裝一次。查詢失敗、找不到相符版本、標籤指向變更或版本倒退時，該綁定維持原狀，其他更新繼續。
 

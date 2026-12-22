@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -90,6 +91,83 @@ func TestClaudeGitSubdirLifecycle(t *testing.T) {
 		t.Fatalf("missing folder or ref: %s", data)
 	}
 	add := Request{Action: "add", Source: "example/plugins", Plugin: "demo", Targets: []string{"claude"}}
+	t.Run("release keeps reviewed commit", func(t *testing.T) {
+		tag, sha := "v1.0.0", git("rev-parse", "main")
+		prev := lookupPluginRelease
+		t.Cleanup(func() { lookupPluginRelease = prev })
+		lookupPluginRelease = func(_ context.Context, source, _ string) (string, string, error) {
+			if repo, err := pluginReleaseRepo(source); err != nil || repo != "example/plugins" {
+				t.Fatalf("wrong release source: %s", source)
+			}
+			return tag, sha, nil
+		}
+		release := add
+		release.Track = "release"
+		a, _ := releaseHost(t)
+		svc := *a.service
+		svc.reads = &reads{}
+		for _, tc := range []struct {
+			track, ref, want string
+		}{
+			{"release", "", tag},
+			{"", sha, "release/claude"},
+		} {
+			found, err := svc.discoverPolicy(t.Context(), declaration{Source: add.Source, Track: tc.track, SourceRef: tc.ref})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if folder := found.Candidates[0].TargetInfo["claude"].GitSubdir; folder == nil || folder.Ref != tc.want {
+				t.Fatalf("track %q: folder %+v, want ref %q", tc.track, folder, tc.want)
+			}
+		}
+		assertBinding := func(b Binding, version string) {
+			t.Helper()
+			if b.ReleaseTag != tag || b.Commit != sha || b.SourceRef != "" || b.Version != version || b.Source != remote+"/tree/HEAD/plugins/claude" {
+				t.Fatalf("wrong release folder: %+v", b)
+			}
+		}
+		record := release
+		record.Targets = nil
+		assertBinding(a.preview(record).Changes[0].Binding, "1.0.0")
+		change := a.preview(release).Changes[0]
+		assertBinding(change.Binding, "1.0.0")
+		if strings.Contains(change.Message, "release/claude") {
+			t.Fatalf("preview advertised ignored ref: %s", change.Message)
+		}
+		a.apply(release)
+		b, _ := releaseHost(t)
+		b.receive(a)
+		sync := Request{Action: "sync"}
+		assertBinding(b.preview(sync).Changes[0].Binding, "1.0.0")
+		b.apply(sync)
+		binding := func() Binding { return hostPackages(t, b.service)["demo"].Bindings["claude"] }
+		assertBinding(binding(), "1.0.0")
+		git("checkout", "-b", "published")
+		defer git("checkout", "main")
+		writePluginFile(t, repo, ".agents/plugins/marketplace.json", `{"name":"codex","plugins":[{"name":"demo","source":"./codex"}]}`)
+		writePluginFile(t, repo, "codex/.codex-plugin/plugin.json", `{"name":"demo","version":"4.0.0"}`)
+		commit("1.0.1")
+		tag, sha = "v1.0.1", git("rev-parse", "HEAD")
+		mixed, _ := releaseHost(t)
+		mixed.apply(release)
+		if pack := hostPackages(t, mixed.service)["demo"]; pack.Track != "release" || pack.Source != remote+".git" {
+			t.Fatalf("lost catalog policy: %+v", pack)
+		}
+		check := Request{Action: "check", Name: "demo", Targets: add.Targets}
+		assertBinding(b.preview(check).Changes[0].Binding, "1.0.1")
+		update := Request{Action: "update", Name: "demo", Targets: add.Targets}
+		b.apply(update)
+		assertBinding(binding(), "1.0.1")
+		same := unchanged(t, b.service.ConfigPath, b.service.statePath(), filepath.Join(b.service.snapshotPath(binding(), "claude"), "content", ".claude-plugin", "plugin.json"))
+		revision := b.preview(update).Revision
+		git("rm", manifest)
+		git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "remove folder")
+		tag, sha = "v1.0.2", git("rev-parse", "HEAD")
+		if _, err := b.service.Apply(t.Context(), update, revision); err == nil || !strings.Contains(err.Error(), "plugins/claude") {
+			t.Fatalf("missing folder: %v", err)
+		}
+		same()
+	})
 	// A local checkout can prove its repository, but its own files are not the release.
 	git("remote", "add", "origin", "example/plugins")
 	if marketplaceRepo(repo, repo) != "" {

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -88,6 +90,10 @@ func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery
 	if _, err := hex.DecodeString(rel.commit); err != nil || len(rel.commit) != 40 || rel.tag == "" {
 		return nil, fmt.Errorf("release lookup returned an invalid tag or commit")
 	}
+	return s.discoverRelease(ctx, d, rel)
+}
+
+func (s *Service) discoverRelease(ctx context.Context, d declaration, rel resolvedRelease) (*Discovery, error) {
 	found, err := s.discover(ctx, d.Source, rel.commit, d.Entry)
 	if err != nil {
 		return nil, err
@@ -96,6 +102,18 @@ func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery
 		return nil, fmt.Errorf("release %s checkout does not match reviewed commit %s", rel.tag, rel.commit)
 	}
 	out := *found
+	out.Candidates = slices.Clone(found.Candidates)
+	for i, candidate := range out.Candidates {
+		info := candidate.TargetInfo["claude"]
+		if info.GitSubdir == nil {
+			continue
+		}
+		folder := *info.GitSubdir
+		folder.Ref = rel.tag
+		info.GitSubdir = &folder
+		out.Candidates[i].TargetInfo = maps.Clone(candidate.TargetInfo)
+		out.Candidates[i].TargetInfo["claude"] = info
+	}
 	out.SourceRef, out.Track, out.TagPrefix, out.ReleaseTag = "", d.Track, d.TagPrefix, rel.tag
 	return &out, nil
 }
@@ -131,7 +149,11 @@ func releaseContains(ctx context.Context, source, commit, installed string) bool
 	if _, err := hex.DecodeString(installed); err != nil {
 		return false
 	}
-	url, err := remoteURL(source)
+	repo, err := pluginReleaseRepo(source)
+	if err != nil {
+		return false
+	}
+	url, err := remoteURL(repo)
 	if err != nil {
 		return false
 	}

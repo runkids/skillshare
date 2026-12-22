@@ -68,8 +68,15 @@ func (g GitSubdir) String() string {
 	return g.Repo + " · " + g.Path + " · " + ref
 }
 
-func (s *Service) subdirPackage(ctx context.Context, g GitSubdir, name string) (*Discovery, Candidate, error) {
-	d, err := s.discover(ctx, g.folder(), g.Ref, "")
+func (s *Service) subdirPackage(ctx context.Context, catalog *Discovery, g GitSubdir, name string) (*Discovery, Candidate, error) {
+	var d *Discovery
+	var err error
+	if catalog.Track != "" {
+		recipe := declaration{Source: g.folder(), Track: catalog.Track, TagPrefix: catalog.TagPrefix}
+		d, err = s.discoverRelease(ctx, recipe, resolvedRelease{tag: catalog.ReleaseTag, commit: catalog.Commit})
+	} else {
+		d, err = s.discover(ctx, g.folder(), g.Ref, "")
+	}
 	if err != nil {
 		return nil, Candidate{}, err
 	}

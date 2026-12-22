@@ -95,7 +95,7 @@ CLI that is installed but failing, and every other action still block.
 `sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
 `--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
-Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
+Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically. With `--track release`, Skillshare reads the folder at the selected release commit and ignores the entry’s ref. Preview shows the tag and commit. If the folder is missing, the existing installation stays in place.
 
 After a successful install or update of a Codex plugin that declares hooks, Skillshare reminds you to review them in `/hooks`. If an open session still reports the old error, resume it.
 
@@ -777,6 +777,10 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
 In the dashboard, select **Follow stable GitHub releases** when adding or editing the plugin and set **Tag prefix** to `codex-v`. On the CLI, choose either `--track release` or `--source-ref`. In the JSON preview, check `releaseTag` and `commit` before applying.
 
 Skillshare strips the exact prefix and picks the highest stable SemVer across published releases. Here `codex-v0.7.1` wins over `codex-v0.8.0-rc.1` and `claude-code-v3.12.0`. Drafts, prereleases and tags without a release are ignored. Only GitHub Git sources resolved by Skillshare qualify. Local directories, npm packages, native marketplace imports and unpacked bundles are excluded.
+
+Upgrade every machine sharing the configuration before choosing release tracking. Older versions reject the new fields.
+
+A named update with `--track release` replaces the saved ref. Changing the prefix switches release series, so version comparisons apply only within the same prefix.
 
 Shared configuration stores `track: release` and the optional `tag_prefix`. The local receipt keeps `release_tag`, commit and digest. First sync and policy changes resolve the release. Routine sync leaves the installed version in place. `plugin check` previews the candidate and `plugin update --all` installs it once. A failed lookup, missing match, moved tag or lower version leaves that binding untouched while other updates continue.
 
