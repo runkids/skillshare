@@ -1295,7 +1295,7 @@ func TestDeleteRemoteExtraDropsProjectPin(t *testing.T) {
 	if err != nil || strings.Contains(string(ignore), "extras/rules/") {
 		t.Fatalf("ignore after deletion: %s, %v", ignore, err)
 	}
-	lock, err := install.LoadExtrasLock(projectdir.Resolve(root))
+	lock, err = install.LoadExtrasLock(projectdir.Resolve(root))
 	if err != nil {
 		t.Fatal(err)
 	}
