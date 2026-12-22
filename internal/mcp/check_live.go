@@ -20,6 +20,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"github.com/tailscale/hujson"
 )
 
 // A live probe speaks MCP revision 2026-07-28 and falls back to the initialize handshake of
@@ -46,7 +49,8 @@ type CheckLive struct {
 	ToolNames []string `json:"toolNames,omitempty"`
 	// ToolTokens estimates what every listed tool's name, description and input schema
 	// cost a model's context before it calls any of them.
-	ToolTokens int `json:"toolTokens"`
+	ToolTokens int         `json:"toolTokens"`
+	Review     *ToolReview `json:"review,omitempty"`
 }
 
 type LiveServerInfo struct {
@@ -55,13 +59,14 @@ type LiveServerInfo struct {
 }
 
 // checkLive probes, a few at a time, each selected server that passed the static checks.
-func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions) {
+func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions) error {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = DefaultLiveTimeout
 	}
 	slots := make(chan struct{}, liveConcurrency)
-	baseline := s.loadToolBaseline(len(report.Servers), opts.AcceptTools)
+	baseline := s.loadToolBaseline()
+	probes := make([]*liveProbe, len(report.Servers))
 	costs := make([]*ToolCost, len(report.Servers))
 	var wg sync.WaitGroup
 	for i := range report.Servers {
@@ -77,6 +82,7 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			dir = users[0]
 		}
 		p := newLiveProbe(server, dir, timeout, opts)
+		probes[i] = p
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -86,14 +92,49 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			result.Live = live
 			result.Findings = append(result.Findings, finding)
 			if live != nil {
-				result.Findings = append(result.Findings, baseline.compare(i, result.Project, result.Name, p.toolHashes)...)
+				var findings []CheckFinding
+				live.Review, findings = baseline.compare(result.Project, result.Name, p)
+				result.Findings = append(result.Findings, findings...)
 				costs[i] = &ToolCost{Tools: live.Tools, Tokens: live.ToolTokens, Checked: time.Now().UTC()}
 			}
 		}()
 	}
 	wg.Wait()
-	baseline.save(s, report)
 	s.saveToolCosts(report, costs)
+	if !opts.AcceptTools {
+		return nil
+	}
+	rev := opts.AcceptRevision
+	if rev != "" && baseline.err != nil {
+		return baseline.err
+	}
+	for i := range report.Servers {
+		result := &report.Servers[i]
+		if result.Live == nil || result.Live.Review == nil {
+			continue
+		}
+		revision := result.Live.Review.Revision
+		if rev != "" && rev != revision {
+			continue
+		}
+		if err := baseline.accept(s, result.Project, result.Name, probes[i]); err != nil {
+			if rev != "" {
+				return err
+			}
+			result.Findings = append(result.Findings, CheckFinding{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("could not save the tool baseline: %v", err)})
+			continue
+		}
+		result.Live.Review = nil
+		result.Findings = slices.DeleteFunc(result.Findings, func(f CheckFinding) bool { return f.Check == "tool-change" })
+		result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: "accepted tool definitions"})
+		if rev != "" {
+			return nil
+		}
+	}
+	if rev != "" {
+		return fmt.Errorf("revision %s no longer matches; run the live check again and review what it reports", rev)
+	}
+	return nil
 }
 
 func liveSkipReason(server Server, findings []CheckFinding) string {
@@ -117,8 +158,8 @@ type liveProbe struct {
 	headers http.Header
 	// secrets are the resolved env, header and token values, longest first.
 	secrets []string
-	// toolHashes is each listed tool's definition hash by redacted name, set by a probe.
-	toolHashes map[string]string
+	// tools holds the original definitions keyed by redacted name.
+	tools map[string]probedTool
 }
 
 func newLiveProbe(server Server, root string, timeout time.Duration, opts CheckOptions) *liveProbe {
@@ -160,6 +201,17 @@ func newLiveProbe(server Server, root string, timeout time.Duration, opts CheckO
 	}
 	slices.SortFunc(p.secrets, func(a, b string) int { return len(b) - len(a) })
 	return p
+}
+
+// invalidToolFields reports a control character in a tool's name or field names, which could
+// rewrite the review lines a terminal shows.
+func invalidToolFields(name string, fields map[string]json.RawMessage) bool {
+	for key := range fields {
+		if strings.IndexFunc(key, unicode.IsControl) >= 0 {
+			return true
+		}
+	}
+	return strings.IndexFunc(name, unicode.IsControl) >= 0
 }
 
 // redact removes every configured value from text a server or the network produced.
@@ -210,12 +262,18 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 	live.ServerInfo.Name = p.redact(live.ServerInfo.Name)
 	live.ServerInfo.Version = p.redact(live.ServerInfo.Version)
 	// The pin file is keyed by the redacted name, so a configured value never reaches it.
-	hashes := map[string]string{}
+	tools := map[string]probedTool{}
 	for i, name := range live.ToolNames {
 		live.ToolNames[i] = p.redact(name)
-		hashes[live.ToolNames[i]] = p.toolHashes[name]
+		tool := p.tools[name]
+		fields := map[string]string{}
+		for key, h := range tool.fields {
+			fields[p.redact(key)] = h
+		}
+		tool.fields = fields
+		tools[live.ToolNames[i]] = tool
 	}
-	p.toolHashes = hashes
+	p.tools = tools
 	return live, nil
 }
 
@@ -239,8 +297,7 @@ func ProbeDraft(server Server, root string, opts CheckOptions) (DraftProbe, erro
 		opts.LookPath = exec.LookPath
 	}
 	// Only the connection matters; a half-written tool policy must not stop a probe.
-	server = Server{Transport: server.Transport, Command: server.Command, Args: server.Args, URL: server.URL,
-		Env: server.Env, Headers: server.Headers, BearerToken: server.BearerToken}
+	server = server.connection()
 	if err := server.Validate("draft"); err != nil {
 		return DraftProbe{}, err
 	}
@@ -422,7 +479,7 @@ func (p *liveProbe) discover(ctx context.Context, conn rpcConn, wait time.Durati
 	}
 	live := &CheckLive{ProtocolVersion: liveProtocolVersion, ServerInfo: result.Meta.ServerInfo}
 	if _, ok := result.Capabilities["tools"]; ok {
-		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, p.modernParams, false)
+		live.ToolNames, p.tools, live.ToolTokens, err = listTools(ctx, conn, p.modernParams, false)
 		live.Tools = len(live.ToolNames)
 	}
 	return live, err
@@ -451,7 +508,7 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 	if _, ok := result.Capabilities["tools"]; ok {
 		var err error
 		// 2025-11-25 servers may end a list with an empty nextCursor.
-		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, func(cursor *string) map[string]any {
+		live.ToolNames, p.tools, live.ToolTokens, err = listTools(ctx, conn, func(cursor *string) map[string]any {
 			if cursor == nil {
 				return map[string]any{}
 			}
@@ -465,19 +522,25 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 	return live, nil
 }
 
-// listTools returns the tool names, by name a hash of each tool's definition, and the tokens
+type probedTool struct {
+	v1     string
+	fields map[string]string
+	raw    json.RawMessage
+}
+
+// listTools returns the names, definitions and estimated tokens
 // all the definitions cost together. It reads every page until the probe's time limit: a list
 // cut short would pin only part of the tools, while an Agent reads the rest. A null or missing
 // nextCursor ends the list; an empty one ends it only when emptyEnds is set, since MCP
 // 2026-07-28 makes an empty string a valid cursor.
-func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) map[string]any, emptyEnds bool) ([]string, map[string]string, int, error) {
-	names, hashes, tokens := []string{}, map[string]string{}, 0
+func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) map[string]any, emptyEnds bool) ([]string, map[string]probedTool, int, error) {
+	names, tools, tokens := []string{}, map[string]probedTool{}, 0
 	var cursor *string
 	seen := map[[sha256.Size]byte]bool{} // a digest, so a server's long cursors are not all kept
 	for {
 		var page struct {
-			Tools      []liveTool `json:"tools"`
-			NextCursor *string    `json:"nextCursor"`
+			Tools      []json.RawMessage `json:"tools"`
+			NextCursor *string           `json:"nextCursor"`
 		}
 		if err := callResult(ctx, conn, "tools/list", params(cursor), &page); err != nil {
 			if cursor != nil && ctx.Err() != nil {
@@ -485,14 +548,35 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 			}
 			return nil, nil, 0, fmt.Errorf("tools/list: %w", err)
 		}
-		for _, tool := range page.Tools {
+		if page.Tools == nil {
+			return nil, nil, 0, badReply("tools/list returned no tools array")
+		}
+		for _, raw := range page.Tools {
+			var fields map[string]json.RawMessage
+			var tool liveTool
+			value, err := hujson.Parse(raw)
+			if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(fields["name"], &tool.Name) != nil || tool.Name == "" || invalidToolFields(tool.Name, fields) {
+				return nil, nil, 0, badReply("tools/list returned an invalid tool")
+			}
+			if _, ok := tools[tool.Name]; ok {
+				return nil, nil, 0, badReply("tools/list returned duplicate tool names")
+			}
+			fieldHashes := map[string]string{}
+			for key, val := range fields {
+				if key != "name" {
+					data, _ := json.Marshal(canonicalJSON(val))
+					fieldHashes[key] = digest(data)
+				}
+			}
+			tool.Description, tool.InputSchema = fields["description"], fields["inputSchema"]
+			hash := tool.hash()
 			names = append(names, tool.Name)
-			hashes[tool.Name] = tool.hash()
+			tools[tool.Name] = probedTool{v1: hash, fields: fieldHashes, raw: raw}
 			tokens += tool.tokens()
 		}
 		next := page.NextCursor
 		if next == nil || emptyEnds && *next == "" {
-			return names, hashes, tokens, nil
+			return names, tools, tokens, nil
 		}
 		key := sha256.Sum256([]byte(*next))
 		if seen[key] {

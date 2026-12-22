@@ -11,10 +11,9 @@ import (
 // config and no operation log entry. Findings that are errors still return 200; only a
 // check that cannot run fails the request. ?dns=0 skips host lookups. ?live=1 also probes
 // the servers, as `mcp check --live` does, and each server's live result lists the tool
-// names it reported; it also pins and compares tool definitions as the CLI does, which
-// writes mcp/tool-pins.json, but never accepts a change, and records the tool token counts
-// in mcp/tool-costs.json. Repeated ?name= limits the check
-// to those servers.
+// names it reported. It compares them with the saved baseline and records token counts
+// in mcp/tool-costs.json. Baseline approval is a CLI operation. Repeated ?name= limits
+// the check to those servers.
 func (s *Server) handleMCPCheck(w http.ResponseWriter, r *http.Request) {
 	// Release s.mu before the lookups and probes: every other API request waits on it.
 	s.mu.RLock()

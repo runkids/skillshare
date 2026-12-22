@@ -62,7 +62,8 @@ type CheckOptions struct {
 	Live bool
 	// AcceptTools, with Live, records the tool definitions a probe returns as the new baseline
 	// instead of reporting how they differ from the old one.
-	AcceptTools bool
+	AcceptTools    bool
+	AcceptRevision string
 	// Timeout bounds each live probe; zero means DefaultLiveTimeout.
 	Timeout time.Duration
 	// ClientVersion is the clientInfo version a live probe sends.
@@ -242,7 +243,9 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result.Findings = append(result.Findings, f)
 	}
 	if opts.Live {
-		s.checkLive(source, report, opts)
+		if err := s.checkLive(source, report, opts); err != nil {
+			return nil, err
+		}
 	}
 	for i := range report.Servers {
 		result := &report.Servers[i]
