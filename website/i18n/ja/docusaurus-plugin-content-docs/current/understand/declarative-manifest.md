@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-すでに存在する skill は自動的にスキップされます。Project mode では、インストール済みのコミットがロックファイルと異なる skill は、代わりに固定されたコミットへ移動します。
+すでに存在する skill は自動的にスキップされます。Project mode では、インストール済みのコミットがロックファイルと異なる skill は、代わりに固定されたコミットへ移動します。ただし、手元で変更した skill は移動しません。[ロックファイル](./project-skills.md#lockfile)を参照してください。
 
 ### 自動的な整合性維持
 

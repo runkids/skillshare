@@ -68,7 +68,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-Skills that already exist are skipped automatically. In project mode, a skill whose installed commit differs from the lockfile is brought to the locked commit instead.
+Skills that already exist are skipped automatically. In project mode, a skill whose installed commit differs from the lockfile is brought to the locked commit instead, unless you changed it: see [Lockfile](./project-skills.md#lockfile).
 
 ### Automatic Reconciliation
 

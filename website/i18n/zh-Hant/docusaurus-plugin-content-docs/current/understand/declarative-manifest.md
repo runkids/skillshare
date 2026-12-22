@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-已存在的 skills 會自動被略過。在 project mode 中，若某個 skill 已安裝的 commit 與 lockfile 不同，則會改為把它移動到釘選的 commit。
+已存在的 skills 會自動被略過。在 project mode 中，若某個 skill 已安裝的 commit 與 lockfile 不同，則會改為把它移動到釘選的 commit，但你修改過的 skill 不會被移動。詳見 [Lockfile](./project-skills.md#lockfile)。
 
 ### 自動同步協調
 

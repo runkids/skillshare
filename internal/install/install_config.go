@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -12,6 +13,12 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 	"skillshare/internal/validate"
+)
+
+// Why an installed copy stays where it is although the lockfile moved on.
+var (
+	errLocalChanges = errors.New("local changes since install, not moved to the locked commit; use --force to replace them")
+	errOwnCommits   = errors.New("local commits, not moved to the locked commit; use --force to replace them")
 )
 
 // configSkillEntry pairs a SkillEntryDTO with its parsed Source.
@@ -264,6 +271,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
 				continue
+			}
+			if !opts.Force {
+				if entry := store.GetByPath(displayName); entry.LocallyModified(destPath, opts.SourceFollow) {
+					fail(displayName, errLocalChanges)
+					continue
+				}
 			}
 			if opts.DryRun {
 				if !opts.Quiet {
