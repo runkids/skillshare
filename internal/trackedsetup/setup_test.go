@@ -56,7 +56,7 @@ func TestReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Revision == next.Revision {
+	if p.Snapshot == next.Snapshot {
 		t.Fatal("dependency change missed")
 	}
 	if _, err := os.Stat(filepath.Join(p.Snapshot, "hooks/check.js")); err != nil {
@@ -78,18 +78,32 @@ func TestRejectUnsafeInput(t *testing.T) {
 	cfg, root := fixture(t)
 	file := filepath.Join(root, "hooks/hooks.json")
 	valid := strings.ReplaceAll(manifest, "@@", "${PLUGIN_ROOT}")
-	for _, body := range []string{strings.ReplaceAll(manifest, "@@", "/tmp"), strings.Replace(valid, "60", "0", 1), `{"hooks":{}}`} {
-		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+	for _, tc := range []struct {
+		body, selection string
+		reject          bool
+	}{
+		{strings.ReplaceAll(manifest, "@@", "/tmp"), "*", true},
+		{strings.Replace(valid, "60", "0", 1), "*", true},
+		{`{"hooks":{}}`, "*", true},
+		{valid, "hooks@cluade", true},
+		{strings.Replace(valid, "{", `{"description":"Checks",`, 1), "*", false},
+		{strings.Replace(valid, "^Bash$", "*", 1), "*", false},
+		{strings.Replace(valid, "PreToolUse", "SessionStart", 1), "*", false},
+	} {
+		if err := os.WriteFile(file, []byte(tc.body), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Discover(cfg, root, root, "*"); err == nil {
-			t.Fatalf("accepted %s", body)
+		_, err := Discover(cfg, root, root, tc.selection)
+		if (err != nil) != tc.reject {
+			t.Errorf("Discover(%q, %s): reject=%t, got %v", tc.selection, tc.body, tc.reject, err)
+		} else if err != nil && tc.selection != "*" && !strings.Contains(err.Error(), tc.selection) {
+			t.Errorf("missing part name: %v", err)
 		}
 	}
 	if err := os.WriteFile(file, []byte(valid), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(t.TempDir(), filepath.Join(root, "outside")); err != nil {
+	if err := os.Symlink("lib/helper", filepath.Join(root, "link")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Discover(cfg, root, root, "*"); err == nil {
@@ -115,6 +129,9 @@ func TestSharedConfigLocalSnapshots(t *testing.T) {
 	if strings.Contains(string(data), filepath.Dir(filepath.Dir(root))) {
 		t.Fatal("machine-specific path in shared setup")
 	}
+	if !strings.Contains(string(data), "$HOME/state/skillshare/") {
+		t.Fatal("saved hook does not use the home-relative state directory")
+	}
 	_, other := fixture(t)
 	if err := os.WriteFile(config.ConfigPath(), data, 0600); err != nil {
 		t.Fatal(err)
@@ -133,9 +150,6 @@ func TestSharedConfigLocalSnapshots(t *testing.T) {
 	local, err := Discover(second, other, other, "*")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if local.Revision == plan.Revision {
-		t.Fatal("review must be local")
 	}
 	if err := local.Apply(second, other); err != nil {
 		t.Fatal(err)
@@ -160,9 +174,13 @@ func TestLocalEditsAndConflicts(t *testing.T) {
 	if err := plan.Apply(cfg, root); err == nil {
 		t.Fatal("concurrent change overwritten")
 	}
+	oldRevision := plan.Revision
 	plan, err = Discover(cfg, root, root, "*")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if plan.Revision == oldRevision {
+		t.Fatal("configuration change missed")
 	}
 	if err := plan.Apply(cfg, root); err != nil {
 		t.Fatal(err)

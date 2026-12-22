@@ -58,110 +58,88 @@ func assertSetupHookRemoved(t *testing.T, cfg *config.Config, repo string) {
 	}
 }
 
-func TestHandleUninstallRepo_DetachesTrackedSetup(t *testing.T) {
-	s, src := newTestServer(t)
-	installTrackedHookSetup(t, s, src, "_team-skills")
+func TestTrackedSetupUninstall(t *testing.T) {
+	t.Run("batch", func(t *testing.T) {
+		s, src := newTestServer(t)
+		installTrackedHookSetup(t, s, src, "_one")
+		installTrackedHookSetup(t, s, src, "_two")
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
-	req.SetPathValue("name", "_team-skills")
-	rr := httptest.NewRecorder()
-	s.handleUninstallRepo(rr, req)
+		body, err := json.Marshal(batchUninstallRequest{Names: []string{"_one", "_two"}, Force: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		s.handleBatchUninstall(rr, httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+		}
+		var resp struct{ Summary batchUninstallSummary }
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.Summary.Succeeded != 2 || resp.Summary.Failed != 0 {
+			t.Fatalf("unexpected summary: %+v", resp.Summary)
+		}
+		if len(s.cfg.TrackedSetups) != 0 {
+			t.Fatal("tracked setups remain in server config")
+		}
+		loaded, err := config.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(loaded.TrackedSetups) != 0 {
+			t.Fatalf("tracked setup declarations remain on disk: %+v", loaded.TrackedSetups)
+		}
+		assertSetupHookRemoved(t, loaded, "_one")
+		assertSetupHookRemoved(t, loaded, "_two")
+	})
+	t.Run("record only", func(t *testing.T) {
+		s, src := newTestServer(t)
+		root := installTrackedHookSetup(t, s, src, "_team-skills")
+		s.skillsStore = install.NewMetadataStore()
+		s.skillsStore.Set("_team-skills", &install.MetadataEntry{Tracked: true, Source: "https://example.com/team.git"})
+		if err := s.skillsStore.Save(src); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(root, filepath.Join(t.TempDir(), "_team-skills")); err != nil {
+			t.Fatal(err)
+		}
 
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-	if _, ok := s.cfg.TrackedSetups["_team-skills"]; ok {
-		t.Fatal("tracked setup declaration remains in server config")
-	}
-	loaded, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := loaded.TrackedSetups["_team-skills"]; ok {
-		t.Fatal("tracked setup declaration remains on disk")
-	}
-	assertSetupHookRemoved(t, loaded, "_team-skills")
-}
+		req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?recordOnly=true", nil)
+		req.SetPathValue("name", "_team-skills")
+		rr := httptest.NewRecorder()
+		s.handleUninstallRepo(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+		}
+		if strings.Contains(rr.Body.String(), `"movedToTrash":true`) {
+			t.Fatal("record-only uninstall reported a disk move")
+		}
+		loaded, err := config.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(loaded.TrackedSetups) != 0 {
+			t.Fatalf("tracked setup declarations remain after record-only removal: %+v", loaded.TrackedSetups)
+		}
+		assertSetupHookRemoved(t, loaded, "_team-skills")
+	})
+	t.Run("save failure", func(t *testing.T) {
+		s, src := newTestServer(t)
+		installTrackedHookSetup(t, s, src, "_team-skills")
+		t.Setenv("SKILLSHARE_CONFIG", t.TempDir()) // A directory cannot be overwritten by Save.
 
-func TestHandleBatchUninstall_DetachesTrackedSetupsPersistently(t *testing.T) {
-	s, src := newTestServer(t)
-	installTrackedHookSetup(t, s, src, "_one")
-	installTrackedHookSetup(t, s, src, "_two")
-
-	body, err := json.Marshal(batchUninstallRequest{Names: []string{"_one", "_two"}, Force: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rr := httptest.NewRecorder()
-	s.handleBatchUninstall(rr, httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(body)))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-	var resp struct{ Summary batchUninstallSummary }
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.Summary.Succeeded != 2 || resp.Summary.Failed != 0 {
-		t.Fatalf("unexpected summary: %+v", resp.Summary)
-	}
-	loaded, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(loaded.TrackedSetups) != 0 {
-		t.Fatalf("tracked setup declarations remain on disk: %+v", loaded.TrackedSetups)
-	}
-	assertSetupHookRemoved(t, loaded, "_one")
-	assertSetupHookRemoved(t, loaded, "_two")
-}
-
-func TestHandleUninstallRepo_TrackedSetupDetachFailureIsVisible(t *testing.T) {
-	s, src := newTestServer(t)
-	installTrackedHookSetup(t, s, src, "_team-skills")
-	t.Setenv("SKILLSHARE_CONFIG", t.TempDir()) // A directory cannot be overwritten by Save.
-
-	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
-	req.SetPathValue("name", "_team-skills")
-	rr := httptest.NewRecorder()
-	s.handleUninstallRepo(rr, req)
-	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "failed to") {
-		t.Fatalf("expected visible detach failure, got %d: %s", rr.Code, rr.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(src, "_team-skills")); !os.IsNotExist(err) {
-		t.Fatalf("expected repo moved despite cleanup failure, stat error=%v", err)
-	}
-}
-
-func TestHandleUninstallRepo_RecordOnlyDetachesTrackedSetup(t *testing.T) {
-	s, src := newTestServer(t)
-	root := installTrackedHookSetup(t, s, src, "_team-skills")
-	s.skillsStore = install.NewMetadataStore()
-	s.skillsStore.Set("_team-skills", &install.MetadataEntry{Tracked: true, Source: "https://example.com/team.git"})
-	if err := s.skillsStore.Save(src); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(root, filepath.Join(t.TempDir(), "_team-skills")); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?recordOnly=true", nil)
-	req.SetPathValue("name", "_team-skills")
-	rr := httptest.NewRecorder()
-	s.handleUninstallRepo(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-	if strings.Contains(rr.Body.String(), `"movedToTrash":true`) {
-		t.Fatal("record-only uninstall reported a disk move")
-	}
-	loaded, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(loaded.TrackedSetups) != 0 {
-		t.Fatalf("tracked setup declarations remain after record-only removal: %+v", loaded.TrackedSetups)
-	}
-	assertSetupHookRemoved(t, loaded, "_team-skills")
+		req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
+		req.SetPathValue("name", "_team-skills")
+		rr := httptest.NewRecorder()
+		s.handleUninstallRepo(rr, req)
+		if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "failed to clean up its tracked setup") {
+			t.Fatalf("expected visible detach failure, got %d: %s", rr.Code, rr.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(src, "_team-skills")); !os.IsNotExist(err) {
+			t.Fatalf("expected repo moved despite cleanup failure, stat error=%v", err)
+		}
+	})
 }
 
 // Issue #190: a disabled skill (listed in .skillignore) must still be

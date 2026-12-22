@@ -13,6 +13,7 @@ func TestCheckFilteredSetupWarnings(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	cfg := &config.Config{Source: filepath.Join(home, "skills")}
 	dest := filepath.Join(cfg.Source, "_editor")
 	if err := os.MkdirAll(dest, 0700); err != nil {
@@ -23,7 +24,8 @@ func TestCheckFilteredSetupWarnings(t *testing.T) {
 	}
 	initGitRepoForTest(t, dest)
 	runGit(t, dest, "remote", "add", "origin", "file://"+dest)
-	cfg.TrackedSetups = map[string]config.TrackedSetup{"_other": {Digest: "missing"}, "_editor": {Digest: "missing"}}
+	digest := strings.Repeat("a", 64)
+	cfg.TrackedSetups = map[string]config.TrackedSetup{"_other": {Digest: digest}, "_editor": {Digest: digest}}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}

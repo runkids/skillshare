@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"skillshare/internal/config"
+	"skillshare/internal/hooks"
 	"skillshare/internal/install"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func setupReviewRepo(t *testing.T) (*config.Config, *install.Source, string) {
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	repo := filepath.Join(home, "editor")
-	for name, body := range map[string]string{"SKILL.md": "# Editor", "hooks/hooks.json": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"node \"${PLUGIN_ROOT}/hooks/check.js\"","timeout":60}]}]}}`, "hooks/check.js": "// new"} {
+	for name, body := range map[string]string{"SKILL.md": "# Editor", "hooks/hooks.json": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"node \"${PLUGIN_ROOT}/hooks/check.js\"","timeout":60}]}]}}`, "hooks/check.js": "// old"} {
 		path := filepath.Join(repo, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
@@ -37,31 +38,30 @@ func setupReviewRepo(t *testing.T) (*config.Config, *install.Source, string) {
 	src.CloneURL = "file://" + repo
 	return cfg, src, repo
 }
+
 func TestSetupReviewFileChanges(t *testing.T) {
 	cfg, src, repo := setupReviewRepo(t)
-	src = &install.Source{Type: install.SourceTypeGitHTTPS, Raw: src.CloneURL, CloneURL: src.CloneURL}
-	digest := strings.Repeat("a", 64)
+	digest, err := hooks.TrackedDigest(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(config.StateDir(), "tracked-hooks", digest)
+	if err := hooks.PublishTrackedSnapshot(repo, old, digest); err != nil {
+		t.Fatal(err)
+	}
 	cfg.TrackedSetups = map[string]config.TrackedSetup{"_editor": {Parts: []string{"hooks@claude"}, Digest: digest}}
-	old := filepath.Join(config.StateDir(), "tracked-hooks", digest, "hooks")
-	if err := os.MkdirAll(old, 0700); err != nil {
+	runGit(t, repo, "checkout", "-b", "feature/editor")
+	if err := os.WriteFile(filepath.Join(repo, "hooks", "check.js"), []byte("// new"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(old, "check.js"), []byte("// old"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	runGit(t, repo, "commit", "-am", "Update hook")
+	runGit(t, repo, "checkout", "-")
 	out := captureStdout(t, func() {
-		if _, err := handleTrackedRepoInstall(src, cfg, install.InstallOptions{Name: filepath.Base(repo), SetupParts: "*", DryRun: true}); err != nil {
+		if _, err := handleTrackedRepoInstall(src, cfg, install.InstallOptions{Kind: "skill", Name: "editor", SetupParts: "*", DryRun: true}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if !strings.Contains(out, "~ hooks/check.js") {
 		t.Fatal(out)
-	}
-}
-func TestSetupReviewSlashBranch(t *testing.T) {
-	cfg, src, repo := setupReviewRepo(t)
-	runGit(t, repo, "branch", "feature/editor")
-	if _, err := handleTrackedRepoInstall(src, cfg, install.InstallOptions{Kind: "skill", Name: "editor", SetupParts: "*", DryRun: true}); err != nil {
-		t.Fatal(err)
 	}
 }
