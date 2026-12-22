@@ -350,6 +350,9 @@ func newAgentSyncServer(t *testing.T) (*Server, string, string) {
 
 func TestHandleSync_AgentTargetFailureCountsInLog(t *testing.T) {
 	s, _, _ := newAgentSyncServer(t)
+	s.cfg.Targets["universal"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "universal-skills")},
+	}
 	s.cfg.Targets["claude"] = config.TargetConfig{
 		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
 		Agents: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-agents"), Include: []string{"["}},
@@ -380,7 +383,7 @@ func TestHandleSync_AgentTargetFailureCountsInLog(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
 	}
-	if e := entries[0]; e.Status != "error" || e.Args["targets_failed"] != float64(1) {
+	if e := entries[0]; e.Status != "error" || e.Args["targets_total"] != float64(1) || e.Args["targets_failed"] != float64(1) {
 		t.Fatalf("expected error sync with targets_failed 1, got status %q args %v", e.Status, e.Args)
 	}
 }

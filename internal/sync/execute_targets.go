@@ -73,6 +73,7 @@ type ExecuteOptions struct {
 
 // ExecuteResult retains completed rows even when one or every target fails.
 type ExecuteResult struct {
+	AgentTargets    int // Runs with an agent path, including failures and no-op deliveries.
 	Results         []TargetResult
 	Warnings        []string
 	Unmatched       []TargetUnmatchedInclude
@@ -188,6 +189,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		}
 	}
 
+	var agentTargetCount int
 	// Agent sync (skip when kind == "skill")
 	if runsKind(opts.Kinds, "agent") {
 		agentsSource := opts.AgentsSource
@@ -220,6 +222,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				if run.Path == "" {
 					continue
 				}
+				agentTargetCount++
 				failAgent := func(err error) {
 					msg := "agent sync failed for " + name + ": " + err.Error()
 					warnings = append(warnings, msg)
@@ -277,7 +280,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, allSkills)
 	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, overlaps)
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
-	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
+	return ExecuteResult{AgentTargets: agentTargetCount, Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
 }
 
 func runsKind(kinds []string, kind string) bool {

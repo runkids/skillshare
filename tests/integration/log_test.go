@@ -282,6 +282,33 @@ func lastSyncLogEntry(t *testing.T, sb *testutil.Sandbox) (status string, args m
 	return entry.Status, entry.Args
 }
 
+func TestLog_SyncAgentsIgnoresUnusedTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+	sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  universal:
+    skills:
+      path: ` + sb.CreateTarget("universal") + `
+  broken:
+    skills:
+      path: ` + sb.CreateTarget("broken") + `
+    agents:
+      path: ` + filepath.Join(sb.Home, "broken-agents") + `
+      include: ["["]
+`)
+
+	sb.RunCLI("sync", "agents").AssertFailure(t)
+
+	status, args := lastSyncLogEntry(t, sb)
+	if status != "error" || args["targets_total"] != float64(1) || args["targets_failed"] != float64(1) {
+		t.Fatalf("expected one failed agent target, got status %q args %v", status, args)
+	}
+}
+
 func TestLog_SyncAgentsCountsFailedTargets(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

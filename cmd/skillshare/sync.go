@@ -414,7 +414,7 @@ func cmdSync(args []string) error {
 			agentErr = fmt.Errorf("some targets failed to sync")
 		}
 		logSyncOp(config.ConfigPath(), syncLogStats{
-			Targets:       len(cfg.Targets),
+			Targets:       len(agentStats.rows) + len(invalidNames),
 			FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 			DryRun:        dryRun,
 			Force:         force,

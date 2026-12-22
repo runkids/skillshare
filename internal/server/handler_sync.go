@@ -234,6 +234,9 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
 	}
+	if kind == kindAgent {
+		total = executed.AgentTargets + len(failed) // Configuration failures precede execution.
+	}
 	results = executed.Results
 	failed = append(failed, executed.Failed...)
 	unmatched = executed.Unmatched

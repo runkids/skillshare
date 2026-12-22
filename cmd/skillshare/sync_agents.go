@@ -182,7 +182,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
 	logSyncOp(config.ProjectConfigPath(projectRoot), syncLogStats{
-		Targets:       len(projCfg.Targets),
+		Targets:       len(agentStats.rows) + len(invalidNames),
 		FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 		DryRun:        dryRun,
 		Force:         force,

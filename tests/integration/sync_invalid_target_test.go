@@ -133,6 +133,7 @@ func TestSyncProject_AgentsOnlySkipsInvalidTargetAndLogsIt(t *testing.T) {
 	sb.WriteFile(filepath.Join(projectRoot, "skills-file"), "x")
 	sb.WriteProjectConfig(projectRoot, `targets:
   - claude
+  - universal
   - name: broken
     skills:
       path: skills-file
@@ -160,7 +161,7 @@ func TestSyncProject_AgentsOnlySkipsInvalidTargetAndLogsIt(t *testing.T) {
 		t.Fatalf("parse sync log entry: %v\n%s", err, logResult.Stdout)
 	}
 	got, _ := json.Marshal(entry.Args["failed_targets"])
-	if entry.Status != "partial" || string(got) != `["broken"]` {
+	if entry.Status != "partial" || entry.Args["targets_total"] != float64(2) || string(got) != `["broken"]` {
 		t.Fatalf("expected partial sync with broken failed, got status %q args %v", entry.Status, entry.Args)
 	}
 }
