@@ -543,10 +543,9 @@ commands share one generated file, so detaching an entry is ambiguous.
 
 If you remove a linked worktree that set up Git hooks, those hooks can keep
 running in the repository's other checkouts, so `hooks list -p` and
-`hooks sync -p` in a checkout without Git hooks of its own warn with the
-generated file and the missing config. Check that file, then delete it to stop
-the hooks, or keep them by declaring every one you want in an entry file and
-running
+`hooks sync -p` there warn with the generated file and the missing config.
+Check that file, then delete it to stop the hooks, or keep them by declaring
+every one you want in an entry file and running
 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
 
 Git config hooks coexist with hooks-directory scripts. Inspect existing

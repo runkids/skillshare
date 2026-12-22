@@ -161,10 +161,10 @@ Inspect old hookdir copies manually before migration; Git can execute both.
 Management never executes hooks. Native Windows execution is unverified.
 
 Git hooks set up from a removed linked worktree can keep running; `hooks list -p`
-and `hooks sync -p` in a checkout without Git hooks of its own warn with the
-generated file and the missing config (JSON: `plan.warnings`). Have the user check
-that file, then either delete it to stop the hooks or keep them by declaring
-every one they want in an entry file and running
+and `hooks sync -p` warn with the generated file and the missing config
+(JSON: `plan.warnings`). Have the user check that file, then either delete it to
+stop the hooks or keep them by declaring every one they want in an entry file and
+running
 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
 
 OpenCode probes the installed major with `--version`. Without an account `cli`,
