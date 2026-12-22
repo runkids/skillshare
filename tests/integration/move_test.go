@@ -198,6 +198,22 @@ func TestMove_DisabledSkillToRootKeepsNamesakeEnabled(t *testing.T) {
 	}
 }
 
+// A folder between the moved one and its skills can also be the path of a skill
+// that is declared but not installed yet; its declaration is not ours to drop.
+func TestMoveProject_KeepsDeclarationOfUninstalledSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "team", "docs", "notes", "SKILL.md"), "---\nname: notes\n---\n")
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	sb.WriteFile(config, "targets:\n  - claude\nskills:\n  - name: docs\n    group: team\n    source: github.com/example/repo/docs\n")
+
+	sb.RunCLIInDir(root, "move", "team", "archive", "-p").AssertSuccess(t)
+	if data := sb.ReadFile(config); !strings.Contains(data, "github.com/example/repo/docs") {
+		t.Errorf("the declaration is gone:\n%s", data)
+	}
+}
+
 func TestMoveProject_CarriesPinGroupAndGitignore(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

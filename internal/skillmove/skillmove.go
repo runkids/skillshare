@@ -130,10 +130,21 @@ type Planned struct {
 }
 
 // renames maps each path that moves to where it goes: the root, its skills and
-// the folders between them, so a literal ignore line or a lock pin naming any
-// of them follows.
+// whatever carries a record below it, so a lock pin naming any of them follows.
 func (p Planned) renames() map[string]string {
 	m := map[string]string{p.From: p.To}
+	for _, s := range p.Skills {
+		m[s.From] = s.To
+	}
+	return m
+}
+
+// ignoreRenames is renames plus the folders between the root and its skills,
+// which a literal ignore line can name too. Only ignore lines may use it: to
+// Reconcile a path in the map is a skill that left, and it drops the config
+// entry of one that is declared there but not installed yet.
+func (p Planned) ignoreRenames() map[string]string {
+	m := p.renames()
 	for _, s := range p.Skills {
 		for from := s.From; from != p.From; from = path.Dir(from) {
 			m[from] = p.To + strings.TrimPrefix(from, p.From)
@@ -602,7 +613,7 @@ func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher) 
 	if !before.HasRules() {
 		return nil
 	}
-	after := files.matcher(p.renames())
+	after := files.matcher(p.ignoreRenames())
 	var warnings []string
 	for _, s := range p.Skills {
 		if was, now := before.Match(s.From, true), after.Match(s.To, true); was != now {
@@ -670,8 +681,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	}
 
 	pins := map[string]string{} // every old path that follows its root
+	rules := map[string]string{}
 	for _, p := range moved {
 		maps.Copy(pins, p.renames())
+		maps.Copy(rules, p.ignoreRenames())
 		if o.Store != nil {
 			// A record below an installed skill may have no skill of its own.
 			for _, key := range o.Store.KeysUnder(p.From) {
@@ -697,9 +710,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	if o.ProjectRoot != "" {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
+	maps.Copy(rules, pins)
 	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
 	if err == nil {
-		if out, changed := skillignore.RenamePatterns(string(data), pins); changed {
+		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
 			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
 		}
 	} else if !os.IsNotExist(err) {
