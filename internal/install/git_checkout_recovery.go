@@ -21,7 +21,9 @@ func readStatusPaths(dir, workTree string) (map[string]bool, error) {
 		args = append(args, "--git-dir="+filepath.Join(dir, ".git"), "--work-tree="+workTree)
 	}
 	args = append(args, "status", "--porcelain", "-z", "-uall", "--no-renames")
-	out, err := gitBytesOutput(dir, nil, args...)
+	cmd := gitenv.Command(args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
 	paths := map[string]bool{}
 	if err != nil {
 		return paths, err

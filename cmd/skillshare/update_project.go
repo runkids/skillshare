@@ -226,6 +226,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			}
 		}
 
+		// Tracked repo (_-prefixed)
 		rel, _ := filepath.Rel(walkRoot, path)
 		rel = filepath.ToSlash(rel)
 		if info.IsDir() && (install.IsTrackedCheckout(path) || recordedRepo(metaStore, rel, path)) {

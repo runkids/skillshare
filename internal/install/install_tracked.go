@@ -285,9 +285,6 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	if opts.restoreGit {
-		if !CanRestoreGit(destPath) {
-			return nil, fmt.Errorf("the folder changed while install was adding its Git data (.git); run install again")
-		}
 		if err := src.Rename(filepath.Join(cloneRel, ".git"), filepath.Join(destRel, ".git")); err != nil {
 			return nil, fmt.Errorf("cannot add Git data (.git): %w", err)
 		}
@@ -309,10 +306,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	} else if err := src.Rename(cloneRel, destRel); err != nil {
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
-	if !opts.restoreGit {
-		installed = true
-		result.Action = "cloned"
-	}
+	installed = !opts.restoreGit // a restore leaves the clone's files to clean up
 
 	// Auto-add to .gitignore to prevent committing tracked repo contents
 	gitignoreEntry := trackedName
@@ -323,6 +317,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to update .gitignore: %v", err))
 	}
 
+	result.Action = "cloned"
 	return result, nil
 }
 

@@ -157,6 +157,9 @@ func setupUpdatableSkill(t *testing.T, sourceDir, name string) {
 func TestResolveByGlob_RepoWithoutTrackedFlag(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "_team")
+	store, _ := install.LoadMetadata(src)
+	store.Get("_team").Type = "" // a tracked repo's record has none
+	store.Save(src)
 	matches, err := resolveByGlob(src, "_t*")
 	if err != nil || len(matches) != 1 || !matches[0].isRepo || matches[0].name != "_team" {
 		t.Fatalf("expected only the missing repo, got %+v, %v", matches, err)

@@ -21,7 +21,7 @@ type updateTarget struct {
 }
 
 func recordedRepo(store *install.MetadataStore, rel, dir string) bool {
-	entry := store.GetExact(filepath.ToSlash(rel))
+	entry := store.GetExact(rel)
 	return entry != nil && entry.Source != "" && entry.Tracked && install.CanRestoreGit(dir)
 }
 
