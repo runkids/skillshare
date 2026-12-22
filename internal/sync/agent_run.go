@@ -2,10 +2,17 @@ package sync
 
 import (
 	"fmt"
+	"os"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 )
+
+// AgentDirectoryLinked checks the single link sync creates in symlink mode.
+func AgentDirectoryLinked(targetDir, sourceDir string) bool {
+	info, err := os.Stat(targetDir)
+	return err == nil && info.IsDir() && IsSymlinkToSource(targetDir, sourceDir)
+}
 
 // AgentTarget is one target an agent sync run visits.
 type AgentTarget struct {

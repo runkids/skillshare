@@ -155,17 +155,15 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 	}
 
 	for _, ar := range agentResults {
-		if len(ar.items) == 0 {
-			continue
-		}
 		if i, ok := idx[ar.name]; ok {
+			skillResults[i].agentMode = ar.mode
 			skillResults[i].items = append(skillResults[i].items, ar.items...)
 			skillResults[i].syncCount += ar.syncCount
 			skillResults[i].localCount += ar.localCount
 			if !ar.synced {
 				skillResults[i].synced = false
 			}
-		} else {
+		} else if len(ar.items) > 0 || ar.mode == "symlink" {
 			skillResults = append(skillResults, ar)
 		}
 	}
@@ -178,10 +176,23 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 // the converted outputs recorded in its manifest. sourceDir is the agents
 // source, which decides whether sync would prune an orphan link.
 func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
+	mode, _ := agentStatusLabel(ac)
 	r := targetDiffResult{
 		name:   targetName,
-		mode:   "merge",
+		mode:   mode,
 		synced: true,
+	}
+
+	if mode == "symlink" && ac.Extension == "" {
+		r.synced = sync.AgentDirectoryLinked(targetDir, sourceDir)
+		if !r.synced {
+			r.items = append(r.items, copyDiffEntry{
+				action: "add", name: "(directory)", kind: "agent",
+				reason: "agents directory is not linked to source", isSync: true,
+			})
+			r.syncCount++
+		}
+		return r
 	}
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
@@ -235,7 +246,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 	}
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
-	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copies := mode == "copy"
 	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
 
 	// Missing in target (need sync)

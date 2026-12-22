@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -46,6 +46,10 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
 	}
 	expected := sync.FilterAgentsByTarget(filtered, name)
+	directoryLink := mode == "symlink" && ac.Extension == ""
+	if directoryLink {
+		expected = allAgents
+	}
 	agentCount := len(expected)
 
 	// Build details for JSON output
@@ -59,36 +63,44 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		details = append(details, fmt.Sprintf("exclude: %s", strings.Join(ac.Exclude, ", ")))
 	}
 
-	info, err := os.Stat(agentPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
-			result.addCheck("agent_target_"+name, checkPass,
-				fmt.Sprintf("Agent target %s: not created yet", name), details)
+	var linked, broken, preserved int
+	var linkMissing bool
+	if directoryLink {
+		linkMissing = !sync.AgentDirectoryLinked(agentPath, agentsSource)
+		if !linkMissing {
+			linked = agentCount
+		}
+	} else {
+		info, err := os.Stat(agentPath)
+		if err != nil {
+			if os.IsNotExist(err) {
+				row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
+				result.addCheck("agent_target_"+name, checkPass,
+					fmt.Sprintf("Agent target %s: not created yet", name), details)
+				return
+			}
+			row(ui.MarkFail, "agents", "error: "+err.Error()+ui.DimText(" · "+mode))
+			result.addError()
+			result.addCheck("agent_target_"+name, checkError,
+				fmt.Sprintf("Agent target %s: %v", name, err), details)
 			return
 		}
-		row(ui.MarkFail, "agents", "error: "+err.Error()+ui.DimText(" · "+mode))
-		result.addError()
-		result.addCheck("agent_target_"+name, checkError,
-			fmt.Sprintf("Agent target %s: %v", name, err), details)
-		return
-	}
 
-	if !info.IsDir() {
-		row(ui.MarkFail, "agents", "not a directory"+ui.DimText(" · "+mode))
-		result.addError()
-		result.addCheck("agent_target_"+name, checkError,
-			fmt.Sprintf("Agent target %s: path is not a directory", name), details)
-		return
-	}
+		if !info.IsDir() {
+			row(ui.MarkFail, "agents", "not a directory"+ui.DimText(" · "+mode))
+			result.addError()
+			result.addCheck("agent_target_"+name, checkError,
+				fmt.Sprintf("Agent target %s: path is not a directory", name), details)
+			return
+		}
 
-	preserved := 0
-	linked, broken := countAgentLinksAndBroken(agentPath, expected)
-	if ac.Extension != "" {
-		// Outputs are converted copies; a leftover link still counts as broken.
-		linked = sync.SyncedExtensionOutputs(agentPath, expected)
-	} else {
-		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
+		linked, broken = countAgentLinksAndBroken(agentPath, expected)
+		if ac.Extension != "" {
+			// Outputs are converted copies; a leftover link still counts as broken.
+			linked = sync.SyncedExtensionOutputs(agentPath, expected)
+		} else {
+			linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
+		}
 	}
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {
@@ -100,7 +112,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		return
 	}
 
-	if linked != agentCount && agentCount > 0 {
+	if linkMissing || linked != agentCount {
 		row(ui.MarkWarn, "agents", "drift"+ui.DimText(" · "+mode+" · "+countLabel))
 		result.suggest("skillshare sync agents", "sync the missing agents")
 		result.addWarning()

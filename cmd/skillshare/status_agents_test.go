@@ -21,7 +21,7 @@ func TestCountLinkedAgents_CountsFallbackCopiesAsCopyMode(t *testing.T) {
 
 	mode, status := agentStatusLabel(config.ResourceTargetConfig{})
 
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, agents); n != 1 || mode != "copy" || status != "copied" {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, src, agents); n != 1 || mode != "copy" || status != "copied" {
 		t.Errorf("linked = %d, mode = %q, status = %q; want 1 copy in sync", n, mode, status)
 	}
 }
@@ -35,7 +35,7 @@ func TestCountLinkedAgents_IgnoresLinksOutsideExpected(t *testing.T) {
 	}
 	expected := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(src, "tutor.md")}}
 
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, expected); n != 0 {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, src, expected); n != 0 {
 		t.Errorf("linked = %d, want 0 (reviewer link is not an expected agent)", n)
 	}
 }
@@ -48,10 +48,89 @@ func TestAgentStatusPreservedFallbackCopy(t *testing.T) {
 	os.WriteFile(filepath.Join(tgt, "tutor.md"), []byte("same"), 0644)
 	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
 	preserved := 0
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, agents, &preserved); n != 1 || preserved != 1 {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, src, agents, &preserved); n != 1 || preserved != 1 {
 		t.Fatalf("current=%d preserved=%d", n, preserved)
 	}
 	if got := agentCountLabel(1, 1, preserved); got != "0/1 linked, 1 local preserved" {
 		t.Fatal(got)
+	}
+}
+
+func TestAgentDirectorySymlinkStatus(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "source")
+	if err := os.MkdirAll(filepath.Join(src, "team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"plain.md", "team/critic.md"} {
+		if err := os.WriteFile(filepath.Join(src, name), []byte("# Agent"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agents, err := (resource.AgentKind{}).Discover(src)
+	if err != nil || len(agents) != 2 {
+		t.Fatalf("discovered %d agents, err = %v", len(agents), err)
+	}
+	if err := os.Symlink("source", filepath.Join(root, "linked")); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	if err := os.Mkdir(filepath.Join(root, "real"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real", filepath.Join(root, "wrong")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"linked", "missing", "real", "wrong"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(root, name)
+			ac := config.ResourceTargetConfig{Mode: "symlink", Path: path, Include: []string{"plain"}}
+			target := config.TargetConfig{Agents: &ac}
+			cfg := &config.Config{AgentsSource: src, Targets: map[string]config.TargetConfig{"claude": target}}
+			rt := &projectRuntime{
+				root: root, agentsSourcePath: src,
+				config: &config.ProjectConfig{Targets: []config.ProjectTargetEntry{
+					{Name: "claude", Agents: &config.ResourceTargetConfig{Path: name, Mode: "symlink"}},
+				}},
+			}
+			ok := name == "linked"
+			want, changes := 0, 1
+			if ok {
+				want, changes = 2, 0
+			}
+			for _, status := range []*statusJSONAgents{buildAgentStatusJSON(cfg), buildProjectAgentStatusJSON(rt)} {
+				if len(status.Targets) != 1 {
+					t.Fatalf("targets = %+v", status.Targets)
+				}
+				got := status.Targets[0]
+				if got.Expected != 2 || got.Linked != want || got.Drift == ok {
+					t.Errorf("status = %+v", got)
+				}
+			}
+			var result doctorResult
+			checkAgentTargetInline("claude", target, nil, src, agents, &result, func(_, _, _ string) {})
+			wantStatus := checkWarning
+			if ok {
+				wantStatus = checkPass
+			}
+			if len(result.checks) != 1 || result.checks[0].Status != wantStatus {
+				t.Errorf("doctor = %+v", result.checks)
+			}
+			diff := computeAgentDiff("claude", path, src, ac, agents)
+			if diff.mode != "symlink" || diff.inSync() != ok || len(diff.items) != changes {
+				t.Errorf("agent diff = %+v", diff)
+			}
+			combined := mergeAgentDiffsGlobal(cfg, []targetDiffResult{{name: "claude", mode: "merge", synced: true}}, "")
+			if len(combined) != 1 || combined[0].agentMode != "symlink" || combined[0].mode != "merge" || combined[0].inSync() != ok {
+				t.Errorf("combined diff = %+v", combined)
+			}
+		})
+	}
+}
+
+func TestAgentDiffCopyMode(t *testing.T) {
+	diff := computeAgentDiff("claude", t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+	if diff.mode != "copy" {
+		t.Errorf("mode = %q, want copy", diff.mode)
 	}
 }

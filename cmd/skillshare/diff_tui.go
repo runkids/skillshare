@@ -673,6 +673,9 @@ func (m diffTUIModel) buildDiffDetail() string {
 	b.WriteString(theme.Primary().Bold(true).Render(r.name))
 	b.WriteString("\n\n")
 	row("Mode", r.mode)
+	if r.agentMode != "" {
+		row("Agents", r.agentMode)
+	}
 	if len(r.include) > 0 {
 		row("Include", strings.Join(r.include, ", "))
 	}

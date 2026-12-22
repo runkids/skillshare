@@ -37,13 +37,14 @@ type diffJSONOutput struct {
 }
 
 type diffJSONTarget struct {
-	Name    string         `json:"name"`
-	Mode    string         `json:"mode"`
-	Synced  bool           `json:"synced"`
-	Error   string         `json:"error,omitempty"`
-	Items   []diffJSONItem `json:"items"`
-	Include []string       `json:"include"`
-	Exclude []string       `json:"exclude"`
+	AgentMode string         `json:"agentMode,omitempty"`
+	Name      string         `json:"name"`
+	Mode      string         `json:"mode"`
+	Synced    bool           `json:"synced"`
+	Error     string         `json:"error,omitempty"`
+	Items     []diffJSONItem `json:"items"`
+	Include   []string       `json:"include"`
+	Exclude   []string       `json:"exclude"`
 }
 
 type diffJSONItem struct {
@@ -139,6 +140,7 @@ func logDiffOp(cfgPath string, targetName, scope string, targetsShown int, start
 
 // targetDiffResult holds the diff outcome for one target.
 type targetDiffResult struct {
+	agentMode  string
 	name       string
 	mode       string          // "merge", "copy", "symlink"
 	items      []copyDiffEntry // reuse existing struct
@@ -578,12 +580,13 @@ func diffOutputJSON(results []targetDiffResult, start time.Time) error {
 	}
 	for _, r := range results {
 		jt := diffJSONTarget{
-			Name:    r.name,
-			Mode:    r.mode,
-			Synced:  r.inSync(),
-			Error:   r.errMsg,
-			Include: r.include,
-			Exclude: r.exclude,
+			AgentMode: r.agentMode,
+			Name:      r.name,
+			Mode:      r.mode,
+			Synced:    r.inSync(),
+			Error:     r.errMsg,
+			Include:   r.include,
+			Exclude:   r.exclude,
 		}
 		for _, item := range r.items {
 			jt.Items = append(jt.Items, diffItemToJSON(item))
@@ -605,12 +608,13 @@ func diffOutputJSONWithExtras(results []targetDiffResult, extrasResults []extraD
 	}
 	for _, r := range results {
 		jt := diffJSONTarget{
-			Name:    r.name,
-			Mode:    r.mode,
-			Synced:  r.inSync(),
-			Error:   r.errMsg,
-			Include: r.include,
-			Exclude: r.exclude,
+			AgentMode: r.agentMode,
+			Name:      r.name,
+			Mode:      r.mode,
+			Synced:    r.inSync(),
+			Error:     r.errMsg,
+			Include:   r.include,
+			Exclude:   r.exclude,
 		}
 		for _, item := range r.items {
 			jt.Items = append(jt.Items, diffItemToJSON(item))

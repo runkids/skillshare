@@ -337,3 +337,22 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", items)
 	}
 }
+
+func TestComputeAgentTargetDiff_DirectorySymlink(t *testing.T) {
+	src := t.TempDir()
+	target := filepath.Join(t.TempDir(), "agents")
+	if err := os.Symlink(src, target); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	ac := config.ResourceTargetConfig{Mode: "symlink"}
+	agents := []resource.DiscoveredResource{{FlatName: "plain.md"}, {FlatName: "team__critic.md"}}
+	if items := computeAgentTargetDiff("claude", target, src, ac, agents); len(items) != 0 {
+		t.Errorf("linked directory diff = %+v", items)
+	}
+	for _, path := range []string{target, t.TempDir(), filepath.Join(t.TempDir(), "missing")} {
+		items := computeAgentTargetDiff("claude", path, t.TempDir(), ac, agents)
+		if len(items) != 1 || items[0].Kind != kindAgent || items[0].Action != "link" {
+			t.Errorf("directory diff = %+v", items)
+		}
+	}
+}

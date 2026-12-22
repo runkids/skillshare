@@ -689,7 +689,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 		if !sc.IsEnabled() {
 			row(ui.MarkNone, "skills", ui.DimText(skillsOffSummary))
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -706,7 +706,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -716,7 +716,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -744,7 +744,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 
 		// Agent sub-check for this target
 		if agentsExist {
-			checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 		}
 	}
 

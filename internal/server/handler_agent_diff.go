@@ -19,6 +19,16 @@ import (
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
+	if ac.Mode == "symlink" && ac.Extension == "" {
+		if sync.AgentDirectoryLinked(targetDir, sourceDir) {
+			return nil
+		}
+		return []diffItem{{
+			Skill: "(directory)", Action: "link", Kind: kindAgent,
+			Reason: "agents directory is not linked to source",
+		}}
+	}
+
 	var items []diffItem
 
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)

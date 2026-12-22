@@ -56,7 +56,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, expected)
+		linked := countLinkedAgents(ac, agentPath, agentsSource, expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     name,
 			Path:     agentPath,
@@ -76,7 +76,11 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 // include/exclude, and the agents' frontmatter targets. status counts and
 // expects only these, so a target that leaves some agents out is not drift.
 func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, agents []resource.DiscoveredResource) ([]resource.DiscoveredResource, error) {
-	filtered, err := sync.FilterAgents(resource.ActiveAgents(agents), ac.Include, ac.Exclude)
+	agents = resource.ActiveAgents(agents)
+	if ac.Mode == "symlink" && ac.Extension == "" {
+		return agents, nil
+	}
+	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		return nil, fmt.Errorf("target %s has invalid agent include/exclude config: %w", targetName, err)
 	}
@@ -86,9 +90,15 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,
 // plus up-to-date copies made where file links are unavailable. With an
 // extension, it counts the tracked converted outputs instead.
-func countLinkedAgents(ac config.ResourceTargetConfig, targetDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
+func countLinkedAgents(ac config.ResourceTargetConfig, targetDir, sourceDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
 	if ac.Extension != "" {
 		return sync.SyncedExtensionOutputs(targetDir, agents)
+	}
+	if ac.Mode == "symlink" {
+		if sync.AgentDirectoryLinked(targetDir, sourceDir) {
+			return len(agents)
+		}
+		return 0
 	}
 	linked, _ := countAgentLinksAndBroken(targetDir, agents)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
