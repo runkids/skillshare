@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -677,15 +679,9 @@ func isGitlink(dir, sub string) bool {
 
 // CheckMovedSources refuses deletions owned by a moved source before staging.
 func CheckMovedSources(dir string, folders map[string]bool) error {
-	for _, active := range folders {
-		if !active {
-			return checkSourceDeletions(dir, folders)
-		}
+	if !slices.Contains(slices.Collect(maps.Values(folders)), false) {
+		return nil
 	}
-	return nil
-}
-
-func checkSourceDeletions(dir string, folders map[string]bool) error {
 	changes, err := LocalChanges(dir)
 	if err != nil {
 		return fmt.Errorf("check moved sources: %w", err)
@@ -714,5 +710,5 @@ func checkSourceDeletions(dir string, folders map[string]bool) error {
 	if len(deleted) == 0 {
 		return nil
 	}
-	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source folder is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the folder back, replacing any link at its old location, and restore its path in config.yaml if you changed it.\nTo stop backing them up here and delete them from the repository, run these commands (the first also commits every other pending change to tracked files). If a link remains at the old location, first add it to .gitignore without a trailing slash (for example /skills), or push uploads the link:\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir))
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source folder is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the folder back, replacing any link at its old location, and restore its path in config.yaml if you changed it.\nTo stop backing them up here and delete them from the repository, run these commands (the first also commits every other pending change to tracked files). If a link remains at the old location, first add it to .gitignore without a trailing slash (for example /skills) and untrack its path (for example git -C %[3]s rm -r --cached -- skills), or push uploads the link:\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir))
 }

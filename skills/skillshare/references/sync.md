@@ -164,9 +164,9 @@ Ask the user which they want: move the folder back, replacing any link at its ol
 location, and restore its path in `config.yaml` if it changed; or stop backing it up there
 by running the two commands in the error. The first one also commits every other pending
 change to tracked files. If a link remains at the old location, first add it to
-`.gitignore` without a trailing slash (for example `/skills`), or `push` uploads the link.
-Otherwise `push` succeeds and warns
-that it does not back up that source.
+`.gitignore` without a trailing slash (for example `/skills`) and untrack its path from the
+repository folder (for example `git rm -r --cached -- skills`), or `push` uploads the link.
+Otherwise `push` succeeds and warns that it does not back up that source.
 
 **Project mode:** Use `git push` directly on the project repo.
 
