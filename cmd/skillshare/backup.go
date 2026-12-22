@@ -73,6 +73,10 @@ func cmdBackup(args []string) error {
 		}
 	}
 
+	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {
+		mode = modeProject
+	}
+
 	// --delete works on either mode's snapshot folders, so it is handled
 	// before the project-mode restriction below.
 	if deleteTimestamp != "" {
@@ -83,9 +87,6 @@ func cmdBackup(args []string) error {
 		return backupDelete(mode, cwd, deleteTimestamp, dryRun)
 	}
 
-	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {
-		mode = modeProject
-	}
 	applyModeLabel(mode)
 
 	// Listing and cleanup work on the project's snapshots too (agents only).
@@ -132,14 +133,17 @@ func cmdBackup(args []string) error {
 		if err != nil {
 			e.Message = err.Error()
 		}
-		logConfig := config.ConfigPath()
-		if mode == modeProject {
-			logConfig = config.ProjectConfigPath(cwd)
-		}
-		oplog.WriteWithLimit(logConfig, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+		oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	}
 
 	return err
+}
+
+func backupOplogConfigPath(mode runMode, cwd string) string {
+	if mode == modeProject {
+		return config.ProjectConfigPath(cwd)
+	}
+	return config.ConfigPath()
 }
 
 // Skills and agents share a snapshot namespace, including on case-insensitive disks.
@@ -354,7 +358,7 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	if err != nil {
 		e.Message = err.Error()
 	}
-	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+	oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	if err != nil {
 		return err
 	}
