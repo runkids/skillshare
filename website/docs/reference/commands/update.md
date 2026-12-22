@@ -18,7 +18,7 @@ skillshare update my-skill --merge   # Keep your edits and merge upstream change
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
 
-In `update` and `check`, `./name` selects only the item at the top of your source, never a nested one with the same folder name. If a folder `name` exists there, it wins over the tracked repo `_name`.
+With `./name`, a folder `name` at the top of your source wins over the tracked repo `_name`.
 
 ## When to Use
 

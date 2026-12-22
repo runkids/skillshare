@@ -17,7 +17,7 @@ skillshare update my-skill --merge   # Keep your edits and merge upstream change
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
 
-在 `update` 和 `check` 中，`./name` 只选择 source 顶层的项目，绝不会选择文件夹名称相同的嵌套项目。如果顶层存在文件夹 `name`，它优先于 tracked repo `_name`。
+使用 `./name` 时，source 顶层的文件夹 `name` 优先于 tracked repo `_name`。
 
 ### HTTPS 归档更新
 

@@ -17,7 +17,7 @@ skillshare update my-skill --merge   # 自分の編集を残したまま upstrea
 skillshare update agents --all       # すべての tracked/updatable agent を更新
 ```
 
-`update` と `check` では、`./name` はソース直下の項目だけを選択し、同じフォルダ名を持つ下位の項目は選択しません。ソース直下に `name` フォルダがある場合は、tracked repo の `_name` より優先されます。
+`./name` では、ソース直下の `name` フォルダが tracked repo の `_name` より優先されます。
 
 ### HTTPS アーカイブの更新
 

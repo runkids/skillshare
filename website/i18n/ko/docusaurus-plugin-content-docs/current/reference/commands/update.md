@@ -17,7 +17,7 @@ skillshare update my-skill --merge   # 내 편집을 유지한 채 upstream 변�
 skillshare update agents --all       # 모든 tracked/updatable agent 업데이트
 ```
 
-`update`와 `check`에서 `./name`은 소스 최상위에 있는 항목만 선택하며, 폴더 이름이 같은 하위 항목은 선택하지 않습니다. 최상위에 `name` 폴더가 있으면 tracked 저장소 `_name`보다 우선합니다.
+`./name`을 쓰면 소스 최상위의 `name` 폴더가 tracked 저장소 `_name`보다 우선합니다.
 
 ### HTTPS 아카이브 업데이트
 

@@ -23,7 +23,7 @@ make the default `~/.config/skillshare/skills` path incorrect.
 | Target differs from source | Inspect `diff`; decide whether to distribute source with `sync` or collect target-local changes with `collect`. |
 | Audit blocks install/update | Read findings and the effective threshold. Fix the issue or use an explicitly intended override; do not automatically retry with `--force`. |
 | Accidentally uninstalled | Find the item in skill/agent trash, restore it, then sync the same resource. |
-| Ambiguous short name | Use the full source-relative name shown by `list`; in `check` and `update`, `./name` selects only the item at the top of the source. |
+| Ambiguous short name | Use the full source-relative name shown by `list`. |
 | Git push/pull fails | Inspect the configured `git_root`, repository status, remote, and exact error. See [sync.md](sync.md). |
 | MCP conflict | Inspect `mcp --json`; use the import/replacement workflow in [mcp.md](mcp.md). Ordinary `sync --force` is not an MCP override. |
 | Custom rules missing | Check global/project `audit-rules.yaml` and `audit rules --no-tui`; do not overwrite existing rules with a starter file. |
