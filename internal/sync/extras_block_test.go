@@ -517,8 +517,42 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 }
 
 func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
+	t.Run("readonly", func(t *testing.T) {
+		skipUnlessPermissionsEnforced(t)
+		src, tgt := setupExtraFileTest(t, "body")
+		f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+		if err := os.WriteFile(f.Target, []byte("local"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		dir := extraBackupDir(f.Target)
+		if err := os.MkdirAll(filepath.Dir(dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(dir, 0555); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := SyncExtraFile(f, false, ""); err == nil {
+			t.Fatal("expected read-only state directory to prevent sync")
+		}
+		if got := readFile(t, f.Target); got != "local" {
+			t.Errorf("failed sync wrote %q", got)
+		}
+		if err := os.Chmod(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := SyncExtraFile(f, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreExtraTarget(f); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, f.Target); got != "local" {
+			t.Fatalf("restored %q, want local", got)
+		}
+	})
+
 	for _, modes := range [][]string{{"append"}, {"append", "append"}, {"append", "import"}, {"prepend", "import"}} {
-		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  ", "local\r"} {
+		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  ", "local\r", "Example: " + contentBlockEnd} {
 			for _, reverse := range []bool{false, true} {
 				if reverse && len(modes) == 1 {
 					continue

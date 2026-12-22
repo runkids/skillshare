@@ -385,11 +385,14 @@ func (f ExtraFile) lastBlockMode() string {
 }
 
 func (f ExtraFile) recordBlockMode() error {
-	dir := extraBackupDir(f.Target)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	return writeBlockRecord(f.blockModePath(), f.Mode)
+}
+
+func writeBlockRecord(path, value string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(f.blockModePath(), []byte(f.Mode), 0600)
+	return os.WriteFile(path, []byte(value), 0600)
 }
 
 // extraUnterminated holds a target's last line when appending a block had to end
@@ -397,22 +400,26 @@ func (f ExtraFile) recordBlockMode() error {
 // per target: sibling blocks share it.
 const extraUnterminated = "unterminated-line"
 
-// recordBlockState records the mode of the block just written and, when it was
-// appended to appendedTo, whether that had to end the last line.
+func endsInContentBlock(content string) bool {
+	lines := strings.Split(strings.TrimRight(content, "\r\n"), "\n")
+	blocks, _ := parseContentBlocks(lines)
+	return len(blocks) > 0 && blocks[len(blocks)-1].end == len(lines)-1
+}
+
+// recordBlockState saves the original last line before appending. A sibling
+// block already owns the shared record.
 func (f ExtraFile) recordBlockState(appendedTo string) error {
-	if err := f.recordBlockMode(); err != nil {
-		return err
-	}
-	// Not an append, or one after a sibling block, which leaves the record to it.
-	if appendedTo == "" || strings.HasSuffix(strings.TrimRight(appendedTo, "\r\n"), contentBlockEnd) {
+	if appendedTo == "" || endsInContentBlock(appendedTo) {
 		return nil
 	}
 	record := filepath.Join(extraBackupDir(f.Target), extraUnterminated)
 	if strings.HasSuffix(appendedTo, "\n") {
-		_ = os.Remove(record) // the user's text ends itself; an older record is stale
+		if err := os.Remove(record); !os.IsNotExist(err) {
+			return err
+		}
 		return nil
 	}
-	return os.WriteFile(record, []byte(appendedTo[strings.LastIndex(appendedTo, "\n")+1:]), 0600)
+	return writeBlockRecord(record, appendedTo[strings.LastIndex(appendedTo, "\n")+1:])
 }
 
 // linesWithout joins lines without [start, end). A block leaving the end of the

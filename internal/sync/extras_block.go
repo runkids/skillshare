@@ -265,7 +265,6 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	// inserted afresh below. A hand-edited one is refused first, as usual.
 	if found != nil && (overwriteEdited || contentBlockHash(found.body) == found.hash) && !f.blockInPlace(found, lines) {
 		content, _ = f.removeContentBlock(content)
-		lines = strings.Split(content, "\n")
 		found = nil
 	}
 
@@ -312,13 +311,14 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		result.planned = &updated
 		return result, nil
 	}
-
+	if err := f.recordBlockState(appendedTo); err != nil {
+		return nil, err
+	}
 	if editedCopy {
 		if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
 			return nil, err
 		}
-	}
-	if ourLink {
+	} else if ourLink {
 		if err := os.Remove(f.Target); err != nil {
 			return nil, fmt.Errorf("failed to remove leftover symlink: %w", err)
 		}
@@ -339,7 +339,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			return nil, fmt.Errorf("failed to record created file: %w", err)
 		}
 	}
-	return result, f.recordBlockState(appendedTo)
+	return result, f.recordBlockMode()
 }
 
 // blockInPlace reports whether b sits where f.Mode puts a block: nothing but
