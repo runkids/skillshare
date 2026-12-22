@@ -170,7 +170,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
-| Rex | 指定 `config` 檔案的 `rex-plugin.toml`，或帶有 `setup` 函式的 Amber 風格 Lua 模組 | Yes | No | [取代已檢視的本機複本](#rex) |
+| Rex | 指定 `config` 檔案的 `rex-plugin.toml`，或帶有 `setup` 函式的 Lua 模組（位於 `rex/lua/`、`lua/` 或頂層 `init.lua`） | Yes | No | [取代已檢視的本機複本](#rex) |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
 | Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins，以及 `npm:` 套件 | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache；沒有人使用的部分由 [`prune`](#omp-prune) 移除 |
@@ -288,10 +288,11 @@ mv ~/.config/herdr-app/mods/my-mod ~/my-mod.bak
 
 Rex 沒有自己的 plugin 管理器，Skillshare 也不需要 rexd。它只在全域範圍內安裝 plugin 的設定程式碼（action 與按鍵綁定）：
 
-- 格式：一個帶有 `rex-plugin.toml` 並指定其 `config` 檔案的資料夾，或位於 `rex/lua/` 或 `lua/` 中、帶有 `setup` 函式的 Amber 風格 Lua 模組。只有當 source 中沒有其他 plugin manifest 時才會採用 Lua 模組；其 ID 為 `owner.repo`（本機目錄為 `local.<folder>`），版本為 commit。若有多個模組，其中一個必須與儲存庫同名。
+- 格式：一個帶有 `rex-plugin.toml` 並指定其 `config` 檔案的資料夾，或位於 `rex/lua/`、`lua/` 或頂層 `init.lua` 中、帶有 `setup` 函式的 Amber 風格 Lua 模組。只有當 source 中沒有其他 plugin manifest 時才會採用 Lua 模組；其 ID 為 `owner.repo`（本機目錄為 `local.<folder>`），版本為 commit。若有多個模組，其中一個必須與儲存庫同名。
 - 宣告了 `[[scripts]]` 或 `[[build]]` 的 plugin 會被拒絕：事件指令碼與建置步驟由 rexd 執行，而 Skillshare 不執行常駐程式。
+- 如果資訊清單中的 `rex_api` 高於 `rex version --json` 回傳的 `api_revision`，請先更新 Rex 再檢查。
 - 安裝或更新前，Skillshare 會單獨對該 plugin 執行 `rex config check`。Rex 拒絕的 plugin 不會被安裝。
-- plugin 複本保存在 Skillshare 的狀態目錄中。Skillshare 會在 `init.lua`（`REX_CONFIG`，否則為 `$XDG_CONFIG_HOME/rex/init.lua` 或 `~/.config/rex/init.lua`；Windows 上為 `%AppData%\rex\init.lua`）載入狀態目錄中的載入器 `skillshare_rex.lua`，並在 `init.lua` 頂端加入一行，檔案其餘部分保持不變。移除最後一個 Rex plugin 時會刪除載入器，並移除這台機器加入的那一行。
+- plugin 複本保存在 Skillshare 的狀態目錄中。Skillshare 會在 `init.lua`（`REX_CONFIG`，否則為 `$XDG_CONFIG_HOME/rex/init.lua` 或 `~/.config/rex/init.lua`；Windows 上為 `%AppData%\rex\init.lua`）載入狀態目錄中的載入器 `skillshare_rex.lua`，並在 `init.lua` 頂端加入以 `); -- skillshare:rex` 結尾的一行。如果原始檔案只有 shebang 且結尾沒有換行字元，移除後會保留新增的換行字元。移除最後一個 Rex plugin 時會刪除載入器，並移除這台機器加入的那一行。
 - plugin 會取得 `rexd.plugin` 表（`id`、`version`、`dir`、`options`），並可 `require` 其 `rex/lua` 或 `lua` 資料夾中的模組，因此為 rexd 撰寫的純設定 plugin 不需修改即可載入。所有 Rex plugin 共用 Lua 的模組名稱，所以請用 plugin 自己的名稱作為其模組的前綴，例如 `require("my-plugin.helpers")`。載入器會記錄 plugin 的執行時錯誤，並繼續載入其他 plugin。
 - 變更後執行 `rex config reload`，讓正在執行的 Rex 伺服器重新讀取。
 - 沒有 `rex` 時，除非明確指定 `--target rex`，否則 sync 會略過 Rex。Rex plugin 無法匯入，請從其 source 新增。

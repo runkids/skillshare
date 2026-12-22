@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // herdrPlaceable reports whether a request adds one mod to Herdr app only, the
@@ -188,6 +189,19 @@ func (s *Service) Preview(ctx context.Context, r Request) (*Plan, error) {
 	return s.preview(ctx, r, nil)
 }
 
+func syncInstallAction(b Binding, agent string, exists bool, rexRepair func() bool) string {
+	if b.Pending != "" && b.Pending != "install" {
+		return b.Pending
+	}
+	if !exists || (b.Pending == "install" && b.PiRegistration != "") {
+		return "install"
+	}
+	if agent == "rex" && (b.Pending == "install" || rexRepair()) {
+		return "install"
+	}
+	return "noop"
+}
+
 // cleanup is confined to the source replacement being resolved. Ordinary
 // previews cannot borrow a removal from another package or operation.
 func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (*Plan, error) {
@@ -262,6 +276,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 		appendPrepared(s.prepareChange(ctx, r, d, host, c, cleanup))
 	}
+	rexRepair := sync.OnceValue(func() bool {
+		needs, err := s.rexNeedsRepair()
+		return needs || err != nil
+	})
 	find := func(target, id string) (Installed, bool) {
 		for _, i := range host(target).Installed {
 			if i.ID == id {
@@ -794,16 +812,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						}
 						break
 					}
-					c.Action = b.Pending
-					if c.Action == "" {
-						c.Action = "install"
-						if exists {
-							c.Action = "noop"
-						}
-					}
-					if c.Action == "install" && exists && b.PiRegistration == "" && !(agent == "rex" && b.Pending == "install") {
-						c.Action = "noop"
-					}
+					c.Action = syncInstallAction(b, agent, exists, rexRepair)
 					if c.Action == "remove" && !exists && host(target).Error == "" && !mayOwnMarket(target, b) {
 						c.Action = "forget"
 					}

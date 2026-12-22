@@ -385,7 +385,7 @@ func TestRexAmberDiscovery(t *testing.T) {
 func TestRexAmberLocalSourceName(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "bell.rex")
 	writePluginFile(t, root, "lua/other.lua", "return {}")
-	writePluginFile(t, root, "lua/bell.lua", "return {}")
+	writePluginFile(t, root, "lua/bell.lua", "return { setup = function() end }")
 	// Preserve the final dot to exercise native path cleaning on every platform.
 	location := root + string(filepath.Separator) + "."
 	m, err := rexAdopt(root, location, "")
@@ -524,7 +524,7 @@ func TestRexProbeRejectsAndRestores(t *testing.T) {
 func TestRexDiscoveryDoesNotShadowPi(t *testing.T) {
 	root := t.TempDir()
 	writePluginFile(t, root, "package.json", `{"name":"pi-example","pi":{"extensions":["index.ts"]}}`)
-	writePluginFile(t, root, "lua/helper.lua", "return {}")
+	writePluginFile(t, root, "lua/helper.lua", "return { setup = function() end }")
 	d, err := discoverRoot(root, "https://github.com/acme/pi-example")
 	if err != nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "pi-example" {
 		t.Fatalf("discovery: %+v %v", d, err)
@@ -755,6 +755,19 @@ func TestRexSharedConfigTwoMachines(t *testing.T) {
 	}
 }
 
+func assertRexRepair(t *testing.T, s *Service) {
+	t.Helper()
+	req := Request{Action: "sync"}
+	p, err := s.Preview(context.Background(), req)
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "install" {
+		t.Fatalf("preview = %+v, %v", p, err)
+	}
+	result, err := s.Apply(context.Background(), req, p.Revision)
+	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "installed" || result.Results[0].MessageKey != "plugins.outcome.rexReload" {
+		t.Fatalf("repair = %+v, %v", result, err)
+	}
+}
+
 func TestRexSyncRepairsWiring(t *testing.T) {
 	for _, damage := range []string{"line", "loader missing", "loader stale"} {
 		t.Run(damage, func(t *testing.T) {
@@ -776,7 +789,7 @@ func TestRexSyncRepairsWiring(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			applyPluginRequest(t, s, Request{Action: "sync"})
+			assertRexRepair(t, s)
 			data, err := os.ReadFile(init)
 			if err != nil || rexLineIndex(string(data)) < 0 {
 				t.Fatalf("init = %q, %v", data, err)
@@ -834,17 +847,17 @@ func TestRexRepairFailureDoesNotStopOtherTargets(t *testing.T) {
 	writePluginFile(t, other, ".cursor-plugin/plugin.json", `{"name":"z-other","version":"1"}`)
 	writePluginFile(t, other, "skills/demo/SKILL.md", "hello")
 	applyPluginRequest(t, s, Request{Action: "add", Source: other, Targets: []string{"cursor"}})
-	req := Request{Action: "sync"}
-	p, err := s.Preview(context.Background(), req)
-	if err != nil || p.Blocked {
-		t.Fatalf("preview: %+v %v", p, err)
-	}
 	loader := filepath.Join(s.StateDir, "skillshare_rex.lua")
 	if err := os.Remove(loader); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(loader, 0755); err != nil {
 		t.Fatal(err)
+	}
+	req := Request{Action: "sync"}
+	p, err := s.Preview(context.Background(), req)
+	if err != nil || p.Blocked || p.Changes[0].Action != "install" {
+		t.Fatalf("preview: %+v %v", p, err)
 	}
 	result, err := s.applyPlan(context.Background(), req, p)
 	if err == nil || result == nil || len(result.Results) != 2 || result.Results[0].Target != "rex" || result.Results[0].Status != "failed" || result.Results[1].Target != "cursor" || result.Results[1].Status != "unchanged" {
@@ -916,13 +929,113 @@ func TestRexRecordVersions(t *testing.T) {
 	for _, tc := range []struct {
 		data string
 		bad  bool
-	}{{`{"inserted_line":true}`, false}, {`{"version":1}`, false}, {`{"version":2}`, true}, {`{"version":0}`, true}} {
+	}{{`{"inserted_line":true}`, true}, {`{"version":1}`, false}, {`{"version":2}`, true}, {`{"version":0}`, true}} {
 		if err := os.WriteFile(record, []byte(tc.data), 0644); err != nil {
 			t.Fatal(err)
 		}
 		_, _, err := rexReadRecord(root)
 		if tc.bad && (err == nil || !strings.Contains(err.Error(), record)) || !tc.bad && err != nil {
 			t.Errorf("record %s: %v", tc.data, err)
+		}
+	}
+}
+
+func TestRexLineTerminatesBeforeParenthesis(t *testing.T) {
+	got, err := rexInsertLine("(function() end)()\n")
+	if err != nil || !strings.Contains(got, "); -- skillshare:rex\n(") {
+		t.Fatalf("init = %q, %v", got, err)
+	}
+}
+
+func TestRexPackageName(t *testing.T) {
+	for _, catalog := range []bool{false, true} {
+		root := rexFixture(t)
+		if catalog {
+			writePluginFile(t, root, ".claude-plugin/marketplace.json", `{"name":"market","plugins":[{"name":"foo","source":"./"}]}`)
+		} else {
+			writePluginFile(t, root, ".claude-plugin/plugin.json", `{"name":"foo"}`)
+		}
+		d, err := discoverRoot(root, root)
+		if err != nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "foo" || d.Candidates[0].TargetInfo["rex"].Problem != "" {
+			t.Errorf("catalog %t: %+v, %v", catalog, d, err)
+			continue
+		}
+		s, _, _ := rexRecordTestService(t)
+		applyPluginRequest(t, s, Request{Action: "add", Source: root, Targets: []string{"rex"}})
+		dir, _, _ := s.localRoot("rex")
+		entry, err := rexReadEntry(filepath.Join(dir, "foo"), root, "")
+		if err != nil || entry.ID != "acme.test" {
+			t.Fatalf("entry = %+v, %v", entry, err)
+		}
+	}
+}
+
+func TestRexAdoptionRequiresSetup(t *testing.T) {
+	for _, file := range []string{"lua/foo.lua", "rex/lua/foo/init.lua", "init.lua"} {
+		root := t.TempDir()
+		writePluginFile(t, root, file, "return {}")
+		if _, err := discoverRoot(root, "owner/foo"); err == nil {
+			t.Errorf("adopted %s without setup", file)
+		}
+	}
+}
+
+func TestRexTreeLink(t *testing.T) {
+	root := t.TempDir()
+	writePluginFile(t, root, "lua/foo.lua", "return {setup=function() end}")
+	for _, suffix := range []string{"main", "main/subdir"} {
+		m, err := rexAdopt(root, "https://github.com/owner/foo.rex/tree/"+suffix, "")
+		if err != nil || m.ID != "owner.foo" {
+			t.Errorf("adopt = %+v, %v", m, err)
+		}
+	}
+}
+
+func TestRexRootInit(t *testing.T) {
+	root := t.TempDir()
+	writePluginFile(t, root, "init.lua", "return {setup=function() end}")
+	e, err := rexReadEntry(root, "owner/foo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "dofile(" + rexLuaQuote(filepath.ToSlash(filepath.Join(root, "init.lua"))) + ").setup(rexd.plugin.options)"
+	if loader := rexLoader([]rexEntry{e}, true); !strings.Contains(loader, want) {
+		t.Fatal(loader)
+	}
+}
+
+func TestRexAPIRevision(t *testing.T) {
+	for _, action := range []string{"install", "update"} {
+		s, _, _ := rexRecordTestService(t)
+		root := rexFixture(t)
+		writePluginFile(t, root, "rex-plugin.toml", "id = \"acme.test\"\nconfig = \"rex/config.lua\"\nrex_api = 65\n")
+		s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
+			if args[0] != "version" {
+				t.Errorf("unexpected probe: %v", args)
+			}
+			return []byte(`{"api_revision":64}`), nil
+		}
+		err := s.applyRex(context.Background(), Change{Target: "rex", Action: action}, Binding{ID: "acme.test"}, root)
+		if err == nil || !strings.Contains(err.Error(), "65") || !strings.Contains(err.Error(), "64") || !strings.Contains(strings.ToLower(err.Error()), "update rex") {
+			t.Errorf("%s: %v", action, err)
+		}
+	}
+}
+
+func TestRexCompatibleAPI(t *testing.T) {
+	for _, version := range []string{`{"api_revision":64}`, `{"api_revision":65}`, `{"rex_version":"1"}`} {
+		s, _, _ := rexRecordTestService(t)
+		probed := false
+		s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
+			if args[0] == "version" {
+				return []byte(version), nil
+			}
+			probed = args[0] == "config" && args[1] == "check"
+			return []byte(`{}`), nil
+		}
+		entry := rexEntry{rexManifest: rexManifest{ID: "acme.test", Config: "config.lua", API: 64}, Dir: t.TempDir()}
+		if err := s.rexProbe(context.Background(), "rex", entry); err != nil || !probed {
+			t.Errorf("version %s: probed = %t, error = %v", version, probed, err)
 		}
 	}
 }

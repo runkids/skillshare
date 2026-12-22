@@ -186,10 +186,13 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `~/.cursor/plugins/local/`. Local imports must be allowed; marketplace copies can
   take precedence. No CLI required. Reload and verify in Cursor.
 - Rex (global only, no rexd): `rex-plugin.toml` with `config`, or an Amber-style Lua module
-  with `setup` (adopted only when the source has no other manifest; ID `owner.repo`).
+  with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua` (adopted only when
+  the source has no other manifest, with ID `owner.repo`). If `rex_api` exceeds
+  the installed Rex `api_revision`, update Rex before installing or updating.
   `[[scripts]]`/`[[build]]` are refused because rexd runs them. Each plugin passes
   `rex config check` alone before install. Skillshare adds one line to `init.lua` and
-  leaves the rest; removing the last plugin restores it. Run `rex config reload` after.
+  removes it on last removal only if this machine added it. A shebang-only file
+  keeps the added newline. Run `rex config reload` after changes.
   Without `rex`, sync skips Rex unless explicitly targeted. Not importable.
 - Antigravity: `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root
   `plugin.json` with explicit `name` (in that precedence order); native

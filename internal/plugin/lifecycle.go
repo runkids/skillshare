@@ -291,11 +291,6 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		}
 
 		if c.Action == "noop" {
-			if err := s.rexSyncRepair(r, c); err != nil {
-				recordApplyFailure(&outcome, err, &failures, failed, key)
-				result.Results = append(result.Results, outcome)
-				continue
-			}
 			if r.Action == "add" && !c.Binding.Imported && local.Applied != nil && c.Binding.ID == local.Applied.Binding.ID {
 				local.Applied.Intent, local.Applied.Binding.Imported = decl.fingerprint(), c.Binding.Imported
 				local.Legacy = nil

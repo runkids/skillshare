@@ -94,7 +94,6 @@ func rexLineFor(content string) string {
 	return rexLine
 }
 
-// rexVersionedRecord accepts legacy records without a version while writing v1.
 type rexVersionedRecord struct {
 	Version int `json:"version"`
 	rexInitRecord
@@ -102,17 +101,11 @@ type rexVersionedRecord struct {
 
 func rexDecodeRecord(path string, data []byte) (rexInitRecord, error) {
 	var rec rexVersionedRecord
-	var version struct {
-		Version *int `json:"version"`
-	}
 	if err := json.Unmarshal(data, &rec); err != nil {
 		return rexInitRecord{}, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := json.Unmarshal(data, &version); err != nil {
-		return rexInitRecord{}, fmt.Errorf("%s: %w", path, err)
-	}
-	if version.Version != nil && *version.Version != 1 {
-		return rexInitRecord{}, fmt.Errorf("%s: unsupported Rex init record version %d", path, *version.Version)
+	if rec.Version != 1 {
+		return rexInitRecord{}, fmt.Errorf("%s: unsupported Rex init record version %d", path, rec.Version)
 	}
 	return rec.rexInitRecord, nil
 }

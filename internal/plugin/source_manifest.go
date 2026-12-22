@@ -67,10 +67,8 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		_ = json.Unmarshal(m["description"], &desc)
 		_ = json.Unmarshal(m["$schema"], &schema)
 		if spec.target == "rex" {
-			_ = json.Unmarshal(m["id"], &name)
-			_ = json.Unmarshal(m["config"], &info.rexConfig)
-			info.Components = []string{"config"}
-			rexManifestProblem(root, m, &info)
+			readRexManifest(root, m, &info)
+			name = info.rexID
 		}
 		if spec.path == "plugin.json" {
 			rootSchema = schema
@@ -146,7 +144,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		if !namePattern.MatchString(name) && !npm && spec.target != "rex" {
 			info.block("plugins.problem.manifestName", spec.path+" requires a valid plugin name", map[string]string{"manifest": spec.path})
 		}
-		if c.Name != "" && c.Name != name && !npm {
+		if c.Name != "" && c.Name != name && !npm && spec.target != "rex" {
 			info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
 		}
 		if spec.target == "rex" && c.Name == "" && len(name) <= 64 && rexID.MatchString(name) {
