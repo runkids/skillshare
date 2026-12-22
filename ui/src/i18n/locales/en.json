@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} pulled · {skipped} skipped · {failed} failed",
   "collectDialog.pulled": "Pulled",
   "collectDialog.skipped": "Skipped · already in source",
+  "collectDialog.skipReason.holdsSkills": "Skipped · source folder holds other skills; collect cannot replace it",
   "collectDialog.skipReason.selfCopy": "Skipped · already in source; cannot copy the entry onto itself",
   "collectDialog.skipReason.sourceLink": "Skipped · followed source link preserved; collect cannot replace it",
   "collectDialog.failed": "Failed · {error}",

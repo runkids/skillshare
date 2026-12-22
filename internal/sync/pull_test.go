@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"skillshare/internal/sourcewalk"
 )
 
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
@@ -600,4 +602,54 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 		t.Errorf("collected skill = %q, want new", data)
 	}
 	assertOnlyEntries(t, src, "notes")
+}
+
+func TestPullSkills_KeepsChildren(t *testing.T) {
+	orig := sourcewalk.TargetDotDirs
+	sourcewalk.TargetDotDirs = map[string]bool{".claude": true}
+	defer func() { sourcewalk.TargetDotDirs = orig }()
+
+	for _, tc := range []struct {
+		name, child                 string
+		root, matching, force, skip bool
+	}{
+		{"disabled child", "alpha", false, false, false, true},
+		{"disabled child with force", "alpha", false, false, true, true},
+		{"missing child of root skill", "group/writer", true, false, true, true},
+		{"matching child of root skill", "group/writer", true, true, true, false},
+		{"bundled target", ".claude/skills/writer", true, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			writeFile(t, filepath.Join(source, "other", "beta", "SKILL.md"), "unrelated")
+			dest := filepath.Join(source, "team")
+			if tc.root {
+				writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
+			} else {
+				writeFile(t, filepath.Join(source, ".skillignore"), "team/alpha\n")
+			}
+			child := filepath.Join(dest, tc.child, "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if tc.matching {
+				writeFile(t, filepath.Join(local, tc.child, "SKILL.md"), "updated")
+			}
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force})
+			if err != nil || len(result.Failed) > 0 {
+				t.Fatalf("pull: %+v, %v", result, err)
+			}
+			if tc.skip {
+				if !slices.Contains(result.Skipped, "team") || result.Warnings["team"] != ErrHoldsSkills.Error() {
+					t.Errorf("expected group warning: %+v", result)
+				}
+				if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+					t.Errorf("child: %q, %v", got, err)
+				}
+			} else if !slices.Contains(result.Pulled, "team") {
+				t.Errorf("expected replacement: %+v", result)
+			} else if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "new" {
+				t.Errorf("replacement: %q, %v", got, err)
+			}
+		})
+	}
 }

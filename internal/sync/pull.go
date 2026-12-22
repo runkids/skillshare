@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/install"
@@ -17,6 +18,9 @@ import (
 // ErrAlreadyExists is returned when a skill or agent already exists in source
 // and --force was not specified.
 var ErrAlreadyExists = errors.New("already exists in source")
+
+// ErrHoldsSkills prevents collect from deleting other installed skills.
+var ErrHoldsSkills = errors.New("source folder holds other skills; collect cannot replace it")
 
 // ErrFollowedLink prevents collect from replacing a user's source link.
 var ErrFollowedLink = errors.New("followed source link preserved; collect cannot replace it")
@@ -208,6 +212,39 @@ func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
 	return install.SwapStagedIntoSource(sourcePath, stagedPath, destPath, nil)
 }
 
+// Collect replaces the entire destination, including any skills nested
+// under a root skill. Discover from the source so bundled target copies stay out.
+func wouldDropSkills(source, dest, incoming string) (bool, error) {
+	if utils.IsSymlinkOrJunction(dest) {
+		return false, nil
+	}
+	info, err := os.Stat(dest)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil || !info.IsDir() {
+		return false, err
+	}
+
+	root := utils.ResolveSymlink(source)
+	skills, _, _, err := discoverSourceSkillsInternal(source, discoverOptions{
+		includeIgnored: true,
+		pruneDir: func(path string) bool {
+			return filepath.Dir(path) == root && !utils.SameDir(path, dest)
+		},
+	})
+	if err != nil {
+		return false, err
+	}
+	for _, child := range skills {
+		_, rel, nested := strings.Cut(child.RelPath, "/")
+		if nested && !HasSkillFile(filepath.Join(incoming, rel)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // PullSkills pulls multiple skills to source
 func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*PullResult, error) {
 	result := &PullResult{
@@ -216,24 +253,34 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 	}
 
 	for _, skill := range skills {
-		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
+		dest := filepath.Join(sourcePath, skill.Name)
+		if utils.SameDir(skill.Path, dest) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = ErrSelfCollect.Error()
 			continue
 		}
 		if opts.Force {
-			dest := filepath.Join(sourcePath, skill.Name)
 			if _, ok := opts.Walk.Follow.Resolve(dest); ok && utils.IsSymlinkOrJunction(dest) {
 				result.Skipped = append(result.Skipped, skill.Name)
 				result.Warnings[skill.Name] = ErrFollowedLink.Error()
 				continue
 			}
 		}
+		drops, err := wouldDropSkills(sourcePath, dest, skill.Path)
+		if err != nil {
+			result.Failed[skill.Name] = err
+			continue
+		}
+		if drops {
+			result.Skipped = append(result.Skipped, skill.Name)
+			result.Warnings[skill.Name] = ErrHoldsSkills.Error()
+			continue
+		}
 		if opts.DryRun {
 			// Preview must match apply: an entry already in source is
 			// skipped without --force, not predicted as pulled.
 			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, skill.Name)); err == nil {
+				if _, err := os.Stat(dest); err == nil {
 					result.Skipped = append(result.Skipped, skill.Name)
 					continue
 				}
@@ -242,7 +289,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			continue
 		}
 
-		err := PullSkill(skill, sourcePath, opts.Force, opts.Walk)
+		err = PullSkill(skill, sourcePath, opts.Force, opts.Walk)
 		if err != nil {
 			if errors.Is(err, ErrFollowedLink) || errors.Is(err, ErrSelfCollect) {
 				result.Skipped = append(result.Skipped, skill.Name)
