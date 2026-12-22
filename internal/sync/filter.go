@@ -342,10 +342,19 @@ func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.R
 	return result, nil
 }
 
+func matchesSkillTarget(targets []string, targetName string) bool {
+	for _, target := range targets {
+		if config.MatchesTargetName(target, targetName) {
+			return true
+		}
+	}
+	return targets == nil
+}
+
 func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) targetSkillSelection {
 	exact := make(map[string]bool)
 	for _, skill := range skills {
-		if skill.VariantAgent == agent {
+		if skill.VariantAgent == agent && (skill.variantRouting || matchesSkillTarget(skill.Targets, targetName)) {
 			exact[skill.LogicalID] = true
 		}
 	}
@@ -381,15 +390,8 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) ta
 			}
 			continue
 		}
-		if skill.Targets == nil {
+		if matchesSkillTarget(skill.Targets, targetName) {
 			selection.Skills = append(selection.Skills, skill)
-			continue
-		}
-		for _, t := range skill.Targets {
-			if config.MatchesTargetName(t, targetName) {
-				selection.Skills = append(selection.Skills, skill)
-				break
-			}
 		}
 	}
 	return selection

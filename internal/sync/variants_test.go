@@ -21,6 +21,7 @@ func TestTrackedHostRouting(t *testing.T) {
 	}{
 		{"ambiguous", "_repo", []string{"codex", "crow"}, map[string]string{"codex": "codex", "crow": "crow", "universal": ""}},
 		{"exact", "_repo", []string{"agents", "codex"}, map[string]string{"universal": "agents"}},
+		{"exact excluded", "_repo", []string{"agents", "codex"}, map[string]string{"universal": "codex", "claude": "agents"}},
 		{"codiff", "_repo", []string{"agy", "claude", "codex"}, map[string]string{"antigravity-cli": "agy", "claude": "claude", "codex": "codex", "universal": "codex", "codex-work": "codex", "cursor": ""}},
 		{"into", "claude/skills/_team", []string{"claude", "codex"}, map[string]string{"claude": "claude", "codex": "codex"}},
 	} {
@@ -32,7 +33,11 @@ func TestTrackedHostRouting(t *testing.T) {
 			for _, agent := range tc.agents {
 				content := "# " + agent
 				if agent == "agents" {
-					content = "---\nmetadata:\n  targets: [universal]\n---\n" + content
+					target := "universal"
+					if tc.name == "exact excluded" {
+						target = "claude"
+					}
+					content = "---\nmetadata:\n  targets: [" + target + "]\n---\n" + content
 				}
 				writeSkillMD(t, filepath.Join(src, tc.repo, agent, "skills/demo"), content)
 			}
