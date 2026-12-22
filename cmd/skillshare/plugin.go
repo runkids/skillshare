@@ -226,21 +226,38 @@ func runPluginCommand(args []string) error {
 			return err
 		}
 	}
-	bundleSvc := bundleServiceFromPluginService(s)
-	isBundleTarget := false
-	if o.request.Name != "" {
-		isBundleTarget, _ = bundleSvc.HasBundle(o.request.Name)
-	}
 	interactive := mcpInteractive(mcpOptions{json: o.json, noTUI: o.noTUI})
-	if interactive && !o.dryRun && !isBundleTarget {
+	if interactive && !o.dryRun {
 		if o.request.Action == "list" {
 			return runPluginManager(s)
 		}
 		if o.request.Action == "add" || o.request.Action == "import" || o.request.Action == "unimport" || o.request.Action == "remove" || o.request.Action == "update" || o.request.Action == "enable" || o.request.Action == "disable" || o.request.Action == "sync" {
-			return pluginWizard(s, o)
+			isBundleTarget, err := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
+			if err != nil {
+				return err
+			}
+			if !isBundleTarget {
+				return pluginWizard(s, o)
+			}
 		}
 	}
 	return s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
+}
+
+func pluginBundleTarget(s *plugin.Service, bundles *bundle.Service, r plugin.Request) (bool, error) {
+	if r.Name == "" {
+		return false, nil
+	}
+	has, err := bundles.HasBundle(r.Name)
+	if err != nil || !has || len(r.Targets) == 0 || (r.Action != "update" && r.Action != "check" && r.Action != "remove") {
+		return has, err
+	}
+	inv, err := s.Packages()
+	if err != nil {
+		return false, err
+	}
+	_, native := inv.Packages[r.Name]
+	return !native, nil
 }
 
 func executePlugin(s *plugin.Service, o pluginOptions) error {
@@ -252,22 +269,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	// below skipping the bundles.
 	var namedBundle bool
 	if r.Action == "check" || r.Action == "update" {
-		bundles, err := bundleSvc.List()
+		_, err := bundleSvc.List()
 		if err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
 		}
-		if r.Name != "" {
-			namedBundle = slices.ContainsFunc(bundles, func(item bundle.ListItem) bool {
-				return item.Bundle.EffectiveName() == r.Name
-			})
-			if namedBundle && len(r.Targets) > 0 {
-				inv, err := s.Packages()
-				if err != nil {
-					return err
-				}
-				_, native := inv.Packages[r.Name]
-				namedBundle = !native
-			}
+		namedBundle, err = pluginBundleTarget(s, bundleSvc, r)
+		if err != nil {
+			return err
 		}
 	}
 	switch r.Action {
