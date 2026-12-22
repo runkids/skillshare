@@ -35,23 +35,31 @@ skillshare run claude                           # the plain target
 skillshare run                                  # list what can be started; --json for tools
 ```
 
-**Arguments.** `run` reads its own options (`--dry-run`/`-n`, `--json`, `--help`) only before the
-target. Everything after it, even `--`, `-p` or `--dry-run`, reaches the Agent unchanged. The
-Agent starts in the caller's current folder.
+**Arguments.** `run` reads its own options only before the target. Everything after it, even `--`,
+`-p` or `--dry-run`, reaches the Agent unchanged. `--dry-run` (`-n`) needs a target and `--json`
+only applies to the list; using them otherwise is a usage error that starts nothing. The Agent
+starts in the caller's current folder.
 
 **Program.** An account target uses its `cli` if set, and fails if that is missing. Otherwise the
 Agent's own command runs. Only Agents on a fixed list can be started: claude, codex, opencode, pi,
-omp, muse, copilot, grok and antigravity-cli (`agy`), found as plugin commands find them. Any
-other target gets an error saying it cannot be started.
+omp, muse, copilot, grok and antigravity-cli (`agy`), found as plugin commands find them. Aliases
+such as `claude-code` and `oh-my-pi` count as the built-in name, both as a target and as an
+account's `agent` (`config.CanonicalTargetName`, `config.ScanAgent`). Any other target gets an
+error saying it cannot be started.
 
 **Environment.** The Agent gets the caller's environment with these changes, in order:
 
-1. Remove the names in a new optional target key, `unset_env`. Plain targets can use it too.
-2. Remove any variable that still has the non-empty value step 3 would set for a configured
-   account, so a shell opened for one account does not leak into another.
+1. Remove the names in a new optional target key, `unset_env`. Plain targets can use it too. An
+   entry that is not a valid variable name, such as `ANTHROPIC_API_KEY=`, stops `run` before
+   launch with an error naming the target and the entry.
+2. Remove what is left from another account's shell. For each variable step 3 would set to a folder
+   for any configured account, remove that same variable if it still names that folder. Folders are
+   compared as sync does (`utils.SameDir`), so symlinks and trailing slashes do not matter. Any
+   other value stays, and no other variable, such as `HOME`, is touched.
 3. Set the account's own variables, such as `CLAUDE_CONFIG_DIR` or `CODEX_HOME`. A plain target
    sets none. An OMP account also blanks `OMP_PROFILE` and `PI_PROFILE`, because an active OMP
-   profile overrides `PI_CODING_AGENT_DIR`.
+   profile overrides `PI_CODING_AGENT_DIR`. A Muse account without `data_dir` leaves
+   `XDG_DATA_HOME` as inherited.
 
 To clear the API key from step 3 of the problem, the user adds `unset_env`:
 
@@ -60,9 +68,9 @@ To clear the API key from step 3 of the problem, the user adds `unset_env`:
     unset_env: [ANTHROPIC_API_KEY]
 ```
 
-**List and dry run.** The list holds only targets whose program is found on this machine. Name and
-Agent are enough for a panel to show `Claude · work`. The dry run, here with the `unset_env`
-above, starts nothing and prints variable names, never their values.
+**List and dry run.** The list holds only targets whose program is found on this machine; a tool
+starts one with `skillshare run <name>`. The dry run, here with the `unset_env` above, starts
+nothing and prints variable names, never their values.
 
 ```text
 $ skillshare run --json
@@ -74,28 +82,28 @@ Sets:        CLAUDE_CONFIG_DIR
 Removes:     ANTHROPIC_API_KEY
 ```
 
-**Process.** On macOS and Linux the Agent replaces the `skillshare` process (`syscall.Exec`), so
-the terminal, signals and exit code are the Agent's own. Windows has no equivalent: `run` would
-start a child in the same terminal, leave Ctrl+C to it, return its exit code and print nothing
-afterwards. What the Agent starts may outlive it, so the child must stay out of the group Windows
-kills when Skillshare exits (`childproc.StartDetached`).
+**Process.** The Agent replaces the `skillshare` process (`syscall.Exec`), so the terminal, signals
+and exit code are its own. The first version supports macOS and Linux. On Windows, `run` exits with
+an error. `run` skips the startup migrations and update notice, and writes no operation log entry,
+because arguments can hold prompts.
 
-**What it builds on.** `Account.env` and `Service.run` in `internal/plugin` work out variables and
-programs for plugin commands. `run` would share that code and add OMP accounts and Muse accounts
-without `data_dir`. `accountEnv` there decides which accounts get plugins, so OMP stays out of it;
-`mcp.AccountEnv` already has OMP's variable. `config.LoadReadOnly` reads the config without
-writing. `run` would skip the startup migrations and update notice (`skipMaintenance` in
-`main.go`). It would write no operation log entry, because arguments can hold prompts.
+**What it builds on.** `run` would share `Account.env` and `Service.run` in `internal/plugin`, which
+work out variables and programs for plugin commands, and add OMP accounts and Muse accounts without
+`data_dir`. For those Muse accounts `Account.env` must stop setting `XDG_DATA_HOME`, which would
+become the current folder. `accountEnv` there decides which accounts get plugins, so OMP stays out
+of it; `mcp.AccountEnv` already has OMP's variable.
 
-The rest is help, five shell completions, the config schema, docs with translations, and the
-built-in skill. No dashboard change or new dependency. Existing configs stay valid, but an older
-Skillshare that saves the config drops `unset_env`. One limit: a Muse account is selected with
-`XDG_CONFIG_HOME`, which also moves Skillshare's own config and targets such as plain `muse` and
-OpenCode. Do not run `skillshare` in that session, even with `SKILLSHARE_CONFIG` set.
+**Limits.**
+
+- An OpenCode account has its own settings but shares the default login. OpenCode keeps logins under
+  `XDG_DATA_HOME`, which `OPENCODE_CONFIG_DIR` does not move.
+- A Muse account is selected with `XDG_CONFIG_HOME`, which also moves Skillshare's own config and
+  targets such as plain `muse` and OpenCode. Do not run `skillshare` in that session, even with
+  `SKILLSHARE_CONFIG` set.
+- An older Skillshare that saves the config drops `unset_env`.
 
 ## Alternatives Considered
 
-- Aliases or wrapper scripts: work today, with the repetition in steps 2 and 3.
 - Launcher files, as [livery](https://github.com/bowd/livery) has: the target holds the same facts.
 - Always removing API keys: some users log in with one, so `unset_env` is opt-in.
 
@@ -105,7 +113,7 @@ OpenCode. Do not run `skillshare` in that session, even with `SKILLSHARE_CONFIG`
 - [ ] Medium (3-10 files, 200-500 lines)
 - [x] Large (10+ files, 500+ lines), mostly completions, docs and tests.
 
-This PR adds only the proposal. Out of scope: storing credentials, login flows, secret references
+Out of scope: storing credentials, login flows, secret references
 ([#1249](https://github.com/runkids/skillshare/issues/1249)) and the Herdr panel.
 
 ## Open Questions
@@ -117,9 +125,9 @@ This PR adds only the proposal. Out of scope: storing credentials, login flows, 
      already follow that folder; skills and agents for `claude` still sync to `~/.claude`, as when
      typing `claude`. `unset_env: [CLAUDE_CONFIG_DIR]` selects the built-in folder.
    - **Always use the built-in folder.** The same user gets `~/.claude`, perhaps logged out, but the
-     same folder in every shell, as the issue's "on its default directory" literally says.
+     same folder in every shell, as the issue's "on its default directory" literally says. Clearing
+     every such variable needs no account matching, but leaves synced files behind, and for Muse
+     means removing `XDG_CONFIG_HOME`.
 3. Which other Agents should be on the list, for example Gemini CLI or Cursor's CLI?
-4. Should the first version include Windows? Agents installed by npm start through `.cmd` files
-   there, and passing every argument through those unchanged is not verified.
-5. Does OpenCode's login follow `OPENCODE_CONFIG_DIR`? This is not verified. If it does not, an
-   OpenCode account target would separate settings but not logins.
+4. Is macOS and Linux enough at first? Windows needs a child process, rules for what outlives it,
+   and verified argument passing through npm's `.cmd` files.
