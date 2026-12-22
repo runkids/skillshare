@@ -101,18 +101,18 @@ credentials or the existing token variables.
 **Names and removal.** The name comes from `--name` or the source. It must
 pass the existing extra-name rules before the fetch, so a source ending in
 `cursor.rules`, `skills` or `extras` needs a valid `--name`. Even with
-`--force`, the install is refused if a same-named extra is local or has
-another remote, or if another extra's source is the destination folder or
-inside it (a bare install does not check this). A non-empty folder with no
-install record is refused unless `--force` replaces its files. While its files
-exist, a repeated install leaves them alone; changing the branch needs
-`--update` or `--force`. `extras remove` and the dashboard drop the config
-entry and, in a project, the pin and the folder's ignore rule. They keep the
-files and metadata. Reinstalling the same source and branch then reuses the
-kept files, edits included, at their recorded commit; `--update` fetches the
-current one. To rename, remove and reinstall; the dashboard refuses renames.
-`extras init` refuses to make a declared remote extra local, even with
-`--force`. After removal, it can reuse the kept files, as can the dashboard.
+`--force`, an install is refused if a same-named extra is local or has another
+remote, and an install or restore if another extra's source is at or inside
+the destination. Single-file extras block only an undeclared remote extra. A
+non-empty folder with no install record is refused unless `--force` replaces
+its files. While its files exist, a repeated install keeps them; changing the
+branch needs `--update` or `--force`. `extras remove` and the dashboard drop
+the config entry and, in a project, the pin and the folder's ignore rule. They
+keep the files and metadata. Reinstalling the same source and branch then
+reuses the kept files, edits included, at their recorded commit; `--update`
+fetches the current one. To rename, remove and reinstall; the dashboard
+refuses renames. `extras init` refuses to make a declared remote extra local,
+even with `--force`. After removal, it and the dashboard can reuse the files.
 
 **Copy targets.** After an update, a changed file in a copy-mode target still
 needs `sync extras --force`. Files deleted upstream stay in these targets,
