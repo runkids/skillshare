@@ -143,20 +143,33 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		return discovered
 	}
 	// The sharing target may use standard naming, so match the link destination.
-	bySource := make(map[string]int, len(discovered))
+	bySource := make(map[string][]int, len(discovered))
 	for i, s := range discovered {
-		bySource[sourcewalk.Canonical(s.SourcePath)] = i
+		dest := sourcewalk.Canonical(s.SourcePath)
+		bySource[dest] = append(bySource[dest], i)
 	}
 	var skills []DiscoveredSkill
 	entries, _ := os.ReadDir(targetPath)
 	for _, e := range entries {
 		path := filepath.Join(targetPath, e.Name())
-		if e.Type()&os.ModeSymlink == 0 || !linksIntoSource(path, absSource) {
+		if !utils.IsLinkMode(path, e.Type()) || !linksIntoSource(path, absSource) {
 			continue
 		}
-		if i, ok := bySource[sourcewalk.Canonical(path)]; ok {
-			skills = append(skills, discovered[i])
+		matches := bySource[sourcewalk.Canonical(path)]
+		if len(matches) == 0 {
+			continue
 		}
+		// Multiple source aliases can point to one checkout. A flat link
+		// identifies which alias the sharing target delivered.
+		skill := discovered[matches[0]]
+		for _, i := range matches {
+			if discovered[i].FlatName == e.Name() {
+				skill = discovered[i]
+				break
+			}
+		}
+		skill.SourcePath = path // usage logs can record the target link
+		skills = append(skills, skill)
 	}
 	// Real folders: copies and local skills alike (filepath.Walk skips the links above).
 	managedSet := map[string]string{}
