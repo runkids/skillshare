@@ -38,6 +38,10 @@ type contentBlock struct {
 	body       string
 }
 
+func (b contentBlock) edited() bool {
+	return contentBlockHash(b.body) != b.hash
+}
+
 // parseContentBlocks finds managed blocks outside Markdown code: fenced
 // blocks and lines indented four or more spaces are examples, not markers. Any
 // marker problem makes the whole file malformed, so nothing in it is rewritten.
@@ -204,7 +208,7 @@ func syncExtraBlock(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 }
 
 func (f ExtraFile) editedBlockError() error {
-	return fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
+	return fmt.Errorf("the managed block of %s in %s was edited by hand; copy the edit into the source to keep it, then remove the block and sync again", f.Source, f.Target)
 }
 
 // applyExtraBlock is syncExtraBlock; with overwriteEdited a hand-edited block
@@ -267,7 +271,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	}
 	// A block left where the other mode put it is moved: taken out here and
 	// inserted afresh below. A hand-edited one is refused first, as usual.
-	if found != nil && (overwriteEdited || contentBlockHash(found.body) == found.hash) && !f.blockInPlace(found, lines) {
+	if found != nil && (overwriteEdited || !found.edited()) && !f.blockInPlace(found, lines) {
 		content, _ = f.removeContentBlock(content)
 		lines = strings.Split(content, "\n")
 		found = nil
@@ -291,9 +295,9 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			}
 			updated = content + eol + block
 		}
-	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
+	case found.edited() && !overwriteEdited:
 		return nil, f.editedBlockError()
-	case found.body == body && contentBlockHash(found.body) == found.hash:
+	case found.body == body && !found.edited():
 		return result, nil
 	default:
 		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
@@ -373,7 +377,7 @@ func extraBlockStatus(f ExtraFile) string {
 	if err != nil || found == nil {
 		return "drift"
 	}
-	if contentBlockHash(found.body) != found.hash {
+	if found.edited() {
 		return "modified"
 	}
 	if body, err := f.blockBody(); err == nil && body == found.body {
@@ -463,7 +467,7 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 		return false, nil
 	}
 	// A hand-edited block is kept as a drift backup, as an edited copy or link would be.
-	if contentBlockHash(found.body) != found.hash {
+	if found.edited() {
 		if err := backupExtraDrift(f.Target, DriftReasonRestore); err != nil {
 			return false, err
 		}

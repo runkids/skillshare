@@ -297,7 +297,7 @@ func TestSyncExtraFile_LinkedBlockRefusesModeSwitch(t *testing.T) {
 			content := readFile(t, dot)
 			f.Mode = mode
 			for _, tc := range []struct{ want, content string }{
-				{"edited by hand", strings.Replace(content, "\nrule\n", "\nedited\n", 1)},
+				{"edited by hand; copy the edit into the source to keep it, then remove the block and sync again", strings.Replace(content, "\nrule\n", "\nedited\n", 1)},
 				{"damaged", strings.Replace(content, contentBlockEnd+"\n", "", 1)},
 			} {
 				if err := os.WriteFile(dot, []byte(tc.content), 0600); err != nil {

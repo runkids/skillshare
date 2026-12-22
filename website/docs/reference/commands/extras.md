@@ -709,9 +709,10 @@ Rules:
 - If the target is a symlink, switching out of `prepend` or `append` also removes the
   block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
   that another target of the same extra still keeps there.
-- When a switch out of `prepend` or `append` would remove a hand-edited block from a
-  regular file, sync warns and backs up the file first; a preview only warns. In a
-  linked file, both stop and leave the edit in place.
+- Switching between `prepend` and `append` stops if the block was edited by hand.
+  When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block

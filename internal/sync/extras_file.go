@@ -72,20 +72,27 @@ func (f ExtraFile) WithSiblings(extra config.ExtraConfig, resolve func(string) s
 	return f
 }
 
-func (f ExtraFile) sharesSiblingFile() bool {
-	if len(f.others) == 0 {
-		return false
-	}
-	info, err := os.Stat(f.Target)
-	if err != nil {
-		return false
-	}
+func (f ExtraFile) siblingKeepsBlock(block contentBlock) bool {
 	for _, other := range f.others {
-		if sibling, err := os.Stat(other.Target); err == nil && os.SameFile(info, sibling) {
+		if isContentBlockMode(other.Mode) && other.ownsContentBlock(block) && utils.SameDir(f.Target, other.Target) {
 			return true
 		}
 	}
 	return false
+}
+
+func (f ExtraFile) removeUnsharedImports(content string) (string, bool) {
+	original := content
+lines:
+	for _, line := range []string{"@" + f.Source, f.relativeImportLine()} {
+		for _, other := range f.others {
+			if other.Mode == "import" && (line == "@"+other.Source || line == other.relativeImportLine()) && utils.SameDir(f.Target, other.Target) {
+				continue lines
+			}
+		}
+		content, _ = removeImportLine(content, line)
+	}
+	return content, content != original
 }
 
 // DiscoverExtraSource returns the source files of an extra relative to
@@ -172,18 +179,18 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// Remove our instructions from the user's linked file before replacing the link.
 		var base string
 		var leavingImport, leavingBlock bool
-		if !ourLink && !f.sharesSiblingFile() {
+		if !ourLink {
 			data, err := os.ReadFile(f.Target)
 			if os.IsPermission(err) {
 				return nil, err
 			}
-			base, leavingImport = f.removeImport(string(data))
+			base, leavingImport = f.removeUnsharedImports(string(data))
 			block, err := f.findContentBlock(strings.Split(base, "\n"))
 			if err != nil {
 				return nil, err
 			}
-			if block != nil {
-				if contentBlockHash(block.body) != block.hash {
+			if block != nil && !f.siblingKeepsBlock(*block) {
+				if block.edited() {
 					return nil, f.editedBlockError()
 				}
 				base, leavingBlock = f.removeContentBlock(base)
@@ -442,7 +449,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	if err != nil {
 		return nil, err // a damaged block must be repaired first, or the import line would double it
 	}
-	editedBlock := block != nil && contentBlockHash(block.body) != block.hash
+	editedBlock := block != nil && block.edited()
 	if editedBlock && utils.IsSymlinkOrJunction(f.Target) {
 		return nil, f.editedBlockError()
 	}

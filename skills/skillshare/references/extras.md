@@ -222,9 +222,10 @@ block is removed; to keep the edit, copy it to the source first. Damaged markers
 sync, mode changes and restore until repaired. Switching modes removes what the
 previous mode wrote, including a block in a linked file; a switch to `copy`, `merge`
 or `symlink` leaves a block another target of the same extra still keeps there.
-When a switch out of `prepend` or `append` would remove a hand-edited block from a
-regular file, sync warns and backs up the file first; a preview only warns. In a
-linked file, both stop and leave the edit in place.
+Switching between `prepend` and `append` stops if the block was edited by hand.
+When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+block from a regular file, sync warns and backs up the file first. Preview only
+warns. In a linked file, both stop and leave the edit in place.
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and

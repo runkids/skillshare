@@ -182,3 +182,29 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 		t.Fatalf("mode not saved:\n%s", data)
 	}
 }
+
+func TestExtrasDoSync_BackupWarning(t *testing.T) {
+	src, dir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	extra := config.ExtraConfig{Name: "rules", File: "AGENTS.md", Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+	if err := os.WriteFile(filepath.Join(src, extra.File), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	m := extrasListTUIModel{cfg: &config.Config{Extras: []config.ExtraConfig{extra}}, sourceFunc: func(config.ExtraConfig) string { return src }}
+	if _, err := m.doSync(extra.Name, ""); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, extra.File)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(data), "\nrule\n", "\nedit\n", 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	extra.Targets[0].Mode = "import"
+	msg, err := m.doSync(extra.Name, "")
+	if err != nil || !strings.Contains(msg, "backed up "+path) {
+		t.Fatalf("sync message = %q, err = %v", msg, err)
+	}
+}

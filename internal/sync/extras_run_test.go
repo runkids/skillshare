@@ -124,3 +124,39 @@ func TestRunExtraTargets_LinkKeepsSiblingBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestRunExtraTargets_LinkDropsOnlyDepartingName(t *testing.T) {
+	for _, mode := range []string{"append", "import"} {
+		t.Run(mode, func(t *testing.T) {
+			src, _ := setupExtraFileTest(t, "rule")
+			dir := filepath.Join(src, "a", "b")
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			extra := config.ExtraConfig{Name: "rules", File: "AGENTS.md", Targets: []config.ExtraTargetConfig{{Path: dir, Mode: mode}}}
+			opts := runTestOptions()
+			opts.ProjectRoot = src
+			run := func() {
+				t.Helper()
+				for _, target := range RunExtraTargets(extra, src, opts).Targets {
+					if target.Err != nil {
+						t.Fatal(target.Err)
+					}
+				}
+			}
+			run()
+			file := filepath.Join(dir, extra.File)
+			want := readFile(t, file)
+			if err := os.Symlink(file, filepath.Join(filepath.Dir(dir), extra.File)); err != nil {
+				t.Skip(err)
+			}
+			extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: filepath.Dir(dir), Mode: mode})
+			run()
+			extra.Targets[1].Mode = "copy"
+			run()
+			if got := readFile(t, file); got != want {
+				t.Errorf("linked file = %q, want %q", got, want)
+			}
+		})
+	}
+}
