@@ -25,11 +25,14 @@ type updateTarget struct {
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	var matches []updateTarget
+
+	// Search tracked repos
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
 	for _, r := range install.MatchTrackedRepos(repos, name) {
 		matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})
 	}
 
+	// Search updatable skills
 	skills, _ := install.GetUpdatableSkills(sourceDir)
 	for _, s := range skills {
 		if s == name || filepath.Base(s) == name {
@@ -48,6 +51,7 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 		return matches[0], nil
 	}
 
+	// Ambiguous: list all matches
 	lines := []string{fmt.Sprintf("'%s' matches multiple items:", name)}
 	for _, m := range matches {
 		lines = append(lines, fmt.Sprintf("  - %s", m.name))
