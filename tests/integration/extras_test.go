@@ -1518,3 +1518,57 @@ func TestExtrasList_SymlinkFolderWithOwnFiles(t *testing.T) {
 	r.AssertOutputContains(t, "holds files skillshare did not place")
 	r.AssertOutputContains(t, "--force does not replace them")
 }
+
+// Regression for #1624: sync never visits an extra that left the config, so
+// remove --prune takes its files out of the targets, and only those.
+func TestExtrasRemove_PruneClearsTargets(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%v", project), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root, scope, source := sb.Home, "-g", filepath.Join(filepath.Dir(sb.SourcePath), "extras", "rules")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			if project {
+				root = sb.SetupProjectDir("claude")
+				scope, source = "-p", filepath.Join(root, ".skillshare", "extras", "rules")
+			}
+			run := func(args ...string) *testutil.Result {
+				r := sb.RunCLIInDir(root, append(args, scope)...)
+				r.AssertSuccess(t)
+				return r
+			}
+			linked, copied := filepath.Join(root, "linked"), filepath.Join(root, "copied")
+			setup := func() {
+				run("extras", "init", "rules", "--target", linked)
+				run("extras", "rules", "--add-target", copied, "--mode", "copy")
+				sb.WriteFile(filepath.Join(source, "a.md"), "# A")
+				sb.WriteFile(filepath.Join(linked, "mine.md"), "# Mine")
+				sb.WriteFile(filepath.Join(copied, "mine.md"), "# Mine")
+				run("sync", "extras")
+			}
+			setup()
+
+			r := run("extras", "remove", "rules", "--force")
+			r.AssertOutputContains(t, "--prune removes them")
+			r.AssertOutputNotContains(t, "orphaned")
+			if !sb.FileExists(filepath.Join(copied, "a.md")) {
+				t.Fatal("remove without --prune cleared a target")
+			}
+
+			setup()
+			run("extras", "remove", "rules", "--force", "--prune").AssertOutputContains(t, "Pruned 2 files from 2 targets")
+			for _, dir := range []string{linked, copied} {
+				if _, err := os.Lstat(filepath.Join(dir, "a.md")); !os.IsNotExist(err) {
+					t.Errorf("%s still has the synced file: %v", dir, err)
+				}
+				if !sb.FileExists(filepath.Join(dir, "mine.md")) {
+					t.Errorf("%s lost a file of the user", dir)
+				}
+			}
+			if !sb.FileExists(filepath.Join(source, "a.md")) {
+				t.Error("the source file is gone")
+			}
+			run("extras", "list", "--json").AssertOutputNotContains(t, "rules")
+		})
+	}
+}
