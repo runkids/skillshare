@@ -297,6 +297,10 @@ func fakeClaude(t *testing.T) (*Service, *[]Installed, *int) {
 			return []byte("test-version"), nil
 		case strings.Contains(joined, "--help"):
 			return []byte("install add remove uninstall update enable disable --json --scope"), nil
+		case joined == "version --json":
+			return []byte(`{"rex_version":"1"}`), nil
+		case joined == "plugins list --json":
+			return []byte(`{"plugins":[]}`), nil
 		case joined == "plugin list --json":
 			return json.Marshal(installed)
 		case joined == "plugin marketplace list --json":

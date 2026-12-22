@@ -1249,10 +1249,18 @@
   },
   {
     "file": "internal/plugin/rex.go",
-    "function": "rexAdopt",
-    "callee": "os.ReadDir",
-    "root": "filepath.Join(dir, filepath.FromSlash(sub))",
+    "function": "rexHasSetup",
+    "callee": "filepath.WalkDir",
+    "root": "path",
     "reason": "plugin",
-    "note": "Discover Amber Lua modules in a plugin source"
+    "note": "Look for setup in Lua files within a candidate Rex module"
+  },
+  {
+    "file": "internal/plugin/rex.go",
+    "function": "rexModules",
+    "callee": "os.ReadDir",
+    "root": "folder",
+    "reason": "plugin",
+    "note": "Discover Rex Lua modules in a plugin source"
   }
 ]
