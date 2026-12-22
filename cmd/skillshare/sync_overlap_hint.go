@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/shell"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
@@ -61,7 +62,7 @@ func skillsOffCommand(name string, isProject bool, targets map[string]config.Tar
 			if strings.HasPrefix(project, "-") {
 				cmd += "-- "
 			}
-			cmd += shellArg(project)
+			cmd += shell.Arg(project)
 		}
 		if runtime.GOOS == "windows" && strings.ContainsAny(cmd, "$`%!") {
 			return "PowerShell: " + cmd
@@ -104,32 +105,11 @@ func projectTargetOffCommand(name string, targets map[string]config.TargetConfig
 			return "", false
 		}
 		if len(keep) == 0 {
-			return "skillshare project edit " + shellArg(root) + " --no-skills", true
+			return "skillshare project edit " + shell.Arg(root) + " --no-skills", true
 		}
-		return "skillshare project edit " + shellArg(root) + " --target " + shellArg(strings.Join(keep, ",")), true
+		return "skillshare project edit " + shell.Arg(root) + " --target " + shell.Arg(strings.Join(keep, ",")), true
 	}
 	return "", false
-}
-
-// shellArg leaves simple arguments bare, including non-leading tildes. Unix
-// shells use literal single quotes; ordinary Windows arguments use double
-// quotes for cmd.exe too. Windows expansion characters require PowerShell's
-// literal quotes and a shell label at the command's call site.
-func shellArg(s string) string {
-	safe := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.~/:@+="
-	if runtime.GOOS == "windows" {
-		safe += `\`
-	}
-	if s != "" && !strings.HasPrefix(s, "~") && strings.Trim(s, safe) == "" {
-		return s
-	}
-	if runtime.GOOS == "windows" {
-		if strings.ContainsAny(s, "$`%!") {
-			return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-		}
-		return `"` + s + `"`
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // joinAnd joins names as "a and b" or "a, b and c".

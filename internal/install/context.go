@@ -1,6 +1,10 @@
 package install
 
-import "strings"
+import (
+	"strings"
+
+	"skillshare/internal/shell"
+)
 
 // SkillEntryDTO is a dependency-free copy of config.SkillEntry, used to avoid
 // a circular import between install and config.  The cmd layer converts
@@ -41,22 +45,14 @@ func (s SkillEntryDTO) EffectiveParts() (group, name string) {
 // record holds, each value shell-quoted when needed.
 func (s SkillEntryDTO) TrackedInstallCommand() string {
 	group, name := s.EffectiveParts()
-	cmd := "skillshare install " + shellArg(s.Source) + " --track --kind skill --name " + shellArg(name)
+	cmd := "skillshare install " + shell.Arg(s.Source) + " --track --kind skill --name " + shell.Arg(name)
 	if group != "" {
-		cmd += " --into " + shellArg(group)
+		cmd += " --into " + shell.Arg(group)
 	}
 	if s.Branch != "" {
-		cmd += " --branch " + shellArg(s.Branch)
+		cmd += " --branch " + shell.Arg(s.Branch)
 	}
 	return cmd + " --force -g"
-}
-
-// shellArg single-quotes value unless every byte is safe unquoted.
-func shellArg(value string) string {
-	if value != "" && strings.Trim(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_~-") == "" {
-		return value
-	}
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // InstallContext abstracts the behavioral differences between global and

@@ -100,12 +100,7 @@ func formatInstallLogPairs(args map[string]any) []logDetailPair {
 	if skipAudit, ok := logArgBool(args, "skip_audit"); ok && skipAudit {
 		pairs = append(pairs, logDetailPair{key: "skip-audit", value: "yes"})
 	}
-	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
-		pairs = append(pairs, logDetailPair{key: "installed", isList: true, listValues: installedSkills})
-	}
-	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
-		pairs = append(pairs, logDetailPair{key: "failed", isList: true, listValues: failedSkills})
-	}
+	pairs = appendInstallResultPairs(pairs, args)
 	if skippedSkills, ok := logArgStringSlice(args, "skipped_skills"); ok && len(skippedSkills) > 0 {
 		pairs = append(pairs, logDetailPair{key: "skipped", isList: true, listValues: skippedSkills})
 	}
@@ -520,12 +515,7 @@ func formatGenericLogPairs(args map[string]any) []logDetailPair {
 		pairs = append(pairs, logDetailPair{key: "summary", value: summary})
 	}
 	// pull and push name the tracked repos they restored.
-	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
-		pairs = append(pairs, logDetailPair{key: "installed", isList: true, listValues: installedSkills})
-	}
-	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
-		pairs = append(pairs, logDetailPair{key: "failed", isList: true, listValues: failedSkills})
-	}
+	pairs = appendInstallResultPairs(pairs, args)
 
 	return pairs
 }
@@ -631,12 +621,7 @@ func formatInstallLogDetail(args map[string]any) string {
 	if skillCount, ok := logArgInt(args, "skill_count"); ok && skillCount > 0 {
 		parts = append(parts, fmt.Sprintf("skills=%d", skillCount))
 	}
-	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
-		parts = append(parts, "installed="+strings.Join(installedSkills, ", "))
-	}
-	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
-		parts = append(parts, "failed="+strings.Join(failedSkills, ", "))
-	}
+	parts = appendInstallResultDetail(parts, args)
 	if skippedSkills, ok := logArgStringSlice(args, "skipped_skills"); ok && len(skippedSkills) > 0 {
 		parts = append(parts, "skipped="+strings.Join(skippedSkills, ", "))
 	}
@@ -783,12 +768,7 @@ func formatGenericLogDetail(args map[string]any) string {
 	if summary, ok := logArgString(args, "summary"); ok {
 		parts = append(parts, summary)
 	}
-	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
-		parts = append(parts, "installed="+strings.Join(installedSkills, ", "))
-	}
-	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
-		parts = append(parts, "failed="+strings.Join(failedSkills, ", "))
-	}
+	parts = appendInstallResultDetail(parts, args)
 
 	return strings.Join(parts, ", ")
 }
@@ -896,4 +876,24 @@ func logArgStringSlice(args map[string]any, key string) ([]string, bool) {
 	default:
 		return nil, false
 	}
+}
+
+func appendInstallResultPairs(pairs []logDetailPair, args map[string]any) []logDetailPair {
+	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
+		pairs = append(pairs, logDetailPair{key: "installed", isList: true, listValues: installedSkills})
+	}
+	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
+		pairs = append(pairs, logDetailPair{key: "failed", isList: true, listValues: failedSkills})
+	}
+	return pairs
+}
+
+func appendInstallResultDetail(parts []string, args map[string]any) []string {
+	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
+		parts = append(parts, "installed="+strings.Join(installedSkills, ", "))
+	}
+	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
+		parts = append(parts, "failed="+strings.Join(failedSkills, ", "))
+	}
+	return parts
 }

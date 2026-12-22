@@ -3,10 +3,8 @@ package config
 import (
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"skillshare/internal/install"
 )
@@ -16,9 +14,11 @@ func ScopeHoldsSkills(scope string) bool { return scope == "" || scope == "skill
 
 type entriesContext struct {
 	install.InstallContext
-	entries []install.SkillEntryDTO
+	sourceDir string
+	entries   []install.SkillEntryDTO
 }
 
+func (c entriesContext) SourcePath() string                    { return c.sourceDir }
 func (c entriesContext) ConfigSkills() []install.SkillEntryDTO { return c.entries }
 
 // Restore must retain records for installs that fail.
@@ -33,16 +33,13 @@ func missingTrackedRepos(sourceDir string, store *install.MetadataStore) []insta
 	for _, key := range store.TrackedDeclarations() {
 		repos[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true
 	}
-	var missing []install.SkillEntryDTO
+	tracked := entriesContext{sourceDir: sourceDir}
 	for _, entry := range install.MetadataSkillEntries(store) {
-		if _, name := entry.EffectiveParts(); !repos[entry.FullName()] || strings.TrimSpace(name) == "" {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(entry.FullName()))); err != nil {
-			missing = append(missing, entry)
+		if repos[entry.FullName()] {
+			tracked.entries = append(tracked.entries, entry)
 		}
 	}
-	return missing
+	return install.MissingFromConfig(tracked)
 }
 
 // PreviewTrackedRestore names the tracked repos a pull would restore, writing
@@ -111,7 +108,7 @@ func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.I
 		return res, nil
 	}
 	res.Records = missing
-	res.ConfigInstallResult, err = install.InstallFromConfig(entriesContext{ctx, missing}, opts)
+	res.ConfigInstallResult, err = install.InstallFromConfig(entriesContext{InstallContext: ctx, sourceDir: ctx.SourcePath(), entries: missing}, opts)
 	done := map[string]bool{}
 	for _, names := range [][]string{res.FailedSkills, res.SkippedSkills} {
 		for _, name := range names {
