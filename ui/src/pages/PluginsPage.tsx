@@ -1240,7 +1240,7 @@ export default function PluginsPage() {
                         }
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-mono font-semibold">{c.name}</span>
                           <span className="text-[13px] text-ink-2">{agentLabel(c.target)}</span>
                           <VersionChange

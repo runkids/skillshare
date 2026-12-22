@@ -69,12 +69,12 @@ export function TrackingFields({
 }
 
 type Revision = PluginTracking & { releaseTag?: string; commit?: string; sourceRef?: string };
-// Each word is its own box, so a line breaks between words and not at a hyphen inside a tag.
-const words = (text: string) =>
-  text.split(' ').map((word, i) => (
+// Each part is its own box: a line breaks between parts, not at a hyphen or inside `tag · commit`.
+const boxes = (text: string, separator: string) =>
+  text.split(separator).map((part, i) => (
     <Fragment key={i}>
-      {i > 0 && ' '}
-      <span className="inline-block">{word}</span>
+      {i > 0 && separator}
+      <span className="inline-block">{part}</span>
     </Fragment>
   ));
 // A tag the prefix selects, read as release_resolver.go does: the prefix, then three numbers.
@@ -138,16 +138,16 @@ export function ReleaseDetails({
         <>
           {binding.track ? (
             <>
-              {words(`${t('plugins.trackRelease')} · ${t('plugins.tagPrefix')}`)}{' '}
+              {boxes(`${t('plugins.trackRelease')} · ${t('plugins.tagPrefix')}`, ' ')}{' '}
               <code className="inline-block">{JSON.stringify(prefix)}</code>
             </>
           ) : (
-            words(binding.sourceRef ?? '')
+            boxes(binding.sourceRef ?? '', ' ')
           )}
           {moved && ' · '}
         </>
       )}
-      <span className="font-mono">{words(moved)}</span>
+      <span className="font-mono">{boxes(moved, ' → ')}</span>
     </span>
   );
 }
