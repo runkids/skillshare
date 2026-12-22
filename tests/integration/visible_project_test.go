@@ -55,6 +55,9 @@ func TestSyncProject_VisibleSymlinksAfterRename(t *testing.T) {
 	if err := os.Rename(filepath.Join(root, ".skillshare"), filepath.Join(root, "skillshare")); err != nil {
 		t.Fatal(err)
 	}
+	diff := sb.RunCLIInDir(root, "diff", "-p")
+	diff.AssertOutputContains(t, "rules")
+	diff.AssertOutputNotContains(t, "--force")
 	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
 	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
 	for path, want := range map[string]string{"skills/demo/SKILL.md": "# Demo", "rules/guide.md": "guide"} {

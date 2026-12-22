@@ -159,7 +159,11 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 	case sync.ExtraLinkMissing:
 		return []extraDiffItem{{action: "add", file: name, reason: "missing in target"}}
 	case sync.ExtraLinkElsewhere:
-		return []extraDiffItem{{action: "modify", file: name, reason: "linked elsewhere (use --force)"}}
+		reason := "linked elsewhere (use --force)"
+		if sync.CanRepairExtraDirLink(sourceDir, targetPath) {
+			reason = "linked to previous project folder"
+		}
+		return []extraDiffItem{{action: "modify", file: name, reason: reason}}
 	case sync.ExtraLinkNotLink:
 		if own, _ := sync.OwnExtraFiles(targetPath, sourceDir, 1); len(own) > 0 {
 			return []extraDiffItem{{action: "modify", file: name, reason: sync.ExtraFolderHoldsOwnFiles + " (move them out first)"}}
