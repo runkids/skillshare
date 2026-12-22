@@ -304,23 +304,16 @@ func TestOpenCodeImportedUpdateSkipsAPackageOpenCodeNoLongerLists(t *testing.T) 
 func TestCLIVersion(t *testing.T) {
 	var calls []string
 	s := accountPluginService(t, &calls)
-	a := s.Accounts["claude-work"]
-	a.CLI = "work-cli"
-	s.Accounts["claude-work"] = a
-	version, installed, known := s.CLIVersion(t.Context(), "claude-work")
-	if !known || !installed || version != "2.1.276" || !slices.Equal(calls, []string{"work-cli CLAUDE_CONFIG_DIR=" + a.Dir}) {
-		t.Fatalf("account: %q %t %t, calls %v", version, installed, known, calls)
-	}
-
-	for agent, want := range map[string]string{
-		"omp":  "PI_CODING_AGENT_DIR=" + a.Dir,
-		"muse": "XDG_CONFIG_HOME=" + filepath.Dir(a.Dir),
+	ompDir, museHome := t.TempDir(), t.TempDir()
+	for agent, test := range map[string]struct{ dir, want string }{
+		"omp":  {ompDir, "PI_CODING_AGENT_DIR=" + ompDir},
+		"muse": {filepath.Join(museHome, "muse"), "XDG_CONFIG_HOME=" + museHome},
 	} {
 		calls = nil
 		name := agent + "-work"
-		s.Accounts[name] = Account{Agent: agent, Dir: a.Dir, CLI: name}
+		s.Accounts[name] = Account{Agent: agent, Dir: test.dir, CLI: name}
 		version, installed, known := s.CLIVersion(t.Context(), name)
-		if !known || !installed || version != "2.1.276" || !slices.Equal(calls, []string{name + " " + want}) {
+		if !known || !installed || version != "2.1.276" || !slices.Equal(calls, []string{name + " " + test.want}) {
 			t.Errorf("%s: %q %t %t, calls %v", name, version, installed, known, calls)
 		}
 		if _, ok := s.account(name); ok {

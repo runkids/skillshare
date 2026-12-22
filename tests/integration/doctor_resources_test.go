@@ -295,14 +295,21 @@ targets:
   gamma: {agent: claude, config_dir: ~/.gamma, cli: ` + cli + `-missing}
   cursor: {}
 `)
-	writeCLI := func(body string) {
+	writeCLI := func(path, body string) {
 		t.Helper()
-		if err := os.WriteFile(cli, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writeCLI(`[ "$*" = --version ] && [ "$CLAUDE_CONFIG_DIR" = "$HOME/.alpha" ] || exit 1
-echo '2.1.3 (Claude Code)' >&2`)
+	writeCLI(cli, "echo 2.1.3")
+	writeCLI(cli+"-missing", "echo 2.1.3")
+	baseline := sb.RunCLIEnv(env, "doctor", "--json")
+	baseline.AssertSuccess(t)
+	if err := os.Remove(cli + "-missing"); err != nil {
+		t.Fatal(err)
+	}
+	writeCLI(cli, `[ "$*" = --version ] && [ "$CLAUDE_CONFIG_DIR" = "$HOME/.alpha" ] || exit 1
+echo '2.1.3 (Claude Code)'`)
 	text := sb.RunCLIEnv(env, "doctor")
 	text.AssertSuccess(t)
 	text.AssertOutputContains(t, "Agent CLIs")
@@ -326,11 +333,8 @@ echo '2.1.3 (Claude Code)' >&2`)
 	if !reflect.DeepEqual(out.Agents, want) {
 		t.Fatalf("agent_clis = %v, want %v", out.Agents, want)
 	}
-	writeCLI("exit 1")
-	failed := sb.RunCLIEnv(env, "doctor", "--json")
-	failed.AssertSuccess(t)
-	if parseDoctorJSON(t, failed.Stdout).Summary != parseDoctorJSON(t, result.Stdout).Summary {
-		t.Fatalf("CLI failure changed summary: %s vs %s", failed.Stdout, result.Stdout)
+	if parseDoctorJSON(t, baseline.Stdout).Summary != parseDoctorJSON(t, result.Stdout).Summary {
+		t.Fatalf("CLI failure changed summary: %s vs %s", result.Stdout, baseline.Stdout)
 	}
 }
 
@@ -346,12 +350,14 @@ func TestDoctor_AgentCLIProjects(t *testing.T) {
 	}
 	t.Setenv("PATH", sb.Home+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, cli := range []string{"claude", "codex", "muse"} {
-		if err := os.WriteFile(filepath.Join(sb.Home, cli), []byte("#!/bin/sh\necho run >> \"$0.log\"\necho 2.1.4\n"), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(sb.Home, cli), []byte("#!/bin/sh\necho run >> \"$0.log\"\n[ -z \"$EXPECTED_ROOT\" ] || [ \"$PWD\" = \"$EXPECTED_ROOT\" ] || exit 1\necho 2.1.4\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	root := sb.SetupProjectDir("claude-code")
+	t.Setenv("EXPECTED_ROOT", root)
 	sb.RunCLIInDir(root, "doctor", "-p").AssertRowContains(t, "claude-code", "2.1.4")
+	t.Setenv("EXPECTED_ROOT", "")
 	log := filepath.Join(sb.Home, "claude.log")
 	sb.WriteFile(log, "")
 	result := sb.RunCLI("doctor", "-g")
