@@ -385,6 +385,8 @@ func TestWrite_ProjectWithoutDirectoryWritesNothing(t *testing.T) {
 func TestWriteWithLimit_Truncates(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 	maxEntries := 10
+	// threshold = 10 + 10/5 = 12
+	// Write 13 entries: entry 13 triggers truncation (13 > 12), keeping newest 10
 	total := 13
 
 	for i := 0; i < total; i++ {
@@ -682,10 +684,11 @@ func TestRewriteEntries_NoTmpFileLeftOnFailure(t *testing.T) {
 	}
 }
 
-func TestWriteWithLimit_TruncatesOnFirstExcessEntry(t *testing.T) {
+func TestWriteWithLimit_HysteresisAvoidsTruncation(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 	maxEntries := 10
 
+	// Write 11 entries — threshold is 10 + 10/5 = 12, so 11 <= 12 should NOT truncate
 	for i := 0; i < 11; i++ {
 		e := Entry{
 			Timestamp: fmt.Sprintf("2026-01-01T10:%02d:00Z", i),
@@ -701,8 +704,8 @@ func TestWriteWithLimit_TruncatesOnFirstExcessEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Read() error: %v", err)
 	}
-	if len(entries) != maxEntries {
-		t.Errorf("got %d entries, want %d", len(entries), maxEntries)
+	if len(entries) != 11 {
+		t.Errorf("got %d entries, want 11 (hysteresis should prevent truncation)", len(entries))
 	}
 }
 
