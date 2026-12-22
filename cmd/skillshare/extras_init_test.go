@@ -48,22 +48,27 @@ func TestExtrasGooseTargetModes(t *testing.T) {
 	if err := cmdExtrasInit([]string{"-p", "team", "--file", ".goosehints", "--target", "first"}); err != nil {
 		t.Fatal(err)
 	}
-	addGooseTarget(t, "second", "--as", ".goosehints")
-	addGooseTarget(t, "third")
+	if err := cmdExtrasAddTarget([]string{"-p", "team", "--add-target", "second"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasInit([]string{"-p", "personal", "--file", "AGENTS.md", "--target", "third", "--as", ".goosehints"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasAddTarget([]string{"-p", "personal", "--add-target", "goose", "--as", ".goosehints"}); err != nil {
+		t.Fatal(err)
+	}
 	cfg, err := config.LoadProject(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, target := range cfg.Extras[0].Targets {
-		if target.Mode != "copy" {
-			t.Errorf("%s mode = %q, want copy", target.Path, target.Mode)
-		}
+	if len(cfg.Extras) != 2 || len(cfg.Extras[0].Targets) != 2 || len(cfg.Extras[1].Targets) != 2 {
+		t.Fatalf("want two targets per extra, got %+v", cfg.Extras)
 	}
-}
-
-func addGooseTarget(t *testing.T, path string, flags ...string) {
-	t.Helper()
-	if err := cmdExtrasAddTarget(append([]string{"-p", "team", "--add-target", path}, flags...)); err != nil {
-		t.Fatal(err)
+	for _, extra := range cfg.Extras {
+		for _, target := range extra.Targets {
+			if target.Mode != "copy" {
+				t.Errorf("%s mode = %q, want copy", target.Path, target.Mode)
+			}
+		}
 	}
 }

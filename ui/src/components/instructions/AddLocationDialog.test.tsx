@@ -69,37 +69,25 @@ describe('Add location dialog', () => {
     expect(onAdded).toHaveBeenCalledWith('./docs/ai/instructions.md', undefined);
   });
 
-  it('copies .goosehints until a mode is picked', async () => {
+  it.each(['copy', 'symlink'])('sends %s for .goosehints', async (mode) => {
     vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
     renderDialog();
     const user = userEvent.setup();
 
     await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
+    if (mode === 'symlink') {
+      await user.click(screen.getByRole('radio', { name: /^symlink/ }));
+    }
     await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
-    expect(screen.getByRole('radio', { name: /^copy· default/ })).toBeChecked();
+    if (mode === 'copy') {
+      expect(screen.getByRole('radio', { name: /^copy· default/ })).toBeChecked();
+    }
     await user.click(screen.getByRole('button', { name: 'Add and sync' }));
 
     expect(api.addInstructionLocation).toHaveBeenCalledWith('personal', {
       path: '~/.config/goose',
       as: '.goosehints',
-      mode: 'copy',
-    });
-  });
-
-  it('keeps a picked mode for .goosehints', async () => {
-    vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
-    renderDialog();
-    const user = userEvent.setup();
-
-    await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
-    await user.click(screen.getByRole('radio', { name: /^symlink/ }));
-    await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
-    await user.click(screen.getByRole('button', { name: 'Add and sync' }));
-
-    expect(api.addInstructionLocation).toHaveBeenCalledWith('personal', {
-      path: '~/.config/goose',
-      as: '.goosehints',
-      mode: 'symlink',
+      mode,
     });
   });
 });

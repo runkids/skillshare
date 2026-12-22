@@ -38,39 +38,27 @@ describe('Add extra dialog', () => {
     vi.mocked(api.createExtra).mockReset().mockResolvedValue({ success: true });
   });
 
-  it('copies .goosehints until a mode is picked', async () => {
-    renderDialog('.goosehints');
+  it.each([
+    { file: '.goosehints', as: '', mode: 'copy' },
+    { file: 'AGENTS.md', as: '.goosehints', mode: 'copy' },
+    { file: '.goosehints', as: '', mode: 'merge' },
+  ])('sends $mode for $file with alias "$as"', async ({ file, as, mode }) => {
+    renderDialog(file);
     const user = userEvent.setup();
 
+    if (as) {
+      const [, asInput] = screen.getAllByRole('textbox', { name: 'File name' });
+      await user.type(asInput, as);
+    }
+    if (mode === 'merge') {
+      // jsdom lacks scrollIntoView, used by the dropdown on focus.
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+      await user.click(screen.getAllByRole('combobox')[1]);
+      await user.click(screen.getByRole('option', { name: /^merge/ }));
+    }
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
-    expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode: 'copy' }]);
-  });
-
-  it('follows the target file name over the source file name', async () => {
-    renderDialog('AGENTS.md');
-    const user = userEvent.setup();
-
-    const [, asInput] = screen.getAllByRole('textbox', { name: 'File name' });
-    await user.type(asInput, '.goosehints');
-    await user.click(screen.getByRole('button', { name: 'Create' }));
-
-    expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode: 'copy', as: '.goosehints' }]);
-  });
-
-  it('keeps a picked mode for .goosehints', async () => {
-    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-    renderDialog('.goosehints');
-    const user = userEvent.setup();
-
-    await user.click(screen.getAllByRole('combobox')[1]);
-    await user.click(screen.getByRole('option', { name: /^append/ }));
-    await user.click(screen.getAllByRole('combobox')[1]);
-    await user.click(screen.getByRole('option', { name: /^merge/ }));
-    await user.click(screen.getByRole('button', { name: 'Create' }));
-
-    expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode: 'merge' }]);
+    expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode, ...(as && { as }) }]);
   });
 
   it('merges a folder even after .goosehints was typed as a single file', async () => {
