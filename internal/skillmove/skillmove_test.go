@@ -294,6 +294,66 @@ func TestPlan_FolderWithTrackedRepoIsRefusedWholeBeforeAnyRename(t *testing.T) {
 	}
 }
 
+func TestPlanDeclaredDestination(t *testing.T) {
+	const source = "github.com/user/repo/guide"
+	for _, tc := range []struct {
+		name, from, declared, record, branch string
+		force, refuse                        bool
+	}{
+		{"different source", "blue/guide", "red/guide", "other", "", true, true},
+		{"different branch", "blue/guide", "red/guide", source, "dev", false, true},
+		{"top level namesake", "blue/guide", "red/guide", "top", "", false, true},
+		{"legacy namesake", "guide", "red/guide", "legacy", "", false, true},
+		{"nested skill", "blue", "red/blue/docs/guide", "", "", false, true},
+		{"nested folder", "blue", "red/blue/docs", "", "", false, true},
+		{"ancestor", "blue/guide", "red", source, "", false, true},
+		{"matching", "blue/guide", "red/guide", source, "", false, false},
+		{"unrelated", "blue/guide", "red/guides", "", "", false, false},
+		{"absent under nested skill", "blue", "red/blue/docs/guide/sub", "", "", false, true},
+		{"absent child", "blue", "red/blue/missing", "", "", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.skill(t, "blue/guide")
+			if tc.from == "blue" {
+				f.skill(t, "blue/docs/guide")
+			}
+			switch tc.record {
+			case "top":
+				f.skill(t, "guide")
+				f.record("guide")
+			case "legacy":
+				f.skill(t, "guide")
+				f.store.Set("guide", &install.MetadataEntry{Source: source, Group: "blue"})
+			case "":
+			default:
+				f.store.Set("blue/guide", &install.MetadataEntry{Source: tc.record, Group: "blue"})
+			}
+			group, name := filepath.Split(tc.declared)
+			f.opts.Declared = []config.SkillEntry{{Name: name, Group: strings.TrimSuffix(group, "/"), Source: source, Branch: tc.branch}}
+			f.opts.Force = tc.force
+			got := f.plan(t, "red", tc.from)[0].Err
+			if tc.refuse && (got == nil || got.Code != CodeDestDeclared) || !tc.refuse && got != nil {
+				t.Fatalf("refusal = %v, want dest_declared: %v", got, tc.refuse)
+			}
+		})
+	}
+
+	t.Run("agent", func(t *testing.T) {
+		f := newFixture(t)
+		f.skill(t, "blue/guide")
+		f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: source, Kind: "agent"}}
+		wantRefusal(t, f.plan(t, "red", "blue/guide")[0], CodeDestDeclared)
+	})
+}
+
+func TestPlanDeclaredDestinationAtRoot(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "blue/red")
+	f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: "github.com/user/repo/guide"}}
+	wantRefusal(t, f.plan(t, ".", "blue/red")[0], CodeDestDeclared)
+}
+
 func TestPlan_Refusals(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -892,64 +952,4 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
-}
-
-func TestPlanDeclaredDestination(t *testing.T) {
-	const source = "github.com/user/repo/guide"
-	for _, tc := range []struct {
-		name, from, declared, record, branch string
-		force, refuse                        bool
-	}{
-		{"different source", "blue/guide", "red/guide", "other", "", true, true},
-		{"different branch", "blue/guide", "red/guide", source, "dev", false, true},
-		{"top level namesake", "blue/guide", "red/guide", "top", "", false, true},
-		{"legacy namesake", "guide", "red/guide", "legacy", "", false, true},
-		{"nested skill", "blue", "red/blue/docs/guide", "", "", false, true},
-		{"nested folder", "blue", "red/blue/docs", "", "", false, true},
-		{"ancestor", "blue/guide", "red", source, "", false, true},
-		{"matching", "blue/guide", "red/guide", source, "", false, false},
-		{"unrelated", "blue/guide", "red/guides", "", "", false, false},
-		{"absent under nested skill", "blue", "red/blue/docs/guide/sub", "", "", false, true},
-		{"absent child", "blue", "red/blue/missing", "", "", false, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t)
-			f.skill(t, "blue/guide")
-			if tc.from == "blue" {
-				f.skill(t, "blue/docs/guide")
-			}
-			switch tc.record {
-			case "top":
-				f.skill(t, "guide")
-				f.record("guide")
-			case "legacy":
-				f.skill(t, "guide")
-				f.store.Set("guide", &install.MetadataEntry{Source: source, Group: "blue"})
-			case "":
-			default:
-				f.store.Set("blue/guide", &install.MetadataEntry{Source: tc.record, Group: "blue"})
-			}
-			group, name := filepath.Split(tc.declared)
-			f.opts.Declared = []config.SkillEntry{{Name: name, Group: strings.TrimSuffix(group, "/"), Source: source, Branch: tc.branch}}
-			f.opts.Force = tc.force
-			got := f.plan(t, "red", tc.from)[0].Err
-			if tc.refuse && (got == nil || got.Code != CodeDestDeclared) || !tc.refuse && got != nil {
-				t.Fatalf("refusal = %v, want dest_declared: %v", got, tc.refuse)
-			}
-		})
-	}
-
-	t.Run("agent", func(t *testing.T) {
-		f := newFixture(t)
-		f.skill(t, "blue/guide")
-		f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: source, Kind: "agent"}}
-		wantRefusal(t, f.plan(t, "red", "blue/guide")[0], CodeDestDeclared)
-	})
-}
-
-func TestPlanDeclaredDestinationAtRoot(t *testing.T) {
-	f := newFixture(t)
-	f.skill(t, "blue/red")
-	f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: "github.com/user/repo/guide"}}
-	wantRefusal(t, f.plan(t, ".", "blue/red")[0], CodeDestDeclared)
 }
