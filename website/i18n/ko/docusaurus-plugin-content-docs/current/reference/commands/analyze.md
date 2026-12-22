@@ -216,7 +216,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 프로젝트 레벨 skill 분석 (`.skillshare/`) |
 | `--global`, `-g` | 전역 skill 분석 (`~/.config/skillshare`) |
 | `--filter <text>` | 이름/경로 부분 문자열로 skill 필터링 |
-| `--by-skill`, `--by-skill=unused` | 대상 간 skill을 소스별로 묶어 30일간 중복을 제외한 로드 수(기본값) 또는 미사용 목록 토큰 수(로드가 0회인 대상의 예상 목록 비용)로 정렬합니다. 폴더를 공유하는 Agent의 목록은 각각 따로 계산합니다. `universal`은 Codex와 목록을 공유하므로 둘 중 하나에서 로드하면 그 목록은 미사용으로 세지 않습니다. 30일간 Codex 세션이 없을 때도 마찬가지입니다. 데이터가 없는 대상도 미사용으로 세지 않습니다. [MCP 도구 정의](#mcp-tool-definitions) 비용은 포함하지 않습니다. `--json`에서는 아래 기본 및 필터 JSON 대신 기간을 나타내는 `from`, `to`와 `skills`를 출력합니다. `skills` 각 행에는 `source`, `loads`(데이터가 없으면 null), `unused_tokens`, `targets`(목록과 본문 비용 및 사용량)가 있습니다. |
+| `--by-skill`, `--by-skill=unused` | 대상 간 skill을 소스별로 묶어 30일간 중복을 제외한 로드 수(기본값) 또는 미사용 목록 토큰 수(로드가 0회인 대상의 예상 목록 비용)로 정렬합니다. 폴더를 공유하는 Agent의 목록은 각각 따로 계산합니다. `universal`은 Codex와 목록을 공유하므로 Codex의 로드만 그 목록을 미사용에서 제외합니다. 30일간 Codex 세션이 없을 때도 마찬가지입니다. 데이터가 없는 대상도 미사용으로 세지 않습니다. [MCP 도구 정의](#mcp-tool-definitions) 비용은 포함하지 않습니다. `--json`에서는 아래 기본 및 필터 JSON 대신 기간을 나타내는 `from`, `to`와 `skills`를 출력합니다. `skills` 각 행에는 `source`, `loads`(데이터가 없으면 null), `unused_tokens`, `targets`(목록과 본문 비용 및 사용량)가 있습니다. |
 | `--fail-on <severity>` | `error` 또는 `warning` 이상의 lint 문제가 있는 skill이 있으면 종료 코드 1로 종료; TUI를 열지 않음 |
 | `--json` | JSON으로 출력 (스크립팅/CI용) |
 | `--help`, `-h` | 도움말 표시 |
