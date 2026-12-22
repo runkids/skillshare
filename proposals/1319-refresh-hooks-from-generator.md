@@ -64,14 +64,15 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 ### First: `hooks check <name> [--json]`
 
 - It runs each generator in the entry and shows the events that were added, changed or removed, with credentials hidden. Bindings without a generator are named as not checked; an entry with none is an error.
+- The output reflects the tool installed on this machine, which may be older than the one that made the saved entry.
 - It changes neither the config nor any Agent file.
 - Finding a difference is a normal result and exits 0. A missing program, a failed or timed-out run, and a missing, invalid or empty file are errors. They are never shown as "all hooks removed".
 
 ### Later: `hooks refresh <name>`
 
-- It runs the generators once, shows the same differences, asks, and saves that output to the config. If any generator fails, nothing is saved.
+- It runs the generators once, shows the same differences, asks, and saves that output to the config. If any generator fails, or the entry is edited while they run, nothing is saved.
 - It never writes Agent files. `hooks sync` publishes the result as it does today, with the same conflict checks and backups.
-- `--dry-run` saves nothing, and `--revision` works as on other hook commands. Without a terminal, nothing is saved unless `--yes` is given, so a scheduled refresh needs `--yes`.
+- `--dry-run` saves nothing, and `--revision` works as on other hook commands. Without a terminal, nothing is saved, so a scheduled refresh only shows the differences.
 - The generated events replace the binding's `events` as a whole. A handler added by hand shows as removed lines before the question; one worth keeping belongs in its own entry. `generator`, `files`, `description`, `enabled` and other bindings stay. YAML comments inside the entry are lost, as with `hooks edit`.
 
 ### When a generator may run
@@ -86,14 +87,16 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 - `generator` is added to `Binding` in `internal/hooks/model.go` and to `schemas/hooks.schema.json`. It must contain `{config}`.
 - The first version covers Agents that keep hooks as a map of events in one shared file: Claude Code, Codex, Gemini CLI, Cursor, Factory Droid, Qwen Code and Muse Code, and extra accounts of these. Antigravity, Copilot, Git and Agents whose hooks are code are left out.
 - Existing code reads the generated file (`parseNative`), validates it (`validateEntry`), compares events (`eventChanges`) and saves only if nothing changed since the preview (`PreviewMutation`, `Mutate`). No new dependency.
-- The dashboard's hook editor rebuilds a binding from the fields it knows (`bindingToDraft` and `draftToBinding` in `ui/src/components/hooks/hooksView.ts`). It must keep `generator` from the first version on, or saving there would delete it.
-- First tests, with a fake generator: a saved 10 against a generated 3 is reported while the config and Agent files stay byte-identical; `list`, `sync` and project mode never start the generator; `refresh` without a terminal or `--yes` saves nothing.
+- The dashboard's hook editor rebuilds a binding from the fields it knows (`bindingToDraft` and `draftToBinding` in `ui/src/components/hooks/hooksView.ts`). It must keep `generator` from the first version on, or saving there would delete it. `hooks import --replace`, `hooks add --replace` and `hooks edit` replace the whole entry, so they also remove `generator` unless the new entry has it.
+- First tests, with a fake generator: a saved 10 against a generated 3 is reported while the config and Agent files stay byte-identical; `list`, `sync` and project mode never start the generator; `refresh` without a terminal saves nothing.
 
 One cost for users: older Skillshare versions reject unknown keys and refuse the whole hooks section. Every machine sharing the config must be upgraded before `generator` is added.
 
 ## Alternatives Considered
 
-- **`hooks import --from codex --file <generated file>`**: reads the file but does not compare it with the saved entry, and offers one candidate per event.
+- **`hooks import --from codex --file <generated file>`**: reads the file but does not compare it with the saved entry, and offers one candidate per event. With a name, `--replace --dry-run` merges the file's events and names which ones would change in the Agent file, but shows no diff (so not the timeout) and previews other Agents' bindings in the entry as removed.
+- **Show value differences in `hooks import --dry-run`**, replacing only the imported binding: needs no new config key, but the user still has to run each generator by hand with the right options.
+- **`hooks check <name> --from <agent> -- <generator>`**: stores no command, but the user has to remember and retype it for each Agent after every release.
 - **`hooks.external`**: tells Skillshare to leave the tool's hooks alone. The tool then rewrites them on each machine, with no shared copy to review.
 - **Run generators during `sync`**: a routine sync would start other programs and could publish hooks nobody reviewed. The issue rules this out.
 - **Built-in support for Kata**: every other tool would need its own.
@@ -107,5 +110,4 @@ One cost for users: older Skillshare versions reject unknown keys and refuse the
 ## Open Questions
 
 1. Should `hooks check` take `--exit-code`, as `skillshare check` does, so a script can act on a difference?
-2. Should `refresh` refuse output that contains absolute program paths? With `--yes`, a path that works on one machine only could be saved without anyone reading the diff.
-3. Should project configs get this later, with a confirmation before a repository's generator runs? Should the dashboard?
+2. Should project configs get this later, with a confirmation before a repository's generator runs? Should the dashboard?
