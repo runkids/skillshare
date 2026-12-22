@@ -312,6 +312,22 @@ func TestCLIVersion(t *testing.T) {
 		t.Fatalf("account: %q %t %t, calls %v", version, installed, known, calls)
 	}
 
+	for agent, want := range map[string]string{
+		"omp":  "PI_CODING_AGENT_DIR=" + a.Dir,
+		"muse": "XDG_CONFIG_HOME=" + filepath.Dir(a.Dir),
+	} {
+		calls = nil
+		name := agent + "-work"
+		s.Accounts[name] = Account{Agent: agent, Dir: a.Dir, CLI: name}
+		version, installed, known := s.CLIVersion(t.Context(), name)
+		if !known || !installed || version != "2.1.276" || !slices.Equal(calls, []string{name + " " + want}) {
+			t.Errorf("%s: %q %t %t, calls %v", name, version, installed, known, calls)
+		}
+		if _, ok := s.account(name); ok {
+			t.Errorf("%s unexpectedly eligible for plugin sync", name)
+		}
+	}
+
 	s.ProjectRoot = t.TempDir()
 	for _, test := range []struct {
 		output    string

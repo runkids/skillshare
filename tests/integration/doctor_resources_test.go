@@ -336,18 +336,23 @@ echo '2.1.3 (Claude Code)' >&2`)
 
 func TestDoctor_AgentCLIProjects(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("fake Claude is a shell script")
+		t.Skip("fake CLIs are shell scripts")
 	}
-	sb, _ := projectsSandbox(t, "    targets: [claude]\n    skills: {}\n")
+	sb, _ := projectsSandbox(t, "    targets: [claude, codex, muse]\n    skills: {}\n")
 	defer sb.Cleanup()
 	for key, value := range sb.MachineEnv() {
 		t.Setenv(key, value)
 	}
 	t.Setenv("PATH", sb.Home+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := os.WriteFile(filepath.Join(sb.Home, "claude"), []byte("#!/bin/sh\necho 2.1.4\n"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, cli := range []string{"claude", "codex", "muse"} {
+		if err := os.WriteFile(filepath.Join(sb.Home, cli), []byte("#!/bin/sh\necho 2.1.4\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	root := sb.SetupProjectDir("claude-code")
 	sb.RunCLIInDir(root, "doctor", "-p").AssertRowContains(t, "claude-code", "2.1.4")
-	sb.RunCLI("doctor", "-g").AssertRowContains(t, "app@claude", "2.1.4")
+	result := sb.RunCLI("doctor", "-g")
+	for _, target := range []string{"app@claude", "app@codex", "app@muse"} {
+		result.AssertRowContains(t, target, "2.1.4")
+	}
 }

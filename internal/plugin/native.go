@@ -142,12 +142,8 @@ func runCommand(ctx context.Context, dir string, env []string, bin string, args 
 // CLIVersion reports the first version line without checking plugin support or listing plugins.
 // An empty version for an installed CLI means the command did not return a usable version.
 func (s *Service) CLIVersion(ctx context.Context, target string) (version string, installed, known bool) {
-	if _, configured := s.Accounts[target]; configured {
-		if _, ok := s.account(target); !ok {
-			return "", false, false
-		}
-	}
-	agent := s.agentOf(target)
+	account, _ := s.cliAccount(target)
+	agent := account.Agent
 	if !marketplaceAgent(agent) && !commandTarget(agent) && agent != "pi" && agent != "opencode" {
 		return "", false, false
 	}
@@ -174,7 +170,8 @@ func (s *Service) run(ctx context.Context, target string, args ...string) ([]byt
 	}
 	// An account runs its Agent's CLI against the account's own config directory.
 	var env []string
-	bin := s.agentOf(target)
+	account, configured := s.cliAccount(target)
+	bin := account.Agent
 	if bin == "antigravity-cli" {
 		bin = "agy"
 	}
@@ -182,7 +179,7 @@ func (s *Service) run(ctx context.Context, target string, args ...string) ([]byt
 		env = []string{"HERDR_APP_HOME=" + herdrHome()}
 	}
 	explicit := false
-	if account, ok := s.account(target); ok {
+	if configured {
 		env = account.env()
 		if account.CLI != "" {
 			bin, explicit = account.CLI, true

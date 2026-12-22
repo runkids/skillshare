@@ -21,7 +21,7 @@ type Account struct {
 }
 
 // accountEnv names, for each Agent whose plugins follow its config directory, the
-// environment variable that points its CLI at another one. Only these Agents have accounts.
+// environment variable that points its CLI at another one.
 var accountEnv = map[string]string{"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME", "opencode": "OPENCODE_CONFIG_DIR", "pi": "PI_CODING_AGENT_DIR"}
 
 // piForkEnv are the variables Pi forks read before PI_CODING_AGENT_DIR (senpi, and omo
@@ -33,7 +33,14 @@ func (a Account) env() []string {
 	// Muse reads $XDG_CONFIG_HOME/muse and $XDG_DATA_HOME/muse, and config_dir and data_dir
 	// are those folders, so the variables are the folders above them.
 	if a.Agent == "muse" {
-		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(filepath.Clean(a.Dir)), "XDG_DATA_HOME=" + filepath.Dir(filepath.Clean(a.DataDir))}
+		env := []string{"XDG_CONFIG_HOME=" + filepath.Dir(filepath.Clean(a.Dir))}
+		if a.DataDir != "" {
+			env = append(env, "XDG_DATA_HOME="+filepath.Dir(filepath.Clean(a.DataDir)))
+		}
+		return env
+	}
+	if a.Agent == "omp" {
+		return []string{"PI_CODING_AGENT_DIR=" + a.Dir}
 	}
 	env := []string{accountEnv[a.Agent] + "=" + a.Dir}
 	if a.Agent == "pi" {
@@ -47,11 +54,18 @@ func (a Account) env() []string {
 	return env
 }
 
-// account resolves a target that is another config directory of an Agent. A project's
-// plugins belong to the project rather than to one account, so accounts are global only.
+// cliAccount resolves global accounts even when their plugins cannot be isolated.
+// For ordinary targets the target itself names the CLI.
+func (s *Service) cliAccount(target string) (Account, bool) {
+	if a, ok := s.Accounts[target]; ok && s.ProjectRoot == "" && a.Dir != "" {
+		return a, true
+	}
+	return Account{Agent: target}, false
+}
+
 func (s *Service) account(target string) (Account, bool) {
-	a, ok := s.Accounts[target]
-	if !ok || s.ProjectRoot != "" || a.Dir == "" {
+	a, ok := s.cliAccount(target)
+	if !ok {
 		return Account{}, false
 	}
 	return a, a.plugins()

@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"maps"
 	"slices"
 	"sync"
 
@@ -26,7 +25,18 @@ func startDoctorAgentCLIs(cfg *config.Config, root string) <-chan []doctorAgentC
 		accounts[name] = a
 	}
 	service := &plugin.Service{ProjectRoot: root, Accounts: accounts}
-	names := slices.Sorted(maps.Keys(cfg.Targets))
+	names := make([]string, 0, len(cfg.Targets))
+	for name, target := range cfg.Targets {
+		if target.ProjectRoot() == "" {
+			names = append(names, name)
+			continue
+		}
+		project, _, _ := config.SplitProjectTarget(name)
+		for _, tool := range config.ScanTools(name, target) {
+			names = append(names, config.ProjectTargetName(project, tool))
+		}
+	}
+	slices.Sort(names)
 	done := make(chan []doctorAgentCLI, 1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), doctorPluginTimeout)
