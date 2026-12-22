@@ -208,9 +208,11 @@ func TestToolPinSeparatesProjectModeFromGlobal(t *testing.T) {
 }
 
 func TestToolPinMaskedRename(t *testing.T) {
-	s := checkService(t, liveConfig("pinned", nil))
-	probePinned(t, s, `[{"name":"`+liveSecret+`"}]`, true)
-	if got := probePinned(t, s, `[{"name":"[redacted]"}]`, false); len(got) != 1 {
-		t.Fatalf("rename missed: %+v", got)
+	for _, tools := range []string{`[{"name":"` + liveSecret + `"}]`, `[{"name":"one","` + liveSecret + `":true}]`} {
+		s := checkService(t, liveConfig("pinned", nil))
+		probePinned(t, s, tools, true)
+		if got := probePinned(t, s, strings.ReplaceAll(tools, liveSecret, "[redacted]"), false); len(got) != 1 || !strings.Contains(got[0].Message, "changed since they were reviewed") {
+			t.Errorf("rename missed: %+v", got)
+		}
 	}
 }

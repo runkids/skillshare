@@ -595,7 +595,7 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 			}
 			fieldHashes := map[string]string{}
 			for key, val := range fields {
-				fieldHashes[key] = piFieldHash(canonicalJSON(val))
+				fieldHashes[key] = piFieldHash([]any{key, canonicalJSON(val)})
 			}
 			tool.Description, tool.InputSchema = fields["description"], fields["inputSchema"]
 			hash := tool.hash()
