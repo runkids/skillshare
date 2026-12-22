@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -35,6 +36,97 @@ func TestMoveToTrash(t *testing.T) {
 	// Trash path should be under trashBase
 	if rel, err := filepath.Rel(trashBase, trashPath); err != nil || rel == "" {
 		t.Error("trash path should be under trashBase")
+	}
+}
+
+func TestMoveToTrashSameSecond(t *testing.T) {
+	// Freeze the clock so both removals see exactly the same timestamp.
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		base := filepath.Join(root, "trash")
+		agentBase := filepath.Join(base, "agents")
+		agent := filepath.Join(root, "notes.md")
+		src := filepath.Join(root, "notes")
+		for _, version := range []string{"first", "second"} {
+			if err := os.Mkdir(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"SKILL.md", version + ".md"} {
+				if err := os.WriteFile(filepath.Join(src, file), []byte(version), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := MoveToTrash(src, "notes", base); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(agent, []byte(version), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := MoveAgentToTrash(agent, "", "notes", agentBase); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		items := List(base)
+		if len(items) != 2 || !items[0].Date.After(items[1].Date) {
+			t.Fatalf("expected two entries newest first, got %+v", items)
+		}
+		for _, version := range []string{"second", "first"} {
+			entry := FindByName(base, "notes")
+			if entry == nil {
+				t.Fatalf("missing %s version", version)
+			}
+			dest := t.TempDir()
+			if err := Restore(entry, dest); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(dest, "notes")
+			files, err := os.ReadDir(dir)
+			if err != nil || len(files) != 2 {
+				t.Fatalf("restored %s files = %v, err = %v", version, files, err)
+			}
+			for _, file := range []string{"SKILL.md", version + ".md"} {
+				if data, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(data) != version {
+					t.Fatalf("%s version of %s = %q, err = %v", version, file, data, err)
+				}
+			}
+
+			agentEntry := FindByName(agentBase, "notes")
+			if agentEntry == nil {
+				t.Fatalf("missing %s agent", version)
+			}
+			if err := RestoreAgent(agentEntry, dest); err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(dest, "notes.md")); err != nil || string(data) != version {
+				t.Fatalf("%s agent = %q, err = %v", version, data, err)
+			}
+		}
+	})
+}
+
+func TestMoveToTrashOccupiedCopyDestination(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "notes")
+	if err := os.Mkdir(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("new"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Another removal claims the destination after the initial check.
+	_, err := moveToTrash(src, "notes", filepath.Join(root, "trash"), func(_, dst string) error {
+		if err := os.Mkdir(dst, 0755); err != nil {
+			t.Fatal(err)
+		}
+		return os.ErrExist
+	})
+	if err == nil {
+		t.Fatal("copy fallback merged into an occupied destination")
+	}
+	if _, err := os.Stat(filepath.Join(src, "SKILL.md")); err != nil {
+		t.Fatalf("source should remain intact: %v", err)
 	}
 }
 
