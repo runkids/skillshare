@@ -7,11 +7,16 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { PageSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
-import { useT } from '../../i18n';
+import { useI18n, useT } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
 import ProjectSharedFiles from './ProjectSharedFiles';
-import { instructionsErrorMessage, formatSize } from './instructionsView';
+import {
+  instructionsErrorMessage,
+  formatSize,
+  projectFileTokens,
+  tokenEstimate,
+} from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 
 /** ⑤ Extras › Instructions (project): one ./AGENTS.md, whether each target reads it, and the project's shared files. */
@@ -23,11 +28,17 @@ export default function ProjectInstructions({
   setCreating: (open: boolean) => void;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery({
     queryKey: queryKeys.instructions.project,
     queryFn: () => api.getProjectInstructions(),
+  });
+  // The list the shared files below show, for the total on each target's row.
+  const shared = useQuery({
+    queryKey: queryKeys.instructions.shared,
+    queryFn: () => api.listSharedInstructions(),
   });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -91,37 +102,52 @@ export default function ProjectInstructions({
           {data.targets.length === 0 && (
             <div className="ss-r text-[13px] text-ink-3">{t('instructions.project.noTargets')}</div>
           )}
-          {data.targets.map((r) => (
-            <div key={r.target} className="ss-r !min-h-[52px]">
-              <AgentTile target={r.target} />
-              <span className="w-[120px] shrink-0 truncate font-mono text-[13px] font-semibold">
-                {r.target}
-              </span>
-              <span className="min-w-0 flex-1 text-[13px] text-ink-2">
-                {t(`instructions.project.how.${r.how}`, { name: r.target, file: `./${r.file}` })}
-              </span>
-              <span className="w-[110px] shrink-0">
-                <span className={`ss-st ${r.reads ? 'ok' : 'warn'}`}>
-                  {t(r.reads ? 'instructions.project.reads' : 'instructions.project.blocked')}
+          {data.targets.map((r) => {
+            const tokens = projectFileTokens(shared.data?.files ?? [], r.file);
+            return (
+              <div key={r.target} className="ss-r !min-h-[52px]">
+                <AgentTile target={r.target} />
+                <span className="w-[120px] shrink-0 truncate font-mono text-[13px] font-semibold">
+                  {r.target}
                 </span>
-              </span>
-              <span className="flex w-[170px] shrink-0 justify-end">
-                {r.shim && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    loading={busy === r.target}
-                    disabled={busy !== null}
-                    onClick={() => void shim(r)}
-                  >
-                    {r.shim === 'import'
-                      ? t('instructions.project.shimImport')
-                      : t('instructions.project.shimLink', { file: r.file })}
-                  </Button>
-                )}
-              </span>
-            </div>
-          ))}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[13px] text-ink-2">
+                    {t(`instructions.project.how.${r.how}`, {
+                      name: r.target,
+                      file: `./${r.file}`,
+                    })}
+                  </span>
+                  {tokens > 0 && (
+                    <span className="text-[12px] text-ink-3">
+                      {t('instructions.shared.fromShared', {
+                        amount: tokenEstimate(tokens, t, locale),
+                      })}
+                    </span>
+                  )}
+                </span>
+                <span className="w-[110px] shrink-0">
+                  <span className={`ss-st ${r.reads ? 'ok' : 'warn'}`}>
+                    {t(r.reads ? 'instructions.project.reads' : 'instructions.project.blocked')}
+                  </span>
+                </span>
+                <span className="flex w-[170px] shrink-0 justify-end">
+                  {r.shim && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={busy === r.target}
+                      disabled={busy !== null}
+                      onClick={() => void shim(r)}
+                    >
+                      {r.shim === 'import'
+                        ? t('instructions.project.shimImport')
+                        : t('instructions.project.shimLink', { file: r.file })}
+                    </Button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </section>
 

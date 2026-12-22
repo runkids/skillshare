@@ -14,6 +14,7 @@ import {
   importDecor,
   importLines,
   previewParts,
+  projectFileTokens,
   lineCount,
   lineDiff,
   lineRanges,
@@ -124,6 +125,26 @@ describe('shared file sizes', () => {
   it('counts nothing without a shared file that has a size', () => {
     expect(sharedTokens(using(), files)).toBe(0);
     expect(sharedTokens(using('empty', 'old'), files)).toBe(0);
+  });
+
+  it("totals the shared files synced into one of a project's files", () => {
+    const at = (tokens: number, path: string, name = 'CLAUDE.md', status = 'synced') =>
+      ({
+        tokens,
+        locations: [{ path, file: `/p/${path}/${name}`, mode: 'import', status }],
+      }) as SharedInstructionsFile;
+    const project = [
+      at(412, '.'),
+      at(380, '.'),
+      at(1, '.', 'CLAUDE.md', 'drift'),
+      at(2, 'docs'),
+      at(4, '.', 'AGENTS.md'),
+      at(8, '.github', 'copilot-instructions.md'),
+      { tokens: 16 } as SharedInstructionsFile,
+    ];
+    expect(projectFileTokens(project, 'CLAUDE.md')).toBe(792);
+    expect(projectFileTokens(project, '.github/copilot-instructions.md')).toBe(8);
+    expect(projectFileTokens(project, 'GEMINI.md')).toBe(0);
   });
 });
 

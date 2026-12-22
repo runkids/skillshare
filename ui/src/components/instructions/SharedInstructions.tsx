@@ -1,5 +1,5 @@
 import Tooltip from '../Tooltip';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -714,13 +714,24 @@ function FilePanel({
           const a = tg.assigned.find((x) => x.name === name);
           const hint = rowHint(tg, file);
           const tokens = sharedTokens(tg, files);
-          const note = (tokens > 0 || hint) && (
+          // Attached files the total leaves out; the selected one has its status column.
+          const left = tg.assigned.filter((x) => x.name !== name && x.status !== 'synced');
+          const sized = tokens > 0 || left.length > 0;
+          const note = (sized || hint) && (
             <>
               {tokens > 0 &&
                 t('instructions.shared.fromShared', {
                   amount: tokenEstimate(tokens, t, locale),
                 })}
-              {tokens > 0 && hint && ' · '}
+              {left.map((x, i) => (
+                <Fragment key={x.name}>
+                  {(tokens > 0 || i > 0) && ' · '}
+                  <span className="whitespace-nowrap">
+                    {x.name}: {x.status}
+                  </span>
+                </Fragment>
+              ))}
+              {sized && hint && ' · '}
               {hint && (
                 <span
                   className={

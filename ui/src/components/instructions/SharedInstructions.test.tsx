@@ -113,29 +113,44 @@ describe('Other locations', () => {
 });
 
 describe('Shared file sizes', () => {
-  it("shows a file's count, and on a target's row the total of every shared file it uses", async () => {
-    const target = (name: string, ...uses: string[]) => ({
+  it("shows a file's count, and on a target's row the synced total and every file left out of it", async () => {
+    const target = (name: string, uses: Record<string, string> = {}) => ({
       name,
       path: `/h/.${name}/AGENTS.md`,
       import: true,
       exists: true,
-      assigned: uses.map((used) => ({ name: used, mode: 'import', status: 'synced' })),
+      assigned: Object.entries(uses).map(([used, status]) => ({
+        name: used,
+        mode: 'import',
+        status,
+      })),
     });
     vi.mocked(api.listSharedInstructions).mockResolvedValue({
       files: [
         { ...shared('house'), tokens: 412 },
         { ...shared('go'), tokens: 380 },
       ],
-      targets: [target('claude', 'house', 'go'), target('codex')],
+      targets: [
+        target('claude', { house: 'synced', go: 'synced' }),
+        target('codex'),
+        target('gemini', { house: 'synced', go: 'drift' }),
+        // The selected file's own status has its column, so the line does not repeat it.
+        target('opencode', { house: 'modified', go: 'not synced' }),
+      ],
       file_links: true,
     });
     renderAt('/extras?tab=instructions&file=house');
 
     expect(await screen.findByRole('button', { name: /house.*~412 tokens/ })).toBeTruthy();
     // go is not the selected file, and still counts. The line is in the row twice, one per width.
-    const lines = screen.getAllByText(/from shared files/).map((el) => el.textContent);
-    expect(new Set(lines)).toEqual(
-      new Set([expect.stringContaining('~792 tokens from shared files')]),
-    );
+    const note = (name: string) =>
+      screen
+        .getByRole('checkbox', { name: `Select ${name}` })
+        .closest('.ss-r')!
+        .querySelector('p')?.textContent;
+    expect(note('claude')).toBe('~792 tokens from shared files · Also uses go');
+    expect(note('gemini')).toBe('~412 tokens from shared files · go: drift · Also uses go');
+    expect(note('opencode')).toBe('go: not synced · Also uses go');
+    expect(note('codex')).toBeUndefined();
   });
 });
