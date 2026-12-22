@@ -4,6 +4,7 @@ package trackedsetup
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -32,5 +33,19 @@ func TestReviewUnavailablePart(t *testing.T) {
 	cfg, root := fixture(t)
 	if _, err := Discover(cfg, root, root, "hooks@cluade"); err == nil || !strings.Contains(err.Error(), "hooks@cluade") {
 		t.Fatalf("missing part name: %v", err)
+	}
+}
+
+func TestReviewManifest(t *testing.T) {
+	for name, body := range map[string]string{"description": strings.Replace(manifest, "{", `{"description":"Checks",`, 1), "wildcard": strings.Replace(manifest, "^Bash$", "*", 1)} {
+		t.Run(name, func(t *testing.T) {
+			cfg, root := fixture(t)
+			if err := os.WriteFile(filepath.Join(root, "hooks/hooks.json"), []byte(strings.ReplaceAll(body, "@@", "${PLUGIN_ROOT}")), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Discover(cfg, root, root, "*"); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

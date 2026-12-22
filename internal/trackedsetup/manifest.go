@@ -37,7 +37,8 @@ func readHooks(root, snapshot string) (hooks.Binding, error) {
 		return b, err
 	}
 	var m struct {
-		Hooks map[string][]group `json:"hooks"`
+		Description string             `json:"description"`
+		Hooks       map[string][]group `json:"hooks"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -52,10 +53,8 @@ func readHooks(root, snapshot string) (hooks.Binding, error) {
 			return b, fmt.Errorf("unsupported tracked event %q", event)
 		}
 		for _, g := range groups {
-			if g.Matcher != "" {
-				if _, err := regexp.Compile(g.Matcher); err != nil {
-					return b, err
-				}
+			if _, err := regexp.Compile(g.Matcher); err != nil && g.Matcher != "*" {
+				return b, err
 			}
 			for i, h := range g.Hooks {
 				match := nodeCommand.FindStringSubmatch(h.Command)
