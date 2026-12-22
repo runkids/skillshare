@@ -1,6 +1,7 @@
 package trackedsetup
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -58,16 +59,7 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 	wanted := strings.Split(selection, ",")
 	selectPart := func(part string) bool { return selection == "*" || slices.Contains(wanted, part) }
 	for _, target := range slices.Sorted(maps.Keys(cfg.Targets)) {
-		tc := cfg.Targets[target]
-		host := tc.Agent
-		if host == "" {
-			host = target
-		}
-		if host != "claude" && host != "codex" {
-			continue
-		}
-		_, ok := config.TargetFileRoot(target, tc, false, "")
-		if !ok {
+		if host := cmp.Or(cfg.Targets[target].Agent, target); host != "claude" && host != "codex" {
 			continue
 		}
 		part := "hooks@" + target

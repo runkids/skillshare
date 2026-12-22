@@ -2,7 +2,6 @@ package hooks
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"io/fs"
@@ -16,20 +15,12 @@ import (
 // Hash paths and file boundaries as well as contents. Copy through the same
 // traversal, then check the digest again before publishing a reviewed tree.
 func tree(root, dst string) (string, error) {
-	info, err := os.Lstat(root)
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("setup needs a real directory: %s", root)
-	}
 	r, err := os.OpenRoot(root)
 	if err != nil {
 		return "", err
 	}
 	defer r.Close()
 	h := sha256.New()
-	var total int64
 	err = fs.WalkDir(r.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -46,7 +37,7 @@ func tree(root, dst string) (string, error) {
 		if d.IsDir() {
 			return nil
 		}
-		if !d.Type().IsRegular() || !filepath.IsLocal(filepath.FromSlash(name)) {
+		if !d.Type().IsRegular() {
 			return fmt.Errorf("unsafe setup file %q", name)
 		}
 		f, err := r.Open(filepath.FromSlash(name))
@@ -57,10 +48,6 @@ func tree(root, dst string) (string, error) {
 		st, err := f.Stat()
 		if err != nil {
 			return err
-		}
-		total += st.Size()
-		if total > 128<<20 {
-			return fmt.Errorf("setup snapshot exceeds 128 MiB")
 		}
 		fmt.Fprintf(h, "%d:%s:%d:", len(name), name, st.Size())
 		var out io.Writer = h
@@ -76,14 +63,8 @@ func tree(root, dst string) (string, error) {
 			defer w.Close()
 			out = io.MultiWriter(h, w)
 		}
-		n, err := io.Copy(out, io.LimitReader(f, st.Size()+1))
-		if err != nil {
-			return err
-		}
-		if n != st.Size() {
-			return fmt.Errorf("setup changed during review")
-		}
-		return nil
+		_, err = io.Copy(out, f)
+		return err
 	})
 	return fmt.Sprintf("%x", h.Sum(nil)), err
 }
@@ -147,9 +128,6 @@ func (s *Service) checkTrackedSnapshots(source *Source) error {
 
 // CheckTrackedSnapshot verifies a machine-local copy without fetching code.
 func CheckTrackedSnapshot(state, repo, digest string) error {
-	if _, err := hex.DecodeString(digest); err != nil || len(digest) != 64 {
-		return fmt.Errorf("invalid snapshot for %s", repo)
-	}
 	got, err := TrackedDigest(filepath.Join(state, "tracked-hooks", digest))
 	if err != nil || got != digest {
 		return fmt.Errorf("%s: reviewed hook snapshot is missing or modified; repeat install --track --with-setup on this machine", repo)

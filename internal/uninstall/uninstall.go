@@ -59,7 +59,7 @@ func (o *Options) WithTrackedSetups(cfg *config.Config) {
 		if !item.Repo && !item.MetadataOnly {
 			return nil
 		}
-		if err := trackedsetup.Detach(cfg, map[string]bool{item.Name: true}); err != nil {
+		if err := trackedsetup.Detach(cfg, item.Name); err != nil {
 			return fmt.Errorf("removed %s but failed to clean up its tracked setup: %w", item.Name, err)
 		}
 		return nil

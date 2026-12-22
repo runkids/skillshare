@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,26 +44,12 @@ func readHooks(root, snapshot string) (hooks.Binding, error) {
 	if err := dec.Decode(&m); err != nil {
 		return b, err
 	}
-	if dec.Decode(new(any)) != io.EOF || len(m.Hooks) == 0 {
-		return b, fmt.Errorf("invalid hooks/hooks.json")
-	}
 	for event, groups := range m.Hooks {
-		if event != "PreToolUse" && event != "Stop" {
-			return b, fmt.Errorf("unsupported tracked event %q", event)
-		}
 		for _, g := range groups {
-			if _, err := regexp.Compile(g.Matcher); err != nil && g.Matcher != "*" {
-				return b, err
-			}
 			for i, h := range g.Hooks {
 				match := nodeCommand.FindStringSubmatch(h.Command)
-				if h.Type != "command" || match == nil || h.Timeout <= 0 {
-					return b, fmt.Errorf("unsupported %s hook: expected a plugin-relative Node command and a positive timeout", event)
-				}
-				rel := filepath.Join("hooks", match[2])
-				info, err := os.Lstat(filepath.Join(root, rel))
-				if err != nil || !info.Mode().IsRegular() {
-					return b, fmt.Errorf("missing hook script %s", rel)
+				if h.Type != "command" || match == nil {
+					return b, fmt.Errorf("unsupported %s hook: expected a plugin-relative Node command", event)
 				}
 				g.Hooks[i].Command = snapshotCommand(snapshot, match[2])
 			}

@@ -24,7 +24,7 @@ func TestReviewChangedConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next.Apply(cfg, root, p.Revision) == nil {
+	if next.Revision == p.Revision {
 		t.Fatal("accepted stale configuration")
 	}
 }
@@ -37,7 +37,7 @@ func TestReviewUnavailablePart(t *testing.T) {
 }
 
 func TestReviewManifest(t *testing.T) {
-	for name, body := range map[string]string{"description": strings.Replace(manifest, "{", `{"description":"Checks",`, 1), "wildcard": strings.Replace(manifest, "^Bash$", "*", 1)} {
+	for name, body := range map[string]string{"description": strings.Replace(manifest, "{", `{"description":"Checks",`, 1), "wildcard": strings.Replace(manifest, "^Bash$", "*", 1), "event": strings.Replace(manifest, "PreToolUse", "SessionStart", 1)} {
 		t.Run(name, func(t *testing.T) {
 			cfg, root := fixture(t)
 			if err := os.WriteFile(filepath.Join(root, "hooks/hooks.json"), []byte(strings.ReplaceAll(body, "@@", "${PLUGIN_ROOT}")), 0600); err != nil {
@@ -57,7 +57,7 @@ func TestApplyUsesValidatedSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Hooks.Bindings = nil
-	if err = p.Apply(cfg, root, p.Revision); err != nil {
+	if err = p.Apply(cfg, root); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(config.ConfigPath())

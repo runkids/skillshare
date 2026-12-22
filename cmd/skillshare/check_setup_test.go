@@ -32,7 +32,7 @@ func TestCheckFilteredSetupWarnings(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if strings.Contains(out, "_other") || !strings.Contains(out, "invalid snapshot for _editor") {
+	if strings.Contains(out, "_other") || !strings.Contains(out, "_editor: reviewed hook snapshot is missing") {
 		t.Fatal(out)
 	}
 }

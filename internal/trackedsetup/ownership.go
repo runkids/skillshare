@@ -2,7 +2,6 @@ package trackedsetup
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -10,10 +9,8 @@ import (
 	"skillshare/internal/hooks"
 )
 
-func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
-	if revision != p.Revision || revision == "" {
-		return fmt.Errorf("setup revision differs from preview; review again")
-	}
+// Apply saves a plan whose revision the caller has already accepted.
+func (p *Plan) Apply(cfg *config.Config, root string) error {
 	reviewed := p.configRevision
 	if err := p.captureConfig(); err != nil {
 		return err
@@ -22,7 +19,7 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 		return fmt.Errorf("configuration changed during setup review; preview again")
 	}
 	if len(p.Parts) == 0 {
-		return Detach(cfg, map[string]bool{p.Repo: true})
+		return Detach(cfg, p.Repo)
 	}
 	if err := hooks.PublishTrackedSnapshot(root, p.Snapshot, p.digest); err != nil {
 		return err
@@ -37,23 +34,15 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 
 // Detach removes generated hook declarations.
 // Leave snapshots available until native hook sync processes the removal.
-func Detach(cfg *config.Config, removed map[string]bool) error {
-	changed := false
-	for key := range removed {
-		repo := filepath.ToSlash(key)
-		if _, ok := cfg.TrackedSetups[repo]; !ok {
-			continue
-		}
-		name := config.SetupName(repo)
-		if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
-			return err
-		}
-		delete(cfg.TrackedSetups, repo)
-		changed = true
-	}
-	if !changed {
+func Detach(cfg *config.Config, repo string) error {
+	repo = filepath.ToSlash(repo)
+	if _, ok := cfg.TrackedSetups[repo]; !ok {
 		return nil
 	}
+	if err := hooks.SetManagedEntry(&cfg.Hooks, config.SetupName(repo), nil); err != nil {
+		return err
+	}
+	delete(cfg.TrackedSetups, repo)
 	return cfg.Save()
 }
 
@@ -63,17 +52,10 @@ func Pending(cfg *config.Config, repo string) error {
 	if !ok {
 		return nil
 	}
-	if !filepath.IsLocal(repo) {
-		return fmt.Errorf("invalid setup path %q", repo)
-	}
-	checkout := filepath.Join(cfg.EffectiveSkillsSource(), repo)
-	if _, err := os.Stat(checkout); err != nil {
-		return fmt.Errorf("%s: cannot access tracked checkout. Restore it or reinstall with --track --with-setup: %w", repo, err)
-	}
 	if err := hooks.CheckTrackedSnapshot(config.StateDir(), repo, record.Digest); err != nil {
 		return err
 	}
-	digest, err := hooks.TrackedDigest(checkout)
+	digest, err := hooks.TrackedDigest(filepath.Join(cfg.EffectiveSkillsSource(), repo))
 	if err != nil {
 		return err
 	}

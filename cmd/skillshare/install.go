@@ -294,16 +294,10 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		return nil, false, fmt.Errorf("--accept-setup requires --with-setup")
 	}
 	if result.opts.SetupParts != "" {
-		if result.sourceArg == "" {
-			return nil, false, fmt.Errorf("--with-setup requires a source argument")
-		}
 		if !result.opts.Track || result.opts.IsAgentMode() || result.opts.Update || result.opts.Force || result.opts.SkipAudit || result.opts.Into != "" {
 			return nil, false, fmt.Errorf("--with-setup requires a global --track skill install without --force, --update, --into or --skip-audit")
 		}
 		result.opts.Kind = "skill"
-		if result.jsonOutput && !result.opts.DryRun && result.opts.SetupRevision == "" {
-			return nil, false, fmt.Errorf("preview with --dry-run, then pass --accept-setup=<revision>")
-		}
 	}
 	if result.opts.HasSkillFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--skill cannot be used with --track")

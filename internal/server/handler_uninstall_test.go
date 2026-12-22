@@ -39,7 +39,7 @@ func installTrackedHookSetup(t *testing.T, s *Server, source, name string) strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.Apply(s.cfg, root, plan.Revision); err != nil {
+	if err := plan.Apply(s.cfg, root); err != nil {
 		t.Fatal(err)
 	}
 	return root

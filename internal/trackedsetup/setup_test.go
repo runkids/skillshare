@@ -46,13 +46,7 @@ func TestReview(t *testing.T) {
 	if _, err := os.Stat(p.Snapshot); !os.IsNotExist(err) {
 		t.Fatal("unexpected snapshot")
 	}
-	if p.Apply(cfg, root, "bad") == nil {
-		t.Fatal("expected refusal")
-	}
-	if _, err := os.Stat(p.Snapshot); !os.IsNotExist(err) {
-		t.Fatal("unexpected snapshot")
-	}
-	if err := p.Apply(cfg, root, p.Revision); err != nil {
+	if err := p.Apply(cfg, root); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "lib/helper"), []byte("two"), 0600); err != nil {
@@ -75,10 +69,7 @@ func TestReview(t *testing.T) {
 	if string(b) != "one" {
 		t.Fatal("snapshot changed")
 	}
-	if next.Apply(cfg, root, p.Revision) == nil {
-		t.Fatal("expected refusal")
-	}
-	if err := next.Apply(cfg, root, next.Revision); err != nil {
+	if err := next.Apply(cfg, root); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -86,19 +77,23 @@ func TestReview(t *testing.T) {
 func TestRejectUnsafeInput(t *testing.T) {
 	cfg, root := fixture(t)
 	file := filepath.Join(root, "hooks/hooks.json")
-	if err := os.WriteFile(file, []byte(strings.ReplaceAll(manifest, "@@", "/tmp")), 0600); err != nil {
-		t.Fatal(err)
+	valid := strings.ReplaceAll(manifest, "@@", "${PLUGIN_ROOT}")
+	for _, body := range []string{strings.ReplaceAll(manifest, "@@", "/tmp"), strings.Replace(valid, "60", "0", 1), `{"hooks":{}}`} {
+		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Discover(cfg, root, root, "*"); err == nil {
+			t.Fatalf("accepted %s", body)
+		}
 	}
-	_, err := Discover(cfg, root, root, "*")
-	if err == nil {
-		t.Fatal("expected refusal")
+	if err := os.WriteFile(file, []byte(valid), 0600); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "outside")); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Discover(cfg, root, root, "*")
-	if err == nil {
-		t.Fatal("expected refusal")
+	if _, err := Discover(cfg, root, root, "*"); err == nil {
+		t.Fatal("accepted a link")
 	}
 }
 
@@ -110,7 +105,7 @@ func TestSharedConfigLocalSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.Apply(first, root, plan.Revision); err != nil {
+	if err := plan.Apply(first, root); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(config.ConfigPath())
@@ -139,10 +134,10 @@ func TestSharedConfigLocalSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := local.Apply(second, other, plan.Revision); err == nil {
+	if local.Revision == plan.Revision {
 		t.Fatal("review must be local")
 	}
-	if err := local.Apply(second, other, local.Revision); err != nil {
+	if err := local.Apply(second, other); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Preview(); err != nil {
@@ -162,14 +157,14 @@ func TestLocalEditsAndConflicts(t *testing.T) {
 	if err := os.WriteFile(config.ConfigPath(), []byte("mode: copy\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.Apply(cfg, root, plan.Revision); err == nil {
+	if err := plan.Apply(cfg, root); err == nil {
 		t.Fatal("concurrent change overwritten")
 	}
 	plan, err = Discover(cfg, root, root, "*")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.Apply(cfg, root, plan.Revision); err != nil {
+	if err := plan.Apply(cfg, root); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -196,7 +191,7 @@ func TestReviewRemovedParts(t *testing.T) {
 	}
 	apply := func(p *Plan) {
 		t.Helper()
-		if err := p.Apply(cfg, root, p.Revision); err != nil {
+		if err := p.Apply(cfg, root); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -209,15 +204,6 @@ func TestReviewRemovedParts(t *testing.T) {
 	apply(next)
 	if strings.Join(cfg.TrackedSetups[p.Repo].Parts, ",") != "hooks@codex" {
 		t.Fatal("selection not replaced")
-	}
-	if err := os.Rename(root, root+".old"); err != nil {
-		t.Fatal(err)
-	}
-	if err := Pending(cfg, p.Repo); err == nil || !strings.Contains(err.Error(), "--track --with-setup") {
-		t.Fatalf("missing recovery hint: %v", err)
-	}
-	if err := os.Rename(root+".old", root); err != nil {
-		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(root, "hooks")); err != nil {
 		t.Fatal(err)
@@ -234,7 +220,7 @@ func TestReviewEditedHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = p.Apply(cfg, root, p.Revision); err != nil {
+	if err = p.Apply(cfg, root); err != nil {
 		t.Fatal(err)
 	}
 	if err = hooks.SetManagedEntry(&cfg.Hooks, config.SetupName(p.Repo), nil); err != nil {
@@ -243,7 +229,7 @@ func TestReviewEditedHook(t *testing.T) {
 	if _, err = Discover(cfg, root, root, "*"); err != nil {
 		t.Error(err)
 	}
-	if err = Detach(cfg, map[string]bool{p.Repo: true}); err != nil {
+	if err = Detach(cfg, p.Repo); err != nil {
 		t.Error(err)
 	}
 }

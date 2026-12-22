@@ -45,7 +45,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	}
 
 	if opts.SetupParts != "" {
-		if err := checkSetupSource(source, cfg, trackedKind); err != nil {
+		if err := checkSetupSource(source, cfg); err != nil {
 			return logSummary, err
 		}
 		opts.SetupReview = func(root, dest string) error {
@@ -74,9 +74,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 				if !accepted {
 					return fmt.Errorf("setup declined")
 				}
-				opts.SetupRevision = plan.Revision
-			}
-			if opts.SetupRevision != plan.Revision {
+			} else if opts.SetupRevision != plan.Revision {
 				return fmt.Errorf("setup changed since preview; review again")
 			}
 			return nil
@@ -118,7 +116,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 
 	treeSpinner.Stop()
 	if logSummary.Setup != nil && !opts.DryRun {
-		if err := logSummary.Setup.Apply(cfg, result.RepoPath, opts.SetupRevision); err != nil {
+		if err := logSummary.Setup.Apply(cfg, result.RepoPath); err != nil {
 			return logSummary, fmt.Errorf("checkout at %s; setup not saved: %w", result.RepoPath, err)
 		}
 	}
@@ -191,11 +189,11 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 // checkSetupSource refuses sources setup cannot follow. It settles the URL's
 // ref first: a branch containing "/" reads as a subdirectory until the remote
 // is asked.
-func checkSetupSource(source *install.Source, cfg *config.Config, kind string) error {
+func checkSetupSource(source *install.Source, cfg *config.Config) error {
 	if err := (&install.RemoteRefs{}).Resolve(source); err != nil {
 		return err
 	}
-	if kind != "skill" || source.HasSubdir() {
+	if source.HasSubdir() {
 		return fmt.Errorf("--with-setup requires a whole skill repository")
 	}
 	return trackedsetup.CheckPlugin(cfg, source.CloneURL)
