@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -93,10 +94,12 @@ func TestWriteConcurrentEdits(t *testing.T) {
 
 func checkConcurrentCommits(t *testing.T, root, version string) {
 	t.Helper()
-	drafts := []string{filepath.Join(root, ".memory-first"), filepath.Join(root, ".memory-second")}
-	for _, draft := range drafts {
-		if err := os.WriteFile(draft, []byte(draft), 0644); err != nil {
-			t.Fatal(err)
+	drafts := []string{"first", "second"}
+	if version == "" {
+		for _, draft := range drafts {
+			if err := os.WriteFile(filepath.Join(root, ".memory-"+draft), []byte(draft), 0644); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	type result struct {
@@ -110,7 +113,7 @@ func checkConcurrentCommits(t *testing.T, root, version string) {
 			<-start
 			var err error
 			if version == "" {
-				err = commitNote(root, "note.md", draft, version)
+				err = commitNote(root, "note.md", filepath.Join(root, ".memory-"+draft), version)
 			} else {
 				_, err = Write(root, "note.md", draft, version)
 			}
@@ -139,18 +142,31 @@ func checkConcurrentCommits(t *testing.T, root, version string) {
 }
 
 func TestNoteMutationsTimeOutOnHeldLock(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	root := t.TempDir()
-	note, err := Write(root, "note.md", "original", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lock, err := lockWrites()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer lock.Close()
+	root := os.Getenv("SKILLSHARE_TEST_LOCKED_MEMORY")
+	if root == "" {
+		t.Setenv("XDG_STATE_HOME", t.TempDir())
+		root = t.TempDir()
+		if _, err := Write(root, "note.md", "original", ""); err != nil {
+			t.Fatal(err)
+		}
+		lock, err := lockWrites()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Close()
 
+		cmd := exec.Command(os.Args[0], "-test.run=^TestNoteMutationsTimeOutOnHeldLock$")
+		cmd.Env = append(os.Environ(), "SKILLSHARE_TEST_LOCKED_MEMORY="+root)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("child mutations: %v\n%s", err, out)
+		}
+		return
+	}
+
+	note, err := Read(root, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
 	synctest.Test(t, func(t *testing.T) {
 		_, writeErr := Write(root, note.Path, "edited", note.Version)
 		deleteErr := Delete(root, note.Path, note.Version)
