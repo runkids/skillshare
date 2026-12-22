@@ -39,17 +39,21 @@ const labels = (rows: ReturnType<typeof flattenTree>) =>
   );
 
 describe('isTrackedFolder', () => {
-  it('needs a repo behind the leading underscore', () => {
+  it('goes by the repo behind a folder, not by its name', () => {
     const tree = buildTree([
       skill('_repo/skills/gamma'),
       skill('_drafts/idea', { isInRepo: false }),
+      skill('org/_team/skills/x', { isInRepo: true, repoPath: 'org/_team' }),
+      skill('_group/_other/y', { isInRepo: true, repoPath: '_group/_other' }),
     ]);
     const tracked = (path: string) => {
       const node = findFolder(tree, path)!;
       return isTrackedFolder(node, skillsUnder(node));
     };
 
-    expect(['_repo', '_repo/skills', '_drafts'].map(tracked)).toEqual([true, true, false]);
+    const inRepo = ['_repo', '_repo/skills', 'org/_team', 'org/_team/skills'];
+    expect(inRepo.map(tracked)).toEqual([true, true, true, true]);
+    expect(['_drafts', 'org', '_group'].map(tracked)).toEqual([false, false, false]);
   });
 });
 

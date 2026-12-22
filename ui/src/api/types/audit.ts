@@ -30,6 +30,8 @@ export interface AuditResult {
   oversizedFiles?: number;
   skillName: string;
   kind?: 'skill' | 'agent';
+  /** Left out when false. */
+  isInRepo?: boolean;
   findings: AuditFinding[];
   riskScore: number;
   riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical';
