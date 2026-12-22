@@ -165,9 +165,7 @@ export default function PluginUpdateDialog({
                             })}
                           </span>
                         ) : (
-                          (c.action !== 'noop' || c.guidance) &&
-                          // T3Details above already gives this reason.
-                          (!c.frontend || c.message !== c.frontend.evidence) && (
+                          (c.action !== 'noop' || c.guidance) && (
                             <span className="text-xs text-ink-3">{keyedMessage(t, c)}</span>
                           )
                         )}

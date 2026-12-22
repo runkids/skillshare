@@ -140,7 +140,7 @@ export const unverified = (c: PluginPlan['changes'][number]) =>
 
 /** A frontend the installed T3 no longer matches, with no update to apply: only the user can act on it. */
 export const outgrown = (c: PluginPlan['changes'][number]) =>
-  (c.action === 'noop' || c.action === 'skip') && c.frontend?.compatibility === 'incompatible';
+  c.action === 'noop' && c.frontend?.compatibility === 'incompatible';
 
 /** The server joins each failed target's English text; show the translated messages once each instead. */
 export function failureText(t: T, response: PluginResult) {
@@ -264,11 +264,12 @@ function completedUpdate(
       r.target === c.target &&
       !(plan.herdrNote && r.status === 'skipped' && r.message === plan.herdrNote),
   );
+  const status = outcomes.at(-1)?.status;
   return (
     c === operations.at(-1) &&
     ['update', 'install', 'noop'].includes(c.action) &&
     outcomes.length === operations.length &&
-    outcomes.at(-1)?.status === (c.action === 'noop' ? 'unchanged' : 'installed')
+    (c.action === 'noop' ? status === 'unchanged' : status === 'installed' || status === 'saved')
   );
 }
 

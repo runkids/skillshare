@@ -449,6 +449,9 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				}
 			}
 			if c.Target == "t3" {
+				if c.Action == "install" || c.Action == "update" {
+					outcome.Status = "saved"
+				}
 				outcome.Message = "Tracking frontend source. T3 settings are unchanged."
 				if c.Action == "remove" || c.Action == "uninstall" {
 					local.Applied = nil

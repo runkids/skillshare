@@ -1068,9 +1068,6 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	}
 	if agent == "t3" && c.Action != "blocked" && c.Action != "skip" && h.Desktop != nil && c.Frontend == nil {
 		c.Frontend = s.t3Frontend(c.Binding, *h.Desktop)
-		if c.Frontend.Compatibility == "incompatible" && (c.Action == "install" || c.Action == "update") {
-			c.Action, c.Failed, c.Message = "skip", true, c.Frontend.Evidence
-		}
 	}
 	if agent == "pi" && c.Binding.PiRegistration != "" && len(c.piRecord) == 0 && (c.Action == "install" || c.Action == "uninstall" || c.Action == "remove" || c.Action == "update") {
 		if err := s.preparePiRegistration(ctx, &c); err != nil {

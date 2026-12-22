@@ -14,7 +14,10 @@ func TestT3Lifecycle(t *testing.T) {
 	a, b := newHostFixture(t, false), newHostFixture(t, false)
 	source, next, _ := repairGitSourceRepo(t, "frontend")
 	r := Request{Action: "add", Targets: []string{"t3"}, Source: source, SourceRef: "main"}
-	a.apply(r)
+	result, err := a.service.Apply(t.Context(), r, a.preview(r).Revision)
+	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "saved" {
+		t.Fatalf("add: %+v %v", result, err)
+	}
 	b.receive(a)
 	p := b.preview(Request{Action: "check", Name: "frontend"})
 	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "unknown" || p.Changes[0].Action != "native-check" {
@@ -194,41 +197,34 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 		t.Fatalf("stale approval: %v", err)
 	}
 	p = fx.preview(r)
-	if p.Blocked || !p.Changes[0].Failed || p.Changes[0].Action != "skip" || p.Changes[0].Frontend.Compatibility != "incompatible" {
+	if p.Blocked || p.Changes[0].Failed || p.Changes[0].Action != "install" || p.Changes[0].Frontend.Compatibility != "incompatible" {
 		t.Fatalf("%+v", p)
 	}
-	if _, err := s.Apply(t.Context(), r, p.Revision); err == nil {
-		t.Fatal("applied incompatible release")
+	fx.apply(r)
+	if got := readState(t, s).state.Bindings[name]["t3"].Applied; got == nil || got.Binding.Commit != roamCommit {
+		t.Fatalf("add: %+v", got)
 	}
-	for _, path := range []string{s.ConfigPath, s.statePath(), filepath.Join(s.managedRoot(), "t3")} {
-		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Fatalf("unexpected mutation: %s", path)
-		}
-	}
-
-	writePluginFile(t, fx.home, "config.yaml", "plugins:\n  version: 2\n  packages:\n    "+name+":\n      bindings:\n        t3:\n          source: "+roamSource+"\n          source_ref: "+ref+"\n          plugin: "+name+"\n")
+	other := filepath.Join(fx.home, "other")
+	writePluginFile(t, other, "README.md", "other")
+	fx.apply(Request{Action: "add", Source: other, Targets: r.Targets})
+	otherHost := newHostFixture(t, false)
+	otherHost.receive(fx)
+	otherHost.service.readT3, otherHost.service.reads = s.readT3, s.reads
+	fx, s = otherHost, otherHost.service
 	check := Request{Action: "check", Name: name}
 	// Only the shared recipe is present on a second machine before its first sync.
 	p = fx.preview(check)
-	if len(p.Changes) != 1 || p.Blocked || !p.Changes[0].Failed || p.Changes[0].Action != "skip" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
+	if len(p.Changes) != 1 || p.Blocked || p.Changes[0].Failed || p.Changes[0].Action != "native-check" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
 		t.Fatalf("before sync: %+v", p)
 	}
 	if _, err := os.Stat(s.statePath()); !os.IsNotExist(err) {
 		t.Fatal("check wrote local state")
 	}
-	other := filepath.Join(fx.home, "other")
-	writePluginFile(t, other, "README.md", "other")
-	cfg, err := os.ReadFile(s.ConfigPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writePluginFile(t, fx.home, "config.yaml", string(cfg)+"    other:\n      bindings:\n        t3:\n          source: "+other+"\n          plugin: other\n")
-	applyFailure(t, s, Request{Action: "sync"})
+	fx.apply(Request{Action: "sync"})
 	state := readState(t, s).state.Bindings
-	if state[name]["t3"].Applied != nil || state["other"]["t3"].Applied == nil {
+	if state[name]["t3"].Applied == nil || state[name]["t3"].Applied.Binding.Commit != roamCommit || state["other"]["t3"].Applied == nil {
 		t.Fatalf("mixed sync: %+v", state)
 	}
-	seedLocalBinding(t, s, name, "t3", b)
 	version = "0.1.16"
 	p = fx.preview(check)
 	if c := p.Changes[0]; c.Action != "noop" || c.Frontend.Compatibility != "version-matched" {
@@ -255,20 +251,16 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 		t.Fatalf("%+v", moved)
 	}
 	seedLocalBinding(t, s, name, "t3", moved.Binding)
-	// When the tag returns to the reviewed release, this desktop cannot update.
+	// When the tag returns to the reviewed release, tracking advances despite the mismatch.
 	s.reads = release
 	update := Request{Action: "update", Name: name, Targets: []string{"t3"}}
 	p = fx.preview(update)
-	if p.Blocked || !p.Changes[0].Failed || p.Changes[0].Action != "skip" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
+	if p.Blocked || p.Changes[0].Failed || p.Changes[0].Action != "update" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
 		t.Fatalf("incompatible update: %+v", p)
 	}
-	before, _ := os.ReadFile(s.statePath())
-	if _, err := s.Apply(t.Context(), update, p.Revision); err == nil {
-		t.Fatal("applied incompatible update")
-	}
-	after, _ := os.ReadFile(s.statePath())
-	if string(before) != string(after) {
-		t.Fatal("failed update changed state")
+	fx.apply(update)
+	if got := readState(t, s).state.Bindings[name]["t3"].Applied; got == nil || got.Binding.Commit != roamCommit {
+		t.Fatalf("update: %+v", got)
 	}
 }
 

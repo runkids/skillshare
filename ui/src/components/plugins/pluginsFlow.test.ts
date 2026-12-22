@@ -1228,6 +1228,16 @@ describe('plugins flow rules', () => {
         demo: { claude: { version: '1.1.0' } },
       });
     }
+    expect(
+      updatesLeft(
+        { demo: { t3: { version: '2' } } },
+        plan('r', { target: 't3', action: 'update' }),
+        {
+          result: { results: [{ name: 'demo', target: 't3', status: 'saved' }] },
+          failure: '',
+        },
+      ),
+    ).toEqual({ demo: {} });
     const replacing = plan('r', { action: 'remove' }, { action: 'install' });
     for (const tail of ['failed', 'not run', 'installed']) {
       const results = [{ name: 'demo', target: 'codex', status: 'removed' }];

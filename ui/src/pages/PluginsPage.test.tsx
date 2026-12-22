@@ -479,7 +479,7 @@ describe('PluginsPage', () => {
       { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2', source, commit } } },
     ]);
   });
-  it.each([{ action: 'noop' }, { action: 'skip', failed: true, message: 'Requires 0.1.16' }])(
+  it.each([{ action: 'noop' }, { action: 'native-check' }])(
     'opens Check on a $action T3 frontend the desktop outgrew, listed once with nothing to tick',
     async (change) => {
       vi.mocked(pluginsApi.list).mockResolvedValue({
