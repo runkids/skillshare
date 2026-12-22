@@ -2,22 +2,19 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/testutil"
 )
 
 func TestSelectAgentCheckResults(t *testing.T) {
 	dir := t.TempDir()
 	for _, repo := range []string{"_team", "_other"} {
 		path := filepath.Join(dir, repo)
-		if err := exec.Command("git", "init", "-q", path).Run(); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(path, "editor.md"), []byte("# Editor"), 0644); err != nil {
-			t.Fatal(err)
-		}
+		writeAgentFile(t, path, "editor.MD")
+		testutil.RunGit(t, path, "init", "-q")
 	}
 
 	for _, groups := range [][]string{nil, {"_team"}} {

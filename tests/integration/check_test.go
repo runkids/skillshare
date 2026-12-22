@@ -1023,15 +1023,15 @@ func TestAgentSelection(t *testing.T) {
 				} else {
 					run().AssertSuccess(t)
 				}
-				for _, args := range [][]string{{"absent"}, {"-G", "absent", "--json"}} {
+				for _, args := range [][]string{{"absent"}, {"--json", "-G", "absent/"}} {
 					r := run(args...)
 					r.AssertExitCode(t, 1)
-					r.AssertAnyOutputContains(t, "absent")
+					r.AssertAnyOutputContains(t, args[len(args)-1])
 				}
 				for _, name := range []string{"team/editor", "team/reader", "team/private/hidden", "other/writer", "extra"} {
 					sb.WriteFile(filepath.Join(dir, name+".md"), "# Agent")
 				}
-				for _, args := range [][]string{{"editor.md", "--json", "absent"}, {"-G", "team", "-G", "team/private"}} {
+				for _, args := range [][]string{{"editor.md", "--json", "absent"}, {"-G", "team", "-G", "team/private/"}} {
 					r := run(args...)
 					r.AssertExitCode(t, 1)
 					r.AssertAnyOutputContains(t, args[len(args)-1])

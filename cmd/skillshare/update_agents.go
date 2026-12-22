@@ -547,7 +547,7 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 			stem := strings.TrimSuffix(name, ".md")
 			found := false
 			for _, r := range all {
-				key := strings.TrimSuffix(r.RelPath, ".md")
+				key := r.RelPath[:len(r.RelPath)-len(".md")]
 				base := filepath.Base(key)
 				if key == name || key == stem || base == name || base == stem {
 					found = true
@@ -564,7 +564,7 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 		if err != nil {
 			return nil, err
 		}
-		for _, group := range normalized {
+		for i, group := range normalized {
 			found := false
 			for _, r := range visible {
 				if matchesAnyGroup(strings.TrimSuffix(r.RelPath, ".md"), []string{group}) {
@@ -573,7 +573,7 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("no agents found in group(s): %s", group)
+				return nil, fmt.Errorf("no agents found in group(s): %s", groups[i])
 			}
 		}
 	}
@@ -588,7 +588,7 @@ func validateAgentGroups(groups []string, agentsDir string) ([]string, error) {
 		group = strings.TrimSuffix(group, "/")
 		info, err := os.Stat(filepath.Join(agentsDir, group))
 		if err != nil || !info.IsDir() {
-			return nil, fmt.Errorf("agent group %q not found in %s", group, agentsDir)
+			return nil, fmt.Errorf("agent group %q not found in %s", groups[i], agentsDir)
 		}
 		normalized[i] = group
 	}
