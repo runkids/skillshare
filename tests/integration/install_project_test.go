@@ -383,3 +383,35 @@ func TestInstallProject_WaitsForConfigLock(t *testing.T) {
 	release()
 	(<-done).AssertSuccess(t)
 }
+
+func TestInstallProject_DryRunWaitsBeforeRegeneratingConfig(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeSkill(t, root, "alpha", "alpha", "Notes")
+	path := config.ProjectConfigPath(root)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", filepath.Join(sb.Home, ".local", "state"))
+	release, err := projects.LockConfig(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	done := make(chan *testutil.Result, 1)
+	go func() { done <- sb.RunCLIInDir(root, "install", "./alpha", "-p", "--dry-run", "--json") }()
+	select {
+	case result := <-done:
+		t.Fatalf("preview exited while locked: %+v", result)
+	case <-time.After(250 * time.Millisecond):
+	}
+	if sb.FileExists(path) {
+		t.Error("preview regenerated config while locked")
+	}
+	release()
+	(<-done).AssertSuccess(t)
+}

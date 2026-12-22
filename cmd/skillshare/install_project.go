@@ -42,7 +42,8 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
 	}
 	// Serialize the initial read through the deferred project lockfile save.
-	if !parsed.opts.DryRun {
+	// A preview can regenerate a missing gitignored config.
+	if !parsed.opts.DryRun || !projectConfigExists(root) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		release, err := projects.LockConfig(ctx, config.ProjectConfigPath(root))
 		cancel()

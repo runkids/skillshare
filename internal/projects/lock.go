@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 
 // LockConfig serializes project mutations across CLI and dashboard processes.
 // Callers reload after acquisition and hold the lock through detach and save.
-// Other config writers do not participate. Reads and previews must not call it.
+// Other config writers do not participate. Read-only previews skip the lock.
 // The lock lives in the state dir, like the MCP and hooks locks, so it never
 // lands in a config folder that skillshare push commits.
 func LockConfig(ctx context.Context, path string) (func(), error) {
@@ -46,13 +47,13 @@ func LockConfig(ctx context.Context, path string) (func(), error) {
 }
 
 // lockPath keys the lock by the resolved config file, so links to one config
-// share a lock and separate configs do not.
+// share a lock. Paths differing only in case share one even on case-sensitive volumes.
 func lockPath(dest string) (string, error) {
 	dir := filepath.Join(config.ProjectStateDir(), "projects")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	id, err := config.ProjectConfigIdentity(dest)
+	id, err := config.ProjectConfigIdentity(strings.ToLower(dest))
 	if err != nil {
 		return "", err
 	}

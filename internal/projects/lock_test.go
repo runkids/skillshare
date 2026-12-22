@@ -70,3 +70,19 @@ func TestLockConfig_StaysOutOfConfigFolder(t *testing.T) {
 		t.Fatalf("expected one lock in state dir, got %v", locks)
 	}
 }
+
+func TestLockPath_CaseAliases(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	a, err := lockPath(filepath.Join(dir, "MyProject", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := lockPath(filepath.Join(dir, "myproject", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a != b {
+		t.Fatalf("case aliases use different locks: %s and %s", a, b)
+	}
+}
