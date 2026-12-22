@@ -3,6 +3,7 @@ package oplog
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -420,6 +421,20 @@ func TestWriteWithLimit_Truncates(t *testing.T) {
 	// Oldest kept entry should be cmd-3
 	if entries[len(entries)-1].Command != "cmd-3" {
 		t.Errorf("oldest kept entry = %q, want %q", entries[len(entries)-1].Command, "cmd-3")
+	}
+}
+
+func TestWriteWithLimit_MaxInt(t *testing.T) {
+	path := tempConfigPath(t)
+	if err := WriteWithLimit(path, OpsFile, Entry{Command: "disable"}, math.MaxInt); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Read(path, OpsFile, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1", len(entries))
 	}
 }
 
@@ -850,7 +865,7 @@ func TestMaxEntriesUnavailableConfig(t *testing.T) {
 	}
 }
 
-func TestWriteLockReadableByOtherUsers(t *testing.T) {
+func TestWriteLockMatchesLogPermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix permission bits")
 	}
@@ -862,7 +877,12 @@ func TestWriteLockReadableByOtherUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != 0644 {
-		t.Fatalf("lock mode %o, want 0644", got)
+	// Both files request 0644 and inherit the same umask.
+	logInfo, err := os.Stat(filepath.Join(LogDir(path), OpsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := info.Mode().Perm(), logInfo.Mode().Perm(); got != want {
+		t.Fatalf("lock mode %o, want %o", got, want)
 	}
 }

@@ -178,9 +178,8 @@ func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error 
 	}
 
 	// Hysteresis: only truncate when 20% over limit to avoid frequent rewrites
-	threshold := maxEntries + maxEntries/5
 	entries, err := readAllEntries(path)
-	if err != nil || len(entries) <= threshold {
+	if err != nil || len(entries)-maxEntries <= maxEntries/5 {
 		return nil
 	}
 
