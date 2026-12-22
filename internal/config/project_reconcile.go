@@ -158,21 +158,27 @@ func ReconcileProjectBundleIgnores(projectRoot, sourcePath string, owned, releas
 	entries := func(paths []string) []string {
 		rules := make([]string, len(paths))
 		for i, rel := range paths {
-			rules[i] = prefix + "/" + rel
+			rules[i] = prefix + "/" + rel + "/"
 		}
 		return rules
 	}
-	rules := entries(released)
-	if _, err := install.RemoveFromGitIgnoreBatch(dir, rules); err != nil {
-		if len(rules) == 0 {
-			return err
-		}
-		return fmt.Errorf("%w. Remove these rules from %s if present: %s/", err, filepath.Join(dir, ".gitignore"), strings.Join(rules, "/, "))
+	stale, wanted := entries(released), entries(owned)
+	_, err := install.RemoveFromGitIgnoreBatch(dir, stale)
+	if err == nil {
+		err = install.UpdateGitIgnoreBatch(dir, wanted)
 	}
-	if err := install.UpdateGitIgnoreBatch(dir, entries(owned)); err != nil {
-		return fmt.Errorf("add plugin rules to .gitignore: %w", err)
+	if err == nil {
+		err = ignoreProjectMetadata(projectRoot, sourcePath)
 	}
-	return ignoreProjectMetadata(projectRoot, sourcePath)
+	if err == nil {
+		return nil
+	}
+	cleanup := ""
+	if len(stale) > 0 {
+		cleanup = " Delete these lines if present, or Git will keep ignoring those folders: " + strings.Join(stale, ", ") + "."
+	}
+	return fmt.Errorf("could not update the ignore rules in %s: %w. Fix the problem with that file first.%s Then check that it has these lines, which keep installed files out of Git: %s. The next skillshare install, or plugin unpack of this plugin, in this project adds any that are missing",
+		filepath.Join(dir, ".gitignore"), err, cleanup, strings.Join(append(wanted, prefix+"/"+install.MetadataFileName), ", "))
 }
 
 // ignoreProjectMetadata keeps each source's .metadata.json out of Git. It

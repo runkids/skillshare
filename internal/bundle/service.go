@@ -1432,10 +1432,9 @@ func (s *Service) warnUnrecordedSkills(res *RemoveResult, b Bundle) {
 		return
 	}
 	if dir, prefix := config.ProjectGitignoreTarget(s.ProjectRoot, s.SkillsSource); dir != "" {
-		folder := path.Join(".", prefix, b.Into)
 		res.Warnings = append(res.Warnings, fmt.Sprintf(
-			"plugin %q has no skills recorded on this machine, so its .gitignore rules were not cleared; remove any that belong to it under %s/ from %s",
-			res.Name, folder, filepath.Join(dir, ".gitignore")))
+			"plugin %q has no skills recorded on this machine, so any ignore rules it added stay in %s. Open that file and delete the lines that start with %s/ and name this plugin's skills, or Git will ignore new skills in those folders",
+			res.Name, filepath.Join(dir, ".gitignore"), path.Join(prefix, b.Into)))
 	}
 }
 
@@ -1778,11 +1777,7 @@ func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[strin
 		}
 	}
 	if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released); err != nil {
-		warning := err.Error()
-		if len(owned) > 0 {
-			warning += ". Fix .gitignore and rerun plugin unpack with the same selection to restore missing rules."
-		}
-		warnings = append(warnings, warning)
+		warnings = append(warnings, err.Error())
 	}
 	return warnings, trashErr
 }
