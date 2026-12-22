@@ -650,12 +650,12 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 
 		if strings.HasPrefix(info.Name(), ".") {
-			// Merge links retain the source filename, even when the source is gone.
+			// Merge links retain the source path, even when the source is gone.
 			if !utils.IsLinkMode(path, info.Mode()) {
 				return nil
 			}
 			dest, err := utils.ResolveLinkTarget(path)
-			if err != nil || filepath.Base(dest) != info.Name() || !linkPointsIntoSource(path, sourcePath) {
+			if err != nil || !strings.HasSuffix(dest, string(filepath.Separator)+rel) || !linkPointsIntoSource(path, sourcePath) {
 				return nil
 			}
 		} else if mode == "merge" {

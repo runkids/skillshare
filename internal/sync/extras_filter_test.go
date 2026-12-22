@@ -129,6 +129,8 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 	symlink(t, local, filepath.Join(tgt, ".mine"))
 	symlink(t, filepath.Join(tgt, "missing"), filepath.Join(tgt, ".broken"))
 	symlink(t, filepath.Join(src, "other.md"), filepath.Join(tgt, ".alias"))
+	symlink(t, filepath.Join(src, ".editorconfig"), filepath.Join(tgt, "personal/.editorconfig"))
+	symlink(t, filepath.Join(src, "sub/.editorconfig"), filepath.Join(tgt, "mine/.editorconfig"))
 	extra.Targets[0].Exclude = []string{"*editorconfig"}
 	run := RunExtraTargets(extra, src, runTestOptions())
 	if r := run.Targets[0]; r.Err != nil || r.Result.Pruned != 3 {
@@ -153,9 +155,18 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != len(files) || len(errs) != 0 {
 		t.Fatalf("pruned %d, errors %v", n, errs)
 	}
-	for _, name := range []string{".local", ".mine", ".broken", ".alias"} {
+	for _, name := range []string{".local", ".mine", ".broken", ".alias", "personal/.editorconfig", "mine/.editorconfig"} {
 		if _, err := os.Lstat(filepath.Join(tgt, name)); err != nil {
 			t.Error(err)
 		}
+	}
+
+	// A flattened merge leaves the nested source link at the target root.
+	symlink(t, filepath.Join(src, "sub/.editorconfig"), filepath.Join(tgt, ".editorconfig"))
+	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != 1 || len(errs) != 0 {
+		t.Fatalf("expected one flattened link pruned, got %d, errors %v", n, errs)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, ".editorconfig")); !os.IsNotExist(err) {
+		t.Errorf("flattened .editorconfig should have been pruned, got %v", err)
 	}
 }
