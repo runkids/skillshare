@@ -12,8 +12,16 @@ import (
 	"skillshare/internal/audit"
 )
 
+// A live check compares tool definitions with the last approved list to expose changes
+// after review (a "rug pull"). Pins live beside state.json because rewriting the
+// ownership ledger would drop them.
+
+// toolPinFile is the mcp/tool-pins.json content.
 type toolPinFile struct {
-	Version int                                     `json:"version"`
+	Version int `json:"version"`
+
+	// Servers keeps version 1 hashes by project root ("" for global), server and tool.
+	// Records holds approved connections and field hashes in the same scopes.
 	Servers map[string]map[string]map[string]string `json:"servers"`
 	Records map[string]map[string]toolRecord        `json:"records"`
 }
@@ -42,6 +50,9 @@ type ToolAuditFinding struct {
 }
 
 func (s *Service) toolPinsPath() string { return filepath.Join(s.StateDir, "mcp", "tool-pins.json") }
+
+// readToolPins reads the pin file. An unreadable one is an error even for --accept-tools: it may
+// hold other servers' pins, or a newer version's, and rewriting it would drop them unseen.
 func (s *Service) readToolPins() (toolPinFile, error) {
 	empty := toolPinFile{Version: 2, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
 	if s.StateDir == "" {
@@ -61,19 +72,24 @@ func (s *Service) readToolPins() (toolPinFile, error) {
 	return p, nil
 }
 
+// liveTool contains the fields used for version 1 pins and token estimates.
 type liveTool struct {
 	Name        string          `json:"name"`
 	Description json.RawMessage `json:"description"`
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
+// canonicalJSON preserves number literals so bounds past 2^53 stay distinct.
 func canonicalJSON(raw json.RawMessage) any {
 	var v any
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
-	_ = d.Decode(&v)
+	_ = d.Decode(&v) // a missing field stays nil
 	return v
 }
+
+// hash reproduces the version 1 SHA-256. Encoding sorts object keys so whitespace
+// and key order do not affect the digest.
 func (t liveTool) hash() string {
 	data, _ := json.Marshal(map[string]any{"name": t.Name, "description": canonicalJSON(t.Description), "inputSchema": canonicalJSON(t.InputSchema)})
 	return digest(data)
@@ -100,9 +116,13 @@ func recordFor(p *liveProbe) toolRecord {
 	return toolRecord{Connection: connectionID(p.server), Tools: tools}
 }
 
+// toolBaseline is read once for concurrent comparisons during a live check.
 type toolBaseline struct {
-	pins       toolPinFile
-	err        error
+	pins toolPinFile
+	err  error
+
+	// configRoot is the project a project-mode config belongs to, "" otherwise: its own servers
+	// carry no root of their own, and the state directory is shared with the global scope.
 	configRoot string
 }
 
@@ -110,6 +130,8 @@ func (s *Service) loadToolBaseline() *toolBaseline {
 	pins, err := s.readToolPins()
 	return &toolBaseline{pins: pins, err: err, configRoot: s.configProjectRoot()}
 }
+
+// scope is the pin file key for a server whose report entry names project as its root.
 func (b *toolBaseline) scope(project string) string {
 	if project == "" {
 		return b.configRoot
@@ -134,6 +156,23 @@ func (p *liveProbe) definition(raw json.RawMessage) string {
 	return text
 }
 
+// auditText gives each decoded key and string its own line for anchored rules.
+func auditText(raw json.RawMessage) []byte {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var text bytes.Buffer
+	for {
+		token, err := d.Token()
+		if err != nil {
+			return text.Bytes()
+		}
+		if str, ok := token.(string); ok {
+			text.WriteString(str)
+			text.WriteByte('\n')
+		}
+	}
+}
+
 func fieldDiff(a, b map[string]string) []string {
 	var keys []string
 	for k, v := range a {
@@ -149,6 +188,8 @@ func fieldDiff(a, b map[string]string) []string {
 	slices.Sort(keys)
 	return keys
 }
+
+// compare reports differences from the approved tools without changing pins.
 func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []CheckFinding) {
 	if b.err != nil {
 		return nil, []CheckFinding{{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("tool definitions were not compared: %v; move that file away to start over", b.err)}}
@@ -200,10 +241,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if status == "changed" && len(review.Changes) == 0 {
 		return nil, nil
 	}
-	rules, auditErr := audit.Rules()
-	if scope != "" {
-		rules, auditErr = audit.RulesWithProject(scope)
-	}
+	rules, auditErr := audit.RulesWithProject(scope)
 	var warnings []CheckFinding
 	if auditErr != nil {
 		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-change", Message: "tool definitions were not audited: " + auditErr.Error()})
@@ -213,7 +251,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 			if change.Change == "removed" {
 				continue
 			}
-			for _, finding := range audit.ScanContentWithRules([]byte(change.Definition), "tool.md", rules) {
+			for _, finding := range audit.ScanContentWithRules(auditText(p.tools[change.Tool].raw), "tool.md", rules) {
 				change.AuditFindings = append(change.AuditFindings, ToolAuditFinding{Severity: finding.Severity, Pattern: finding.Pattern, RuleID: finding.RuleID, Message: finding.Message})
 			}
 		}
@@ -227,21 +265,26 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 		}
 	}
 	prefix += cmp.Or(strings.Join(names, ", "), "(no tools)")
+
+	// Name the scope so the command selects the reviewed configuration.
 	mode := "-g"
 	if b.configRoot != "" {
 		mode = "-p"
 	}
-	msg := fmt.Sprintf("%s; review them, then run skillshare mcp check %s --live --accept-tools --revision %s %s", prefix, name, review.Revision, mode)
+	msg := fmt.Sprintf("%s; review them, then run skillshare mcp check %s --live --accept-tools --revision %s --timeout %s %s", prefix, name, review.Revision, p.timeout, mode)
 	warnings = append([]CheckFinding{{Level: "warning", Check: "tool-change", Message: msg}}, warnings...)
 	return review, warnings
 }
 
+// accept records one approved list, retaining other servers and legacy pins.
 func (b *toolBaseline) accept(s *Service, root, name string, p *liveProbe) error {
 	lock, err := s.lock()
 	if err != nil {
 		return err
 	}
 	defer lock.Unlock()
+
+	// Read again under the lock, so a concurrent check's pins are kept.
 	pins, err := s.readToolPins()
 	if err != nil {
 		return err

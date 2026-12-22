@@ -93,7 +93,7 @@ func TestToolPinHashKeepsLargeNumbers(t *testing.T) {
 func TestToolPinWarningNamesTheScope(t *testing.T) {
 	s := pinnedService(t)
 	got := probePinned(t, s, `[{"name":"echo","description":"changed"},{"name":"ls","description":"List files"}]`, false)
-	if len(got) != 1 || !strings.Contains(got[0].Message, "--live --accept-tools --revision ") || !strings.HasSuffix(got[0].Message, " -g") {
+	if len(got) != 1 || !strings.Contains(got[0].Message, "--live --accept-tools --revision ") || !strings.HasSuffix(got[0].Message, " --timeout 10s -g") {
 		t.Fatalf("findings = %+v", got)
 	}
 }
