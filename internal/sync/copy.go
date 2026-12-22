@@ -96,9 +96,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	// Keep completed copies managed even if a later skill fails.
 	if !dryRun {
 		defer func() {
-			if err != nil && len(result.Copied) == 0 && len(result.Updated) == 0 {
-				return
-			}
 			if saveErr := WriteManifest(sc.Path, manifest); saveErr != nil {
 				out = nil
 				err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
@@ -293,6 +290,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 // name: in the copied SKILL.md to it. The source is never touched.
 func copySkillToTarget(src, dst, newName string, ignorePatterns []string) error {
 	if err := copyDirectoryWithIgnore(src, dst, ignorePatterns); err != nil {
+		os.RemoveAll(dst)
 		return err
 	}
 	if newName == "" {

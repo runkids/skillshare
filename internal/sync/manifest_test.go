@@ -148,3 +148,26 @@ func TestRemoveManifest(t *testing.T) {
 		t.Errorf("removing non-existent manifest should not error: %v", err)
 	}
 }
+
+func TestWriteManifest_ReplacesWithoutTruncating(t *testing.T) {
+	dir := t.TempDir()
+	m := &Manifest{Managed: map[string]string{"alpha": "original"}}
+	if err := WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	previous := t.TempDir()
+	if err := os.Link(filepath.Join(dir, ManifestFile), filepath.Join(previous, ManifestFile)); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+	m.Managed["alpha"] = "revised"
+	if err := WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	old, err := ReadManifest(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.Managed["alpha"] != "original" {
+		t.Fatalf("previous manifest overwritten in place: %v", old.Managed)
+	}
+}
