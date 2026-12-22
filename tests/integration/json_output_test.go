@@ -1352,3 +1352,51 @@ func TestCollect_Project_Agents_JSON_PureJSON(t *testing.T) {
 		t.Fatalf("expected pulled=[local-agent.md], got %v", output["pulled"])
 	}
 }
+
+func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			dir := filepath.Join(sb.Root, "work")
+			box := filepath.Join(dir, "box")
+			sb.WriteFile(filepath.Join(box, "notes", "SKILL.md"), "# Notes")
+			sb.WriteFile(filepath.Join(dir, "journal", "SKILL.md"), "# Journal")
+			run := func(args ...string) *testutil.Result {
+				r := sb.RunCLIInDir(dir, append(args, scope)...)
+				r.AssertSuccess(t)
+				return r
+			}
+			if scope == "-p" {
+				run("init", "--targets", "claude")
+			}
+			run("link", "./box", "--name", "_box", "--enable")
+			if err := os.Rename(box, box+"-old"); err != nil {
+				t.Fatal(err)
+			}
+			check := func(want string, args ...string) {
+				out := parseJSON(t, run(append([]string{"update", "--json"}, args...)...).Stdout)
+				assertJSONFloat(t, out, "skipped", 0)
+				warnings, ok := out["warnings"].([]any)
+				if !ok || len(warnings) != 1 || !strings.Contains(warnings[0].(string), want) {
+					t.Fatalf("expected warning about %s, got %v", want, out)
+				}
+			}
+			check("_box", "--all")
+			run("install", "./journal")
+			check("_box", "--all")
+			check("missingnote", "journal", "missingnote")
+			sb.WriteFile(filepath.Join(dir, "diary", "SKILL.md"), "# Diary")
+			run("install", "./diary")
+			check("_box", "--all")
+			check("missingnote", "journal", "diary", "missingnote")
+			if err := os.Rename(box+"-old", box); err != nil {
+				t.Fatal(err)
+			}
+			if out := parseJSON(t, run("update", "--all", "--json").Stdout); out["warnings"] != nil {
+				t.Fatalf("unexpected warnings after restoring link: %v", out)
+			}
+		})
+	}
+}

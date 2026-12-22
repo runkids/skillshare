@@ -166,17 +166,20 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult.resolveWarnings = resolveWarnings
 	return &batchResult, batchErr
 }
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
 
+	var resolveWarnings []string
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
 	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
@@ -199,6 +202,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		if info.IsDir() {
 			if warning, skip := followedRepoSkipped(walk, walkRoot, path); skip {
 				if warning != "" {
+					resolveWarnings = append(resolveWarnings, warning)
 					ui.Warning("%s", warning)
 				}
 				return filepath.SkipDir
@@ -229,6 +233,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		return nil, fmt.Errorf("failed to scan skills: %w", err)
 	}
 	for _, w := range ssync.SourceLinkWarnings(walk, false) {
+		resolveWarnings = append(resolveWarnings, w)
 		ui.Warning("%s", w)
 	}
 
@@ -249,7 +254,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	total := len(targets)
 	if total == 0 {
 		ui.UpdateSummary(ui.UpdateStats{})
-		return &updateResult{}, nil
+		return &updateResult{resolveWarnings: resolveWarnings}, nil
 	}
 
 	// Single item: use verbose single-target path
@@ -267,9 +272,11 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult.resolveWarnings = resolveWarnings
 	return &batchResult, batchErr
 }
