@@ -114,25 +114,12 @@ func TestDiffListsLinkFromAnotherToolAsOverride(t *testing.T) {
 	}
 }
 
-func recordedAlphaCopy(t *testing.T, source, target string) (string, []string, string) {
-	t.Helper()
-	skill, copyDir := filepath.Join(source, "alpha"), filepath.Join(target, "alpha")
-	for _, dir := range []string{skill, copyDir} {
-		writeTestFile(t, dir, "SKILL.md", "# alpha")
-		writeTestFile(t, dir, ".DS_Store", "finder")
-	}
-	patterns := sync.EffectiveFileIgnorePatterns([]string{"!.DS_Store"})
-	checksum, err := sync.DirChecksumWithIgnore(skill, patterns)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return skill, patterns, checksum
-}
-
 func TestDiffMergePrunesUnselectedCopy(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
-	skill, _, checksum := recordedAlphaCopy(t, source, target)
-	if err := os.RemoveAll(skill); err != nil {
+	copyDir := filepath.Join(target, "alpha")
+	writeTestFile(t, copyDir, "SKILL.md", "# alpha")
+	checksum, err := sync.DirChecksum(copyDir)
+	if err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, target, "beta", "regular file")
@@ -151,7 +138,16 @@ func TestDiffMergePrunesUnselectedCopy(t *testing.T) {
 // recognizes it as copy mode's copy and replaces it, so diff says so.
 func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
-	skill, patterns, checksum := recordedAlphaCopy(t, source, target)
+	skill, copyDir := filepath.Join(source, "alpha"), filepath.Join(target, "alpha")
+	for _, dir := range []string{skill, copyDir} {
+		writeTestFile(t, dir, "SKILL.md", "# alpha")
+		writeTestFile(t, dir, ".DS_Store", "finder")
+	}
+	patterns := sync.EffectiveFileIgnorePatterns([]string{"!.DS_Store"})
+	checksum, err := sync.DirChecksumWithIgnore(skill, patterns)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": checksum}}); err != nil {
 		t.Fatal(err)
 	}

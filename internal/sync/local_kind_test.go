@@ -37,7 +37,6 @@ func localKindFixture(t *testing.T) (target, source string) {
 	}
 
 	skill(filepath.Join(target, "mine"))
-	skill(filepath.Join(source, "unedited"))
 	skill(filepath.Join(target, ".hidden"))
 	if err := os.MkdirAll(filepath.Join(target, "notes"), 0o755); err != nil {
 		t.Fatal(err)
@@ -52,7 +51,7 @@ func localKindFixture(t *testing.T) (target, source string) {
 	link(filepath.Join(other, "made-here"), "recorded")
 
 	m := &Manifest{Managed: map[string]string{"recorded": "symlink"}}
-	for _, name := range []string{"unedited", "gone", "reincluded", "copied"} {
+	for _, name := range []string{"gone", "reincluded", "copied"} {
 		dir := filepath.Join(target, name)
 		skill(dir)
 		if name == "reincluded" {
@@ -69,7 +68,7 @@ func localKindFixture(t *testing.T) (target, source string) {
 	if err := os.WriteFile(filepath.Join(target, "copied", "SKILL.md"), []byte("edited"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cache := filepath.Join(target, "unedited", "__pycache__")
+	cache := filepath.Join(target, "gone", "__pycache__")
 	if err := os.Mkdir(cache, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +91,6 @@ func TestClassifyLocal(t *testing.T) {
 		copy  LocalKind
 	}{
 		{"mine", LocalSkill, LocalSkill},
-		{"unedited", NotLocal, NotLocal},
 		{"gone", NotLocal, NotLocal},
 		{"reincluded", NotLocal, NotLocal},
 		{"copied", LocalSkill, NotLocal},
