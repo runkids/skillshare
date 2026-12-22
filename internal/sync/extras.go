@@ -655,7 +655,7 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 				return nil
 			}
 			dest, err := utils.ResolveLinkTarget(path)
-			if err != nil || filepath.Base(dest) != info.Name() || !linkTargetInSource(dest, sourcePath) {
+			if err != nil || filepath.Base(dest) != info.Name() || !linkPointsIntoSource(path, sourcePath) {
 				return nil
 			}
 		} else if mode == "merge" {
