@@ -96,7 +96,7 @@ func (m analyzeTUIModel) Init() tea.Cmd {
 	return nil
 }
 
-// groupAnalyzeTargets merges targets with matching skill names, per-skill token counts and usage.
+// groupAnalyzeTargets merges targets with matching skill names, paths, per-skill token counts, and usage.
 func groupAnalyzeTargets(entries []analyzeTargetEntry) []analyzeTargetGroup {
 	order := []analyzeGroupKey{}
 	groups := map[analyzeGroupKey]*analyzeTargetGroup{}

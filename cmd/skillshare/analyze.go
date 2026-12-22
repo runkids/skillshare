@@ -610,7 +610,7 @@ type analyzeGroupKey struct {
 func (e analyzeTargetEntry) groupKey() analyzeGroupKey {
 	lines := make([]string, len(e.Skills))
 	for i, skill := range e.Skills {
-		lines[i] = fmt.Sprintf("%q:%d:%d", skill.Name, skill.DescriptionTokens, skill.BodyTokens)
+		lines[i] = fmt.Sprintf("%q:%q:%d:%d", skill.Name, skill.path, skill.DescriptionTokens, skill.BodyTokens)
 	}
 	slices.Sort(lines)
 	return analyzeGroupKey{skills: strings.Join(lines, "\n"), usage: usageKey(e)}

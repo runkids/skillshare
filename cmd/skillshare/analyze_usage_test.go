@@ -82,3 +82,15 @@ func TestGroupAnalyzeTargets_SkillsAndTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupAnalyzeTargets_DifferentPaths(t *testing.T) {
+	entry := func(target string) analyzeTargetEntry {
+		return analyzeTargetEntry{Name: target, Skills: []analyzeSkillEntry{
+			{Name: "mine", path: target + "/mine/SKILL.md", DescriptionTokens: 2, BodyTokens: 1},
+		}}
+	}
+	groups := groupAnalyzeTargets([]analyzeTargetEntry{entry("claude"), entry("codex")})
+	if len(groups) != 2 {
+		t.Fatalf("got %d groups, want 2", len(groups))
+	}
+}
