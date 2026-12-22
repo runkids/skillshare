@@ -392,3 +392,28 @@ func TestHandleAuditSkill_AgentInIgnoredFolder(t *testing.T) {
 		t.Fatalf("expected 200 for an agent the dashboard lists as disabled, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleAuditAll_RepoMembership(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	addTrackedRepo(t, src, "_team")
+	addSkill(t, src, "_team/child")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/audit", nil))
+	var resp struct {
+		Results []struct {
+			SkillName string `json:"skillName"`
+			IsInRepo  bool   `json:"isInRepo"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, result := range resp.Results {
+		got[result.SkillName] = result.IsInRepo
+	}
+	if draft, ok := got["_draft"]; !ok || draft || !got["child"] {
+		t.Fatalf("unexpected repo membership: %v", got)
+	}
+}
