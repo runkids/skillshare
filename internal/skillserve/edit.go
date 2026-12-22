@@ -258,9 +258,7 @@ func writable(e *EditOptions, store *install.MetadataStore, source string, skill
 }
 
 // installed reports whether the store, or a legacy sidecar file, records the
-// skill at rel. Unlike GetByPath it skips the basename-only fallback, which
-// would mistake a local team/pdf for an installed top-level pdf; tracked
-// repos are refused before.
+// skill at rel. Tracked repositories are rejected before this check.
 func installed(store *install.MetadataStore, source, rel string) bool {
 	if store.Entries[rel] != nil {
 		return true

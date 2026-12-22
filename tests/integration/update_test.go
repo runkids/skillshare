@@ -207,7 +207,11 @@ func TestUpdate_PreservesAuthoredSkillWithRootInstall(t *testing.T) {
 				setupGlobalConfig(sb)
 				authored = sb.CreateNestedSkill("team/guide", files)
 				sb.RunCLI("install", vendor, "-g").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
 				sb.RunCLI("update", "--all", "-g").AssertSuccess(t)
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, "guide", "SKILL.md")); got != header+"Revised\n" {
+					t.Errorf("root guide did not update: %q", got)
+				}
 			}
 			if got := sb.ReadFile(filepath.Join(authored, "SKILL.md")); got != files["SKILL.md"] {
 				t.Errorf("update overwrote authored guide: %q", got)

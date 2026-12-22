@@ -176,8 +176,7 @@ func (s *Server) skillEntry(relPath string) *install.MetadataEntry {
 	return copyMetadataEntry(s.skillsStore.GetByPath(relPath))
 }
 
-// skillEntryExact is skillEntry without the basename fallback, which would give
-// a nested skill the entry of a top-level skill of the same name.
+// skillEntryExact returns the record for the supplied skill path.
 func (s *Server) skillEntryExact(relPath string) *install.MetadataEntry {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -194,9 +193,7 @@ func (s *Server) discoveredSkillEntry(relPath, repoRelPath string) *install.Meta
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	// GetByPath also matches a bare basename key, which for a nested repo skill
-	// can be an unrelated top-level skill of the same name. Only an exact or
-	// group-matched entry belongs to the skill itself.
+	// Prefer the member's own record over the tracked repository's record.
 	if e := s.skillsStore.GetByPath(relPath); e != nil && (e.Group != "" || s.skillsStore.Has(relPath)) {
 		return copyMetadataEntry(e)
 	}

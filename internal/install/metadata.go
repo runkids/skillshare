@@ -104,27 +104,11 @@ func (s *MetadataStore) Has(name string) bool {
 }
 
 // GetByPath looks up an entry by its full relative path (e.g. "mygroup/keep-nested").
-// Only members of a tracked repository may fall back to an ungrouped short key.
 func (s *MetadataStore) GetByPath(relPath string) *MetadataEntry {
-	if e := s.GetExact(relPath); e != nil {
-		return e
-	}
-	if s == nil {
-		return nil
-	}
-	relPath = filepath.ToSlash(relPath)
-	base := path.Base(relPath)
-	// Basename-only fallback: tracked repos store metadata with short keys
-	// (e.g. "agent-browser") but discovery produces full relPaths including
-	// the repo prefix (e.g. "_repo/agent-browser/agent-browser").
-	if e := s.Entries[base]; e != nil && e.Group == "" && s.hasTrackedParent(relPath) {
-		return e
-	}
-	return nil
+	return s.GetExact(relPath)
 }
 
-// GetExact is GetByPath without the basename-only fallback for tracked-repo
-// members, so a nested path never resolves to a top-level skill's entry.
+// GetExact matches a full key or a short key with the corresponding group.
 func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 	if s == nil {
 		return nil
@@ -175,8 +159,7 @@ func (s *MetadataStore) MigrateLegacyKey(fullPath string, existing *MetadataEntr
 // be hashed: it might be a copy, so a search that hit one is incomplete.
 func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *sourcewalk.Follow) (string, error) {
 	relPath = filepath.ToSlash(relPath)
-	// A directory with a record of its own is that skill, not a moved copy;
-	// GetByPath may return the gone record itself through its basename lookup.
+	// A directory with a record of its own is that skill, not a moved copy.
 	owner := s.GetByPath(relPath)
 	var hashes map[string]string
 	found := ""
@@ -459,22 +442,20 @@ func (s *MetadataStore) TrackedDeclarations() []string {
 		if !utils.IsTrackedRepoDir(path.Base(rel)) {
 			continue
 		}
-		if !s.hasTrackedParent(rel) {
+		member := false
+		for parent := path.Dir(rel); parent != "."; parent = path.Dir(parent) {
+			owner := s.GetExact(parent)
+			if owner != nil && owner.Tracked && owner.Source != "" && utils.IsTrackedRepoDir(path.Base(parent)) &&
+				filepath.ToSlash(KeyToRelPath(parent, owner)) == parent {
+				member = true
+				break
+			}
+		}
+		if !member {
 			keys = append(keys, key)
 		}
 	}
 	return keys
-}
-
-func (s *MetadataStore) hasTrackedParent(rel string) bool {
-	for parent := path.Dir(rel); parent != "." && parent != "/"; parent = path.Dir(parent) {
-		owner := s.GetExact(parent)
-		if owner != nil && owner.Tracked && owner.Source != "" && utils.IsTrackedRepoDir(path.Base(parent)) &&
-			filepath.ToSlash(KeyToRelPath(parent, owner)) == parent {
-			return true
-		}
-	}
-	return false
 }
 
 // EffectiveKind returns "skill" if Kind is empty.
@@ -859,9 +840,7 @@ func (s *MetadataStore) RefreshTrackedRootSkillHashes(relPath, repoPath string, 
 	return true, nil
 }
 
-// trackedRepoEntry returns the tracked repo's own entry at relPath. Only that
-// entry: GetByPath's basename fallback can return a top-level item that shares
-// the basename of an --into repo.
+// trackedRepoEntry returns the tracked repo's own entry at relPath.
 func trackedRepoEntry(store *MetadataStore, relPath string) *MetadataEntry {
 	entry := store.GetByPath(relPath)
 	if entry == nil || (store.Get(relPath) == nil && entry.Group != path.Dir(relPath)) {
