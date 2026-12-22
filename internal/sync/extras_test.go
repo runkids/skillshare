@@ -927,6 +927,9 @@ func TestCheckSyncStatus_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 	if s := CheckSyncStatus(files, src, tgt, "symlink", false, ""); s != "synced" {
 		t.Errorf("expected synced, got %s", s)
 	}
+	if s := CheckSyncStatus(files, src, tgt, "copy", false, ""); s != "drift" {
+		t.Errorf("expected drift after switching to copy, got %s", s)
+	}
 }
 
 func TestCheckSyncStatus_Synced(t *testing.T) {

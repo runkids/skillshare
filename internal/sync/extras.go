@@ -1054,6 +1054,9 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 		}
 		return "drift"
 	}
+	if ShouldReplacePerFileTarget(sourceDir, targetDir) {
+		return "drift"
+	}
 	if mode == "merge" && !canCreateFileLink() {
 		mode = "copy"
 	}
@@ -1083,10 +1086,7 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 				return "drift"
 			}
 		case "copy":
-			if !tInfo.Mode().IsRegular() {
-				return "drift"
-			}
-			if outputExt == "" && !contentEqual(sourceFile, targetFile) {
+			if !tInfo.Mode().IsRegular() || (outputExt == "" && !contentEqual(sourceFile, targetFile)) {
 				return "drift"
 			}
 		}
