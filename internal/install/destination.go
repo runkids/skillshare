@@ -9,7 +9,6 @@ import (
 
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
-	"skillshare/internal/validate"
 )
 
 const (
@@ -42,13 +41,8 @@ func CheckDestination(sourceDir, dest string, follow *sourcewalk.Follow, install
 	if dest == "." {
 		return "", nil
 	}
-	// A _ folder cannot be typed, so look for the checkout before validating:
-	// the refusal then says what is wrong instead of what is not allowed.
 	if repo, ok := TrackedAncestor(sourceDir, dest+"/x", follow); ok {
 		return "", &DestinationError{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
-	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &DestinationError{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	prefix := ""
 	for _, seg := range strings.Split(dest, "/") {

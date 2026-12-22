@@ -201,13 +201,7 @@ func TestInstallProject_ConfigRefusesOccupiedGroup(t *testing.T) {
 	sb.CreateProjectSkill(root, "guide", map[string]string{"SKILL.md": "# Guide"})
 	cfg := "targets: [claude]\nskills:\n"
 	for _, name := range []string{"tutor", "other"} {
-		dir := filepath.Join(root, "vendor", name)
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# "+name), 0644); err != nil {
-			t.Fatal(err)
-		}
+		writeSkill(t, root, filepath.Join("vendor", name), name, name)
 		cfg += "  - name: " + name + "\n    source: ./vendor/" + name + "\n"
 		if name == "tutor" {
 			cfg += "    group: guide\n"
@@ -237,6 +231,7 @@ func TestInstallGlobal_ConfigRefusesOccupiedGroup(t *testing.T) {
 	sb.CreateSkill("guide", map[string]string{"SKILL.md": "# Guide"})
 	store := install.NewMetadataStore()
 	store.Set("guide/tutor", &install.MetadataEntry{Group: "guide", Source: filepath.Join(sb.Root, "tutor")})
+	store.Set("missing", &install.MetadataEntry{Source: filepath.Join(sb.Root, "missing")})
 	if err := store.Save(sb.SourcePath); err != nil {
 		t.Fatal(err)
 	}
@@ -244,5 +239,8 @@ func TestInstallGlobal_ConfigRefusesOccupiedGroup(t *testing.T) {
 		r := sb.RunCLI(append([]string{"install", "-g"}, flags...)...)
 		r.AssertFailure(t)
 		r.AssertAnyOutputContains(t, "dest_is_skill")
+		if len(flags) == 0 {
+			r.AssertAnyOutputContains(t, "missing:")
+		}
 	}
 }

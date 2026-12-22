@@ -77,13 +77,12 @@ func installFailureReason(err error) (reason string, blocked bool) {
 
 // A refused group must surface even on dry runs and partial installs.
 func configDestinationError(failures []install.SkillFailure) error {
-	var refused []install.SkillFailure
 	for _, f := range failures {
 		if errors.As(f.Err, new(*install.DestinationError)) {
-			refused = append(refused, f)
+			return allSkillsFailedError(0, failures)
 		}
 	}
-	return allSkillsFailedError(0, refused)
+	return nil
 }
 
 // allSkillsFailedError reports an install in which every skill failed, so the

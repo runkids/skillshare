@@ -317,13 +317,7 @@ func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
 
 func TestInstallFromConfig_RefusesOccupiedGroups(t *testing.T) {
 	root := t.TempDir()
-	guide := filepath.Join(root, "guide")
-	if err := os.Mkdir(guide, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(guide, "SKILL.md"), []byte("# Guide"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	guide := createLocalSkillSource(t, root, "guide")
 	store := NewMetadataStore()
 	for name, source := range map[string]string{
 		"single":   "./vendor/single",
@@ -349,5 +343,31 @@ func TestInstallFromConfig_RefusesOccupiedGroups(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(guide, "sub")); !os.IsNotExist(err) {
 			t.Fatalf("unexpected group directory, stat error: %v", err)
 		}
+	}
+}
+
+func TestInstallFromConfig_DeclaredGroups(t *testing.T) {
+	root, vendor := t.TempDir(), t.TempDir()
+	store := NewMetadataStore()
+	store.Set("guide", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "guide")})
+	store.Set("guide/tutor", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "tutor"), Group: "guide"})
+	store.Set("my.tools/demo", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "demo"), Group: "my.tools"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Failures) != 1 || !strings.Contains(result.Failures[0].Err.Error(), "dest_is_skill") {
+		t.Errorf("unexpected failures: %+v", result.Failures)
+	}
+	for _, name := range []string{"guide", "my.tools/demo"} {
+		if _, err := os.Stat(filepath.Join(root, name, "SKILL.md")); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "guide", "tutor")); !os.IsNotExist(err) {
+		t.Errorf("unexpected nested skill, stat error: %v", err)
 	}
 }

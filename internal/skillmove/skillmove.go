@@ -25,6 +25,7 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 // Code names why a move was refused. The values are stable: the CLI prints
@@ -208,11 +209,16 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	dest, refusal := install.CheckDestination(o.SourceDir, dest, o.Follow, o.Install)
+	checked, refusal := install.CheckDestination(o.SourceDir, dest, o.Follow, o.Install)
 	if refusal != nil {
 		return "", &Refusal{Code(refusal.Code), refusal.Msg}
 	}
-	return dest, nil
+	if normalize(dest) != "." {
+		if err := validate.IntoPath(checked); err != nil {
+			return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", checked, err)}
+		}
+	}
+	return checked, nil
 }
 
 // resolve fills p for one typed name. An exact path wins over a flat name or

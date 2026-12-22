@@ -279,6 +279,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			continue
 		}
 
+		// Refuse occupied groups before cloning or relocking. Later phases recheck
+		// before writing because an earlier install may create a parent skill.
 		if err := CheckGroup(sourcePath, group, opts.SourceFollow); err != nil {
 			fail(displayName, err)
 			continue
@@ -337,6 +339,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Branch = skill.Branch
 		source.Commit = opts.Lock.CommitFor(displayName, skill.Source)
 
+		if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+			fail(displayName, err)
+			continue
+		}
 		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, opts)
 		if installed.err != nil {
 			fail(displayName, installed.err)
@@ -384,6 +390,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 
+			if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+				fail(displayName, err)
+				continue
+			}
 			if groupDir != "" {
 				if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
 					fail(displayName, fmt.Errorf("failed to create group directory: %w", err))
@@ -558,7 +568,9 @@ func installPlainFromConfig(
 		return fmt.Errorf("invalid name: %w", err)
 	}
 
-	// Ensure group directory exists.
+	if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+		return err
+	}
 	if groupDir != "" {
 		if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
 			return fmt.Errorf("failed to create group directory: %w", err)
