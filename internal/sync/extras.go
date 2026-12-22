@@ -456,6 +456,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	// Compute once for entire batch — all files share the same source/target root.
 	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 
+	protected := make(map[string]bool)
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
 		tgtRel := rel
@@ -471,6 +472,33 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			tgtRel = base
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
+
+		// Never write through an old file link now pointing into a source
+		// directory. Only its matching merge link can be replaced.
+		if mode == "merge" {
+			parent, err := extraParentConflict(targetPath, tgtRel)
+			if err != nil {
+				result.Errors = append(result.Errors, err.Error())
+				continue
+			}
+			if parent != "" {
+				path := filepath.Join(targetPath, parent)
+				if !LinksTo(path, filepath.Join(absSrc, parent)) {
+					protected[parent] = true
+					result.Skipped++
+					continue
+				}
+				if dryRun {
+					result.Synced++
+					continue
+				}
+				if err := os.Remove(path); err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("prune %s: %v", path, err))
+					continue
+				}
+				result.Pruned++
+			}
+		}
 
 		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
@@ -501,8 +529,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 		}
 		if mode == "merge" {
+			for parent := range protected {
+				sourceSet[parent] = true
+			}
 			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
-			result.Pruned = pruned
+			result.Pruned += pruned
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
 		if copies != nil {
@@ -529,6 +560,31 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	}
 
 	return result, nil
+}
+
+// extraParentConflict finds the first non-directory or link below the
+// target root, without following it to inspect deeper components.
+func extraParentConflict(root, rel string) (string, error) {
+	var parent string
+	for {
+		part, rest, ok := strings.Cut(rel, string(filepath.Separator))
+		if !ok {
+			return "", nil
+		}
+		parent = filepath.Join(parent, part)
+		path := filepath.Join(root, parent)
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() || utils.IsLinkMode(path, info.Mode()) {
+			return parent, nil
+		}
+		rel = rest
+	}
 }
 
 // syncOneExtraFile syncs a single file. Returns (synced, skipped, error).

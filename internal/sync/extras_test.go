@@ -1056,3 +1056,71 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
 	}
 }
+
+func TestSyncExtra_MergeFileBecomesFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		project, force bool
+	}{
+		{"global", false, false},
+		{"project", true, false},
+		{"global force", false, true},
+		{"project force", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtrasTest(t, map[string]string{"guide": "old", "other.md": "other"})
+			opts := ExtraSyncOptions{}
+			if tc.project {
+				opts.ProjectRoot = filepath.Dir(src)
+			}
+			run := func(want int) *ExtraResult {
+				t.Helper()
+				r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, opts)
+				if err != nil || len(r.Errors) != 0 || r.Synced != want || r.Skipped != 0 {
+					t.Fatalf("sync = %+v, %v, want %d synced", r, err, want)
+				}
+				return r
+			}
+			run(2)
+			if err := os.Remove(filepath.Join(src, "guide")); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(src, "guide/sub/chapter.md"), "chapter")
+			writeFile(t, filepath.Join(src, "fresh/chapter.md"), "fresh")
+			opts.DryRun = true
+			run(3)
+			if !LinksTo(filepath.Join(tgt, "guide"), filepath.Join(src, "guide")) {
+				t.Fatal("preview removed guide")
+			}
+			opts.DryRun, opts.Force = false, tc.force
+			if r := run(3); r.Pruned != 1 {
+				t.Fatalf("want one pruned link, got %+v", r)
+			}
+			chapter := filepath.Join(src, "guide/sub/chapter.md")
+			if data, err := os.ReadFile(chapter); err != nil || string(data) != "chapter" {
+				t.Fatalf("source chapter = %q, %v", data, err)
+			}
+			if !LinksTo(filepath.Join(tgt, "guide/sub/chapter.md"), chapter) {
+				t.Fatal("missing chapter link")
+			}
+		})
+	}
+}
+
+func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter", "notes/chapter.md": "chapter"})
+	local := t.TempDir()
+	symlink(t, local, filepath.Join(tgt, "guide"))
+	notes := filepath.Join(tgt, "notes")
+	writeFile(t, notes, "local")
+	r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Force: true})
+	if err != nil || len(r.Errors) != 0 || r.Skipped != 2 {
+		t.Fatalf("sync = %+v, %v", r, err)
+	}
+	if data, err := os.ReadFile(notes); err != nil || string(data) != "local" {
+		t.Fatalf("local file = %q, %v", data, err)
+	}
+	if entries, err := os.ReadDir(local); err != nil || len(entries) != 0 || !LinksTo(filepath.Join(tgt, "guide"), local) {
+		t.Fatal("changed local link or its destination")
+	}
+}
