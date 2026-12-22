@@ -164,7 +164,7 @@ targets:
 - `extension` 隱含 `copy` 模式。在帶有 `extension` 的 target 上同時設定 `mode: merge` 或 `mode: symlink` 會是錯誤。
 - Extension 與 extras 使用的是同一套：單純的名稱會在 `~/.config/skillshare/extensions/` 底下解析（project mode 為 `.skillshare/extensions/`），路徑則直接使用。腳本規格請參閱 [Extension transforms](/docs/reference/commands/extras#extension-transforms)。
 - 當 extension 變更了副檔名，孤兒清理會跟著新名稱走，因此一旦 target 拿到 `tutor.toml`，殘留的 `tutor.md` 複本就會被移除。
-- 失敗的 agent 會被回報且不會寫入；其他 agents 仍會照常同步。它先前的轉換結果會被移除，但你自己撰寫或修改過的檔案會保留。
+- 失敗的 agent 會被回報且不會寫入；其他 agents 仍會照常同步。記錄在 `.skillshare-manifest.json` 中的先前轉換結果，以及 merge 模式留下的指向 agents source 的連結會被移除。其他檔案會保留，例如你自己撰寫或修改過的檔案，或由不做記錄的舊版本產生的轉換結果。
 
 網頁儀表板可從該 target 的 **Agents** 分頁設定此項。
 
