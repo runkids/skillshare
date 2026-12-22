@@ -95,6 +95,8 @@ skillshare target remove cursor --dry-run # Preview
    - **Copy mode:** `.skillshare-manifest.json`을 제거합니다. 관리되는 복사본과 로컬 skill은 일반 디렉터리로 보존됩니다.
 3. config에서 target을 제거합니다
 
+2단계에서 skill을 복사할 수 없으면 링크와 target은 그대로 남고 명령은 오류로 종료됩니다. `--all`을 사용해도 실패하지 않은 target은 제거됩니다.
+
 같은 skills 폴더에 쓰는 다른 target이 있으면(예: `codex`와 `universal`은 둘 다 `~/.agents/skills`를 사용) 2단계를 건너뜁니다. skills는 그 target을 위해 링크된 채 남고, 제거한 target만 config에서 빠집니다.
 
 skills 폴더가 다른 도구의 링크(dotfiles manager)인 경우 링크는 그대로 남고, 2단계는 그 링크가 가리키는 디렉터리에서 실행됩니다. 폴더가 가리키는 디렉터리가 다른 target과 같으면 그 target과 공유하는 것으로 봅니다.

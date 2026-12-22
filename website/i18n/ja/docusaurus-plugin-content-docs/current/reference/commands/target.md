@@ -95,6 +95,8 @@ skillshare target remove cursor --dry-run # プレビュー
    - **Copy モード:** `.skillshare-manifest.json` を削除する。管理対象のコピーとローカルの Skill は通常のディレクトリとして保持される
 3. Target を config から削除
 
+手順 2 で Skill をコピーできない場合、リンクと Target はそのまま残り、コマンドはエラーで終了します。`--all` の場合も、失敗しなかった Target は削除されます。
+
 同じ skills フォルダーに書き込む別の Target がある場合（たとえば `codex` と `universal` はどちらも `~/.agents/skills` を使う）、手順 2 はスキップされます。skills はその Target 用にリンクされたまま残り、削除した Target だけが config から外れます。
 
 skills フォルダーが別のツールのリンク（dotfiles manager）である場合、リンクはそのまま残り、手順 2 はリンク先のディレクトリで実行されます。フォルダーのリンク先が別の Target と同じディレクトリである場合は、その Target と共有しているものとして扱われます。

@@ -96,6 +96,8 @@ skillshare target remove cursor --dry-run # Preview
    - **Copy mode:** Removes `.skillshare-manifest.json`. Managed copies and local skills are preserved as regular directories.
 3. Removes target from config
 
+If a skill can't be copied in step 2, the links and the target stay, and the command exits with an error. `--all` still removes the targets without a failure.
+
 If another target writes to the same skills folder, such as `codex` and `universal` in `~/.agents/skills`, step 2 is skipped: the skills stay linked for that target, and only the removed one leaves the config.
 
 If the skills folder is another tool's link (a dotfiles manager), the link stays and step 2 runs in the directory it leads to. A target whose folder leads to the same directory as another target's counts as sharing it.

@@ -332,6 +332,8 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 ## Safety
 
 Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
+If a skill can't be copied back, its target keeps its links and config entry, and the command exits
+with an error; `--all` still removes the targets without a failure.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
 itself and traversing its target are different operations; `target remove` handles the

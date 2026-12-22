@@ -95,6 +95,8 @@ skillshare target remove cursor --dry-run # Preview
    - **Copy 模式：**移除 `.skillshare-manifest.json`。受管理的副本和本地 skills 会作为普通目录保留。
 3. 从配置中移除该 target
 
+如果第 2 步无法复制某个 skill，链接和该 target 都会保留，命令以错误退出。使用 `--all` 时，没有失败的 target 仍会被移除。
+
 如果还有其他 target 写入同一个 skills 文件夹（例如 `codex` 和 `universal` 都使用 `~/.agents/skills`），会跳过第 2 步：skills 仍为那个 target 保持链接，只有被移除的 target 从配置中删除。
 
 如果 skills 文件夹是另一个工具的链接（dotfiles manager），该链接会保留，第 2 步会在它指向的目录中执行。文件夹指向的目录与另一个 target 相同时，视为与该 target 共用。
