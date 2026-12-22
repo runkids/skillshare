@@ -205,19 +205,18 @@ func TestAnalyze_NoSkillReachesTarget_DoesNotSuggestTargetAdd(t *testing.T) {
 
 	result = sb.RunCLI("analyze", "claude", "--json")
 	result.AssertSuccess(t)
-	var output struct {
-		Targets []struct {
-			Name       string            `json:"name"`
-			SkillCount int               `json:"skill_count"`
-			Skills     []json.RawMessage `json:"skills"`
-		} `json:"targets"`
+	output := parseJSON(t, result.Stdout)
+	targets, ok := output["targets"].([]any)
+	if !ok || len(targets) != 1 {
+		t.Fatalf("expected one target, got %v", output["targets"])
 	}
-	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-		t.Fatal(err)
+	entry, ok := targets[0].(map[string]any)
+	if !ok || entry["name"] != "claude" {
+		t.Fatalf("expected claude entry, got %v", targets[0])
 	}
-	if len(output.Targets) != 1 || output.Targets[0].Name != "claude" ||
-		output.Targets[0].SkillCount != 0 || output.Targets[0].Skills == nil || len(output.Targets[0].Skills) != 0 {
-		t.Fatalf("expected one empty claude target, got %s", result.Stdout)
+	assertJSONFloat(t, entry, "skill_count", 0)
+	if skills, ok := entry["skills"].([]any); !ok || len(skills) != 0 {
+		t.Errorf("expected empty skills array, got %v", entry["skills"])
 	}
 }
 
