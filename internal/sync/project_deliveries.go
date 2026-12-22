@@ -35,10 +35,11 @@ func ProjectDeliveries(cfg *config.Config, root string) []string {
 		}
 	}
 	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
-	key, registered := cfg.ProjectKey(root)
+	key, _ := cfg.ProjectKey(root)
+	projectName := cfg.Projects[key].ProjectName(key)
 	for _, extra := range cfg.EffectiveExtras() {
 		// A nested project's targets also lie inside root, but belong to its own block.
-		if owner, _, scoped := config.SplitProjectTarget(extra.Name); scoped && (!registered || owner != cfg.Projects[key].ProjectName(key)) {
+		if owner, _, scoped := config.SplitProjectTarget(extra.Name); scoped && owner != projectName {
 			continue
 		}
 		source := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), skillsSource)
