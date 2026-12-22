@@ -1376,16 +1376,56 @@ func TestInit_AllTargetsForgeCode(t *testing.T) {
 	defer sb.Cleanup()
 
 	os.Remove(sb.ConfigPath)
-	if err := os.Mkdir(filepath.Join(sb.Home, ".forge"), 0755); err != nil {
+	os.MkdirAll(filepath.Join(sb.Home, ".forge"), 0755)
+
+	sb.RunCLI("init", "--no-copy", "--all-targets", "--no-git", "--no-skill").AssertSuccess(t)
+	configContent := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(configContent, "forgecode:") {
+		t.Errorf("config should detect ForgeCode from ~/.forge, got: %s", configContent)
+	}
+
+	sb.CreateSkill("shared-skill", map[string]string{"SKILL.md": "# Shared Skill"})
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.IsSymlink(filepath.Join(sb.Home, ".forge", "skills", "shared-skill")) {
+		t.Error("sync should link the skill into ~/.forge/skills")
+	}
+	// ForgeCode ignores ~/.forge as soon as ~/forge exists.
+	if sb.FileExists(filepath.Join(sb.Home, "forge")) {
+		t.Error("sync should not create ~/forge")
+	}
+}
+
+func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	os.Remove(sb.ConfigPath)
+	legacy := filepath.Join(sb.Home, "forge")
+	current := filepath.Join(sb.Home, ".forge")
+	os.MkdirAll(legacy, 0755)
+
+	sb.RunCLI("init", "--no-copy", "--targets", "forgecode", "--no-git", "--no-skill").AssertSuccess(t)
+	configContent := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(configContent, "forgecode:") || strings.Contains(configContent, "forge/skills") {
+		t.Fatalf("config should list forgecode without a path, got: %s", configContent)
+	}
+
+	sb.CreateSkill("shared-skill", map[string]string{"SKILL.md": "# Shared Skill"})
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.IsSymlink(filepath.Join(legacy, "skills", "shared-skill")) {
+		t.Fatal("sync should link the skill into the legacy ~/forge/skills")
+	}
+
+	// `forge config migrate` moves ~/forge to ~/.forge.
+	if err := os.Rename(legacy, current); err != nil {
 		t.Fatal(err)
 	}
-	result := sb.RunCLI("init", "--no-copy", "--all-targets", "--no-git", "--no-skill")
-	result.AssertSuccess(t)
-	if !strings.Contains(sb.ReadFile(sb.ConfigPath), "forgecode:") {
-		t.Fatal("expected init to detect ~/.forge")
-	}
+	sb.CreateSkill("later-skill", map[string]string{"SKILL.md": "# Later Skill"})
 	sb.RunCLI("sync").AssertSuccess(t)
-	if _, err := os.Stat(filepath.Join(sb.Home, "forge")); !os.IsNotExist(err) {
-		t.Errorf("sync must leave ~/forge absent, stat error = %v", err)
+	if !sb.IsSymlink(filepath.Join(current, "skills", "later-skill")) {
+		t.Error("sync should follow the move to ~/.forge/skills")
+	}
+	if sb.FileExists(legacy) {
+		t.Error("sync should not recreate ~/forge")
 	}
 }

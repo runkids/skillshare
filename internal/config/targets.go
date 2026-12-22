@@ -1083,7 +1083,7 @@ func toolMove(name string) func(string) string {
 	if name == "forgecode" {
 		// ForgeCode prefers its legacy directory even when ~/.forge also exists.
 		// Creating it on a fresh install would hide the user's current settings.
-		if info, err := os.Stat(normalizeTargetPath("~/forge")); err == nil && info.IsDir() {
+		if dirExists(normalizeTargetPath("~/forge")) {
 			return func(path string) string {
 				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
 			}
