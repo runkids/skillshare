@@ -1017,19 +1017,19 @@
   },
   {
     "file": "internal/sync/extras.go",
+    "function": "extraOrphans",
+    "callee": "filepath.Walk",
+    "root": "targetPath",
+    "reason": "extras",
+    "note": "List orphan extra target files for preview and pruning"
+  },
+  {
+    "file": "internal/sync/extras.go",
     "function": "pruneExtraManagedFiles",
     "callee": "filepath.Walk",
     "root": "targetPath",
     "reason": "extras",
     "note": "Prune managed extra target files"
-  },
-  {
-    "file": "internal/sync/extras.go",
-    "function": "pruneExtraOrphans",
-    "callee": "filepath.Walk",
-    "root": "targetPath",
-    "reason": "extras",
-    "note": "Prune orphan extra target files"
   },
   {
     "file": "internal/sync/extras_backup.go",
