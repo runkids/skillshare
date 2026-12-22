@@ -69,7 +69,7 @@ interface Health {
 
 function useTargetHealth() {
   const t = useT();
-  return (tgt: Target, sourceSkillCount: number): Health => {
+  return (tgt: Target): Health => {
     // Skills off: nothing is synced into the folder, so there is nothing to count or fall behind.
     if (tgt.skillsEnabled === false)
       return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: '', pending: 0 };
@@ -95,10 +95,7 @@ function useTargetHealth() {
       tgt.status === 'has files' ||
       (tgt.mode === 'merge' && tgt.status === 'merged') ||
       (tgt.mode === 'copy' && tgt.status === 'copied');
-    const pending = counted
-      ? (tgt.missingSkillCount ??
-        Math.max(0, (tgt.expectedSkillCount ?? sourceSkillCount) - tgt.linkedCount))
-      : 0;
+    const pending = counted ? tgt.missingSkillCount : 0;
     const linked =
       tgt.linkedCount > 0
         ? t(tgt.mode === 'copy' ? 'dashboard.targets.managed' : 'dashboard.targets.linked', {
@@ -155,7 +152,7 @@ export default function DashboardPage() {
   if (!data) return null;
 
   const targets = targetsData?.targets ?? [];
-  const healths = targets.map((tgt) => health(tgt, targetsData?.sourceSkillCount ?? 0));
+  const healths = targets.map(health);
   const synced = healths.filter((h) => h.kind === 'ok').length;
   const pending = healths.reduce((max, h) => Math.max(max, h.pending), 0);
   const lastSyncTs = lastSync?.entries[0]?.ts;

@@ -59,6 +59,7 @@ function target(name: string, status: string): Target {
     include: [],
     exclude: [],
     expectedSkillCount: 3,
+    missingSkillCount: 0,
   } as Target;
 }
 

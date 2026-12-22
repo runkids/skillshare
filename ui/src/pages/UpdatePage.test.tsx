@@ -97,6 +97,7 @@ describe('UpdatePage', () => {
           include: [],
           exclude: [],
           expectedSkillCount: 1,
+          missingSkillCount: 0,
           skillsEnabled: true,
         },
       ],

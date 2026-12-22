@@ -144,7 +144,7 @@ export interface Target {
   include: string[];
   exclude: string[];
   expectedSkillCount: number;
-  missingSkillCount?: number;
+  missingSkillCount: number;
   skippedSkillCount?: number;
   namingSkippedSkillCount?: number;
   sharedNameSkippedSkillCount?: number;

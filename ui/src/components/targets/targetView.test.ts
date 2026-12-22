@@ -28,6 +28,7 @@ const target = (over: Partial<Target>): Target => ({
   include: [],
   exclude: [],
   expectedSkillCount: 0,
+  missingSkillCount: 0,
   skillsEnabled: true,
   ...over,
 });
@@ -49,6 +50,7 @@ describe('targetHealth', () => {
         target({
           linkedCount: 45,
           expectedSkillCount: 48,
+          missingSkillCount: 3,
           agentLinkedCount: 1,
           agentExpectedCount: 2,
         }),
@@ -64,7 +66,7 @@ describe('targetHealth', () => {
   });
 
   it('reads "has files" as a problem in no mode: nothing linked yet for merge, files to move for symlink', () => {
-    const states = [{}, { expectedSkillCount: 2 }, { mode: 'symlink' }].map(
+    const states = [{}, { expectedSkillCount: 2, missingSkillCount: 2 }, { mode: 'symlink' }].map(
       (over) => targetHealth(target({ status: 'has files', ...over })).state,
     );
     expect(states).toEqual(['synced', 'pending', 'migrate']);
@@ -77,6 +79,7 @@ describe('targetHealth', () => {
           skillsEnabled: false,
           status: 'not exist',
           expectedSkillCount: 9,
+          missingSkillCount: 9,
           agentExpectedCount: 1,
         }),
       ),
