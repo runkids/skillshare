@@ -248,7 +248,7 @@ Skillshare は T3 Code のカスタムフロントエンドを、ソース、ref
 
 ビルドとヘルパーのインストールは、プロジェクトのセットアップ手順に従って自分で行います。その後、T3 で **View → Use Custom Frontend… → Trust and Use** を選び、`index.html` のあるフォルダーを指定します。更新後も同じ手順で再ビルドしてください。Skillshare が表示する保存済みのフロントエンドは T3 に保存された選択で、実行中のものとは異なる場合があります。
 
-`skillshare plugin remove roam-chat-context -g` は追跡をやめるだけです。T3 標準の画面に戻すには、T3 で **View → Restore Bundled Frontend** を選びます。ヘルパーとグラフの認証情報は Roam で管理します。
+`skillshare plugin remove roam-chat-context -g --no-tui` は追跡をやめるだけです。T3 標準の画面に戻すには、T3 で **View → Restore Bundled Frontend** を選びます。ヘルパーとグラフの認証情報は Roam で管理します。
 
 ### Herdr app {#herdr-app}
 

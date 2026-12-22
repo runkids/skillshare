@@ -267,7 +267,7 @@ Skillshare 按来源、ref 和提交跟踪 T3 Code 自定义前端，不会复�
 
 请按照项目的设置说明自行构建前端并安装所需的辅助程序，然后在 T3 中选择 **View → Use Custom Frontend… → Trust and Use**，并选取包含 `index.html` 的文件夹。更新后，请用同样的方法重新构建。Skillshare 显示的是 T3 中已保存的前端选择，可能与正在运行的前端不同。
 
-`skillshare plugin remove roam-chat-context -g` 只会停止跟踪。要恢复 T3 自带的界面，请在 T3 中选择 **View → Restore Bundled Frontend**。辅助程序和图谱凭据由 Roam 管理。
+`skillshare plugin remove roam-chat-context -g --no-tui` 只会停止跟踪。要恢复 T3 自带的界面，请在 T3 中选择 **View → Restore Bundled Frontend**。辅助程序和图谱凭据由 Roam 管理。
 
 ### Herdr app {#herdr-app}
 

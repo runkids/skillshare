@@ -439,4 +439,4 @@ Only the original Roam Chat Context v0.11.0 commit on macOS arm64 has a verified
 
 Build the frontend and install any helper yourself, following the project's setup instructions. Then choose **View → Use Custom Frontend… → Trust and Use** in T3 and pick the folder that contains `index.html`. After an update, rebuild it the same way. The saved frontend Skillshare shows is T3's saved choice, which can differ from what is running.
 
-`skillshare plugin remove roam-chat-context -g` only stops tracking. To go back to T3's own interface, choose **View → Restore Bundled Frontend** in T3. Manage helpers and graph credentials through Roam.
+`skillshare plugin remove roam-chat-context -g --no-tui` only stops tracking. To go back to T3's own interface, choose **View → Restore Bundled Frontend** in T3. Manage helpers and graph credentials through Roam.
