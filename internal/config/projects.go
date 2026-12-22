@@ -2,6 +2,7 @@ package config
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -342,6 +343,12 @@ func (c *Config) ValidateProjects(projects map[string]ManagedProject) error {
 				return fmt.Errorf("invalid sync mode %q (valid: %s)", rc.Mode, strings.Join(ValidSyncModes, ", "))
 			}
 		}
+		if sk := project.Skills; sk != nil && !IsValidTargetNaming(sk.TargetNaming) {
+			return fmt.Errorf("invalid target naming %q (valid: %s)", sk.TargetNaming, strings.Join(ValidTargetNamings, ", "))
+		}
+		if project.Agents != nil && project.Agents.Enabled != nil {
+			return errors.New(errAgentsEnabled)
+		}
 	}
 	if err := c.ProjectNamingError(projects, c.Mode); err != nil {
 		return err
@@ -352,7 +359,7 @@ func (c *Config) ValidateProjects(projects map[string]ManagedProject) error {
 	return probe.expandProjects()
 }
 
-// ProjectFilterError rejects a project whose filters keep nothing
+// ProjectFilterError rejects invalid patterns and filters that keep nothing
 // (FilterExcludesAllError). Like ProjectNamingError, it covers projects whose
 // folder is missing, which expand into no target yet.
 func ProjectFilterError(projects map[string]ManagedProject) error {
@@ -363,6 +370,25 @@ func ProjectFilterError(projects map[string]ManagedProject) error {
 		}
 		if p := projects[root].Agents; p != nil {
 			agents = *p
+		}
+		for _, filter := range []struct {
+			resource, kind string
+			patterns       []string
+		}{
+			{"skills", "include", skills.Include},
+			{"skills", "exclude", skills.Exclude},
+			{"agents", "include", agents.Include},
+			{"agents", "exclude", agents.Exclude},
+		} {
+			for _, pattern := range filter.patterns {
+				pattern = strings.TrimSpace(pattern)
+				if pattern == "" {
+					continue
+				}
+				if _, err := filepath.Match(pattern, ""); err != nil {
+					return fmt.Errorf("projects: %s: %s: invalid %s pattern: %q: %w", root, filter.resource, filter.kind, pattern, err)
+				}
+			}
 		}
 		if problems := filterProblems(skills, agents); len(problems) > 0 {
 			return fmt.Errorf("projects: %s: %s", root, strings.Join(problems, "; "))

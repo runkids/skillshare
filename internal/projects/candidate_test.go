@@ -220,6 +220,8 @@ func TestPrepareProjects_DeepCopyOnSuccessAndMutationError(t *testing.T) {
 					rc.Exclude[0] = "changed"
 					*rc.Enabled = true
 				}
+				// Exercise the pointer copy, then remove the unsupported field before saving.
+				v.Agents.Enabled = nil
 				projects[filepath.Join(root, "a")] = v
 				if fail {
 					return mutationErr

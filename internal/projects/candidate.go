@@ -6,7 +6,6 @@ import (
 	"sort"
 
 	"skillshare/internal/config"
-	ssync "skillshare/internal/sync"
 )
 
 // Candidate is a prepared project edit and its effective affected roots.
@@ -38,9 +37,6 @@ func PrepareProjects(path string, cfg *config.Config, mutate func(map[string]con
 	expanded := c.Save.Expanded
 	c.Affected = affectedProjects(cfg.Projects, expanded.Projects)
 	c.Err = expanded.ValidateProjectsForSave(true)
-	if c.Err == nil {
-		c.Err = validateProjectFilters(expanded.Projects)
-	}
 	// Project validation belongs here rather than in config's general serializer,
 	// but its error must also prevent callers from writing this Save directly.
 	c.Save.Err = c.Err
@@ -92,24 +88,4 @@ func affectedProjects(before, after map[string]config.ManagedProject) []string {
 	}
 	sort.Strings(affected)
 	return affected
-}
-
-func validateProjectFilters(projects map[string]config.ManagedProject) error {
-	roots := make([]string, 0, len(projects))
-	for root := range projects {
-		roots = append(roots, root)
-	}
-	sort.Strings(roots)
-	for _, root := range roots {
-		p := projects[root]
-		for i, rc := range []*config.ResourceTargetConfig{p.Skills, p.Agents} {
-			if rc == nil {
-				continue
-			}
-			if _, err := ssync.FilterSkills(nil, rc.Include, rc.Exclude); err != nil {
-				return fmt.Errorf("projects: %s: %s: %w", root, []string{"skills", "agents"}[i], err)
-			}
-		}
-	}
-	return nil
 }
