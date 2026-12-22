@@ -11,16 +11,18 @@ T3 Code is a desktop app for coding agents. A custom frontend replaces its inter
 Add a global `t3` target to the plugin commands and dashboard. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
 
 - **Track** a repository and ref, and save a reviewed copy.
-- **Check** the tracked ref for changes. Tracking a tag such as `v0.11.0` does not report newer tags. Also show the T3 Code version and the frontend saved in its settings, which may not be the one running.
-- **Compare** versions during `check` and `--dry-run`. A known mismatch is `incompatible` and blocks installs and updates. Today only the Roam Chat Context v0.11.0 commit on Apple silicon gets a verdict, so an update to any other commit shows `unknown` and goes ahead. Both link to setup instructions.
+- **Check** the tracked ref for changes. A tag such as `v0.11.0` won't report newer tags. Also show the T3 version and its saved frontend, which may not be the one running.
+- **Compare** versions during `check` and `--dry-run`. A known mismatch is `incompatible` and blocks installs and updates, leaving the managed copy and T3's saved selection as they were. It doesn't control builds made elsewhere, such as by Roam's installer. Today only the Roam v0.11.0 commit on Apple silicon gets a verdict. Others show `unknown` and go ahead. Both link to setup instructions.
+- **Share** the repository and ref through the config. Each machine saves its own copy. In the prototype, a known mismatch that sync would install or update blocks that machine's whole plugin sync, other plugins included, until it opts out with `plugin disable NAME --target t3 --machine-local`.
 - **Leave builds and trust to the user.** Skillshare never runs build scripts or installs helpers. Users choose **Trust and Use** in T3.
-- **Undo** with **View → Restore Bundled Frontend** in T3, then `plugin remove`. This deletes only the managed copy, never helpers or credentials.
+- **Undo** with **View → Restore Bundled Frontend** in T3, then `plugin remove`. This deletes only the managed copy.
 
-Skillshare won't delete the `index.html` of a selected build in the managed copy. Files added or edited there block updates and removal, even after restoring the bundled frontend. Roam's helper service runs from the checkout that installed it, so removing that checkout breaks it. The docs should say to build and install helpers from a separate copy.
+Skillshare won't delete the `index.html` of a selected build in the managed copy. Files added or edited in that copy block updates and removal. To recover, move added files out and undo edits. Roam's helper runs from the checkout that installed it, so the docs should say to build and install from a separate copy.
 
 ## Alternatives Considered
 
-- **Roam's own check.** On a Mac, `./install.sh --check` already checks the T3 version, but only when run by hand. The target adds this to plugin checks.
+- **Report only, as a first version.** Track the repository and show versions, compatibility and updates, but save no copy and install nothing. It is smaller and avoids the selected-build questions, but leaves install, update and removal, which the issue also asks for, to a later step.
+- **Roam's own check.** `./install.sh --check` checks the T3 version on a Mac, but only by hand.
 - **Documentation only.** Skillshare couldn't report updates or mismatches.
 - **Automatic builds.** These would run third-party scripts.
 
