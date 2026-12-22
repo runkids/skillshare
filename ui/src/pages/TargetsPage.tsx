@@ -107,12 +107,15 @@ export default function TargetsPage() {
         to: base,
         title: syncing(tg, state, pending),
       });
-    if (tg.agentPath && tg.agentLinkedCount)
+    if (tg.agentPath && (tg.agentLinkedCount || tg.agentLocalCount))
       out.push({
         key: 'agents',
         label: 'Agents',
-        count: tg.agentLinkedCount,
+        count: tg.agentLinkedCount ?? 0,
         to: `${base}?tab=agents`,
+        title: tg.agentLocalCount
+          ? t('targets.syncing.local', { count: tg.agentLocalCount })
+          : undefined,
       });
     if (servers > 0) out.push({ key: 'mcp', label: 'MCP', count: servers, to: `${base}?tab=mcp` });
     if (hookN > 0)
