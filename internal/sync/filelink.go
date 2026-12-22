@@ -84,6 +84,11 @@ func (t *copyTracker) owns(rel string) bool {
 
 func (t *copyTracker) record(rel string) {
 	key := filepath.ToSlash(rel)
+	// Converted extras restore their source directory after recording the file.
+	if _, ok := t.m.SourceDirs[key]; ok {
+		delete(t.m.SourceDirs, key)
+		t.changed = true
+	}
 	if h, err := utils.FileHash(filepath.Join(t.dir, rel)); err == nil && t.m.Managed[key] != h {
 		t.m.Managed[key] = h
 		t.changed = true

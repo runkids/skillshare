@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -612,8 +613,9 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 	// Copies stand in for links when file links are unavailable.
 	copies := loadCopyTracker(targetDir)
 	var errs []error
-	copies.keepOtherExtraOutputs(expected, "")
-	removed, err = copies.pruneOrphans(expected, dryRun)
+	owned := maps.Clone(expected)
+	copies.keepOtherExtraOutputs(owned, "")
+	removed, err = copies.pruneOrphans(owned, dryRun)
 	if err != nil {
 		errs = append(errs, err)
 	}
