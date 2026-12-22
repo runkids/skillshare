@@ -178,7 +178,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | Hermes | `.hermes-plugin/plugin.yaml` | 検出のみ | No | 自動化されていない |
 | Devin | `.devin-plugin/plugin.json` | 検出のみ | No | 自動化されていない |
 
-Tern の検出対象はパッケージディレクトリの `plugin.toml`です。Skillshare は Tern CLI でグローバルプラグインのみを管理します。CLI がない場合、対象を指定しない sync は Tern をスキップし、それ以外の Tern 操作はブロックされます。
+Tern の検出対象はパッケージディレクトリの `plugin.toml`です。Skillshare は Tern CLI でグローバルプラグインのみを管理します。
 
 Kimi の非インタラクティブなライフサイクル、Hermes のプロファイルインベントリ/同意、Devin のローカルインベントリ/trust/クラウド区別は、これらのアダプタではまだ検証されていません。フォーマットは discovery 中に表示されますが、インストールは理由付きで無効化されています。source が target を宣言していても、Skillshare がそれを管理できることを意味しません。
 `list --json` と `discover --json` には、許可された操作を含む `targetDefinitions` が含まれます。discovery ではさらに、各フォーマットの version、コンポーネント、entry、検証上の問題を示す `targetInfo` も公開されます。壊れたマニフェストはその target に限定され、不正なカタログは有効なフォーマットを隠すことなく警告として報告されます。

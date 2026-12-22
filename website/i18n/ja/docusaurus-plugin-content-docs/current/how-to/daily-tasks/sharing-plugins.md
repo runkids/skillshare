@@ -39,7 +39,7 @@ Cursor と Antigravity
 コンテナ内で動作しているダッシュボードは、ホストマシンにのみインストールされているプラグインを
 管理できません。ローカルの CLI を使うか、ネイティブクライアントと並べて skillshare を実行してください。
 
-Tern の検出対象はパッケージディレクトリの `plugin.toml`です。Skillshare は Tern CLI でグローバルプラグインのみを管理します。CLI がない場合、対象を指定しない sync は Tern をスキップし、それ以外の Tern 操作はブロックされます。
+Tern の検出対象はパッケージディレクトリの `plugin.toml`です。Skillshare は Tern CLI でグローバルプラグインのみを管理します。
 
 インストール Target は **Claude Code、Codex、Cursor、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Tern、Pi、OpenCode** です。Grok は Import 前にネイティブなインストールと信頼設定が

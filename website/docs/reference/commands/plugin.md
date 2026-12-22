@@ -214,7 +214,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Hermes | `.hermes-plugin/plugin.yaml` | Discovery only | No | Not automated |
 | Devin | `.devin-plugin/plugin.json` | Discovery only | No | Not automated |
 
-Skillshare recognizes `plugin.toml` in the package directory and manages Tern plugins globally through the Tern CLI. If the CLI is missing, sync without an explicit target skips Tern. Other Tern operations are blocked.
+Skillshare recognizes `plugin.toml` in the package directory and manages Tern plugins globally through the Tern CLI.
 
 Kimi's noninteractive lifecycle, Hermes's profile inventory/consent, and Devin's
 local inventory/trust/cloud distinction are not yet verified by these adapters.

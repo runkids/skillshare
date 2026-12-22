@@ -185,7 +185,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | Hermes | `.hermes-plugin/plugin.yaml` | 僅限探索 | No | 未自動化 |
 | Devin | `.devin-plugin/plugin.json` | 僅限探索 | No | 未自動化 |
 
-Tern 辨識外掛套件目錄的 `plugin.toml`。Skillshare 透過 Tern CLI 管理全域外掛，不支援專案外掛。缺少 CLI 時，未指定目標的 sync 會略過 Tern，其他 Tern 操作會遭封鎖。
+Tern 辨識外掛套件目錄的 `plugin.toml`。Skillshare 透過 Tern CLI 管理全域外掛，不支援專案外掛。
 
 Kimi 的非互動式生命週期、Hermes 的 profile 清單/同意流程，以及 Devin 的本機清單/信任/雲端
 區分，這些 adapter 尚未驗證。它們的格式會在探索階段顯示，但安裝功能會附上原因被停用。

@@ -178,7 +178,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 | Hermes | `.hermes-plugin/plugin.yaml` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Devin | `.devin-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 
-Tern은 패키지 디렉터리의 `plugin.toml`을 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다. CLI가 없으면 대상을 지정하지 않은 sync는 Tern을 건너뛰고 다른 Tern 작업은 차단됩니다.
+Tern은 패키지 디렉터리의 `plugin.toml`을 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다.
 
 Kimi의 비대화형 lifecycle, Hermes의 profile inventory/consent, Devin의 로컬 inventory/trust/cloud 구분은 아직 이러한 adapter들에 의해 검증되지 않았습니다. 이들의 형식은 discovery 중에 표시되지만, 설치는 사유와 함께 비활성화됩니다. source가 target을 선언한다고 해서 Skillshare가 이를 관리할 수 있다는 의미는 아닙니다. `list --json`과 `discover --json`은 허용된 작업과 함께 `targetDefinitions`를 포함합니다. discovery는 또한 각 형식의 버전, 구성 요소, entry, 검증 문제에 대한 `targetInfo`를 노출합니다. 손상된 매니페스트는 해당 target에만 격리되며, 잘못된 카탈로그는 유효한 형식을 숨기지 않고 경고로 보고됩니다.
 
