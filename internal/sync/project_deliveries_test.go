@@ -176,6 +176,12 @@ func TestProjectDeliveries_MergeFallbackCopies(t *testing.T) {
 	if !delivered("new.md") || delivered("own.md") {
 		t.Fatal("merge should count only the tracked copy")
 	}
+	target.Mode = "copy"
+	writeFile(t, filepath.Join(src, "new.md"), "updated")
+	if !delivered("new.md") {
+		t.Fatal("copy mode should still count the tracked fallback copy after a source change")
+	}
+	target.Mode = ""
 	writeFile(t, filepath.Join(dst, "new.md"), "edited")
 	if delivered("new.md") {
 		t.Fatal("edited fallback copy still counted as delivered")

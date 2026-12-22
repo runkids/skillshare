@@ -612,7 +612,7 @@ func TestProjectExtras_GitExcludePreservesMatchingLocalFile(t *testing.T) {
 	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
 	assertLinkInto(t, filepath.Join(dst, "new.md"), src)
 	sb.WriteFile(local, "same\nDraft")
-	if got := testutil.RunGit(t, root, "status", "--porcelain", "--untracked-files=all"); got != "?? .claude/rules/own.md" {
+	if got := gitStatus(t, root); got != "?? .claude/rules/own.md" {
 		t.Fatalf("git status after local edit: %q, want only own.md visible", got)
 	}
 }

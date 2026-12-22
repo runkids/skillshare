@@ -130,11 +130,7 @@ func extraDeliveries(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 			if linksIntoSource(p, source) {
 				out = append(out, p)
 			}
-		case target.Mode == "copy":
-			if contentEqual(src, p) {
-				out = append(out, p)
-			}
-		case copies.owns(tgtRel):
+		case copies.owns(tgtRel), target.Mode == "copy" && contentEqual(src, p):
 			out = append(out, p)
 		}
 	}
