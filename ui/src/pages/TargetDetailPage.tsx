@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   Bot,
   CirclePause,
+  Info,
   Plus,
   Puzzle,
   Target as TargetIcon,
@@ -440,7 +441,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         crumbs={[{ label: t('targets.title'), to: '/targets' }, { label: target.name }]}
         title={target.name}
         subtitle={
-          (subtitle || target.cli) && (
+          (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
               {subtitle && <span className="font-mono">{shortenHome(subtitle)}</span>}
               {subtitle && target.cli && <span aria-hidden>·</span>}
@@ -448,6 +449,13 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                 <span>
                   {t('targets.add.accountCli')}{' '}
                   <span className="font-mono">{shortenHome(target.cli)}</span>
+                </span>
+              )}
+              {(subtitle || target.cli) && target.dataDir && <span aria-hidden>·</span>}
+              {target.dataDir && (
+                <span>
+                  {t('targets.add.accountDataDir')}{' '}
+                  <span className="font-mono">{shortenHome(target.dataDir)}</span>
                 </span>
               )}
             </span>
@@ -493,6 +501,24 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           </div>
         );
       })}
+      {/* A Muse account gets plugins only with a data_dir; after creation only the config file can add one. */}
+      {target.agent === 'muse' && !target.dataDir && (
+        <div className="ss-note mb-3 items-center" role="status">
+          <Info size={16} className="shrink-0 text-ink-3" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span>{t('targetDetail.museNoDataDir')}</span>
+            <span className="text-ink-2">
+              {t('targetDetail.museNoDataDirFix')}{' '}
+              <code className="break-all font-mono text-[12px] text-ink">
+                data_dir: ~/.local/share/{target.name}/muse
+              </code>
+            </span>
+          </span>
+          <Link to="/config?section=targets" className="ss-btn sm shrink-0">
+            {t('targetDetail.museNoDataDirOpen')}
+          </Link>
+        </div>
+      )}
 
       {tabs.length > 1 && (
         <Tabs className="mb-7" aria-label={t('targetDetail.tabs')}>

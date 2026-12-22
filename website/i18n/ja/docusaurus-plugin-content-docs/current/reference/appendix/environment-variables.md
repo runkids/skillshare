@@ -262,7 +262,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、問い合わせができない場合や応答がない場合は `dark` を使います。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
+CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、応答を最大 300 ミリ秒待ちます。応答がない場合は、`COLORFGBG` が設定されていればそこから背景色を読み取り、なければ `dark` を使います。`light` または `dark` を設定した場合は問い合わせません。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -280,7 +280,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。
+Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。screen や tmux の中（`TERM` が `screen` または `tmux` で始まる場合）では問い合わせず、`COLORFGBG` だけを読みます。
 
 ---
 
@@ -549,6 +549,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS アーカイブ {#archive-limits}
+
+[HTTPS アーカイブ URL からインストールした Skill](/docs/reference/commands/install#https-zip-archives) の上限です。それぞれ正の整数を指定します。それ以外の値ではデフォルトのままになり、`1099511627776`（1 TiB）を超える値はその値として扱います。デフォルトは Vercel の `skills` CLI と同じです。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+ダウンロードするアーカイブの最大サイズ（バイト）です。デフォルトは `10485760`（10 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+展開したファイルの合計サイズの上限（バイト）です。デフォルトは `26214400`（25 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+アーカイブに含められるエントリ数の上限です。デフォルトは `1000` です。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 これらの標準的な Git 環境変数は、すべての git 操作にそのまま渡されます。自己署名証明書や内部 CA を
@@ -621,6 +643,7 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) は、この絶対パスのフォルダにある Pi のセッションログからも Skill のロードを数えます |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
 | `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
+| `XDG_DATA_HOME` | Muse Code | Muse はインストールした plugin を `$XDG_DATA_HOME/muse` の下に保存します。Skillshare は、そこにインストールした [plugin](/docs/reference/commands/plugin) をそのフォルダに紐付けるため、この変数が変わると、元に戻すまでそれらをブロックします。Muse アカウントの [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) は、そのアカウントに対してのみ `XDG_DATA_HOME` として設定されます。この変数がアカウントのストアを指している間は、通常の `muse` Target がブロックされます |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | グローバルな skills、agents、指示ファイル、および Goose の MCP `config.yaml` は、ツールが読み込む場所に置かれます。[各ツール独自のフォルダ変数](/docs/reference/targets/supported-targets#tool-folder-variables)を参照 |
 | `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
@@ -694,6 +717,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
 | `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
 | `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | ダウンロードする HTTPS アーカイブの最大サイズ（バイト） | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS アーカイブの展開後の最大サイズ（バイト） | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS アーカイブのエントリ数の上限 | `1000` |
 | `GIT_SSL_CAINFO` | カスタム CA 証明書バンドルのパス | システムデフォルト |
 | `GIT_SSL_NO_VERIFY` | SSL 証明書の検証を無効化する | `false` |
 | `GIT_SSH_COMMAND` | git が使う SSH コマンド | git のデフォルト。`init --remote` の確認ではバッチモード |

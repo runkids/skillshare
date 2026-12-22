@@ -72,3 +72,6 @@ require (
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
+
+// Drops bubbletea's startup terminal query; see third_party/bubbletea/README.md.
+replace github.com/charmbracelet/bubbletea => ./third_party/bubbletea

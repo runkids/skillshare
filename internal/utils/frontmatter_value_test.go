@@ -117,6 +117,26 @@ func TestSetFrontmatterValue(t *testing.T) {
 			in:   "\ufeff# Just a body\n",
 			want: "\ufeff---\nname: emil-design-prototype\n---\n# Just a body\n",
 		},
+		{
+			name: "empty value followed by another key keeps a space after colon",
+			in:   "---\nname:\ndescription: d\n---\nBody",
+			want: "---\nname: emil-design-prototype\ndescription: d\n---\nBody",
+		},
+		{
+			name: "empty value with comment keeps a space after colon",
+			in:   "---\nname: # todo\ndescription: d\n---\nBody",
+			want: "---\nname: emil-design-prototype\ndescription: d\n---\nBody",
+		},
+		{
+			name: "explicit key with empty colon value keeps a space after colon",
+			in:   "---\n? name\n:\ndescription: d\n---\nBody",
+			want: "---\n? name\n: emil-design-prototype\ndescription: d\n---\nBody",
+		},
+		{
+			name: "explicit key without value indicator is replaced cleanly",
+			in:   "---\n? name\ndescription: d\n---\nBody",
+			want: "---\nname: emil-design-prototype\ndescription: d\n---\nBody",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

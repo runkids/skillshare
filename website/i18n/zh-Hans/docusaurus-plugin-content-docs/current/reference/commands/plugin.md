@@ -67,14 +67,18 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync` 会跳过 CLI 未安装在本机的 Agent，因此共享配置可以把 package 绑定到只有部分机器才有的 Agent。每个被跳过的 Agent 输出一行，例如 `skipped: omp (not installed here)`，其余照常应用，退出码仍为 0；`--json` 会把它们列在 `skippedTargets` 中。被跳过的绑定保留其声明、回执和待处理的移除，安装 CLI 后下一次 sync 会完成它们。它的 source 不会被获取，所以本机上不需要有。在这样的机器上用 `sync --target omp` 指定它、CLI 已安装但运行失败，以及其他所有操作，仍会被阻止。
 
+Claude marketplace 的 `git-subdir` 可指向同一 GitHub 仓库内的目录。`discover` 显示仓库、目录和 ref。`add` 从该位置读取清单，保存目录和 ref 供 `check` 和 `update` 使用。分支消失时，已安装的副本保持不变。如果 Claude ID 会改变，预览会显示新旧 ID 并阻止重复安装。设置不会自动转移。
+
+成功安装或更新声明了 hooks 的 Codex 插件后，Skillshare 会提醒你在 `/hooks` 中检查。如果已打开的会话仍显示旧错误，请恢复该会话。
+
 ## 选项
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
-| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
 | `--share` | 把导入 plugin 的[原生 ID 与 marketplace](#native-ids) 记录到共享配置，让其他机器从 Agent 的 marketplace 安装（从 Claude 或 Codex `import`） |
 | `--accept-native` | 允许 `sync` 或 `update` 从 Agent 自己的 marketplace 安装共享配置声明的[原生 ID](#native-ids)；当没有终端或 dashboard 审核批准时需要 |
 | `--machine-local` | 把 `enable` 或 `disable` 保存到[仅限这台机器](#machine-local)的 plugin 状态，而不是共享配置 |
@@ -176,6 +180,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、根目录下的 `plugin.json`，或 `agy` 接受的 Claude manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude manifest, or Agent Plugins root manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | Grok Build | `.grok-plugin/plugin.json` or Claude manifest | Import/remove only; native trust required for install | No | Update natively |
+| Muse Code | `.muse-plugin/plugin.json`, Claude or Codex manifest, or Agent Plugins root manifest | Yes | No | Install the refreshed snapshot again; a plugin disabled in Muse stays disabled |
 | Kimi Code | `kimi.plugin.json` or `.kimi-plugin/plugin.json` | Discovery only | No | Not automated |
 | Hermes | `.hermes-plugin/plugin.yaml` | Discovery only | No | Not automated |
 | Devin | `.devin-plugin/plugin.json` | Discovery only | No | Not automated |
@@ -191,7 +196,7 @@ Claude Code 的 [mod](https://code.claude.com/docs/en/plugins/mods/overview) 只
 
 ### 某个 Agent 的另一个账号 {#accounts}
 
-声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，针对该账号的配置目录运行该 Agent 自己的 CLI：
+声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`，以及设置了 `data_dir` 的 `muse`（见下文）。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，针对该账号的配置目录运行该 Agent 自己的 CLI：
 
 ```yaml
 targets:
@@ -206,6 +211,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 设置了 [`cli`](/docs/reference/targets/configuration#agent-config-dir) 的账号会改用那个兼容的 CLI，例如 Pi 账号用 `omo`，并针对同一个配置目录运行。Pi 账号还会设置 `SENPI_CODING_AGENT_DIR` 和 `OMO_CODING_AGENT_DIR`，因为 Pi 的 fork 会先读这两个变量，再读 `PI_CODING_AGENT_DIR`。找不到 CLI 时操作会失败；Skillshare 不会改用 Agent 本身的 CLI。
+
+Muse 账号在设置了 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 时是 plugin target。Muse 把已安装的 plugin 保存在 `$XDG_DATA_HOME/muse` 下，而 `config_dir` 并不覆盖这个位置，因此 Skillshare 运行 `muse` 时，会把 `XDG_CONFIG_HOME` 和 `XDG_DATA_HOME` 设为 `config_dir` 与 `data_dir` 上一级的文件夹。没有 `data_dir` 的 Muse 账号没有 plugin，因为它的 Muse 会共用你自己的 plugin store。
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+如果你用 `XDG_CONFIG_HOME=~/muse-config` 和 `XDG_DATA_HOME=~/muse-data` 启动那个 Muse，就设置 `config_dir: ~/muse-config/muse` 和 `data_dir: ~/muse-data/muse`。
+
+当运行 Skillshare 的 shell 中的 `XDG_DATA_HOME` 指向某个账号的 store 时，`muse` target 会被阻止，因为它会把该账号的 plugin 当作你自己的来管理。要管理你自己的 Muse plugin，请在没有该变量的 shell 中运行 Skillshare。
 
 这个账号会沿用它所属 Agent 的各项操作，并以自己的名称保存自己的绑定，因此一个 plugin 可以只安装在其中一个账号而不装在另一个账号。账号只存在于 global 作用域：项目的 plugins 属于该项目，而不属于某一个账号。`--target` 和 `--from` 都接受账号名称，终端选择器和仪表盘的 Plugins 页面也会把它列在各个 Agent 旁边。
 
@@ -481,6 +500,8 @@ token，而不是 Git ref。`--entry` 是相对于每个候选 package root 的�
 Copilot 和 Antigravity CLI 的安装使用已审阅的本地快照。Imports 没有可供重新安装的已审阅来源：
 移除后，需要在原生客户端中安装，然后再次 sync。Grok 也需要在安装/重新安装前建立原生信任。
 Skillshare 从不提供原生信任的批准 flags。
+
+Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugins remove` 移除，移除时会保留 plugin 的数据文件夹。Muse 只读取一个 manifest，顺序为：Agent Plugins 根目录的 `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`，然后是 `.codex-plugin/plugin.json`。对于 Claude 或 Codex 套件，它会运行 skills、commands、hooks 和 MCP server，因此一个都没有的套件不会提供给 Muse。skills 和 commands 在 plugin 安装后即可使用。hooks、MCP server 和 agent 定义在你运行 `muse plugins approve` 之前保持关闭，Skillshare 从不运行该命令；套件的任何变更都会让已批准的项目回到待审核状态。Muse 会拒绝 MCP server 不是 stdio 或设置了 `env` 的 plugin；错误信息会指出可查看原因的 `muse plugins validate` 命令。Muse 的 plugin 名称为小写，因此名称不符的套件会被阻止。当 Muse 中已有同名、且从你自己的文件夹安装的 plugin 时，Skillshare 不会覆盖安装或移除它，会保持其不动。你在 Muse 中停用的 plugin，在更新后，或在 `manage` 或来源变更替换它之后，仍保持停用。Muse 的 plugins 仅限 global，因为 Muse 的 project 作用域仍会安装到你自己的 plugin store 中。
 
 ## 兼容性与边界
 

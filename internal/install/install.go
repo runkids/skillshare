@@ -248,7 +248,8 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 		return fmt.Errorf("already exists. To overwrite: %s", forceHint)
 	}
 
-	if repoURLsMatch(repoURL, incomingCloneURL) && subdir == incomingSubdir {
+	// Updating a skill installed from ".../skills/" records "skills//name".
+	if repoURLsMatch(repoURL, incomingCloneURL) && path.Clean(subdir) == path.Clean(incomingSubdir) {
 		return fmt.Errorf("%w: use 'skillshare update' or --force to overwrite", ErrSkipSameRepo)
 	}
 
@@ -375,6 +376,9 @@ func (e *TrackKindAmbiguousError) Error() string {
 // the kind explicitly to avoid ambiguous install roots; in that case the
 // returned error is a *TrackKindAmbiguousError carrying the discovered counts.
 func InferTrackedKind(source *Source, explicitKind string) (string, error) {
+	if source.Type == SourceTypeArchive {
+		return "", fmt.Errorf("archive sources cannot be tracked")
+	}
 	if err := normalizeTrackSource(source); err != nil {
 		return "", err
 	}

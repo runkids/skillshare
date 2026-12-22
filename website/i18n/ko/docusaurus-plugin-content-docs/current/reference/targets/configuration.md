@@ -189,7 +189,7 @@ skillshare sync
 `.git` 파일이 있는 Git worktree와 submodule도 체크아웃입니다. `update --all`은 이들을 건너뛰며 대시보드는 업데이트를 거부합니다.
 
 :::warning update는 실제 checkout을 변경합니다
-`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 로컬 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
+`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 커밋하지 않은 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
 :::
 
 #### 안전 장치 {#safety-guards}
@@ -348,6 +348,7 @@ Codex는 공유되는 `~/.agents/skills`도 읽지만, 계정은 자기 디렉�
 | `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리이므로 `~/.muse-work/muse`처럼 이름이 `muse`인 폴더) |
 | `config_dir` | 해당 계정의 config 디렉터리. 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리가 아니어야 하며, 하나의 target만 사용 |
 | `cli` | 선택 사항. 이 계정의 [plugin 명령](/docs/reference/commands/plugin#accounts)을 Agent 자체 대신 호환 CLI로 실행합니다(예: Pi의 `omo`). `PATH`에 있는 이름이나 절대 경로(`~`로 시작 가능). 인수 없는 실행 파일 하나만 가능하며, shell alias는 인식되지 않음 |
+| `data_dir` | Muse 계정 전용, 선택 사항. 그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로, [plugin](/docs/reference/commands/plugin#accounts)이 설치되는 곳입니다. 이름이 `muse`인 폴더(예: `~/.local/share/muse-work/muse`, `~/.local/share/muse`는 불가)이며 하나의 target만 사용할 수 있습니다. 없으면 그 계정에는 plugin이 없습니다 |
 
 Agent의 명령을 그대로 따르는 호환 CLI라면 이 계정의 plugin을 실행할 수 있습니다. 예를 들어 omo는 Pi를 기반으로 합니다.
 
@@ -441,15 +442,15 @@ targets:
 
 | Agent | 기본 한도 | `listing_budget` 단위 | 기록 위치 |
 |-------|---------------|--------------------------|------------|
-| `claude` | 컨텍스트 윈도우의 1%(문자 수로 셈), 각 skill의 `description`과 `when_to_use`는 합쳐서 1,536자에서 잘림(`skillListingMaxDescChars`), `disable-model-invocation: true`인 skill은 목록에 없음 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
-| `codex` | 컨텍스트 윈도우의 2%(200K에서 4,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
+| `claude` | 컨텍스트 윈도우의 1%(1M에서 30,000자, 200K에서 6,000자), 각 skill의 `description`과 `when_to_use`는 합쳐서 1,536자에서 잘림(`skillListingMaxDescChars`), `disable-model-invocation: true`인 skill은 목록에 없음 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
+| `codex` | 컨텍스트 윈도우의 2%(272K에서 5,440 token, 500K에서 10,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
 | `universal` | Codex의 한도 (Codex는 `~/.agents/skills`를 자신의 폴더로 읽음) | `codex`와 같은 token 수 | Codex의 `skills.max_context_tokens` |
 | `copilot` | 같은 폴더를 읽는 VS Code에서 15,000자 (Copilot CLI는 문서화된 한도 없음), `disable-model-invocation: true`인 skill은 목록에 없음 | 문자 수, 비교만 함 | 없음 |
 | `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
 | `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
 
 - 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다. 환경 변수를 설정한 셸과 대시보드처럼 `sync`를 환경 변수가 있을 때와 없을 때 모두 실행하면, 키는 두 디렉터리에 모두 쓰이고, `listing_budget`을 제거할 때까지 양쪽 모두 그 값을 따릅니다. 키가 삭제된 디렉터리에는 다시 쓰지 않습니다.
-- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. skillshare는 Claude Code의 문자 수 예산을 추정 token 수로 비교하고 `description`만 기본 상한으로 세므로, ASCII가 아닌 텍스트는 Claude Code보다 많게 셀 수 있습니다.
+- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. 윈도우에 대한 비율은 Claude Code는 1M, Codex는 272K를 기준으로 비교합니다. Claude Code의 경우 skillshare는 `description`만 기본 상한으로 셉니다.
 - CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
 - `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
 - 각 쓰기 전에 `sync`는 바꾸는 값을 `listing/backups/`(파일마다 최신 20개)에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다.

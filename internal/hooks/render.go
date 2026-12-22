@@ -102,7 +102,7 @@ func (s *Service) RenderNative(m Mutation) ([]RenderedFile, error) {
 				ops[i] = elementOp{Event: w.event, Index: -1, Value: w.value}
 			}
 			doc, _ := parseNative(scope.agentOf(target), nil)
-			if data, _, err := doc.edit(ops, nil, false); err != nil {
+			if data, _, err := doc.edit(path, ops, nil, false); err != nil {
 				f.Error = err.Error()
 			} else {
 				f.Content = string(data)

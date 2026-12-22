@@ -41,9 +41,21 @@ export const targetsApi = {
       ...(instructions && { instructions }),
       ...(!skillsEnabled && { skills_enabled: false }),
     }),
-  /** Adds another config folder of a built-in Agent, such as a second account. cli runs its plugin commands instead of the Agent's executable. */
-  addAgentConfigDir: (name: string, agent: string, configDir: string, cli?: string) =>
-    http.post<{ success: boolean }>('/targets', { name, agent, configDir, ...(cli && { cli }) }),
+  /** Adds another config folder of a built-in Agent, such as a second account. cli runs its plugin commands instead of the Agent's executable; dataDir (Muse only) is the folder Muse reads as $XDG_DATA_HOME/muse. */
+  addAgentConfigDir: (
+    name: string,
+    agent: string,
+    configDir: string,
+    cli?: string,
+    dataDir?: string,
+  ) =>
+    http.post<{ success: boolean }>('/targets', {
+      name,
+      agent,
+      configDir,
+      ...(cli && { cli }),
+      ...(dataDir && { dataDir }),
+    }),
   removeTarget: (name: string) =>
     http.delete<{ success: boolean; warnings?: string[] }>(`/targets/${encodeURIComponent(name)}`),
   /** skills_enabled false also removes the links skillshare made in the skills folder; detach says what went and what stayed. */

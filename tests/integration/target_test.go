@@ -507,6 +507,24 @@ targets: {}
 	sb.RunCLI("target", "add", "omo-rel", "--agent", "pi", "--config-dir", filepath.Join(sb.Home, ".omo-rel"), "--cli", "bin/omo").AssertFailure(t)
 }
 
+// --data-dir is what a Muse account reads as $XDG_DATA_HOME/muse, so it gets plugins.
+func TestTargetAdd_AgentConfigDir_MuseDataDir(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+	dataDir := filepath.Join(sb.Home, ".local", "share", "muse-work", "muse")
+	sb.RunCLI("target", "add", "muse-work", "--agent", "muse", "--config-dir", filepath.Join(sb.Home, ".muse-work", "muse"), "--data-dir", dataDir).AssertSuccess(t)
+	if content := sb.ReadFile(sb.ConfigPath); !strings.Contains(content, "data_dir: "+dataDir) {
+		t.Fatalf("config:\n%s", content)
+	}
+
+	sb.RunCLI("target", "add", "muse-x", "--agent", "muse", "--config-dir", filepath.Join(sb.Home, ".muse-x", "muse"), "--data-dir", filepath.Join(sb.Home, "data")).AssertFailure(t)
+	sb.RunCLI("target", "add", "claude-x", "--agent", "claude", "--config-dir", filepath.Join(sb.Home, ".claude-x"), "--data-dir", filepath.Join(sb.Home, "d", "muse")).AssertFailure(t)
+}
+
 func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

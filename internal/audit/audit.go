@@ -120,5 +120,10 @@ type Finding struct {
 	// severity; empty when it is not. See SeverityContextPythonInert.
 	SeverityContext string `json:"severityContext,omitempty"`
 
+	// RelatedLocations shows where a matched value is used elsewhere in
+	// the same file (see metadata_usage.go); context only, never a
+	// severity input.
+	RelatedLocations []RelatedLocation `json:"relatedLocations,omitempty"`
+
 	acceptanceContext string `json:"-"` // detector-specific identity material, never included in reports
 }

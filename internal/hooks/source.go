@@ -477,7 +477,7 @@ func (s *Source) save(project bool) error {
 
 // write saves the document as it is now.
 func (s *Source) write(project bool) error {
-	data, err := utils.MarshalYAML(&s.doc)
+	data, err := utils.MarshalConfigYAML(&s.doc)
 	if err != nil {
 		return err
 	}

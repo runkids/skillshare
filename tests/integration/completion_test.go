@@ -235,6 +235,24 @@ func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
 	}
 }
 
+// Muse is a plugin target for both --target and --from, in every shell.
+func TestCompletion_PluginTargetsIncludeMuse_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		want := "copilot grok muse kimi"
+		if shell == "powershell" {
+			want = "'copilot', 'grok', 'muse', 'kimi'"
+		}
+		if got := strings.Count(result.Stdout, want); got != 2 {
+			t.Errorf("%s: %q appears %d times, want 2 (--target and --from)", shell, want, got)
+		}
+	}
+}
+
 func TestCompletion_PluginMachineLocal_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

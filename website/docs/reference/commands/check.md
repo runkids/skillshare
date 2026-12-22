@@ -56,6 +56,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
 7. **Skill-level `targets` validation** — Warns about unknown target names in SKILL.md `targets` frontmatter fields
 8. **New skills upstream** — Lists skills added to a source repository since you last installed or updated from it (see [New Skills Upstream](#new-skills-upstream))
+9. **HTTPS archive skills** — Downloads each recorded URL once and compares the files each skill was installed with to its member's files now, so a repacked archive or a change to another member is not reported; a member missing from the archive is an error; `check <name> --diff` lists the changed files without line diffs. A skill installed from a URL with a query has no recorded URL and is not checked
 
 Unlike `update`, `check` never modifies any files.
 
@@ -101,7 +102,7 @@ Every install and update of a skill records the skills its repository held at th
 ```
 $ skillshare check
 ! _shared-rules   3 commits behind
-! _design-system  uncommitted changes
+! _design-system  uncommitted changes · 2 commits behind
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 

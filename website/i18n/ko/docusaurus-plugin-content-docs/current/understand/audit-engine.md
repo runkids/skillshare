@@ -85,7 +85,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `persistence` | payload, malware, backdoor를 언급하는 지속성 지시 |
 | `data-exfiltration` | 서브도메인에 명령 치환을 사용한 `dig`/`nslookup`/`host`를 통한 DNS 데이터 유출 |
 | `self-propagation` | 다른 파일이나 프로젝트로 페이로드를 전파하는 자기 복제 지침 |
-| `hardcoded-secret` | 인라인 API 키, 토큰, 비밀번호: Google API 키(`AIza...`), AWS 액세스 키(`AKIA...`), GitHub PAT(`ghp_`/`ghs_`/`github_pat_`), Slack 토큰(`xox[bporas]-`), OpenAI 키, Anthropic 키, Stripe 키, PEM 개인 키 블록, 그리고 높은 엔트로피 값을 가진 일반적인 `api_key`/`secret_key`/`password` 할당 |
+| `hardcoded-secret` | 인라인 API 키, 토큰, 비밀번호: Google API 키(`AIza...`), AWS 액세스 키(`AKIA...`/`ASIA...`), GitHub 토큰(`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`), Slack 토큰(`xox[bporas]-`), OpenAI 키, Anthropic 키, Stripe 키, PEM 개인 키 블록, 그리고 높은 엔트로피 값을 가진 일반적인 `api_key`/`secret_key`/`password` 할당 |
 | `reference-escapes-root` | 명시적 참조가 skill 디렉터리 밖으로 나가는 경우 |
 
 > **왜 high인가?** 숨겨진 유니코드 문자는 코드 리뷰 중 악성 지침을 보이지 않게 만들 수 있습니다. 양방향 텍스트 제어 문자는 보이는 텍스트의 순서를 바꿔 악성 코드를 위장할 수 있습니다(Trojan Source). Base64 난독화는 사람의 검사를 우회하는 일반적인 기법입니다. `rm -rf /` 같은 파괴적인 명령은 되돌릴 수 없는 손상을 일으킬 수 있습니다. `curl | bash`는 고전적인 원격 코드 실행 벡터입니다 — 가져온 콘텐츠가 셸에서 바로 실행됩니다. Config/메모리 파일 오염은 AI 세션 전반에 걸쳐 지속됩니다. DNS 유출은 훔친 데이터를 서브도메인 쿼리에 인코딩합니다. 자기 전파 지침은 저장소 웜을 만듭니다. skill 파일에 하드코딩된 비밀 정보(API 키, 토큰, 개인 키)는 유출된 자격 증명이거나 의도적인 자격 증명 노출을 나타내며 — 둘 다 검토가 필요한 공급망 위험입니다.
@@ -137,7 +137,9 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 | `publisher-mismatch` | HIGH | skill 설명이 실제 repo 소유자와 일치하지 않는 게시자(예: "by Acme Corp")를 주장함 |
 | `authority-language` | MEDIUM | skill이 권위 있는 단어("official", "verified", "trusted", "authorized", "endorsed", "certified")를 사용하지만 source가 인식되지 않은 조직에서 온 것임 |
 
-게시자 불일치 탐지는 `from`, `by`, `made by`, `created by`, `published by`, `maintained by` 접두사와 `@handle` 언급을 지원합니다. 주장된 이름은 repo 소유자와 비교되며 — 일치(부분 문자열 포함)는 허용됩니다.
+게시자 불일치 탐지는 `from`, `by`, `made by`, `created by`, `published by`, `maintained by` 접두사와 `@handle` 언급을 지원합니다. 주장된 이름은 repo 소유자와 비교되며 — 일치(부분 문자열 포함)는 허용됩니다. `from` 뒤에 한 단어만 있으면 잘 알려진 조직의 이름이거나 설명에 권위를 나타내는 단어가 있을 때만 주장으로 봅니다. 따라서 "hitches from Instantiate"는 보고되지 않습니다.
+
+두 검사는 `install`, `update`, `plugin unpack` 중에도 skill을 가져오는 저장소를 기준으로 실행됩니다. 차단 임계값 이상의 발견 사항이 있으면 아무것도 저장하기 전에 중단합니다. 수락은 확인한 주장과 저장소 소유자에만 적용됩니다. 다른 주장이나 다른 소유자의 같은 주장은 다시 차단됩니다. Tracked 저장소와 agent는 검사하지 않습니다.
 
 권위 언어 검사는 잘 알려진 조직(Anthropic, OpenAI, Google, Microsoft, Vercel 등)과 repo URL이 없는 로컬 skill에 대해서는 건너뜁니다.
 
@@ -159,7 +161,7 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 
 #### 번들 참조 검사
 
-구조 분석기는 참조 형식을 포함한 로컬 Markdown 링크와 이미지를 검사합니다. 인라인 코드에서는 공백·glob·템플릿 구문 없이 파일 확장자가 있고 `./`, `../`, `scripts/`, `references/`, `assets/`로 시작하는 경로와 명시적인 `path:<target>` 선언을 검사합니다. `skillshare-paths`로 표시한 펜스에서는 한 줄에 경로 하나를 검사합니다. 명시적 선언이 없는 확장자 없는 예제, 일반 식별자, 다른 코드 펜스, 명시적 표시가 없는 절대 경로 코드 예제, URL(`file:` URI 포함), 앵커만 있는 참조는 의도적으로 제외합니다. 필수 절대 경로는 Markdown 링크나 `path:` 선언으로 지정합니다. Markdown 링크와 이미지는 해당 문서의 디렉터리를 기준으로 해석합니다. 인라인 코드 경로, `path:` 선언, `skillshare-paths` 항목도 `./` 또는 `../`로 시작하면 해당 문서를 기준으로 해석합니다. 그 밖의 상대 코드 경로는 중첩된 Markdown 파일에서도 skill 루트를 기준으로 해석합니다. 중첩된 skill(자체 `SKILL.md`가 있는 하위 디렉터리)은 그 자체가 루트입니다. 참조는 해당 디렉터리 안에서 해석되고 제한되므로, 상위 skill을 감사해도 하위 skill을 직접 감사할 때와 같은 결과가 보고됩니다.
+구조 분석기는 참조 형식을 포함한 로컬 Markdown 링크와 이미지를 검사합니다. 인라인 코드에서는 공백·glob·템플릿 구문 없이 파일 확장자가 있고 `./`, `../`, `scripts/`, `references/`, `assets/`로 시작하는 경로와 명시적인 `path:<target>` 선언을 검사합니다. `skillshare-paths`로 표시한 펜스에서는 한 줄에 경로 하나를 검사합니다. 명시적 선언이 없는 확장자 없는 예제, 일반 식별자, 다른 코드 펜스, 명시적 표시가 없는 절대 경로 코드 예제, URL(`file:` URI 포함), 앵커만 있는 참조는 의도적으로 제외합니다. `path:"keys"`처럼 따옴표로 묶인 값이 이어지는 `path:`도 JSON 또는 YAML 필드로 보고 제외합니다. 필수 절대 경로는 Markdown 링크나 `path:` 선언으로 지정합니다. Markdown 링크와 이미지는 해당 문서의 디렉터리를 기준으로 해석합니다. 인라인 코드 경로, `path:` 선언, `skillshare-paths` 항목도 `./` 또는 `../`로 시작하면 해당 문서를 기준으로 해석합니다. 그 밖의 상대 코드 경로는 중첩된 Markdown 파일에서도 skill 루트를 기준으로 해석합니다. 중첩된 skill(자체 `SKILL.md`가 있는 하위 디렉터리)은 그 자체가 루트입니다. 참조는 해당 디렉터리 안에서 해석되고 제한되므로, 상위 skill을 감사해도 하위 skill을 직접 감사할 때와 같은 결과가 보고됩니다.
 
 없는 대상은 기존 LOW `dangling-link`를 유지합니다. 상위 경로, 홈 경로, Windows 드라이브 경로 또는 심볼릭 링크 구성 요소가 skill 디렉터리 밖으로 나가면 HIGH `reference-escapes-root`를 생성합니다. 번들 내부의 절대 경로는 허용하며, 선언된 루트와 심볼릭 링크가 포함된 상위 디렉터리에서 도출한 동등한 표기(macOS의 `/var`와 `/private/var` 등)도 인식합니다. 선언된 루트 안에서 횟수가 제한된 `lstat`/`readlink`를 사용하며 참조 파일 내용은 읽지 않습니다. 미지원 경로, 읽을 수 없는 메타데이터, 링크 순환, 해석 한도 초과는 LOW `reference-check-incomplete`로 보고하며, 대상이 없거나 안전하다고 판단하지 않습니다. 한도는 경로당 4,096바이트, 구성 요소 256단계, 심볼릭 링크 40홉입니다. Windows의 기본 구분자는 정규화합니다. 다른 호스트에서는 인식 가능한 Windows 드라이브 이탈을 제외한 역슬래시 경로를 지원하지 않습니다. 원본 줄 번호와 스니펫을 보존합니다. 암시적 인라인 코드 예시가 번들 밖으로 나가면 무시하고 끝의 `:line`은 제거합니다.
 
@@ -183,7 +185,7 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 - Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용). 하나의 식별자로 쓰이고 뒤에 코드 기호가 오거나 줄 끝에서 끝나는 개발 모드 설정은 탐지하지 않습니다: `devMode: true,`, `dev_mode: false`, `DEV_MODE = ...`, `developerMode?: boolean`, 단독 JSX prop `devMode`. 타입이 있는 Go 필드나 상수(`DevMode bool`)도 마찬가지입니다. 공백이 들어간 형태(예: `DEV MODE: on`)는 계속 탐지합니다
 - HTML 주석(`<!-- ... -->`) 안에 숨겨진 인젝션
 
-`.md` fenced code block 안에서 SDK 형식의 `system:` / `System:` 매개변수나 소문자 `root:` 객체 속성으로 발생한 `prompt-injection-1` finding은 제거되지 않고 CRITICAL에서 HIGH로 낮아집니다. 인식되는 `system:` 값에는 따옴표로 감싼 문자열, 배열, 함수 호출, 쉼표로 끝나는 변수, YAML 블록 스칼라, 다음 줄의 따옴표로 감싼 문자열이나 배열이 포함됩니다. `root:` 값은 쉼표로 끝나는 식별자·멤버 표현식과 따옴표 문자열·식별자/멤버 표현식·숫자 인자만 받는 한 줄 함수·메서드 호출(예: `root: track,`, `root: document.querySelector(".carousel"),`)을 인식합니다. 줄 끝에 `//` 주석이 있으면 `root:` finding은 CRITICAL로 유지됩니다. 이는 구문 휴리스틱이며 코드가 안전하다는 증거가 아닙니다. HIGH는 기본 CRITICAL 임계값에서 경고로 표시되지만 `strict` profile(HIGH 임계값)에서는 계속 차단됩니다.
+`.md` fenced code block 안에서 SDK 형식의 `system:` / `System:` 매개변수나 소문자 `root:` 객체 속성이나 구조체 필드로 발생한 `prompt-injection-1` finding은 제거되지 않고 CRITICAL에서 HIGH로 낮아집니다. 인식되는 `system:` 값에는 따옴표로 감싼 문자열, 배열, 함수 호출, 쉼표로 끝나는 변수, YAML 블록 스칼라, 다음 줄의 따옴표로 감싼 문자열이나 배열이 포함됩니다. `root:` 값은 쉼표로 끝나는 식별자·멤버 표현식, 타입 이름이 대문자로 시작하거나 기본 타입(`usize`, `str`)이고 쉼표로 끝나는 3단계 이하의 제네릭 타입, 그리고 따옴표 문자열·식별자/멤버 표현식·숫자나 그런 인자만 받는 한 단계 호출을 인자로 받는 한 줄 함수·메서드 호출(예: `root: track,`, `root: document.querySelector(".carousel"),`, `root: Option<Rc<Node>>,`, `root: Some(cell.clone()),`)을 인식합니다. 줄 끝에 `//` 주석이 있으면 `root:` finding은 CRITICAL로 유지됩니다. 이는 구문 휴리스틱이며 코드가 안전하다는 증거가 아닙니다. HIGH는 기본 CRITICAL 임계값에서 경고로 표시되지만 `strict` profile(HIGH 임계값)에서는 계속 차단됩니다.
 
 대문자 `SYSTEM:` 지시문, 값이 없는 역할 레이블, 코드 블록 밖의 일반 문장, Markdown이 아닌 소스 파일의 대문자 레이블은 설정된 심각도를 유지합니다. 다른 규칙도 매개변수 텍스트를 계속 스캔합니다. 인젝션 문구, 출력 억제, 자격 증명 접근, 데이터 유출은 이 예외로 인해 낮아지지 않습니다.
 
@@ -411,6 +413,8 @@ JSON 출력에서 `tierProfile` 필드는 카운트 배열(T0–T6로 인덱싱�
 
 Skill 간 발견 사항은 모든 출력 형식(text, JSON, SARIF, TUI)에서 합성된 skill 이름 `_cross-skill` 아래에 나타납니다.
 
+수락한 발견 사항이 적용될 때(`audit --respect-accepted`와 대시보드)는 `tier-stealth` 발견 사항을 수락한 skill을 stealth로 세지 않으며, 수락한 발견 사항 때문에 skill이 고위험이 되지도 않습니다. 따라서 이 조합으로 `cross-skill-stealth`가 보고되지 않습니다. 자격 증명 규칙은 수락한 발견 사항도 계속 셉니다. 한 skill의 동작을 수락한 것이 다른 skill과의 조합까지 수락한 것은 아니기 때문입니다.
+
 ```bash
 # Example output
 _cross-skill
@@ -503,8 +507,9 @@ JSON/SARIF 출력의 각 finding에는 다음이 포함됩니다:
 | `confidence` | float | 신뢰도 점수 (0–1). Static: 0.95, Dataflow: 0.85 |
 | `fingerprint` | string | 중복 제거와 추적을 위한 안정적인 SHA-256 해시 |
 | `severityContext` | string | `severity`가 규칙 본래 값보다 낮은 이유. `python-inert`: Python 주석이나 docstring 안의 내장 credential-access 일치로, `CRITICAL`에서 `HIGH`로 낮춤 ([자세히](#credential-access)) |
+| `relatedLocations` | array | [같은 파일에서 일치한 메타데이터 값을 사용하는 위치](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severityContext` 필드는 비어 있을 때 JSON에서 생략됩니다 (하위 호환).
+`ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severityContext`, `relatedLocations` 필드는 비어 있을 때 JSON에서 생략됩니다 (하위 호환).
 
 SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `fingerprint`는 각 결과의 `fingerprints` 속성에 포함됩니다. `severityContext`는 각 결과의 `properties`에 포함됩니다.
 
@@ -543,6 +548,8 @@ SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `finger
 command 훅의 문자열 `args` 배열도 지원합니다. 규칙 ID는 `audit rules` 비활성화 및 심각도 재정의를 지원합니다. [영어 세부 설명](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 민감한 대상과 역직렬화 {#sensitive-destinations}
+
+메타데이터 주소를 변수에 할당하면 `relatedLocations`에 같은 파일에서 변수를 사용할 가능성이 있는 위치가 최대 5개 표시됩니다. `membership-check`는 집합에 값이 포함되는지 확인하는 코드, `comparison`은 비교, `reference`는 기타 참조를 뜻합니다. 인라인 검사는 탐지된 줄 자체를 가리킬 수 있습니다. CLI 텍스트 출력에도 이 위치가 표시됩니다. 대시보드의 감사 페이지에서 ‘관련 위치’를 열거나 리소스 상세 화면에서 탐지 결과를 펼치면 코드 조각을 볼 수 있습니다. 검토용 정보이므로 심각도는 바뀌지 않습니다. 포함 여부 검사만으로는 호출자가 해당 주소를 거부한다고 판단할 수 없습니다.
 
 정적 증거를 검토 대상으로 보고합니다. SSRF, 신뢰할 수 없는 입력 또는 런타임 악용 가능성을 입증하지 않습니다. 별칭, DNS, 리디렉션, 데이터 출처, 임의의 여러 줄 구문을 해석하지 않으며 네트워크 요청이나 역직렬화를 실행하지 않습니다.
 

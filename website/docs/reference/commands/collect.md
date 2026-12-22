@@ -73,6 +73,8 @@ skillshare collect claude --json
 }
 ```
 
+A target that cannot be read, such as a file where its skills folder should be, is listed by name in `scan_errors`; the field is left out when every target was read. The other targets are still collected.
+
 Combine with `--dry-run` to preview without changes:
 
 ```bash
@@ -99,6 +101,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## When Something Fails
+
+`collect` exits with status 1 when a target could not be read or an item failed to copy, with or without `--json`. Items that were skipped do not count as failures.
+
+A failed copy leaves the source as it was: nothing is added for a new item, and `--force` keeps the existing one. Fix the cause and run `collect` again.
 
 ## Handling Conflicts
 

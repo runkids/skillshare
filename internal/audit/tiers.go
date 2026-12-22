@@ -293,6 +293,9 @@ func DetectCommandTiersInMarkdown(content []byte) TierProfile {
 	return profile
 }
 
+// ruleTierStealth is the finding raised for any stealth command.
+const ruleTierStealth = "tier-stealth"
+
 // TierCombinationFindings generates findings from a TierProfile when
 // dangerous tier combinations are detected. These are complementary to
 // pattern-based rules — patterns catch specific dangerous invocations,
@@ -302,7 +305,7 @@ func TierCombinationFindings(p TierProfile) []Finding {
 
 	// T5 stealth → always CRITICAL.
 	if p.HasTier(TierStealth) {
-		findings = append(findings, syntheticFinding(SeverityCritical, "tier-stealth",
+		findings = append(findings, syntheticFinding(SeverityCritical, ruleTierStealth,
 			fmt.Sprintf("detection evasion commands found (%d occurrence(s))", p.Counts[TierStealth]),
 			AnalyzerTier, CategoryObfuscation))
 	}

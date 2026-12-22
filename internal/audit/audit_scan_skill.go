@@ -30,7 +30,32 @@ func ScanSkill(skillPath string) (*Result, error) {
 // result paths. A nil policy keeps the ordinary ScanSkill behavior.
 func ScanSkillWithFollow(skillPath string, follow *sourcewalk.Follow) (*Result, error) {
 	disabled := disabledIDsGlobal()
-	return scanSkillImpl(skillPath, nil, disabled, nil, follow)
+	return scanSkillImpl(skillPath, nil, nil, disabled, nil, follow)
+}
+
+// ScanSkillFrom is ScanSkillWithFollow, or ScanSkillForProject when projectRoot
+// is set, for a copy that .metadata.json does not describe yet: the one an
+// install or update is about to keep. sourceURL is the repository it comes
+// from, as the record will name it, or empty when it has none. The store is not
+// read, since an entry there describes the copy being replaced.
+func ScanSkillFrom(skillPath, sourceURL, projectRoot string, follow *sourcewalk.Follow) (*Result, error) {
+	return scanFrom(skillPath, sourceURL, projectRoot, false, follow)
+}
+
+// ScanExtraFrom also scans hidden files and Cursor rules in fetched extras.
+func ScanExtraFrom(skillPath, sourceURL, projectRoot string, follow *sourcewalk.Follow) (*Result, error) {
+	return scanFrom(skillPath, sourceURL, projectRoot, true, follow)
+}
+
+func scanFrom(skillPath, sourceURL, projectRoot string, cursorRules bool, follow *sourcewalk.Follow) (*Result, error) {
+	if projectRoot == "" {
+		return scanDirectory(skillPath, &sourceURL, nil, disabledIDsGlobal(), nil, cursorRules, follow)
+	}
+	rules, err := RulesWithProject(projectRoot)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules: %w", err)
+	}
+	return scanDirectory(skillPath, &sourceURL, rules, disabledIDsForProject(projectRoot), nil, cursorRules, follow)
 }
 
 // ScanFile scans a single file using global rules.
@@ -55,7 +80,7 @@ func ScanSkillForProject(skillPath, projectRoot string, follow ...*sourcewalk.Fo
 		return nil, fmt.Errorf("load project rules: %w", err)
 	}
 	disabled := disabledIDsForProject(projectRoot)
-	return scanSkillImpl(skillPath, rules, disabled, nil, follow...)
+	return scanSkillImpl(skillPath, nil, rules, disabled, nil, follow...)
 }
 
 // ScanSkillWithRules scans all scannable files using the given rules.
@@ -63,14 +88,14 @@ func ScanSkillForProject(skillPath, projectRoot string, follow ...*sourcewalk.Fo
 // Structural checks (e.g. dangling-link) always run; to disable them
 // use ScanSkill / ScanSkillForProject which honour audit-rules.yaml.
 func ScanSkillWithRules(skillPath string, activeRules []rule) (*Result, error) {
-	return scanSkillImpl(skillPath, activeRules, nil, nil)
+	return scanSkillImpl(skillPath, nil, activeRules, nil, nil)
 }
 
 // ScanSkillFiltered scans a skill using the given registry to control which
 // analyzers run. Pass a registry from DefaultRegistry().ForPolicy(policy).
 func ScanSkillFiltered(skillPath string, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
 	disabled := disabledIDsGlobal()
-	return scanSkillImpl(skillPath, nil, disabled, registry, follow...)
+	return scanSkillImpl(skillPath, nil, nil, disabled, registry, follow...)
 }
 
 // ScanSkillFilteredForProject is like ScanSkillFiltered but uses project-mode rules.
@@ -80,26 +105,16 @@ func ScanSkillFilteredForProject(skillPath, projectRoot string, registry *Regist
 		return nil, fmt.Errorf("load project rules: %w", err)
 	}
 	disabled := disabledIDsForProject(projectRoot)
-	return scanSkillImpl(skillPath, rules, disabled, registry, follow...)
+	return scanSkillImpl(skillPath, nil, rules, disabled, registry, follow...)
 }
 
-// ScanExtra scans fetched extras with Cursor rule files enabled.
-func ScanExtra(skillPath, projectRoot string, follow *sourcewalk.Follow) (*Result, error) {
-	if projectRoot != "" {
-		rules, err := RulesWithProject(projectRoot)
-		if err != nil {
-			return nil, fmt.Errorf("load project rules: %w", err)
-		}
-		return scanDirectory(skillPath, rules, disabledIDsForProject(projectRoot), nil, true, follow)
-	}
-	return scanDirectory(skillPath, nil, disabledIDsGlobal(), nil, true, follow)
+// scanSkillImpl reads what .metadata.json records for the skill, unless newSource
+// names the repository of a copy that is not recorded yet.
+func scanSkillImpl(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
+	return scanDirectory(skillPath, newSource, activeRules, disabled, registry, false, follow...)
 }
 
-func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
-	return scanDirectory(skillPath, activeRules, disabled, registry, false, follow...)
-}
-
-func scanDirectory(skillPath string, activeRules []rule, disabled map[string]bool, registry *Registry, cursorRules bool, follow ...*sourcewalk.Follow) (*Result, error) {
+func scanDirectory(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, cursorRules bool, follow ...*sourcewalk.Follow) (*Result, error) {
 	logicalPath := skillPath
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -326,6 +341,7 @@ func scanDirectory(skillPath string, activeRules []rule, disabled map[string]boo
 	skillCtx := &AnalyzeContext{
 		ReferenceRoot:      skillPath,
 		SkillPath:          logicalPath, // Central metadata belongs to the logical source.
+		NewSource:          newSource,
 		MDFiles:            mdFiles,
 		FileCache:          fileCache,
 		BundledDiagnostics: bundledDiagnostics,
@@ -459,7 +475,7 @@ func scanFileUnifiedMarkdown(
 			})
 		}
 	}
-	return staticFindings, dfFindings
+	return attachMetadataUsage(staticFindings, text), dfFindings
 }
 
 // scanFileUnifiedPlain handles non-markdown files: static rules and tier
@@ -536,7 +552,7 @@ func scanFileUnifiedPlain(
 		dfFindings = analyzeShellBlock(allLines, 0, relPath)
 	}
 
-	return staticFindings, dfFindings
+	return attachMetadataUsage(staticFindings, text), dfFindings
 }
 
 // rulePrefilterAllows applies a conservative literal prefilter before regex.
@@ -728,7 +744,7 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 	disabled := disabledIDsForProject(projectRoot)
 	outputs := make([]ScanOutput, len(paths))
 	for i, path := range paths {
-		outputs[i].Result, outputs[i].Err = scanSkillImpl(path, rules, disabled, registry, follow)
+		outputs[i].Result, outputs[i].Err = scanSkillImpl(path, nil, rules, disabled, registry, follow)
 	}
 	return outputs, nil
 }

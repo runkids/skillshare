@@ -319,8 +319,9 @@ func resolveProjectTargetPath(projectRoot, configPath, builtinDefault string) st
 	if path == "" {
 		return ""
 	}
+	path = ExpandPath(path)
 	if filepath.IsAbs(path) {
-		return ExpandPath(path)
+		return path
 	}
 	return filepath.Join(projectRoot, filepath.FromSlash(path))
 }

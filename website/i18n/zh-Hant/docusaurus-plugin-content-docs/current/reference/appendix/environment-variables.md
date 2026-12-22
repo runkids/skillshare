@@ -251,7 +251,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI 與 TUI 輸出的配色：`light`、`dark` 或 `auto`。值為 `auto`、未知值或未設定時，skillshare 會向終端機查詢背景色，無法查詢或沒有回應就使用 `dark`。[`doctor`](/docs/reference/commands/doctor) 會回報目前使用的主題。
+CLI 與 TUI 輸出的配色：`light`、`dark` 或 `auto`。值為 `auto`、未知值或未設定時，skillshare 會向終端機查詢背景色，最多等待 300 毫秒。沒有回應時，若有設定 `COLORFGBG` 就從中讀取背景色，否則使用 `dark`。設為 `light` 或 `dark` 時不會查詢。[`doctor`](/docs/reference/commands/doctor) 會回報目前使用的主題。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -269,7 +269,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-在 Windows 以外，只有 stdin 和 stdout 都是終端機、未設定 `CI`，且 `TERM` 既不為空也不是 `dumb` 時，skillshare 才會向終端機查詢背景色。其他情況下，未設定 `SKILLSHARE_THEME` 時，使用 `dark` 配色。
+在 Windows 以外，只有 stdin 和 stdout 都是終端機、未設定 `CI`，且 `TERM` 既不為空也不是 `dumb` 時，skillshare 才會向終端機查詢背景色。其他情況下，未設定 `SKILLSHARE_THEME` 時，使用 `dark` 配色。在 screen 或 tmux 中（`TERM` 以 `screen` 或 `tmux` 開頭）不會查詢，只讀取 `COLORFGBG`。
 
 ---
 
@@ -522,6 +522,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS 封存檔 {#archive-limits}
+
+[從 HTTPS 封存檔 URL 安裝的技能](/docs/reference/commands/install#https-zip-archives)的上限。每個變數都接受正整數；其他值會沿用預設值，大於 `1099511627776`（1 TiB）的值視為該值。預設值與 Vercel 的 `skills` CLI 相同。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+封存檔下載的最大大小，以位元組為單位。預設 `10485760`（10 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+解壓縮後檔案的總大小上限，以位元組為單位。預設 `26214400`（25 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+一個封存檔最多可包含的項目數。預設 `1000`。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 這些標準 Git 環境變數會被傳遞給所有 git 操作。對於使用自簽憑證或內部 CA 的自架 Git 伺服器（GitLab、Gitea 等）非常實用。
@@ -590,6 +612,7 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) 也會計算這個絕對路徑資料夾中 Pi session 記錄裡的 skill 載入 |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 與 `PI_CODING_AGENT_DIR` 一樣，會阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
 | `PI_CONFIG_FILES` | Oh My Pi | 由於設定疊加層可能改變它，會把已啟用的 OMP 擴充功能回報為未知 |
+| `XDG_DATA_HOME` | Muse Code | Muse 把已安裝的 plugin 存放在 `$XDG_DATA_HOME/muse` 底下。Skillshare 會把它安裝到那裡的 [plugin](/docs/reference/commands/plugin) 綁定到該資料夾，因此變數改變後，在你改回之前會阻止它們。Muse 帳號的 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 只會為該帳號設為 `XDG_DATA_HOME`；當該變數指向某個帳號的 store 時，一般的 `muse` target 會被阻止 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，取代 `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全域 skills、agents、指令檔以及 Goose 的 MCP `config.yaml` 放入工具讀取它們的位置；參見[各工具自己的資料夾變數](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全域 skills 放入 `<CLAW_CONFIG_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
@@ -663,6 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 驗證（備援） | 無 |
 | `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
 | `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 封存檔下載的最大大小（位元組） | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 封存檔解壓縮後的大小上限（位元組） | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 封存檔最多可包含的項目數 | `1000` |
 | `GIT_SSL_CAINFO` | 自訂 CA 憑證組合檔路徑 | 系統預設值 |
 | `GIT_SSL_NO_VERIFY` | 停用 SSL 憑證驗證 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 指令 | Git 的預設值；`init --remote` 檢查使用 batch 模式 |

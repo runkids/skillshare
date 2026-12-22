@@ -1052,7 +1052,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		pl.note(target, path, r.Root, r.Entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare, so it is not removed; explicitly replace to stop managing it")
 	}
 	f.created = p.state.Created[path] || !doc.hasSection && slices.ContainsFunc(f.ops, func(op elementOp) bool { return op.Value != nil })
-	after, positions, err := doc.edit(f.ops, track, f.created)
+	after, positions, err := doc.edit(path, f.ops, track, f.created)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

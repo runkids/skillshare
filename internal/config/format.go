@@ -1,11 +1,11 @@
 package config
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -37,13 +37,13 @@ func marshalConfig(v any, header []byte, existing []byte) ([]byte, error) {
 		sortSections(&doc)
 		keepComments(&doc, existing)
 	}
-	data, err := utils.MarshalYAML(&doc)
+	data, err := utils.MarshalConfigYAML(&doc)
 	if err != nil {
 		return nil, err
 	}
 	out := append([]byte{}, header...)
 	out = append(out, '\n')
-	return append(out, spaceSections(data)...), nil
+	return append(out, data...), nil
 }
 
 func sortSections(m *yaml.Node) {
@@ -197,13 +197,8 @@ func copyComments(old, cur *yaml.Node, l *links) {
 	switch {
 	case old.Kind == yaml.MappingNode && cur.Kind == yaml.MappingNode:
 		for i := 0; i+1 < len(old.Content); i += 2 {
-			j := 0
-			for ; j+1 < len(cur.Content); j += 2 {
-				if cur.Content[j].Value == old.Content[i].Value {
-					break
-				}
-			}
-			if j+1 >= len(cur.Content) {
+			j := keyIndex(cur, old.Content[i].Value)
+			if j < 0 {
 				if old.Content[i].Tag == "!!merge" {
 					// relinkMerge writes it back with its comments, or hands them on.
 					l.merges = append(l.merges, mergeEntry{old, cur, old.Content[i], old.Content[i+1]})
@@ -239,6 +234,20 @@ func copyComments(old, cur *yaml.Node, l *links) {
 		return
 	}
 	footOrphans(cur, orphaned)
+}
+
+// keyIndex returns the position of key in the mapping m, or -1. On Windows a ~\
+// key also finds the / spelling it is saved with.
+func keyIndex(m *yaml.Node, key string) int {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return i
+		}
+	}
+	if slashed := utils.SlashTildePath(key); slashed != key {
+		return keyIndex(m, slashed)
+	}
+	return -1
 }
 
 // footOrphans puts the comments of removed entries that no entry follows on the
@@ -565,8 +574,9 @@ func allComments(n *yaml.Node) string {
 
 // itemIdentity names a sequence item: its value for a scalar, and for a
 // mapping its `name` value (so `- claude` and `- name: claude` are the same
-// target) or, failing that, its first scalar key and value. Items without one
-// ("" for a nested list) never match.
+// target) or, failing that, its first scalar key and value, with the / that
+// folding writes so a path saved as ~\x on Windows still matches. Items without
+// one ("" for a nested list) never match.
 func itemIdentity(n *yaml.Node) string {
 	switch n.Kind {
 	case yaml.AliasNode:
@@ -581,7 +591,7 @@ func itemIdentity(n *yaml.Node) string {
 		}
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			if n.Content[i+1].Kind == yaml.ScalarNode {
-				return n.Content[i].Value + "=" + n.Content[i+1].Value
+				return n.Content[i].Value + "=" + filepath.ToSlash(n.Content[i+1].Value)
 			}
 		}
 	}
@@ -635,25 +645,4 @@ func aliasesFollowAnchors(n *yaml.Node, anchors map[string]bool) bool {
 		}
 	}
 	return true
-}
-
-// spaceSections inserts a blank line before each top-level key, or before the
-// comment block that heads it. Nested content is always indented, so a line
-// starting in column 0 (other than a sequence item) begins a section.
-func spaceSections(data []byte) []byte {
-	lines := bytes.SplitAfter(data, []byte("\n"))
-	var out bytes.Buffer
-	prev := []byte(nil)
-	for _, line := range lines {
-		if len(line) == 0 {
-			continue
-		}
-		top := line[0] != ' ' && line[0] != '\n' && line[0] != '-'
-		if top && prev != nil && prev[0] != '\n' && prev[0] != '#' {
-			out.WriteByte('\n')
-		}
-		out.Write(line)
-		prev = line
-	}
-	return out.Bytes()
 }

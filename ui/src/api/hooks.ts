@@ -10,6 +10,7 @@ export const hookAgents = [
   'droid',
   'qwen',
   'antigravity',
+  'muse',
   'pi',
   'omp',
   'amp',

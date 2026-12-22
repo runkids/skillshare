@@ -8,11 +8,6 @@ import (
 	"strings"
 )
 
-// ListingReferenceWindow is the context window, in tokens, at which a limit
-// given as a share of the window is compared. Agents scale such a limit with
-// the model, so the comparison names the window it assumes.
-const ListingReferenceWindow = 200000
-
 // Units a skill listing limit, its native setting and skills.listing_budget
 // are expressed in.
 const (
@@ -27,8 +22,15 @@ const (
 // is set.
 type skillListingSpec struct {
 	Fraction float64 `yaml:"fraction,omitempty"`
-	Chars    int     `yaml:"chars,omitempty"`
-	Tokens   int     `yaml:"tokens,omitempty"`
+	// Window is the context window, in tokens, at which Fraction is compared.
+	// The runtime scales such a limit with the model, so this is the window its
+	// current models run with, and the comparison names it.
+	Window int `yaml:"window,omitempty"`
+	// CharsPerToken is set for a runtime that turns its share of the window
+	// into a number of characters: how many it takes for one token.
+	CharsPerToken int `yaml:"chars_per_token,omitempty"`
+	Chars         int `yaml:"chars,omitempty"`
+	Tokens        int `yaml:"tokens,omitempty"`
 	// DescriptionCap is the length, in characters, past which the runtime cuts
 	// one description.
 	DescriptionCap int `yaml:"description_cap,omitempty"`
@@ -82,8 +84,13 @@ type SkillListing struct {
 	Via string
 	// Unit is what Limit, a listing's size and skills.listing_budget are
 	// measured in: the native setting's unit when the Agent has one, else the
-	// default's. A share of the window is compared in tokens.
+	// default's. LimitIn says what a share of the window is compared in.
 	Unit string
+	// Window is the context window a share of it is compared at, and
+	// CharsPerToken the characters the Agent takes for one of its tokens, 0
+	// when the Agent measures its listing in tokens.
+	Window        int
+	CharsPerToken int
 	// Limit is the default limit, or the target's skills.listing_budget, in Unit.
 	Limit float64
 	// Default is the Agent's default limit in Unit, which applies when neither
@@ -108,12 +115,16 @@ type SkillListing struct {
 	Setting *ListingSetting
 }
 
-// LimitIn returns the limit in the unit a listing is measured in: characters,
-// or tokens at ListingReferenceWindow for a share of the window.
+// LimitIn returns the limit in the unit a listing is measured in. A share of
+// the window is taken at Window, in the Agent's characters or in tokens.
 func (s SkillListing) LimitIn(limit float64) (float64, string) {
 	switch s.Unit {
 	case ListingUnitFraction:
-		return math.Round(limit * ListingReferenceWindow), ListingUnitTokens
+		share := limit * float64(s.Window)
+		if s.CharsPerToken > 0 {
+			return math.Round(share * float64(s.CharsPerToken)), ListingUnitChars
+		}
+		return math.Round(share), ListingUnitTokens
 	default:
 		return limit, s.Unit
 	}
@@ -143,6 +154,8 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 	out := SkillListing{
 		Agent:               spec.Name,
 		Via:                 via,
+		Window:              l.Window,
+		CharsPerToken:       l.CharsPerToken,
 		DescriptionCapChars: l.DescriptionCap,
 		Shared:              l.Shared,
 		HidesManualOnly:     l.HidesManualOnly,

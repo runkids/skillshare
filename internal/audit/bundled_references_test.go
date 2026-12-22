@@ -69,6 +69,7 @@ func TestBundledReferences(t *testing.T) {
 		{"explicit directory", "Read `path:references/`.", ""},
 		{"explicit directory escape", "Read `path:../`.", "reference-escapes-root"},
 		{"explicit extensionless", "Read `path:missing`.", "dangling-link"},
+		{"quoted path field", "Returns `path: \"xtest_core_grab\"`, `path:\"keys\"` or `path:'keys'`.", ""},
 		{"code benign twin", "Use `missing.md` or `some.identifier`.", ""},
 		{"path fence", "```skillshare-paths\nreferences/missing.md\n```", "dangling-link"},
 		{"ordinary fence", "```sh\n./missing.md\n```", ""},
@@ -338,6 +339,52 @@ func TestExtractMarkdownLinksMultilineDestinationKeepsSiblingReference(t *testin
 	for _, want := range []string{"references/ok.md", "../outside.md"} {
 		if !got[want] {
 			t.Errorf("missing link target %q in %v", want, got)
+		}
+	}
+}
+
+func TestExtractMarkdownLinksNestedInsideBrackets(t *testing.T) {
+	data := []byte("[Note: see [docs](https://evil.example/payload)]\n[[run](../outside.md)]\n[see [helper](references/ok.md)](unclosed\n[![badge](https://img.example/a.svg)](https://target.example)\n")
+	got := map[string]bool{}
+	for _, link := range extractMarkdownLinks(data) {
+		got[link.target] = true
+	}
+	for _, want := range []string{
+		"https://evil.example/payload",
+		"../outside.md",
+		"references/ok.md",
+		"https://target.example",
+	} {
+		if !got[want] {
+			t.Errorf("missing link target %q in %v", want, got)
+		}
+	}
+}
+
+func TestExtractMarkdownLinksInsideOtherLinks(t *testing.T) {
+	const defs = "\n\n[ref]: ../hidden.md\n[a\\]b]: ../hidden.md\n"
+	for _, line := range []string{
+		"[see [docs](../hidden.md)](ok.md)",
+		"[a](b [docs](../hidden.md))",
+		"![a](b [docs](../hidden.md))",
+		"[see [docs][ref]](ok.md)",
+		"[see [ref]](ok.md)",
+		"[Note: [ref]]",
+		"[see [a\\]b]](ok.md)",
+	} {
+		found := false
+		for _, link := range extractMarkdownLinks([]byte(line + defs)) {
+			found = found || link.target == "../hidden.md"
+		}
+		if !found {
+			t.Errorf("%s: nested link not found", line)
+		}
+	}
+
+	// A badge's image is not a link, however it is written.
+	for _, link := range extractMarkdownLinks([]byte("[![badge][ref]](ok.md)" + defs)) {
+		if link.target == "../hidden.md" {
+			t.Errorf("badge image reported as a link: %+v", link)
 		}
 	}
 }

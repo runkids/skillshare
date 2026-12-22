@@ -169,6 +169,7 @@
         "antigravity": {"$ref": "#/$defs/commandBinding"},
         "antigravity-cli": {"$ref": "#/$defs/commandBinding"},
         "agy": {"$ref": "#/$defs/commandBinding"},
+        "muse": {"$ref": "#/$defs/commandBinding"},
         "pi": {"$ref": "#/$defs/codeBinding"},
         "omp": {"$ref": "#/$defs/codeBinding"},
         "amp": {"$ref": "#/$defs/codeBinding"},
@@ -191,13 +192,14 @@
         "antigravity": {"$ref": "#/$defs/commandBinding"},
         "antigravity-cli": {"$ref": "#/$defs/commandBinding"},
         "agy": {"$ref": "#/$defs/commandBinding"},
+        "muse": {"$ref": "#/$defs/commandBinding"},
         "pi": {"$ref": "#/$defs/codeBinding"},
         "omp": {"$ref": "#/$defs/codeBinding"},
         "amp": {"$ref": "#/$defs/codeBinding"},
         "opencode": {"$ref": "#/$defs/openCodeBinding"}
       },
       "patternProperties": {
-        "^(?!(claude|codex|gemini|qwen|copilot|cursor|droid|factory|antigravity|antigravity-cli|agy|pi|omp|amp|opencode|git)$)[A-Za-z0-9][A-Za-z0-9._-]*$": {
+        "^(?!(claude|codex|gemini|qwen|copilot|cursor|droid|factory|antigravity|antigravity-cli|agy|muse|pi|omp|amp|opencode|git)$)[A-Za-z0-9][A-Za-z0-9._-]*$": {
           "description": "Account keys are declared under targets with agent and config_dir and are valid in global config only.",
           "anyOf": [{"$ref": "#/$defs/commandBinding"}, {"$ref": "#/$defs/openCodeBinding"}]
         }

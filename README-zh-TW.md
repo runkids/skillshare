@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.4 — dashboard 的同步頁面現在會分開顯示專案目標和全域目標：每項變更先列全域目標的 logo，再用一個資料夾標籤裝專案的工具；目標篩選可以只看全域或單一專案，連同該專案的 MCP 和 hooks 變更。MCP 匯入和 TUI 編輯器會把 `npx -y foo` 這類指令拆成指令和參數，這是 Pi 1.8 現在的要求；設了 `oauth.clientRegistration: "auto"` 的 Pi 伺服器也能再次儲存，`analyze` 也會讀取用 `PI_CODING_AGENT_SESSION_DIR` 搬走的 Pi 工作階段。專案現在可以在 skill 和 agent 都關閉時儲存。 [dashboard 參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/ui) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 外掛現在能追蹤同一個 GitHub 儲存庫裡的發佈分支。若 Codex 外掛宣告 hooks，Skillshare 會提醒你到 `/hooks` 檢查。稽核結果會列出標記的中繼資料位址在同一檔案中的使用位置。新增 Crow 支援。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

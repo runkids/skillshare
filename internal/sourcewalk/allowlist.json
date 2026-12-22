@@ -1104,12 +1104,28 @@
     "note": "Copy individual skill directory contents"
   },
   {
-    "file": "internal/sync/sync.go",
-    "function": "mergeDirectories",
-    "callee": "filepath.Walk",
-    "root": "src",
+    "file": "internal/sync/manifest.go",
+    "function": "hasGitDir",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
     "reason": "target",
-    "note": "Merge existing target contents into source during migration"
+    "note": "Look for a repository in one copy of a target before sync replaces it"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "os.ReadDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Target entries to migrate before symlink mode replaces the folder"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "filepath.Walk",
+    "root": "root",
+    "reason": "target",
+    "note": "Compare one target entry with the source during migration"
   },
   {
     "file": "internal/sync/discover_walk.go",

@@ -47,6 +47,8 @@ irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 C:\Users\YourName\AppData\Roaming\skillshare\
 ```
 
+macOS나 Linux와 공유하는 config는 경로에 `/`를 써야 합니다. Windows에서 skillshare가 config를 저장하면 `projects:`와 `mcp.projects` 아래의 `~`로 시작하는 프로젝트 폴더와 프로젝트 config의 상대 경로를 `/`로 기록하고, `\`로 되어 있던 경로도 고칩니다. `C:\work` 같은 절대 경로는 입력한 그대로 유지됩니다. 대시보드의 원본 YAML 편집기는 입력한 내용을 그대로 저장합니다.
+
 ### Where are target directories?
 
 ```

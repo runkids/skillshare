@@ -86,6 +86,15 @@ describe('ruleMatchesRow', () => {
     const row = settingsRow('/opt/moshi/bin/moshi-hook stop', 'echo mine');
     expect(ruleMatchesRow({ command: '*/moshi-hook *' }, row)).toBe(false);
   });
+  it('needs the commands a Muse handler runs on Windows and on failure to match too', () => {
+    const row = settingsRow('/opt/moshi/bin/moshi-hook stop');
+    const handler = (row.candidate.entry.bindings.claude.events as { Stop: { hooks: object[] }[] })
+      .Stop[0].hooks;
+    handler[0] = { ...handler[0], onFailure: { type: 'command', command: 'echo mine' } };
+    expect(ruleMatchesRow({ command: '*/moshi-hook *' }, row)).toBe(false);
+    handler[0] = { type: 'command', commandWindows: 'echo mine' };
+    expect(ruleMatchesRow({ command: '*/moshi-hook *' }, row)).toBe(false);
+  });
   it('offers each group’s program when an event mixes the user’s hooks with a tool’s', () => {
     const row = groupsRow(['~/bin/guard.sh'], ['/opt/moshi/bin/moshi-hook pre']);
     expect(commandRules(row).map((r) => r.rule)).toEqual([

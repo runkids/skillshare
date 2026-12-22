@@ -95,14 +95,18 @@ CLI that is installed but failing, and every other action still block.
 `sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
 `--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
+Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
+
+After a successful install or update of a Codex plugin that declares hooks, Skillshare reminds you to review them in `/hooks`. If an open session still reports the old error, resume it.
+
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
-| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
 | `--share` | Record the imported plugin's [native ID and marketplace](#native-ids) in shared config, so other machines install it from the Agent's marketplace (`import` from Claude or Codex) |
 | `--accept-native` | Let `sync` or `update` install the [native IDs](#native-ids) shared config declares, from the Agent's own marketplace; needed when no terminal or dashboard review approves them |
 | `--machine-local` | Save `enable` or `disable` for [this machine only](#machine-local), in its plugin state instead of the shared config |
@@ -204,6 +208,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, root `plugin.json`, or Claude manifest accepted by `agy` | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude manifest, or Agent Plugins root manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | Grok Build | `.grok-plugin/plugin.json` or Claude manifest | Import/remove only; native trust required for install | No | Update natively |
+| Muse Code | `.muse-plugin/plugin.json`, Claude or Codex manifest, or Agent Plugins root manifest | Yes | No | Install the refreshed snapshot again; a plugin disabled in Muse stays disabled |
 | Kimi Code | `kimi.plugin.json` or `.kimi-plugin/plugin.json` | Discovery only | No | Not automated |
 | Hermes | `.hermes-plugin/plugin.yaml` | Discovery only | No | Not automated |
 | Devin | `.devin-plugin/plugin.json` | Discovery only | No | Not automated |
@@ -221,7 +226,7 @@ A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs 
 
 ### Another account of an Agent {#accounts}
 
-A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
+A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir` (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
 
 ```yaml
 targets:
@@ -236,6 +241,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 An account with [`cli`](/docs/reference/targets/configuration#agent-config-dir) runs that compatible CLI instead, such as `omo` for a Pi account, against the same config directory. A Pi account also sets `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`, which Pi forks read before `PI_CODING_AGENT_DIR`. If the CLI cannot be found, the operation fails; Skillshare does not fall back to the Agent's own.
+
+A Muse account is a plugin target when it has [`data_dir`](/docs/reference/targets/configuration#agent-config-dir). Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which `config_dir` does not cover, so Skillshare runs `muse` with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders above `config_dir` and `data_dir`. A Muse account without `data_dir` gets no plugins, because its Muse would share your own plugin store.
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+If you start that Muse with `XDG_CONFIG_HOME=~/muse-config` and `XDG_DATA_HOME=~/muse-data`, set `config_dir: ~/muse-config/muse` and `data_dir: ~/muse-data/muse`.
+
+When `XDG_DATA_HOME` in the shell running Skillshare points at an account's store, the `muse` target is blocked, since it would manage the account's plugins as yours. Run Skillshare from a shell without it to manage your own Muse plugins.
 
 The account takes the operations of the Agent it belongs to and keeps its own bindings under its own name, so a plugin can be installed in one account and not in the other. Accounts exist in global scope only: a project's plugins belong to the project, not to one account. `--target` and `--from` accept the account name, and the terminal picker and the dashboard's Plugins page list it next to the Agents.
 
@@ -771,6 +790,22 @@ Copilot and Antigravity CLI installs use reviewed local snapshots. Imports have
 no reviewed source for reinstall: after removal, install in the native client and
 sync again. Grok also requires native trust before install/reinstall. Skillshare
 never supplies native trust approval flags.
+
+Muse Code installs the reviewed snapshot with `muse plugins install` and removes it
+with `muse plugins remove`, which keeps the plugin's data folder. Muse reads one
+manifest, in this order: an Agent Plugins root `plugin.json`, `.muse-plugin/plugin.json`,
+`.claude-plugin/plugin.json`, then `.codex-plugin/plugin.json`. Of a Claude or Codex
+package it runs skills, commands, hooks and MCP servers, so a package with none of
+them is not offered to Muse. Skills and commands work once the plugin is installed.
+Hooks, MCP servers and agent definitions stay off until you run
+`muse plugins approve`, which Skillshare never runs, and any change to the package
+sends approved ones back to review. Muse refuses a plugin whose MCP server is not
+stdio or sets `env`; the error names the `muse plugins validate` command that shows
+why. Muse plugin names are lowercase, so a package named otherwise is blocked. When
+Muse already has a plugin of that name installed from a folder of your own, Skillshare
+leaves it alone: it neither installs over it nor removes it. A plugin you disabled in Muse stays disabled after an update,
+or after `manage` or a source change replaces it. Muse plugins are global only, because Muse's project scope still installs into
+your own plugin store.
 
 ## Compatibility and boundaries
 

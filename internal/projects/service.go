@@ -154,6 +154,7 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err != nil {
 		return Result{}, err
 	}
+	root = utils.SlashTildePath(root)
 	// An adapter may already have selected one declaration by its unique name.
 	// Preserve that exact key; HTTP resolves roots before calling Put.
 	found := root

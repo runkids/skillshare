@@ -251,7 +251,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI와 TUI 출력의 팔레트로, `light`, `dark`, `auto` 중 하나입니다. `auto`이거나 알 수 없는 값이거나 설정하지 않으면 skillshare는 터미널에 배경색을 물어보고, 물어볼 수 없거나 응답이 없으면 `dark`를 사용합니다. 사용 중인 테마는 [`doctor`](/docs/reference/commands/doctor)가 보고합니다.
+CLI와 TUI 출력의 팔레트로, `light`, `dark`, `auto` 중 하나입니다. `auto`이거나 알 수 없는 값이거나 설정하지 않으면 skillshare는 터미널에 배경색을 물어보고 응답을 최대 300밀리초 기다립니다. 응답이 없으면 `COLORFGBG`가 설정된 경우 그 값에서 배경색을 읽고, 아니면 `dark`를 사용합니다. `light`나 `dark`로 설정하면 물어보지 않습니다. 사용 중인 테마는 [`doctor`](/docs/reference/commands/doctor)가 보고합니다.
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -269,7 +269,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정되어 있지 않으며, `TERM`이 비어 있지도 `dumb`이지도 않을 때만 skillshare가 터미널에 배경색을 묻습니다. 그 외에는 `SKILLSHARE_THEME`가 없으면 `dark` 팔레트를 사용합니다.
+Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정되어 있지 않으며, `TERM`이 비어 있지도 `dumb`이지도 않을 때만 skillshare가 터미널에 배경색을 묻습니다. 그 외에는 `SKILLSHARE_THEME`가 없으면 `dark` 팔레트를 사용합니다. screen이나 tmux 안에서는(`TERM`이 `screen` 또는 `tmux`로 시작하면) 묻지 않고 `COLORFGBG`만 읽습니다.
 
 ---
 
@@ -522,6 +522,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS 아카이브 {#archive-limits}
+
+[HTTPS 아카이브 URL에서 설치한 skill](/docs/reference/commands/install#https-zip-archives)에 적용되는 제한입니다. 각 값은 양의 정수를 받으며, 그 밖의 값이면 기본값을 유지하고, `1099511627776`(1 TiB)보다 큰 값은 그 값으로 취급합니다. 기본값은 Vercel `skills` CLI와 같습니다.
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+아카이브 다운로드의 최대 크기(바이트)입니다. 기본값은 `10485760`(10 MiB)입니다.
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+압축 해제한 파일 전체의 최대 크기(바이트)입니다. 기본값은 `26214400`(25 MiB)입니다.
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+아카이브 하나에 들어갈 수 있는 최대 항목 수입니다. 기본값은 `1000`입니다.
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 이 표준 Git 환경 변수들은 모든 git 작업에 전달됩니다. 자체 서명 인증서나 내부 CA를 사용하는 자체 호스팅 Git 서버(GitLab, Gitea 등)에서 유용합니다.
@@ -590,6 +612,7 @@ skillshare가 동기화하는 대상 도구에 속한 변수입니다. 각 도�
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage)는 이 절대 경로 폴더에 있는 Pi 세션 로그의 skill 로드도 집계합니다 |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR`과 마찬가지로 OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다 |
 | `PI_CONFIG_FILES` | Oh My Pi | 설정 오버레이가 바꿀 수 있으므로 활성화된 OMP 확장을 알 수 없음으로 보고합니다 |
+| `XDG_DATA_HOME` | Muse Code | Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관합니다. Skillshare는 그곳에 설치한 [plugin](/docs/reference/commands/plugin)을 해당 폴더에 묶어 두므로, 변수가 바뀌면 원래대로 되돌릴 때까지 이를 차단합니다. Muse 계정의 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)는 그 계정에만 `XDG_DATA_HOME`으로 설정됩니다. 변수가 계정의 저장소를 가리키는 동안에는 일반 `muse` target이 차단됩니다 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target의 홈으로, `~/.config/herdr-app` 대신 사용됩니다 |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | 전역 skills, agents, 지침 파일과 Goose의 MCP `config.yaml`은 도구가 읽는 위치에 들어갑니다. [각 도구 자체의 폴더 변수](/docs/reference/targets/supported-targets#tool-folder-variables)를 참고하세요 |
 | `CLAW_CONFIG_HOME` | Claw Code | 전역 skills는 `<CLAW_CONFIG_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
@@ -663,6 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 범용 git clone 인증 (대체 값) | 없음 |
 | `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
 | `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령과 hooks가 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 아카이브 다운로드의 최대 크기(바이트) | `10485760` (10 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 아카이브 압축 해제 결과의 최대 크기(바이트) | `26214400` (25 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 아카이브의 최대 항목 수 | `1000` |
 | `GIT_SSL_CAINFO` | 커스텀 CA 인증서 번들 경로 | 시스템 기본값 |
 | `GIT_SSL_NO_VERIFY` | SSL 인증서 검증 비활성화 | `false` |
 | `GIT_SSH_COMMAND` | git용 SSH 명령 | git 기본값, `init --remote` 확인에는 배치 모드 |

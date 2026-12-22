@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.4 — dashboard의 동기화 페이지에서 프로젝트 타깃과 전역 타깃을 구분할 수 있습니다. 각 변경은 전역 타깃의 로고 뒤에 프로젝트의 도구를 담은 폴더 배지를 보여 주고, 타깃 필터로 목록을 전역 또는 한 프로젝트로 좁힐 수 있으며 그 프로젝트의 MCP와 hooks 변경도 포함됩니다. MCP 가져오기와 TUI 편집기는 Pi 1.8이 요구하는 대로 `npx -y foo` 같은 명령을 명령과 인수로 나눕니다. `oauth.clientRegistration: "auto"`인 Pi 서버도 다시 저장할 수 있고, `analyze`는 `PI_CODING_AGENT_SESSION_DIR`로 옮긴 Pi 세션도 읽습니다. 이제 skill과 agent를 모두 끈 프로젝트도 저장할 수 있습니다. [dashboard 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/ui) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.8 — Claude 플러그인이 같은 GitHub 저장소의 릴리스 브랜치를 추적할 수 있습니다. Codex 플러그인이 훅을 선언하면 `/hooks`에서 검토하도록 안내합니다. 감사 결과에는 감지된 메타데이터 주소가 같은 파일의 어디에서 쓰이는지 표시됩니다. Crow도 지원합니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

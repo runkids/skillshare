@@ -131,6 +131,7 @@ describe('Add target dialog', () => {
       'claude',
       '~/.claude-work',
       undefined,
+      undefined,
     );
   });
 
@@ -158,6 +159,44 @@ describe('Add target dialog', () => {
     await user.type(screen.getByLabelText('Config folder'), '~/.muse-work/muse');
     expect(screen.getByLabelText('Name')).toHaveValue('muse-work');
     expect(screen.getByText('~/.muse-work/muse/skills')).toBeInTheDocument();
+  });
+
+  // Muse reads plugins from $XDG_DATA_HOME/muse, which an account only has when given that folder.
+  it('asks for a plugin data folder only for a Muse account and sends it as dataDir', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AddTargetDialog
+            available={available}
+            existing={[]}
+            onClose={vi.fn()}
+            onAdded={vi.fn()}
+          />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Another account/ }));
+    expect(screen.queryByLabelText('Plugin data folder')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'muse' }));
+    await user.type(screen.getByLabelText('Config folder'), '~/.muse-work/muse');
+    await user.type(screen.getByLabelText('Plugin data folder'), 'share/muse-work');
+    expect(screen.getByRole('button', { name: 'Add muse-work' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('Plugin data folder'));
+    await user.type(screen.getByLabelText('Plugin data folder'), '~/.local/share/muse-work/other');
+    expect(screen.getByRole('button', { name: 'Add muse-work' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('Plugin data folder'));
+    await user.type(screen.getByLabelText('Plugin data folder'), '~/.local/share/muse-work/muse');
+    await user.click(screen.getByRole('button', { name: 'Add muse-work' }));
+    await waitFor(() =>
+      expect(api.addAgentConfigDir).toHaveBeenCalledWith(
+        'muse-work',
+        'muse',
+        '~/.muse-work/muse',
+        undefined,
+        '~/.local/share/muse-work/muse',
+      ),
+    );
   });
 
   // A compatible CLI such as omo can run an account's plugin commands.
@@ -189,6 +228,7 @@ describe('Add target dialog', () => {
         'claude',
         '~/.claude-work',
         'claude-beta',
+        undefined,
       ),
     );
   });

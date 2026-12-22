@@ -362,6 +362,7 @@ func ProjectGitignoreTarget(projectRoot, sourcePath string) (gitignoreDir, entry
 }
 
 func resolveProjectSourcePath(projectRoot, path string) string {
+	path = expandPath(path)
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
 	}
@@ -409,6 +410,7 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse project config: %w", err)
 	}
+	cfg.slashPaths()
 
 	threshold, err := normalizeAuditBlockThreshold(cfg.Audit.BlockThreshold)
 	if err != nil {
@@ -490,6 +492,41 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	return &cfg, nil
 }
 
+// slashPaths respells the relative and ~ paths of c with /, so a config edited on
+// Windows works for everyone who clones the project. Absolute paths belong to one
+// machine and stay as typed. It changes nothing outside Windows.
+func (c *ProjectConfig) slashPaths() {
+	paths := []*string{&c.Sources.MCP, &c.Sources.Skills, &c.Sources.Agents, &c.Sources.Extras}
+	for i := range c.Targets {
+		t := &c.Targets[i]
+		paths = append(paths, &t.Path)
+		for _, rc := range []*ResourceTargetConfig{t.Skills, t.Agents} {
+			if rc != nil {
+				paths = append(paths, &rc.Path, &rc.Extension)
+			}
+		}
+		if t.Instructions != nil {
+			paths = append(paths, &t.Instructions.Path)
+		}
+		for j := range t.Files {
+			paths = append(paths, &t.Files[j])
+		}
+	}
+	for i := range c.Extras {
+		paths = append(paths, &c.Extras[i].Source)
+		for j := range c.Extras[i].Targets {
+			t := &c.Extras[i].Targets[j]
+			paths = append(paths, &t.Path, &t.Extension)
+		}
+	}
+	for _, p := range paths {
+		// Write only on a change: another goroutine may be reading the same config.
+		if slashed := filepath.ToSlash(*p); slashed != *p && !filepath.IsAbs(*p) {
+			*p = slashed
+		}
+	}
+}
+
 // Save writes the project config to the active project directory under root.
 func (c *ProjectConfig) Save(projectRoot string) error {
 	return c.SaveIn(ProjectDir(projectRoot))
@@ -498,6 +535,7 @@ func (c *ProjectConfig) Save(projectRoot string) error {
 // SaveIn writes the project config into an explicit project directory. Use it
 // during init, when the directory is chosen rather than discovered.
 func (c *ProjectConfig) SaveIn(projectDir string) error {
+	c.slashPaths()
 	path := filepath.Join(projectDir, projectdir.ConfigFileName)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -559,13 +597,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 			continue
 		}
 
-		absPath := targetPath
-		if utils.HasTildePrefix(absPath) {
-			absPath = expandPath(absPath)
-		}
-		if !filepath.IsAbs(targetPath) {
-			absPath = filepath.Join(projectRoot, filepath.FromSlash(targetPath))
-		}
+		absPath := resolveProjectTargetPath(projectRoot, targetPath, "")
 
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
@@ -594,13 +626,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 			}
 		}
 		if agentPath != "" {
-			absAgentPath := agentPath
-			if utils.HasTildePrefix(absAgentPath) {
-				absAgentPath = expandPath(absAgentPath)
-			}
-			if !filepath.IsAbs(agentPath) {
-				absAgentPath = filepath.Join(projectRoot, filepath.FromSlash(agentPath))
-			}
+			absAgentPath := resolveProjectTargetPath(projectRoot, agentPath, "")
 			tc.Agents = &ResourceTargetConfig{
 				Path:      absAgentPath,
 				Mode:      ac.Mode,

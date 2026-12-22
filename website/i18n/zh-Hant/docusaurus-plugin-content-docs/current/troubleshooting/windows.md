@@ -47,6 +47,8 @@ irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 C:\Users\YourName\AppData\Roaming\skillshare\
 ```
 
+與 macOS 或 Linux 共用的設定檔，路徑必須使用 `/`。skillshare 在 Windows 上儲存設定檔時，會把 `projects:` 和 `mcp.projects` 底下以 `~` 開頭的專案資料夾，以及專案設定檔中的相對路徑寫成 `/`，原本是 `\` 的也會一併改正。`C:\work` 這類絕對路徑會保留你輸入的寫法。Dashboard 的原始 YAML 編輯器會原樣儲存你輸入的內容。
+
 ### Target 目錄在哪裡？
 
 ```

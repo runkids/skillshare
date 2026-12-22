@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.4 — a página Sync do dashboard agora diferencia alvos de projeto dos globais: cada mudança mostra os logos dos alvos globais e depois uma pílula de pasta com as ferramentas do projeto, e o filtro de alvos reduz a lista a Global ou a um projeto, incluindo suas mudanças de MCP e hooks. A importação de MCP e o editor TUI separam um comando como `npx -y foo` em comando e argumentos, como o Pi 1.8 agora exige; servidores Pi com `oauth.clientRegistration: "auto"` voltam a ser salvos, e `analyze` lê sessões do Pi movidas com `PI_CODING_AGENT_SESSION_DIR`. Um projeto agora pode ser salvo com skills e agents desligados. [Referência do dashboard →](https://skillshare.runkids.cc/docs/reference/commands/ui) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.8 — Os plugins do Claude podem acompanhar uma branch de lançamento no mesmo repositório do GitHub. Se um plugin do Codex declarar hooks, o Skillshare lembra você de revisá-los em `/hooks`. A auditoria mostra onde um endereço de metadados sinalizado é usado no mesmo arquivo. Agora há suporte ao Crow. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

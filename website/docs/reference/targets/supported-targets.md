@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 84 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 85 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **84 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **85 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -40,6 +40,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
   <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
@@ -135,6 +136,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
 <tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -258,6 +260,10 @@ GitLab Duo's user-level skills are experimental and require `glab duo cli --enab
 
 Run skillshare with the same native home overrides as the tool. An explicit skills path in your skillshare configuration remains unchanged; tool-specific configuration and alternative shared roots such as `DSH_AGENTS_HOME` require an explicit target path.
 
+## Crow
+
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+
 ## CUGA
 
 CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.toml`, and only while `[skills] root` keeps its default `cuga`. Syncing files alone does not enable discovery. See [CUGA's configuration guide](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills).
@@ -268,7 +274,7 @@ JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/
 
 ## Muse Code
 
-Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. For a second Muse home, add a target with `agent: muse` and `config_dir` set to what that Muse reads as `$XDG_CONFIG_HOME/muse` (see [Another account of an Agent](configuration.md#agent-config-dir)); it gets skills, agents and MCP servers. Run skillshare from a shell where `XDG_CONFIG_HOME` is not that home's, since the plain `muse` target would move there too. skillshare does not manage Muse hooks or plugins. See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
+Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. For a second Muse home, add a target with `agent: muse` and `config_dir` set to what that Muse reads as `$XDG_CONFIG_HOME/muse` (see [Another account of an Agent](configuration.md#agent-config-dir)); it gets skills, agents, MCP servers and hooks, and plugins when `data_dir` is set to what it reads as `$XDG_DATA_HOME/muse`. Run skillshare from a shell where `XDG_CONFIG_HOME` is not that home's, since the plain `muse` target would move there too. Its hooks are covered in [`skillshare hooks`](../commands/hooks.md#native-destinations); its plugins, in global mode only, are covered in [`skillshare plugin`](../commands/plugin.md). See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
 
 ## Targets under `~/.config` {#targets-under-config}
 
@@ -309,6 +315,7 @@ Some targets have alternative names for backward compatibility or convenience:
 | `agents` | `universal` | Legacy name |
 | `claude-code` | `claude` | Legacy name |
 | `claw-code` | `claw` | Full product name |
+| `crow-cli` | `crow` | Full product name |
 | `aider-desk` | `aiderdesk` | Hyphenated variant |
 | `codearts-agent` | `codearts` | With agent suffix |
 | `code-studio` | `codestudio` | Hyphenated variant |

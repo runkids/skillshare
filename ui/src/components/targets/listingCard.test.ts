@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalyzeSkillListing, AnalyzeTarget } from '../../api/client';
-import { budgetHint, cardUsage, meterWidths } from './listingCard';
+import { budgetHint, cardUsage, meterWidths, windowSize } from './listingCard';
 
 const usage = (agent: string, limit: number) =>
   ({ target: 'codex', agent, unit: 'tokens', listing: 3100, limit }) as AnalyzeSkillListing;
@@ -53,7 +53,7 @@ describe('meterWidths', () => {
 });
 
 describe('budgetHint', () => {
-  const fraction = { unit: 'fraction', max: 1, window: 200000 } as const;
+  const fraction = { unit: 'fraction', max: 1, window: 1000000 } as const;
 
   it('turns a typed share into a percent of the window', () => {
     expect(budgetHint(fraction, '0.01')).toEqual({
@@ -76,5 +76,14 @@ describe('budgetHint', () => {
     expect(budgetHint({ unit: 'chars' }, '')).toEqual({
       key: 'targetDetail.listing.hint.wholeOnly',
     });
+  });
+});
+
+describe('windowSize', () => {
+  it.each([
+    [200000, '200K'],
+    [1000000, '1M'],
+  ])('prints %i tokens as %s', (tokens, text) => {
+    expect(windowSize(tokens)).toBe(text);
   });
 });

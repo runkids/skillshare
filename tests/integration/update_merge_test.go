@@ -87,6 +87,52 @@ func TestUpdate_MergeLocallyModifiedSkill(t *testing.T) {
 	}
 }
 
+// A tracked repo has no merge of its own: --merge says so instead of being
+// ignored, in text and in JSON, and the local edit stays.
+func TestUpdate_MergeRefusedForDirtyTrackedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repoName := setupCleanTrackedRepo(t, sb, "merge-dirty")
+	skillFile := filepath.Join(sb.SourcePath, repoName, "my-skill", "SKILL.md")
+	sb.WriteFile(skillFile, "local edit")
+
+	for _, args := range [][]string{{"update", repoName, "--merge"}, {"update", repoName, "--merge", "--json"}} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "--merge does not apply to tracked repositories")
+	}
+	if got := sb.ReadFile(skillFile); got != "local edit" {
+		t.Fatalf("local edit changed: %q", got)
+	}
+	plain := sb.RunCLI("update", repoName)
+	plain.AssertFailure(t)
+	plain.AssertOutputNotContains(t, "--merge does not apply")
+	plain.AssertAnyOutputContains(t, "despite audit findings")
+}
+
+// A batch names the tracked repos --merge left alone and still updates the rest.
+func TestUpdateAll_MergeNamesDirtyTrackedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	dirty := setupCleanTrackedRepo(t, sb, "merge-all-dirty")
+	setupCleanTrackedRepo(t, sb, "merge-all-clean")
+	sb.WriteFile(filepath.Join(sb.SourcePath, dirty, "my-skill", "SKILL.md"), "local edit")
+
+	result := sb.RunCLI("update", "--all", "--merge")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, dirty+": uncommitted changes in repository; --merge does not apply to tracked repositories")
+
+	jsonResult := sb.RunCLI("update", "--all", "--merge", "--json")
+	jsonResult.AssertSuccess(t)
+	out := parseMergeJSON(t, jsonResult.Stdout)
+	if len(out.Items) != 1 || out.Items[0].Name != dirty || out.Items[0].Status != "skipped" ||
+		!strings.Contains(out.Items[0].Error, "--merge does not apply to tracked repositories") {
+		t.Fatalf("got items %+v, want %s skipped with the reason", out.Items, dirty)
+	}
+}
+
 // --all --merge merges modified skills one by one and updates the rest from
 // the shared fetch.
 func TestUpdateAll_MergeLocallyModifiedSkill(t *testing.T) {

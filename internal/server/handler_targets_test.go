@@ -636,6 +636,23 @@ func TestHandleAddTarget_AgentConfigDirCLI(t *testing.T) {
 	}
 }
 
+// dataDir is what a Muse account reads as $XDG_DATA_HOME/muse, which makes it a plugin target.
+func TestHandleAddTarget_MuseDataDir(t *testing.T) {
+	s, _ := newTestServer(t)
+	root := t.TempDir()
+	dir, data := filepath.Join(root, ".muse-work", "muse"), filepath.Join(root, "data", "muse")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/targets", strings.NewReader(`{"name":"muse-work","agent":"muse","configDir":"`+dir+`","dataDir":"`+data+`"}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
+	if want, _ := json.Marshal(data); !strings.Contains(rr.Body.String(), `"dataDir":`+string(want)) {
+		t.Errorf("dataDir was not listed: %s", rr.Body.String())
+	}
+}
+
 func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()

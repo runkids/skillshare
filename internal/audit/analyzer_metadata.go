@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"skillshare/internal/utils"
@@ -63,7 +65,12 @@ func (a *metadataAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 		return nil, nil
 	}
 
-	repoURL := readMetaRepoURL(ctx.SkillPath)
+	var repoURL string
+	if ctx.NewSource != nil {
+		repoURL = *ctx.NewSource
+	} else {
+		repoURL = readMetaRepoURL(ctx.SkillPath)
+	}
 
 	// Read SKILL.md frontmatter for name and description.
 	skillMDPath := filepath.Join(ctx.SkillPath, "SKILL.md")
@@ -232,7 +239,11 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 		return nil
 	}
 
+	var claims []string // as written, each once; the user accepts all of them together
 	for _, m := range matches {
+		if isFromProse(m[0], m[1], description) {
+			continue
+		}
 		claimed := ""
 		if m[1] != "" {
 			claimed = m[1]
@@ -250,19 +261,64 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 			continue
 		}
 
-		return &Finding{
-			Severity:   SeverityHigh,
-			Pattern:    rulePublisherMismatch,
-			Message:    fmt.Sprintf("skill claims origin %q but sourced from %q", claimed, owner),
-			File:       "SKILL.md",
-			Line:       0,
-			RuleID:     rulePublisherMismatch,
-			Analyzer:   AnalyzerMetadata,
-			Category:   CategoryTrust,
-			Confidence: 0.7,
+		if !slices.ContainsFunc(claims, func(c string) bool { return strings.EqualFold(c, claimed) }) {
+			claims = append(claims, claimed)
 		}
 	}
-	return nil
+	if len(claims) == 0 {
+		return nil
+	}
+	quoted := make([]string, len(claims))
+	for i, c := range claims {
+		quoted[i] = strconv.Quote(c)
+	}
+
+	return &Finding{
+		Severity:   SeverityHigh,
+		Pattern:    rulePublisherMismatch,
+		Message:    fmt.Sprintf("skill claims origin %s but sourced from %q", strings.Join(quoted, ", "), owner),
+		File:       "SKILL.md",
+		Line:       0,
+		RuleID:     rulePublisherMismatch,
+		Analyzer:   AnalyzerMetadata,
+		Category:   CategoryTrust,
+		Confidence: 0.7,
+		// Accepting this claim must not accept another one, or another source.
+		acceptanceContext: claimContext(owner, claims),
+	}
+}
+
+// claimContext binds an acceptance to the repository owner and the claims the
+// user saw, whatever order the text names them in.
+func claimContext(owner string, claims []string) string {
+	lower := strings.Split(strings.ToLower(strings.Join(claims, "\n")), "\n")
+	slices.Sort(lower)
+	return owner + ":" + strings.Join(lower, ",")
+}
+
+// isFromProse reports whether a match is ordinary text such as "hitches from
+// Instantiate": a bare "from" and one word, with nothing else to suggest a
+// publisher. A well-known organization or authority language still makes it a claim.
+func isFromProse(match, claimed, description string) bool {
+	if !strings.HasPrefix(strings.ToLower(match), "from") || len(strings.Fields(claimed)) != 1 {
+		return false
+	}
+	if isWellKnownOrg(claimed) || strings.EqualFold(claimed, "anthropic") {
+		return false
+	}
+	return len(authorityWordsIn(description)) == 0
+}
+
+// authorityWordsIn returns the authority words the text contains.
+func authorityWordsIn(text string) []string {
+	lower := strings.ToLower(text)
+	var found []string
+	for _, w := range authorityWords {
+		if strings.Contains(lower, w) {
+			found = append(found, w)
+		}
+	}
+	return found
 }
 
 // checkAuthorityLanguage detects authority claims ("official", "verified")
@@ -271,14 +327,7 @@ func checkAuthorityLanguage(description, repoURL string) *Finding {
 	if description == "" {
 		return nil
 	}
-	lower := strings.ToLower(description)
-
-	var found []string
-	for _, w := range authorityWords {
-		if strings.Contains(lower, w) {
-			found = append(found, w)
-		}
-	}
+	found := authorityWordsIn(description)
 	if len(found) == 0 {
 		return nil
 	}
@@ -304,6 +353,8 @@ func checkAuthorityLanguage(description, repoURL string) *Finding {
 		Analyzer:   AnalyzerMetadata,
 		Category:   CategoryTrust,
 		Confidence: 0.5,
+
+		acceptanceContext: claimContext(owner, found),
 	}
 }
 

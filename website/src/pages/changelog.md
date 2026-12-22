@@ -9,6 +9,129 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.8] - 2026-12-20
+
+### New Features
+
+#### Plugins
+
+- **Follow a Claude plugin's release branch** — when a marketplace uses `git-subdir` in the same GitHub repository, discovery shows the repository, folder and ref. Add reads the manifest from that folder. Check and update follow its ref, not the catalog branch. If the branch disappears, the installed copy stays in place. If a new ID would conflict with an existing install, preview shows both IDs. Refs: #1370, #1407.
+  ```bash
+  skillshare plugin discover Dangerboi/kata-plugin --target claude -g
+  skillshare plugin add Dangerboi/kata-plugin --plugin kata-cc --target claude -g --dry-run
+  ```
+- **Review Codex hooks after installation** — when a successful install or update includes hooks, Skillshare reminds you to review them in Codex with `/hooks`. Refs: #1395, #1400.
+
+#### Audit, MCP and targets
+
+- **See where a flagged metadata address is used** — `skillshare audit --format json` includes `relatedLocations` for same-file uses, such as checking whether a host is in a blocklist. The terminal and dashboard show this context without changing severity or blocking decisions. Refs: #1371, #1404, #1406.
+- **Change Pi tool exposure in one project** — on the project's MCP tab, edit a global server's Pi tool exposure. For example, set `exposure: direct` for one project while keeping the connection and credentials global. Refs: #1334, #1393.
+- **Sync skills to Crow** — Crow reads the universal skills folder. In a project, run `skillshare target add crow -p`. Refs: #1384, #1385.
+
+### Bug Fixes
+
+- **Portable Windows paths** — saving configuration on Windows now uses forward slashes for home-relative paths, including project folders in `mcp.projects`, and for relative paths in project config. Absolute Windows paths stay unchanged. Refs: #1382, #1387, #1388.
+- **MCP settings** — saving changes preserves blank lines between configuration sections. Refs: #1389.
+- **Herdr Library** — the In sync list shows up to 150 items per page across groups. Filtering still searches the whole list and returns to page one. Refs: #1372, #1405.
+
+### Performance
+
+- **Install several skills from one repository** — installing a group from config now fetches the selected folders together instead of downloading the entire repository. If a link needs files outside those folders, Skillshare can fall back to the full repository. Refs: #1386, #1394.
+
+## [0.38.7] - 2026-12-18
+
+### New Features
+
+- **Homebrew installs shell completions** — the Homebrew formula now installs completion scripts for Bash, Zsh and Fish, so `skillshare completion <shell> --install` is no longer needed for those shells. A shell that does not load Homebrew completions yet still needs [Homebrew's own setup](https://docs.brew.sh/Shell-Completion). See [completion](https://skillshare.runkids.cc/docs/reference/commands/completion#homebrew). Thanks to @arbourd. Refs: #1344, #1345.
+- **The MCP list shows Pi's tool exposure** — how Pi offers a server's tools was visible only after opening the server. The dashboard's MCP list now tags a server whose exposure is not the default, such as `Pi: direct`, and a long server name shortens instead of pushing the buttons out of the card. Refs: #1333, #1356.
+
+### Bug Fixes
+
+#### Security audit
+
+- **Publisher checks run before a skill is kept** — `install`, `update` and `plugin unpack` skipped `publisher-mismatch` and `authority-language`, so a false publisher claim showed up only in a later `audit`, where nothing could accept it. They now run against the repository the skill comes from, and a finding at or above your block threshold stops the install or update. `publisher-mismatch` is HIGH, so it warns at the default threshold and blocks under `strict`. Accepting one with `--force` covers only the claims and the owner you saw. A skill whose `tier-stealth` finding you accepted no longer raises `cross-skill-stealth`. See [Audit engine](https://skillshare.runkids.cc/docs/understand/audit-engine). Refs: #1330, #1360.
+- **Links inside brackets and other links are checked** — the audit skipped a link written inside square brackets, such as `[Note: see [docs](url)]`, or inside the text of another link. Both now go through the external-link and missing-file checks, so an `audit` may list links it did not list before. Refs: #1373, #1375.
+- **Fewer false positives** — "hitches from Instantiate" no longer counts as a publisher claim, a quoted field such as `path:"keys"` no longer counts as a missing file, and a Rust field such as `root: Option<usize>,` in a code fence is HIGH instead of CRITICAL. Refs: #1320, #1326, #1327, #1330, #1354.
+
+#### Install and update
+
+- **`update` accepts a tracked repo that already has upstream's files** — a file sync such as Syncthing can carry a repo's files to another machine without its `.git`. `update` then refused the repo for uncommitted changes, and only a manual reset or `--force` got past it. When every file matches upstream, nothing is staged and the repo has no commits of its own, `update` now audits the new commit and moves the branch to it without writing a file. Any other refusal lists your own edits first and says why, also with `--all` and `--json`, and `check` shows how many commits such a repo is behind. See [update](https://skillshare.runkids.cc/docs/reference/commands/update). Refs: #1350, #1361.
+- **`update --json` names what the audit blocked** — blocked updates were counted in `security_failed`, but most were missing from `items`, so a scheduled job could not tell which skill to look at. Each one now has an item with the status `security_blocked`. A tracked repo that another skillshare process is already updating is `skipped` with the reason, instead of counting as a security failure. Refs: #1369, #1374, #1376.
+- **`update --merge` says when it does not apply** — `--merge` was ignored without a word for a tracked repo with uncommitted changes. `update` now names the repo and the reason. Refs: #1350, #1355.
+- **GitHub URLs may end in a slash** — `user/repo/` and `github.com/user/repo/` failed as an unrecognized source, and a slash after a longer path stayed in the skill's path or branch. Installing the same skill again from a URL with the slash is skipped like any reinstall. Refs: #1377, #1380.
+- **Git errors show the reason** — a failed clone or checkout could bury the reason, such as a Git LFS hint, under progress output. Refs: #1342.
+
+#### Sync
+
+- **Skill listing warnings use the window current models have** — `sync` compared Claude Code and Codex with a 200K context window, so it warned about listings Claude Code shows in full. It now uses 1M for Claude Code, where 1% is 30,000 characters, and 272K for Codex, where 2% is 5,440 tokens. A 200K Claude Code session gets only 6,000 characters and can still hide descriptions without a warning. In the `skill_listing` JSON of `sync` and `analyze`, Claude Code's `unit` is now `chars` instead of `tokens`. See [Skill listing limits](https://skillshare.runkids.cc/docs/reference/commands/sync#skill-listing-limits). Refs: #1367.
+- **Project links work through a symlinked or junctioned target folder** — with `.claude` linked to a folder at another depth, `sync` replaced working links on every run, `status` counted synced skills as missing, `diff` reported them as out of date, and turning skills off left their links behind. All of them now read a link from the real folder. On Windows, a target reached through a junction gets absolute links, which work from both paths. Refs: #893, #1351, #1352, #1353.
+- **`~` works in a project's source and target paths** — `sources.skills: ~/my-skills` in a project became a folder named `~` inside the project, and sync failed. Refs: #1324, #1325.
+- **A skill with an empty `name:` keeps its frontmatter** — copying such a skill under another name wrote `name:value` without the space, which is invalid YAML. Refs: #1368.
+
+#### Hooks
+
+- **Claude Code's `Interrupt` event is known** — a correct `Interrupt` binding was reported as a misspelled event, and the audit did not inspect one bundled with a skill. The dashboard explains that its matcher is the source of the interruption (`user`, `session` or `system`), and asks before it copies a hook to a target that cannot keep its filter. See [hooks](https://skillshare.runkids.cc/docs/reference/commands/hooks). Refs: #1331, #1348.
+- **Hook previews mark only hidden secrets** — a plain line that also appeared earlier in the file, such as `fi` or `}`, was shown with a `*`, as if a secret had changed. Refs: #1358.
+
+#### Other fixes
+
+- **No five-second wait in a silent terminal** — every command waited five seconds when the terminal did not answer a question about its background color, as in one a script opens. skillshare now waits at most 300 milliseconds, and does not ask when `SKILLSHARE_THEME` is `light` or `dark`. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1321, #1322.
+- **`skillshare log` survives a damaged line** — a log line cut short by an interrupted write made `log` and the dashboard's log page hang forever. Such lines are now skipped. Refs: #1362.
+- **A project's Pi page names inherited plugins** — the Extensions page of `<project>@pi` showed an installation path instead of the plugin's name. Refs: #1365, #1366.
+- **The update check runs once a day** — on the latest version, the cached result was thrown away on every run and fetched again. Refs: #1359.
+- **Hub index descriptions drop the key in any casing** — `DESCRIPTION: text` kept the key in the description, and one that starts with "Description:" lost that word. Refs: #1363.
+
+## [0.38.6] - 2026-12-12
+
+### New Features
+
+#### Install
+
+- **Skills from HTTPS archives** — `skillshare install` takes a URL whose path ends in `.zip`, `.tar`, `.tar.gz` or `.tgz`, for publishers that ship skills as a download instead of a Git repository. The downloaded bytes decide the format, so a mislabelled URL still installs. The archive goes through the usual skill discovery, selection (`-s`, `--name`, `--into`) and security audit; unsafe paths, links, devices and `.git` entries are refused, and downloads are limited to 10 MiB and extraction to 25 MiB and 1,000 entries, which `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES`, `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` and `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` raise. Metadata records the URL, the member as `#skill=<path>` and a hash of the files installed, so `check` and `update` report an update only when that skill's own files change, not when the archive is repacked or another member changes.
+
+  ```bash
+  skillshare install https://host/pack.zip -s brief --into legal
+  skillshare install https://host/release-1.2.0.tar.gz
+  ```
+
+  A URL with a query, such as a signed download link, can carry a token, so it is never written to metadata or project config: the skill installs as an unmanaged copy with a warning, `check` and `update` skip it, and the dashboard will not save it as a skill's source. Archive sources install skills only, without Git tracking or refs. See [install](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives). Refs: #883, #885, #1314, #1315, #1316.
+
+#### Muse Code
+
+- **Plugins in Muse accounts** — Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which an account's `config_dir` does not cover, so 0.38.5 left Muse accounts off the plugin targets. A Muse account now takes `data_dir`, the folder its Muse reads as `$XDG_DATA_HOME/muse`, and becomes a plugin target; Skillshare runs `muse` for it with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders above `config_dir` and `data_dir`. An account without `data_dir` still gets no plugins, and its target page in the dashboard says why. When `XDG_DATA_HOME` in your shell points at an account's store, the plain `muse` target is blocked, so neither replaces the other's plugins.
+
+  ```bash
+  skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+  ```
+
+  See [plugin](https://skillshare.runkids.cc/docs/reference/commands/plugin#accounts). Refs: #1307, #1312.
+
+### Bug Fixes
+
+- **`mcp check --live` reads every page of a tool list** — the live probe stopped after 50 pages of `tools/list` and pinned what it had as the complete list, so tools past page 50 were never compared, though an Agent still reads them. The probe now reads until the list ends, within its time limit. A server that sends the same page cursor twice, or is still paging when the time limit runs out, fails with that reason, nothing is pinned, and an earlier baseline stays as it was; `--timeout` gives a long list more time. For servers on MCP 2026-07-28, an empty `nextCursor` is followed as that version requires instead of ending the list after the first page. In the dashboard's tool picker these failures say the list never ended instead of asking you to check the server's URL or command. See [mcp](https://skillshare.runkids.cc/docs/reference/commands/mcp). Refs: #1317, #1318.
+
+## [0.38.5] - 2026-12-11
+
+### New Features
+
+#### Muse Code
+
+- **Hooks sync to Muse Code** — a `muse` hooks binding writes Muse's matcher-group shape to `$XDG_CONFIG_HOME/muse/settings.json` (default `~/.config/muse/settings.json`), to `.muse/hooks.json` in a project, and to `<config_dir>/settings.json` for a Muse account. The settings file also holds MCP servers and Muse's own `hooks.state`, so sync keeps every other member as it is and adds the `"schema_version": 1` Muse requires when the file lacks it. Muse skips a handler with a field it does not list and ignores a whole file when a field has the wrong type, so a binding with any other field is refused. `hooks list` shows the file `managed_hooks_path` names as left as is. In the dashboard, copying a Gemini `BeforeModel`/`AfterModel` binding maps it to `PreLLMCall`/`PostLLMCall`. See [hooks](https://skillshare.runkids.cc/docs/reference/commands/hooks). Refs: #1308, #1310.
+- **Plugins install in Muse Code** — the `muse` plugin target installs the reviewed snapshot with `muse plugins install`, imports plugins Muse already has, and removes with `muse plugins remove`, keeping the plugin's data. Skillshare picks the manifest Muse reads (an Agent Plugins root `plugin.json`, `.muse-plugin`, `.claude-plugin`, then `.codex-plugin`) and offers a Claude or Codex package only when it has something Muse runs. A plugin you disabled in Muse stays disabled after an update, `manage` or a source change, and a plugin of the same name you installed from your own folder is never replaced or removed. Skillshare never runs `muse plugins approve`, so a plugin's hooks, MCP servers and agent definitions stay off until you approve them. Muse plugins are global only, and Muse accounts are not plugin targets yet.
+
+  ```bash
+  skillshare plugin add ./my-plugin --target muse -g
+  muse plugins approve my-plugin   # when you want its hooks or MCP servers on
+  ```
+
+  See [plugin](https://skillshare.runkids.cc/docs/reference/commands/plugin). Refs: #1307, #1311.
+- **A Muse target can be a second config directory** — Muse reads only `$XDG_CONFIG_HOME/muse`, so a second Muse home means starting Muse with another `XDG_CONFIG_HOME`. A target with `agent: muse` and a `config_dir` ending in `muse`, such as `~/.muse-work/muse`, now gets skills, agents and MCP servers in that folder; the add dialog suggests that path. See [Target configuration](https://skillshare.runkids.cc/docs/reference/targets/configuration). Refs: #1309.
+
+### Bug Fixes
+
+- **Muse MCP servers are written under `mcpServers`** — Muse turns MCP off for a `settings.json` that has both `mcpServers` and the older `mcp_servers`, and Skillshare wrote `mcp_servers`, so on a file where `muse mcp add` had written `mcpServers`, every MCP server stopped working. Sync now moves the entries it wrote into `mcpServers` and drops the old key once it is empty; a file that uses `mcp_servers` alone keeps it. Bearer-token and `fromEnv` headers are refused for Muse, which expands `${VAR}` only in `env`. See [mcp](https://skillshare.runkids.cc/docs/reference/commands/mcp). Refs: #1306.
+- **The resource list's targets column follows the window** — the column was a fixed width that showed at most four logos, so a narrow window squeezed the name and a wide one still showed "+1". It now takes a share of the list width, keeps four logos until the name would get narrow, and hides the source column before it squeezes the name.
+
 ## [0.38.4] - 2026-12-10
 
 ### New Features

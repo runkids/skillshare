@@ -51,7 +51,7 @@ interface Props {
   definitions?: PluginTargetDefinition[];
   /** What the plugin is bound to already. With it the dialog adds Agents to that plugin: the source is known, so it opens on discovery's answer. */
   bound?: Partial<Record<PluginTarget, PluginBinding>>;
-  /** What was recorded when the plugin was added, for a plugin that has no Agent yet. */
+  /** The recipe selected alongside initialSource when extending a plugin. */
   recorded?: Pick<PluginPackage, 'sourceRef' | 'entry' | 'plugin'>;
   /** The page's packages, for the note that a plugin is also installed as one. */
   packages?: Record<string, PluginPackage>;
@@ -74,6 +74,15 @@ function npmFromPi(value: string) {
 
 function isHerdrOnly(candidate: PluginCandidate | undefined) {
   return candidate?.targets.length === 1 && candidate.targets[0] === 'herdr-app';
+}
+
+function ClaudeFolder({ candidate }: { candidate: PluginCandidate }) {
+  const folder = candidate.targetInfo?.claude?.gitSubdir;
+  return folder ? (
+    <span className="break-all font-mono text-xs text-ink-2">
+      {folder.repo} · {folder.path} · {folder.ref || 'HEAD'}
+    </span>
+  ) : null;
 }
 
 // The tag beside a plugin's name: what kind of Herdr package it is, or its version.
@@ -99,10 +108,9 @@ export default function PluginAddDialog({
 }: Props) {
   const t = useT();
   const { isProjectMode } = useAppContext();
-  const known = [...Object.values(bound ?? {}), recorded];
   const extending = !!bound && !!initialSource;
-  const [sourceRef, setSourceRef] = useState(known.find((b) => b?.sourceRef)?.sourceRef ?? '');
-  const [entry, setEntry] = useState(known.find((b) => b?.entry)?.entry ?? '');
+  const [sourceRef, setSourceRef] = useState(recorded?.sourceRef ?? '');
+  const [entry, setEntry] = useState(recorded?.entry ?? '');
   // Its own field, apart from the OpenCode entry asked later: a path here is what makes this a launcher.
   const [launcherEntry, setLauncherEntry] = useState('');
   const [attachPanel, setAttachPanel] = useState(true);
@@ -200,7 +208,7 @@ export default function PluginAddDialog({
         return;
       }
       setDiscovery(d);
-      const plugin = known.find((b) => b?.plugin)?.plugin;
+      const plugin = recorded?.plugin;
       // A blocked row cannot be chosen, so it is never chosen for the user either.
       const open = d.candidates.filter((c) => !c.problem);
       if (!keep) {
@@ -286,7 +294,13 @@ export default function PluginAddDialog({
       />
     );
   // Only a source Skillshare can read as an Agent Plugin offers the second way.
-  const canBundle = !!discovery && !extending && !canBatchMods && !herdrOnly && !launcherMode;
+  const canBundle =
+    !!discovery &&
+    !extending &&
+    !canBatchMods &&
+    !herdrOnly &&
+    !launcherMode &&
+    (!selected?.targetInfo?.claude?.gitSubdir || selected.targets.includes('codex'));
   return (
     <DialogShell
       open
@@ -568,6 +582,7 @@ export default function PluginAddDialog({
                         </span>
                         {tag && <span className="ss-tag bg-surface">{tag}</span>}
                       </span>
+                      <ClaudeFolder candidate={c} />
                       {!extending && text && (
                         <span
                           className={`text-[13px] leading-normal ${c.problem ? 'text-bad' : 'text-ink-2'}`}
@@ -612,6 +627,7 @@ export default function PluginAddDialog({
                             </span>
                             {tag && <span className="ss-tag">{tag}</span>}
                           </span>
+                          <ClaudeFolder candidate={c} />
                           {text && (
                             <span
                               className={`text-[13px] leading-[1.45] ${c.problem ? 'text-bad' : 'text-ink-2'}`}

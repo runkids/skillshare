@@ -186,6 +186,9 @@ func DefaultSkillName(dir, fallback string) string {
 
 // ExistingSkillInstallName preserves a recorded destination for source-based updates.
 func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo, opts InstallOptions) (string, error) {
+	if source.Type == SourceTypeArchive {
+		skill.Name = ArchiveSkillName(skill.Name)
+	}
 	if !opts.Update || opts.Name != "" {
 		return skill.Name, nil
 	}
@@ -765,7 +768,7 @@ func cleanupDiscoveryImpl(result *DiscoveryResult) {
 	if result == nil || result.RepoPath == "" || result.Source == nil {
 		return
 	}
-	if !result.Source.IsGit() {
+	if !result.Source.IsGit() && result.Source.Type != SourceTypeArchive {
 		return
 	}
 	cleanupTempRepo(result.RepoPath)

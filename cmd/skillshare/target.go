@@ -23,7 +23,7 @@ import (
 )
 
 func cmdTarget(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--agent", "--config-dir", "--cli", "--add-include", "--add-exclude", "--remove-include", "--remove-exclude", "--add-agent-include", "--add-agent-exclude", "--remove-agent-include", "--remove-agent-exclude", "--mode", "-m", "--agent-mode", "--target-naming", "--skills")
+	mode, rest, err := parseModeArgs(args, "--agent", "--config-dir", "--cli", "--data-dir", "--add-include", "--add-exclude", "--remove-include", "--remove-exclude", "--add-agent-include", "--add-agent-exclude", "--remove-agent-include", "--remove-agent-exclude", "--mode", "-m", "--agent-mode", "--target-naming", "--skills")
 	if err != nil {
 		return err
 	}
@@ -106,8 +106,8 @@ func printTargetHelp() {
 	printHelp("skillshare target <add|remove|list|name> [options]", "Manage target skill directories.",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"add <name> [path]", "Add a target (path optional for known project targets)"},
-			{"add <name> --agent <agent> --config-dir <dir> [--cli <executable>]", ""},
-			{"", "Add another account of an Agent: its second config directory.\n--cli runs its plugin commands with a compatible CLI instead"},
+			{"add <name> --agent <agent> --config-dir <dir> [--cli <executable>] [--data-dir <dir>]", ""},
+			{"", "Add another account of an Agent: its second config directory.\n--cli runs its plugin commands with a compatible CLI instead.\n--data-dir is what a Muse account reads as $XDG_DATA_HOME/muse;\nwithout it a Muse account gets no plugins"},
 			{"add <name> ... --no-skills", ""},
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
@@ -141,6 +141,7 @@ func printTargetHelp() {
 			helpRow{"skillshare target add my-ide .my-ide/skills", ""},
 			helpRow{"skillshare target add claude-work --agent claude --config-dir ~/.claude-work", ""},
 			helpRow{"skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo", ""},
+			helpRow{"skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse", ""},
 			helpRow{"skillshare target remove cursor", ""},
 			helpRow{"skillshare target list", ""},
 			helpRow{"skillshare target cursor", ""},
@@ -256,16 +257,18 @@ func reportTargetAdded(name, path string, noSkills, copyForced bool) {
 // targetAddAgentConfigDir adds another config directory of a built-in Agent, such as a
 // second account. Its skills and agents paths follow the directory.
 func targetAddAgentConfigDir(name string, args []string, noSkills bool) error {
-	var agent, dir, cli string
+	var agent, dir, cli, dataDir string
 	for i := 0; i < len(args); i++ {
-		if i+1 == len(args) || (args[i] != "--agent" && args[i] != "--config-dir" && args[i] != "--cli") {
-			return fmt.Errorf("usage: skillshare target add <name> --agent <agent> --config-dir <dir> [--cli <executable>]")
+		if i+1 == len(args) || (args[i] != "--agent" && args[i] != "--config-dir" && args[i] != "--cli" && args[i] != "--data-dir") {
+			return fmt.Errorf("usage: skillshare target add <name> --agent <agent> --config-dir <dir> [--cli <executable>] [--data-dir <dir>]")
 		}
 		switch args[i] {
 		case "--agent":
 			agent = args[i+1]
 		case "--config-dir":
 			dir = args[i+1]
+		case "--data-dir":
+			dataDir = args[i+1]
 		default:
 			cli = args[i+1]
 		}
@@ -275,7 +278,7 @@ func targetAddAgentConfigDir(name string, args []string, noSkills bool) error {
 	if err != nil {
 		return err
 	}
-	path, err := cfg.AddAgentConfigDirTarget(name, agent, dir, cli)
+	path, err := cfg.AddAgentConfigDirTarget(name, agent, dir, cli, dataDir)
 	if err != nil {
 		return err
 	}

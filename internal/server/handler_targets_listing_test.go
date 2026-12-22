@@ -37,7 +37,7 @@ func listTargetListing(t *testing.T, s *Server, name string) *targetSkillListing
 func TestListTargets_SkillListingBudgetPendingUntilSync(t *testing.T) {
 	s, _ := newListingSyncServer(t)
 	l := listTargetListing(t, s, "claude")
-	if l == nil || l.BudgetState != budgetPending || l.LimitSource != "listing_budget" || l.Limit != 4000 || l.Unit != "fraction" || l.Max != 1 {
+	if l == nil || l.BudgetState != budgetPending || l.LimitSource != "listing_budget" || l.Limit != 60000 || l.LimitUnit != "chars" || l.Unit != "fraction" || l.Max != 1 {
 		t.Fatalf("got %+v", l)
 	}
 	s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`)))
@@ -162,7 +162,7 @@ func TestListTargets_APendingSharedBudgetIsNotTheAgentsSettingYet(t *testing.T) 
 	if l := listTargetListing(t, s, "codex"); l.BudgetState != budgetPending || l.Limit != 3000 {
 		t.Fatalf("codex: %+v", l)
 	}
-	if l := listTargetListing(t, s, "universal"); l.LimitSource != "default" || l.Limit != 4000 {
+	if l := listTargetListing(t, s, "universal"); l.LimitSource != "default" || l.Limit != 5440 {
 		t.Fatalf("universal: %+v", l)
 	}
 }
@@ -185,7 +185,7 @@ func TestAttachSkillListing_ASharedProjectFolderKeepsItsAgentsLimit(t *testing.T
 		items = append(items, targetItem{Name: name})
 	}
 	attachSkillListing(items, cfg.Targets, false)
-	limits := map[string]int{"antigravity": 20000, "codex": 4000}
+	limits := map[string]int{"antigravity": 20000, "codex": 5440}
 	found := 0
 	for _, it := range items {
 		if l := it.SkillListing; l != nil {

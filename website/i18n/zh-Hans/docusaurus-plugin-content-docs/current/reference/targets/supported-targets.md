@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **84 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **85 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -39,6 +39,7 @@ skillshare 提供 **84 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
   <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
@@ -134,6 +135,7 @@ skillshare 提供 **84 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
 <tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -250,6 +252,10 @@ GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --ena
 
 请使用与该工具相同的原生 home 覆盖设置来运行 skillshare。skillshare 配置中显式写出的 skills 路径保持不变；工具专属的配置以及 `DSH_AGENTS_HOME` 这类替代的共享根目录，需要显式指定 target 路径。
 
+## Crow
+
+Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 `.agents/skills`，以及直到 Git 根目录的其他隐藏目录下的 `skills/`。如果存在 `~/.agents/crow`，`skillshare init` 会将 Crow 列在 `universal` 下，共享目录只同步一次。在项目中使用 `skillshare target add crow -p`。
+
 ## CUGA
 
 只有在 `settings.toml` 中设置 `[skills] enabled = true`，且 `[skills] root` 保持默认值 `cuga` 时，CUGA 才会读取 `.cuga/skills`。仅同步文件并不会启用发现。参见 [CUGA 的配置指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
@@ -260,7 +266,7 @@ JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/ski
 
 ## Muse Code
 
-Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是共享的 `.agents/skills`。Muse 还会读取全局的 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，以及项目中的 `.claude/skills` 和 `.codex/skills`，因此重叠检查按此处理；Muse 的一项偏好设置可以关闭 `~/.claude` 和 `~/.codex` 文件夹。它的 skills 和 agents 会随 `XDG_CONFIG_HOME` 移动，与它的 MCP server 相同（参见[位于 `~/.config` 下的 Target](#targets-under-config) 和 [`skillshare mcp`](../commands/mcp.md)）；skillshare 扫描 Codex 文件夹时不会跟随 `CODEX_HOME`。如需第二个 Muse 主目录，请添加一个 target，设置 `agent: muse`，并让 `config_dir` 指向该 Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录（参见[某个 Agent 的另一个账号](configuration.md#agent-config-dir)）；它支持 skills、agents 和 MCP server。请在 `XDG_CONFIG_HOME` 不是该主目录的 shell 中运行 skillshare，否则普通的 `muse` target 也会随之移到那里。skillshare 不管理 Muse 的 hooks 或 plugins。参见 [Muse Code 的扩展指南](https://dev.meta.ai/docs/muse-code/extending)。
+Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是共享的 `.agents/skills`。Muse 还会读取全局的 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，以及项目中的 `.claude/skills` 和 `.codex/skills`，因此重叠检查按此处理；Muse 的一项偏好设置可以关闭 `~/.claude` 和 `~/.codex` 文件夹。它的 skills 和 agents 会随 `XDG_CONFIG_HOME` 移动，与它的 MCP server 相同（参见[位于 `~/.config` 下的 Target](#targets-under-config) 和 [`skillshare mcp`](../commands/mcp.md)）；skillshare 扫描 Codex 文件夹时不会跟随 `CODEX_HOME`。如需第二个 Muse 主目录，请添加一个 target，设置 `agent: muse`，并让 `config_dir` 指向该 Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录（参见[某个 Agent 的另一个账号](configuration.md#agent-config-dir)）；它支持 skills、agents、MCP server 和 hooks，若把 `data_dir` 设为该 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，也支持 plugin。请在 `XDG_CONFIG_HOME` 不是该主目录的 shell 中运行 skillshare，否则普通的 `muse` target 也会随之移到那里。Muse 的 hooks 参见 [`skillshare hooks`](../commands/hooks.md#native-destinations)；Muse 的 plugins 仅限 global 模式，参见 [`skillshare plugin`](../commands/plugin.md)。参见 [Muse Code 的扩展指南](https://dev.meta.ai/docs/muse-code/extending)。
 
 ## 位于 `~/.config` 下的 Target {#targets-under-config}
 
@@ -301,6 +307,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `agents` | `universal` | 旧版名称 |
 | `claude-code` | `claude` | 旧版名称 |
 | `claw-code` | `claw` | 完整产品名称 |
+| `crow-cli` | `crow` | 完整产品名称 |
 | `aider-desk` | `aiderdesk` | 带连字符的变体 |
 | `codearts-agent` | `codearts` | 带 agent 后缀 |
 | `code-studio` | `codestudio` | 带连字符的变体 |

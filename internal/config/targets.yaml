@@ -106,14 +106,21 @@ targets:
     # Without a known context window the budget is 8,000 characters, per
     # SLASH_COMMAND_TOOL_CHAR_BUDGET in https://code.claude.com/docs/en/env-vars
     # (checked 2026-12-06); the comparison always assumes a known window.
+    # Most current models run with a 1M window by default, per
+    # https://code.claude.com/docs/en/model-config#extended-context (checked
+    # 2026-12-17). Measured on Claude Code 2.1.351: the budget is three
+    # characters per token of the share, 30,000 at 1M, its own skills (about
+    # 6,800) included, and descriptions are shortened before they are dropped.
     # A skill with disable-model-invocation: true has its "Description not in
     # context", per https://code.claude.com/docs/en/skills#control-who-invokes-a-skill
     # (checked 2026-12-06), so it does not count.
     skill_listing:
       fraction: 0.01
+      window: 1000000
+      chars_per_token: 3
       description_cap: 1536
       hides_manual_only: true
-      overflow: "lists every skill by name and drops the descriptions of the least-used skills"
+      overflow: "lists every skill by name, but shortens or drops descriptions to fit"
       setting: {file: "settings.json", key: "skillListingBudgetFraction", unit: fraction, max: 1}
     aliases: [claude-code]
   # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
@@ -186,8 +193,13 @@ targets:
     # Without a known context window the budget is 8,000 characters
     # (DEFAULT_SKILL_METADATA_CHAR_BUDGET in render.rs at openai/codex
     # 75ed70fb8c90b118e8c910a5a5561a5d4013dbf0, checked 2026-12-06).
+    # With one it is 2% of the model's context_window (skill_metadata_budget).
+    # Current models have 272,000 or 500,000 in models-manager/models.json at
+    # rust-v0.178.0 (checked 2026-12-17); the smallest is compared, so no
+    # model's shortened listing goes unreported.
     skill_listing:
       fraction: 0.02
+      window: 272000
       overflow: "shortens descriptions, then omits skills with a warning"
       setting: {file: "config.toml", key: "skills.max_context_tokens", unit: tokens, max: 10000}
   - name: commandcode
@@ -235,6 +247,18 @@ targets:
       others: "Copilot CLI picks skills per turn and documents no listing limit"
       overflow: "VS Code lists the remaining skills by name only"
     aliases: [github-copilot]
+  # Crow scans hidden project skills folders up to the Git root, then ~/.agents/skills.
+  # https://github.com/crow-cli/crow-cli/blob/938da81a230e567f60f491b09cc4df7858c309a0/src/crow_cli/agent/prompt.py#L235-L263
+  - name: crow
+    detect: "~/.agents/crow"
+    skills:
+      global: "~/.agents/skills"
+      project: ".agents/skills"
+    instructions:
+      global: "~/.agents/AGENTS.md"
+      project: "AGENTS.md"
+      same_as: universal
+    aliases: [crow-cli]
   - name: crush
     skills:
       global: "~/.config/crush/skills"

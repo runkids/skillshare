@@ -61,14 +61,18 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
+Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지정할 수 있습니다. `discover`는 저장소, 폴더, ref를 표시합니다. `add`는 해당 위치에서 매니페스트를 읽고 `check`와 `update`에 사용할 폴더와 ref를 저장합니다. 브랜치가 사라져도 설치된 사본은 유지됩니다. Claude ID가 바뀌면 미리보기에 두 ID를 표시하고 중복 설치를 막습니다. 설정은 자동으로 이전되지 않습니다.
+
+훅을 선언하는 Codex 플러그인을 설치하거나 업데이트하면 성공 후 `/hooks`에서 검토하라는 안내가 표시됩니다. 열려 있는 세션에 이전 오류가 계속 표시되면 세션을 재개하세요.
+
 ## 옵션
 
 | Option | 의미 |
 |---|---|
-| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `pi`, `omp`, `opencode`, `herdr-app`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
+| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
 | `--plugin NAME` | source marketplace에서 plugin 하나를 선택 |
 | `--name NAME` | 추가하거나 import할 때의 논리적 패키지 이름 |
-| `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
+| `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
 | `--share` | import한 plugin의 [네이티브 ID와 marketplace](#native-ids)를 공유 config에 기록하여 다른 머신이 Agent의 marketplace에서 설치하도록 합니다(Claude 또는 Codex에서 `import`) |
 | `--accept-native` | 공유 config가 선언한 [네이티브 ID](#native-ids)를 `sync` 또는 `update`가 Agent 자체 marketplace에서 설치하도록 허용합니다. 터미널이나 대시보드에서 승인할 수 없을 때 필요합니다 |
 | `--machine-local` | `enable` 또는 `disable`을 공유 config 대신 [이 컴퓨터만](#machine-local)을 위해 plugin 상태에 저장 |
@@ -168,6 +172,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, 루트의 `plugin.json` 또는 `agy`가 허용하는 Claude 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | Grok Build | `.grok-plugin/plugin.json` 또는 Claude 매니페스트 | import/remove만 가능. 설치에는 네이티브 trust 필요 | 아니요 | 네이티브로 업데이트 |
+| Muse Code | `.muse-plugin/plugin.json`, Claude 또는 Codex 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 새로고침된 스냅샷을 다시 설치. Muse에서 비활성화한 plugin은 비활성화 유지 |
 | Kimi Code | `kimi.plugin.json` 또는 `.kimi-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Hermes | `.hermes-plugin/plugin.yaml` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Devin | `.devin-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
@@ -178,7 +183,7 @@ Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 C
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, 그리고 `data_dir`가 있는 `muse`(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
 
 ```yaml
 targets:
@@ -193,6 +198,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 [`cli`](/docs/reference/targets/configuration#agent-config-dir)가 설정된 계정은 대신 그 호환 CLI(예: Pi 계정의 `omo`)를 같은 config 디렉터리에 대해 실행합니다. Pi 계정은 `SENPI_CODING_AGENT_DIR`와 `OMO_CODING_AGENT_DIR`도 설정합니다. Pi의 fork는 `PI_CODING_AGENT_DIR`보다 이 두 변수를 먼저 읽기 때문입니다. CLI를 찾을 수 없으면 작업이 실패하며, Skillshare가 Agent 자체 CLI로 대신 실행하지는 않습니다.
+
+Muse 계정은 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)가 있으면 plugin target이 됩니다. Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관하는데 `config_dir`은 이 위치를 포함하지 않으므로, Skillshare는 `config_dir`과 `data_dir`의 상위 폴더를 각각 `XDG_CONFIG_HOME`과 `XDG_DATA_HOME`으로 설정해 `muse`를 실행합니다. `data_dir`이 없는 Muse 계정에는 plugin이 없습니다. 그 계정의 Muse가 사용자 자신의 plugin 저장소를 함께 쓰게 되기 때문입니다.
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+그 Muse를 `XDG_CONFIG_HOME=~/muse-config`와 `XDG_DATA_HOME=~/muse-data`로 실행한다면 `config_dir: ~/muse-config/muse`와 `data_dir: ~/muse-data/muse`로 설정하세요.
+
+Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가리키면 `muse` target은 차단됩니다. 계정의 plugin을 사용자 자신의 것으로 관리하게 되기 때문입니다. 사용자 자신의 Muse plugin을 관리하려면 이 변수가 없는 셸에서 Skillshare를 실행하세요.
 
 계정은 자신이 속한 Agent의 작업을 그대로 수행하면서 바인딩은 자기 이름으로 따로 관리하므로, 한 계정에는 plugin을 설치하고 다른 계정에는 설치하지 않을 수 있습니다. 계정은 global scope에만 존재합니다. 프로젝트의 plugin은 특정 계정이 아니라 프로젝트에 속합니다. `--target`과 `--from`은 계정 이름을 받으며, 터미널 선택기와 대시보드의 Plugins 페이지는 이를 Agent 옆에 나열합니다.
 
@@ -371,6 +390,8 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 공유 바인딩은 `source_ref`를 기록하고 해석된 `commit`은 로컬 기록에 저장합니다. 설치는 검토된 commit을 사용합니다. `check`와 `update`는 구성된 ref를 다시 해석하므로, commit이 고정된 상태에서도 브랜치는 진행될 수 있습니다. ref를 설정하지 않았다면 `check`는 먼저 원격의 기본 브랜치가 가리키는 commit을 확인하고, 설치된 commit과 다를 때만 소스를 다운로드합니다. `--revision`은 Git ref가 아니라 미리보기 토큰입니다. `--entry`는 각 후보의 패키지 루트를 기준으로 하며 이미 존재해야 합니다. 이는 빌드나 패키지 매니저 설치를 트리거하지 않습니다.
 
 Copilot과 Antigravity CLI 설치는 검토된 로컬 스냅샷을 사용합니다. import된 항목은 재설치를 위한 검토된 source가 없습니다: 제거 후에는 네이티브 클라이언트에서 설치하고 다시 sync하세요. Grok도 설치/재설치 전에 네이티브 trust가 필요합니다. Skillshare는 네이티브 trust 승인 플래그를 절대 제공하지 않습니다.
+
+Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse plugins remove`로 제거하며, 이때 plugin의 데이터 폴더는 남습니다. Muse는 manifest를 하나만 읽으며 순서는 Agent Plugins 루트 `plugin.json`, `.muse-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`입니다. Claude 또는 Codex 패키지에서는 skills, commands, hooks, MCP 서버를 실행하므로, 이 중 어느 것도 없는 패키지는 Muse에 제공되지 않습니다. skills와 commands는 plugin을 설치하면 바로 동작합니다. hooks, MCP 서버, agent 정의는 `muse plugins approve`를 실행하기 전까지 꺼져 있으며, Skillshare는 이 명령을 절대 실행하지 않습니다. 패키지가 바뀌면 승인된 항목도 다시 검토 상태로 돌아갑니다. Muse는 MCP 서버가 stdio가 아니거나 `env`를 설정한 plugin을 거부하며, 오류에는 이유를 보여 주는 `muse plugins validate` 명령이 표시됩니다.Muse plugin 이름은 소문자이므로, 다른 이름의 패키지는 차단됩니다. Muse에 사용자 자신의 폴더에서 설치한 같은 이름의 plugin이 이미 있으면 Skillshare는 그 위에 설치하거나 제거하지 않고 그대로 둡니다. Muse에서 비활성화한 plugin은 업데이트 후, 또는 `manage`나 소스 변경으로 교체된 후에도 비활성화된 상태로 유지됩니다. Muse의 project scope는 여전히 사용자 자신의 plugin 저장소에 설치하므로, Muse plugin은 global 전용입니다.
 
 ## 호환성과 경계
 

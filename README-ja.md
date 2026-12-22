@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.4 — dashboard の同期ページで、プロジェクトのターゲットとグローバルのターゲットを見分けられるようになりました。各変更はグローバルのターゲットのロゴの後に、プロジェクトのツールをまとめたフォルダーのバッジを表示し、ターゲットの絞り込みでグローバルか一つのプロジェクトに絞れます。そのプロジェクトの MCP と hooks の変更も含まれます。MCP のインポートと TUI エディターは、Pi 1.8 で必要になったとおり、`npx -y foo` のようなコマンドをコマンドと引数に分けます。`oauth.clientRegistration: "auto"` の Pi サーバーも再び保存でき、`analyze` は `PI_CODING_AGENT_SESSION_DIR` で移した Pi のセッションも読みます。skill と agent の両方をオフにしたプロジェクトも保存できるようになりました。 [dashboard リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/ui) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.8 — Claude プラグインは同じ GitHub リポジトリ内のリリースブランチを追跡できます。Codex プラグインがフックを宣言している場合は `/hooks` での確認を促します。監査では、検出したメタデータアドレスが同じファイル内のどこで使われているかを表示します。Crow にも対応しました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

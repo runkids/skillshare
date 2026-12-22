@@ -93,11 +93,11 @@ export default function HubView({ title, draftId, url, actions }: Props) {
           and the marker sits at the bar's top edge so `stuck` flips as it pins. */}
       <div ref={sentinel} aria-hidden className="-mt-3 h-0" />
       <div className={`ss-stickbar -my-3 flex flex-col gap-3 ${stuck ? 'stuck' : ''}`}>
-        <div className="ss-sec !mb-0 !items-center">
+        <div className="ss-sec !mb-0 flex-wrap !items-center">
           <h2>{title}</h2>
           {results && <span className="ss-cnt">{results.length}</span>}
           {draftId && <span className="ss-tag inf">{t('hubs.mine')}</span>}
-          <span className="ml-auto flex items-center gap-2.5">
+          <span className="ml-auto flex flex-wrap items-center gap-2.5 @max-4xl:w-full">
             {tags.length > 0 && (
               <Select
                 size="sm"
@@ -111,7 +111,7 @@ export default function HubView({ title, draftId, url, actions }: Props) {
                 ]}
               />
             )}
-            <span className="ss-inp sm !h-8 w-[220px]">
+            <span className="ss-inp sm !h-8 w-[220px] @max-4xl:flex-1">
               <Search size={14} className="shrink-0 text-ink-3" />
               <input
                 value={filter}
@@ -157,16 +157,19 @@ export default function HubView({ title, draftId, url, actions }: Props) {
         />
       )}
       {shown.length > 0 && (
-        <div className="ss-list">
-          <div className="ss-lh">
+        <div className="ss-list @container">
+          <div className="ss-lh hidden @md:flex">
             <span className="flex-1">Skill</span>
             <span className="w-[120px] shrink-0">{t('hubs.view.version')}</span>
             <span className="w-[96px] shrink-0" />
           </div>
           {shown.map((r, i) => (
-            <div key={`${i}:${r.source}:${r.name}`} className="ss-r">
+            <div
+              key={`${i}:${r.source}:${r.name}`}
+              className="ss-r flex-wrap gap-y-1 @md:flex-nowrap"
+            >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="nm m font-mono">{r.name}</span>
                   {(r.tags ?? []).slice(0, 3).map((name) => (
                     <span key={name} className="ss-tag">
@@ -179,7 +182,8 @@ export default function HubView({ title, draftId, url, actions }: Props) {
                 )}
                 <span className="truncate font-mono text-[11.5px] text-ink-3">{r.source}</span>
               </span>
-              <span className="flex w-[120px] shrink-0 items-center">
+              {/* Narrow: a second line under the name. */}
+              <span className="order-last flex w-full items-center @md:order-none @md:w-[120px] @md:shrink-0">
                 {r.ref ? (
                   <span className="ss-tag max-w-full">
                     <Tag size={11} className="shrink-0" />
@@ -189,7 +193,7 @@ export default function HubView({ title, draftId, url, actions }: Props) {
                   <span className="text-xs text-ink-3">{t('hubs.ref.default')}</span>
                 )}
               </span>
-              <span className="flex w-[96px] shrink-0 justify-end">
+              <span className="flex shrink-0 justify-end @md:w-[96px]">
                 {!r.source ? (
                   <span className="text-[12.5px] text-ink-3">{t('hubBuilder.noSource')}</span>
                 ) : installed.has(r.name) ? (

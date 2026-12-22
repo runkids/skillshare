@@ -191,7 +191,7 @@ skillshare sync
 `.git` ファイルを持つ Git worktree と submodule もチェックアウトです。`update --all` はそれらをスキップし、ダッシュボードは更新を拒否します。
 
 :::warning update は実際のチェックアウトを変更します
-`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみローカルの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
+`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみ未コミットの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
 :::
 
 #### 安全ガード {#safety-guards}
@@ -350,6 +350,7 @@ Codex は共有の `~/.agents/skills` も読み込みますが、アカウント
 | `agent` | 組み込みの Agent。`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` または `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ。そのため `~/.muse-work/muse` のように `muse` という名前のフォルダ） |
 | `config_dir` | そのアカウントの Config ディレクトリ。絶対パスか `~` で始まること、Agent のデフォルトのディレクトリではないこと、1 つの Target だけが使うこと |
 | `cli` | 任意。このアカウントの [plugin コマンド](/docs/reference/commands/plugin#accounts)を、Agent 本体ではなく互換 CLI で実行します（Pi なら `omo` など）。`PATH` 上の名前か、絶対パス（`~` で始めても可）。引数なしの実行ファイル 1 つだけで、shell alias は使えません |
+| `data_dir` | Muse アカウントのみ、任意。そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダで、[plugin](/docs/reference/commands/plugin#accounts) のインストール先です。名前は `muse` のフォルダ（例: `~/.local/share/muse-work/muse`。`~/.local/share/muse` は不可）で、1 つの Target だけが使えます。指定しない場合、そのアカウントに plugin はありません |
 
 Agent のコマンドを引き継いだ互換 CLI なら、このアカウントの plugin を実行できます。たとえば omo は Pi をベースにしています。
 
@@ -443,15 +444,15 @@ targets:
 
 | Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
 |-------|---------------|--------------------------|------------|
-| `claude` | コンテキストウィンドウの 1%（文字数で数える）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
-| `codex` | コンテキストウィンドウの 2%（200K で 4,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
+| `claude` | コンテキストウィンドウの 1%（1M で 30,000 文字、200K で 6,000 文字）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `codex` | コンテキストウィンドウの 2%（272K で 5,440 トークン、500K で 10,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
 | `universal` | Codex の上限（Codex は `~/.agents/skills` を自分のフォルダーとして読む） | `codex` と同じくトークン数 | Codex の `skills.max_context_tokens` |
 | `copilot` | 同じフォルダーを読む VS Code で 15,000 文字（Copilot CLI には文書化された上限なし）、`disable-model-invocation: true` の skill は一覧に載らない | 文字数、比較のみ | なし |
 | `qwen` | 8,000 文字 | 文字数、比較のみ | なし |
 | `antigravity` | 20,000 トークン、MCP ツール、サブエージェント、ワークフローと共有（数えた MCP ツールを加算） | トークン数、比較のみ | なし |
 
 - ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。環境変数を設定したシェルとダッシュボードのように、`sync` を環境変数ありとなしの両方で実行すると、キーは両方のディレクトリに書き込まれ、`listing_budget` を削除するまで両方がその値に従います。キーが削除されたディレクトリには書き込みません。
-- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。skillshare は Claude Code の文字数の予算を推定トークン数で比較し、`description` だけをデフォルトの上限で数えるため、ASCII 以外のテキストは Claude Code より多く数えられることがあります。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。ウィンドウに対する割合は、Claude Code では 1M、Codex では 272K で比較します。Claude Code について、skillshare は `description` だけをデフォルトの上限で数えます。
 - グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
 - `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
 - 各書き込みの前に、`sync` は置き換える値を `listing/backups/`（ファイルごとに最新 20 件）に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。

@@ -27,6 +27,10 @@ skillshare completion bash
 skillshare completion zsh > ~/.zsh/completions/_skillshare
 ```
 
+## Homebrew
+
+Homebrew formula 會安裝 Bash、Zsh 和 Fish 的補全腳本，因此這些 shell 不需要執行 `--install`。如果你的 shell 尚未載入 Homebrew 的補全腳本，請參照 [Homebrew Shell Completion](https://docs.brew.sh/Shell-Completion) 設定。
+
 ## Supported Shells
 
 | Shell | 安裝路徑 |

@@ -16,12 +16,16 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"skillshare/internal/install"
 	"skillshare/internal/utils"
 )
 
 var namePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// museID is the plugin id Muse accepts.
+var museID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,79}$`)
 var githubPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$`)
 
 // Codex accepts only ASCII letters, digits, `_`, and `-` in marketplace names.
@@ -107,7 +111,7 @@ func acquireRef(ctx context.Context, source, ref string) (string, string, func()
 	if ref != "" {
 		if _, err = runCommand(ctx, root, nil, "git", "fetch", "--depth", "1", "--", "origin", ref); err != nil {
 			cleanup()
-			return "", "", func() {}, fmt.Errorf("resolve source ref: %w", err)
+			return "", "", func() {}, fmt.Errorf("resolve source ref %q: %w", ref, err)
 		}
 		checkout = "FETCH_HEAD"
 	}
@@ -378,6 +382,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 		}
 		return nil, errHerdrModLink
 	}
+	repo := sync.OnceValue(func() string { return marketplaceRepo(root, source) })
 	seenAt := map[string]int{}
 	codexListed := map[string]bool{}
 	var ompCatalog map[string]Candidate
@@ -419,14 +424,20 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 			}
 			seen[name] = true
 			var rel string
+			var folder *GitSubdir
 			if json.Unmarshal(fields["source"], &rel) != nil {
 				var src struct {
 					Source string `json:"source"`
 					Path   string `json:"path"`
 					URL    string `json:"url"`
+					Ref    string `json:"ref"`
+					SHA    string `json:"sha"`
 				}
-				_ = json.Unmarshal(fields["source"], &src)
-				if src.Source == "local" {
+				if err := json.Unmarshal(fields["source"], &src); err == nil && src.Source == "git-subdir" && path == ".claude-plugin/marketplace.json" && src.SHA == "" {
+					if declared := gitSubdirRepo(src.URL); declared != "" {
+						folder = &GitSubdir{Repo: declared, Path: strings.TrimPrefix(src.Path, "./"), Ref: src.Ref}
+					}
+				} else if src.Source == "local" {
 					rel = src.Path
 				} else if src.Source == "url" && (src.URL == "." || strings.HasPrefix(src.URL, "./")) {
 					rel = src.URL
@@ -436,8 +447,17 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 			c := Candidate{Name: name, Marketplace: catalog.Name, Targets: []string{}, Components: []string{}, TargetInfo: map[string]TargetPackage{}}
 			clean := filepath.Clean(rel)
 			switch {
+			case folder != nil && !validPluginSubdir(folder.Path):
+				c.block("plugins.problem.pathEscapes", "Plugin path escapes the marketplace: "+folder.Path, map[string]string{"path": folder.Path})
+			case folder != nil && strings.EqualFold(folder.Repo, repo()) && !claudeCatalogComponents(fields):
+				folder.Repo = repo()
+				c.Path = folder.Path
+				c.TargetInfo["claude"] = TargetPackage{GitSubdir: folder, Marketplace: catalog.Name, Components: []string{}}
 			case rel == "":
 				c.block("plugins.problem.externalSource", "This entry uses an external source. Add its Git repository directly, or install with the native client and import it.", nil)
+				if folder != nil {
+					c.TargetInfo["claude"] = TargetPackage{GitSubdir: folder, Problem: c.Problem, ProblemKey: c.ProblemKey}
+				}
 			case filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)):
 				c.block("plugins.problem.pathEscapes", "Plugin path escapes the marketplace: "+rel, map[string]string{"path": rel})
 			default:

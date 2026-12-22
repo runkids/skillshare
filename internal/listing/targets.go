@@ -441,7 +441,7 @@ func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, 
 		w.PoolTokens, w.PoolUncounted = pool.Tokens, pool.Uncounted
 	}
 	if l.Unit == config.ListingUnitFraction {
-		w.Fraction, w.Window = value, config.ListingReferenceWindow
+		w.Fraction, w.Window = value, l.Window
 	}
 	if l.Setting != nil {
 		w.Setting = l.Setting.Key

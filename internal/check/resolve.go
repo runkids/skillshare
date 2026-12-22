@@ -113,7 +113,8 @@ type remoteKey struct{ url, branch string }
 
 type remoteGroup struct {
 	remoteKey
-	skills []Skill
+	skills  []Skill
+	archive bool
 }
 
 // Plan resolves the skills that have no remote and groups the others by
@@ -122,7 +123,8 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 	r := &Resolution{}
 	index := make(map[remoteKey]int)
 	for _, s := range skills {
-		if s.Entry == nil || s.Entry.RepoURL == "" {
+		archive := s.Entry.IsArchive()
+		if s.Entry == nil || (s.Entry.RepoURL == "" && !archive) {
 			result := baseResult(s)
 			result.Local = true
 			result.Status, result.Message = LocalSourceStatus(s.Entry, projectRoot)
@@ -130,11 +132,14 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 			continue
 		}
 		key := remoteKey{s.Entry.RepoURL, s.Entry.Branch}
+		if archive {
+			key.url, _, _ = strings.Cut(s.Entry.Source, "#")
+		}
 		i, ok := index[key]
 		if !ok {
 			i = len(r.groups)
 			index[key] = i
-			r.groups = append(r.groups, remoteGroup{remoteKey: key})
+			r.groups = append(r.groups, remoteGroup{remoteKey: key, archive: archive})
 		}
 		r.groups[i].skills = append(r.groups[i].skills, s)
 	}
@@ -234,6 +239,9 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 		results[i] = baseResult(s)
 	}
 
+	if g.archive {
+		return g.resolveArchive(results), nil
+	}
 	remoteHash, defaultBranch, err := remote.Hash(g.url, g.branch)
 	for i := range results {
 		results[i].DefaultBranch = defaultBranch
@@ -264,6 +272,28 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
 	}
 	return results, g.newSkills(store, trees)
+}
+
+// resolveArchive compares each skill's ContentHash with the files its member
+// holds now, so a repacked archive or a change to another member does not
+// count as an update.
+func (g remoteGroup) resolveArchive(results []SkillResult) []SkillResult {
+	entries := make([]*install.MetadataEntry, len(g.skills))
+	for i, s := range g.skills {
+		entries[i] = s.Entry
+	}
+	upstream, errs := install.ArchiveContentHashes(g.url, entries)
+	for i, s := range g.skills {
+		switch {
+		case errs[i] != nil:
+			results[i].Status, results[i].Message = "error", errs[i].Error()
+		case s.Entry.ContentHash != "" && upstream[i] == s.Entry.ContentHash:
+			results[i].Status = "up_to_date"
+		default:
+			results[i].Status = "update_available"
+		}
+	}
+	return results
 }
 
 // newSkills lists the skills the fetched tree holds that were added upstream.

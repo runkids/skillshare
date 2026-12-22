@@ -28,6 +28,40 @@ func TestComputeAgentDiff_ExtensionOutputInSync(t *testing.T) {
 	}
 }
 
+func TestComputeAgentDiff_InSyncThroughTargetAlias(t *testing.T) {
+	// The project itself is opened through a symlink too, so the link's real
+	// destination and the source path are spelled differently.
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.Symlink(t.TempDir(), root); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	sourceDir := filepath.Join(root, ".skillshare", "agents")
+	physical := filepath.Join(root, "storage", "nested", "claude")
+	for _, dir := range []string{sourceDir, physical} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(physical, filepath.Join(root, ".claude")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	srcFile := filepath.Join(sourceDir, "reviewer.md")
+	if err := os.WriteFile(srcFile, []byte("# Reviewer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	targetDir := filepath.Join(root, ".claude", "agents")
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, sourceDir, targetDir, "merge", false, false, root); err != nil {
+		t.Fatal(err)
+	}
+
+	r := computeAgentDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+
+	if !r.synced || len(r.items) != 0 {
+		t.Fatalf("synced link reported by diff: %+v", r.items)
+	}
+}
+
 func TestComputeAgentDiff_ExcludedAgentIsNotPending(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "helper.md", AbsPath: "/src/helper.md", RelPath: "helper.md"}}
 

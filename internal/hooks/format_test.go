@@ -110,3 +110,12 @@ func TestSave_EntriesAddedToAnEmptiedSectionAreBlockStyle(t *testing.T) {
 		t.Fatalf("entries not written in block style:\n%s", got)
 	}
 }
+
+func TestSave_KeepsBlankLinesBetweenSections(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "targets: {}\n\nignore:\n  - tmp\n")
+	save(t, e.service, Mutation{Name: "stop", Entry: entry(t, stopEntry)})
+	if got, want := read(t, e.config), "targets: {}\n\nignore:\n  - tmp\n\nhooks:\n"; !strings.HasPrefix(got, want) {
+		t.Fatalf("got:\n%s\nwant prefix:\n%s", got, want)
+	}
+}

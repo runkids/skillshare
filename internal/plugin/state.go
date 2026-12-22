@@ -94,6 +94,9 @@ func (s *Service) storeIdentity(target string) string {
 	home, _ := os.UserHomeDir()
 	dir := a.Dir
 	agent := s.agentOf(target)
+	if account && agent == "muse" {
+		dir = a.DataDir
+	}
 	if !account {
 		switch agent {
 		case "pi":
@@ -108,6 +111,8 @@ func (s *Service) storeIdentity(target string) string {
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":
 			dir = herdrHome()
+		case "muse":
+			dir = museDataDir()
 		default:
 			dir = home
 		}
@@ -477,7 +482,7 @@ func (s *Service) sourceChange(ctx context.Context, name, target string, decl de
 
 // sourceChangeReplacing is sourceChange for a target whose current binding is being removed.
 func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string, decl declaration, all bool, cleanup *ompRemoval, replacing string) (Change, error) {
-	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
+	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing, reconciling: true}, cleanup)
 	if err != nil {
 		return sourceChangeFailure(name, target, all, err)
 	}
@@ -543,6 +548,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		if c.Failed {
 			return []Change{c}, nil
 		}
+		c.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, removal.ID)
 		changes = append(changes, c)
 	}
 	return changes, nil
@@ -588,6 +594,7 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 			return nil, err
 		}
 		install = s.prepareChange(ctx, r, d, host, install, removal.ompRemoval)
+		install.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, b.ID)
 		if install.Action != "blocked" && install.Action != "skip" {
 			changes = append(changes, removal)
 		}

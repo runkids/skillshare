@@ -105,9 +105,15 @@ func UsedTokenAuth(extraEnv []string) bool {
 	return false
 }
 
+// Git translates progress labels, but keeps the percentage and object counts.
+// The remote also emits two summaries without percentages.
+var gitProgressLine = regexp.MustCompile(`(?m)^((remote: )?[^:\n]+: +[0-9]{1,3}% \([0-9]+/[0-9]+\)|` +
+	`remote: (Enumerating objects: |Total )[0-9]+).*\n?`)
+
 // WrapGitError inspects stderr output to produce actionable error messages.
 func WrapGitError(stderr string, err error, tokenAuthAttempted bool) error {
-	s := sanitizeTokens(strings.TrimSpace(stderr))
+	stderr = strings.ReplaceAll(stderr, "\r", "\n")
+	s := sanitizeTokens(strings.TrimSpace(gitProgressLine.ReplaceAllString(stderr, "")))
 	if IsSSLError(s) {
 		return fmt.Errorf("SSL certificate verification failed — options:\n"+
 			"       1. Custom CA bundle: GIT_SSL_CAINFO=/path/to/ca-bundle.crt skillshare install <url>\n"+

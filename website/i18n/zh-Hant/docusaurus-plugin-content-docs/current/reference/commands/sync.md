@@ -178,7 +178,7 @@ skillshare sync --json
 
 `ignored_count` 與 `ignored_skills` 欄位顯示被 `.skillignore`（若存在 `.skillignore.local` 也包含在內）排除的 skills。這些是在 discovery 階段就被篩掉的，永遠不會到達任何 target。當 `.skillignore.local` 生效時，文字輸出會包含 `.local` 來源提示。pattern 語法見 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 會在第一層的 source 連結未被跟進時出現（見 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` target 同步的兩個 skill 同名時出現：除了位於 source 最上層的 skill，它們都會改用完整路徑名稱同步，警告會列出它們。若某次執行因連結目標無法使用而保留了 target 項目，會在這裡說明；這種情況下 `pruned` 刻意保持為 `0`。
+`warnings` 會在第一層的 source 連結未被跟進時出現（見 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` target 同步的兩個 skill 同名時出現：除了位於 source 最上層的 skill，它們都會改用完整路徑名稱同步，警告會列出它們。若某次執行因連結目標無法使用而保留了 target 項目，會在這裡說明；這種情況下 `pruned` 刻意保持為 `0`。同步前無法備份的 target 也會以 `backup failed for <target>` 列在這裡，清理舊備份失敗時也會列出 `backup cleanup failed`，同步仍會繼續。`sync agents --json` 也會在最上層的 `warnings` 中回報這些情況。
 
 每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選，或無法 prune 的項目。
 
@@ -745,12 +745,12 @@ context_budget:
 
 ### Skill 清單上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限以內的 skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 會把每個這類 target 與其 Agent 實際採用的上限比較，單位用該 Agent 自己的單位：估算的 token 數，Copilot 與 Qwen Code 則是字元數。Claude Code 的文件把其上限寫作字元預算（視窗未知時為 8,000 個字元）；skillshare 以每個 token 約 4 個字元的估算 token 數比較它，因此中文、日文等非 ASCII 文字的計數可能高於 Claude Code。以 context 視窗比例指定的上限會以 200K 視窗比較：警告會註明 Claude Code 的 1%，Codex 的 2% 則以該視窗下得到的 4,000 個 token、用 Codex 自身設定的單位比較。copilot target 的上限是 VS Code 採用的上限，因為 VS Code 讀取同一資料夾；警告會說明這一點，並指出 Copilot CLI 沒有文件化的上限。universal target 寫入 Codex 當作自己資料夾讀取的 `~/.agents/skills`，因此與 Codex 的上限比較；codex target 寫入同一資料夾時只比較一次。Antigravity 與 MCP 工具、子代理和工作流程共用上限，因此比較時會加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 為該 target 統計的 MCP 工具定義，並列出尚未經即時檢查統計的伺服器。子代理和工作流程不計入。Claude Code 與 VS Code 不會把 `disable-model-invocation: true` 的 skill 列入清單，因此這類 skill 在 claude 與 copilot target 中不計入。Claude Code 單一 skill 的 1,536 個字元上限針對 `description` 與 `when_to_use` 的合計，可用 `skillListingMaxDescChars` 修改；skillshare 只以預設上限計算 `description`。超過 Agent 單一 skill 上限的描述只計到該上限為止：
+Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限以內的 skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 會把每個這類 target 與其 Agent 實際採用的上限比較，單位用該 Agent 自己的單位：Claude Code、Copilot 與 Qwen Code 是字元數，其他則是估算的 token 數。以 context 視窗比例指定的上限，會以該 Agent 目前模型的視窗比較。Claude Code 是 1M，其 1% 為 30,000 個字元。200K 的 session（較舊的模型，或設定了 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）只有 6,000 個字元，因此 Claude Code 可能在 `sync` 沒有警告的情況下隱藏描述。Codex 的 2% 以 5,440 個 token 比較，也就是其目前模型中最小的 272K 視窗的比例。Claude Code 內建的 skill 會占用其中約 7,000 個字元，而 skillshare 只計算自己同步的 skill，因此在略低於上限時，Claude Code 就可能已經縮短描述。copilot target 的上限是 VS Code 採用的上限，因為 VS Code 讀取同一資料夾；警告會說明這一點，並指出 Copilot CLI 沒有文件化的上限。universal target 寫入 Codex 當作自己資料夾讀取的 `~/.agents/skills`，因此與 Codex 的上限比較；codex target 寫入同一資料夾時只比較一次。Antigravity 與 MCP 工具、子代理和工作流程共用上限，因此比較時會加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 為該 target 統計的 MCP 工具定義，並列出尚未經即時檢查統計的伺服器。子代理和工作流程不計入。Claude Code 與 VS Code 不會把 `disable-model-invocation: true` 的 skill 列入清單，因此這類 skill 在 claude 與 copilot target 中不計入。Claude Code 單一 skill 的 1,536 個字元上限針對 `description` 與 `when_to_use` 的合計，可用 `skillListingMaxDescChars` 修改；skillshare 只以預設上限計算 `description`。超過 Agent 單一 skill 上限的描述只計到該上限為止：
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
-   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
-                lists every skill by name and drops the descriptions of the least-used skills
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
    Skills from other sources, such as plugins, count toward the same limit.
    Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```

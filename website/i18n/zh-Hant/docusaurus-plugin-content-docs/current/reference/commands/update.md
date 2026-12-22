@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # 保留你的編輯，並把 upstream 變�
 skillshare update agents --all       # 更新所有 tracked/可更新的 agents
 ```
 
+### HTTPS 封存檔更新
+
+`update` 下載記錄的 URL，僅在其檔案與安裝時的不同時才重新安裝選取的成員。下載、解壓縮或稽核失敗時，已安裝的內容維持不變。本機修改照常受保護；封存檔技能無法用 `--merge` 合併修改，`--force` 會還原上游內容。從含查詢參數的 URL 安裝的技能沒有記錄的 URL，因此 `update` 會略過它；請改用 `--force` 並帶上相同的 `--name` 和 `--into` 重新安裝該 URL。
+
 ## 使用時機
 
 - 某個 tracked 儲存庫有新的 commits（透過 `check` 發現）
@@ -42,7 +46,7 @@ flowchart TD
     S2["2. Pull into isolated candidate"]
     S3["3. 安全性 Audit 關卡"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -68,7 +72,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 更新所有 tracked 儲存庫/skills，或在 `update agents --all` 中更新所有 agents。位於[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後的 tracked repo 會被略過並顯示警告，因為那是你自己的 checkout；請以名稱更新它 |
 | `--group, -G <name>` | 更新群組中所有可更新的 skills，或某個 agent 子目錄中所有 agents |
-| `--force, -f` | 捨棄本機變更並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
+| `--force, -f` | 捨棄未 commit 的變更與 skill 的編輯內容並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
 | `--merge` | 保留從儲存庫安裝的 skill 或 agent 的本機變更，並把 upstream 變更合併進去；見[合併 upstream 變更](#merging-upstream-changes)。不能與 `--force` 併用 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
 | `--skip-audit` | 跳過安全性 audit 關卡 |
@@ -110,7 +114,7 @@ skillshare update --all --json
 }
 ```
 
-可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。
+可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。自己的 commit 與 upstream 衝突的 tracked 儲存庫也是一個 `conflict` 項目，無論是否使用 `--force`。
 
 批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
 
@@ -437,6 +441,10 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` 在這裡不適用：有自己變更的儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。它會保留你在該儲存庫中建立且尚未推送的 commit，並像不加 `--force` 的 `update` 一樣合併 upstream。如果雙方修改了相同的行，`update` 不會做任何變更，會列出這些檔案並以錯誤結束，使用 `--all` 時也一樣；請在 checkout 中用 git 合併。如果沒有這樣的 commit，即使 upstream 改寫了歷史，`--force` 也會讓儲存庫與 upstream 一致。
+
+如果未 commit 的變更已經與 upstream 的檔案相同，就不會擋下更新。當 Syncthing 之類的檔案同步工具把儲存庫的檔案帶到另一台機器，卻沒有帶上 `.git` 時，就會出現這種情況。`update` 會先 fetch，再將整個 checkout 與 upstream 比對。如果所有檔案都一致、沒有已 stage 的變更，且 checkout 沒有自己的 commit，就會稽核新的 commit，在不寫入任何檔案的情況下將 branch 移到該 commit，並回報為已更新。否則會拒絕更新，先列出你自己的變更，其餘標示為 `(already matches upstream)`。`--dry-run` 不會 fetch，因此仍會回報這類儲存庫有未 commit 的變更。如果稽核擋下更新，檔案仍會留在 checkout 中，因為它們是由其他工具放入的。
+
 如果 skillshare 無法讀取該儲存庫的 git status，該儲存庫的更新會以 `failed to check git status` 失敗；`--force` 會略過此檢查。
 
 tracked 儲存庫會記錄它 clone 時所在的分支：用 `--branch` 指定的分支，未指定時則是 remote 的預設分支。當它的檢出處於其他分支或 detached HEAD 時，`update` 不會 pull，因為 pull 會把 upstream 合併進你目前檢出的分支。它會略過該儲存庫並給出原因，例如 `checked out feature, tracking main`，然後以錯誤結束。使用 `--all` 或 `--force` 時同樣如此，`--dry-run` 也會以同樣方式回報該儲存庫。切換回原分支後再更新：
@@ -520,7 +528,7 @@ skillshare update --all -p --skip-audit  # 跳過安全性 audit 關卡
 
 ### 處理衝突
 
-有未提交變更的 tracked 儲存庫預設會被封鎖：
+有未提交變更的 tracked 儲存庫預設會被封鎖；但與全域模式一樣，如果所有檔案都已與 upstream 一致，就會更新：
 
 ```bash
 # 選項 1：先提交變更

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.4 — dashboard 的同步页面现在会分开显示项目目标和全局目标：每项变更先列全局目标的 logo，再用一个文件夹标签装项目的工具；目标筛选可以只看全局或单个项目，连同该项目的 MCP 和 hooks 变更。MCP 导入和 TUI 编辑器会把 `npx -y foo` 这类命令拆成命令和参数，这是 Pi 1.8 现在的要求；设了 `oauth.clientRegistration: "auto"` 的 Pi 服务器也能再次保存，`analyze` 也会读取用 `PI_CODING_AGENT_SESSION_DIR` 移走的 Pi 会话。项目现在可以在 skill 和 agent 都关闭时保存。 [dashboard 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/ui) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 插件现在可以跟踪同一 GitHub 仓库中的发布分支。Codex 插件声明了 hooks 时，Skillshare 会提醒你在 `/hooks` 中检查。审计结果会显示标记的元数据地址在同一文件中的使用位置。新增 Crow 支持。 [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

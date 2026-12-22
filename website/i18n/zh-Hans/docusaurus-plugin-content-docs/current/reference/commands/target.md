@@ -67,7 +67,13 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents 和 MCP。OMP 账号支持 skills、指示文件、files、MCP 和原生代码 hooks，但不支持 plugin 命令。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
+Muse 账号只有使用 `--data-dir`（该账号的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹）时，才会把 plugin 与你自己的分开保存。加上之后，该账号同时也是 [plugin target](./plugin.md#accounts)：
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents、MCP 和 hooks，有 `--data-dir` 时还支持 plugins。OMP 账号支持 skills、指示文件、files、MCP 和原生代码 hooks，但不支持 plugin 命令。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
 
 移除这类 target 不会因为 MCP 而失败：即使 `mcp.targets` 或某个 server 的 `targets` 仍然写着它，`skillshare target remove` 也会移除该 target，并提醒你把那里的名称也一并删掉。
 
@@ -287,7 +293,8 @@ skillshare target pi --skills=false
     Agents, MCP servers and instructions are still managed
   ```
 
-- **共享文件夹：**如果有已启用的 target 写入同一个文件夹，则不会移除任何内容。
+- **链接的文件夹：**如果 skills 文件夹本身是你自己指向其他目录的 symlink，该 symlink 会保留，只从那个目录中移除指向 source 的链接。
+- **共享文件夹：**如果有已启用的 target 直接或通过 symlink 写入同一个文件夹，则不会移除任何内容。
 
 此后，`sync`、`diff`、`status` 和 `doctor` 都会跳过该 target 的 skills；`status` 和 `sync` 会将它显示为 `skills off`。使用 `--skills=true` 重新开启 skills，下一次 `skillshare sync` 会再次同步它们。
 
@@ -304,6 +311,7 @@ skillshare target pi --skills=false
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
 | `--cli <executable>` | 用这个兼容的 CLI 代替 Agent 本身来运行该账号的 plugin 命令。填写 `PATH` 中的名称或绝对路径 |
+| `--data-dir <dir>` | 用于 Muse 账号：它的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，名称为 `muse`。让该账号成为 plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
 ### target remove

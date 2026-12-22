@@ -67,7 +67,13 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP に対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
+Muse のアカウントは、`--data-dir`（そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダ）を付けた場合にのみ、plugin をご自身のものと分けて保持します。付けると、そのアカウントは [plugin の Target](./plugin.md#accounts) にもなります。
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応し、`--data-dir` を付けた場合は plugin にも対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
 
@@ -284,7 +290,8 @@ Skill をオフにすると、config に `skills.enabled: false` が保存され
     Agents, MCP servers and instructions are still managed
   ```
 
-- **共有フォルダー:** 有効な Target が同じフォルダーに書き込んでいる場合は、何も削除しない。
+- **リンクされたフォルダー:** Skill フォルダー自体が別のディレクトリを指す自分の symlink の場合、その symlink は残し、リンク先のディレクトリから source を指すリンクを削除する。
+- **共有フォルダー:** 有効な Target が同じフォルダーに直接または symlink 経由で書き込んでいる場合は、何も削除しない。
 
 以降、`sync`、`diff`、`status`、`doctor` はその Target の Skill をスキップし、`status` と `sync` では `skills off` と表示されます。`--skills=true` で Skill を再びオンにすると、次の `skillshare sync` で再び同期されます。
 
@@ -301,6 +308,7 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 | `--agent <agent>` | パスの代わりに、この Agent の[別のアカウント](#another-account)を追加する。`--config-dir` と併用 |
 | `--config-dir <dir>` | そのアカウントが使う config ディレクトリ |
 | `--cli <executable>` | そのアカウントの plugin コマンドを、Agent 本体ではなくこの互換 CLI で実行する。`PATH` 上の名前か絶対パス |
+| `--data-dir <dir>` | Muse アカウント用。そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダで、名前は `muse`。アカウントを plugin の Target にする |
 | `--no-skills` | [Skill をオフ](#skills-off)にして Target を追加 |
 
 ### target remove

@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **84 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **85 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -40,6 +40,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
   <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
@@ -135,6 +136,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
 <tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -259,6 +261,10 @@ GitLab Duo のユーザーレベルの Skill は実験的機能で、`glab duo c
 
 skillshare は、ツールと同じネイティブのホームの上書きを付けて実行してください。skillshare の設定に明示的に書いた Skill のパスは変わりません。ツール固有の設定や、`DSH_AGENTS_HOME` などの別の共有ルートには、明示的な target パスが必要です。
 
+## Crow
+
+Crow は `universal` のフォルダ `~/.agents/skills` を読み込みます。プロジェクトでは `.agents/skills` に加え、Git ルートまでのほかの隠しフォルダにある `skills/` も読み込みます。`~/.agents/crow` がある場合、`skillshare init` は Crow を `universal` にまとめ、共有フォルダを一度だけ同期します。プロジェクトでは `skillshare target add crow -p` を使います。
+
 ## CUGA
 
 CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] enabled = true` を設定し、`[skills] root` が既定値の `cuga` のままの場合だけです。ファイルを同期するだけでは検出は有効になりません。[CUGA の設定ガイド](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)を参照してください。
@@ -269,7 +275,7 @@ JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.cla
 
 ## Muse Code
 
-Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。Muse の skills と agents は、MCP サーバーと同様に `XDG_CONFIG_HOME` に合わせて移動します（[`~/.config` 配下の Target](#targets-under-config) と [`skillshare mcp`](../commands/mcp.md) を参照）。skillshare は、スキャンする Codex のフォルダについては `CODEX_HOME` に従いません。2 つ目の Muse ホームを使うには、`agent: muse` と、その Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリを指す `config_dir` を持つ target を追加してください（[Agent の別のアカウント](configuration.md#agent-config-dir)を参照）。このアカウントでは Skill、agents、MCP サーバーを利用できます。通常の `muse` target もそのホームに移動してしまうため、`XDG_CONFIG_HOME` がそのホームのものではないシェルから skillshare を実行してください。skillshare は Muse の hooks や plugins を管理しません。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
+Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。Muse の skills と agents は、MCP サーバーと同様に `XDG_CONFIG_HOME` に合わせて移動します（[`~/.config` 配下の Target](#targets-under-config) と [`skillshare mcp`](../commands/mcp.md) を参照）。skillshare は、スキャンする Codex のフォルダについては `CODEX_HOME` に従いません。2 つ目の Muse ホームを使うには、`agent: muse` と、その Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリを指す `config_dir` を持つ target を追加してください（[Agent の別のアカウント](configuration.md#agent-config-dir)を参照）。このアカウントでは Skill、agents、MCP サーバー、hooks を利用でき、`data_dir` をその Muse が `$XDG_DATA_HOME/muse` として読むフォルダに設定すると plugin も利用できます。通常の `muse` target もそのホームに移動してしまうため、`XDG_CONFIG_HOME` がそのホームのものではないシェルから skillshare を実行してください。Muse の hooks については [`skillshare hooks`](../commands/hooks.md#native-destinations) を参照してください。Muse の plugins は、global mode に限り [`skillshare plugin`](../commands/plugin.md) で扱います。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
 
 ## `~/.config` 配下の Target {#targets-under-config}
 
@@ -310,6 +316,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `agents` | `universal` | レガシー名 |
 | `claude-code` | `claude` | レガシー名 |
 | `claw-code` | `claw` | 正式な製品名 |
+| `crow-cli` | `crow` | 正式な製品名 |
 | `aider-desk` | `aiderdesk` | ハイフン区切りのバリエーション |
 | `codearts-agent` | `codearts` | agent サフィックス付き |
 | `code-studio` | `codestudio` | ハイフン区切りのバリエーション |

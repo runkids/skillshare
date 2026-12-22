@@ -169,6 +169,16 @@ internal/hub/drafts.go	(DraftStore).persist	os.Remove	tmp.Name()	config
 internal/hub/drafts.go	(DraftStore).persist	os.Rename	tmp.Name(), path	config
 internal/hub/index.go	WriteIndex	os.MkdirAll	filepath.Dir(path)	source-unmigrated
 internal/hub/index.go	WriteIndex	os.WriteFile	path	source-unmigrated
+internal/install/archive.go	ArchiveContentHashes	os.RemoveAll	filepath.Dir(file)	tmp
+internal/install/archive.go	DiscoverArchive	os.RemoveAll	filepath.Dir(file)	tmp
+internal/install/archive.go	downloadArchive	os.Create	file	tmp
+internal/install/archive.go	downloadArchive	os.MkdirTemp	""	tmp
+internal/install/archive.go	downloadArchive	os.RemoveAll	dir	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	dest	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	filepath.Dir(dest)	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.OpenFile	dest	tmp
+internal/install/archive.go	memberContentHash	os.MkdirTemp	""	tmp
+internal/install/archive.go	memberContentHash	os.RemoveAll	dir	tmp
 internal/install/copy.go	copyDirWithState	os.MkdirAll	dstPath	source-unmigrated
 internal/install/copy.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/install/git_candidate.go	(*GitUpdateCandidate).Close	os.RemoveAll	c.tempDir	tmp
@@ -188,9 +198,9 @@ internal/install/github_download.go	writeDownloadedFile	os.OpenFile	destPath	clo
 internal/install/gitignore.go	writeGitignoreLines	os.WriteFile	path	source-unmigrated
 internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
 internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
+internal/install/install_apply.go	copyDiscoveredSkill	os.MkdirAll	dest	source-unmigrated
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirAll	workDest	source-unmigrated
 internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.MkdirTemp	""	tmp
@@ -198,6 +208,7 @@ internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
 internal/install/install_apply.go	installFromLocal	os.MkdirAll	destPath	source-unmigrated
 internal/install/install_audit.go	cleanEmptyInstallParents	os.Remove	dir	agents
+internal/install/install_config.go	discoverConfigGroup	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
@@ -375,8 +386,6 @@ internal/sourcefs/sourcefs.go	(*Root).MoveIn	os.Rename	src, filepath.Join(r.dir,
 internal/sourcefs/sourcefs.go	(*Root).moveInAnchored	os.RemoveAll	src	sourcefs
 internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
 internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
-internal/sync/agent_sync.go	PullAgent	os.RemoveAll	destPath	agents
-internal/sync/agent_sync.go	PullAgent	os.WriteFile	destPath	agents
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	targetDir	target
@@ -474,7 +483,6 @@ internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
 internal/sync/manifest.go	WriteManifest	os.WriteFile	filepath.Join(targetPath, ManifestFile)	target
-internal/sync/pull.go	PullSkill	os.RemoveAll	destPath	source-unmigrated
 internal/sync/relative.go	reformatLink	os.Remove	linkPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
@@ -489,7 +497,7 @@ internal/sync/symlink_windows.go	canCreateRelativeLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	canCreateRelativeLink	os.Symlink	"t", link	tmp
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
-internal/sync/symlink_windows.go	createLink	os.Symlink	rel, linkPath	target
+internal/sync/symlink_windows.go	createLink	os.Symlink	rel, filepath.Join(linkDir, filepath.Base(absTarget))	target
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.MkdirTemp	""	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.Symlink	target, filepath.Join(dir, "l")	tmp

@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 文件的 Git worktree 和 submodule 也是 checkout：`update --all` 会跳过它们，dashboard 会拒绝更新它们。
 
 :::warning update 会修改真实的 checkout
-`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其本地修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
+`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其未提交的修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
 :::
 
 #### 安全防护 {#safety-guards}
@@ -348,6 +348,7 @@ Codex 也会读取共享的 `~/.agents/skills`，但一个账号只拥有它自�
 | `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录，因此是名为 `muse` 的文件夹，例如 `~/.muse-work/muse`） |
 | `config_dir` | 该账号的配置目录。绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，且只能被一个 Target 使用 |
 | `cli` | 可选。用兼容的 CLI 代替 Agent 本身来运行这个账号的 [plugin 命令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填写 `PATH` 中的名称，或绝对路径（可以以 `~` 开头）。只能是一个可执行文件、不带参数；shell alias 不会生效 |
+| `data_dir` | 仅限 Muse 账号，可选。该账号的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，也是它安装 [plugin](/docs/reference/commands/plugin#accounts) 的位置：名为 `muse` 的文件夹，例如 `~/.local/share/muse-work/muse`，而不是 `~/.local/share/muse`，并且只能被一个 target 使用。没有它，该账号就没有 plugin |
 
 沿用 Agent 命令的兼容 CLI 可以运行这个账号的 plugin。例如 omo 基于 Pi：
 
@@ -436,15 +437,15 @@ targets:
 
 | Agent | 默认上限 | `listing_budget` 的单位 | 写入位置 |
 |-------|---------------|--------------------------|------------|
-| `claude` | 上下文窗口的 1%（按字符计），每个 skill 的 `description` 和 `when_to_use` 合计在 1,536 个字符处截断（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
-| `codex` | 上下文窗口的 2%（200K 时为 4,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
+| `claude` | 上下文窗口的 1%（1M 时为 30,000 个字符，200K 时为 6,000 个字符），每个 skill 的 `description` 和 `when_to_use` 合计在 1,536 个字符处截断（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | 上下文窗口的 2%（272K 时为 5,440 token，500K 时为 10,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
 | `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 当作自己的文件夹读取） | 与 `codex` 相同的 token 数 | Codex 的 `skills.max_context_tokens` |
 | `copilot` | 读取同一文件夹的 VS Code 中为 15,000 个字符（Copilot CLI 没有文档化的上限），`disable-model-invocation: true` 的 skill 不列出 | 字符数，仅比较 | 不写入 |
 | `qwen` | 8,000 个字符 | 字符数，仅比较 | 不写入 |
 | `antigravity` | 20,000 token，与 MCP 工具、子代理和工作流共享（加上已统计的 MCP 工具） | token 数，仅比较 | 不写入 |
 
 - 该文件位于 Agent 的配置目录中：`~/.claude` 和 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目录。[另一个账号](#agent-config-dir)的 target 会写入它自己的 `config_dir`；当环境变量指向某个账号的目录时，普通 target 仍使用默认目录。如果 `sync` 既在设置了该变量的环境中运行，也在未设置的环境中运行（例如设置了它的 shell 和仪表盘），键会写入两个目录，并且两处都跟随 `listing_budget` 的值，直到将其移除；键已被删除的目录不会再写入。
-- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 target 的 `listing_budget` 遇到在 skillshare 之外设置的值时以该值为准，因为 `sync` 不会覆盖它。`listing_budget` 无效，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 也保留自己的值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。skillshare 以估算 token 数比较 Claude Code 的字符预算，并只按默认上限计算 `description`，因此非 ASCII 文本的计数可能高于 Claude Code。
+- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 target 的 `listing_budget` 遇到在 skillshare 之外设置的值时以该值为准，因为 `sync` 不会覆盖它。`listing_budget` 无效，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 也保留自己的值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。窗口比例对 Claude Code 按 1M 比较，对 Codex 按 272K 比较。对于 Claude Code，skillshare 只按默认上限计算 `description`。
 - 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
 - `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
 - 每次写入前，`sync` 会把被替换的值保存在 `listing/backups/`（每个文件保留最新 20 个）中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。

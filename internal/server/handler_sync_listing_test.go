@@ -103,9 +103,9 @@ func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
 		"claude": filepath.Join(t.TempDir(), "claude"),
 		"cursor": filepath.Join(t.TempDir(), "cursor"),
 	})
-	// 30 descriptions of 400 characters: ~3,000 tokens, over Claude Code's
-	// default of 1% of a 200K window (2,000 tokens).
-	for i := 0; i < 30; i++ {
+	// 100 descriptions of 400 characters: over Claude Code's default of 1% of
+	// a 1M window (30,000 characters).
+	for i := 0; i < 100; i++ {
 		dir := filepath.Join(src, fmt.Sprintf("skill-%02d", i))
 		os.MkdirAll(dir, 0755)
 		md := fmt.Sprintf("---\nname: skill-%02d\ndescription: %s\n---\nbody", i, strings.Repeat("a", 400))
@@ -131,7 +131,7 @@ func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("claude skill_listing = %+v", list)
 	}
-	if w := list[0]; w.Unit != "tokens" || w.Limit != 2000 || w.Listing <= w.Limit || w.Setting != "skillListingBudgetFraction" {
+	if w := list[0]; w.Unit != "chars" || w.Limit != 30000 || w.Listing <= w.Limit || w.Setting != "skillListingBudgetFraction" {
 		t.Fatalf("claude skill_listing = %+v", w)
 	}
 	if got["cursor"].SkillListing != nil {
@@ -142,9 +142,10 @@ func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
 func TestAttachListing_ShowsOneSharedLimitOnEveryTargetAndSkipsManualOnly(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	// 50 skills of ~100 tokens: ~5,000, over Codex's 4,000 and Claude Code's 2,000.
+	// 100 skills of 400 characters, ~100 tokens: over Codex's 5,440 tokens and
+	// Claude Code's 30,000 characters.
 	skills := func(manualOnly int) []analyzeSkillResponse {
-		list := make([]analyzeSkillResponse, 50)
+		list := make([]analyzeSkillResponse, 100)
 		for i := range list {
 			list[i] = analyzeSkillResponse{Name: fmt.Sprintf("s%02d", i), DescriptionChars: 400, DescriptionTokens: 100, manualOnly: i < manualOnly}
 		}
@@ -159,7 +160,7 @@ func TestAttachListing_ShowsOneSharedLimitOnEveryTargetAndSkipsManualOnly(t *tes
 	entries := []analyzeTargetResponse{
 		{Name: "codex", Skills: skills(0)},
 		{Name: "universal", Skills: skills(0)},
-		// With 35 manual-only skills Claude Code lists ~1,500 tokens.
+		// With 35 manual-only skills Claude Code lists 26,000 characters.
 		{Name: "claude", Skills: skills(35)},
 	}
 	attachListing(entries, targets, false, nil)
