@@ -352,12 +352,6 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 	result := &AgentSyncResult{}
 	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 
-	if !dryRun {
-		if err := os.MkdirAll(filepath.Dir(targetDir), 0755); err != nil {
-			return nil, fmt.Errorf("failed to create target parent: %w", err)
-		}
-	}
-
 	info, err := os.Lstat(targetDir)
 	if err == nil {
 		if utils.IsLinkMode(targetDir, info.Mode()) {
@@ -407,7 +401,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 		}
 	} else if os.IsNotExist(err) {
 		if !dryRun {
-			if err := createLink(targetDir, sourceDir, relative); err != nil {
+			if err := CreateSymlink(targetDir, sourceDir, projectRoot); err != nil {
 				return nil, fmt.Errorf("failed to create directory symlink: %w", err)
 			}
 		}
