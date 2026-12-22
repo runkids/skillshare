@@ -44,8 +44,7 @@ command that restores it. Git submodule contents are not fetched.
 **Pins.** After the fetch, the full commit Git checked out and the file hashes
 go in the extras root's `.metadata.json`. A directory extra also gets its Git
 tree hash when one is available. Full 40-hex and 64-hex (SHA-256) commits are
-valid pins. In a project the pin also goes in a new
-`.skillshare/extras.lock.json`:
+valid pins. A project also saves the pin in `.skillshare/extras.lock.json`:
 
 ```json
 {"version": 1, "extras": {"cursor-rules": {"source": "...", "commit": "..."}}}
@@ -99,22 +98,23 @@ refused, because the remote is stored in config and the lock. A username-only
 SSH remote such as `git@host:...` is allowed. Private sources use Git's own
 credentials or the existing token variables.
 
-**Names and removal.** `--name` names the extra; without it the name comes
-from the source. A same-named extra that is local or has another remote blocks
-the install, even with `--force`. Repeating an install with the same source
-and branch reports it as installed while its files exist. Changing the branch
+**Names and removal.** The name comes from `--name` or the source. It must
+pass the existing extra-name rules before the fetch, so a source ending in
+`cursor.rules`, `skills` or `extras` needs a valid `--name`. A same-named
+extra that is local or has another remote blocks the install, even with
+`--force`. Only names are compared: if another extra's `source:` is the
+destination, a non-empty folder with no install record is refused unless
+`--force` replaces its files, and an empty one is filled and shared. Repeating
+an install reports it as installed while its files exist; changing the branch
 needs `--update`. `extras remove` drops the config entry and, in a project,
-the pin. It keeps the downloaded files, their metadata and the ignore rules.
-Reinstalling from the same source then fetches the current commit if those
-files are unchanged; replacing edited files requires `--force`. To rename a
-remote extra, remove it and install it under the new name. The dashboard also
-drops the pin when it removes a remote extra, and refuses to rename one.
-`extras init` refuses to turn a remote extra into a local one, even with
-`--force`. Remove it, its kept files, metadata entry and ignore rule first.
+the pin. It keeps the files, metadata and ignore rules. Reinstalling then
+fetches the current commit; replacing edited files requires `--force`. To
+rename, remove and reinstall. The dashboard also drops the pin on removal and
+refuses renames. `extras init` refuses to make a remote extra local, even with
+`--force`, until it and its kept files, metadata and ignore rules are removed.
 
-**Copy targets.** After an update, copy-mode targets keep their existing
-conflict rule: a changed file needs `sync extras --force`, as for any local
-extra whose source changed. Files deleted upstream stay in copy-mode targets,
+**Copy targets.** After an update, a changed file in a copy-mode target still
+needs `sync extras --force`. Files deleted upstream stay in these targets,
 converted files included, because sync does not prune them.
 
 **Older binaries.** Released binaries never open `extras.lock.json`, so their
