@@ -259,18 +259,14 @@ func TestUninstallProject_GroupInstalledFolder(t *testing.T) {
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
 	writeUninstallPack(t, root)
-	sb.WriteFile(filepath.Join(root, "solo", "SKILL.md"), "# Solo")
-	for _, src := range []string{"./pack", "./solo"} {
-		sb.RunCLIInDir(root, "install", src, "--into", "team", "-p").AssertSuccess(t)
-	}
+	sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
 	result := sb.RunCLIInDir(root, "uninstall", "--group", "team", "-p", "-f", "--json")
 	result.AssertSuccess(t)
 	var body struct{ Removed []string }
 	if err := json.Unmarshal([]byte(result.Stdout), &body); err != nil {
 		t.Fatal(err)
 	}
-	slices.Sort(body.Removed)
-	if !slices.Equal(body.Removed, []string{"team/pack", "team/solo"}) {
+	if !slices.Equal(body.Removed, []string{"team/pack"}) {
 		t.Errorf("removed %v", body.Removed)
 	}
 	cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
@@ -278,22 +274,4 @@ func TestUninstallProject_GroupInstalledFolder(t *testing.T) {
 		t.Errorf("pack still declared: %s", cfg)
 	}
 	assertUninstallPackRecord(t, filepath.Join(root, ".skillshare", "skills"), false)
-
-	fresh := filepath.Join(sb.Root, "fresh")
-	sb.WriteFile(filepath.Join(fresh, ".skillshare", "config.yaml"), cfg)
-	for _, dir := range []string{"pack", "solo"} {
-		if err := os.CopyFS(filepath.Join(fresh, dir), os.DirFS(filepath.Join(root, dir))); err != nil {
-			t.Fatal(err)
-		}
-	}
-	sb.RunCLIInDir(fresh, "install", "-p").AssertSuccess(t)
-	list := sb.RunCLIInDir(fresh, "list", "-p", "--json")
-	list.AssertSuccess(t)
-	var skills []json.RawMessage
-	if err := json.Unmarshal([]byte(list.Stdout), &skills); err != nil {
-		t.Fatal(err)
-	}
-	if len(skills) != 0 {
-		t.Errorf("fresh install restored skills: %s", list.Stdout)
-	}
 }

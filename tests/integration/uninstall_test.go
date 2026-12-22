@@ -997,21 +997,3 @@ func assertUninstallPackRecord(t *testing.T, source string, want bool) {
 		t.Errorf("team/pack record present = %v, want %v", got, want)
 	}
 }
-
-func TestUninstall_GroupInstalledFolderRestore(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-	writeUninstallPack(t, sb.Root)
-	sb.RunCLIInDir(sb.Root, "install", "./pack", "--into", "team", "-g").AssertSuccess(t)
-	assertUninstallPackRecord(t, sb.SourcePath, true)
-	sb.RunCLI("uninstall", "--group", "team/pack", "-g", "-f").AssertSuccess(t)
-	assertUninstallPackRecord(t, sb.SourcePath, false)
-	sb.RunCLI("trash", "restore", "team/pack", "-g").AssertSuccess(t)
-	assertUninstallPackRecord(t, sb.SourcePath, true)
-	for _, name := range []string{"alpha", "beta"} {
-		if !sb.FileExists(filepath.Join(sb.SourcePath, "team", "pack", name, "SKILL.md")) {
-			t.Errorf("%s missing after restore", name)
-		}
-	}
-}

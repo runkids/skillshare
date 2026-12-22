@@ -263,28 +263,31 @@ func TestUninstallMode_WithoutBundleSkills(t *testing.T) {
 	}
 }
 
-func TestResolveGroupSkills_NamedSkillAndLegacyGroup(t *testing.T) {
+func TestResolveGroupSkills_GroupRoot(t *testing.T) {
 	for _, tc := range []struct {
 		name, group string
 		skill       bool
+		want        string
 	}{
-		{"named skill", "", true},
-		{"legacy record in another group", "team", false},
+		{"named skill", "", true, "pack/nested"},
+		{"legacy record in another group", "team", false, "pack/nested"},
+		{"installed folder", "", false, "pack"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := t.TempDir()
 			writeSkill(t, filepath.Join(source, "pack"), "nested")
+			store := install.NewMetadataStore()
 			if tc.skill {
 				writeSkill(t, source, "pack")
+			} else {
+				store.Entries["pack"] = &install.MetadataEntry{Source: "./pack", Group: tc.group}
 			}
-			store := install.NewMetadataStore()
-			store.Entries["pack"] = &install.MetadataEntry{Source: "./pack", Group: tc.group}
 			targets, err := resolveGroupSkills("pack", source, store)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(targets) != 1 || targets[0].name != "pack/nested" {
-				t.Fatalf("expected only pack/nested, got %v", targets)
+			if len(targets) != 1 || targets[0].name != tc.want {
+				t.Fatalf("expected only %s, got %v", tc.want, targets)
 			}
 		})
 	}
