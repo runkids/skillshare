@@ -186,6 +186,23 @@ func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
 	})
 }
 
+func TestCountAgentLinksAndBroken_ParentAfterSymlink(t *testing.T) {
+	source, elsewhere, target := t.TempDir(), t.TempDir(), t.TempDir()
+	agent := writeAgentFile(t, source, "notes.md")
+	writeAgentFile(t, elsewhere, "notes.md")
+	subdir := filepath.Join(elsewhere, "subdir")
+	if err := os.Mkdir(subdir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	current := linkAgentFile(t, source, "current", subdir)
+	// Preserve .. so the filesystem resolves current before walking up.
+	linkAgentFile(t, target, "notes.md", current+filepath.FromSlash("/../notes.md"))
+	expected := []resource.DiscoveredResource{{FlatName: "notes.md", AbsPath: agent}}
+	if linked, broken := targetsummary.CountAgentLinksAndBroken(target, expected); linked != 0 || broken != 0 {
+		t.Errorf("linked = %d, broken = %d, want 0, 0", linked, broken)
+	}
+}
+
 func TestTargetListJSON_IncludesLocalOnlyAgentCount(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

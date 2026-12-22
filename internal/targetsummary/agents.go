@@ -186,10 +186,12 @@ func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 			continue
 		}
 		// It's a symlink — check if target exists (os.Stat follows symlinks)
-		if _, statErr := os.Stat(path); statErr != nil {
+		if info, statErr := os.Stat(path); statErr != nil {
 			broken++
-		} else if source, ok := want[e.Name()]; ok && ssync.IsSymlinkToSource(path, source) {
-			linked++
+		} else if source, ok := want[e.Name()]; ok {
+			if expectedInfo, err := os.Stat(source); err == nil && os.SameFile(info, expectedInfo) {
+				linked++
+			}
 		}
 	}
 	return linked, broken
