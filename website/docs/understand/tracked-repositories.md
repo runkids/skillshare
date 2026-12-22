@@ -188,7 +188,7 @@ In global mode, an explicitly named tracked declaration with no checkout here (a
 
 Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
 
-`unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. In project mode, it also removes the matching entries from `config.yaml` and their pins from `skills.lock.json`, so a later `install -p` doesn't bring those skills back. `trash restore` brings all of it back for installed skills.
+`unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. `trash restore` brings them back. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name. Remove its `config.yaml` entry to stop that.
 
 ---
 

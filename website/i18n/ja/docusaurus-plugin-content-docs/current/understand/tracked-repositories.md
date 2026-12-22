@@ -187,7 +187,7 @@ Global mode では、checkout のない tracked 宣言（パスが存在しな�
 
 checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
-`unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。Project mode では、`config.yaml` の該当エントリと `skills.lock.json` の固定も削除するため、後で `install -p` を実行してもそれらの Skill は戻りません。インストールした Skill については、`trash restore` ですべて元に戻ります。
+`unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。これらは `trash restore` で元に戻ります。Project mode では `config.yaml` のエントリと `skills.lock.json` の固定は残るため、宣言済みの Skill のフォルダーがなければ、後の `install -p` で再びインストールされることがあります。同じ名前でリンクした別のフォルダーにも入ります。これを防ぐには `config.yaml` のエントリを削除してください。
 
 ---
 

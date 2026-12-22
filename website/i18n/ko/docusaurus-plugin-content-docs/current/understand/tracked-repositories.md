@@ -187,7 +187,7 @@ Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴
 
 checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
 
-`unlink`는 해당 링크 이름과 그 하위의 설치 기록, 감사 승인 기록, target 재정의도 제거합니다. 링크 대상은 그대로 유지됩니다. Project mode에서는 `config.yaml`의 해당 항목과 `skills.lock.json`의 고정도 제거하므로, 이후 `install -p`를 실행해도 해당 skill이 다시 설치되지 않습니다. 설치한 skill이라면 `trash restore`로 모두 복원됩니다.
+`unlink`는 해당 링크 이름과 그 하위의 설치 기록, 감사 승인 기록, target 재정의도 제거합니다. 링크 대상은 그대로 유지됩니다. 이 기록은 `trash restore`로 복원됩니다. Project mode에서는 `config.yaml` 항목과 `skills.lock.json`의 고정이 남으므로, 선언된 skill의 폴더가 없으면 이후 `install -p`가 다시 설치할 수 있습니다. 같은 이름으로 링크한 다른 폴더에도 설치될 수 있습니다. 이를 막으려면 `config.yaml`에서 해당 항목을 제거하세요.
 
 ---
 

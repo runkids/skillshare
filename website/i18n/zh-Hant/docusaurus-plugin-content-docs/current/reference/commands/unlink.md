@@ -28,7 +28,7 @@ Next
 
 ## 發生了什麼
 
-`unlink` 只把連結項目移到 trash，連結資料夾本身包含 `SKILL.md` 時也適用。dashboard 的 **Unlink** 執行相同操作。trash 會把它列為 `link → <target>`，`skillshare trash restore <name>` 會重新建立連結（或 junction），絕不會變成目標的複本。之後執行 `skillshare sync`，就會把它的 skills 從 targets 移除。 `unlink` 也會移除該連結名稱及其下的安裝紀錄、稽核接受紀錄和 target 覆寫設定；連結目標不受影響。在 project mode 中，還會移除 `config.yaml` 中的對應項目及其在 `skills.lock.json` 中的固定紀錄，因此之後執行 `install -p` 不會重新裝回這些 skills。對於安裝過的 skills，`trash restore` 會還原以上全部內容。
+`unlink` 只把連結項目移到 trash，連結資料夾本身包含 `SKILL.md` 時也適用。dashboard 的 **Unlink** 執行相同操作。trash 會把它列為 `link → <target>`，`skillshare trash restore <name>` 會重新建立連結（或 junction），絕不會變成目標的複本。之後執行 `skillshare sync`，就會把它的 skills 從 targets 移除。 `unlink` 也會移除該連結名稱及其下的安裝紀錄、稽核接受紀錄和 target 覆寫設定；連結目標不受影響。`trash restore` 會還原這些紀錄。在 project mode 中，`config.yaml` 項目和 `skills.lock.json` 中的固定紀錄會保留，因此如果已宣告 skill 的資料夾不存在，之後執行 `install -p` 可能會重新安裝它，包括裝進以同一名稱連結的另一個資料夾。要避免這種情況，請移除它的 `config.yaml` 項目。
 
 如果連結移至 trash 後中繼資料清理失敗，CLI 和 dashboard 會警告紀錄可能仍然存在。連結移除已完成：請在重新安裝前解決中繼資料錯誤，不要重試移除已不存在的連結。
 
