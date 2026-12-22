@@ -123,25 +123,3 @@ func TestSwapStagedIntoSource_FollowedCopyFailureKeepsOldSkill(t *testing.T) {
 		t.Fatalf("staged tree lost: %q, %v", got, err)
 	}
 }
-
-func TestSwapStagedIntoSource_KeepsInstalledChildren(t *testing.T) {
-	source, staged := t.TempDir(), t.TempDir()
-	dest := filepath.Join(source, "group", "tools")
-	writeTree(t, dest, map[string]string{"notes/SKILL.md": "edited", "notes/sub/SKILL.md": "nested", "other/file": "old"})
-	writeTree(t, staged, map[string]string{"notes/SKILL.md": "shipped", "other/file": "new"})
-	store := NewMetadataStore()
-	store.Set("group/tools", &MetadataEntry{})
-	store.Set("notes", &MetadataEntry{Group: "group/tools"})
-	store.Set("group/tools/notes/sub", &MetadataEntry{})
-	if err := store.Save(source); err != nil {
-		t.Fatal(err)
-	}
-	if err := SwapStagedIntoSource(source, staged, dest, nil); err != nil {
-		t.Fatal(err)
-	}
-	for file, want := range map[string]string{"notes/SKILL.md": "edited", "notes/sub/SKILL.md": "nested", "other/file": "new"} {
-		if got, err := os.ReadFile(filepath.Join(dest, file)); err != nil || string(got) != want {
-			t.Errorf("%s = %q, %v, want %q", file, got, err, want)
-		}
-	}
-}

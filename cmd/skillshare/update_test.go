@@ -401,3 +401,21 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
 	}
 }
+
+func TestBatchUpdateReportsNestedSkill(t *testing.T) {
+	root := t.TempDir()
+	setupUpdatableSkill(t, root, "tools")
+	setupUpdatableSkill(t, root, "tools/notes")
+	markBundleSkill(t, root, "tools/notes")
+	upstream := t.TempDir()
+	setupUpdatableSkill(t, upstream, "tools")
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"),
+		meta: &install.MetadataEntry{Source: filepath.Join(upstream, "tools"), Type: "local"}}
+	for _, dry := range []bool{true, false} {
+		uc := &updateContext{sourcePath: root, opts: &updateOptions{dryRun: dry}}
+		result, err := executeBatchUpdate(uc, []updateTarget{target})
+		if err == nil || result.skipped != 1 || len(result.items) != 1 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "tools/notes") {
+			t.Errorf("dry=%v: result = %+v, err = %v", dry, result, err)
+		}
+	}
+}

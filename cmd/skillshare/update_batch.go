@@ -124,6 +124,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
+	var refused []batchBlockedEntry
+	recordRefusal := func(t updateTarget, err error) {
+		refused = append(refused, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+		if !uc.opts.dryRun {
+			result.skipped++ // previews already count every target as skipped
+		}
+	}
 
 	// Group skills by RepoURL to optimize updates
 	repoGroups := make(map[string][]updateTarget)
@@ -260,6 +268,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 					// A merge needs this skill's own base, not the shared fetch.
 					progressBar.UpdateTitle(fmt.Sprintf("Merging %s", t.name))
 					ok, res, err := updateSkillFromMeta(uc, t.path, t.meta, true)
+					var nested *install.NestedSkillError
 					var conflict *install.MergeConflictError
 					switch {
 					case err == nil && !ok:
@@ -270,6 +279,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 						result.updated++
 						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
 						auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
+					case errors.As(err, &nested):
+						recordRefusal(t, err)
 					case isSecurityError(err):
 						result.securityFailed++
 						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -332,7 +343,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			t := pathToTarget[subdir]
 
 			if err := batchResult.Errors[subdir]; err != nil {
-				if isStaleError(err) {
+				var nested *install.NestedSkillError
+				if errors.As(err, &nested) {
+					recordRefusal(t, err)
+				} else if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 							prunedNames = append(prunedNames, t.name)
@@ -388,7 +402,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		}
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
-			if isStaleError(err) {
+			var nested *install.NestedSkillError
+			if errors.As(err, &nested) {
+				recordRefusal(t, err)
+			} else if isStaleError(err) {
 				if uc.opts.prune {
 					if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 						prunedNames = append(prunedNames, t.name)
@@ -436,7 +453,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, conflictEntries) {
+		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -480,6 +497,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				repos++
 				printUpdateRow(ui.MarkNone, t.name, "would run git pull", 0)
 			} else {
+				if t.meta != nil && t.meta.RepoURL != "" || !install.IsGitRepo(t.path) {
+					if err := uc.makeInstallOpts().CheckReplacement(t.path); err != nil {
+						printUpdateRow(ui.MarkFail, t.name, err.Error(), 0)
+						recordRefusal(t, err)
+						continue
+					}
+				}
 				printUpdateRow(ui.MarkNone, t.name, "would reinstall", 0)
 			}
 		}
@@ -487,11 +511,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
+		if skills := total - repos - len(refused) - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()
-		ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		if len(parts) > 0 {
+			ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		}
 		ui.DryRun()
 	}
 
@@ -502,6 +528,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	ui.Next(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
+	if len(refused) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be replaced", plural(len(refused), "skill")))
+	}
 	if upstreamErr != nil {
 		errs = append(errs, upstreamErr)
 	}

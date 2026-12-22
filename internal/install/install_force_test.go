@@ -154,3 +154,50 @@ func TestInstall_ForceDoesNotCopyItsBackup(t *testing.T) {
 		t.Fatalf("backup copied into the new version: %v", copied)
 	}
 }
+
+func TestForceInstallNestedSkill(t *testing.T) {
+	for _, mode := range []string{"direct", "discovery", "missing"} {
+		t.Run(mode, func(t *testing.T) {
+			root, upstream := t.TempDir(), t.TempDir()
+			dest := filepath.Join(root, "group", "tools")
+			writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+			writeTree(t, dest, map[string]string{"SKILL.md": "old"})
+			store := NewMetadataStore()
+			store.Set("group/tools", &MetadataEntry{})
+			store.Set("notes", &MetadataEntry{Group: "group/tools"})
+			if mode == "missing" {
+				// An intermediate directory may have become a regular file.
+				store.Set("group/tools/sub/old", &MetadataEntry{})
+				writeTree(t, dest, map[string]string{"sub": "file"})
+			}
+			if err := store.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			if mode != "missing" {
+				writeTree(t, dest, map[string]string{"notes/SKILL.md": "edited"})
+			}
+			src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+			for _, dry := range []bool{true, false} {
+				opts := InstallOptions{SourceDir: root, Force: true, DryRun: dry, Into: "group"}
+				var err error
+				if mode == "discovery" {
+					_, err = InstallFromDiscovery(&DiscoveryResult{Source: src, RepoPath: upstream}, SkillInfo{Name: "tools", Path: "."}, dest, opts)
+				} else {
+					_, err = Install(src, dest, opts)
+				}
+				if mode == "missing" {
+					if err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				if err == nil || !strings.Contains(err.Error(), "group/tools/notes") || !strings.Contains(err.Error(), "skillshare move") {
+					t.Errorf("dry=%v: expected move instructions, got %v", dry, err)
+				}
+				if got, err := os.ReadFile(filepath.Join(dest, "notes", "SKILL.md")); err != nil || string(got) != "edited" {
+					t.Fatalf("child = %q, %v", got, err)
+				}
+			}
+		})
+	}
+}

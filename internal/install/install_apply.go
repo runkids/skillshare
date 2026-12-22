@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
@@ -410,6 +411,55 @@ func skillsRootFor(destPath string, opts InstallOptions) string {
 	return dir
 }
 
+// NestedSkillError reports an independent install that replacing a directory would delete.
+type NestedSkillError struct {
+	Parent, Child, Bundle string
+}
+
+func (e *NestedSkillError) Error() string {
+	reason := fmt.Sprintf("cannot replace %q: contains installed skill %q", e.Parent, e.Child)
+	if e.Bundle != "" {
+		return fmt.Sprintf("%s; unpack plugin %q again with a different --into, then use skillshare move if an edited copy remains", reason, e.Bundle)
+	}
+	return fmt.Sprintf("%s; use skillshare move to move it outside %q", reason, e.Parent)
+}
+
+// CheckReplacement also serves previews that skip staging entirely.
+func (opts InstallOptions) CheckReplacement(destPath string) error {
+	store, err := loadMetadataFile(opts.SourceDir)
+	if err != nil {
+		return err
+	}
+	src, err := sourcefs.Open(opts.SourceDir, opts.SourceFollow)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	rel, err := src.Rel(destPath)
+	if err != nil {
+		return err
+	}
+	parent := filepath.ToSlash(rel)
+	for _, key := range store.KeysUnder(parent) {
+		entry := store.Get(key)
+		child := filepath.ToSlash(KeyToRelPath(key, entry))
+		if child == parent {
+			continue
+		}
+		info, err := src.Lstat(filepath.FromSlash(child))
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return &NestedSkillError{Parent: parent, Child: child, Bundle: entry.Bundle}
+		}
+	}
+	return nil
+}
+
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	opts.ParseOptions.CNBHosts, opts.ParseOptions.GiteaHosts = source.CNBHosts, source.GiteaHosts
 	opts.SourceDir = skillsRootFor(destPath, opts)
@@ -440,6 +490,9 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 				return nil, err
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
+		}
+		if err := opts.CheckReplacement(destPath); err != nil {
+			return nil, err
 		}
 		// Force mode (or empty dir): set the existing skill aside, and put it
 		// back if the new version fails to install.
@@ -664,6 +717,9 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 				}
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
+		}
+		if err := opts.CheckReplacement(destPath); err != nil {
+			return nil, err
 		}
 		// Stage the new content in a temp dir and swap only after the copy and
 		// audit pass, so a failed or blocked install keeps the previously

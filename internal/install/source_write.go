@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"skillshare/internal/sourcefs"
@@ -74,10 +72,6 @@ func SwapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk
 	if err := src.CheckNoLink(rel); err != nil {
 		return err
 	}
-	store, err := LoadMetadata(sourceDir)
-	if err != nil {
-		return err
-	}
 	backup := ""
 	if _, err := src.Lstat(rel); err == nil {
 		backup = backupName(rel)
@@ -103,47 +97,7 @@ func SwapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk
 		return fmt.Errorf("failed to move updated skill: %w", moveErr)
 	}
 	if backup != "" {
-		if err := keepInstalledBelow(src, store, rel, backup); err != nil {
-			return fmt.Errorf("failed to restore nested skills from %s: %w", backup, err)
-		}
 		return src.RemoveAll(backup)
-	}
-	return nil
-}
-
-func keepInstalledBelow(src *sourcefs.Root, store *MetadataStore, rel, backup string) error {
-	parent := filepath.ToSlash(rel)
-	var children []string
-	for _, key := range store.KeysUnder(parent) {
-		child := filepath.ToSlash(KeyToRelPath(key, store.Get(key)))
-		if child != parent {
-			children = append(children, strings.TrimPrefix(child, parent+"/"))
-		}
-	}
-	// A parent carries its descendants with it. Legacy keys may sort differently from paths.
-	slices.Sort(children)
-	for _, child := range children {
-		old := filepath.Join(backup, filepath.FromSlash(child))
-		info, err := src.Lstat(old)
-		if os.IsNotExist(err) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() {
-			continue
-		}
-		dest := filepath.Join(rel, filepath.FromSlash(child))
-		if err := src.RemoveAll(dest); err != nil {
-			return err
-		}
-		if err := src.MkdirAll(filepath.Dir(dest), 0755); err != nil {
-			return err
-		}
-		if err := src.Rename(old, dest); err != nil {
-			return err
-		}
 	}
 	return nil
 }

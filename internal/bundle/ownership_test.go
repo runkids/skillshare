@@ -460,7 +460,7 @@ func TestMCPRunChanges_ArgumentBoundaries(t *testing.T) {
 	}
 }
 
-func TestUpdateParentKeepsModifiedBundleSkill(t *testing.T) {
+func TestUpdateParentRefusesModifiedBundleSkill(t *testing.T) {
 	svc, _ := newTestService(t)
 	ctx := context.Background()
 	_, err := svc.Unpack(ctx, UnpackRequest{
@@ -492,10 +492,10 @@ func TestUpdateParentKeepsModifiedBundleSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := install.Install(src, dest, install.InstallOptions{SourceDir: svc.SkillsSource, Update: true}); err != nil {
-		t.Fatal(err)
+	if _, err := install.Install(src, dest, install.InstallOptions{SourceDir: svc.SkillsSource, Update: true}); err == nil || !strings.Contains(err.Error(), "tools/aws-cdk") || !strings.Contains(err.Error(), "aws-core") || !strings.Contains(err.Error(), "--into") {
+		t.Errorf("expected plugin relocation instructions, got %v", err)
 	}
-	if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != original+"revised" {
+	if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != original {
 		t.Errorf("parent = %q, %v", got, err)
 	}
 	if got, err := os.ReadFile(child); err != nil || string(got) != edited {
