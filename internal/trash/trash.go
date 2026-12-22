@@ -60,6 +60,34 @@ func validateTrashName(name string) error {
 	return nil
 }
 
+// groupSuffix ends the trash folder of a group whose own name reads like a
+// trash entry ("release_2026-10-15_08-30-00"), so List walks into it instead of
+// taking the date in its name for the day it was trashed.
+const groupSuffix = "~"
+
+// entryPath returns where the item called name is kept in trashBase.
+func entryPath(trashBase, name, timestamp string) string {
+	dir, base := path.Split(name)
+	groups := strings.Split(dir, "/")
+	for i, group := range groups {
+		// A name that already ends in the suffix gets another one, so that
+		// groupName always finds the name that went in.
+		if entry, _ := parseTrashName(strings.TrimRight(group, groupSuffix)); entry != "" {
+			groups[i] = group + groupSuffix
+		}
+	}
+	return filepath.Join(trashBase, filepath.FromSlash(strings.Join(groups, "/")), base+"_"+timestamp)
+}
+
+// groupName is the group a trash folder made by entryPath stands for.
+func groupName(folder string) string {
+	name := strings.TrimSuffix(folder, groupSuffix)
+	if entry, _ := parseTrashName(strings.TrimRight(name, groupSuffix)); entry != "" {
+		return name
+	}
+	return folder
+}
+
 // trashLogicalName builds a slash-separated logical name for a trash entry.
 // It normalizes OS path separators to '/' so that List() returns names
 // compatible with validateTrashName() (which rejects backslashes).
@@ -71,8 +99,11 @@ func trashLogicalName(parentRel, name string) string {
 	// filepath.ToSlash converts the current OS path separator to slash.
 	// Do not translate literal backslashes on Unix; they are filename
 	// characters, not path separators, and should remain invalid input.
-	parentRel = filepath.ToSlash(parentRel)
-	return path.Join(parentRel, name)
+	groups := strings.Split(filepath.ToSlash(parentRel), "/")
+	for i, group := range groups {
+		groups[i] = groupName(group)
+	}
+	return path.Join(path.Join(groups...), name)
 }
 
 // ensureUnderBase asserts that candidate resolves to a path under base.
@@ -150,7 +181,7 @@ func MoveAgentToTrash(agentFile, metaFile, name, trashBase string) (string, erro
 	}
 
 	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashDir := filepath.Join(trashBase, name+"_"+timestamp)
+	trashDir := entryPath(trashBase, name, timestamp)
 
 	if err := ensureUnderBase(trashBase, trashDir); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)
@@ -213,8 +244,7 @@ func moveToTrash(srcPath, name, trashBase string, rename func(string, string) er
 	}
 
 	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashName := name + "_" + timestamp
-	trashPath := filepath.Join(trashBase, trashName)
+	trashPath := entryPath(trashBase, name, timestamp)
 
 	if err := ensureUnderBase(trashBase, trashPath); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)

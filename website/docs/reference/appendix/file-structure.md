@@ -389,6 +389,7 @@ Trashed skills are:
 - Created by `skillshare uninstall`
 - Retained for 7 days, then automatically cleaned up
 - Named with the original skill name and a timestamp
+- Kept in a folder named after their group, if they had one. A group name that itself ends in such a timestamp gets a trailing `~` there
 
 ---
 

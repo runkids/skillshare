@@ -429,6 +429,72 @@ func TestCleanEmptyParents_StopsAtBoundary(t *testing.T) {
 	}
 }
 
+// Issue 1464: a group named like a trash entry was taken for one, so cleanup
+// read the date in its name and deleted what had just been trashed.
+func TestCleanup_KeepsNewEntryInDatedGroup(t *testing.T) {
+	for _, group := range []string{"release_2020-10-15_08-30-00", "release_2020-10-15_08-30-00~", "release_2020-10-15", "backup~"} {
+		t.Run(group, func(t *testing.T) {
+			base, dest := t.TempDir(), t.TempDir()
+			name := "org/" + group + "/notes"
+			src := filepath.Join(t.TempDir(), "notes")
+			if err := os.MkdirAll(src, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "new.md"), []byte("my work"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := MoveToTrash(src, name, base); err != nil {
+				t.Fatal(err)
+			}
+
+			if removed, err := Cleanup(base, 0); err != nil || removed != 0 {
+				t.Fatalf("cleanup removed %d (%v), want the new entry kept", removed, err)
+			}
+			entry := FindByName(base, name)
+			if entry == nil {
+				t.Fatalf("%s not listed, got %+v", name, List(base))
+			}
+			if err := Restore(entry, dest); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(dest, filepath.FromSlash(name), "new.md")); err != nil {
+				t.Error("restore did not bring the file back to its group")
+			}
+		})
+	}
+}
+
+// A group folder trashed as a whole is one entry, dated by its last timestamp.
+func TestList_WholeDatedGroupIsOneEntry(t *testing.T) {
+	base := t.TempDir()
+	src := filepath.Join(t.TempDir(), "group")
+	if err := os.MkdirAll(filepath.Join(src, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MoveToTrash(src, "release_2020-10-15_08-30-00", base); err != nil {
+		t.Fatal(err)
+	}
+	if items := List(base); len(items) != 1 || items[0].Name != "release_2020-10-15_08-30-00" || items[0].Date.Year() == 2020 {
+		t.Errorf("items = %+v, want the group once, dated today", items)
+	}
+}
+
+// Agents share the layout.
+func TestCleanup_KeepsNewAgentInDatedGroup(t *testing.T) {
+	base := t.TempDir()
+	file := filepath.Join(t.TempDir(), "helper.md")
+	if err := os.WriteFile(file, []byte("# helper"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	name := "release_2020-10-15_08-30-00/helper"
+	if _, err := MoveAgentToTrash(file, "", name, base); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := Cleanup(base, 0); err != nil || removed != 0 || FindByName(base, name) == nil {
+		t.Errorf("removed %d (%v), entries %+v; want the agent kept", removed, err, List(base))
+	}
+}
+
 func TestParseTrashName(t *testing.T) {
 	tests := []struct {
 		input    string
