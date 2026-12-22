@@ -338,21 +338,35 @@ func TestDoctor_AgentCLIProjects(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake CLIs are shell scripts")
 	}
-	sb, _ := projectsSandbox(t, "    targets: [claude, codex, muse]\n    skills: {}\n")
+	sb, _ := projectsSandbox(t, "    targets: [claude, claude, codex, muse]\n    skills: {}\n  ~/work/web:\n    targets: [claude]\n    skills: {}\n")
+	sb.WriteFile(filepath.Join(sb.Home, "work", "web", "README.md"), "")
 	defer sb.Cleanup()
 	for key, value := range sb.MachineEnv() {
 		t.Setenv(key, value)
 	}
 	t.Setenv("PATH", sb.Home+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, cli := range []string{"claude", "codex", "muse"} {
-		if err := os.WriteFile(filepath.Join(sb.Home, cli), []byte("#!/bin/sh\necho 2.1.4\n"), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(sb.Home, cli), []byte("#!/bin/sh\necho run >> \"$0.log\"\necho 2.1.4\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	root := sb.SetupProjectDir("claude-code")
 	sb.RunCLIInDir(root, "doctor", "-p").AssertRowContains(t, "claude-code", "2.1.4")
+	log := filepath.Join(sb.Home, "claude.log")
+	sb.WriteFile(log, "")
 	result := sb.RunCLI("doctor", "-g")
-	for _, target := range []string{"app@claude", "app@codex", "app@muse"} {
+	launches, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(launches), "run"); got != 1 {
+		t.Errorf("claude launches = %d, want 1", got)
+	}
+	_, section, _ := strings.Cut(result.Stdout, "Agent CLIs")
+	if got := strings.Count(section, "app@claude"); got != 1 {
+		t.Errorf("app@claude rows = %d, want 1", got)
+	}
+	for _, target := range []string{"app@claude", "app@codex", "app@muse", "web@claude"} {
 		result.AssertRowContains(t, target, "2.1.4")
 	}
 }

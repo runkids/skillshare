@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"sync"
 
@@ -17,45 +18,44 @@ type doctorAgentCLI struct {
 	Version   string `json:"version,omitempty"`
 }
 
-// Start all version reads together, preserving target order regardless of response time.
+// Ask each account or tool once, all together, and list its answer under every name using it.
 func startDoctorAgentCLIs(cfg *config.Config, root string) <-chan []doctorAgentCLI {
 	accounts := pluginAccounts(cfg)
-	for name, a := range accounts {
-		a.Agent = config.ScanAgent(name, cfg.Targets[name])
-		accounts[name] = a
-	}
-	service := &plugin.Service{ProjectRoot: root, Accounts: accounts}
-	names := make([]string, 0, len(cfg.Targets))
+	asks := map[string][]string{} // account or canonical tool -> names of the rows showing it
 	for name, target := range cfg.Targets {
-		if target.ProjectRoot() == "" {
-			names = append(names, name)
-			continue
-		}
 		project, _, _ := config.SplitProjectTarget(name)
 		for _, tool := range config.ScanTools(name, target) {
-			names = append(names, config.ProjectTargetName(project, tool))
+			row, ask := name, config.CanonicalTargetName(tool)
+			if target.ProjectRoot() != "" {
+				row = config.ProjectTargetName(project, tool)
+			} else if a, ok := accounts[name]; ok {
+				ask, a.Agent = name, tool
+				accounts[name] = a
+			}
+			asks[ask] = append(asks[ask], row)
 		}
 	}
-	slices.Sort(names)
+	service := &plugin.Service{ProjectRoot: root, Accounts: accounts}
 	done := make(chan []doctorAgentCLI, 1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), doctorPluginTimeout)
 		defer cancel()
-		rows := make([]doctorAgentCLI, len(names))
+		found := map[string]doctorAgentCLI{} // by row name, so a repeated name is listed once
+		var mu sync.Mutex
 		var wg sync.WaitGroup
-		for i, name := range names {
+		for ask, names := range asks {
 			wg.Go(func() {
-				target := name
-				if _, ok := accounts[name]; !ok {
-					target = config.CanonicalTargetName(name)
-				}
-				if version, installed, known := service.CLIVersion(ctx, target); known {
-					rows[i] = doctorAgentCLI{Target: name, Installed: installed, Version: version}
+				if version, installed, known := service.CLIVersion(ctx, ask); known {
+					mu.Lock()
+					defer mu.Unlock()
+					for _, name := range names {
+						found[name] = doctorAgentCLI{Target: name, Installed: installed, Version: version}
+					}
 				}
 			})
 		}
 		wg.Wait()
-		done <- slices.DeleteFunc(rows, func(row doctorAgentCLI) bool { return row.Target == "" })
+		done <- slices.SortedFunc(maps.Values(found), func(a, b doctorAgentCLI) int { return cmp.Compare(a.Target, b.Target) })
 	}()
 	return done
 }
