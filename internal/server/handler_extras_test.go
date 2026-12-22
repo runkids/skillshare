@@ -683,6 +683,26 @@ func TestHandleExtrasSync_AppliesExtension(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(targetDir, "api-architect.md")); err == nil {
 		t.Error("api-architect.md was copied verbatim — extension transform was not applied")
 	}
+
+	checkStatus := func(want string) {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras", nil))
+		var resp struct {
+			Extras []extrasListEntry `json:"extras"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.Extras) != 1 || len(resp.Extras[0].Targets) != 1 || resp.Extras[0].Targets[0].Status != want {
+			t.Errorf("expected status %q, got %s", want, rr.Body.String())
+		}
+	}
+	checkStatus("synced")
+	if err := os.WriteFile(filepath.Join(targetDir, "api-architect.toml"), []byte("edited"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	checkStatus("drift")
 }
 
 func TestHandleExtrasSync_ProjectRelativeTargetResolvesProjectRoot(t *testing.T) {

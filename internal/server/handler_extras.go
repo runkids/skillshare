@@ -201,15 +201,15 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 				// A transform extension renames output (e.g. .md → .toml), so
 				// resolve its output_ext to compare against the right target
 				// filenames — otherwise status is always reported as drift.
-				outputExt := ""
+				var spec *syncpkg.ExtensionSpec
 				if t.Extension != "" {
-					if spec, serr := s.resolveExtensionSpec(t.Extension); serr == nil && spec != nil {
-						outputExt = spec.OutputExt
-					} else if serr != nil {
+					var serr error
+					spec, serr = s.resolveExtensionSpec(t.Extension)
+					if serr != nil {
 						log.Printf("warning: extension %q for extra %q could not be resolved (%v); sync status may be inaccurate", t.Extension, extra.Name, serr)
 					}
 				}
-				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, outputExt)
+				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)

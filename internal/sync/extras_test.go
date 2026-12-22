@@ -924,7 +924,7 @@ func TestCheckSyncStatus_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, _ := DiscoverExtraFiles(src)
-	if s := CheckSyncStatus(files, src, tgt, "symlink", false, ""); s != "synced" {
+	if s := CheckSyncStatus(files, src, tgt, "symlink", false, nil); s != "synced" {
 		t.Errorf("expected synced, got %s", s)
 	}
 }
@@ -934,7 +934,7 @@ func TestCheckSyncStatus_Synced(t *testing.T) {
 	syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "merge", false, ""); s != "synced" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "merge", false, nil); s != "synced" {
 		t.Errorf("expected synced, got %s", s)
 	}
 }
@@ -965,7 +965,7 @@ func TestCheckSyncStatus_MergeRelativeSymlinkSynced(t *testing.T) {
 	}
 
 	files, _ := DiscoverExtraFiles(src)
-	if s := CheckSyncStatus(files, src, tgt, "merge", false, ""); s != "synced" {
+	if s := CheckSyncStatus(files, src, tgt, "merge", false, nil); s != "synced" {
 		t.Errorf("expected synced for relative project symlink, got %s", s)
 	}
 }
@@ -976,7 +976,7 @@ func TestCheckSyncStatus_Drift(t *testing.T) {
 	os.MkdirAll(tgt, 0755)
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "merge", false, ""); s != "drift" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "merge", false, nil); s != "drift" {
 		t.Errorf("expected drift, got %s", s)
 	}
 }
@@ -986,7 +986,7 @@ func TestCheckSyncStatus_FlattenSynced(t *testing.T) {
 	syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{Flatten: true}, nil, ExtraSyncOptions{})
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, ""); s != "synced" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, nil); s != "synced" {
 		t.Errorf("expected synced, got %s", s)
 	}
 }
@@ -997,7 +997,7 @@ func TestCheckSyncStatus_FlattenDrift(t *testing.T) {
 	os.MkdirAll(tgt, 0755)
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, ""); s != "drift" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, nil); s != "drift" {
 		t.Errorf("expected drift, got %s", s)
 	}
 }
@@ -1010,7 +1010,7 @@ func TestCheckSyncStatus_FlattenCollisionNotDrift(t *testing.T) {
 	syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{Flatten: true}, nil, ExtraSyncOptions{})
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, ""); s != "synced" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "merge", true, nil); s != "synced" {
 		t.Errorf("expected synced (collision skipped), got %s", s)
 	}
 }
@@ -1020,7 +1020,7 @@ func TestCheckSyncStatus_CopyMode(t *testing.T) {
 	syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "synced" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, nil); s != "synced" {
 		t.Errorf("expected synced, got %s", s)
 	}
 }
@@ -1033,7 +1033,7 @@ func TestCheckSyncStatus_CopyModeDetectsContentDrift(t *testing.T) {
 	}
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
-	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, nil); s != "drift" {
 		t.Errorf("expected drift after copy content changed, got %s", s)
 	}
 }
@@ -1049,10 +1049,44 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 	files, _ := DiscoverExtraFiles(src)
 	absSrc, _ := filepath.Abs(src)
 
-	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, "toml"); s != "synced" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, spec); s != "synced" {
 		t.Errorf("expected synced with outputExt, got %s", s)
 	}
-	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
+	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, nil); s != "drift" {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
+	}
+}
+
+func TestCheckSyncStatus_ConvertedCopy(t *testing.T) {
+	for _, ext := range []string{"", "md"} {
+		t.Run("output_ext="+ext, func(t *testing.T) {
+			src, tgt := setupExtrasTest(t, map[string]string{"notes.md": "Take notes."})
+			spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: ext}
+			result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
+			if err != nil || result.Synced != 1 {
+				t.Fatalf("sync: %+v, %v", result, err)
+			}
+			check := func(want string) {
+				t.Helper()
+				if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != want {
+					t.Errorf("status = %s, want %s", got, want)
+				}
+			}
+			check("synced")
+			for _, dir := range []string{tgt, src} {
+				path := filepath.Join(dir, "notes.md")
+				original, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("edited"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				check("drift")
+				if err := os.WriteFile(path, original, 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 }
