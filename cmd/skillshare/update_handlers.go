@@ -165,12 +165,16 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 
 	var statusErr *gitStatusError
 	var opErr *update.Error
+	var conflict *update.CommitsConflictError
 	switch {
 	case errors.As(err, &statusErr):
 		printUpdateRow(ui.MarkFail, repoName, statusErr.Error(), 0)
 		return updateResult{skipped: 1}, statusErr
 	case errors.As(err, &opErr) && opErr.Stage == update.StageDiscard:
 		return updateResult{skipped: 1}, err
+	case errors.As(err, &conflict):
+		printUpdateRow(ui.MarkFail, repoName, conflict.Error(), 0)
+		return updateResult{skipped: 1, items: []updateJSONItem{repoConflictItem(repoName, conflict)}}, err
 	case errors.As(err, &opErr):
 		msg := opErr.Error()
 		if !uc.opts.force && !errors.Is(err, install.ErrLinkOutside) {
@@ -381,6 +385,12 @@ func mergeConflictItem(name string, err error) updateJSONItem {
 	return updateJSONItem{Name: name, Type: "skill", Status: "conflict", Error: err.Error()}
 }
 
+// repoConflictItem is the --json item for a tracked repo whose own commits
+// conflict with upstream.
+func repoConflictItem(name string, err error) updateJSONItem {
+	return updateJSONItem{Name: name, Type: "repo", Status: "conflict", Error: err.Error()}
+}
+
 // securityBlockedItem is the --json item for an update blocked by the security audit.
 func securityBlockedItem(name, itemType string, err error) updateJSONItem {
 	return updateJSONItem{Name: name, Type: itemType, Status: "security_blocked", Error: err.Error()}
@@ -392,9 +402,13 @@ func securityBlockedItem(name, itemType string, err error) updateJSONItem {
 func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Result, error) {
 	res, err := runTrackedRepoUpdate(uc, repoPath, nil, nil)
 	var opErr *update.Error
+	var conflict *update.CommitsConflictError
+	if errors.As(err, &conflict) {
+		return false, nil, conflict
+	}
 	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
-		// A failed discard or pull counts as skipped in a batch; a refused
-		// link is reported, since the repository will not update until fixed.
+		// A failed discard or pull counts as skipped in a batch; a refused link
+		// and a conflict are reported, since the repository will not update until fixed.
 		return false, nil, nil
 	}
 	if err != nil {

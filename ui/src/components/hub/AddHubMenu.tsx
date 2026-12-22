@@ -73,7 +73,7 @@ export default function AddHubMenu({ onAdd, onCreate, onImport }: Props) {
           role="menu"
           aria-label={t('hubs.addOrCreate')}
           {...menu.exitProps}
-          className={`ss-menu absolute left-0 top-full z-50 mt-2 !w-[400px] origin-top-left ${menu.motion}`}
+          className={`ss-menu absolute left-0 top-full z-50 mt-2 !w-[400px] origin-top-left @max-4xl:max-w-full ${menu.motion}`}
         >
           <form
             className="flex flex-col gap-2 px-2.5 pt-2.5 pb-3"

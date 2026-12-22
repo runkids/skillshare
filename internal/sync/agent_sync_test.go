@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -1042,10 +1043,13 @@ func TestSyncAgentsTransform_ReplacesLeftoverDirSymlink(t *testing.T) {
 }
 
 func TestSyncAgentsTransform_FailureRemovesStaleOutput(t *testing.T) {
-	sourceDir, agents, _ := agentTransformFixture(t)
+	sourceDir, agents, spec := agentTransformFixture(t)
 	targetDir := t.TempDir()
+	if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
 	stale := filepath.Join(targetDir, "tutor.md")
-	if err := os.WriteFile(stale, []byte("unconverted"), 0644); err != nil {
+	if _, err := os.Stat(stale); err != nil {
 		t.Fatal(err)
 	}
 	failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail"}
@@ -1055,6 +1059,94 @@ func TestSyncAgentsTransform_FailureRemovesStaleOutput(t *testing.T) {
 	}
 	if _, err := os.Lstat(stale); !os.IsNotExist(err) {
 		t.Error("an agent that fails to convert must not keep its old output")
+	}
+}
+
+func TestSyncAgentsTransform_FailureRemovesLeftoverSourceLink(t *testing.T) {
+	sourceDir, agents, _ := agentTransformFixture(t)
+	target := filepath.Join(t.TempDir(), "tutor.md")
+	if err := os.Symlink(agents[0].AbsPath, target); err != nil {
+		t.Skipf("file links unavailable: %v", err)
+	}
+	failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail"}
+
+	if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", failing, false, false); err == nil {
+		t.Fatal("expected conversion error")
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Error("a link to the source would leave the unconverted agent active")
+	}
+	assertSourceUntouched(t, sourceDir)
+}
+
+// A failed conversion has nothing to put in place of the user's file, so the
+// file stays, with --force too (#1474).
+func TestSyncAgentsTransform_FailureKeepsUserFile(t *testing.T) {
+	tests := []struct {
+		name, outputExt string
+		setup           func(t *testing.T, sourceDir, target string, agents []resource.DiscoveredResource, spec *ExtensionSpec)
+	}{
+		{"never synced", "", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			mustWrite(t, target, "my own")
+		}},
+		{"never synced, output_ext", "txt", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			mustWrite(t, target, "my own")
+		}},
+		{"edited output", "", func(t *testing.T, sourceDir, target string, agents []resource.DiscoveredResource, spec *ExtensionSpec) {
+			if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", spec, false, false); err != nil {
+				t.Fatal(err)
+			}
+			mustWrite(t, target, "my own")
+		}},
+		{"link to another folder", "", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			other := filepath.Join(t.TempDir(), "dotfiles.md")
+			mustWrite(t, other, "my own")
+			if err := os.Symlink(other, target); err != nil {
+				t.Skipf("file links unavailable: %v", err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		for _, force := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, force=%v", tt.name, force), func(t *testing.T) {
+				sourceDir, agents, spec := agentTransformFixture(t)
+				spec.OutputExt = tt.outputExt
+				target := filepath.Join(t.TempDir(), ApplyOutputExt("tutor.md", tt.outputExt))
+				tt.setup(t, sourceDir, target, agents, spec)
+				failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail", OutputExt: tt.outputExt}
+
+				if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", failing, false, force); err == nil {
+					t.Fatal("expected conversion error")
+				}
+				data, err := os.ReadFile(target)
+				if err != nil || string(data) != "my own" {
+					t.Errorf("user's file = %q, %v; want it kept", data, err)
+				}
+				assertSourceUntouched(t, sourceDir)
+			})
+		}
+	}
+}
+
+// A conversion that works replaces a link to another folder, and never writes
+// through it.
+func TestSyncAgentsTransform_ReplacesForeignLinkNotItsFile(t *testing.T) {
+	sourceDir, agents, spec := agentTransformFixture(t)
+	other := filepath.Join(t.TempDir(), "dotfiles.md")
+	mustWrite(t, other, "BODY") // same as the output, so the link is not taken for one
+	target := filepath.Join(t.TempDir(), "tutor.md")
+	if err := os.Symlink(other, target); err != nil {
+		t.Skipf("file links unavailable: %v", err)
+	}
+
+	if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("target = %v, %v; want a regular file", info, err)
+	}
+	if data, _ := os.ReadFile(other); string(data) != "BODY" {
+		t.Errorf("linked file changed to %q", data)
 	}
 }
 
