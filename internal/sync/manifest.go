@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -243,12 +242,7 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	root, err := sourcefs.Open(targetPath)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	return root.WriteFileAtomic(ManifestFile, data, 0644)
+	return os.WriteFile(filepath.Join(targetPath, ManifestFile), data, 0644)
 }
 
 // RemoveManifest deletes the manifest file from a target directory.

@@ -288,9 +288,14 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 // copySkillToTarget copies a skill into dst and, when newName is set, rewrites
 // name: in the copied SKILL.md to it. The source is never touched.
-func copySkillToTarget(src, dst, newName string, ignorePatterns []string) error {
+func copySkillToTarget(src, dst, newName string, ignorePatterns []string) (err error) {
+	defer func() {
+		// An incomplete copy would look like a local override on retry.
+		if err != nil {
+			os.RemoveAll(dst)
+		}
+	}()
 	if err := copyDirectoryWithIgnore(src, dst, ignorePatterns); err != nil {
-		os.RemoveAll(dst)
 		return err
 	}
 	if newName == "" {
@@ -303,9 +308,6 @@ func copySkillToTarget(src, dst, newName string, ignorePatterns []string) error 
 		defer os.Chmod(skillFile, info.Mode().Perm())
 	}
 	if err := utils.SetFrontmatterValue(skillFile, "name", newName); err != nil {
-		// dst was just created by this copy; left behind without a manifest
-		// entry, it would pass for a user's folder and never be refreshed.
-		os.RemoveAll(dst)
 		return fmt.Errorf("failed to set prefixed name: %w", err)
 	}
 	return nil
