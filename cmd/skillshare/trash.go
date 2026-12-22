@@ -147,6 +147,9 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if item.LinkTarget != "" {
 			value = "link → " + utils.FoldHomePath(item.LinkTarget) + ui.DimText(" · "+timeAgo(item.Date))
 		}
+		if item.Kind == "agent" {
+			value = "agent · " + value
+		}
 		ui.Row(ui.MarkNone, item.Name, value, width)
 	}
 
