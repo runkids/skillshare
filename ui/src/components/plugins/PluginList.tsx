@@ -415,11 +415,15 @@ function Row({
           {bindings.map(([target, b]) => (
             <ReleaseDetails
               key={target}
+              show="row"
               binding={b}
-              label={pluginTargets[target]?.label ?? target}
+              // One Agent is already named by its toggle.
+              label={bindings.length > 1 ? (pluginTargets[target]?.label ?? target) : undefined}
             />
           ))}
-          {bindings.length === 0 && <ReleaseDetails binding={inventory.packages[name]} />}
+          {bindings.length === 0 && (
+            <ReleaseDetails show="row" binding={inventory.packages[name]} />
+          )}
           {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
           {/* In a group the group row has the source, and a Herdr mod's line says only `mods`, as all its siblings do. */}
           {(!nested || (kind !== 'herdr' && meta)) && (

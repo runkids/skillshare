@@ -716,8 +716,9 @@ describe('PluginsPage', () => {
       if (!sync) expect(dialog).toHaveTextContent('common.save');
       if (!sync && !release) expect(dialog).toHaveTextContent('main');
       else {
-        expect(dialog).toHaveTextContent('ahead123');
-        expect(dialog).toHaveTextContent('next1234');
+        expect(dialog).toHaveTextContent('ahead12');
+        expect(dialog).toHaveTextContent('next123');
+        expect(dialog).not.toHaveTextContent('next1234');
         expect(dialog).toHaveTextContent('codex-v1.2.3');
       }
       expect(pluginsApi.apply).not.toHaveBeenCalled();
