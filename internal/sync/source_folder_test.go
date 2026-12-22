@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,8 +77,8 @@ func TestSync_RefusesTargetThatSharesFilesWithSource(t *testing.T) {
 							t.Fatal(err)
 						}
 						tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}
-						if r := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: mode}, skills, SkillRunOptions{Source: source, Force: force, DryRun: dryRun}); r.Err == nil {
-							t.Error("skills: want an error")
+						if r := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: mode}, skills, SkillRunOptions{Source: source, Force: force, DryRun: dryRun}); r.Err == nil || errors.Is(r.Err, ErrLocalEdits) {
+							t.Errorf("skills: got %v, want an error that offers no Force", r.Err)
 						}
 						agents := []resource.DiscoveredResource{}
 						ar := RunAgentSync([]AgentTarget{{Name: "claude", Path: target, Config: config.ResourceTargetConfig{Mode: mode}}}, agents, AgentRunOptions{Source: source, Force: force, DryRun: dryRun,
@@ -150,8 +151,8 @@ func TestSync_ForceKeepsEntryThatHoldsTheSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}
-			if r := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: mode}, skills, SkillRunOptions{Source: source, Force: true}); r.Err == nil {
-				t.Error("want an error")
+			if r := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: mode}, skills, SkillRunOptions{Source: source, Force: true}); r.Err == nil || errors.Is(r.Err, ErrLocalEdits) {
+				t.Errorf("got %v, want an error that offers no Force", r.Err)
 			}
 			if _, err := os.ReadFile(file); err != nil {
 				t.Errorf("the only copy is gone: %v", err)
@@ -262,6 +263,7 @@ func TestClearExtraTarget_KeepsTheSourceItself(t *testing.T) {
 
 	source := filepath.Join(t.TempDir(), "source")
 	symlinkOrSkip(t, file, filepath.Join(source, "notes.md"))
+	ClearExtraTarget("", source, dir, "", "copy", map[string]bool{"notes.md": true})
 	for _, mode := range []string{"copy", "merge"} {
 		ClearExtraTarget("notes.md", source, dir, "", mode, nil)
 	}

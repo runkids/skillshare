@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -762,8 +764,28 @@ func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles
 		}
 		return 0, false, nil
 	}
+	if len(managedFiles) > 0 {
+		managedFiles = withoutLinkedSources(managedFiles, sourceDir, targetPath)
+	}
 	pruned, errors = PruneExtraTargetFiles(targetPath, sourceDir, mode, managedFiles)
 	return pruned, false, errors
+}
+
+// withoutLinkedSources leaves out the target files that source entries link
+// to: they are the only copy, not something sync wrote.
+func withoutLinkedSources(managed map[string]bool, sourceDir, targetPath string) map[string]bool {
+	files, err := DiscoverExtraFiles(sourceDir)
+	if err != nil {
+		return managed
+	}
+	managed = maps.Clone(managed)
+	target := sourcewalk.Canonical(targetPath)
+	for _, rel := range files {
+		if held, err := filepath.Rel(target, sourcewalk.Canonical(filepath.Join(sourceDir, rel))); err == nil {
+			delete(managed, held)
+		}
+	}
+	return managed
 }
 
 // ManagedExtraTargetFiles lists the files a directory extra places in target,
