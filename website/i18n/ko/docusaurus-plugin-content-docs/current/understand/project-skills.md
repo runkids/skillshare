@@ -144,7 +144,7 @@ skillshare init -p --visible
 
 - 기존 프로젝트는 영향받지 않습니다.
 - 두 디렉터리가 모두 존재하면 `.skillshare/`가 우선합니다.
-- 기존 프로젝트를 옮기려면 `mv .skillshare skillshare`를 실행한 뒤 `skillshare sync -p --all`를 실행하여 여전히 기존 디렉터리를 가리키는 target을 복구하세요. `sources` 설정이 명시적으로 `.skillshare/`를 참조한다면, sync 전에 `config.yaml`에서 해당 경로를 업데이트하세요.
+- 기존 프로젝트를 옮기려면 `mv .skillshare skillshare`를 실행한 뒤 `skillshare sync -p --all`을 실행하여 여전히 기존 디렉터리를 가리키는 target을 복구하세요. `sources` 설정이 명시적으로 `.skillshare/`를 참조한다면, sync 전에 `config.yaml`에서 해당 경로를 업데이트하세요.
 
 `--visible` 없이 실행하는 `init -p`는 계속 `.skillshare/`를 생성합니다.
 
