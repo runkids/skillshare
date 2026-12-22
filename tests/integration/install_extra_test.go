@@ -317,7 +317,7 @@ func TestInstallExtra_RemoveDropsIgnoreEntry(t *testing.T) {
 			target := filepath.Join(sb.Root, "target")
 			r := sb.RunCLIInDir(project, "extras", "init", "rules", "--target", target, "--force", flag)
 			r.AssertFailure(t)
-			r.AssertAnyOutputContains(t, "remove it and its retained files")
+			r.AssertAnyOutputContains(t, "skillshare extras remove rules")
 			if got := sb.ReadFile(config); got != before {
 				t.Fatal("forced init changed the remote extra")
 			}
@@ -591,6 +591,13 @@ func TestInstallExtra_GitignoreWriteFailureWarns(t *testing.T) {
 
 func TestInstallExtra_SourceFolderCollision(t *testing.T) {
 	sb, hub, project := installRulesExtra(t, map[string]string{"rules/a.md": "original"})
+	sb.RunCLIInDir(project, "extras", "init", "local", "--source", ".skillshare/extras/rules", "--file", "a.md", "--target", "docs", "-p").AssertSuccess(t)
+	commitHubFile(t, sb, hub, "rules/a.md", "updated")
+	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(project, ".skillshare/extras/rules/a.md")); got != "updated" {
+		t.Fatalf("expected updated rules, got %q", got)
+	}
+
 	sb.WriteProjectConfig(project, "targets:\n  - claude\nextras:\n  - name: local\n    source: .skillshare/extras/rules\n    targets:\n      - path: docs\n")
 	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--force", "-p")
 	r.AssertFailure(t)

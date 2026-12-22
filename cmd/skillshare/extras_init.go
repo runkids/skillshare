@@ -354,7 +354,7 @@ func replaceableExtras(extras []config.ExtraConfig, name string) ([]config.Extra
 	result := make([]config.ExtraConfig, 0, len(extras))
 	for _, e := range extras {
 		if strings.EqualFold(e.Name, name) && e.Remote != "" {
-			return nil, fmt.Errorf("extra %q is installed from a remote source; remove it and its retained files before initializing a local extra", e.Name)
+			return nil, fmt.Errorf("extra %q is installed from a remote source; run skillshare extras remove %s before initializing a local extra", e.Name, e.Name)
 		}
 		if e.Name != name {
 			result = append(result, e)

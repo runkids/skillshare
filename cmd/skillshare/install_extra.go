@@ -27,6 +27,7 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	}
 	name := source.Name
 	dest := filepath.Join(root, name)
+	declaredIdx, _ := findExtraByName(declared, name)
 	for _, e := range declared {
 		if strings.EqualFold(e.Name, name) && (e.Name != name || e.Remote != raw) {
 			return summary, fmt.Errorf("extra %q already exists in config", name)
@@ -35,6 +36,9 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 			if opts.Branch == "" && e.Branch != "" {
 				source.ApplyRecordedBranch(e.Branch)
 			}
+			continue
+		}
+		if declaredIdx >= 0 {
 			continue
 		}
 		dir := config.ResolveExtrasSourceDir(e, root, "")
