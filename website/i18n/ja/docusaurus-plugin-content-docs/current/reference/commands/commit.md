@@ -51,7 +51,7 @@ flowchart TD
 | `extras` | Extras source（`~/.config/skillshare/extras/`） |
 | `root` | 設定ルート（`~/.config/skillshare/`）— skills + agents + extras を 1 つのリポジトリでバージョン管理 |
 
-`git_root` を変更したのに git リポジトリが別のスコープのディレクトリに残っている場合、`commit` は "Git root mismatch" エラーを表示し、修正に必要な正確な `git init` / `mv` コマンドを提示します。詳細は [Changing the scope after init](/docs/reference/targets/configuration#git-root) を参照してください。
+`git_root` を変更したのに git リポジトリが別のスコープのディレクトリに残っている場合、`commit` は "Git root mismatch" エラーを表示し、2つの修正方法を提示します。設定されているスコープで新しいリポジトリを開始するか、`git_root` をリポジトリのあるスコープに戻します。詳細は [Changing the scope after init](/docs/reference/targets/configuration#git-root) を参照してください。
 
 ## 前提条件
 

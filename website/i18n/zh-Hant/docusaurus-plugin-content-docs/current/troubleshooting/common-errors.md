@@ -263,17 +263,14 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這通常發生在你變更 `git_root` 卻沒有搬移儲存庫時 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這通常發生在你直接在 `config.yaml` 中變更 `git_root` 時 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解決方法：** 從錯誤訊息印出的三個選項中選一個：
+**解決方法：** 從錯誤訊息印出的兩個選項中選一個：
 ```bash
 # 在設定的 scope 上開始一個全新的儲存庫（沒有歷史紀錄）
 skillshare init --git-root <scope>
 
-# 搬移既有的儲存庫，保留歷史紀錄
-mv <old-scope>/.git <new-scope>/.git
-
-# 或繼續使用既有的儲存庫：把 git_root 改回 config.yaml 中的值
+# 或繼續使用既有的儲存庫，保留歷史紀錄：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
 ```
 

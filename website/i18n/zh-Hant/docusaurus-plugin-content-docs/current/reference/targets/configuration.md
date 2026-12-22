@@ -1095,9 +1095,9 @@ skillshare init --git-root <scope>   # Global mode；如果你的 cwd 是一個�
 這會在新的 scope 目錄上初始化一個 git 儲存庫（如果那裡已經有一個則重複使用），把 `git_root` 寫入設定，且不會提示或要求 `--remote`。不過，它**不會**搬移既有的儲存庫 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移歷史紀錄」：
 
 - **全新歷史紀錄** — `skillshare init --git-root <scope>` 會在新的 scope 目錄上初始化一個空的儲存庫。
-- **保留歷史紀錄** — 先執行 `mv <old-scope>/.git <new-scope>/.git`，再執行 `skillshare init --git-root <scope>` 來記錄這個 scope。
+- **保留歷史紀錄** — 讓 `git_root` 維持為（或改回）儲存庫所在的 scope。不要把 `.git` 搬到另一個 scope 的目錄：儲存庫中的檔案路徑是相對於 scope 目錄的，搬移後下一次 `push` 會在 remote 上刪除或移動檔案。
 
-你也可以直接編輯 `config.yaml` 中的 `git_root`。如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤，並附上確切的 `skillshare init` / `mv` 指令來解決問題。
+你也可以直接編輯 `config.yaml` 中的 `git_root`。如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤，並提供兩個選項：用來開始全新儲存庫的 `skillshare init --git-root <scope>` 指令，或可繼續使用既有儲存庫的 `git_root` 值。
 
 :::note 僅限 Global mode
 `git_root` 只適用於 Global mode。Project mode 使用 `.skillshare/` 目錄，不支援此欄位。

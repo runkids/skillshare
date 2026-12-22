@@ -280,20 +280,17 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 ### `Git root mismatch`
 
 **原因:** `config.yaml` の `git_root` が git リポジトリのないスコープディレクトリを指しているが、
-別のスコープディレクトリにはリポジトリがある。これは、リポジトリを再配置せずに `git_root` を
+別のスコープディレクトリにはリポジトリがある。これは、`config.yaml` の `git_root` を直接
 変更した場合に発生します — スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
 ことであり、「既存の履歴を移動する」ことではありません。
 [`git_root`](/docs/reference/targets/configuration#git-root) を参照してください。
 
-**解決策:** エラーが表示する3つのオプションのいずれかを選んでください。
+**解決策:** エラーが表示する2つのオプションのいずれかを選んでください。
 ```bash
 # 設定されているスコープに新しいリポジトリを開始する（履歴なし）
 skillshare init --git-root <scope>
 
-# 既存のリポジトリを移動し、履歴を維持する
-mv <old-scope>/.git <new-scope>/.git
-
-# または既存のリポジトリを使い続ける: config.yaml の git_root を戻す
+# または既存のリポジトリを履歴ごと使い続ける: config.yaml の git_root を戻す
 #   git_root: <scope-that-has-the-repo>
 ```
 

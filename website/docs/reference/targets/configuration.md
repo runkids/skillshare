@@ -1106,9 +1106,9 @@ skillshare init --git-root <scope>   # global mode; add -g if your cwd is a proj
 This initializes a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does **not** move an existing repo, though — switching scope means "start versioning a different directory", not "relocate history":
 
 - **Fresh history** — `skillshare init --git-root <scope>` initializes an empty repo at the new scope.
-- **Keep history** — first `mv <old-scope>/.git <new-scope>/.git`, then `skillshare init --git-root <scope>` to record the scope.
+- **Keep history** — leave `git_root` at, or set it back to, the scope that has the repo. Do not move `.git` to another scope's directory: file paths in the repo are relative to the scope's directory, so the next `push` would delete or move files on the remote.
 
-You can also edit `git_root` in `config.yaml` directly. If `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error that includes the exact `skillshare init` / `mv` commands to resolve it.
+You can also edit `git_root` in `config.yaml` directly. If `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error that offers both options: the `skillshare init --git-root <scope>` command for a fresh repo, or the `git_root` value that keeps using the existing one.
 
 :::note Global mode only
 `git_root` applies to global mode only. Project mode uses the `.skillshare/` directory and does not support this field.

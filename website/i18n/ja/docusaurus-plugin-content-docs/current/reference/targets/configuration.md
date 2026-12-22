@@ -1154,12 +1154,14 @@ skillshare init --git-root <scope>   # グローバルモード。cwd がプロ�
 
 - **新しい履歴** — `skillshare init --git-root <scope>` は新しいスコープディレクトリに空の
   リポジトリを初期化します。
-- **履歴を保持** — 先に `mv <old-scope>/.git <new-scope>/.git` を実行してから、
-  `skillshare init --git-root <scope>` を実行してスコープを記録します。
+- **履歴を保持** — `git_root` をリポジトリのあるスコープのままにするか、そのスコープに戻します。
+  `.git` を別のスコープのディレクトリに移動しないでください。リポジトリ内のファイルパスは
+  スコープのディレクトリからの相対パスなので、移動すると次の `push` でリモートのファイルが削除または移動されます。
 
 `config.yaml` 内の `git_root` を直接編集することもできます。`git_root` がリポジトリのないディレクトリを
-指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は解決に必要な
-正確な `skillshare init` / `mv` コマンドを含む「Git root mismatch」エラーを表示します。
+指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は「Git root mismatch」
+エラーを表示し、両方のオプションを提示します。新しいリポジトリを開始する `skillshare init --git-root <scope>`
+コマンドと、既存のリポジトリを使い続けるための `git_root` の値です。
 
 :::note グローバルモードのみ
 `git_root` はグローバルモードにのみ適用されます。プロジェクトモードは `.skillshare/` ディレクトリを

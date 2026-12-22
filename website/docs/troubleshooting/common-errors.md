@@ -294,17 +294,14 @@ Or remove the repo setting so your global identity applies: `git -C ~/.config/sk
 
 ### `Git root mismatch`
 
-**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` without relocating the repository — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
+**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` in `config.yaml` directly — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
 
-**Solution:** Pick one of the three options the error prints:
+**Solution:** Pick one of the two options the error prints:
 ```bash
 # Start a fresh repo at the configured scope (no history)
 skillshare init --git-root <scope>
 
-# Move the existing repo over, keeping history
-mv <old-scope>/.git <new-scope>/.git
-
-# Or keep using the existing repo: set git_root back in config.yaml
+# Or keep using the existing repo, with its history: set git_root back in config.yaml
 #   git_root: <scope-that-has-the-repo>
 ```
 
