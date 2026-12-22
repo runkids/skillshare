@@ -441,7 +441,7 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` matches each file by name to the source files the target syncs: a match keeps its source path, and a file with no match goes to the source root. If several source files match, or the match is a symlink, the file is skipped with a warning, even with `--force`
+- With `collect`, a file at the top of the target goes back to the source file of the same name, among those the target syncs; any other file goes to the source root. If several source files have that name and the file differs from all of them, it is skipped with a warning, even with `--force`
 
 ---
 

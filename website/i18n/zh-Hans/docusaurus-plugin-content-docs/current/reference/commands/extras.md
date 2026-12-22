@@ -370,7 +370,7 @@ extras:
 
 **Constraints:**
 - 仅适用于 `merge` 和 `copy` mode —— 不能与 `symlink` mode 一起使用
-- `collect` 会按文件名在该 target 所同步的 source 文件中查找匹配：匹配到的文件保留其 source 路径，没有匹配的文件放在 source 根目录。如果匹配到多个 source 文件，或匹配到的是 symlink，该文件会被跳过并给出警告，使用 `--force` 也一样
+- 使用 `collect` 时，target 顶层的文件会回到该 target 所同步的 source 文件中的同名文件，其他文件放在 source 根目录。如果有多个同名的 source 文件，且该文件与它们的内容都不同，则会被跳过并给出警告，使用 `--force` 也一样
 
 ---
 

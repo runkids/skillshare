@@ -370,7 +370,7 @@ extras:
 
 **限制：**
 - 只適用於 `merge` 與 `copy` 模式——無法與 `symlink` 模式一起使用
-- `collect` 會依檔名在該 target 所同步的 source 檔案中尋找相符者：有相符的檔案會保留其 source 路徑，沒有相符的檔案則放在 source 根目錄。如果有多個 source 檔案相符，或相符的是 symlink，該檔案會被略過並顯示警告，使用 `--force` 也一樣
+- 使用 `collect` 時，target 最上層的檔案會回到該 target 所同步的 source 檔案中的同名檔案，其他檔案則放在 source 根目錄。如果有多個同名的 source 檔案，且該檔案與它們的內容都不同，則會被略過並顯示警告，使用 `--force` 也一樣
 
 ---
 
