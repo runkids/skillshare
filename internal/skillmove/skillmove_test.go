@@ -494,6 +494,13 @@ func TestPlan_CollisionAfterIgnoreRules(t *testing.T) {
 	f.skill(t, "draft/notes")
 	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
 
+	t.Run("negation follows install record", func(t *testing.T) {
+		f.skill(t, "pack/tools/demo")
+		f.record("pack/tools")
+		f.skill(t, "dest__pack__tools__demo")
+		f.file(t, ".skillignore", "dest/*\n!pack/tools\n")
+		wantRefusal(t, f.plan(t, "dest", "pack")[0], CodeNameCollision)
+	})
 	t.Run("enabled", func(t *testing.T) {
 		f.file(t, ".skillignore", "draft/*\n")
 		wantRefusal(t, f.plan(t, "team", "draft/notes")[0], CodeNameCollision)

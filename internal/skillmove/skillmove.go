@@ -132,10 +132,17 @@ type Planned struct {
 // renames maps each path that moves to where it goes: the root, its skills and
 // whatever carries a record below it, so a literal ignore line or a lock pin
 // naming any of them follows.
-func (p Planned) renames() map[string]string {
+func (p Planned) renames(store *install.MetadataStore) map[string]string {
 	m := map[string]string{p.From: p.To}
 	for _, s := range p.Skills {
 		m[s.From] = s.To
+	}
+	if store != nil {
+		// A record below an installed skill may have no skill of its own.
+		for _, key := range store.KeysUnder(p.From) {
+			rel := filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))
+			m[rel] = p.To + strings.TrimPrefix(rel, p.From)
+		}
 	}
 	return m
 }
@@ -193,7 +200,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	before := files.matcher(nil)
 	for i := range planned {
 		if planned[i].Err == nil {
-			planned[i].Warnings = append(planned[i].Warnings, ignoreWarnings(&planned[i], files, before)...)
+			planned[i].Warnings = append(planned[i].Warnings, ignoreWarnings(&planned[i], files, before, o.Store)...)
 		}
 	}
 	return planned
@@ -449,7 +456,7 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			if p.Err != nil {
 				continue
 			}
-			maps.Copy(moved, p.renames())
+			maps.Copy(moved, p.renames(o.Store))
 			for _, s := range p.Skills {
 				newPaths[s.To] = true
 			}
@@ -600,11 +607,11 @@ func (f ignoreFiles) matcher(renames map[string]string) *skillignore.Matcher {
 // ignoreWarnings predicts whether the rules still decide the same for each
 // moved skill once a literal line has followed it. Glob rules are left alone,
 // so they may now match differently.
-func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher) []string {
+func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher, store *install.MetadataStore) []string {
 	if !before.HasRules() {
 		return nil
 	}
-	after := files.matcher(p.renames())
+	after := files.matcher(p.renames(store))
 	var warnings []string
 	for _, s := range p.Skills {
 		if was, now := before.Match(s.From, true), after.Match(s.To, true); was != now {
@@ -673,13 +680,8 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 
 	pins := map[string]string{} // every old path that follows its root
 	for _, p := range moved {
-		maps.Copy(pins, p.renames())
+		maps.Copy(pins, p.renames(o.Store))
 		if o.Store != nil {
-			// A record below an installed skill may have no skill of its own.
-			for _, key := range o.Store.KeysUnder(p.From) {
-				rel := filepath.ToSlash(install.KeyToRelPath(key, o.Store.Get(key)))
-				pins[rel] = p.To + strings.TrimPrefix(rel, p.From)
-			}
 			o.Store.MovePath(p.From, p.To)
 		}
 	}
