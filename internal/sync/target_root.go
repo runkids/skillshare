@@ -101,3 +101,25 @@ func SkillsFolderKeptBy(targets map[string]config.TargetConfig, name string, lea
 	}
 	return ""
 }
+
+// AgentsFolderKeptBy checks agent writers independently of skills settings.
+func AgentsFolderKeptBy(targets map[string]config.TargetConfig, name string, leaving map[string]bool, source string, projectMode bool) (path, keeper string) {
+	folders := make(map[string]config.TargetConfig, len(targets))
+	for key, target := range targets {
+		if dir := ResolveAgentTargetPath(target, nil, key, projectMode); dir != "" {
+			folders[key] = config.TargetConfig{Path: dir}
+		}
+	}
+	path = folders[name].Path
+	if path == "" {
+		return "", ""
+	}
+	// Count the source itself, including when it links through the target.
+	if !utils.PathsEqual(path, source) && utils.IsSymlinkOrJunction(source) {
+		if dest, err := utils.ResolveLinkTarget(source); err == nil {
+			source = dest
+		}
+	}
+	folders["the agents source"] = config.TargetConfig{Path: source}
+	return path, SkillsFolderKeptBy(folders, name, leaving, source)
+}

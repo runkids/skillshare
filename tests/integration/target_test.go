@@ -558,3 +558,112 @@ func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 		t.Fatalf("dry run changed the folder: %v", err)
 	}
 }
+
+func TestTargetRemove_AgentsDecidedApartFromSkills(t *testing.T) {
+	for _, tc := range []struct {
+		name                                string
+		shareSkills, shareAgents, skillsOff bool
+	}{
+		{"shared skills", true, false, false},
+		{"shared agents", false, true, false},
+		{"skills off", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+			createAgentSource(t, sb, map[string]string{"reviewer.md": "original"})
+			skills, otherSkills := sb.CreateTarget("claude"), sb.CreateTarget("codex")
+			agents, otherAgents := createAgentTarget(t, sb, "claude"), createAgentTarget(t, sb, "codex")
+			if tc.shareSkills {
+				otherSkills = skills
+			}
+			if tc.shareAgents {
+				otherAgents = agents
+			}
+			enabled := "true"
+			if tc.skillsOff {
+				enabled = "false"
+			}
+			sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + skills + `
+      enabled: ` + enabled + `
+    agents:
+      path: ` + agents + `
+  codex:
+    skills:
+      path: ` + otherSkills + `
+    agents:
+      path: ` + otherAgents + `
+`)
+			sb.RunCLI("sync").AssertSuccess(t)
+			sb.RunCLI("sync", "agents").AssertSuccess(t)
+			link := filepath.Join(agents, "reviewer.md")
+			if !sb.IsSymlink(link) {
+				t.Fatal("expected synced agent link")
+			}
+			preview := sb.RunCLI("target", "remove", "claude", "--dry-run")
+			preview.AssertSuccess(t)
+			result := sb.RunCLI("target", "remove", "claude")
+			result.AssertSuccess(t)
+			if tc.shareAgents {
+				const kept = "agents kept, codex uses the same folder"
+				preview.AssertOutputContains(t, kept)
+				result.AssertOutputContains(t, kept)
+			} else {
+				preview.AssertOutputContains(t, "would detach agents")
+				result.AssertOutputContains(t, "agents detached")
+			}
+			if sb.IsSymlink(link) != tc.shareAgents || sb.ReadFile(link) != "original" {
+				t.Error("unexpected agent after removal")
+			}
+			if sb.IsSymlink(filepath.Join(skills, "alpha")) != tc.shareSkills {
+				t.Error("unexpected skill link after removal")
+			}
+		})
+	}
+}
+
+func TestTargetRemove_AgentFolderSymlink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source := filepath.Join(createAgentSource(t, sb, map[string]string{"reviewer.md": "original"}), "reviewer.md")
+	agents := createAgentTarget(t, sb, "claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + agents + `
+      mode: symlink
+`)
+	sb.RunCLI("sync", "agents", "--force").AssertSuccess(t)
+	if !sb.IsSymlink(agents) {
+		t.Fatal("expected linked agents folder")
+	}
+	linked := filepath.Join(filepath.Dir(source), "team")
+	if err := os.Symlink(filepath.Join(sb.Home, "missing"), linked); err != nil {
+		t.Fatal(err)
+	}
+	failed := sb.RunCLI("target", "remove", "claude")
+	failed.AssertFailure(t)
+	failed.AssertOutputContains(t, "team")
+	if !sb.IsSymlink(agents) || !strings.Contains(sb.ReadFile(sb.ConfigPath), "claude:") {
+		t.Fatal("failed copy must preserve the folder link and target config")
+	}
+	if err := os.Mkdir(filepath.Join(sb.Home, "missing"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(linked, "nested.md"), "nested")
+	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+	if sb.IsSymlink(agents) || sb.ReadFile(filepath.Join(agents, "reviewer.md")) != "original" || sb.ReadFile(source) != "original" {
+		t.Fatal("expected restored agents folder and intact source")
+	}
+	if sb.IsSymlink(filepath.Join(agents, "team")) || sb.ReadFile(filepath.Join(agents, "team", "nested.md")) != "nested" {
+		t.Fatal("expected linked subfolder restored as a directory")
+	}
+}

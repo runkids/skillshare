@@ -376,6 +376,14 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	source := s.agentsSource()
+	if path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode()); path != "" && keeper == "" {
+		if _, err := ssync.DetachAgentsTarget(path, ssync.DetachOptions{Source: source}); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+
 	// Read the MCP config before it is saved without the target: afterwards its own
 	// name no longer resolves, so the config no longer loads.
 	if target.Agent != "" {

@@ -498,6 +498,14 @@ func targetRemove(args []string) error {
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 			}
 		}
+		msg, err := detachAgents(cfg.Targets, targetName, leaving, cfg.EffectiveAgentsSource(), false, false)
+		if err != nil {
+			ui.Row(ui.MarkFail, targetName, err.Error(), width)
+			continue
+		}
+		if msg != "" {
+			ui.Row(ui.MarkOK, targetName, msg, width)
+		}
 		// Read the MCP config before it is saved without the target: afterwards its
 		// own name no longer resolves, so the config no longer loads.
 		if target.Agent != "" {
@@ -521,6 +529,9 @@ func targetRemove(args []string) error {
 	if removed > 0 {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
+	}
+	if removed < len(toRemove) {
+		return fmt.Errorf("failed to remove %d of %d targets", len(toRemove)-removed, len(toRemove))
 	}
 	return nil
 }
@@ -563,6 +574,9 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 		if warning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving); warning != "" && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
+	}
+	if err := previewAgentRemoval(cfg.Targets, toRemove, leaving, cfg.EffectiveAgentsSource(), false, width); err != nil {
+		return err
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)

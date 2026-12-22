@@ -879,3 +879,57 @@ func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
 		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleRemoveTarget_AgentLinks(t *testing.T) {
+	folder := t.TempDir()
+	s, _ := newTestServerWithTargets(t, map[string]string{"first": t.TempDir(), "last": t.TempDir()})
+	for name, target := range s.cfg.Targets {
+		target.Agents = &config.ResourceTargetConfig{Path: folder}
+		s.cfg.Targets[name] = target
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	source := addAgentFile(t, s.agentsSource(), "reviewer.md")
+	link := addAgentLink(t, folder, "reviewer.md", source)
+	userLink := addAgentLink(t, folder, "mine.txt", source)
+	for _, name := range []string{"first", "last"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/"+name, nil))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("remove %s: %d %s", name, rr.Code, rr.Body.String())
+		}
+		if info, err := os.Lstat(link); err != nil || (info.Mode()&os.ModeSymlink != 0) != (name == "first") {
+			t.Fatalf("unexpected agent after removing %s: %v, %v", name, info, err)
+		}
+	}
+	if got, err := os.Readlink(userLink); err != nil || got != source {
+		t.Fatalf("user link points to %q, want %q: %v", got, source, err)
+	}
+}
+
+func TestHandleRemoveTarget_AgentFolderSymlink(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	folder := filepath.Join(t.TempDir(), "agents")
+	target := s.cfg.Targets["claude"]
+	target.Agents = &config.ResourceTargetConfig{Path: folder, Mode: "symlink"}
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	addAgentFile(t, s.agentsSource(), "reviewer.md")
+	if err := os.Symlink(s.agentsSource(), folder); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("remove: %d %s", rr.Code, rr.Body.String())
+	}
+	if info, err := os.Lstat(folder); err != nil || !info.IsDir() {
+		t.Fatalf("expected restored agents directory: %v, %v", info, err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "reviewer.md")); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"skillshare/internal/config"
 )
 
 func TestDetachSkillsTarget_DryRun(t *testing.T) {
@@ -301,5 +303,70 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 	}
 	if info, err := os.Lstat(filepath.Join(other, "alpha")); err != nil || !info.IsDir() {
 		t.Errorf("alpha should be a copy behind the link: %v", err)
+	}
+}
+
+func TestDetachAgentsTarget_Links(t *testing.T) {
+	for _, tc := range []struct {
+		name, dest string
+		keep       bool
+	}{
+		{"gone.md", "../source/gone.md", false},
+		{"team__nested.MD", "../source/team/nested.MD", false},
+		{"alias.md", "../real.md", false},
+		{"mine.md", "reviewer.md", true},
+		{"mine.md", "../source/reviewer.md", true},
+		{"mine.txt", "../source/mine.txt", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			source, target := filepath.Join(root, "source"), filepath.Join(root, "agents")
+			for _, name := range []string{"source/team/nested.MD", "source/reviewer.md", "source/mine.txt", "real.md"} {
+				writeDetachFile(t, filepath.Join(root, name), "original")
+			}
+			mustLink(t, "../real.md", filepath.Join(source, "alias.md"))
+			mustLink(t, "../source/reviewer.md", filepath.Join(target, "reviewer.md"))
+			link := filepath.Join(target, tc.name)
+			mustLink(t, tc.dest, link)
+			if _, err := DetachAgentsTarget(target, DetachOptions{Source: source}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.keep {
+				if got, err := os.Readlink(link); err != nil || got != tc.dest {
+					t.Fatalf("user link: %q, %v", got, err)
+				}
+			} else if tc.name == "gone.md" {
+				assertDetachAbsent(t, link)
+			} else {
+				if _, err := os.Readlink(link); err == nil {
+					t.Fatal("agent still linked")
+				}
+				assertDetachContent(t, link, "original")
+			}
+		})
+	}
+}
+
+func TestAgentsFolderKeptBySource(t *testing.T) {
+	for _, layout := range []string{"same link", "real folder", "through target link"} {
+		t.Run(layout, func(t *testing.T) {
+			real := t.TempDir()
+			target, source := filepath.Join(t.TempDir(), "agents"), filepath.Join(t.TempDir(), "source")
+			if layout == "real folder" {
+				target = real
+				mustLink(t, "reviewer.md", filepath.Join(real, "mine.md"))
+			} else {
+				mustLink(t, real, target)
+			}
+			if layout == "same link" {
+				source = target
+			} else {
+				mustLink(t, target, source)
+			}
+			targets := map[string]config.TargetConfig{"claude": {Agents: &config.ResourceTargetConfig{Path: target}}}
+			if _, keeper := AgentsFolderKeptBy(targets, "claude", nil, source, false); keeper != "the agents source" {
+				t.Fatalf("keeper = %q", keeper)
+			}
+		})
 	}
 }

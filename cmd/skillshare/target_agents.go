@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
@@ -217,4 +218,35 @@ func targetAgentCountLabel(mode string) string {
 
 func intPtr(v int) *int {
 	return &v
+}
+
+func detachAgents(targets map[string]config.TargetConfig, name string, leaving map[string]bool, source string, projectMode, dryRun bool) (string, error) {
+	path, keeper := sync.AgentsFolderKeptBy(targets, name, leaving, source, projectMode)
+	if path == "" {
+		return "", nil
+	}
+	if keeper != "" {
+		return fmt.Sprintf("agents kept, %s uses the same folder", keeper), nil
+	}
+	report, err := sync.DetachAgentsTarget(path, sync.DetachOptions{Source: source, DryRun: dryRun})
+	if err != nil || len(report.Removed) == 0 {
+		return "", err
+	}
+	if dryRun {
+		return "would detach agents", nil
+	}
+	return "agents detached", nil
+}
+
+func previewAgentRemoval(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool, width int) error {
+	for _, name := range names {
+		msg, err := detachAgents(targets, name, leaving, source, projectMode, true)
+		if err != nil {
+			return fmt.Errorf("%s agents: %w", name, err)
+		}
+		if msg != "" {
+			ui.Row(ui.MarkNone, name, msg, width)
+		}
+	}
+	return nil
 }

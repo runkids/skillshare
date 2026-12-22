@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -70,10 +71,31 @@ func ManagedCopies(targetPath string) []string {
 	return names
 }
 
+// DetachAgentsTarget restores managed agent links as independent copies.
+func DetachAgentsTarget(path string, opts DetachOptions) (DetachReport, error) {
+	return detachTarget(path, opts, true)
+}
+
+func ownsAgentLink(root, name, dest string) bool {
+	if !strings.EqualFold(filepath.Ext(name), ".md") {
+		return false
+	}
+	// Preserve the immediate filename even when the agent is itself a link.
+	d := filepath.Join(evalOrClean(filepath.Dir(dest)), filepath.Base(dest))
+	if rel, err := filepath.Rel(root, d); err == nil && filepath.IsLocal(rel) && resource.AgentFlatName(rel) == name {
+		return true
+	}
+	return linkResolvesToSource(d, filepath.Join(root, utils.FlatNameToPath(name)))
+}
+
 // DetachSkillsTarget removes what sync owns in a skills folder before its target leaves
 // the config: the folder symlink, or the manifest and the symlinks into the source.
 // Copies and local skills stay.
 func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
+	return detachTarget(path, opts, false)
+}
+
+func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, error) {
 	report := DetachReport{}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
@@ -84,13 +106,41 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	}
 	root := ClassifyTargetRoot(path, opts.Source)
 	if root == TargetRootSourceLink {
-		// Symlink mode: entire directory is a symlink
+		restore := false
+		var staged string
+		if agents {
+			_, err := os.Stat(opts.Source)
+			if err != nil && !os.IsNotExist(err) {
+				return report, err
+			}
+			restore = err == nil
+			if restore && !opts.DryRun {
+				// Finish copying before disturbing the live folder link.
+				tmp, err := os.MkdirTemp(filepath.Dir(path), ".agents-*")
+				if err != nil {
+					return report, err
+				}
+				defer os.RemoveAll(tmp)
+				staged = filepath.Join(tmp, "agents")
+				if err := copyDirectory(opts.Source, staged); err != nil {
+					return report, fmt.Errorf("restore agents from %s: %w", opts.Source, err)
+				}
+			}
+		}
 		if !opts.DryRun {
 			if err := removeTargetPath(path); err != nil {
 				return report, fmt.Errorf("failed to remove target symlink: %w", err)
 			}
 		}
 		report.Removed = append(report.Removed, path)
+		if restore {
+			if !opts.DryRun {
+				if err := os.Rename(staged, path); err != nil {
+					return report, err
+				}
+			}
+			report.CopiedBack = append(report.CopiedBack, path)
+		}
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
 		// Remove manifest if present (merge/copy mode); another tool's link
 		// stays, and what sync wrote through it goes.
@@ -105,8 +155,17 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 		} else if !os.IsNotExist(err) {
 			return report, fmt.Errorf("failed to remove target manifest: %w", err)
 		}
-		// Merge mode: remove individual skill symlinks pointing to source
-		if err := unlinkMergeSymlinks(path, opts, &report); err != nil {
+		source, err := filepath.Abs(opts.Source)
+		if err != nil {
+			return report, err
+		}
+		prefix := source + string(filepath.Separator)
+		owns := func(_, dest string) bool { return utils.PathHasPrefix(dest, prefix) }
+		if agents {
+			root := evalOrClean(source)
+			owns = func(name, dest string) bool { return ownsAgentLink(root, name, dest) }
+		}
+		if err := unlinkMergeSymlinks(path, opts, owns, &report); err != nil {
 			return report, fmt.Errorf("failed to clean target symlinks: %w", err)
 		}
 	} else {
@@ -117,17 +176,11 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
 // source directory and copies the skill contents back as real files.
-func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
+func unlinkMergeSymlinks(targetPath string, opts DetachOptions, owns func(name, dest string) bool, report *DetachReport) error {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
 		return err
 	}
-
-	absSource, err := filepath.Abs(opts.Source)
-	if err != nil {
-		return err
-	}
-	absSourcePrefix := absSource + string(filepath.Separator)
 
 	for _, entry := range entries {
 		// The manifest is already accounted for, but remains present in previews.
@@ -147,7 +200,7 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 			continue
 		}
 
-		if !utils.PathHasPrefix(absLink, absSourcePrefix) {
+		if !owns(entry.Name(), absLink) {
 			report.Retained = append(report.Retained, skillPath)
 			continue
 		}

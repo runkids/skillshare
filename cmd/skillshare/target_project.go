@@ -160,7 +160,7 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, cfg.EffectiveAgentsSource(root), root)
 	}
 
 	leaving := make(map[string]bool, len(toRemove))
@@ -179,6 +179,12 @@ func targetRemoveProject(args []string, root string) error {
 		}
 	}
 
+	for _, name := range toRemove {
+		if _, err := detachAgents(targets, name, leaving, cfg.EffectiveAgentsSource(root), true, false); err != nil {
+			return fmt.Errorf("%s agents: %w", name, err)
+		}
+	}
+
 	cfg.Targets = filterProjectTargets(cfg.Targets, toRemove)
 	if err := cfg.Save(root); err != nil {
 		return err
@@ -192,7 +198,7 @@ func targetRemoveProject(args []string, root string) error {
 	return nil
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, agentsSource, root string) error {
 	width := ui.RowWidth(toRemove...)
 	leaving := make(map[string]bool, len(toRemove))
 	for _, name := range toRemove {
@@ -232,6 +238,9 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
+	}
+	if err := previewAgentRemoval(targets, toRemove, leaving, agentsSource, true, width); err != nil {
+		return err
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
