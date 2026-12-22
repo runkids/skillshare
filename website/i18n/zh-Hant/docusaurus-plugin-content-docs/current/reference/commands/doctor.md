@@ -319,7 +319,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target 已連結的 skills 數量少於 source（例如安裝新 skills 之後）：
+Target 應有的 skill 尚未就位（例如安裝新 skills 之後）：
 
 ```bash
 skillshare sync
