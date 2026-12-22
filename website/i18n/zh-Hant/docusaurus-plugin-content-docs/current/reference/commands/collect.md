@@ -72,6 +72,8 @@ skillshare collect claude --json
 }
 ```
 
+無法讀取的 target（例如 skill 資料夾的位置是一個檔案）會依 target 名稱列在 `scan_errors`；所有 target 都能讀取時不會輸出這個欄位。其他 target 仍會繼續收集。
+
 搭配 `--dry-run` 可預覽而不做任何變更：
 
 ```bash
@@ -98,6 +100,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## 失敗時的行為
+
+只要有 target 無法讀取，或有項目複製失敗，不論是否使用 `--json`，`collect` 都會以狀態碼 1 結束。被略過的項目不算失敗。
+
+複製失敗時，source 會維持原樣：新項目不會留下任何內容，使用 `--force` 時也會保留現有項目。排除問題後重新執行 `collect` 即可。
 
 ## 處理衝突
 

@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"skillshare/internal/config"
@@ -10,10 +12,14 @@ import (
 	"skillshare/internal/ui"
 )
 
-// collectLocalSkills collects local skills from targets (non-symlinked).
-func collectLocalSkills(targets map[string]config.TargetConfig, source, globalMode string, warn bool) []sync.LocalSkillInfo {
+// collectLocalSkills collects local skills from targets (non-symlinked), and
+// the error of each target it could not read. Targets go in name order, so the
+// same one wins a name two of them share.
+func collectLocalSkills(targets map[string]config.TargetConfig, source, globalMode string) ([]sync.LocalSkillInfo, map[string]error) {
 	var allLocalSkills []sync.LocalSkillInfo
-	for name, target := range targets {
+	scanErrs := make(map[string]error)
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		target := targets[name]
 		sc := target.SkillsConfig()
 		mode := sync.EffectiveMode(sc.Mode)
 		if sc.Mode == "" && globalMode != "" {
@@ -21,9 +27,7 @@ func collectLocalSkills(targets map[string]config.TargetConfig, source, globalMo
 		}
 		skills, err := sync.FindLocalSkills(sc.Path, source, mode)
 		if err != nil {
-			if warn {
-				ui.Warning("%s: %v", name, err)
-			}
+			scanErrs[name] = err
 			continue
 		}
 		for i := range skills {
@@ -31,7 +35,7 @@ func collectLocalSkills(targets map[string]config.TargetConfig, source, globalMo
 		}
 		allLocalSkills = append(allLocalSkills, skills...)
 	}
-	return allLocalSkills
+	return allLocalSkills, scanErrs
 }
 
 func skillDisplayItem(s sync.LocalSkillInfo) collectDisplayItem {
@@ -109,9 +113,9 @@ func cmdCollectGlobal(cfg *config.Config, opts collectOptions, start time.Time) 
 
 	return runCollectPlan(collectPlan{
 		kind: kindSkills, source: cfg.EffectiveSkillsSource(), walk: cfg.SkillsWalk(),
-		scan: func(warn bool) collectResources {
-			skills := collectLocalSkills(targets, cfg.EffectiveSkillsSource(), cfg.Mode, warn)
-			return toCollectResources(skills, cfg.EffectiveSkillsSource(), skillDisplayItem, sync.PullSkills)
+		scan: func() collectResources {
+			skills, scanErrs := collectLocalSkills(targets, cfg.EffectiveSkillsSource(), cfg.Mode)
+			return toCollectResources(skills, scanErrs, cfg.EffectiveSkillsSource(), skillDisplayItem, sync.PullSkills)
 		},
 	}, opts, start, "global")
 }

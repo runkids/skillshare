@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
+	"skillshare/internal/update"
 )
 
 // updateContext holds mode-specific configuration for update operations.
@@ -118,6 +120,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var missingRepoNames []string
 	var statusFailedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
+	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
@@ -181,6 +184,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		var statusErr *gitStatusError
 		var offBranch *offBranchError
 		var dirtyRepo *dirtyRepoError
+		var repoConflict *update.CommitsConflictError
 		if err != nil {
 			if isSecurityError(err) {
 				result.securityFailed++
@@ -189,6 +193,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+			} else if errors.As(err, &repoConflict) {
+				result.skipped++
+				conflictEntries = append(conflictEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.items = append(result.items, repoConflictItem(t.name, err))
 			} else if errors.As(err, &offBranch) {
 				result.skipped++
 				offBranchEntries = append(offBranchEntries, batchBlockedEntry{name: t.name, errMsg: offBranch.reason})
@@ -428,7 +436,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range append(statusFailedEntries, linkRefusedEntries...) {
+		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, conflictEntries) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -508,6 +516,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 	if len(linkRefusedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) refused: links outside the repository", len(linkRefusedEntries)))
+	}
+	if len(conflictEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s not updated: local commits conflict with upstream", plural(len(conflictEntries), "tracked repo")))
 	}
 	if len(notMergedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%s could not be merged", plural(len(notMergedEntries), "skill")))
