@@ -110,4 +110,32 @@ describe('Other locations', () => {
       ),
     );
   });
+
+  it('marks copy as the default for a .goosehints location', async () => {
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: [
+        {
+          ...shared('personal'),
+          locations: [
+            {
+              path: '/h/goose',
+              file: '/h/goose/.goosehints',
+              mode: 'symlink',
+              status: 'synced',
+            },
+          ],
+        },
+      ],
+      targets: [],
+      file_links: true,
+    });
+    renderAt('/extras?tab=instructions&file=personal');
+
+    await userEvent.click(await screen.findByRole('combobox', { name: /goose/ }));
+
+    expect(screen.getByRole('option', { name: /^copy\s*· default/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^symlink/ })).not.toHaveAccessibleName(/· default/);
+  });
 });
