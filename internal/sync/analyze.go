@@ -17,10 +17,9 @@ import (
 // A symlink-mode target exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
 // such as DiscoverSourceSkillsForAnalyze). Any other mode gets the enabled
-// skills accepted by its filters and naming policy unless blocked by a
-// local entry and absent under earlier naming rules. It also loads the
-// skills that already live in the target folder without coming from the
-// source (Local), which the tool loads just the same.
+// skills its filters and naming policy accept, except one that a local entry
+// blocks and no earlier name still delivers. It adds the target folder's local
+// skills (Local), which the tool loads just the same.
 func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
@@ -40,7 +39,7 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	var manifest *Manifest
 	var local []DiscoveredSkill
 	if sc.Path != "" && sourcePath != "" && utils.ResolveSymlink(sc.Path) != utils.ResolveSymlink(sourcePath) {
-		manifest, _ = ReadManifest(sc.Path)
+		manifest = readAnalyzeManifest(sc.Path, mode, resolved.Skills)
 		if manifest != nil {
 			held = RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
 			local = localTargetSkills(sc.Path, sourcePath, manifest)
@@ -102,6 +101,24 @@ func SkillLabel(targetName string, target config.TargetConfig, s DiscoveredSkill
 	return s.FlatName
 }
 
+// readAnalyzeManifest returns nil for an unreadable manifest. Merge sync keeps
+// an edited copy as the user's but leaves its record, so in merge mode that
+// record reads as a replaced link. Nothing is written.
+func readAnalyzeManifest(targetPath, mode string, skills []ResolvedTargetSkill) *Manifest {
+	manifest, err := ReadManifest(targetPath)
+	if err != nil || mode != "merge" {
+		return manifest
+	}
+	for _, entry := range skills {
+		path := filepath.Join(targetPath, entry.TargetName)
+		if recordedCopy(manifest, entry.TargetName) && !utils.IsSymlinkOrJunction(path) &&
+			!manifest.OwnsCopy(entry.TargetName, path, nil) {
+			manifest.Managed[entry.TargetName] = manifestSymlink
+		}
+	}
+	return manifest
+}
+
 func blockedTargetEntry(targetPath, name, sourcePath string, manifest *Manifest) bool {
 	path := filepath.Join(targetPath, name)
 	info, err := os.Lstat(path)
@@ -119,7 +136,8 @@ func recordedCopy(manifest *Manifest, name string) bool {
 	return ok && record != manifestSymlink
 }
 
-// A real folder replacing a merge link is local even if the link is still recorded.
+// A real folder replacing a merge link, or a foreign link replacing a copy, is
+// local even while the old record remains.
 func localTargetSkills(targetPath, sourcePath string, manifest *Manifest) []DiscoveredSkill {
 	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(targetPath, nil)}
 	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{walk: walk, collectContext: true, pruneDir: hiddenTargetDir(manifest)})
@@ -129,7 +147,7 @@ func localTargetSkills(targetPath, sourcePath string, manifest *Manifest) []Disc
 	var local []DiscoveredSkill
 	for _, s := range found {
 		top, _, _ := strings.Cut(s.RelPath, "/")
-		if recordedCopy(manifest, s.RelPath) || !blockedTargetEntry(targetPath, top, sourcePath, manifest) {
+		if !blockedTargetEntry(targetPath, top, sourcePath, manifest) {
 			continue
 		}
 		s.Local = true

@@ -95,6 +95,39 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 	}
 }
 
+func TestTargetSkills_EditedCopyAfterMerge(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, dst, "notes", "edited")
+	if _, err := SyncTargetMerge("claude", skillTarget(dst, "merge"), src, false, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	assertLocalNotes(t, src, dst, "merge")
+}
+
+func TestTargetSkills_ForeignLinkOverCopy(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	writeAnalyzeSkill(t, external, "notes", "another tool")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dst, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(external, "notes"), filepath.Join(dst, "notes")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	assertLocalNotes(t, src, dst, "copy")
+	if _, err := SyncTargetMerge("claude", skillTarget(dst, "merge"), src, false, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	assertLocalNotes(t, src, dst, "merge")
+}
+
 // With skills off nothing is synced, but links a sharing target keeps and
 // copies left from copy mode are still in the folder, so the tool loads them.
 func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
