@@ -6,7 +6,6 @@
 package skillmove
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -72,6 +71,7 @@ type Target struct {
 // order. A symlink-mode target links the whole source, so neither its filters
 // nor its naming apply.
 func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) []Target {
+	targets = sync.PerSkillTargets(targets, defaultMode)
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)
@@ -80,7 +80,7 @@ func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) 
 	var out []Target
 	for _, name := range names {
 		target := targets[name]
-		if sc := target.SkillsConfig(); sc.IsEnabled() && cmp.Or(sc.Mode, defaultMode) != "symlink" {
+		if sc := target.SkillsConfig(); sc.IsEnabled() {
 			out = append(out, Target{Name: name, Config: sc})
 		}
 	}
