@@ -268,7 +268,7 @@ func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, w
 		if !fi.IsDir() {
 			return nil
 		}
-		if path != walkRoot && fi.Name() == ".git" {
+		if fi.Name() == ".git" {
 			return filepath.SkipDir
 		}
 
