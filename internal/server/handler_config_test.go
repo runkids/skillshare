@@ -402,6 +402,7 @@ func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
 	for _, tc := range []struct{ name, entry, yaml string }{
 		{"skills", "my-ide", "targets: {my-ide: {skills: {path: ./rules}}}"},
 		{"agents", "my-ide", "targets: {my-ide: {skills: {path: ~/skills}, agents: {path: ./rules}}}"},
+		{"extra source", "prompts", "extras: [{name: prompts, source: ./src, targets: [{path: ~/rules}]}]"},
 		{"extra", "prompts", "extras: [{name: prompts, targets: [{path: ./rules}]}]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

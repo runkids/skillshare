@@ -170,7 +170,11 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 }
 
 func TestGlobalRelativePathsRejected(t *testing.T) {
-	s, _, target := newDocsExtraServer(t, config.ExtraTargetConfig{})
+	target := t.TempDir()
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{
+		{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: target}}},
+		{Name: "legacy", Source: "src", Targets: []config.ExtraTargetConfig{{Path: "rules"}}},
+	}, "")
 	old, _ := json.Marshal(target)
 	for _, tc := range []struct{ name, method, route, body string }{
 		{"skills", "POST", "/api/targets", `{"name":"my-ide","path":"skills"}`},
@@ -180,6 +184,8 @@ func TestGlobalRelativePathsRejected(t *testing.T) {
 		{"add target", "POST", "/api/extras/docs/targets", `{"path":"notes"}`},
 		{"edit target", "PUT", "/api/extras/docs/targets", `{"path":` + string(old) + `,"target":{"path":"notes"}}`},
 		{"edit source", "PATCH", "/api/extras/docs", `{"source":"src"}`},
+		{"unchanged target", "PUT", "/api/extras/legacy/targets", `{"path":"rules","target":{"path":"rules","mode":"merge"}}`},
+		{"unchanged source", "PATCH", "/api/extras/legacy", `{"source":"src"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := serveExtras(s, tc.method, tc.route, tc.body)
