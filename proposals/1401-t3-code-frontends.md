@@ -8,12 +8,12 @@ T3 Code is a desktop app for coding agents. A custom frontend replaces its inter
 
 ## Proposed Solution
 
-Add a `t3` target to the plugin commands. It tracks and reports, and saves no frontend files. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
+Add a `t3` target to the plugin commands and dashboard, in global mode only. It tracks and reports, and saves no frontend files. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
 
-- **Track** a frontend's repository, ref, and commit.
-- **Report** available updates and the frontend saved in T3. That may not be the one running, because T3 opens its bundled frontend when the saved one is missing.
-- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. A known mismatch is reported as incompatible. A project without compatibility metadata shows `unknown`. Skillshare links to the setup instructions.
-- **Sync** skips an incompatible T3 frontend, reports it as failed with the reason, and still applies the other plugins.
+- **Track** a frontend with `plugin add SOURCE --target t3 --source-ref REF -g`. The shared config holds the source and ref. Each machine records its own commit, so machines that follow a branch can be on different commits.
+- **Report** updates to the tracked ref, and the frontend saved in T3. A tag such as `v0.11.0` won't report newer tags. The saved frontend may not be the one running, because T3 opens its bundled frontend when the saved one is missing.
+- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. For now, only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown` and can be tracked. Every result links to the frontend's source for setup instructions.
+- **Refuse** to add an incompatible frontend or update to one. `sync` skips it, reports it as failed with the reason, and still applies the other plugins. If T3 is upgraded after a frontend is tracked, `check` shows it as incompatible and tracking continues.
 - **Remove** with `plugin remove`, which only stops tracking.
 
 Users install, update, and remove builds and helpers themselves, and choose **Trust and Use** in T3. To go back to the bundled frontend, they choose **View → Restore Bundled Frontend** in T3. Skillshare never touches helpers or graph credentials.
@@ -33,4 +33,4 @@ Users install, update, and remove builds and helpers themselves, and choose **Tr
 
 ## Open Questions
 
-- Where should a frontend's supported T3 versions be declared? A list in Skillshare needs a change for each new version. A field declared by the frontend avoids that but adds a format.
+- Where should a frontend's supported T3 versions be declared? The prototype has Roam's in its code, so each new version needs a Skillshare change. A field declared by the frontend avoids that but adds a format.
