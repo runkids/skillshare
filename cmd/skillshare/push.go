@@ -103,8 +103,33 @@ func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
 	return getGitChanges(sourcePath, skills)
 }
 
+// getUnmergedFiles returns paths with unresolved merge conflicts in the index.
+func getUnmergedFiles(sourcePath string) ([]string, error) {
+	cmd := gitenv.Command("diff", "--name-only", "--diff-filter=U")
+	cmd.Dir = sourcePath
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to check unmerged files: %w", err)
+	}
+	trimmed := strings.TrimSpace(string(output))
+	if trimmed == "" {
+		return nil, nil
+	}
+	return strings.Split(trimmed, "\n"), nil
+}
+
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
+	unmerged, err := getUnmergedFiles(sourcePath)
+	if err != nil {
+		spinner.Fail("Failed to check merge conflicts")
+		return err
+	}
+	if len(unmerged) > 0 {
+		spinner.Fail("Unresolved merge conflicts")
+		return fmt.Errorf("cannot push with unresolved merge conflicts in %s; resolve conflicts and stage them first", strings.Join(unmerged, ", "))
+	}
+
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
 	cmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
