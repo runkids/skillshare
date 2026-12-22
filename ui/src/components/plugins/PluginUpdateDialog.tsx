@@ -17,7 +17,7 @@ import { PluginTile, Toggle, VersionChange } from './PluginList';
 import {
   herdrPackageTest,
   installedVersion,
-  outgrown,
+  needsAttention,
   unverified as isUnverified,
   updatedTargets,
   versionMoves,
@@ -80,8 +80,8 @@ export default function PluginUpdateDialog({
       rows: blocked,
       tag: <span className="ss-tag bad">{t('plugins.blocked')}</span>,
     },
-    // A frontend T3 has outgrown is only tracked, so nothing blocks it; its details give the status.
-    { title: t('plugins.hostBlocked'), rows: changes.filter(outgrown), tag: null },
+    // A T3 frontend is only tracked, so nothing blocks it; its details and message say what is left.
+    { title: t('plugins.hostBlocked'), rows: changes.filter(needsAttention), tag: null },
     {
       title: t('plugins.updateDialog.unverifiedTitle'),
       rows: unverified,
@@ -89,7 +89,7 @@ export default function PluginUpdateDialog({
     },
   ].filter((g) => g.rows.length > 0);
   const idle = changes
-    .filter((c) => c.action === 'noop' && !c.guidance && !outgrown(c))
+    .filter((c) => c.action === 'noop' && !c.guidance && !needsAttention(c))
     .map((c) => ({
       name: c.name,
       target: c.target,

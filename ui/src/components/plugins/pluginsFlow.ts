@@ -134,13 +134,18 @@ export function updatesPending(updates: Updates, inventory?: PluginInventory): U
     .filter((p) => p.targets.length > 0);
 }
 
+/**
+ * A T3 frontend with no update to apply that only the user can move on: this machine has yet to sync
+ * it, or the installed T3 no longer matches it.
+ */
+export const needsAttention = (c: PluginPlan['changes'][number]) =>
+  !!c.frontend &&
+  (c.action === 'native-check' ||
+    (c.action === 'noop' && c.frontend.compatibility === 'incompatible'));
+
 /** A change a check could not settle: the Agent checks for itself, or the user has a step to take there. */
 export const unverified = (c: PluginPlan['changes'][number]) =>
-  c.action === 'native-check' || (c.action === 'noop' && !!c.guidance);
-
-/** A frontend the installed T3 no longer matches, with no update to apply: only the user can act on it. */
-export const outgrown = (c: PluginPlan['changes'][number]) =>
-  c.action === 'noop' && c.frontend?.compatibility === 'incompatible';
+  !needsAttention(c) && (c.action === 'native-check' || (c.action === 'noop' && !!c.guidance));
 
 /** The server joins each failed target's English text; show the translated messages once each instead. */
 export function failureText(t: T, response: PluginResult) {
@@ -500,7 +505,8 @@ export function usePluginsFlow({
 
   /**
    * Runs a check and tells what it came back with: `review` when it found an update, a failure, a
-   * block, an outgrown frontend or an Agent it could not verify, `current` when it found none of those.
+   * block, a frontend that needs attention or an Agent it could not verify, `current` when it found none
+   * of those.
    */
   const check = async (): Promise<'failed' | 'current' | 'imported' | 'review'> => {
     setFailure('');
@@ -522,7 +528,9 @@ export function usePluginsFlow({
       Object.values(result.data?.answers ?? {}).some(
         ({ plan, error }) => !!error || plan?.blocked,
       ) ||
-      changes.some((c) => c.action === 'blocked' || outgrown(c) || (unverified(c) && !imported(c)));
+      changes.some(
+        (c) => c.action === 'blocked' || needsAttention(c) || (unverified(c) && !imported(c)),
+      );
     if (review) return 'review';
     return changes.some(imported) ? 'imported' : 'current';
   };

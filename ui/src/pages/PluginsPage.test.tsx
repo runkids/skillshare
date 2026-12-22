@@ -479,9 +479,12 @@ describe('PluginsPage', () => {
       { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2', source, commit } } },
     ]);
   });
-  it.each([{ action: 'noop' }, { action: 'native-check' }])(
-    'opens Check on a $action T3 frontend the desktop outgrew, listed once with nothing to tick',
-    async (change) => {
+  it.each([
+    { action: 'noop', compatibility: 'incompatible' },
+    { action: 'native-check', compatibility: 'version-matched' },
+  ] as const)(
+    'opens Check on a $compatibility $action T3 frontend, listed once under needs attention',
+    async ({ action, compatibility }) => {
       vi.mocked(pluginsApi.list).mockResolvedValue({
         targetDefinitions: [
           { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
@@ -497,13 +500,13 @@ describe('PluginsPage', () => {
             blocked: false,
             changes: [
               {
-                ...change,
+                action,
                 name: 'demo',
                 target: 't3',
                 id: 'demo',
                 frontend: {
                   desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled', version: '0.1.17' },
-                  compatibility: 'incompatible',
+                  compatibility,
                   evidence: 'Requires 0.1.16',
                   setup: '/demo',
                 },
@@ -519,9 +522,10 @@ describe('PluginsPage', () => {
       expect(dialog.getByText('demo')).toBeInTheDocument();
       expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
       expect(dialog.queryByText(/plugins\.outcome\.unchanged/)).not.toBeInTheDocument();
-      // A tracked source is never blocked.
+      // A tracked source is neither blocked nor unchecked.
+      expect(dialog.getByText(/plugins\.hostBlocked/)).toBeInTheDocument();
       expect(
-        dialog.queryByText(/plugins\.(blocked|updateDialog\.blockedTitle)/),
+        dialog.queryByText(/plugins\.(blocked|unverified|updateDialog\.(blocked|unverified)Title)/),
       ).not.toBeInTheDocument();
       expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
     },
