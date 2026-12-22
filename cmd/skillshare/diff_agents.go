@@ -189,12 +189,9 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it
 	}
 
-	blocked := make(map[string]bool)
-	if ac.Mode != "symlink" {
-		for _, c := range sync.CheckAgentCollisions(agents) {
-			blocked[c.FlatName] = true
-			r.items = append(r.items, copyDiffEntry{action: "skip", name: c.FlatName, kind: "agent", reason: c.Reason()})
-		}
+	collisions, blocked := sync.CheckAgentCollisions(agents, ac.Mode)
+	for _, c := range collisions {
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: c.FlatName, kind: "agent", reason: c.Reason()})
 	}
 	if ac.Extension != "" {
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)

@@ -516,6 +516,9 @@ func TestProjectAgentFlatNameConflict(t *testing.T) {
 			diff.AssertSuccess(t)
 			diff.AssertAnyOutputContains(t, `"synced": false`)
 			diff.AssertAnyOutputContains(t, reason)
+			text := sb.RunCLIInDir(root, "diff", "-p", "agents", "--no-tui")
+			text.AssertSuccess(t)
+			text.AssertOutputContains(t, "1 target: 1 skipped")
 		})
 	}
 }

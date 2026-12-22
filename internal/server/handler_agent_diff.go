@@ -27,12 +27,9 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	}
 	agents = sync.FilterAgentsByTarget(filtered, targetName)
 
-	blocked := make(map[string]bool)
-	if ac.Mode != "symlink" {
-		for _, c := range sync.CheckAgentCollisions(agents) {
-			blocked[c.FlatName] = true
-			items = append(items, diffItem{Action: "kept", Skill: c.FlatName, Kind: kindAgent, Reason: c.Reason()})
-		}
+	collisions, blocked := sync.CheckAgentCollisions(agents, ac.Mode)
+	for _, c := range collisions {
+		items = append(items, diffItem{Action: "kept", Skill: c.FlatName, Kind: kindAgent, Reason: c.Reason()})
 	}
 	if ac.Extension != "" {
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)

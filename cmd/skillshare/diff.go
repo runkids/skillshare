@@ -1046,7 +1046,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount := 0, 0
+	needCount, keptCount, skippedCount := 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
@@ -1057,6 +1057,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 			keptCount += len(g.names)
 		case g.result.inSync():
 			localOnly += len(g.names)
+		case g.result.syncCount == 0:
+			skippedCount += len(g.names)
 		default:
 			needCount += len(g.names)
 		}
@@ -1097,7 +1099,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		fmt.Println()
 	}
 	total := len(results)
-	if needCount == 0 && keptCount == 0 && len(errorResults) == 0 {
+	if needCount == 0 && keptCount == 0 && skippedCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1122,6 +1124,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	var parts []string
 	if needCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d to sync", needCount))
+	}
+	if skippedCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d skipped", skippedCount))
 	}
 	if keptCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d kept under old name", keptCount))

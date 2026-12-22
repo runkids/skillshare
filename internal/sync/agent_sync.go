@@ -41,7 +41,11 @@ type LocalAgentInfo struct {
 }
 
 // CheckAgentCollisions detects agents that flatten to the same filename.
-func CheckAgentCollisions(agents []resource.DiscoveredResource) []AgentCollision {
+func CheckAgentCollisions(agents []resource.DiscoveredResource, mode string) ([]AgentCollision, map[string]bool) {
+	if mode == "symlink" {
+		return nil, nil
+	}
+	blocked := make(map[string]bool)
 	paths := make(map[string][]string)
 	var collisions []AgentCollision
 	for _, a := range agents {
@@ -50,10 +54,11 @@ func CheckAgentCollisions(agents []resource.DiscoveredResource) []AgentCollision
 	for _, a := range agents {
 		if group := paths[a.FlatName]; len(group) > 1 {
 			collisions = append(collisions, AgentCollision{FlatName: a.FlatName, Paths: group})
+			blocked[a.FlatName] = true
 			delete(paths, a.FlatName)
 		}
 	}
-	return collisions
+	return collisions, blocked
 }
 
 // SyncAgents dispatches to the appropriate sync mode for agents.

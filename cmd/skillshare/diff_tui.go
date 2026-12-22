@@ -719,10 +719,12 @@ func (m diffTUIModel) buildDiffDetail() string {
 	// Use cached sorted categories (refreshed on selection change)
 	cats := m.cachedCats
 	for _, cat := range cats {
-		n := len(cat.names)
-		skillWord := "skills"
-		if n == 1 {
-			skillWord = "skill"
+		word := "agent"
+		for _, name := range cat.names {
+			if !agentNames[name] {
+				word = "skill"
+				break
+			}
 		}
 
 		var kindStyle lipgloss.Style
@@ -743,7 +745,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 			kindStyle = theme.Dim()
 		}
 
-		header := fmt.Sprintf("%s %d %s", cat.label, n, skillWord)
+		header := cat.label + " " + plural(len(cat.names), word)
 		b.WriteString(kindStyle.Render(header))
 		b.WriteString("\n")
 

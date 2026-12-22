@@ -16,7 +16,7 @@ func TestCheckAgentCollisions_NoCollision(t *testing.T) {
 		{FlatName: "tutor.md", RelPath: "tutor.md"},
 		{FlatName: "reviewer.md", RelPath: "reviewer.md"},
 	}
-	collisions := CheckAgentCollisions(agents)
+	collisions, _ := CheckAgentCollisions(agents, "merge")
 	if len(collisions) != 0 {
 		t.Errorf("expected 0 collisions, got %d", len(collisions))
 	}
@@ -27,7 +27,7 @@ func TestCheckAgentCollisions_HasCollision(t *testing.T) {
 		{FlatName: "team__helper.md", RelPath: "team/helper.md"},
 		{FlatName: "team__helper.md", RelPath: "team__helper.md"},
 	}
-	collisions := CheckAgentCollisions(agents)
+	collisions, _ := CheckAgentCollisions(agents, "merge")
 	if len(collisions) != 1 {
 		t.Fatalf("expected 1 collision, got %d", len(collisions))
 	}

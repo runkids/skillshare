@@ -101,19 +101,15 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	filtered = FilterAgentsByTarget(filtered, t.Name)
 
 	deliver := filtered
-	if mode != "symlink" {
-		if collisions := CheckAgentCollisions(filtered); len(collisions) > 0 {
-			blocked := make(map[string]bool)
-			for _, c := range collisions {
-				blocked[c.FlatName] = true
-				res.Warnings = append(res.Warnings, t.Name+": "+c.Reason())
-			}
-			// Keep the full selection for prune, including previously delivered conflicts.
-			deliver = make([]resource.DiscoveredResource, 0, len(filtered))
-			for _, a := range filtered {
-				if !blocked[a.FlatName] {
-					deliver = append(deliver, a)
-				}
+	if collisions, blocked := CheckAgentCollisions(filtered, mode); len(collisions) > 0 {
+		for _, c := range collisions {
+			res.Warnings = append(res.Warnings, t.Name+": "+c.Reason())
+		}
+		// Keep the full selection for prune, including previously delivered conflicts.
+		deliver = make([]resource.DiscoveredResource, 0, len(filtered))
+		for _, a := range filtered {
+			if !blocked[a.FlatName] {
+				deliver = append(deliver, a)
 			}
 		}
 	}

@@ -174,3 +174,17 @@ func TestDiffTUI_RowNamesAnotherToolsSkill(t *testing.T) {
 		t.Errorf("row = %q, want 1 from another tool", desc)
 	}
 }
+
+func TestDiffTUI_AgentCategory(t *testing.T) {
+	items := []copyDiffEntry{
+		{name: "guide.md", kind: "agent", action: "skip", reason: "shared name"},
+		{name: "helper.md", kind: "agent", action: "skip", reason: "shared name"},
+	}
+	for i, want := range []string{"shared name 1 agent", "shared name 2 agents"} {
+		m := newDiffTUIModel([]targetDiffResult{{name: "claude", items: items[:i+1]}})
+		m.refreshDetailCache()
+		if detail := m.buildDiffDetail(); !strings.Contains(detail, want) {
+			t.Errorf("detail missing %q:\n%s", want, detail)
+		}
+	}
+}
