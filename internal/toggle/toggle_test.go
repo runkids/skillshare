@@ -293,3 +293,23 @@ func TestPreview_MatchesApply(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateName(t *testing.T) {
+	set, err := source(t, true, map[string]string{
+		"a/guide.md": "# Guide",
+		"b/guide.md": "# Guide",
+		"a/rev.md":   "---\nname: critic\n---\n",
+		"b/check.md": "---\nname: critic\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"guide", "guide.md", "a/rev", "a/rev.md", "b__check.md"} {
+		if err := set.ValidateName(name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := set.ValidateName("critic"); err == nil {
+		t.Error("expected ambiguous agent name")
+	}
+}

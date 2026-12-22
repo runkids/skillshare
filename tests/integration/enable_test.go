@@ -977,3 +977,45 @@ func TestDisable_JSON_ProjectModeStdoutPurity(t *testing.T) {
 		t.Errorf("ignore_file = %q, want it to end with .skillignore", doc.IgnoreFile)
 	}
 }
+
+func TestToggle_AmbiguousAgent(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := toggleSandbox(t, nil, nil)
+			root := sb.SetupProjectDir()
+			dir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+			if scope == "-p" {
+				dir = filepath.Join(root, ".skillshare", "agents")
+			}
+			paths := []string{"other/check.md", "team/rev.md"}
+			for _, rel := range paths {
+				sb.WriteFile(filepath.Join(dir, rel), "---\nname: critic\n---\n# Agent")
+			}
+			run := func(cmd, name string, flags ...string) *testutil.Result {
+				return sb.RunCLIInDir(root, append([]string{cmd, scope, "--kind", "agent", name}, flags...)...)
+			}
+			ignore := filepath.Join(dir, ".agentignore")
+			for _, cmd := range []string{"disable", "enable"} {
+				before, err := os.ReadFile(ignore)
+				if err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				for _, flags := range [][]string{nil, {"--json"}, {"--dry-run"}, {"--dry-run", "--json"}} {
+					result := run(cmd, "critic", flags...)
+					result.AssertExitCode(t, 1)
+					result.AssertAnyOutputContains(t, "ambiguous")
+					for _, rel := range paths {
+						result.AssertAnyOutputContains(t, rel)
+					}
+					after, readErr := os.ReadFile(ignore)
+					if string(after) != string(before) || os.IsNotExist(readErr) != os.IsNotExist(err) {
+						t.Fatalf("%s %v changed .agentignore to %q", cmd, flags, after)
+					}
+				}
+				run(cmd, paths[0]).AssertSuccess(t)
+			}
+			run("disable", paths[1]).AssertSuccess(t)
+			run("enable", paths[1]).AssertSuccess(t)
+		})
+	}
+}

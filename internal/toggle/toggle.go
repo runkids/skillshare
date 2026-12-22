@@ -91,6 +91,29 @@ func (src Source) Discover() (*Set, error) {
 	return s, nil
 }
 
+// ValidateName rejects ambiguous CLI agent aliases before any rules are edited.
+// Exact selectors take precedence and a shared filename is a valid group.
+func (s *Set) ValidateName(name string) error {
+	if !s.src.Agent {
+		return nil
+	}
+	if _, ok := resource.FindExactAgent(s.agents, name); ok {
+		return nil
+	}
+	var paths []string
+	filenameOnly := true
+	for _, a := range s.agents {
+		if a.Name == name {
+			filenameOnly = filenameOnly && strings.TrimSuffix(path.Base(a.RelPath), ".md") == name
+			paths = append(paths, a.RelPath)
+		}
+	}
+	if len(paths) > 1 && !filenameOnly {
+		return fmt.Errorf("ambiguous agent name %q, specify a path: %s", name, strings.Join(paths, ", "))
+	}
+	return nil
+}
+
 // Named returns the items name refers to; the first is the one the dashboard
 // toggles. An exact relPath or flat name names that item alone. Otherwise an
 // agent resolves through resource.FindAgent, then by file name with or without

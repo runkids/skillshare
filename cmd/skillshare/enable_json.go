@@ -67,6 +67,9 @@ func toggleJSONError(err error, args []string) error {
 func collectToggleArgs(set *toggle.Set, patterns []string, enable bool, noun string) ([]toggleArg, error) {
 	args := make([]toggleArg, len(patterns))
 	for i, pattern := range patterns {
+		if err := set.ValidateName(pattern); err != nil {
+			return nil, err
+		}
 		a := toggleArg{name: pattern}
 		a.lines, a.items = set.Lines(pattern, enable)
 		if !enable && len(a.items) == 0 {
