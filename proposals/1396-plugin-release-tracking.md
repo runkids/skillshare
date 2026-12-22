@@ -41,6 +41,8 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
   drafts and prereleases. Strip the exact prefix and choose the highest stable
   SemVer, ignoring unrelated tags. For example, given `codex-v0.7.1`,
   `codex-v0.8.0-rc.1` and `claude-code-v3.12.0`, select `codex-v0.7.1`.
+  When tags differ only in build metadata, take the first one in GitHub's
+  release list.
 - Since [#1407](https://github.com/runkids/skillshare/pull/1407), a Claude
   marketplace `git-subdir` entry can name its own ref, which Skillshare saves
   and follows. A release policy takes precedence over that ref: read the
