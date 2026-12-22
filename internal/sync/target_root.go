@@ -79,7 +79,12 @@ func rootLinkStatus(targetPath, sourcePath string, info os.FileInfo) (TargetStat
 
 func targetFolderIdentity(path, sourcePath string) string {
 	if ClassifyTargetRoot(path, sourcePath) == TargetRootSourceLink {
-		return filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+		entry := func(p string) string {
+			return filepath.Join(sourcewalk.Canonical(filepath.Dir(p)), filepath.Base(p))
+		}
+		if link := entry(path); !utils.PathsEqual(link, entry(sourcePath)) {
+			return link
+		}
 	}
 	return sourcewalk.Canonical(path)
 }
