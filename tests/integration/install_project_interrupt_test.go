@@ -19,8 +19,17 @@ import (
 )
 
 func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
-	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
-		t.Run(sig.String(), func(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		sig    os.Signal
+		repeat bool
+	}{
+		{os.Interrupt.String(), os.Interrupt, false},
+		{syscall.SIGTERM.String(), syscall.SIGTERM, false},
+		{syscall.SIGHUP.String(), syscall.SIGHUP, false},
+		{"second_interrupt", os.Interrupt, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 			root := sb.SetupProjectDir("claude")
@@ -44,13 +53,21 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+root)
 			var output bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &output, &output
+			cmd.WaitDelay = time.Second
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
+			done := make(chan error, 1)
+			go func() {
+				done <- cmd.Wait()
+				close(done)
+			}()
 			defer func() {
-				if cmd.ProcessState == nil {
-					cancel()
-					cmd.Wait()
+				cancel()
+				select {
+				case <-done:
+				case <-time.After(2 * time.Second):
+					t.Error("timed out waiting for install cleanup")
 				}
 			}()
 			// Wait for the copy to open the FIFO before interrupting it.
@@ -66,16 +83,42 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 					time.Sleep(10 * time.Millisecond)
 					continue
 				}
-				err = cmd.Process.Signal(sig)
-				time.Sleep(100 * time.Millisecond)
-				writer.Close()
-				if err != nil {
+				if err := cmd.Process.Signal(tc.sig); err != nil {
+					writer.Close()
 					t.Fatal(err)
 				}
+				if tc.repeat {
+					defer writer.Close()
+					// Keep the FIFO open so the copy cannot finish on its own.
+					select {
+					case err := <-done:
+						t.Fatalf("exited before second interrupt: %v", err)
+					case <-time.After(100 * time.Millisecond):
+					}
+					if err := cmd.Process.Signal(os.Interrupt); err != nil {
+						t.Fatal(err)
+					}
+					select {
+					case err := <-done:
+						if err == nil || ctx.Err() != nil {
+							t.Fatalf("expected interrupted exit, got %v (context: %v)", err, ctx.Err())
+						}
+					case <-time.After(2 * time.Second):
+						t.Fatal("second interrupt did not stop blocked copy")
+					}
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
+				writer.Close()
 				break
 			}
-			if err := cmd.Wait(); err == nil || !strings.Contains(output.String(), "install interrupted") {
-				t.Fatalf("exit: %v, output: %s", err, output.String())
+			select {
+			case err := <-done:
+				if err == nil || !strings.Contains(output.String(), "install interrupted") {
+					t.Fatalf("exit: %v, output: %s", err, output.String())
+				}
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
 			}
 			store := install.LoadMetadataOrNew(skills)
 			ignore, err := os.ReadFile(filepath.Join(dir, ".gitignore"))

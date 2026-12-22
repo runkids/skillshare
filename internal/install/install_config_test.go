@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/audit"
@@ -362,6 +363,26 @@ func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
 		t.Fatalf("asked=%v result=%+v err=%v", asked, result, err)
 	}
 	checkRecords()
+}
+
+func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
+	remote := configGroupRemote(t, map[string]string{"remote/SKILL.md": "---\nname: remote\n---\n# Skill\n"}, nil)
+	ctx.skills = []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill), {Name: "remote", Source: "file://" + remote + "//remote"}}
+	if err := os.Mkdir(MetadataPath(ctx.dir), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := InstallFromConfig(ctx, InstallOptions{Quiet: true})
+	if err == nil || !strings.Contains(err.Error(), "failed to save install metadata") {
+		t.Errorf("install error: %v", err)
+	}
+	if len(ctx.batches) != 1 || !slices.Equal(ctx.batches[0], []string{"local"}) {
+		t.Errorf("batches = %v", ctx.batches)
+	}
+	if _, err := os.Stat(filepath.Join(ctx.dir, "remote")); !os.IsNotExist(err) {
+		t.Errorf("installed after the failed save: %v", err)
+	}
 }
 
 func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {

@@ -3,11 +3,9 @@ package install
 import (
 	"fmt"
 	"os"
-	"os/signal"
 	"path"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
@@ -349,18 +347,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
-	// Catch interrupts only while a batch is pending. Finish the current
+	// Catch signals only while a batch is pending. Finish the current
 	// copy before saving so a retry won't skip a partially copied skill.
-	stop := make(chan os.Signal, 1)
-	defer signal.Stop(stop)
-	opts.beforeMetadataBatch = func() { signal.Notify(stop, os.Interrupt, syscall.SIGTERM) }
-	interrupted := fmt.Errorf("install interrupted; run it again to finish")
+	var stop configStop
+	defer stop.unhold()
+	opts.beforeMetadataBatch = stop.hold
 	var writes []metadataWrite
 	opts.metadataQueue = &writes
 	start := len(result.InstalledSkills)
 	flush := func() {
 		if err := writeMetadataBatch(sourcePath, writes); err != nil {
-			ui.Warning("failed to save install metadata: %v", err)
+			stop.saveErr = err
 		}
 		writes = nil
 		if names := result.InstalledSkills[start:]; len(names) > 0 {
@@ -369,14 +366,14 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			start = len(result.InstalledSkills)
 		}
-		signal.Stop(stop)
+		stop.unhold()
 	}
 
 	if confirm := opts.AuditConfirm; confirm != nil {
 		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
 			flush()
-			if len(stop) > 0 {
-				return false, interrupted
+			if err := stop.err(); err != nil {
+				return false, err
 			}
 			return confirm(gate)
 		}
@@ -385,7 +382,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Phase 2: grouped plain skills (clone once per repo) ──
 	for _, group := range groups {
 		flush()
-		if len(stop) > 0 {
+		if stop.err() != nil {
 			break
 		}
 		discovery, cloneErr := discoverConfigGroup(group, opts.OnProgress)
@@ -400,7 +397,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		var fallback []configSkillEntry
 		for _, e := range group.skills {
-			if len(stop) > 0 {
+			if stop.err() != nil {
 				break
 			}
 			groupDir, bareName := e.dto.EffectiveParts()
@@ -459,7 +456,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		if e.source.Type != SourceTypeLocalPath {
 			flush()
 		}
-		if len(stop) > 0 {
+		if stop.err() != nil {
 			break
 		}
 		if err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
@@ -474,8 +471,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	flush()
-	if len(stop) > 0 {
-		return result, interrupted
+	if err := stop.err(); err != nil {
+		return result, err
 	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
