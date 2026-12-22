@@ -322,15 +322,28 @@ func TestUninstall_Overlap(t *testing.T) {
 	}
 
 	t.Run("FollowedLink", func(t *testing.T) {
-		sb := testutil.NewSandbox(t)
-		defer sb.Cleanup()
-		checkout := filepath.Join(sb.Root, "code", "dev-skills")
-		sb.WriteFile(filepath.Join(checkout, "alpha", "SKILL.md"), "# alpha")
-		sb.CreateSymlink(checkout, filepath.Join(sb.SourcePath, "dev"))
-		sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
-		sb.RunCLI("uninstall", "dev/alpha", "dev", "--force").AssertSuccess(t)
-		if entries := trash.List(filepath.Join(sb.Home, ".local/share/skillshare/trash")); len(entries) != 2 {
-			t.Fatalf("expected both child and link in trash: %v", entries)
+		for _, args := range [][]string{{"dev/alpha", "dev"}, {"dev", "dev/alpha"}} {
+			t.Run(strings.Join(args, " "), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				checkout := filepath.Join(sb.Root, "code", "dev-skills")
+				sb.WriteFile(filepath.Join(checkout, "alpha", "SKILL.md"), "# alpha")
+				sb.CreateSymlink(checkout, filepath.Join(sb.SourcePath, "dev"))
+				sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
+				result := sb.RunCLI("uninstall", args[0], args[1], "--force")
+				result.AssertSuccess(t)
+				var names []string
+				for _, entry := range trash.List(filepath.Join(sb.Home, ".local/share/skillshare/trash")) {
+					names = append(names, entry.Name)
+				}
+				slices.Sort(names)
+				if !slices.Equal(names, []string{"dev", "dev/alpha"}) {
+					t.Errorf("expected both child and link in trash: %v\n%s%s", names, result.Stdout, result.Stderr)
+				}
+				if sb.FileExists(filepath.Join(checkout, "alpha")) {
+					t.Error("alpha is still in the checkout")
+				}
+			})
 		}
 	})
 

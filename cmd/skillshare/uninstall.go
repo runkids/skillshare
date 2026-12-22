@@ -241,14 +241,19 @@ func collapseTargets(targets []*uninstallTarget) []*uninstallTarget {
 			folders = append(folders, info)
 		}
 	}
-	return slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
+	return slices.SortedStableFunc(slices.Values(slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
 		for dir := filepath.Dir(child.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
 				return true
 			}
 		}
 		return false
-	})
+	})), deepestFirst)
+}
+
+// deepestFirst moves a skill inside a followed link before the link it goes through.
+func deepestFirst(a, b *uninstallTarget) int {
+	return strings.Count(b.path, string(filepath.Separator)) - strings.Count(a.path, string(filepath.Separator))
 }
 
 // resolveGroupSkills finds all skills under a group directory (prefix match).
