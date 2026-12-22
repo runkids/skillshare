@@ -212,10 +212,8 @@ func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
 	return install.SwapStagedIntoSource(sourcePath, stagedPath, destPath, nil)
 }
 
-// Collect must preserve groups. A root skill can be replaced only if the
-// incoming copy includes all its children. Discover from the source to
-// exclude bundled target copies.
-func wouldDropSkills(source, dest, incoming string) (bool, error) {
+// Preserve groups and any children missing from a replacement skill.
+func wouldDropSkills(dest, incoming string) (bool, error) {
 	if utils.IsSymlinkOrJunction(dest) {
 		return false, nil
 	}
@@ -227,23 +225,17 @@ func wouldDropSkills(source, dest, incoming string) (bool, error) {
 		return false, err
 	}
 
-	root := utils.ResolveSymlink(source)
-	skills, _, _, err := discoverSourceSkillsInternal(source, discoverOptions{
-		includeIgnored: true,
-		pruneDir: func(path string) bool {
-			if filepath.Dir(path) != root {
-				return false
-			}
-			st, err := os.Stat(path)
-			return err != nil || !os.SameFile(st, info)
-		},
+	skills, _, _, err := discoverSourceSkillsInternal(dest, discoverOptions{
+		includeIgnored:  true,
+		failOnWalkError: true,
 	})
 	if err != nil {
 		return false, err
 	}
+	rootSkill := HasSkillFile(dest)
 	for _, child := range skills {
-		_, rel, nested := strings.Cut(child.RelPath, "/")
-		if nested && !(HasSkillFile(dest) && HasSkillFile(filepath.Join(incoming, rel))) {
+		top, _, _ := strings.Cut(child.RelPath, "/")
+		if !sourcewalk.TargetDotDirs[top] && !(rootSkill && HasSkillFile(filepath.Join(incoming, child.RelPath))) {
 			return true, nil
 		}
 	}
@@ -271,7 +263,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 				continue
 			}
 		}
-		drops, err := wouldDropSkills(sourcePath, dest, skill.Path)
+		drops, err := wouldDropSkills(dest, skill.Path)
 		if err != nil {
 			result.Failed[skill.Name] = err
 			continue

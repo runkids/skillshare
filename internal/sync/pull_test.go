@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -658,5 +659,71 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 				t.Errorf("replacement: %q, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestPullSkills_UnreadableGroup(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires Unix permissions and a non-root user")
+	}
+	for _, tc := range []struct {
+		name   string
+		dryRun bool
+	}{{"preview", true}, {"apply", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			dest := filepath.Join(source, "team")
+			child := filepath.Join(dest, "alpha", "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if err := os.Chmod(dest, 0311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dest, 0755); err != nil {
+					t.Error(err)
+				}
+			})
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true, DryRun: tc.dryRun})
+			if err != nil || result.Failed["team"] == nil || len(result.Pulled) != 0 {
+				t.Errorf("expected team to fail: %+v, %v", result, err)
+			}
+			if err := os.Chmod(dest, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+				t.Errorf("child: %q, %v", got, err)
+			}
+			assertOnlyEntries(t, source, "team")
+			assertOnlyEntries(t, dest, "alpha")
+		})
+	}
+}
+
+func TestPullSkills_UnreadableBundledTarget(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires Unix permissions and a non-root user")
+	}
+	orig := sourcewalk.TargetDotDirs
+	sourcewalk.TargetDotDirs = map[string]bool{".claude": true}
+	defer func() { sourcewalk.TargetDotDirs = orig }()
+
+	source, local := t.TempDir(), t.TempDir()
+	dest := filepath.Join(source, "team")
+	bundle := filepath.Join(dest, ".claude")
+	writeFile(t, filepath.Join(bundle, "skills", "alpha", "SKILL.md"), "copy")
+	writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
+	writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+	if err := os.Chmod(bundle, 0311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(bundle, 0755); err != nil {
+			t.Error(err)
+		}
+	})
+	result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true, DryRun: true})
+	if err != nil || !slices.Contains(result.Pulled, "team") {
+		t.Fatalf("expected replacement: %+v, %v", result, err)
 	}
 }
