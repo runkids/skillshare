@@ -341,8 +341,8 @@ that command show up here too.
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
-- How the location gets the file: `symlink` (the default), `copy`, or `import`.
-  `import` is available only after you tick that the tool reading this file supports
+- How the location gets the file: `symlink` (the default; `copy` for a
+  `.goosehints`), `copy`, or `import`. `import` is available only after you tick that the tool reading this file supports
   `@import`; other tools would only see a path line. `symlink` isn't available on
   Windows without Developer Mode, where `copy` is the default.
 

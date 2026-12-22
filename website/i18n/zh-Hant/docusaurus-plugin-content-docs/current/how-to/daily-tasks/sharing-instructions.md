@@ -271,7 +271,7 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 
 - **資料夾**：完整路徑，或以 `~` 開頭的路徑。不存在時會自動建立。
 - **檔名**：留空就使用共用檔案的名稱 `AGENTS.md`。
-- 這個位置取得檔案的方式：`symlink`（預設）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
+- 這個位置取得檔案的方式：`symlink`（預設；`.goosehints` 為 `copy`）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
   `@import`，才能選 `import`；不支援的工具只會看到一行路徑。Windows 沒開 Developer Mode 時不能用
   `symlink`，預設改為 `copy`。
 

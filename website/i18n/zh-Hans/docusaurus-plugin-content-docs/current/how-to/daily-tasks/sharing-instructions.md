@@ -276,7 +276,7 @@ Goose 会忽略指向自身文件夹之外的链接，所以使用 `symlink` 的
 
 - **文件夹**：完整路径，或以 `~` 开头的路径。不存在时会自动创建。
 - **文件名**：留空则使用共享文件的名称 `AGENTS.md`。
-- 这个位置获取文件的方式：`symlink`（默认）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
+- 这个位置获取文件的方式：`symlink`（默认；`.goosehints` 为 `copy`）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
   `@import`，才能选择 `import`；不支持的工具只会看到一行路径。Windows 未开启 Developer Mode 时无法使用
   `symlink`，默认改为 `copy`。
 
