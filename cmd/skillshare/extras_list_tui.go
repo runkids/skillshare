@@ -1100,7 +1100,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		}
 		messages = append(messages, result.Warnings...)
 	}
-	return strings.Join(messages, "\n"), nil
+	return strings.Join(messages, " · "), nil // one line: the frame has no room for a second
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
