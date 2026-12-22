@@ -106,3 +106,35 @@ func TestLogSkillInstallOp_LogsSkippedSkill(t *testing.T) {
 		t.Fatalf("expected skipped skill in detail, got: %s", detail)
 	}
 }
+
+func TestInstallFromSearchResult_SkipOmitsForceHint(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	testutil.SetIsolatedXDG(t, sb.Root)
+	t.Setenv("SKILLSHARE_CONFIG", sb.ConfigPath)
+	sb.WriteConfig("source: " + sb.SourcePath + "\n")
+	project := sb.SetupProjectDir("claude")
+	writeSkill(t, sb.Root, "notes")
+	results := []searchpkg.SearchResult{{Name: "drafts", Source: filepath.Join(sb.Root, "notes")}}
+
+	for scope, mode := range map[string]runMode{"global": modeGlobal, "project": modeProject} {
+		t.Run(scope, func(t *testing.T) {
+			dir := sb.SourcePath
+			if mode == modeProject {
+				dir = filepath.Join(project, ".skillshare", "skills")
+			}
+			writeSkill(t, dir, "notes")
+			writeSkill(t, dir, "drafts")
+			var err error
+			out := captureStdoutStderr(t, func() {
+				err = batchInstallFromSearch(results, mode, project)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out, "drafts") || !strings.Contains(out, "already installed") || strings.Contains(out, "--force") {
+				t.Errorf("expected drafts skip without a force hint, got %q", out)
+			}
+		})
+	}
+}
