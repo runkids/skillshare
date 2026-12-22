@@ -194,7 +194,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				result.items = append(result.items, securityBlockedItem(t.name, "repo", err))
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &repoConflict) {
 				result.skipped++
 				conflictEntries = append(conflictEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -205,9 +205,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: offBranch.reason})
 			} else if errors.As(err, &statusErr) {
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &opErr) {
 				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 			} else {
 				if errors.As(err, &dirtyRepo) {
 					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -256,7 +257,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, t := range groupTargets {
 			if t.meta == nil {
 				ui.Warning("Skipping %s: missing metadata", t.name)
-				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
+				result.skipped++
 				continue
 			}
 			if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
@@ -344,6 +345,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 							result.pruned++
 						} else {
 							result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: pruneErr.Error()})
+							failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: pruneErr.Error()})
 						}
 					} else {
 						staleNames = append(staleNames, t.name)
@@ -355,6 +357,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 					result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 				} else {
 					result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+					failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				}
 			} else if res := batchResult.Results[subdir]; res != nil {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
@@ -400,6 +403,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 						result.pruned++
 					} else {
 						result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: pruneErr.Error()})
+						failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: pruneErr.Error()})
 					}
 				} else {
 					staleNames = append(staleNames, t.name)
@@ -515,7 +519,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		errs = append(errs, fmt.Errorf("%s blocked by security audit", plural(result.securityFailed, "update")))
 	}
 	if len(failedEntries) > 0 {
-		errs = append(errs, fmt.Errorf("%d skills could not be updated", len(failedEntries)))
+		errs = append(errs, fmt.Errorf("%s could not be updated", plural(len(failedEntries), "target")))
+	}
+	if len(fetchFailedEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be fetched", plural(len(fetchFailedEntries), "repository")))
 	}
 	if len(statusFailedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) failed to check git status", len(statusFailedEntries)))

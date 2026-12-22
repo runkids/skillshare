@@ -1022,6 +1022,7 @@ func TestUpdate_BatchGitStatusErrorFailsRepo(t *testing.T) {
 	jsonResult.AssertFailure(t)
 	jsonResult.AssertOutputContains(t, `"status": "failed"`)
 	jsonResult.AssertOutputContains(t, "failed to check git status")
+	jsonResult.AssertOutputContains(t, `"skipped": 2`)
 }
 
 func TestUpdate_TrackedRepo_DirtySkippedUnlessForced(t *testing.T) {
@@ -1409,7 +1410,8 @@ func TestUpdate_TrackedPullFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := sb.RunCLI("update", "--all", "--json")
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, `"error": "1 target could not be updated"`)
 	out := parseMergeJSON(t, result.Stdout)
 	item := out.item(t, name)
 	if out.Skipped != 1 || item.Status != "failed" || item.Error == "" || out.item(t, clean).Status != "updated" {

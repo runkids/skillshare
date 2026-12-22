@@ -45,12 +45,13 @@ func TestUpdateAll_WarnsWhenRepoFetchFails(t *testing.T) {
 	}
 
 	result := sb.RunCLI("update", "--all", "--skip-audit")
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "Could not fetch")
 	result.AssertAnyOutputContains(t, "unreachable.git")
 	result.AssertAnyOutputContains(t, "2 skipped")
 	result = sb.RunCLI("update", "--all", "--json", "--skip-audit")
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, `"error": "1 repository could not be fetched"`)
 	out := parseMergeJSON(t, result.Stdout)
 	if out.Skipped != 2 || len(out.Items) != 2 {
 		t.Fatalf("unexpected fetch results: %+v", out)
@@ -107,7 +108,7 @@ func TestUpdateAll_FetchWarningRedactsURLCredentials(t *testing.T) {
 			}
 
 			result := sb.RunCLI("update", "--all", "--skip-audit")
-			result.AssertSuccess(t)
+			result.AssertExitCode(t, 1)
 			result.AssertAnyOutputContains(t, "Could not fetch "+tt.want+":")
 			out := result.Stdout + result.Stderr
 			for _, leak := range tt.leaks {
