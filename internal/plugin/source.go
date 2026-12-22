@@ -559,12 +559,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 	if len(result.Candidates) == 0 {
 		c, err := inspect(root, explicit...)
 		if err != nil {
-			entry := ""
-			if len(explicit) > 0 {
-				entry = explicit[0]
-			}
-			result.Candidates = herdrCandidates(root, entry)
-			if len(result.Candidates) == 0 {
+			if !addHerdrCandidates(result, c, root, explicit) {
 				return nil, err
 			}
 		} else {
@@ -610,6 +605,20 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 		c.collectTargets()
 	}
 	return result, nil
+}
+
+// addHerdrCandidates lists the Herdr mods or launcher of a source that inspect rejected, and
+// keeps the reason a plugin.toml beside them could not be used. It reports whether any were found.
+func addHerdrCandidates(result *Discovery, rejected Candidate, root string, explicit []string) bool {
+	entry := ""
+	if len(explicit) > 0 {
+		entry = explicit[0]
+	}
+	result.Candidates = herdrCandidates(root, entry)
+	if info, ok := rejected.TargetInfo["tern"]; ok {
+		result.Warnings = append(result.Warnings, info.Problem)
+	}
+	return len(result.Candidates) > 0
 }
 
 // catalogOwner is the Agent each native catalog is written for.

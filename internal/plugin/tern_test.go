@@ -197,3 +197,16 @@ func TestTernCatalogAlias(t *testing.T) {
 		t.Fatalf("catalog discovery: %+v %v", d, err)
 	}
 }
+
+func TestTernBadWithMods(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "plugin.toml", "id=[")
+	writeFile(t, root, "mods/example/main.js", "export default {}")
+	d, err := discoverRoot(root, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Candidates) != 1 || d.Candidates[0].Name != "example" || !strings.Contains(strings.Join(d.Warnings, " "), "Invalid plugin.toml") {
+		t.Fatalf("candidates=%+v warnings=%v", d.Candidates, d.Warnings)
+	}
+}
