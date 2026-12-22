@@ -26,6 +26,9 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	trackSourceDir := cfg.EffectiveSkillsSource()
 	if trackedKind == "agent" {
 		trackSourceDir = cfg.EffectiveAgentsSource()
+		if _, err := agentsDirWithInto(trackSourceDir, opts); err != nil {
+			return installLogSummary{}, err
+		}
 	} else if err := checkIntoFolder(trackSourceDir, opts); err != nil {
 		return installLogSummary{}, err
 	}
@@ -214,8 +217,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	agentOpts := opts
 	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
 	var agentsDir string
-	skillsOnly := opts.Kind == "skill" || (opts.HasSkillFilter() && !opts.HasAgentFilter())
-	if len(discovery.Agents) > 0 && (len(discovery.Skills) == 0 || !skillsOnly) {
+	skillsOnly := installSkillsOnly(opts)
+	agentOnly := len(discovery.Skills) == 0
+	if len(discovery.Agents) > 0 && (agentOnly || (!skillsOnly && (opts.HasAgentFilter() || opts.ShouldInstallAll()))) {
 		agentsDir, err = agentsDirWithInto(agentOpts.SourceDir, opts)
 		if err != nil {
 			return logSummary, err
@@ -1167,9 +1171,13 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 	return logSummary, agentsFailedError(batchSummary.Failures)
 }
 
+func installSkillsOnly(opts install.InstallOptions) bool {
+	return opts.Kind == "skill" || (opts.HasSkillFilter() && !opts.HasAgentFilter())
+}
+
 // installDiscoveredAgents installs agents from a mixed repo after skills have been installed.
 func installDiscoveredAgents(discovery *install.DiscoveryResult, agentsDir string, agentOpts install.InstallOptions, summary *installLogSummary) error {
-	if agentsDir == "" {
+	if len(discovery.Agents) == 0 || installSkillsOnly(agentOpts) {
 		return nil
 	}
 
@@ -1182,6 +1190,13 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, agentsDir strin
 	}
 	if len(selected) == 0 {
 		return nil
+	}
+
+	if agentsDir == "" {
+		agentsDir, err = agentsDirWithInto(agentOpts.SourceDir, agentOpts)
+		if err != nil {
+			return err
+		}
 	}
 
 	ui.Section("Agents")

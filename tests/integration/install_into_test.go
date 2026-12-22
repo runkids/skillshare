@@ -190,9 +190,8 @@ func TestInstall_Into_CustomSourceLink(t *testing.T) {
 
 func writeDiary(t *testing.T, sb *testutil.Sandbox) string {
 	t.Helper()
-	diary := filepath.Join(sb.Root, "diary")
-	sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
-	return diary
+	writeSkill(t, sb.Root, "diary", "diary", "Notes")
+	return filepath.Join(sb.Root, "diary")
 }
 
 func TestInstallProject_Into_InvalidBeforeInit(t *testing.T) {
@@ -216,16 +215,29 @@ func TestInstall_Into_SkillsLinkRejectsAgents(t *testing.T) {
 			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 			root := sb.SetupProjectDir("claude")
 			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
-			for _, name := range []string{"agents-only", "mixed"} {
+			for _, name := range []string{"agents-only", "mixed", "tracked"} {
 				repo := filepath.Join(sb.Home, name)
-				cmd := []string{"install", "file://" + repo, "--into", "_dev-skills", "--yes", mode}
+				cmd := []string{"install", "file://" + repo, "--into", "_dev-skills", mode}
 				if name == "mixed" {
-					sb.WriteFile(filepath.Join(repo, "skills", "notes", "SKILL.md"), "---\nname: notes\n---\nNotes")
+					writeSkill(t, repo, "skills/notes", "notes", "Notes")
+					writeSkill(t, repo, "skills/other", "other", "Other")
 				} else {
 					cmd = append(cmd, "--kind", "agent")
 				}
 				sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+				if name == "tracked" {
+					cmd = append(cmd, "--track")
+				} else {
+					cmd = append(cmd, "--yes")
+				}
 				initGitRepo(t, repo)
+				if name == "mixed" {
+					t.Run("optional", func(t *testing.T) {
+						result := sb.RunCLIInDir(root, "install", "file://"+repo, "--into", "_dev-skills", "--dry-run", mode)
+						result.AssertSuccess(t)
+						result.AssertAnyOutputContains(t, "Would ask which skills")
+					})
+				}
 				result := sb.RunCLIInDir(root, cmd...)
 				result.AssertFailure(t)
 				result.AssertAnyOutputContains(t, "--into path segment")

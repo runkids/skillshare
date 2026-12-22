@@ -212,9 +212,10 @@ func normalize(name string) string {
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
 	var linkSource string
-	if o.Install {
+	raw := strings.TrimRight(filepath.ToSlash(dest), "/")
+	if o.Install && validate.IntoPath(raw, o.SourceDir) == nil {
 		linkSource = o.SourceDir
-		dest = filepath.ToSlash(dest)
+		dest = raw
 	} else {
 		dest = normalize(dest)
 	}
