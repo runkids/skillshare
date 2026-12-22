@@ -257,7 +257,7 @@ func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 		t.Fatalf("ignored Claude gets substitute: %+v, %v", selected, err)
 	}
 	for _, mode := range []string{"merge", "symlink"} {
-		target := config.TargetConfig{Mode: mode}
+		target := skillTarget(src, mode)
 		loaded, err := TargetSkills("codex", target, mode, src, skills)
 		if err != nil {
 			t.Fatal(err)
