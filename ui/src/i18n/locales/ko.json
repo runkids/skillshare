@@ -172,6 +172,7 @@
   "analyze.filter.issues": "문제 있음",
   "analyze.filter.managedOnly": "skillshare 관리 항목만",
   "analyze.loading": "Skill 분석 로드 중...",
+  "analyze.countingUse": "사용 횟수 집계 중…",
   "analyze.target": "대상",
   "analyze.search": "Skills 검색",
   "app.name": "skillshare",

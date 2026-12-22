@@ -172,6 +172,7 @@
   "analyze.filter.issues": "有問題",
   "analyze.filter.managedOnly": "只看 skillshare 管理的",
   "analyze.loading": "載入 skill 分析中…",
+  "analyze.countingUse": "正在統計使用次數…",
   "analyze.target": "目標",
   "analyze.search": "搜尋 skills",
   "app.name": "skillshare",

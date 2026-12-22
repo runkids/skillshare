@@ -588,6 +588,7 @@
   "analyze.filter.issues": "With issues",
   "analyze.filter.managedOnly": "Only skillshare-managed",
   "analyze.loading": "Loading skill analysis...",
+  "analyze.countingUse": "Counting skill use…",
   "analyze.target": "Target",
   "analyze.search": "Search skills",
   "doctor.error.failedToLoad": "Failed to load health check: {error}",
