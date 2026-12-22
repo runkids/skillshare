@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // CheckPlugin refuses the same repository installed by Skillshare's native
@@ -68,8 +70,19 @@ func (p *Plan) validate(cfg *config.Config) error {
 	return hooks.ValidateSection(&p.section, config.ConfigPath(), false, cfg.AgentConfigDirTargetAgents())
 }
 
-// Use the same state directory resolution as config.StateDir on each POSIX
-// host. Only the hex digest and the validated script name come from the plan.
+// Hosts may not inherit XDG_STATE_HOME, so the command names the directory the
+// snapshot was written to instead of resolving it again when the hook runs.
 func snapshotCommand(snapshot, script string) string {
-	return `node "${XDG_STATE_HOME:-$HOME/.local/state}/skillshare/tracked-hooks/` + filepath.Base(snapshot) + `/hooks/` + script + `"`
+	return "node " + shellPath(filepath.Join(snapshot, "hooks", script))
+}
+
+var doubleQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
+
+// shellPath quotes path for a POSIX shell. A path under the home directory is
+// written from $HOME, so a shared config names no machine's home.
+func shellPath(path string) string {
+	if rest, ok := strings.CutPrefix(utils.FoldHomePath(path), "~/"); ok {
+		return `"$HOME/` + doubleQuoted.Replace(rest) + `"`
+	}
+	return `"` + doubleQuoted.Replace(path) + `"`
 }
