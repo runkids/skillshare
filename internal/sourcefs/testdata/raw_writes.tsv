@@ -482,7 +482,6 @@ internal/sync/file_backups.go	RestoreFileBackup	os.Symlink	v.LinkTo, path	target
 internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
-internal/sync/manifest.go	WriteManifest	os.WriteFile	filepath.Join(targetPath, ManifestFile)	target
 internal/sync/relative.go	reformatLink	os.Remove	linkPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target

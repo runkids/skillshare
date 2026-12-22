@@ -29,6 +29,19 @@ type SaveCandidate struct {
 // Changed reports whether Write would change any file.
 func (c *SaveCandidate) Changed() bool { return !c.noop }
 
+// PrepareFile is a candidate that replaces path with data as a config save does,
+// for state files that must never be left partly written. Unlike a config save,
+// it does not create a missing folder.
+func PrepareFile(path string, data []byte) *SaveCandidate {
+	return &SaveCandidate{path: path, Bytes: data, check: func() error {
+		dest, err := utils.ConfigWritePath(path, false)
+		if err == nil {
+			_, err = os.Stat(filepath.Dir(dest))
+		}
+		return err
+	}}
+}
+
 // PrepareSave runs Save's serializer without changing the caller or filesystem.
 // Existing comments, anchors and aliases participate in the effective result, so
 // Expanded is decoded from Bytes rather than copied from next.

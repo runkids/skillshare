@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/utils"
 )
 
@@ -242,7 +243,7 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(targetPath, ManifestFile), data, 0644)
+	return config.PrepareFile(filepath.Join(targetPath, ManifestFile), data).Write()
 }
 
 // RemoveManifest deletes the manifest file from a target directory.
