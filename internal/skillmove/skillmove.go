@@ -211,15 +211,12 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	raw := filepath.ToSlash(dest)
-	dest = normalize(dest)
 	var linkSource string
 	if o.Install {
 		linkSource = o.SourceDir
-		// A link name can include spaces that normalize would trim.
-		if raw != dest && validate.IntoPath(raw, linkSource) == nil {
-			dest = raw
-		}
+		dest = filepath.ToSlash(dest)
+	} else {
+		dest = normalize(dest)
 	}
 	if dest == "." {
 		return "", nil

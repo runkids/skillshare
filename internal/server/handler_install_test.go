@@ -591,6 +591,9 @@ func TestHandleInstall_TrackOtherSubdirIsCoded(t *testing.T) {
 // refused with move's codes before anything is created, on both endpoints.
 func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 	s, src := newTestServer(t)
+	if err := os.Symlink(t.TempDir(), filepath.Join(src, "_g-dev")); err != nil {
+		t.Fatal(err)
+	}
 	addSkill(t, src, "holder")
 	addTrackedRepo(t, src, "_team")
 
@@ -602,6 +605,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		}{
 			{"holder/sub", http.StatusConflict, "dest_is_skill"},
 			{"_team/sub", http.StatusConflict, "dest_inside_tracked_repo"},
+			{" _g-dev", http.StatusBadRequest, "invalid_dest"},
 			{"../out", http.StatusBadRequest, "invalid_dest"},
 		} {
 			t.Run(endpoint+" "+tc.into, func(t *testing.T) {
@@ -622,7 +626,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 			})
 		}
 	}
-	for _, rel := range []string{"holder/sub", "_team/sub"} {
+	for _, rel := range []string{"holder/sub", "_team/sub", " _g-dev"} {
 		if _, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s was created by a refused install", rel)
 		}

@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/sync"
 	"skillshare/internal/trash"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 // Result describes a created link.
@@ -44,7 +45,7 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if name == "" {
 		name = DefaultName(abs)
 	}
-	if err := checkName(name); err != nil {
+	if err := validate.SourceLinkName(name); err != nil {
 		return Result{}, err
 	}
 	r, err := sourcefs.Open(source)
@@ -79,7 +80,7 @@ func Create(source string, targets []string, target, name string) (Result, error
 // It returns the moved entry's trash path and refuses a non-first-level link.
 func Remove(source, trashDir, name string) (string, error) {
 	name = strings.TrimRight(name, `/\`)
-	if err := checkName(name); err != nil {
+	if err := validate.SourceLinkName(name); err != nil {
 		return "", err
 	}
 	link := filepath.Join(source, name)
@@ -114,7 +115,7 @@ func Check(target, name string) error {
 	if name == "" {
 		name = DefaultName(abs)
 	}
-	if err := checkName(name); err != nil {
+	if err := validate.SourceLinkName(name); err != nil {
 		return err
 	}
 	info, err := os.Stat(abs)
@@ -123,15 +124,6 @@ func Check(target, name string) error {
 		return errors.New(sourcewalk.UnavailableReason(err))
 	case !info.IsDir():
 		return errors.New("target is not a directory")
-	}
-	return nil
-}
-
-// checkName refuses a name that is not a single entry directly under the
-// source.
-func checkName(name string) error {
-	if name == "" || name == "." || name == ".." || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) {
-		return fmt.Errorf("%q is not a first-level name", name)
 	}
 	return nil
 }

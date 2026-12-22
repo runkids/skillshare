@@ -210,6 +210,18 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 	}
 
+	// Check the agents destination before a mixed install writes any skills.
+	agentOpts := opts
+	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	var agentsDir string
+	skillsOnly := opts.Kind == "skill" || (opts.HasSkillFilter() && !opts.HasAgentFilter())
+	if len(discovery.Agents) > 0 && (len(discovery.Skills) == 0 || !skillsOnly) {
+		agentsDir, err = agentsDirWithInto(agentOpts.SourceDir, opts)
+		if err != nil {
+			return logSummary, err
+		}
+	}
+
 	// Subdir mode handles single skill before empty check (shows "1 skill: name")
 	if source.HasSubdir() && len(discovery.Skills) == 1 {
 		if err := resolveSkillUpdateNames(discovery.Skills, source, cfg, opts); err != nil {
@@ -240,7 +252,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				return logSummary, installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -251,7 +263,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		installSpinner.Stop()
 		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
-		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		return logSummary, installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 	}
 
 	// Step 3: Show found resources
@@ -263,10 +275,6 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	// Pure agent repo — no skills, only agents
 	if len(discovery.Skills) == 0 && len(discovery.Agents) > 0 {
 		ui.StepEnd("Found", plural(len(discovery.Agents), "agent"))
-		agentsRoot := cfg.EffectiveAgentsSource()
-		agentsDir := agentsDirWithInto(agentsRoot, opts)
-		agentOpts := opts
-		agentOpts.SourceDir = agentsRoot
 		return handleAgentInstall(discovery, agentsDir, agentOpts, logSummary)
 	}
 
@@ -317,7 +325,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				return logSummary, installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -328,7 +336,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		installSpinner.Stop()
 		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
-		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		return logSummary, installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 	}
 
 	// Non-interactive path: --skill or --all/--yes
@@ -362,7 +370,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
-		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		agentErr := installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 		return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 	}
 
@@ -405,7 +413,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 	logSummary.SkillCount = len(logSummary.InstalledSkills)
-	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+	agentErr := installDiscoveredAgents(discovery, agentsDir, agentOpts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 }
@@ -1160,21 +1168,14 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 }
 
 // installDiscoveredAgents installs agents from a mixed repo after skills have been installed.
-func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) error {
-	if len(discovery.Agents) == 0 {
-		return nil
-	}
-	// Don't auto-install the repo's agents when the user scoped the install to
-	// specific skills (--kind skill or -s/--skill) without also requesting
-	// agents via -a. Agents only come along on --all/--yes or an explicit
-	// agent request. (issue #183)
-	if opts.Kind == "skill" || (opts.HasSkillFilter() && !opts.HasAgentFilter()) {
+func installDiscoveredAgents(discovery *install.DiscoveryResult, agentsDir string, agentOpts install.InstallOptions, summary *installLogSummary) error {
+	if agentsDir == "" {
 		return nil
 	}
 
 	// Honor agent selection: -a/--agent installs only the named agents,
 	// --all/--yes installs all, otherwise prompt. (issue #183)
-	selected, err := selectAgents(discovery.Agents, opts)
+	selected, err := selectAgents(discovery.Agents, agentOpts)
 	if err != nil {
 		ui.ErrorMsg("%v", err)
 		return err
@@ -1183,10 +1184,6 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 		return nil
 	}
 
-	agentsRoot := cfg.EffectiveAgentsSource()
-	agentsDir := agentsDirWithInto(agentsRoot, opts)
-	agentOpts := opts
-	agentOpts.SourceDir = agentsRoot
 	ui.Section("Agents")
 	var failures []install.SkillFailure
 	for _, agent := range selected {

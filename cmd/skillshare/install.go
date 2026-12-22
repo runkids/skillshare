@@ -323,11 +323,14 @@ func destWithInto(sourceDir string, opts install.InstallOptions, skillName strin
 }
 
 // agentsDirWithInto returns agentsDir joined with opts.Into (if set).
-func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
+func agentsDirWithInto(agentsDir string, opts install.InstallOptions) (string, error) {
 	if opts.Into != "" {
-		return filepath.Join(agentsDir, opts.Into)
+		if err := validate.IntoPath(opts.Into, ""); err != nil {
+			return "", err
+		}
+		return filepath.Join(agentsDir, opts.Into), nil
 	}
-	return agentsDir
+	return agentsDir, nil
 }
 
 // ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It

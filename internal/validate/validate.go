@@ -174,6 +174,15 @@ func FlatSkillName(name string) error {
 	return nil
 }
 
+// SourceLinkName refuses a name that is not a single entry directly under the
+// source.
+func SourceLinkName(name string) error {
+	if name == "" || name == "." || name == ".." || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) {
+		return fmt.Errorf("%q is not a first-level name", name)
+	}
+	return nil
+}
+
 // IntoPath validates an --into subdirectory path.
 // Rules:
 //   - Cannot be empty
@@ -199,7 +208,7 @@ func IntoPath(p, linkSource string) error {
 			return fmt.Errorf("--into path contains invalid segment: %q", seg)
 		}
 		if err := SkillName(seg); err != nil {
-			if i == 0 && linkSource != "" && !strings.Contains(seg, `\`) && filepath.Base(seg) == seg && utils.IsSymlinkOrJunction(filepath.Join(linkSource, seg)) {
+			if i == 0 && linkSource != "" && SourceLinkName(seg) == nil && utils.IsSymlinkOrJunction(filepath.Join(linkSource, seg)) {
 				continue
 			}
 			return fmt.Errorf("--into path segment %q: %w", seg, err)

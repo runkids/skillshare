@@ -162,8 +162,7 @@ func TestInstall_Into_SourceLink(t *testing.T) {
 			defer sb.Cleanup()
 			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 			root := sb.SetupProjectDir("claude")
-			diary := filepath.Join(sb.Root, "diary")
-			sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
+			diary := writeDiary(t, sb)
 			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
 
 			for _, dest := range []string{"_missing", "_dev-skills/_invalid"} {
@@ -181,11 +180,59 @@ func TestInstall_Into_CustomSourceLink(t *testing.T) {
 	sb, checkout := linkSandbox(t)
 	defer sb.Cleanup()
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-	diary := filepath.Join(sb.Root, "diary")
-	sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
+	diary := writeDiary(t, sb)
 	sb.RunCLI("link", checkout, "--name", " team.notes", "--enable").AssertSuccess(t)
 	sb.RunCLI("install", diary, "--into", " team.notes/archive").AssertSuccess(t)
 	if !sb.FileExists(filepath.Join(checkout, "archive", "diary", "SKILL.md")) {
 		t.Fatal("missing diary under custom link")
+	}
+}
+
+func writeDiary(t *testing.T, sb *testutil.Sandbox) string {
+	t.Helper()
+	diary := filepath.Join(sb.Root, "diary")
+	sb.WriteFile(filepath.Join(diary, "SKILL.md"), "---\nname: diary\ndescription: Notes\n---\nNotes")
+	return diary
+}
+
+func TestInstallProject_Into_InvalidBeforeInit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "fresh")
+	if err := os.Mkdir(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "install", writeDiary(t, sb), "--into", "_missing", "-p").AssertFailure(t)
+	if sb.FileExists(filepath.Join(root, ".skillshare")) {
+		t.Fatal("invalid --into initialized the project")
+	}
+}
+
+func TestInstall_Into_SkillsLinkRejectsAgents(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			root := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
+			for _, name := range []string{"agents-only", "mixed"} {
+				repo := filepath.Join(sb.Home, name)
+				cmd := []string{"install", "file://" + repo, "--into", "_dev-skills", "--yes", mode}
+				if name == "mixed" {
+					sb.WriteFile(filepath.Join(repo, "skills", "notes", "SKILL.md"), "---\nname: notes\n---\nNotes")
+				} else {
+					cmd = append(cmd, "--kind", "agent")
+				}
+				sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+				initGitRepo(t, repo)
+				result := sb.RunCLIInDir(root, cmd...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "--into path segment")
+				if sb.FileExists(filepath.Join(checkout, "notes")) {
+					t.Fatal("skill installed before agent destination was refused")
+				}
+			}
+		})
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
@@ -36,8 +37,14 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	summary.FrozenMode = parsed.frozen
 
 	// A check never creates the project it checks.
-	if parsed.frozen && !projectConfigExists(root) {
+	hasConfig := projectConfigExists(root)
+	if parsed.frozen && !hasConfig {
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
+	}
+	if !hasConfig && parsed.opts.Into != "" {
+		if err := validate.IntoPath(parsed.opts.Into, (&config.ProjectConfig{}).EffectiveSkillsSource(root)); err != nil {
+			return summary, err
+		}
 	}
 	if err := ensureProjectConfigFor(root, parsed.opts.DryRun); err != nil {
 		return summary, projectSetupError{err}
@@ -75,7 +82,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		return installFromProjectConfig(runtime, parsed.opts)
 	}
 
-	if parsed.opts.Into != "" {
+	if hasConfig && parsed.opts.Into != "" {
 		if err := validate.IntoPath(parsed.opts.Into, runtime.sourcePath); err != nil {
 			return summary, err
 		}
