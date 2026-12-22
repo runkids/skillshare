@@ -57,6 +57,13 @@ function mount() {
   return client;
 }
 
+const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+const syncBothWays = async () => {
+  await click('Sync both ways');
+  const dialog = await screen.findByRole('dialog', { name: 'Sync both ways?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sync both ways' }));
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.setItem('skillshare:locale', 'en');
@@ -70,6 +77,7 @@ beforeEach(() => {
   });
   vi.mocked(api.gitDiscard).mockResolvedValue({ success: true, message: 'changes discarded' });
   vi.mocked(api.gitCommit).mockResolvedValue({ success: true, message: 'committed' });
+  vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
   vi.mocked(api.pull).mockResolvedValue({
     success: true,
     upToDate: false,
@@ -178,14 +186,8 @@ describe('updates from another computer', () => {
 
   it('syncs both ways: commits, pulls, then pushes', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
-    fireEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
-        name: 'Sync both ways',
-      }),
-    );
+    await syncBothWays();
     await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
     expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: false, alwaysSync: true });
     const order = [api.gitCommit, api.pull, api.push].map(
@@ -205,12 +207,7 @@ describe('updates from another computer', () => {
       new ApiError(409, 'conflict', { code: 'pull_conflict', params: conflicts }),
     );
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
-    fireEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
-        name: 'Sync both ways',
-      }),
-    );
+    await syncBothWays();
     expect(await screen.findByRole('dialog', { name: 'Resolve pull conflicts' })).toBeTruthy();
     expect(api.gitCommit).not.toHaveBeenCalled();
     expect(api.push).not.toHaveBeenCalled();
@@ -263,6 +260,46 @@ describe('updates from another computer', () => {
       expect(api.gitCommit).toHaveBeenCalledWith({ message: undefined, dryRun: true }),
     );
     expect(api.pull).not.toHaveBeenCalled();
+  });
+});
+
+describe('a push that leaves a source out of the backup', () => {
+  const warned = {
+    success: true,
+    message: 'pushed successfully\nWarning: agents source /home/me/agents is not backed up',
+  };
+  const commitAndPush = () => click('Commit and push');
+
+  it.each([
+    ['commit and push', {}, commitAndPush, 'Changes committed and pushed'],
+    [
+      'push of existing commits',
+      { isDirty: false, files: [], ahead: 2 },
+      () => click('Push 2 commits'),
+      'Pushed 2 commits',
+    ],
+    ['sync both ways', {}, syncBothWays, 'Synced with the remote'],
+    ['sync both ways to an empty remote', {}, syncBothWays, 'Synced with the remote'],
+  ])('keeps the warning on screen after %s', async (name, changes, start, done) => {
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, ...changes });
+    vi.mocked(api.push).mockResolvedValue(warned);
+    if (name.endsWith('empty remote')) {
+      vi.mocked(api.pull).mockRejectedValueOnce(
+        new ApiError(400, 'empty', { code: 'remote_empty' }),
+      );
+    }
+    mount();
+    await start();
+    expect(await screen.findByText(done)).toBeTruthy();
+    expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
+  });
+
+  it('leaves no note after a push without a warning', async () => {
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
+    mount();
+    await commitAndPush();
+    expect(await screen.findByText('Changes committed and pushed')).toBeTruthy();
+    expect(screen.queryByText('pushed successfully')).toBeNull();
   });
 });
 

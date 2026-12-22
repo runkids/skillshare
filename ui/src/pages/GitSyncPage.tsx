@@ -143,6 +143,10 @@ export default function GitSyncPage() {
     }
   };
 
+  // A push can succeed with a warning; only then does its message stay on screen.
+  const keepWarning = ({ message }: { message: string }) => {
+    if (message.includes('\nWarning:')) setNote(message);
+  };
   const commit = (push: boolean) =>
     run(push ? 'push' : 'commit', async () => {
       const res = await (push ? api.push : api.gitCommit)({
@@ -151,6 +155,7 @@ export default function GitSyncPage() {
       });
       // Dry runs and a clean tree come back as plain server messages.
       if (dryRun || res.message.startsWith('nothing')) return setNote(res.message);
+      if (push) keepWarning(res);
       setMessage('');
       toast(t(push ? 'gitSync.toast.pushed' : 'gitSync.toast.committed'), 'success');
     });
@@ -166,7 +171,7 @@ export default function GitSyncPage() {
   // A clean tree with commits the remote lacks: push them as they are.
   const upload = (count: number) =>
     run('upload', async () => {
-      await api.push({});
+      keepWarning(await api.push({}));
       toast(t(plural('gitSync.toast.uploaded', count), { count }), 'success');
     });
   const pull = (force = false, resolution?: GitPullResolution) =>
@@ -200,10 +205,10 @@ export default function GitSyncPage() {
       const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
       try {
         setPulled(await pullAndSync());
-        await api.push({});
+        keepWarning(await api.push({}));
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
-        await api.push({});
+        keepWarning(await api.push({}));
         setPulled(await pullAndSync());
       }
       toast(t('gitSync.toast.syncedBoth'), 'success');
@@ -604,7 +609,7 @@ export default function GitSyncPage() {
               {note && (
                 <div className="ss-note inf">
                   <Info size={16} />
-                  <span className="flex-1">{note}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{note}</span>
                 </div>
               )}
             </div>
