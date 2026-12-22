@@ -956,6 +956,8 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   `unreviewed`(한 번도 승인되지 않음), `changed`(도구가 승인한 것과 다름), `connection`(연결이 바뀌어 모든
   도구를 `new`로 나열함) 중 하나입니다. 각 change에는 `tool`과 `change`(`new`, `changed`, `removed`,
   `unchanged`)가 있고, 해당하면 `fields`, `definition`, `auditFindings`도 있습니다.
+  승인하는 실행에서도 승인한 내용과 audit 결과가 보고서와 `live.review`에 그대로 표시됩니다. 이때 `status`는
+  승인 전의 상태입니다.
 - **수락.** 도구를 검토한 뒤 warning에 나온 명령을 실행합니다. 예:
   `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`. 다시 프로브하고, 도구와 연결이 그
   revision과 여전히 일치하는 서버만 승인합니다. 일치하는 서버가 없으면 아무것도 승인하지 않고, 토큰 수도 저장하지

@@ -830,6 +830,8 @@ Agent は、ツールを呼び出す前にすべてのツールの名前、説�
   `unreviewed`（一度も承認されていない）、`changed`（ツールが承認したものと異なる）、`connection`（接続が
   変わったため、すべてのツールを `new` として並べる）のいずれかです。各 change には `tool` と `change`（`new`、
   `changed`、`removed`、`unchanged`）があり、該当する場合は `fields`、`definition`、`auditFindings` も付きます。
+  承認する実行でも、承認した内容と audit の指摘がレポートと `live.review` に表示されます。このときの `status` は
+  承認前の状態です。
 - **受け入れ。** ツールを確認してから、warning が示すコマンドを実行します。例:
   `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`。もう一度プローブし、ツールと接続が
   その revision と一致するサーバーだけを承認します。一致するものがなければ何も承認せず、トークン数も

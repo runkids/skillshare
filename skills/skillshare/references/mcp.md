@@ -70,7 +70,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `definition` and `auditFindings`. Show the user the review; after they approve, run the command in
   the warning: `mcp check NAME --live --accept-tools --revision REV --timeout 10s -g` (`-p` in
   project mode). It approves only a server that still matches the revision; if none does, it approves
-  nothing and reports an error on each selected server, so check again. Without
+  nothing and reports an error on each selected server, so check again. A run that
+  approves still shows what it approved, with its audit findings, in `live.review`, whose `status`
+  is the state before approval. Without
   `--revision`, `--accept-tools` approves whatever every selected server lists now. Each acceptance is recorded in the operations log. Hashes are kept in `mcp/tool-pins.json` of
   the state directory (version 2; servers pinned in version 1 need review once). An unreadable pin
   file is never rewritten; move it away to start over. Without `--live` the pins are untouched.

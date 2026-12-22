@@ -896,6 +896,7 @@ server 可能在你審閱之後修改某個工具的描述或它接受的輸入�
   核准）、`changed`（工具與核准過的不同）或 `connection`（連線有變化，因此每個工具都列為 `new`）。每個 change
   都有 `tool` 與 `change`（`new`、`changed`、`removed` 或 `unchanged`），適用時還有 `fields`、`definition` 與
   `auditFindings`。
+  進行核准的那次執行仍會在報告與 `live.review` 中顯示它核准的內容及其 audit 發現；此時 `status` 是核准前的狀態。
 - **接受。** 審閱這些工具後，執行 warning 給出的指令，例如
   `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`。它會再探測一次，只核准工具與連線仍與
   該 revision 相符的 server。如果沒有相符的 server，它不核准任何內容，也不儲存 token 數，並在每個已選

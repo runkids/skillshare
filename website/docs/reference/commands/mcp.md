@@ -1086,6 +1086,8 @@ tools.
   ones) or `connection` (the connection changed, so every tool is listed as `new`). Each
   change has a `tool` and a `change` (`new`, `changed`, `removed` or `unchanged`), and
   `fields`, `definition` and `auditFindings` where they apply.
+  A run that approves still shows what it approved, with its audit findings, in the report
+  and in `live.review`; `status` is then the state before approval.
 - **Accept.** Review the tools, then run the command from the warning, such as
   `skillshare mcp check docs --live --accept-tools --revision REVISION --timeout 10s -g`.
   It probes again and approves only the server whose tools and connection still match that
