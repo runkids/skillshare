@@ -169,7 +169,7 @@ func TestInstall_Into_ForceHint(t *testing.T) {
 	args := []string{"install", "./notes", "-p", "--name", "drafts", "--into", "team", "--json"}
 	result := sb.RunCLIInDir(sb.Root, args...)
 	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "already exists. To overwrite, run skillshare install again")
+	result.AssertAnyOutputContains(t, "already exists. To overwrite, run the same install again with --force")
 	sb.RunCLIInDir(sb.Root, append(args, "--force")...).AssertSuccess(t)
 	if sb.ReadFile(filepath.Join(team, "drafts", "SKILL.md")) != incoming || sb.ReadFile(notes) != sibling {
 		t.Error("retry should replace only team/drafts")
@@ -192,7 +192,7 @@ func TestInstall_TrackAgentForce(t *testing.T) {
 	args := []string{"install", "file://" + repo, "--track", "--kind", "agent", "--name", "drafts"}
 	result := sb.RunCLI(args...)
 	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "tracked repo '_drafts' already exists. To overwrite, run skillshare install again")
+	result.AssertAnyOutputContains(t, "tracked repo '_drafts' already exists. To overwrite, run the same install again with --force")
 	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
 	if sb.ReadFile(agent) != "# Reviewer" || sb.ReadFile(skill) != sibling {
 		t.Error("retry should replace only the tracked agent repo")
@@ -205,5 +205,5 @@ func TestInstall_TrackAgentForce(t *testing.T) {
 	result = sb.RunCLI(args...)
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "already exists (installed from")
-	result.AssertAnyOutputContains(t, "same source and options plus --force")
+	result.AssertAnyOutputContains(t, "run the same install again with --force")
 }

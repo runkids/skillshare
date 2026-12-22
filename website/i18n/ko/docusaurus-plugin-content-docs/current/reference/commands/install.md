@@ -458,11 +458,10 @@ destination 디렉터리가 존재하지만 **다른** repo에서 설치된 것�
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace.
 ```
 
-`--force` 힌트에는 (해당하는 경우 `--into`를 포함해) 항상 올바른 플래그가 포함됩니다.
+`--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되므로, 여러 skill이 선택되는 경우 `--skill`로 교체할 skill만 선택하세요.
 
 ## 일반적인 시나리오
 

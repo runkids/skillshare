@@ -145,7 +145,7 @@ func TestCheckExistingConflict_DifferentRepo(t *testing.T) {
 		t.Error("expected error for different repo")
 	}
 	// Should mention the other repo URL
-	if got := err.Error(); !strings.Contains(got, "other/repo") || !strings.Contains(got, "same source and options plus --force") {
+	if got := err.Error(); !strings.Contains(got, "other/repo") || !strings.Contains(got, "run the same install again with --force") {
 		t.Errorf("error should mention existing repo and overwrite options, got: %s", got)
 	}
 }

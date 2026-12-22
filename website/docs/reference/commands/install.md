@@ -465,11 +465,10 @@ If the destination directory exists but was installed from a **different** repo,
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace.
 ```
 
-The `--force` hint always includes the correct flags (including `--into` if applicable).
+Run your own command again with `--force` added, and keep its other options, such as `--name` and `--into`. `--force` applies to everything the command selects, so if it selects several skills, use `--skill` to select only the ones you want to replace.
 
 ## Common Scenarios
 

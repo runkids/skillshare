@@ -378,10 +378,10 @@ func (e *TrackedPartMissingError) Error() string {
 	if want == "" {
 		want = "the whole repository"
 	}
-	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run it without --track. To replace the tracked repo, use --force without --update",
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track. To replace the tracked repo, run it with --track --force and without --update.",
 		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
-		msg += fmt.Sprintf(" (it will no longer hold %s)", strings.Join(e.Dropped, ", "))
+		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))
 	}
 	return msg
 }

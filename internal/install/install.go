@@ -219,7 +219,7 @@ type TrackedRepoResult struct {
 // friendly skip, not a hard failure.
 var ErrSkipSameRepo = errors.New("already installed from same repo")
 
-const forceHint = "To overwrite, run skillshare install again with the same source and options plus --force. It applies to everything selected, so select only this item to keep the others."
+const forceHint = "To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace."
 
 // checkExistingConflict compares the repo_url and subdir recorded for an
 // existing skill with the incoming source. recorded is the skill's entry in
