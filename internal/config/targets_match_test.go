@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"testing"
 )
 
@@ -85,5 +86,18 @@ func TestMatchesTargetName_ResourceAndScope(t *testing.T) {
 		if got := MatchesTargetName(tt.declared, tt.target, tt.agents, tt.project); got != tt.want {
 			t.Errorf("MatchesTargetName(%q, %q, %t, %t) = %t, want %t", tt.declared, tt.target, tt.agents, tt.project, got, tt.want)
 		}
+	}
+}
+
+func TestMatchesTargetName_RelocatedGlobalPaths(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("OPENCODE_CONFIG_DIR", filepath.Join(home, ".cursor"))
+
+	if !MatchesTargetName("opencode", "cursor", false, false) {
+		t.Error("opencode should match cursor for shared global skills")
+	}
+	if !MatchesTargetName("opencode", "cursor", true, false) {
+		t.Error("opencode should match cursor for shared global agents")
 	}
 }

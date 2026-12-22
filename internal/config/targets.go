@@ -937,7 +937,7 @@ func resolveTargetPaths(specs []targetSpec, name string, agents, project bool) [
 			path = pair.Project
 		}
 		if path != "" {
-			paths = append(paths, path)
+			paths = append(paths, normalizeTargetPath(path))
 		}
 	}
 	return paths
