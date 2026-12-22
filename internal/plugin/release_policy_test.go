@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -409,5 +410,32 @@ func TestReleasePolicyDisabledIntent(t *testing.T) {
 		if b.Track != "" || b.TagPrefix != nil || b.SourceRef != "main" || b.ReleaseTag != f.tag || b.Commit != f.first {
 			t.Errorf("saved policy and installed release: %+v", b)
 		}
+	}
+}
+
+func TestReleasePolicyOpenCodeIsolation(t *testing.T) {
+	_, root, commit := remoteFixture(t)
+	writePluginFile(t, root, "package.json", `{"name":"demo","main":"plugins/demo.js","dependencies":{"@opencode-ai/plugin":"1"}}`)
+	writePluginFile(t, root, "plugins/demo.js", "export const Demo = async () => ({})")
+	commit()
+	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, filepath.Dir(os.Getenv("GIT_CONFIG_GLOBAL")), "gitconfig", "[url \"file://"+root+"\"]\n  insteadOf = "+flowSource+"\n")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+	prev := lookupPluginRelease
+	t.Cleanup(func() { lookupPluginRelease = prev })
+	lookupPluginRelease = func(context.Context, string, string) (string, string, error) {
+		return "v1.0.0", strings.TrimSpace(string(head)), nil
+	}
+	s := openCodePackageService(t, new("2.3.0"))
+	s.reads = &reads{}
+	b := Binding{ID: "demo", Source: flowSource, Plugin: "demo", Commit: "old"}
+	decl := declareBinding(b)
+	decl.Track = "release"
+	c, err := s.checkOrUpdate(t.Context(), Request{Action: "sync"}, Change{Name: "demo", Target: "opencode", Binding: b}, "update", decl, true, true, Host{Version: "2.3.0"})
+	if err != nil || c.Action != "skip" || !c.Failed || c.Binding.Commit != b.Commit {
+		t.Fatalf("expected isolated OpenCode failure: %+v, %v", c, err)
 	}
 }

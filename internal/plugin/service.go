@@ -1362,6 +1362,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 		if problem != "" {
 			c.Action, c.Message = "blocked", problem
+			if isolate {
+				c.Action, c.Failed = "skip", true
+			}
 			return c, nil
 		}
 	}
