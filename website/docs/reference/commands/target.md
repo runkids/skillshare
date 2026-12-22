@@ -102,9 +102,9 @@ If the skills folder is another tool's link (a dotfiles manager), the link stays
 
 A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its skills folder is left as is.
 
-Agents are detached the same way, but decided separately from skills: they are left as is only if another target syncs agents to the same folder, or that folder is the agents source. Sharing a skills folder or having skills off does not keep them linked.
+Agent links become plain copies, decided separately from skills: they are left as is only if another target syncs agents to the same folder, or that folder is the agents source. Sharing a skills folder or having skills off does not keep them linked.
 
-If a target cannot be detached, it stays in the config and the command exits with an error. In project mode, a skills failure only prints a warning, and the target is still removed.
+If a target's skills cannot be detached or its agents cannot be copied, it stays in the config and the command exits with an error. If an agent link cannot be replaced after that, the command also exits with an error, but the target is already removed. In project mode, a skills failure only prints a warning, and the target is still removed.
 
 If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 

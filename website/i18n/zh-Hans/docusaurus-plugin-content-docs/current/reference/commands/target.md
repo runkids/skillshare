@@ -101,9 +101,9 @@ skillshare target remove cursor --dry-run # Preview
 
 [关闭 skills](#skills-off) 的 target 没有同步任何内容，因此同样会跳过第 2 步，其 skills 文件夹保持原样。
 
-Agents 也以同样的方式解除链接，但与 skills 分开判断：只有另一个 target 也向同一个文件夹同步 agents，或该文件夹就是 agents source 时，它们才会保持原样。共用 skills 文件夹或关闭 skills 都不影响 agents。
+Agent 链接会变成普通副本，但与 skills 分开判断：只有另一个 target 也向同一个文件夹同步 agents，或该文件夹就是 agents source 时，它们才会保持原样。共用 skills 文件夹或关闭 skills 都不影响 agents。
 
-无法解除链接的 target 会保留在配置中，命令以错误退出。在 project 模式下，skills 解除失败只会显示警告，target 仍会被移除。
+如果 target 的 skills 无法解除链接，或 agents 无法复制，该 target 会保留在配置中，命令以错误退出。如果之后无法替换 agent 链接，命令同样以错误退出，但 target 已被移除。在 project 模式下，skills 解除失败只会显示警告，target 仍会被移除。
 
 如果另一个 target 的工具也会读取该文件夹（例如 goose 会读取 project 的 `.claude/skills`），它会继续加载第 2 步留下的 skills，而这些 skills 不再跟随你的 source。`target remove` 会警告哪些 target 读取它们，`--dry-run` 也会先显示同样的警告；不想让那些工具加载的话，请删除它们。
 
