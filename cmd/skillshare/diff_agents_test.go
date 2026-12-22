@@ -125,8 +125,8 @@ func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
 	}
 	copyMode := config.ResourceTargetConfig{Mode: "copy"}
 
-	if r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents); !r.synced {
-		t.Fatalf("an unchanged copy should be in sync, got %+v", r.items)
+	if r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents); !r.synced || r.mode != "copy" {
+		t.Fatalf("an unchanged copy should be in sync in copy mode, got %+v", r)
 	}
 	os.WriteFile(srcFile, []byte("# Reviewer v2"), 0644)
 	r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents)

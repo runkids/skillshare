@@ -26,7 +26,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	mode, _ := agentStatusLabel(ac)
 
 	// Apply per-target include/exclude filters to get expected agent count
-	filtered, filterErr := sync.FilterAgents(allAgents, ac.Include, ac.Exclude)
+	expected, filterErr := expectedAgentsForTarget(ac, name, allAgents)
 	if filterErr != nil {
 		row(ui.MarkFail, "agents", "invalid filter: "+filterErr.Error()+ui.DimText(" · "+mode))
 		result.addError()
@@ -45,11 +45,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if mode != "symlink" {
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
 	}
-	expected := sync.FilterAgentsByTarget(filtered, name)
 	directoryLink := mode == "symlink" && ac.Extension == ""
-	if directoryLink {
-		expected = allAgents
-	}
 	agentCount := len(expected)
 
 	// Build details for JSON output
@@ -65,35 +61,35 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	var linked, broken, preserved int
 	var linkMissing bool
+	info, err := os.Stat(agentPath)
+	if err != nil && !(directoryLink && os.IsNotExist(err)) {
+		if os.IsNotExist(err) {
+			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
+			result.addCheck("agent_target_"+name, checkPass,
+				fmt.Sprintf("Agent target %s: not created yet", name), details)
+			return
+		}
+		row(ui.MarkFail, "agents", "error: "+err.Error()+ui.DimText(" · "+mode))
+		result.addError()
+		result.addCheck("agent_target_"+name, checkError,
+			fmt.Sprintf("Agent target %s: %v", name, err), details)
+		return
+	}
+
+	if err == nil && !info.IsDir() {
+		row(ui.MarkFail, "agents", "not a directory"+ui.DimText(" · "+mode))
+		result.addError()
+		result.addCheck("agent_target_"+name, checkError,
+			fmt.Sprintf("Agent target %s: path is not a directory", name), details)
+		return
+	}
+
 	if directoryLink {
-		linkMissing = !sync.AgentDirectoryLinked(agentPath, agentsSource)
+		linkMissing = sync.ClassifyTargetRoot(agentPath, agentsSource) != sync.TargetRootSourceLink
 		if !linkMissing {
 			linked = agentCount
 		}
 	} else {
-		info, err := os.Stat(agentPath)
-		if err != nil {
-			if os.IsNotExist(err) {
-				row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
-				result.addCheck("agent_target_"+name, checkPass,
-					fmt.Sprintf("Agent target %s: not created yet", name), details)
-				return
-			}
-			row(ui.MarkFail, "agents", "error: "+err.Error()+ui.DimText(" · "+mode))
-			result.addError()
-			result.addCheck("agent_target_"+name, checkError,
-				fmt.Sprintf("Agent target %s: %v", name, err), details)
-			return
-		}
-
-		if !info.IsDir() {
-			row(ui.MarkFail, "agents", "not a directory"+ui.DimText(" · "+mode))
-			result.addError()
-			result.addCheck("agent_target_"+name, checkError,
-				fmt.Sprintf("Agent target %s: path is not a directory", name), details)
-			return
-		}
-
 		linked, broken = countAgentLinksAndBroken(agentPath, expected)
 		if ac.Extension != "" {
 			// Outputs are converted copies; a leftover link still counts as broken.

@@ -19,23 +19,28 @@ import (
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
-	if ac.Mode == "symlink" && ac.Extension == "" {
-		if sync.AgentDirectoryLinked(targetDir, sourceDir) {
-			return nil
-		}
-		return []diffItem{{
-			Skill: "(directory)", Action: "link", Kind: kindAgent,
-			Reason: "agents directory is not linked to source",
-		}}
-	}
-
 	var items []diffItem
-
-	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
-	if err != nil {
-		filtered = agents // invalid include/exclude: sync reports it
+	if ac.Mode == "symlink" && ac.Extension == "" {
+		if info, err := os.Stat(sourceDir); err == nil && info.IsDir() {
+			root := sync.ClassifyTargetRoot(targetDir, sourceDir)
+			if root == sync.TargetRootSourceLink {
+				return nil
+			}
+			items = append(items, diffItem{
+				Skill: "(directory)", Action: "link", Kind: kindAgent,
+				Reason: "agents directory is not linked to source",
+			})
+			if root != sync.TargetRootPlain {
+				return items
+			}
+		}
+	} else {
+		filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
+		if err != nil {
+			filtered = agents // invalid include/exclude: sync reports it
+		}
+		agents = sync.FilterAgentsByTarget(filtered, targetName)
 	}
-	agents = sync.FilterAgentsByTarget(filtered, targetName)
 
 	if ac.Extension != "" {
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)

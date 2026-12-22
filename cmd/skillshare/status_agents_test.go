@@ -81,6 +81,9 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := os.WriteFile(filepath.Join(root, "real", "local.md"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"linked", "missing", "real", "wrong"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(root, name)
@@ -95,6 +98,12 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 			}
 			ok := name == "linked"
 			want, changes := 0, 1
+			switch name {
+			case "real":
+				changes = 4
+			case "missing":
+				changes = 3
+			}
 			if ok {
 				want, changes = 2, 0
 			}
@@ -120,6 +129,12 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 			if diff.mode != "symlink" || diff.inSync() != ok || len(diff.items) != changes {
 				t.Errorf("agent diff = %+v", diff)
 			}
+			if !ok && (len(diff.items) == 0 || diff.items[0].reason != "not in target") {
+				t.Errorf("directory reason = %+v", diff.items)
+			}
+			if ok && len(mergeAgentResults(nil, []targetDiffResult{diff})) != 0 {
+				t.Error("listed synced agent-only target")
+			}
 			combined := mergeAgentDiffsGlobal(cfg, []targetDiffResult{{name: "claude", mode: "merge", synced: true}}, "")
 			if len(combined) != 1 || combined[0].agentMode != "symlink" || combined[0].mode != "merge" || combined[0].inSync() != ok {
 				t.Errorf("combined diff = %+v", combined)
@@ -128,9 +143,32 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 	}
 }
 
-func TestAgentDiffCopyMode(t *testing.T) {
-	diff := computeAgentDiff("claude", t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
-	if diff.mode != "copy" {
-		t.Errorf("mode = %q, want copy", diff.mode)
+func TestAgentDirectorySymlinkEmptySource(t *testing.T) {
+	src := t.TempDir()
+	path := filepath.Join(t.TempDir(), "agents")
+	ac := config.ResourceTargetConfig{Mode: "symlink", Path: path}
+	target := config.TargetConfig{Agents: &ac}
+	cfg := &config.Config{AgentsSource: src, Targets: map[string]config.TargetConfig{"claude": target}}
+	rt := &projectRuntime{root: filepath.Dir(path), agentsSourcePath: src, config: &config.ProjectConfig{Targets: []config.ProjectTargetEntry{{Name: "claude", Agents: &config.ResourceTargetConfig{Path: "agents", Mode: "symlink"}}}}}
+	for _, status := range []*statusJSONAgents{buildAgentStatusJSON(cfg), buildProjectAgentStatusJSON(rt)} {
+		if len(status.Targets) != 1 || !status.Targets[0].Drift {
+			t.Errorf("missing link = %+v", status)
+		}
+	}
+	if diff := computeAgentDiff("claude", path, src, ac, nil); len(diff.items) != 1 {
+		t.Errorf("empty source = %+v", diff)
+	}
+	if diff := computeAgentDiff("claude", path, filepath.Join(src, "absent"), ac, nil); !diff.inSync() {
+		t.Errorf("missing source = %+v", diff)
+	}
+	if err := os.WriteFile(path, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, ac.Path = range []string{path, filepath.Join(path, "child")} {
+		var result doctorResult
+		checkAgentTargetInline("claude", target, nil, src, nil, &result, func(_, _, _ string) {})
+		if len(result.checks) != 1 || result.checks[0].Status != checkError {
+			t.Errorf("doctor = %+v", result.checks)
+		}
 	}
 }

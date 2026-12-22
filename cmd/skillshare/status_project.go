@@ -159,13 +159,13 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, rt.agentsSourcePath, expected)
+		linked, drift := agentLinkStatus(ac, agentPath, rt.agentsSourcePath, expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     entry.Name,
 			Path:     agentPath,
 			Expected: len(expected),
 			Linked:   linked,
-			Drift:    linked != len(expected) && len(expected) > 0,
+			Drift:    drift,
 
 			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
 		})

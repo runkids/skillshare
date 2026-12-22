@@ -163,7 +163,7 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 			if !ar.synced {
 				skillResults[i].synced = false
 			}
-		} else if len(ar.items) > 0 || ar.mode == "symlink" {
+		} else if len(ar.items) > 0 {
 			skillResults = append(skillResults, ar)
 		}
 	}
@@ -183,16 +183,19 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		synced: true,
 	}
 
-	if mode == "symlink" && ac.Extension == "" {
-		r.synced = sync.AgentDirectoryLinked(targetDir, sourceDir)
+	if mode == "symlink" && ac.Extension == "" && dirExists(sourceDir) {
+		root := sync.ClassifyTargetRoot(targetDir, sourceDir)
+		r.synced = root == sync.TargetRootSourceLink
 		if !r.synced {
 			r.items = append(r.items, copyDiffEntry{
 				action: "add", name: "(directory)", kind: "agent",
-				reason: "agents directory is not linked to source", isSync: true,
+				reason: "not in target", isSync: true,
 			})
 			r.syncCount++
 		}
-		return r
+		if root != sync.TargetRootPlain {
+			return r
+		}
 	}
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
