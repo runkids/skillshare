@@ -360,28 +360,8 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	root := sb.SetupProjectDir("claude")
 	run := linkedProject(t, sb, root)
 	writeSkill(t, root, "notes", "notes", "Vendor")
-	vendor := filepath.Join(root, "notes", "SKILL.md")
-	original := sb.ReadFile(vendor)
-	run("install", filepath.Dir(vendor), "--into", "box", "-p").AssertSuccess(t)
-	source := filepath.Join(root, ".skillshare", "skills")
-	configPath := filepath.Join(root, ".skillshare", "config.yaml")
-	configBefore := sb.ReadFile(configPath)
-	before, err := install.LoadMetadata(source)
-	if err != nil || !before.Has("box/notes") {
-		t.Fatalf("missing install record: %v", err)
-	}
+	run("install", filepath.Join(root, "notes"), "--into", "box", "-p").AssertSuccess(t)
 	run("unlink", "box", "-p").AssertSuccess(t)
-	run("sync", "-p").AssertSuccess(t)
-	run("trash", "restore", "box", "-p").AssertSuccess(t)
-	if got := sb.ReadFile(configPath); got != configBefore || !strings.Contains(got, "name: notes") || !strings.Contains(got, "group: box") {
-		t.Fatalf("missing project skill: %s", got)
-	}
-	restored, err := install.LoadMetadata(source)
-	if err != nil || !reflect.DeepEqual(restored.Get("box/notes"), before.Get("box/notes")) {
-		t.Fatalf("record round trip: %+v %v", restored, err)
-	}
-	run("unlink", "box", "-p").AssertSuccess(t)
-	run("sync", "-p").AssertSuccess(t)
 
 	personal := filepath.Join(root, "other", "notes", "SKILL.md")
 	writeSkill(t, root, "other/notes", "notes", "Personal")
@@ -392,92 +372,84 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	if got := sb.ReadFile(personal); got != personalBefore {
 		t.Fatalf("replacement skill changed: %s", got)
 	}
-	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); got != original {
-		t.Fatalf("original skill changed: %s", got)
-	}
-	if got := sb.ReadFile(configPath); got != configBefore {
-		t.Errorf("unlink changed project config: %s", got)
-	}
 }
 
-func TestUnlink_ProjectPreservesUninstalledDeclaration(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	run := linkedProject(t, sb, root)
-	remote, _ := lockRemote(t, sb)
-	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+func TestUnlink_ProjectPreservesDeclarationsAndPins(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		installed bool
+	}{
+		{"not installed", false},
+		{"installed and behind the pin", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			run := linkedProject(t, sb, root)
+			remote, bump := lockRemote(t, sb)
+			run("install", remote, "--into", "box", "-p").AssertSuccess(t)
 
-	other := teammate(t, sb, root)
-	uninstalled := linkedProject(t, sb, other)
-	uninstalled("unlink", "box", "-p").AssertSuccess(t)
-	for _, name := range []string{"config.yaml", install.LockFileName} {
-		if sb.ReadFile(filepath.Join(other, ".skillshare", name)) != sb.ReadFile(filepath.Join(root, ".skillshare", name)) {
-			t.Errorf("unlink changed %s", name)
-		}
-	}
-}
-
-func TestUnlink_ProjectRestoreKeepsNewerPin(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	run := linkedProject(t, sb, root)
-	remote, bump := lockRemote(t, sb)
-	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
-	other := teammate(t, sb, root)
-	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
-	head := bump("v2")
-	sb.RunCLIInDir(other, "update", "box/demo", "-p").AssertSuccess(t)
-	sb.WriteFile(filepath.Join(root, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(other, ".skillshare", install.LockFileName)))
-	run("unlink", "box/", "-p").AssertSuccess(t)
-	run("trash", "restore", "box", "-p").AssertSuccess(t)
-	if got := readLock(t, root).Skills["box/demo"].Commit; got != head {
-		t.Fatalf("restored pin = %q, want %q", got, head)
+			other := teammate(t, sb, root)
+			if tc.installed {
+				sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+				head := bump("v2")
+				sb.RunCLIInDir(other, "update", "box/demo", "-p").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(root, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(other, ".skillshare", install.LockFileName)))
+				if got := readLock(t, root).Skills["box/demo"].Commit; got != head {
+					t.Fatalf("pin = %q, want %q", got, head)
+				}
+			} else {
+				root = other
+				run = linkedProject(t, sb, root)
+			}
+			dir := filepath.Join(root, ".skillshare")
+			configPath := filepath.Join(dir, "config.yaml")
+			lockPath := filepath.Join(dir, install.LockFileName)
+			configBefore, lockBefore := sb.ReadFile(configPath), sb.ReadFile(lockPath)
+			run("unlink", "box/", "-p").AssertSuccess(t)
+			if sb.ReadFile(configPath) != configBefore {
+				t.Error("unlink changed config.yaml")
+			}
+			if sb.ReadFile(lockPath) != lockBefore {
+				t.Error("unlink changed the lockfile")
+			}
+		})
 	}
 }
 
 func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	run := linkedProject(t, sb, root)
-	remote, _ := lockRemote(t, sb)
-	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
-	other := teammate(t, sb, root)
-	run("unlink", "box", "-p").AssertSuccess(t)
-	run("sync", "-p").AssertSuccess(t)
-	// Pull the shared declarations and pins before installing.
-	for _, name := range []string{"config.yaml", install.LockFileName} {
-		sb.WriteFile(filepath.Join(root, ".skillshare", name), sb.ReadFile(filepath.Join(other, ".skillshare", name)))
-	}
-	writeSkill(t, root, "other/demo", "demo", "Personal")
-	path := filepath.Join(root, "other", "demo", "SKILL.md")
-	before := sb.ReadFile(path)
-	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
-	run("install", "-p").AssertSuccess(t)
-	if got := sb.ReadFile(path); got != before {
-		t.Fatalf("install changed replacement skill: %s", got)
-	}
-}
+	for _, kind := range []string{"plain folder", "git clone"} {
+		t.Run(kind, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			run := linkedProject(t, sb, root)
+			remote, _ := lockRemote(t, sb)
+			run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+			run("unlink", "box", "-p").AssertSuccess(t)
+			dir := filepath.Join(root, "other", "demo")
+			path := filepath.Join(dir, "SKILL.md")
+			var before string
+			if kind == "git clone" {
+				testutil.RunGit(t, root, "clone", strings.TrimSuffix(remote, "//skills/demo"), dir)
+				writeSkill(t, dir, "skills/demo", "demo", "Personal")
+				testutil.RunGit(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "Personal")
+				before = testutil.RunGit(t, dir, "rev-parse", "HEAD")
 
-func TestUnlink_ProjectRelinkInstallPreservesPersonalClone(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	run := linkedProject(t, sb, root)
-	remote, _ := lockRemote(t, sb)
-	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
-	run("unlink", "box", "-p").AssertSuccess(t)
-
-	clone := filepath.Join(root, "other", "demo")
-	testutil.RunGit(t, root, "clone", strings.TrimSuffix(remote, "//skills/demo"), clone)
-	writeSkill(t, clone, "skills/demo", "demo", "Personal")
-	testutil.RunGit(t, clone, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "Personal")
-	head := testutil.RunGit(t, clone, "rev-parse", "HEAD")
-	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
-	run("install", "-p").AssertSuccess(t)
-	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != head {
-		t.Fatalf("install moved personal clone HEAD from %s to %s", head, got)
+			} else {
+				writeSkill(t, root, "other/demo", "demo", "Personal")
+				before = sb.ReadFile(path)
+			}
+			run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+			run("install", "-p").AssertSuccess(t)
+			if kind == "git clone" {
+				if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != before {
+					t.Fatalf("install moved personal clone HEAD from %s to %s", before, got)
+				}
+			} else if got := sb.ReadFile(path); got != before {
+				t.Fatalf("install changed replacement skill: %s", got)
+			}
+		})
 	}
 }

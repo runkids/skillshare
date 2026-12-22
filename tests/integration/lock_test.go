@@ -311,33 +311,37 @@ func TestLock_PinnedTrackedRepoCanStillUpdate(t *testing.T) {
 	}
 }
 
-func TestLock_RelockKeepsUncommittedEdits(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	project, other, bump := trackedPair(t, sb)
-	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
-	bump("v2")
-	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
-	lock, err := os.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), lock, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	edited := filepath.Join(other, ".skillshare", "skills", "_remote.git", "skills", "demo", "SKILL.md")
-	if err := os.WriteFile(edited, []byte("---\nname: demo\n---\n# my edit\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	sb.RunCLIInDir(other, "install", "-p")
-
-	data, err := os.ReadFile(edited)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "# my edit") {
-		t.Fatalf("install -p discarded an uncommitted edit:\n%s", data)
+func TestLock_RelockTrackedRepo(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		edited bool
+	}{
+		{"clean checkout follows the pin", false},
+		{"edited checkout keeps the edit", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			project, other, bump := trackedPair(t, sb)
+			sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+			head := bump("v2")
+			sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
+			clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+			if tc.edited {
+				path := filepath.Join(clone, "skills", "demo", "SKILL.md")
+				sb.WriteFile(path, "---\nname: demo\n---\n# my edit\n")
+				sb.RunCLIInDir(other, "install", "-p")
+				if got := sb.ReadFile(path); !strings.Contains(got, "# my edit") {
+					t.Fatalf("install -p discarded an uncommitted edit:\n%s", got)
+				}
+				return
+			}
+			sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+			if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != head {
+				t.Fatalf("tracked HEAD = %s, want %s", got, head)
+			}
+		})
 	}
 }
 
@@ -385,21 +389,5 @@ func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
 
 	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != upstream {
 		t.Fatalf("head = %s, want upstream %s", head, upstream)
-	}
-}
-
-func TestLock_ExistingTrackedRepoFollowsNewPin(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	project, other, bump := trackedPair(t, sb)
-	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
-	head := bump("v2")
-	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
-	sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
-
-	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
-	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
-	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != head {
-		t.Fatalf("tracked HEAD = %s, want %s", got, head)
 	}
 }
