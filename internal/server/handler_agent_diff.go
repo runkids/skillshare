@@ -20,7 +20,7 @@ import (
 // recorded in its manifest.
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
-	var blocked bool
+	var realFolder bool
 	if ac.Mode == "symlink" && ac.Extension == "" {
 		if info, err := os.Stat(sourceDir); err == nil && info.IsDir() {
 			root := sync.ClassifyTargetRoot(targetDir, sourceDir)
@@ -34,7 +34,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if _, err := os.Lstat(targetDir); root != sync.TargetRootPlain || err != nil {
 				return items
 			}
-			blocked = true
+			realFolder = true
 			items[0].Action = "skip"
 			items[0].Reason = "real folder or file (sync --force to replace)"
 			agents = nil
@@ -188,7 +188,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		}
 	}
 
-	if blocked {
+	if realFolder {
 		return withoutPrunes(items)
 	}
 	return items
