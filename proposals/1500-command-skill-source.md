@@ -53,7 +53,7 @@ From help text only: roborev and msgvault also honor `CODEX_HOME`, and `ardia sk
 
 ## Open Questions
 
-1. **Is removing the manual rerun worth running commands at all?** I recommend yes, because only running the installer shows that a skill is stale. Recording the command alone is the fallback.
+1. **Is removing the manual rerun worth running commands at all?** I recommend yes: recording the command alone can't show that a skill is stale. Recording the command alone is the fallback.
 2. **Should `check` run the command, or only name it?** I recommend running approved ones. `check` already downloads archives to compare them.
 3. **Should scripts and CI be able to approve?** Not at first. A flag that approves could run a command nobody read.
 4. **What if machines sharing a source have different CLI versions?** They would overwrite each other's copy. Record the command on one machine, or upgrade the CLIs together.
