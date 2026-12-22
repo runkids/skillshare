@@ -307,6 +307,8 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 }
 
 func TestDetachAgentsTarget_Links(t *testing.T) {
+	external := filepath.Join(t.TempDir(), "personal.md")
+	writeDetachFile(t, external, "personal")
 	for _, tc := range []struct {
 		name, dest string
 		keep       bool
@@ -315,6 +317,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 		{"team__nested.MD", "../source/team/nested.MD", false},
 		{"alias.md", "../real.md", false},
 		{"alias.md", "../source/alias.md", false},
+		{"personal.md", external, true},
 		{"mine.md", "reviewer.md", true},
 		{"mine.md", "../source/reviewer.md", true},
 		{"mine.txt", "../source/mine.txt", true},
@@ -326,6 +329,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 				writeDetachFile(t, filepath.Join(root, name), "original")
 			}
 			mustLink(t, "../real.md", filepath.Join(source, "alias.md"))
+			mustLink(t, external, filepath.Join(source, "personal.md"))
 			mustLink(t, "../source/reviewer.md", filepath.Join(target, "reviewer.md"))
 			manifest := filepath.Join(target, ManifestFile)
 			writeDetachFile(t, manifest, `{"managed":{"alpha":"checksum"}}`)

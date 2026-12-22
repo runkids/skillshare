@@ -75,7 +75,7 @@ func DetachAgentsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	return detachTarget(path, opts, true)
 }
 
-func ownsAgentLink(root, name, dest string) bool {
+func ownsAgentLink(root, target, name, dest string) bool {
 	if !strings.EqualFold(filepath.Ext(name), ".md") {
 		return false
 	}
@@ -84,7 +84,8 @@ func ownsAgentLink(root, name, dest string) bool {
 	if rel, err := filepath.Rel(root, d); err == nil && filepath.IsLocal(rel) && resource.AgentFlatName(rel) == name {
 		return true
 	}
-	return linkResolvesToSource(d, filepath.Join(root, utils.FlatNameToPath(name)))
+	link, err := os.Readlink(filepath.Join(target, name))
+	return err == nil && !filepath.IsAbs(link) && linkResolvesToSource(d, filepath.Join(root, utils.FlatNameToPath(name)))
 }
 
 // DetachSkillsTarget removes what sync owns in a skills folder before its target leaves
@@ -162,7 +163,7 @@ func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, e
 		owns := func(_, dest string) bool { return utils.PathHasPrefix(dest, prefix) }
 		if agents {
 			root := evalOrClean(source)
-			owns = func(name, dest string) bool { return ownsAgentLink(root, name, dest) }
+			owns = func(name, dest string) bool { return ownsAgentLink(root, path, name, dest) }
 		}
 		if err := unlinkMergeSymlinks(path, opts, owns, &report); err != nil {
 			return report, fmt.Errorf("failed to clean target symlinks: %w", err)
