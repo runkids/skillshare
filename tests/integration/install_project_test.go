@@ -13,6 +13,31 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestInstall_GlobalLegacyRelativeRecord(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	writeSkill(t, sb.SourcePath, "alias", "notes", "from-a")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nskills:\n  - name: alias\n    source: ./notes\n")
+	cwd := filepath.Join(sb.Home, "b")
+	writeSkill(t, cwd, "notes", "notes", "from-b")
+	sb.RunCLIInDir(cwd, "install", "./notes", "--update", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(sb.SourcePath, "alias", "SKILL.md")); !strings.HasSuffix(got, "# from-a") {
+		t.Errorf("update overwrote the legacy alias: %q", got)
+	}
+}
+
+func TestInstall_ProjectLocalUpdateTildeRecord(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	cwd := sb.SetupProjectDir("claude")
+	writeSkill(t, sb.Home, "notes", "notes", "home")
+	sb.RunCLIInDir(cwd, "install", "~/notes", "--name", "alias", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(cwd, "install", filepath.Join(sb.Home, "notes"), "--update", "-p").AssertSuccess(t)
+	if cfg := sb.ReadFile(filepath.Join(cwd, ".skillshare", "config.yaml")); !strings.Contains(cfg, "source: ~/notes\n") {
+		t.Errorf("update lost the portable source: %s", cfg)
+	}
+}
+
 func TestInstall_ProjectLocalUpdateTrailingSlash(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

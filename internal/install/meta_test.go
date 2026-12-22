@@ -115,10 +115,10 @@ func TestIsDiscoverySkillSource_FormBefore859(t *testing.T) {
 		t.Fatal(err)
 	}
 	const recorded = "file:///srv/skills/x"
-	if !isDiscoverySkillSource(&MetadataEntry{Source: recorded, RepoURL: "file:///srv/skills", Subdir: "x"}, source, "x") {
+	if !isDiscoverySkillSource(&MetadataEntry{Source: recorded, RepoURL: "file:///srv/skills", Subdir: "x"}, source, "x", "") {
 		t.Error("single-slash source of the same repository not recognized")
 	}
-	if isDiscoverySkillSource(&MetadataEntry{Source: recorded, RepoURL: recorded}, source, "x") {
+	if isDiscoverySkillSource(&MetadataEntry{Source: recorded, RepoURL: recorded}, source, "x", "") {
 		t.Error("a repository installed from the same URL was taken for the skill")
 	}
 }

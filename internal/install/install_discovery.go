@@ -197,7 +197,7 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 	var existing string
 	for _, key := range store.List() {
 		entry := store.Get(key)
-		if entry.Tracked || entry.EffectiveKind() != "skill" || !isDiscoverySkillSource(entry, source, skill.Path) {
+		if entry.Tracked || entry.EffectiveKind() != "skill" || !isDiscoverySkillSource(entry, source, skill.Path, opts.AuditProjectRoot) {
 			continue
 		}
 		rel := KeyToRelPath(key, entry)
@@ -215,7 +215,7 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 	if existing != "" {
 		// Keep shared project sources relative even when the update used an absolute path.
 		if source.Type == SourceTypeLocalPath && skill.Path == "." {
-			if recorded := store.Get(existing).Source; strings.HasPrefix(recorded, ".") {
+			if recorded := store.Get(existing).Source; !filepath.IsAbs(recorded) {
 				source.Raw = recorded
 			}
 		}
