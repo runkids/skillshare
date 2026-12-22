@@ -67,7 +67,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 
 	// A lock that cannot be relied on fails before anything is installed.
 	if frozenFailed(checks) > 0 {
-		summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
+		summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
 		return summary, renderFrozen(checks, lockPath, start, nil, nil)
 	}
 
@@ -108,13 +108,16 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			}
 		}
 	}
-	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
+	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
 	return summary, renderFrozen(checks, lockPath, start, missing, reasons)
 }
 
-func frozenFailedNames(checks []install.FrozenCheck) []string {
+func frozenFailedNames(checks []install.FrozenCheck, lockOnly bool) []string {
 	names := []string{}
 	for _, c := range checks {
+		if lockOnly && c.Status == install.FrozenInstallFailed && c.Commit == "" {
+			continue
+		}
 		if c.Status != install.FrozenMatch && c.Status != install.FrozenLocal {
 			names = append(names, c.Name)
 		}
@@ -122,7 +125,7 @@ func frozenFailedNames(checks []install.FrozenCheck) []string {
 	return names
 }
 
-func frozenFailed(checks []install.FrozenCheck) int { return len(frozenFailedNames(checks)) }
+func frozenFailed(checks []install.FrozenCheck) int { return len(frozenFailedNames(checks, false)) }
 
 // renderFrozen prints one row per skill and the closing line, and returns the
 // error that makes the exit code non-zero when any skill failed. installed
@@ -198,30 +201,29 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		ui.Done(ui.MarkFail, msg, took)
 		failed -= len(localFailures)
 		checked -= len(localFailures)
+		if failed == 0 {
+			return fmt.Errorf("frozen install failed: %s", msg)
+		}
+		msg += "; "
 	}
-	if failed > 0 {
-		ui.Done(ui.MarkFail, fmt.Sprintf("Lock mismatch · %d of %s", failed, plural(checked, "skill")), took)
-		ui.Note(lockPath + " unchanged")
-		var next []string
-		switch {
-		case notLocked != "" && behind != "":
-			next = append(next, "skillshare install -p", "pin new skills and move copies to the locked commit")
-		case notLocked != "":
-			next = append(next, "skillshare install -p", "pin the new skills in the lock, then commit it")
-		case behind != "":
-			next = append(next, "skillshare install -p", "move the copies to the locked commit")
-		}
-		if repin != "" {
-			next = append(next, "skillshare update -p "+repin, "move its pin, then commit the lock")
-		}
-		if treeDiffers != "" {
-			next = append(next, "skillshare check -p "+treeDiffers+" --diff", "see the local changes")
-		}
-		ui.Next(next...)
-		if msg != "" {
-			msg += "; "
-		}
-		msg += fmt.Sprintf("%d of %s differ from %s", failed, plural(checked, "skill"), lockPath)
+	ui.Done(ui.MarkFail, fmt.Sprintf("Lock mismatch · %d of %s", failed, plural(checked, "skill")), took)
+	ui.Note(lockPath + " unchanged")
+	var next []string
+	switch {
+	case notLocked != "" && behind != "":
+		next = append(next, "skillshare install -p", "pin new skills and move copies to the locked commit")
+	case notLocked != "":
+		next = append(next, "skillshare install -p", "pin the new skills in the lock, then commit it")
+	case behind != "":
+		next = append(next, "skillshare install -p", "move the copies to the locked commit")
 	}
+	if repin != "" {
+		next = append(next, "skillshare update -p "+repin, "move its pin, then commit the lock")
+	}
+	if treeDiffers != "" {
+		next = append(next, "skillshare check -p "+treeDiffers+" --diff", "see the local changes")
+	}
+	ui.Next(next...)
+	msg += fmt.Sprintf("%d of %s differ from %s", failed, plural(checked, "skill"), lockPath)
 	return fmt.Errorf("frozen install failed: %s", msg)
 }

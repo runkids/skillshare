@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -72,6 +73,36 @@ func TestInstallFrozen_EditedSkillFails(t *testing.T) {
 	}
 	if after := sb.ReadFile(frozenLockPath(other)); after != before {
 		t.Fatal("lockfile changed after a failed --frozen install")
+	}
+
+	sb.WriteProjectConfig(other, `targets:
+  - claude
+skills:
+  - name: demo
+    source: `+source+`
+  - name: gone
+    source: ./vendor/gone
+`)
+
+	result = sb.RunCLIInDir(other, "install", "-p", "--frozen", "--json")
+	result.AssertExitCode(t, 1)
+	msg := parseJSON(t, result.Stdout)["error"].(string)
+	if !strings.Contains(msg, "gone: source path does not exist") || !strings.Contains(msg, "1 of 1 skill differ from .skillshare/skills.lock.json") {
+		t.Fatalf("unexpected mixed failure: %s", msg)
+	}
+
+	text := sb.RunCLIInDir(other, "install", "-p", "--frozen")
+	text.AssertExitCode(t, 1)
+	out := text.Output()
+	if !strings.Contains(out, "Local install failed: gone: source path does not exist") || !strings.Contains(out, "Lock mismatch · 1 of 1 skill") {
+		t.Fatalf("unexpected mixed failure output: %s", out)
+	}
+	entries, err := oplog.Read(config.ProjectConfigPath(other), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("oplog = %+v, %v", entries, err)
+	}
+	if got := entries[0].Args["frozen_mismatched"]; !reflect.DeepEqual(got, []any{"demo"}) {
+		t.Errorf("frozen_mismatched = %v, want only demo", got)
 	}
 }
 
@@ -175,40 +206,9 @@ skills:
 
 	text := sb.RunCLIInDir(project, "install", "-p", "--frozen")
 	text.AssertExitCode(t, 1)
-	out := text.Stdout + text.Stderr
+	out := text.Output()
 	if !strings.Contains(out, want) || strings.Contains(strings.ToLower(strings.ReplaceAll(out, sb.Root, "")), "lock") {
 		t.Fatalf("unexpected local failure output: %s", out)
-	}
-}
-
-func TestInstallFrozen_LocalFailureAndTreeMismatch(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	source, _ := lockRemote(t, sb)
-	project := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
-	sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "demo", "SKILL.md"), "---\nname: demo\n---\n# edited\n")
-	sb.WriteProjectConfig(project, `targets:
-  - claude
-skills:
-  - name: demo
-    source: `+source+`
-  - name: gone
-    source: ./vendor/gone
-`)
-
-	result := sb.RunCLIInDir(project, "install", "-p", "--frozen", "--json")
-	result.AssertExitCode(t, 1)
-	msg := parseJSON(t, result.Stdout)["error"].(string)
-	if !strings.Contains(msg, "gone: source path does not exist") || !strings.Contains(msg, "1 of 1 skill differ from .skillshare/skills.lock.json") {
-		t.Fatalf("unexpected mixed failure: %s", msg)
-	}
-
-	text := sb.RunCLIInDir(project, "install", "-p", "--frozen")
-	text.AssertExitCode(t, 1)
-	out := text.Stdout + text.Stderr
-	if !strings.Contains(out, "Local install failed: gone: source path does not exist") || !strings.Contains(out, "Lock mismatch · 1 of 1 skill") {
-		t.Fatalf("unexpected mixed failure output: %s", out)
 	}
 }
 
