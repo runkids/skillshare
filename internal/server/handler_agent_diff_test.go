@@ -343,3 +343,11 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", items)
 	}
 }
+
+func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
+	targetDir, agents := extensionTargetFixture(t)
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, agents)
+	if len(items) != 1 || items[0].Action != "kept" || items[0].Skill != "reviewer.md" || items[0].Reason != "extension unavailable" {
+		t.Fatalf("expected one kept agent, got %+v", items)
+	}
+}

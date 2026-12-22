@@ -31,19 +31,19 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 		spec, _ := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, agents)
 		for i, a := range agents {
-			if !synced[i] {
-				name, reason := a.FlatName, "extension unavailable"
-				if spec != nil {
-					name = sync.ApplyOutputExt(a.FlatName, spec.OutputExt)
-					reason = "output missing or outdated"
-				}
-				items = append(items, diffItem{
-					Skill:  name,
-					Action: "link",
-					Reason: reason,
-					Kind:   kindAgent,
-				})
+			if synced[i] {
+				continue
 			}
+			if spec == nil {
+				items = append(items, diffItem{Skill: a.FlatName, Action: "kept", Reason: "extension unavailable", Kind: kindAgent})
+				continue
+			}
+			items = append(items, diffItem{
+				Skill:  sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				Action: "link",
+				Reason: "output missing or outdated",
+				Kind:   kindAgent,
+			})
 		}
 		for _, name := range orphans {
 			items = append(items, diffItem{
