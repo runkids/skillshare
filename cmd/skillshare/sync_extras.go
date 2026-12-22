@@ -447,9 +447,10 @@ func reportExtraTarget(extraName string, tr sync.ExtraTargetRun, jsonOutput bool
 		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("",
 			countPart{result.Synced, "files " + verb}, countPart{result.Pruned, "pruned"}, preserved), totals.width)
 	case result.Skipped > result.Preserved:
-		ui.Row(ui.MarkWarn, extraName, fmt.Sprintf("%s  %d files skipped (use --force to override)", shortTarget, result.Skipped-result.Preserved), totals.width)
+		ui.Row(ui.MarkWarn, extraName, shortTarget+"  "+syncCounts("",
+			countPart{result.Skipped - result.Preserved, "files skipped (use --force to override)"}, countPart{result.Pruned, "pruned"}), totals.width)
 	default:
-		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("up to date", preserved), totals.width)
+		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("up to date", countPart{result.Pruned, "pruned"}, preserved), totals.width)
 	}
 
 	for _, e := range result.Errors {

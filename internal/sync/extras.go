@@ -486,10 +486,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 
-	// Prune merge-mode symlink orphans (only when not dry-run). Copy targets do
-	// not carry ownership metadata, so sync must not delete local files that are
-	// absent from the current source set.
-	if !dryRun {
+	if mode == "merge" || (!dryRun && copies != nil) {
 		sourceSet := make(map[string]bool, len(files))
 		if target.Flatten {
 			for base := range seen {
@@ -499,6 +496,10 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			for _, f := range files {
 				sourceSet[f] = true
 			}
+		}
+		if dryRun {
+			result.Pruned = len(ExtraMergeOrphans(targetPath, sourcePath, sourceSet))
+			return result, nil
 		}
 		if mode == "merge" {
 			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
@@ -614,12 +615,12 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 	return 1, 0, nil
 }
 
-// pruneExtraOrphans walks the target directory and removes files that have no
-// corresponding source. In merge mode only symlinks into sourcePath are pruned;
-// user-created local files and links elsewhere are preserved. Empty parent
-// directories are cleaned up. Hidden files (names starting with ".") are skipped.
-func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
-	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
+// ExtraMergeOrphans returns target-relative links a merge sync would prune.
+func ExtraMergeOrphans(targetPath, sourcePath string, sourceFiles map[string]bool) []string {
+	return extraOrphans(targetPath, sourcePath, sourceFiles, "merge")
+}
+
+func extraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) []string {
 	var toRemove []string
 
 	_ = filepath.Walk(targetPath, func(path string, info os.FileInfo, walkErr error) error {
@@ -662,11 +663,15 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 			}
 		}
 
-		toRemove = append(toRemove, path)
+		toRemove = append(toRemove, rel)
 		return nil
 	})
+	return toRemove
+}
 
-	for _, path := range toRemove {
+func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
+	for _, rel := range extraOrphans(targetPath, sourcePath, sourceFiles, mode) {
+		path := filepath.Join(targetPath, rel)
 		if err := os.Remove(path); err != nil {
 			errors = append(errors, fmt.Sprintf("prune %s: %v", path, err))
 			continue

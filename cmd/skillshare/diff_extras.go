@@ -96,9 +96,17 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 			}
 
 			// Compare source files with target
-			allSynced := true
+			expected := make(map[string]bool, len(files))
 			for _, rel := range files {
 				sourceFile := filepath.Join(sourceDir, rel)
+				if mode == "merge" {
+					output, ok := sync.FlattenRel(rel, t.Flatten, expected)
+					if !ok {
+						continue
+					}
+					rel = output
+					expected[rel] = true
+				}
 				targetFile := filepath.Join(t.Path, rel)
 
 				tInfo, statErr := os.Lstat(targetFile)
@@ -108,7 +116,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 						file:   rel,
 						reason: "missing in target",
 					})
-					allSynced = false
 					continue
 				}
 
@@ -122,7 +129,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 								file:   rel,
 								reason: fmt.Sprintf("symlink points to %s", link),
 							})
-							allSynced = false
 						}
 					} else {
 						r.items = append(r.items, extraDiffItem{
@@ -130,7 +136,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 							file:   rel,
 							reason: "not a symlink (local file)",
 						})
-						allSynced = false
 					}
 				case "copy":
 					if !tInfo.Mode().IsRegular() {
@@ -139,12 +144,16 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 							file:   rel,
 							reason: "not a regular file",
 						})
-						allSynced = false
 					}
 				}
 			}
 
-			r.synced = allSynced
+			if mode == "merge" && t.Extension == "" {
+				for _, rel := range sync.ExtraMergeOrphans(t.Path, sourceDir, expected) {
+					r.items = append(r.items, extraDiffItem{action: "remove", file: rel, reason: "orphaned symlink"})
+				}
+			}
+			r.synced = len(r.items) == 0
 			results = append(results, r)
 		}
 	}
