@@ -211,7 +211,7 @@ func TestInstallProject_ConfigRefusesOccupiedGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	skills := filepath.Join(root, ".skillshare", "skills")
-	for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {}, {"--json"}} {
+	for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {}, {"--json"}, {"--frozen", "--json"}} {
 		r := sb.RunCLIInDir(root, append([]string{"install", "-p"}, flags...)...)
 		r.AssertFailure(t)
 		r.AssertAnyOutputContains(t, "dest_is_skill")

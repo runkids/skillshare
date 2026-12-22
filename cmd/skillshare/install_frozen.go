@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -108,7 +109,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		}
 	}
 	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
-	return summary, renderFrozen(checks, lockPath, start, missing, reasons)
+	return summary, cmp.Or(configDestinationError(result.Failures), renderFrozen(checks, lockPath, start, missing, reasons))
 }
 
 func frozenFailedNames(checks []install.FrozenCheck) []string {
