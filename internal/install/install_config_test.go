@@ -371,3 +371,34 @@ func TestInstallFromConfig_DeclaredGroups(t *testing.T) {
 		t.Errorf("unexpected nested skill, stat error: %v", err)
 	}
 }
+
+func TestCheckGroup_DeclaredPath(t *testing.T) {
+	for _, group := range []string{"missing/../guide", " team/guide", "guide "} {
+		root := t.TempDir()
+		createLocalSkillSource(t, root, group)
+		if err := CheckGroup(root, group, nil); err == nil || !strings.Contains(err.Error(), "dest_is_skill") {
+			t.Errorf("group %q: %v", group, err)
+		}
+	}
+}
+
+func TestInstallFromConfig_RechecksTrackedGroup(t *testing.T) {
+	root := t.TempDir()
+	repo := createLocalSkillSource(t, t.TempDir(), "guide")
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "guide")
+	store := NewMetadataStore()
+	store.Set("_guide", &MetadataEntry{Source: repo, Tracked: true})
+	store.Set("_guide/_tutor", &MetadataEntry{Source: repo, Group: "_guide", Tracked: true})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true})
+	if err != nil || len(result.Failures) != 1 || !strings.Contains(result.Failures[0].Err.Error(), "dest_inside_tracked_repo") {
+		t.Fatalf("result %+v, err %v", result, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "_guide", "_tutor")); !os.IsNotExist(err) {
+		t.Fatalf("nested checkout: %v", err)
+	}
+}

@@ -12,7 +12,6 @@ import (
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
-	"skillshare/internal/install"
 	"skillshare/internal/projects"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
@@ -168,11 +167,7 @@ func syncProjectExtras(cfg *config.Config, name string, dryRun bool) ([]syncExtr
 // adoptMovedGlobalSkills keeps the install record of a skill moved by hand;
 // sync never prunes one. A failure is a warning.
 func adoptMovedGlobalSkills(cfg *config.Config) []string {
-	store, err := install.LoadMetadata(cfg.EffectiveSkillsSource())
-	if err == nil {
-		err = config.AdoptMovedGlobalSkills(cfg, store)
-	}
-	if err != nil {
+	if err := reloadAndAdoptGlobalSkills(cfg); err != nil {
 		return []string{fmt.Sprintf("install metadata not updated: %v", err)}
 	}
 	return nil

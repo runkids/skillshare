@@ -28,22 +28,16 @@ func (e *DestinationError) Error() string {
 	return fmt.Sprintf("%s (%s)", e.Msg, e.Code)
 }
 
-// NormalizeDestination converts a typed path to the slash form used by move and install.
-func NormalizeDestination(name string) string {
-	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
-	name = strings.TrimRight(name, "/")
-	return strings.TrimPrefix(name, "./")
+// CheckTrackedDestination rejects a group inside a tracked checkout.
+func CheckTrackedDestination(sourceDir, dest string, follow *sourcewalk.Follow) *DestinationError {
+	if repo, ok := TrackedAncestor(sourceDir, dest+"/x", follow); ok {
+		return &DestinationError{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
+	}
+	return nil
 }
 
-// CheckDestination checks the group and its ancestors. Installs leave link handling to sourcefs.
-func CheckDestination(sourceDir, dest string, follow *sourcewalk.Follow, installing bool) (string, *DestinationError) {
-	dest = NormalizeDestination(dest)
-	if dest == "." {
-		return "", nil
-	}
-	if repo, ok := TrackedAncestor(sourceDir, dest+"/x", follow); ok {
-		return "", &DestinationError{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
-	}
+// WalkDestination checks each ancestor after tracked and typed path checks.
+func WalkDestination(sourceDir, dest string, installing bool) *DestinationError {
 	prefix := ""
 	for _, seg := range strings.Split(dest, "/") {
 		prefix = path.Join(prefix, seg)
@@ -52,26 +46,34 @@ func CheckDestination(sourceDir, dest string, follow *sourcewalk.Follow, install
 		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
 		switch {
 		case err != nil:
-			return dest, nil // the rest does not exist yet
+			return nil // the rest does not exist yet
 		case linked && !installing:
-			return "", &DestinationError{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
+			return &DestinationError{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
 		case linked:
 		case !info.IsDir():
-			return "", &DestinationError{CodeInvalidDest, fmt.Sprintf("destination %q: %s is a file", dest, prefix)}
+			return &DestinationError{CodeInvalidDest, fmt.Sprintf("destination %q: %s is a file", dest, prefix)}
 		}
 		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
-			return "", &DestinationError{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
+			return &DestinationError{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
 		}
 	}
-	return dest, nil
+	return nil
 }
 
 // CheckGroup checks an optional install group before any directory is created.
 func CheckGroup(sourceDir, group string, follow *sourcewalk.Follow) error {
-	if group != "" {
-		if _, refusal := CheckDestination(sourceDir, group, follow, true); refusal != nil {
-			return refusal
-		}
+	if refusal := checkDeclaredGroup(sourceDir, filepath.ToSlash(filepath.Clean(group)), follow); refusal != nil {
+		return refusal
 	}
 	return nil
+}
+
+func checkDeclaredGroup(sourceDir, group string, follow *sourcewalk.Follow) *DestinationError {
+	if group == "." {
+		return nil
+	}
+	if refusal := CheckTrackedDestination(sourceDir, group, follow); refusal != nil {
+		return refusal
+	}
+	return WalkDestination(sourceDir, group, true)
 }

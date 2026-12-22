@@ -179,7 +179,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 		if destErr != nil {
 			p.Err = destErr
 		} else {
-			resolve(&p, discovered, normalize(name), destRel, o)
+			resolve(&p, discovered, normalizeTypedPath(name), destRel, o)
 		}
 		planned[i] = p
 	}
@@ -199,9 +199,11 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	return planned
 }
 
-// normalize turns a typed name into a slash path without a trailing slash.
-func normalize(name string) string {
-	return install.NormalizeDestination(name)
+// normalizeTypedPath turns a typed name into a slash path without a trailing slash.
+func normalizeTypedPath(name string) string {
+	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
+	name = strings.TrimRight(name, "/")
+	return strings.TrimPrefix(name, "./")
 }
 
 // CheckDest validates dest once for the whole batch and returns it as a slash
@@ -209,16 +211,39 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	checked, refusal := install.CheckDestination(o.SourceDir, dest, o.Follow, o.Install)
-	if refusal != nil {
-		return "", &Refusal{Code(refusal.Code), refusal.Msg}
+	dest = normalizeTypedPath(dest)
+	if dest == "." {
+		return "", nil
 	}
-	if normalize(dest) != "." {
-		if err := validate.IntoPath(checked); err != nil {
-			return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", checked, err)}
-		}
+	if refusal := checkGroup(dest, o); refusal != nil {
+		return "", refusal
 	}
-	return checked, nil
+	return dest, nil
+}
+
+func checkGroup(dest string, o Options) *Refusal {
+	if r := install.CheckTrackedDestination(o.SourceDir, dest, o.Follow); r != nil {
+		return &Refusal{Code(r.Code), r.Msg}
+	}
+	if err := validate.IntoPath(dest); err != nil {
+		return &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
+	}
+	if r := install.WalkDestination(o.SourceDir, dest, o.Install); r != nil {
+		return &Refusal{Code(r.Code), r.Msg}
+	}
+	return nil
+}
+
+// CheckInstallGroup checks an optional typed --into destination.
+func CheckInstallGroup(sourceDir, into string, follow *sourcewalk.Follow) error {
+	if into == "" {
+		return nil
+	}
+	_, r := CheckDest(into, Options{SourceDir: sourceDir, Follow: follow, Install: true})
+	if r != nil {
+		return fmt.Errorf("%s (%s)", r.Error(), r.Code)
+	}
+	return nil
 }
 
 // resolve fills p for one typed name. An exact path wins over a flat name or

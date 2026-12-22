@@ -12,6 +12,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
+	"skillshare/internal/skillmove"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/ui"
 	"skillshare/internal/validate"
@@ -361,7 +362,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 // checkIntoFolder reports why opts.Into is no place for an install, with the
 // code move uses for it; nil when it is fine or unset.
 func checkIntoFolder(sourceDir string, opts install.InstallOptions) error {
-	return install.CheckGroup(sourceDir, opts.Into, opts.SourceFollow)
+	return skillmove.CheckInstallGroup(sourceDir, opts.Into, opts.SourceFollow)
 }
 
 // parseOptsFromConfig builds install.ParseOptions from the global config.

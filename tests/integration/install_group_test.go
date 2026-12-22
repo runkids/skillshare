@@ -211,10 +211,13 @@ func TestInstallProject_ConfigRefusesOccupiedGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	skills := filepath.Join(root, ".skillshare", "skills")
-	for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {"--json"}, {}} {
+	for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {}, {"--json"}} {
 		r := sb.RunCLIInDir(root, append([]string{"install", "-p"}, flags...)...)
 		r.AssertFailure(t)
 		r.AssertAnyOutputContains(t, "dest_is_skill")
+		if len(flags) == 0 {
+			r.AssertAnyOutputContains(t, "skillshare sync")
+		}
 		if sb.FileExists(filepath.Join(skills, "guide", "tutor")) {
 			t.Fatal("installed inside guide")
 		}
@@ -231,16 +234,26 @@ func TestInstallGlobal_ConfigRefusesOccupiedGroup(t *testing.T) {
 	sb.CreateSkill("guide", map[string]string{"SKILL.md": "# Guide"})
 	store := install.NewMetadataStore()
 	store.Set("guide/tutor", &install.MetadataEntry{Group: "guide", Source: filepath.Join(sb.Root, "tutor")})
+	writeSkill(t, sb.Root, "other", "other", "other")
+	store.Set("other", &install.MetadataEntry{Source: filepath.Join(sb.Root, "other")})
 	store.Set("missing", &install.MetadataEntry{Source: filepath.Join(sb.Root, "missing")})
 	if err := store.Save(sb.SourcePath); err != nil {
 		t.Fatal(err)
 	}
-	for _, flags := range [][]string{{"--dry-run", "--json"}, {}} {
+	for _, flags := range [][]string{{"--dry-run", "--json"}, {"--dry-run"}, {}} {
 		r := sb.RunCLI(append([]string{"install", "-g"}, flags...)...)
 		r.AssertFailure(t)
 		r.AssertAnyOutputContains(t, "dest_is_skill")
 		if len(flags) == 0 {
 			r.AssertAnyOutputContains(t, "missing:")
+			if !sb.FileExists(filepath.Join(sb.SourcePath, "other", "SKILL.md")) {
+				t.Fatal("other missing")
+			}
+			if install.LoadMetadataOrNew(sb.SourcePath).Get("guide/tutor") == nil {
+				t.Fatal("lost refused record")
+			}
+		} else if len(flags) == 1 {
+			r.AssertAnyOutputContains(t, "Dry run")
 		}
 	}
 }

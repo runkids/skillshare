@@ -161,6 +161,7 @@ func TestHandleBatchMove_RejectsMalformedRequests(t *testing.T) {
 		{"no names", map[string]any{"names": []string{}, "dest": "grp"}, "invalid_body"},
 		{"agent kind", map[string]any{"names": []string{"demo"}, "dest": "grp", "kind": "agent"}, "unsupported_kind"},
 		{"empty dest", map[string]any{"names": []string{"demo"}, "dest": ""}, "invalid_dest"},
+		{"absolute path matching a skill", map[string]any{"names": []string{"demo"}, "dest": "/demo"}, "invalid_dest"},
 		{"dest outside the source", map[string]any{"names": []string{"demo"}, "dest": "../out"}, "invalid_dest"},
 	}
 	for _, c := range cases {

@@ -893,3 +893,11 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
 }
+
+func TestCheckDest_InvalidBeforeWalk(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "guide")
+	if _, r := CheckDest("/guide", f.opts); r == nil || r.Code != CodeInvalidDest {
+		t.Fatalf("got %v, want invalid_dest", r)
+	}
+}

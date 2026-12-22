@@ -26,7 +26,17 @@ func (g *globalInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return install.MetadataSkillEntries(g.store)
 }
 func (g *globalInstallContext) Reconcile() error {
-	return config.ReconcileGlobalSkills(g.cfg, g.store)
+	return reloadAndAdoptGlobalSkills(g.cfg)
+}
+
+// Installs write through a separate store. Adopt moves from the latest records
+// without pruning declarations that could not be installed.
+func reloadAndAdoptGlobalSkills(cfg *config.Config) error {
+	store, err := install.LoadMetadata(cfg.EffectiveSkillsSource())
+	if err != nil {
+		return err
+	}
+	return config.AdoptMovedGlobalSkills(cfg, store)
 }
 func (g *globalInstallContext) PostInstallSkill(string) error { return nil }
 func (g *globalInstallContext) Mode() string                  { return "global" }

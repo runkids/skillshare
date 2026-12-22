@@ -955,9 +955,6 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	}
 
 	result, err := install.InstallFromConfig(ctx, opts)
-	if err == nil {
-		err = configDestinationError(result.Failures)
-	}
 
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
@@ -978,7 +975,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, nil
+		return summary, configDestinationError(result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1000,6 +997,9 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
+	if err := configDestinationError(result.Failures); err != nil {
+		return summary, err
+	}
 	return summary, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 

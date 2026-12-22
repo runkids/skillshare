@@ -151,3 +151,24 @@ func TestHandleMissingConfigEntries_ProjectModeChecksProjectSource(t *testing.T)
 		t.Fatalf("entries = %+v, want only absent", resp.Entries)
 	}
 }
+
+func TestHandleInstallFromConfig_KeepsRefusedRecord(t *testing.T) {
+	s, src := newTestServer(t)
+	vendor := t.TempDir()
+	addSkill(t, src, "guide")
+	addSkill(t, vendor, "other")
+	store := install.LoadMetadataOrNew(src)
+	store.Set("guide/tutor", &install.MetadataEntry{Group: "guide", Source: filepath.Join(vendor, "tutor")})
+	store.Set("other", &install.MetadataEntry{Source: filepath.Join(vendor, "other")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	if _, err := os.Stat(filepath.Join(src, "other", "SKILL.md")); err != nil {
+		t.Fatalf("%v: %s", err, rr.Body)
+	}
+	if install.LoadMetadataOrNew(src).Get("guide/tutor") == nil {
+		t.Fatal("lost refused record")
+	}
+}

@@ -129,9 +129,6 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %d skill(s) from config...", total))
 
 	result, err := install.InstallFromConfig(ctx, opts)
-	if err == nil {
-		err = configDestinationError(result.Failures)
-	}
 	if err != nil {
 		spinner.Fail("Install failed")
 		summary.InstalledSkills = result.InstalledSkills
@@ -148,7 +145,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
-		return summary, nil
+		return summary, configDestinationError(result.Failures)
 	}
 
 	spinner.Stop()
@@ -159,5 +156,5 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	ui.Done(ui.MarkOK, buildConfigInstallSummary(result), time.Since(spinner.Started()))
 	ui.Next("skillshare sync", "link them into your targets")
 
-	return summary, nil
+	return summary, configDestinationError(result.Failures)
 }

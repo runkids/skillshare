@@ -27,7 +27,13 @@ func (c serverInstallContext) ConfigSkills() []install.SkillEntryDTO {
 }
 
 func (c serverInstallContext) Reconcile() error {
-	// Reload from the same folder the install wrote to; reloadSkillsStore reads the global one.
+	if !c.s.IsProjectMode() {
+		return c.s.adoptMovedSkills()
+	}
+	return c.reconcileProject()
+}
+
+func (c serverInstallContext) reconcileProject() error {
 	if st, err := install.LoadMetadataWithMigration(c.SourcePath(), ""); err == nil && st != nil {
 		c.s.skillsStore = st
 	}
