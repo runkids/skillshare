@@ -97,12 +97,12 @@ describe('overLimit', () => {
 });
 
 describe('shared file sizes', () => {
-  const file = (name: string, tokens?: number) => ({ name, tokens }) as SharedInstructionsFile;
+  const file = (name: string, tokens: number) => ({ name, tokens }) as SharedInstructionsFile;
   const using = (...names: string[]) =>
     ({
       assigned: names.map((name) => ({ name, mode: 'import', status: 'synced' })),
     }) as SharedInstructionsTarget;
-  const files = [file('house', 1412), file('go', 380), file('empty', 0), file('old')];
+  const files = [file('house', 1412), file('go', 380)];
 
   it("writes a file's count as an estimate", () => {
     expect(tokenEstimate(1412, (key, params) => translate('en', key, params), 'en')).toBe(
@@ -110,7 +110,7 @@ describe('shared file sizes', () => {
     );
   });
 
-  it('totals the shared files a target uses', () => {
+  it('adds both synced files to the target total', () => {
     expect(sharedTokens(using('house', 'go'), files)).toBe(1792);
   });
 
@@ -122,9 +122,10 @@ describe('shared file sizes', () => {
     }
   });
 
-  it('counts nothing without a shared file that has a size', () => {
+  it('counts unassigned files and missing token estimates as zero', () => {
     expect(sharedTokens(using(), files)).toBe(0);
-    expect(sharedTokens(using('empty', 'old'), files)).toBe(0);
+    const legacy = { name: 'old' } as SharedInstructionsFile;
+    expect(sharedTokens(using('old'), [legacy])).toBe(0);
   });
 
   it("totals the shared files synced into one of a project's files", () => {
@@ -140,7 +141,7 @@ describe('shared file sizes', () => {
       at(2, 'docs'),
       at(4, '.', 'AGENTS.md'),
       at(8, '.github', 'copilot-instructions.md'),
-      { tokens: 16 } as SharedInstructionsFile,
+      { tokens: 16 } as SharedInstructionsFile, // Older servers omit locations.
     ];
     expect(projectFileTokens(project, 'CLAUDE.md')).toBe(792);
     expect(projectFileTokens(project, '.github/copilot-instructions.md')).toBe(8);

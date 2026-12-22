@@ -247,7 +247,7 @@ extras:
 		sb.WriteFile(filepath.Join(projectDir, ".skillshare", "extras", name, "AGENTS.md"), "abcdefgh")
 	}
 	sb.RunCLIInDir(projectDir, "sync", "extras", "-p").AssertSuccess(t)
-	result := sb.RunCLIInDir(projectDir, "analyze", "-p")
+	result := sb.RunCLIInDir(projectDir, "analyze", "-p", "--no-tui")
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "folder")
 	result.AssertOutputContains(t, "~2 tokens")
@@ -1056,13 +1056,16 @@ targets:
 	})
 	sb.WriteConfig(sharedConfig)
 	sb.RunCLIEnv(env, "sync", "extras", "-g").AssertSuccess(t)
-	check(all)
-	check("["+claude+"]", "claude")
+	checkSynced := func() {
+		t.Helper()
+		check(all)
+		check("["+claude+"]", "claude")
+	}
+	checkSynced()
 	run("--no-tui").AssertOutputContains(t, "Shared instruction files")
 
 	sb.CreateSkill("sample", map[string]string{"SKILL.md": "---\nname: sample\ndescription: Example\n---\nBody"})
-	check(all)
-	check("["+claude+"]", "claude")
+	checkSynced()
 	result := run("--no-tui")
 	for _, part := range []string{"Shared instruction files", "house", "team", "~5 tokens", "~2 tokens", "~3 tokens"} {
 		result.AssertOutputContains(t, part)
