@@ -50,17 +50,8 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 	}
 
 	agentsDir := cfg.EffectiveAgentsSource()
-	if _, err := os.Stat(agentsDir); err != nil {
-		if !os.IsNotExist(err) {
-			return failJSON(fmt.Errorf("cannot access agents source: %w", err))
-		}
-		if opts.all {
-			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
-			}
-			ui.Done(ui.MarkNone, "No agents source directory "+ui.DimText(shortenPath(agentsDir)), 0)
-			return nil
-		}
+	if _, err := os.Stat(agentsDir); err != nil && !os.IsNotExist(err) {
+		return failJSON(fmt.Errorf("cannot access agents source: %w", err))
 	}
 
 	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
@@ -737,17 +728,8 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 	}
 
 	agentsDir := runtime.agentsSourcePath
-	if _, err := os.Stat(agentsDir); err != nil {
-		if !os.IsNotExist(err) {
-			return failJSON(fmt.Errorf("cannot access project agents: %w", err))
-		}
-		if opts.all {
-			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
-			}
-			ui.Done(ui.MarkNone, "No project agents directory "+ui.DimText(shortenPath(agentsDir)), 0)
-			return nil
-		}
+	if _, err := os.Stat(agentsDir); err != nil && !os.IsNotExist(err) {
+		return failJSON(fmt.Errorf("cannot access project agents: %w", err))
 	}
 
 	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)

@@ -1004,7 +1004,7 @@ func TestAgentSelection(t *testing.T) {
 				defer sb.Cleanup()
 				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 				root := sb.SetupProjectDir("claude")
-				dir := createAgentSource(t, sb, nil)
+				dir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
 				if mode == "-p" {
 					dir = filepath.Join(root, ".skillshare", "agents")
 				}
@@ -1017,7 +1017,6 @@ func TestAgentSelection(t *testing.T) {
 					}
 					return sb.RunCLIInDir(root, append(base, args...)...)
 				}
-				sb.WriteFile(filepath.Join(dir, ".agentignore"), "team/private/\n")
 				if command == "update" {
 					run("--all").AssertSuccess(t)
 				} else {
@@ -1028,6 +1027,7 @@ func TestAgentSelection(t *testing.T) {
 					r.AssertExitCode(t, 1)
 					r.AssertAnyOutputContains(t, args[len(args)-1])
 				}
+				sb.WriteFile(filepath.Join(dir, ".agentignore"), "team/private/\n")
 				for _, name := range []string{"team/editor", "team/reader", "team/private/hidden", "other/writer", "extra"} {
 					sb.WriteFile(filepath.Join(dir, name+".md"), "# Agent")
 				}
