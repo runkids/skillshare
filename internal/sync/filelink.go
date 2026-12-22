@@ -131,6 +131,16 @@ func (t *copyTracker) convertedMatches(rel, srcPath string) bool {
 	return err == nil && h == sum
 }
 
+// fromOtherSource reports whether rel was converted from another source folder
+// that still exists. A folder that was moved or renamed no longer does.
+func (t *copyTracker) fromOtherSource(rel, sourceDir string) bool {
+	dir := t.m.SourceDirs[filepath.ToSlash(rel)]
+	if _, err := os.Stat(dir); err != nil {
+		return false
+	}
+	return !utils.SameDir(dir, sourceDir)
+}
+
 func (t *copyTracker) forget(rel string) {
 	key := filepath.ToSlash(rel)
 	if _, ok := t.m.Managed[key]; ok {

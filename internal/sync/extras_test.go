@@ -1102,3 +1102,22 @@ func TestCheckSyncStatus_FallbackCopyThenExtension(t *testing.T) {
 		t.Errorf("status = %s, want drift", got)
 	}
 }
+
+func TestCheckSyncStatus_ConvertedCopySharedTarget(t *testing.T) {
+	files := map[string]string{"notes.md": "Take notes."}
+	srcA, tgt := setupExtrasTest(t, files)
+	srcB, _ := setupExtrasTest(t, files)
+	upper := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	lower := &ExtensionSpec{Run: []string{"tr", "A-Z", "a-z"}}
+	result, err := syncExtraDir(srcA, tgt, "copy", config.ExtraTargetConfig{}, upper, ExtraSyncOptions{})
+	if err != nil || result.Synced != 1 {
+		t.Fatalf("first conversion: %+v, %v", result, err)
+	}
+	result, err = syncExtraDir(srcB, tgt, "copy", config.ExtraTargetConfig{}, lower, ExtraSyncOptions{})
+	if err != nil || result.Skipped != 1 {
+		t.Fatalf("second conversion: %+v, %v", result, err)
+	}
+	if got := CheckSyncStatus([]string{"notes.md"}, srcB, tgt, "copy", false, lower); got != "drift" {
+		t.Errorf("status = %s, want drift", got)
+	}
+}
