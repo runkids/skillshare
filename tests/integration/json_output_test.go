@@ -948,6 +948,14 @@ func TestUninstall_JSON_DirtyRepoRequiresExplicitForce(t *testing.T) {
 		t.Fatal("dirty tracked repo should remain without explicit --force")
 	}
 
+	result = sb.RunCLI("uninstall", "gone", "uninst-preflight", "--json")
+	result.AssertFailure(t)
+	assertPureJSON(t, strings.TrimSpace(result.Stdout))
+	msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+	if !strings.Contains(msg, "gone: skill 'gone' not found") || !strings.Contains(msg, "uninst-preflight: uncommitted changes") {
+		t.Errorf("expected both names and reasons in error, got %q", msg)
+	}
+
 	// An all-dirty batch should explain why pre-flight rejected every target.
 	secondRepoPath := sb.SourcePath + "/_uninst-preflight-2"
 	run(t, sb.Root, "git", "clone", remoteDir, secondRepoPath)

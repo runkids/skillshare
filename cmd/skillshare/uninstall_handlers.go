@@ -223,6 +223,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	jsonError := func(err error) error {
 		jsonUI.Flush()
 		if len(resolveWarnings) > 0 {
+			err = fmt.Errorf("%w; %s", err, strings.Join(resolveWarnings, "; "))
 			return uninstallOutputJSON(nil, nil, resolveWarnings, 0, opts.dryRun, start, err)
 		}
 		return writeJSONError(err)
@@ -369,9 +370,6 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if len(targets) == 0 {
 		var noTargetsErr error
 		if len(resolveWarnings) > 0 {
-			if opts.jsonOutput {
-				return jsonError(allUninstallsFailed(resolveWarnings))
-			}
 			noTargetsErr = fmt.Errorf("no valid skills to uninstall")
 		} else {
 			noTargetsErr = fmt.Errorf("no skills found")
@@ -390,12 +388,15 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
-	for _, err := range checks {
+	for i, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
 		if opts.jsonOutput {
+			if errors.Is(err, uninstall.ErrInsideRepo) {
+				err = fmt.Errorf("%s: %w", targets[i].name, err)
+			}
 			return jsonError(err)
 		}
 		return err
@@ -435,7 +436,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				statusErr := gitErr
 				if single {
 					if opts.jsonOutput {
-						return jsonError(statusErr)
+						return jsonError(fmt.Errorf("%s: %w", t.name, statusErr))
 					}
 					if mode.preflight.singleStatus != nil {
 						mode.preflight.singleStatus(statusErr)
@@ -457,7 +458,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				dirtyErr := fmt.Errorf("uncommitted changes detected, use --force to override")
 				if single {
 					if opts.jsonOutput {
-						return jsonError(dirtyErr)
+						return jsonError(fmt.Errorf("%s: %w", t.name, dirtyErr))
 					}
 					ui.Error("Repository has uncommitted changes!")
 					ui.Note("Use --force to uninstall anyway, or commit/stash your changes first")
@@ -620,7 +621,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	var finalErr error
 	if len(failed) > 0 && len(succeeded) == 0 {
-		finalErr = allUninstallsFailed(failed)
+		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
 	}
 	// Partial failure: report but exit success (skip & continue)
 
@@ -631,10 +632,6 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
 	}
 	return finalErr
-}
-
-func allUninstallsFailed(failed []string) error {
-	return fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
 }
 
 // displayUninstallBatch lists the targets with what each holds. A long list
