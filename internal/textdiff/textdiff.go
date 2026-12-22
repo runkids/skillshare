@@ -68,12 +68,9 @@ func Files(oldPath, newPath string) string {
 	return checkedLines(readFileString(oldPath), readFileString(newPath))
 }
 
-// FileToString compares a file with generated content using the same limits as Files.
+// FileToString keeps the full generated diff because the dashboard groups copies by patch.
 func FileToString(oldPath, newContent string) string {
-	if fileExceedsSize(oldPath, maxDiffFileSize) || len(newContent) > maxDiffFileSize {
-		return "(file too large for diff)"
-	}
-	return checkedLines(readFileString(oldPath), newContent)
+	return Lines(readFileString(oldPath), newContent)
 }
 
 func checkedLines(oldContent, newContent string) string {

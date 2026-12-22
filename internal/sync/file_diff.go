@@ -25,16 +25,6 @@ type FileDiff struct {
 	rewritten *string
 }
 
-// DiffFiles walks both directories and returns file-level diffs.
-// src-only = add, dst-only = delete, both but different content = modify.
-// Results are sorted by RelPath. If dstDir doesn't exist, all src files are "add".
-// For a copy-mode target, copyIgnore holds the copy's ignore patterns, and the
-// source side lists only the files sync copies.
-func DiffFiles(srcDir, dstDir string, copyIgnore []string) []FileDiff {
-	files, _ := DiffCopyFiles(srcDir, dstDir, "", copyIgnore)
-	return files
-}
-
 // DiffCopyFiles compares the files after applying the copy's name rewrite.
 func DiffCopyFiles(srcDir, dstDir, copyName string, copyIgnore []string) ([]FileDiff, error) {
 	var srcFiles map[string]os.FileInfo
