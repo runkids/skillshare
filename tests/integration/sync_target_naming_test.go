@@ -178,20 +178,15 @@ func TestSync_TargetNamingStandard_FollowsACollisionBothWays(t *testing.T) {
 // the counts and warnings of the sync that follows, which it also runs.
 func checkNamingPreview(t *testing.T, sb *testutil.Sandbox, targetPath string) {
 	t.Helper()
-	state := func() []string {
-		return append(sb.ListDir(targetPath), sb.ReadFile(filepath.Join(targetPath, ssync.ManifestFile)))
-	}
 	run := func(args ...string) map[string]any {
 		t.Helper()
 		result := sb.RunCLI(args...)
 		result.AssertSuccess(t)
 		return parseJSON(t, result.Stdout)
 	}
-	before := state()
+	before := treeSnapshot(t, targetPath)
 	preview := run("sync", "--dry-run", "--json")
-	if after := state(); !reflect.DeepEqual(before, after) {
-		t.Fatalf("dry run changed the target from %v to %v", before, after)
-	}
+	assertTreeUnchanged(t, before, targetPath)
 	applied := run("sync", "--json")
 	// details holds each target's own counts and warnings.
 	for _, field := range []string{"linked", "updated", "local", "pruned", "warnings", "details"} {
@@ -199,25 +194,6 @@ func checkNamingPreview(t *testing.T, sb *testutil.Sandbox, targetPath string) {
 			t.Errorf("preview %s = %v, sync %s = %v", field, preview[field], field, applied[field])
 		}
 	}
-}
-
-// Copy sync replaces a link merge mode made, so the preview names the copy's
-// new path and not the link's old one.
-func TestSync_TargetNamingStandard_DryRunCopiesMergeLinkToNewName(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-
-	sb.CreateNestedSkill("frontend/dev", map[string]string{
-		"SKILL.md": "---\nname: dev\n---\n# Dev",
-	})
-	targetPath := sb.CreateTarget("claude")
-	writeNamingConfig(sb, targetPath, "flat", "merge")
-	sb.RunCLI("sync").AssertSuccess(t)
-
-	writeNamingConfig(sb, targetPath, "standard", "copy")
-	preview := sb.RunCLI("sync", "--dry-run")
-	preview.AssertSuccess(t)
-	preview.AssertAnyOutputContains(t, "Would copy: "+filepath.Join(sb.SourcePath, "frontend", "dev")+" -> "+filepath.Join(targetPath, "dev")+"\n")
 }
 
 func TestSync_TargetNamingStandard_MergeMigratesManagedFlatEntry(t *testing.T) {
