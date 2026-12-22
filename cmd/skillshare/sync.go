@@ -437,7 +437,7 @@ func cmdSync(args []string) error {
 		spinner = ui.StartSpinner("Discovering skills")
 	}
 	walk := cfg.SkillsWalk()
-	discoveredSkills, ignoreStats, discoverErr := sync.DiscoverSourceSkillsWithStatsAndContext(cfg.EffectiveSkillsSource(), walk)
+	discoveredSkills, costSkills, ignoreStats, discoverErr := sync.DiscoverSkillsForSync(cfg.EffectiveSkillsSource(), syncCfg.Targets, cfg.Mode, walk)
 	if discoverErr != nil {
 		if spinner != nil {
 			spinner.Fail("Discovery failed")
@@ -526,7 +526,7 @@ func cmdSync(args []string) error {
 	// for installed skills whose files may be missing from disk.
 
 	// Compute token cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
 
 	if analyzeErr == nil {
 		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")

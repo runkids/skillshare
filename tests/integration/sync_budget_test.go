@@ -141,3 +141,37 @@ context_budget:
 	result.AssertSuccess(t)
 	result.AssertOutputNotContains(t, "Always-loaded context is")
 }
+
+func TestSync_JSON_ContextCostDisabledSymlink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("one", map[string]string{
+		"SKILL.md": "---\nname: one\ndescription: A long enough description\n---\nBody",
+	})
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+mode: symlink
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+context_budget:
+  warn_always_loaded_tokens: 1
+`)
+	sb.RunCLI("disable", "one").AssertSuccess(t)
+	result := sb.RunCLI("sync", "--json")
+	result.AssertSuccess(t)
+	var output struct {
+		Cost struct {
+			Warnings []struct {
+				Target string `json:"target"`
+			} `json:"warnings"`
+		} `json:"context_cost"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Cost.Warnings) != 1 || output.Cost.Warnings[0].Target != "claude" {
+		t.Fatalf("expected budget warning for linked skill, got %s", result.Stdout)
+	}
+}

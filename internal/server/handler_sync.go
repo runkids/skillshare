@@ -193,7 +193,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	}
 
 	var ignoreStats *skillignore.IgnoreStats
-	var allSkills []ssync.DiscoveredSkill
+	var allSkills, costSkills []ssync.DiscoveredSkill
 	var sourceIncomplete bool
 
 	// Skill sync (skip when kind == "agent")
@@ -205,7 +205,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 			}
 		}
 		walk := s.skillsWalk()
-		allSkills, ignoreStats, err = ssync.DiscoverSourceSkillsWithStatsAndContext(s.cfg.EffectiveSkillsSource(), walk)
+		allSkills, costSkills, ignoreStats, err = ssync.DiscoverSkillsForSync(s.cfg.EffectiveSkillsSource(), s.cfg.Targets, s.cfg.Mode, walk)
 		if err != nil {
 			return nil, http.StatusInternalServerError, fmt.Errorf("failed to discover skills: %w", err)
 		}
@@ -295,7 +295,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		}
 	}
 
-	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, pathOverlaps: executed.PathOverlaps, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
+	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, pathOverlaps: executed.PathOverlaps, skills: costSkills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.
