@@ -665,9 +665,15 @@ func TestProject_MissingRootsRemainInspectableAfterSync(t *testing.T) {
 	if err := os.WriteFile(missing[1], []byte("keep me"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := sb.RunCLI("sync", "-g", "--json")
-	r.AssertSuccess(t)
-	projectJSON(t, r)
+	const warning = "2 registered projects not found on this machine, skipped; run skillshare project list to inspect"
+	for _, args := range [][]string{{"sync", "-g", "--dry-run", "--json"}, {"sync", "-g", "--json"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		warnings, _ := projectJSON(t, r)["warnings"].([]any)
+		if !slices.Contains(warnings, any(warning)) {
+			t.Errorf("%v: expected missing projects warning, got %v", args, warnings)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(root, ".claude", "skills", "alpha", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -678,9 +684,9 @@ func TestProject_MissingRootsRemainInspectableAfterSync(t *testing.T) {
 		t.Fatalf("file root changed: %q, %v", content, err)
 	}
 
-	r = sb.RunCLI("sync", "-g")
+	r := sb.RunCLI("sync", "-g")
 	r.AssertSuccess(t)
-	r.AssertOutputContains(t, "2 registered projects not found on this machine, skipped; run skillshare project list to inspect")
+	r.AssertOutputContains(t, warning)
 	for _, path := range missing {
 		if strings.Contains(r.Stdout, path) {
 			t.Fatalf("sync printed individual missing root: %s", r.Stdout)

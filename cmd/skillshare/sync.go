@@ -55,7 +55,8 @@ type syncJSONOutput struct {
 	// Warnings lists source links the run did not follow; a run that kept
 	// target entries because a link was unavailable says so here. A project
 	// whose Git info/exclude could not be updated is listed too, and so is a
-	// target that could not be backed up before the run.
+	// target that could not be backed up before the run. Global sync also
+	// reports how many registered project folders were missing.
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -478,9 +479,12 @@ func cmdSync(args []string) error {
 	}
 
 	// Phase 2: Per-target sync (parallel)
-	if !jsonOutput {
-		if missing := len(cfg.MissingProjects()); missing > 0 {
-			ui.Warning("%s not found on this machine, skipped; run skillshare project list to inspect", plural(missing, "registered project"))
+	if missing := len(cfg.MissingProjects()); missing > 0 {
+		warning := fmt.Sprintf("%s not found on this machine, skipped; run skillshare project list to inspect", plural(missing, "registered project"))
+		if jsonOutput {
+			linkWarnings = append(linkWarnings, warning)
+		} else {
+			ui.Warning("%s", warning)
 		}
 	}
 
