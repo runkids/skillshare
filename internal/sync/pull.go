@@ -222,7 +222,6 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 		Failed:   make(map[string]error),
 		Warnings: make(map[string]string),
 	}
-
 	claimed := make(map[string]string)
 	for _, skill := range skills {
 		if target, ok := claimed[skill.Name]; ok {
@@ -234,13 +233,14 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			result.Skipped = append(result.Skipped, skill.Name)
 			continue
 		}
+		if !errors.Is(err, ErrFollowedLink) {
+			claimed[skill.Name] = skill.TargetName
+		}
 		if errors.Is(err, ErrSelfCollect) || errors.Is(err, ErrFollowedLink) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = err.Error()
 			continue
 		}
-
-		claimed[skill.Name] = skill.TargetName
 		if err != nil {
 			result.Failed[skill.Name] = err
 			continue

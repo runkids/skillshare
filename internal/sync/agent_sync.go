@@ -849,13 +849,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 			result.Skipped = append(result.Skipped, agent.Name)
 			continue
 		}
+		claimed[agent.Name] = agent.TargetName
 		if errors.Is(err, ErrSelfCollect) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			result.Warnings[agent.Name] = err.Error()
 			continue
 		}
-
-		claimed[agent.Name] = agent.TargetName
 		if err != nil {
 			result.Failed[agent.Name] = err
 			continue

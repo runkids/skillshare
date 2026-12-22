@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -616,4 +617,59 @@ func TestPullSkills_FailedCopyClaimsName(t *testing.T) {
 		t.Errorf("unexpected result: %+v", got)
 	}
 	assertOnlyEntries(t, src)
+}
+
+func TestPullAgents_SelfCollectClaimsName(t *testing.T) {
+	src := t.TempDir()
+	first := filepath.Join(t.TempDir(), "tutor.md")
+	second := filepath.Join(t.TempDir(), "tutor.md")
+	os.WriteFile(first, []byte("claude"), 0644)
+	os.WriteFile(second, []byte("cursor"), 0644)
+	dest := filepath.Join(src, "tutor.md")
+	if err := os.Link(first, dest); err != nil {
+		t.Skipf("hard link unavailable: %v", err)
+	}
+	agents := []LocalAgentInfo{
+		{Name: "tutor.md", TargetName: "claude", Path: first},
+		{Name: "tutor.md", TargetName: "cursor", Path: second},
+	}
+	for _, dry := range []bool{true, false} {
+		got, err := PullAgents(agents, src, PullOptions{Force: true, DryRun: dry})
+		assertSelfCollectWinner(t, got, err, "tutor.md", dry)
+	}
+	if data, err := os.ReadFile(dest); err != nil || string(data) != "claude" {
+		t.Errorf("source agent = %q, %v", data, err)
+	}
+}
+
+func TestPullSkills_SelfCollectClaimsName(t *testing.T) {
+	src := t.TempDir()
+	first, second := t.TempDir(), t.TempDir()
+	writeSkillMD(t, first, "claude")
+	writeSkillMD(t, second, "cursor")
+	dest := filepath.Join(src, "notes")
+	if err := os.Symlink(first, dest); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	skills := []LocalSkillInfo{
+		{Name: "notes", TargetName: "claude", Path: first},
+		{Name: "notes", TargetName: "cursor", Path: second},
+	}
+	for _, dry := range []bool{true, false} {
+		got, err := PullSkills(skills, src, PullOptions{Force: true, DryRun: dry})
+		assertSelfCollectWinner(t, got, err, "notes", dry)
+	}
+	if path, err := os.Readlink(dest); err != nil || path != first {
+		t.Errorf("source link = %q, %v", path, err)
+	}
+}
+
+func assertSelfCollectWinner(t *testing.T, got *PullResult, err error, name string, dry bool) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pulled) != 0 || len(got.Failed) != 0 || !slices.Equal(got.Skipped, []string{name, name}) || !strings.Contains(got.Warnings[name], "claude") {
+		t.Errorf("dryRun=%v: unexpected result: %+v", dry, got)
+	}
 }
