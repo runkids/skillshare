@@ -16,7 +16,7 @@ import (
 var errGitDir = errors.New("git folder found")
 
 // ManifestFile is the filename for the sync manifest.
-const ManifestFile = ".skillshare-manifest.json"
+const ManifestFile = utils.SyncManifestFile
 
 // manifestSymlink is the Managed value merge mode records for a link it made.
 const manifestSymlink = "symlink"

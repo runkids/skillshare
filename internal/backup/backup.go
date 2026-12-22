@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -65,13 +66,12 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", nil
 	}
 
-	// Check if directory has any content
-	entries, err := os.ReadDir(targetPath)
+	hasContent, err := HasLocalContent(targetPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to inspect backup target: %w", err)
 	}
-	if len(entries) == 0 {
-		return "", nil // Empty, nothing to backup
+	if !hasContent {
+		return "", nil
 	}
 
 	// Copy into a hidden staging directory so a failed copy can never be
@@ -127,14 +127,12 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", fmt.Errorf("failed to backup: %w", err)
 	}
 
-	// A target holding nothing but symlinks yields an empty backup. Discard it:
-	// an empty restore point is useless and would consume a MaxCount slot,
-	// evicting older snapshots that do have content.
-	copied, err := os.ReadDir(stagingPath)
+	// The last local file may have disappeared since the initial check.
+	hasContent, err = HasLocalContent(stagingPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to inspect staged backup: %w", err)
 	}
-	if len(copied) == 0 {
+	if !hasContent {
 		return "", nil
 	}
 
@@ -316,6 +314,23 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 	})
 
 	return summaries, nil
+}
+
+// HasLocalContent reports whether a target directory has a local file
+// other than a sync manifest or OS metadata. WalkDir does not follow links;
+// the trailing separator makes a target that is not a directory an error.
+func HasLocalContent(targetPath string) (found bool, err error) {
+	err = filepath.WalkDir(targetPath+string(filepath.Separator), func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type().IsRegular() && entry.Name() != utils.SyncManifestFile && !utils.IsOSMetadataFile(entry.Name()) {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found, err
 }
 
 // copyDir copies a directory recursively, skipping symlinks and junctions.
