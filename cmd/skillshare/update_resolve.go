@@ -20,14 +20,28 @@ type updateTarget struct {
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 }
 
-// Folder installs own their whole subtree and may have no root SKILL.md.
-func updateTargetForDir(root, dir string, store *install.MetadataStore) (updateTarget, bool) {
+// A folder update replaces its entire directory. Keep walking through
+// ancestors of separate installs so --all updates those installs safely.
+func installParents(store *install.MetadataStore) map[string]bool {
+	parents := make(map[string]bool)
+	if store != nil {
+		for key, entry := range store.Entries {
+			rel := install.KeyToRelPath(key, entry)
+			for dir := path.Dir(rel); dir != "." && dir != "/" && !parents[dir]; dir = path.Dir(dir) {
+				parents[dir] = true
+			}
+		}
+	}
+	return parents
+}
+
+func updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool) {
 	rel, _ := filepath.Rel(root, dir)
 	if install.IsTrackedCheckout(dir) {
 		return updateTarget{name: rel, path: dir, isRepo: true}, true
 	}
 	entry := store.GetExact(rel)
-	if entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
+	if parents[filepath.ToSlash(rel)] || entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
 		return updateTarget{}, false
 	}
 	return updateTarget{name: rel, path: dir, meta: entry}, true

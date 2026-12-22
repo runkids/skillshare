@@ -180,6 +180,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
 	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
+	parents := installParents(metaStore)
 	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
@@ -203,7 +204,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-			if target, ok := updateTargetForDir(walkRoot, path, metaStore); ok {
+			if target, ok := updateTargetForDir(walkRoot, path, metaStore, parents); ok {
 				targets = append(targets, target)
 				return filepath.SkipDir
 			}

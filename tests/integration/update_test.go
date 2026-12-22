@@ -1330,6 +1330,14 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 					t.Errorf("%s was not updated: %s", name, got)
 				}
 			}
+			solo := filepath.Join(root, "solo", "SKILL.md")
+			sb.WriteFile(solo, "---\nname: solo\ndescription: Notes\n---\nOriginal.\n")
+			sb.RunCLIInDir(root, "install", "./solo", "--into", "team/pack", mode, "--json").AssertSuccess(t)
+			sb.WriteFile(solo, sb.ReadFile(solo)+"Changed.\n")
+			sb.RunCLIInDir(root, "update", "--all", mode, "--json").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(source, "team", "pack", "solo", "SKILL.md")); !strings.Contains(got, "Changed.") {
+				t.Errorf("nested install was not updated: %s", got)
+			}
 		})
 	}
 }
