@@ -258,7 +258,7 @@ func TestProjectScan_RescanOwnConfig(t *testing.T) {
 	initLocal := func(dir string) {
 		t.Helper()
 		sb.RunCLIInDir(dir, "init", "-p", "--targets", "claude", "--mode", "copy").AssertSuccess(t)
-		sb.WriteFile(filepath.Join(dir, ".skillshare", "skills", "local-note", "SKILL.md"), "---\nname: local-note\n---\n# Local\n")
+		sb.CreateProjectSkill(dir, "local-note", map[string]string{"SKILL.md": "---\nname: local-note\n---\n# Local\n"})
 		sb.RunCLIInDir(dir, "sync", "-p").AssertSuccess(t)
 	}
 	initLocal(early)
@@ -269,6 +269,12 @@ func TestProjectScan_RescanOwnConfig(t *testing.T) {
 	r := sb.RunCLI(append(args, "--sync", "--json")...)
 	r.AssertSuccess(t)
 	rows := scanRows(t, projectJSON(t, r))
+	if reason, _ := rows[late]["reason"].(string); !strings.Contains(reason, "skillshare project remove late") {
+		t.Errorf("late reason missing removal command: %q", reason)
+	}
+	if reason, _ := rows[early]["reason"].(string); strings.Contains(reason, "skillshare project remove") {
+		t.Errorf("early reason suggests removing an unregistered project: %q", reason)
+	}
 	for _, dir := range []string{early, late} {
 		if row := rows[dir]; row["result"] != "skipped" || row["skip"] != "own-config" || row["sync"] != nil {
 			t.Errorf("unexpected scan row: %v", row)
