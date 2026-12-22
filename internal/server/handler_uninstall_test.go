@@ -45,6 +45,19 @@ func installTrackedHookSetup(t *testing.T, s *Server, source, name string) strin
 	return root
 }
 
+func assertSetupHookRemoved(t *testing.T, cfg *config.Config, repo string) {
+	t.Helper()
+	var section struct {
+		Entries map[string]any `yaml:"entries"`
+	}
+	if err := cfg.Hooks.Decode(&section); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := section.Entries[config.SetupName(repo)]; ok {
+		t.Fatalf("orphaned setup hook for %s", repo)
+	}
+}
+
 func TestHandleUninstallRepo_DetachesTrackedSetup(t *testing.T) {
 	s, src := newTestServer(t)
 	installTrackedHookSetup(t, s, src, "_team-skills")
@@ -67,9 +80,7 @@ func TestHandleUninstallRepo_DetachesTrackedSetup(t *testing.T) {
 	if _, ok := loaded.TrackedSetups["_team-skills"]; ok {
 		t.Fatal("tracked setup declaration remains on disk")
 	}
-	if err := trackedsetup.CheckOwner(loaded, "_team-skills"); err != nil {
-		t.Fatalf("orphaned setup definitions: %v", err)
-	}
+	assertSetupHookRemoved(t, loaded, "_team-skills")
 }
 
 func TestHandleBatchUninstall_DetachesTrackedSetupsPersistently(t *testing.T) {
@@ -100,12 +111,8 @@ func TestHandleBatchUninstall_DetachesTrackedSetupsPersistently(t *testing.T) {
 	if len(loaded.TrackedSetups) != 0 {
 		t.Fatalf("tracked setup declarations remain on disk: %+v", loaded.TrackedSetups)
 	}
-	if err := trackedsetup.CheckOwner(loaded, "_one"); err != nil {
-		t.Fatalf("orphaned setup definitions: %v", err)
-	}
-	if err := trackedsetup.CheckOwner(loaded, "_two"); err != nil {
-		t.Fatalf("orphaned setup definitions: %v", err)
-	}
+	assertSetupHookRemoved(t, loaded, "_one")
+	assertSetupHookRemoved(t, loaded, "_two")
 }
 
 func TestHandleUninstallRepo_TrackedSetupDetachFailureIsVisible(t *testing.T) {
@@ -154,9 +161,7 @@ func TestHandleUninstallRepo_RecordOnlyDetachesTrackedSetup(t *testing.T) {
 	if len(loaded.TrackedSetups) != 0 {
 		t.Fatalf("tracked setup declarations remain after record-only removal: %+v", loaded.TrackedSetups)
 	}
-	if err := trackedsetup.CheckOwner(loaded, "_team-skills"); err != nil {
-		t.Fatalf("orphaned setup definitions: %v", err)
-	}
+	assertSetupHookRemoved(t, loaded, "_team-skills")
 }
 
 // Issue #190: a disabled skill (listed in .skillignore) must still be
