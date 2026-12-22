@@ -134,7 +134,7 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
-如果 source 中的資料夾包含 target 副本裡沒有的其他 skills，取代該資料夾會刪除它們，因此即使使用 `--force`，`collect` 也會跳過。如仍要收集，請在 target 中重新命名該 skill 的資料夾。
+如果 source 中的資料夾是群組（本身沒有 `SKILL.md`、用來存放 skills 的資料夾），或是內含 target 副本所沒有的 skills 的 skill，取代該資料夾可能會刪除其中的 skills，因此即使使用 `--force`，`collect` 也會跳過。如仍要收集，請在 target 中重新命名該 skill 的資料夾。
 
 ## 工作流程
 
