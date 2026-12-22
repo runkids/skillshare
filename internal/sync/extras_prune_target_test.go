@@ -154,6 +154,20 @@ func TestClearExtraTarget_SymlinkTargetThatCannotBeInspectedReportsError(t *test
 	}
 }
 
+func TestClearExtraTarget_CopyTargetWithEmptyManagedSetThatCannotBeInspectedReportsError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows reports a path under a file as not-exist, which is safe to forget")
+	}
+	notDir := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(notDir, []byte("x"), 0644)
+
+	_, kept, errs := ClearExtraTarget("", t.TempDir(), filepath.Join(notDir, "docs"), "", "copy", map[string]bool{})
+
+	if kept || len(errs) == 0 {
+		t.Errorf("kept = %v, errs = %v; want an error", kept, errs)
+	}
+}
+
 func TestClearExtraTarget_KeepsRealDirectoryThatResolvesToSource(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "docs")

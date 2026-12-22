@@ -805,9 +805,6 @@ func LinksTo(link, dir string) bool {
 }
 
 func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pruned int, errors []string) {
-	if len(managedFiles) == 0 {
-		return 0, nil
-	}
 	if _, err := os.Lstat(targetPath); err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil
