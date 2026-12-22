@@ -1330,9 +1330,9 @@ func TestUpdate_MissingSources(t *testing.T) {
 	}
 	result := sb.RunCLI("update", "--all")
 	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "! Nothing updated, 2 skipped")
 	for _, name := range names {
-		result.AssertAnyOutputContains(t, name+":")
-		result.AssertAnyOutputContains(t, filepath.Join(sb.Root, name))
+		result.AssertAnyOutputContains(t, name+": source path does not exist: "+filepath.Join(sb.Root, name))
 	}
 }
 

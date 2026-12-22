@@ -276,7 +276,6 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	}
 
 	startUpdate := time.Now()
-	// Parse source and reinstall
 	source, err := install.RecordedSource(meta, uc.parseOpts)
 	if err != nil {
 		return updateResult{skipped: 1}, fmt.Errorf("invalid source in metadata: %w", err)
@@ -317,7 +316,6 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
 		}
 
-		// Stale skill: subdir deleted from upstream
 		if isStaleError(err) {
 			// A merge reaches here with an edited skill, which only --force may discard.
 			if modified {
@@ -327,11 +325,13 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 				return updateResult{skipped: 1}, nil
 			}
 			if uc.opts.prune {
-				if pruneErr := pruneSkill(skillPath, skillName, uc); pruneErr == nil {
-					pruneRegistry([]string{skillName}, uc)
-					printUpdateRow(ui.MarkWarn, skillName, "pruned — deleted upstream", 0)
-					return updateResult{pruned: 1}, nil
+				if pruneErr := pruneSkill(skillPath, skillName, uc); pruneErr != nil {
+					printUpdateRow(ui.MarkFail, skillName, pruneErr.Error(), 0)
+					return updateResult{skipped: 1}, pruneErr
 				}
+				pruneRegistry([]string{skillName}, uc)
+				printUpdateRow(ui.MarkWarn, skillName, "pruned — deleted upstream", 0)
+				return updateResult{pruned: 1}, nil
 			}
 			printUpdateRow(ui.MarkWarn, skillName, "stale — deleted upstream", 0)
 			displayStaleWarning([]string{skillName})

@@ -757,7 +757,7 @@ func UpdateSummary(stats UpdateStats) {
 		}
 	}
 	mark := MarkOK
-	if stats.SecurityFailed > 0 || stats.Declined > 0 {
+	if stats.Failed || stats.SecurityFailed > 0 || stats.Declined > 0 {
 		mark = MarkWarn
 	}
 	fmt.Println()
@@ -766,6 +766,7 @@ func UpdateSummary(stats UpdateStats) {
 
 // UpdateStats holds statistics for update summary
 type UpdateStats struct {
+	Failed         bool
 	Updated        int
 	UpToDate       int
 	Skipped        int

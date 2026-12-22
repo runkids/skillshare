@@ -71,16 +71,16 @@ func TestUpdate_LocallyModifiedSkillCountedOnceOnFetchFailure(t *testing.T) {
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
 	remote, _ := setupGroupedSkills(t, sb, "alpha", "beta")
-
 	if err := os.WriteFile(filepath.Join(sb.SourcePath, "alpha", "SKILL.md"), []byte("# my edit\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	sb.RunCLI("update", "alpha", "--dry-run").AssertSuccess(t)
-
 	if err := os.RemoveAll(remote); err != nil {
 		t.Fatal(err)
 	}
-	if got := runUpdateAllJSON(t, sb); got.Skipped != 2 {
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
+	result.AssertExitCode(t, 1)
+	if got := parseMergeJSON(t, result.Stdout); got.Skipped != 2 {
 		t.Fatalf("update --all: got %+v, want 2 skipped", got)
 	}
 }

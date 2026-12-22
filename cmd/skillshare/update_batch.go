@@ -113,18 +113,22 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var result updateResult
 	var auditEntries []batchAuditEntry
 	var blockedEntries []batchBlockedEntry
-	var staleNames []string
-	var modifiedNames []string
+	var staleNames, modifiedNames []string
 	var notMergedEntries []batchBlockedEntry
 	var prunedNames []string
 	var missingRepoNames []string
-	var statusFailedEntries []batchBlockedEntry
-	var failedEntries []batchBlockedEntry
+	var statusFailedEntries, failedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
 	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
+
+	recordFailure := func(name, kind string, err error) {
+		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
+		result.record(item)
+		failedEntries = append(failedEntries, batchBlockedEntry{name: item.Name, errMsg: item.Error})
+	}
 
 	// Group skills by RepoURL to optimize updates
 	repoGroups := make(map[string][]updateTarget)
@@ -207,8 +211,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &opErr) {
-				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
-				failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				recordFailure(t.name, "repo", err)
 			} else {
 				if errors.As(err, &dirtyRepo) {
 					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -344,8 +347,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 							prunedNames = append(prunedNames, t.name)
 							result.pruned++
 						} else {
-							result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: pruneErr.Error()})
-							failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: pruneErr.Error()})
+							recordFailure(t.name, "skill", pruneErr)
 						}
 					} else {
 						staleNames = append(staleNames, t.name)
@@ -356,8 +358,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 					blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 					result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 				} else {
-					result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
-					failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+					recordFailure(t.name, "skill", err)
 				}
 			} else if res := batchResult.Results[subdir]; res != nil {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
@@ -402,8 +403,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 						prunedNames = append(prunedNames, t.name)
 						result.pruned++
 					} else {
-						result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: pruneErr.Error()})
-						failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: pruneErr.Error()})
+						recordFailure(t.name, "skill", pruneErr)
 					}
 				} else {
 					staleNames = append(staleNames, t.name)
@@ -414,8 +414,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 			} else {
-				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
-				failedEntries = append(failedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				recordFailure(t.name, "skill", err)
 			}
 		} else if installRes != nil && installRes.Action == "up-to-date" {
 			result.upToDate++
@@ -469,6 +468,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			Pruned:         result.pruned,
 			Declined:       declined,
 			SecurityFailed: len(blocked),
+			Failed:         slices.ContainsFunc(result.items, func(item updateJSONItem) bool { return item.Status == "failed" }),
 			Duration:       time.Since(start),
 		})
 	} else {
