@@ -10,9 +10,8 @@ extras, but their source must be a local directory. When that directory is
 missing, extras sync skips it. Every consumer has to acquire the files itself.
 
 This proposal addresses #434 alone. It adds an acquisition step and leaves
-extras sync modes unchanged. #239 stays the broader roadmap discussion.
-Neither issue currently has the `approved` label. Any implementation offered
-with this proposal is an unapproved reference implementation.
+extras sync modes unchanged. #239 stays the broader roadmap discussion. #892
+is a reference implementation offered for feedback.
 
 ## Proposed Solution
 
@@ -27,8 +26,10 @@ through the existing Git installer: a sparse checkout, then a full clone if
 that fails. A source without a subdirectory installs the whole repository. The
 config entry gets a new `remote:` field and an optional `branch:`. With
 `source:` unset, existing source resolution finds the files and sync modes
-stay as they are. `remote:` and `source:` are mutually exclusive. Only the
-top-level `extras` list supports remote extras, not `projects[].extras`.
+stay as they are. `remote:` and `source:` are mutually exclusive. In both
+config schemas, `targets` becomes optional for an extra with `remote:`; local
+extras still require it. Only the top-level `extras` list supports remote
+extras, not `projects[].extras`.
 
 Then the existing commands choose delivery and sync:
 
@@ -38,8 +39,7 @@ skillshare sync extras -p
 ```
 
 If the files are missing, sync still skips the extra and now names the install
-command that restores it. Git submodule contents are not fetched. To use a
-submodule's files, install from that repository directly.
+command that restores it. Git submodule contents are not fetched.
 
 **Pins.** After the fetch, the full commit Git checked out and the file hashes
 go in the extras root's `.metadata.json`. A directory extra also gets its Git
@@ -97,7 +97,7 @@ and `.skillshare` directories.
 **Credentials.** A remote with URL credentials, a query or a fragment is
 refused, because the remote is stored in config and the lock. A username-only
 SSH remote such as `git@host:...` is allowed. Private sources use Git's own
-credentials or the existing token variables. Skill sources are unchanged.
+credentials or the existing token variables.
 
 **Names and removal.** `--name` names the extra; without it the name comes
 from the source. A same-named extra that is local or has another remote blocks
@@ -107,13 +107,15 @@ needs `--update`. `extras remove` drops the config entry and, in a project,
 the pin. It keeps the downloaded files, their metadata and the ignore rules.
 Reinstalling from the same source then fetches the current commit if those
 files are unchanged; replacing edited files requires `--force`. To rename a
-remote extra, remove it and install it under the new name. `extras init`
-refuses to turn a remote extra into a local one, even with `--force`. Remove
-it, its kept files, metadata entry and ignore rule first.
+remote extra, remove it and install it under the new name. The dashboard also
+drops the pin when it removes a remote extra, and refuses to rename one.
+`extras init` refuses to turn a remote extra into a local one, even with
+`--force`. Remove it, its kept files, metadata entry and ignore rule first.
 
 **Copy targets.** After an update, copy-mode targets keep their existing
 conflict rule: a changed file needs `sync extras --force`, as for any local
-extra whose source changed.
+extra whose source changed. Files deleted upstream stay in copy-mode targets,
+converted files included, because sync does not prune them.
 
 **Older binaries.** Released binaries never open `extras.lock.json`, so their
 skill installs cannot drop extras pins. They ignore `remote:` and `branch:` on
@@ -148,8 +150,7 @@ Upgrade every machine that writes the config before using remote extras.
 
 This is one acquisition behavior with its config, lock, restore, update,
 audit, completion, schema, documentation and translation work. See
-[#892](https://github.com/runkids/skillshare/pull/892) for the reference
-implementation and its verification.
+[#892](https://github.com/runkids/skillshare/pull/892) for its verification.
 
 Excluded: a dashboard install or update flow, separate update and check
 commands for extras, single-file acquisition, hub catalog selection, URL
@@ -167,6 +168,5 @@ These are proposed choices for maintainer feedback, not claims of approval:
    With `--json`, skills move only with `--force`; extras move without it.
 5. Is repeating the install with `--update` enough for updates?
 6. Is fetching extras with Git only acceptable, without the Contents API?
-7. Should the wider audit scan and the URL credential refusal stay limited to
-   extras here?
+7. Should the wider audit scan and URL credential refusal stay extras-only?
 8. Should `--frozen` stay skills-only, or also verify extras pins?
