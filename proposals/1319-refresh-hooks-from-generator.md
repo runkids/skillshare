@@ -70,10 +70,12 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 
 ### Later: `hooks refresh <name>`
 
-- It runs the generators once, shows the same differences, asks, and saves that output to the config. If any generator fails, or the entry is edited while they run, nothing is saved.
+- It runs the generators once, shows the same differences, asks, and saves that output to the config. If any generator fails, or the config file is edited while they run, nothing is saved.
 - It never writes Agent files. `hooks sync` publishes the result as it does today, with the same conflict checks and backups.
-- `--dry-run` saves nothing, and `--revision` works as on other hook commands. Without a terminal, nothing is saved, so a scheduled refresh only shows the differences.
-- The generated events replace the binding's `events` as a whole. A handler added by hand shows as removed lines before the question; one worth keeping belongs in its own entry. `generator`, `files`, `description`, `enabled` and other bindings stay. YAML comments inside the entry are lost, as with `hooks edit`.
+- `--dry-run` saves nothing and prints a *revision*, an ID that changes if the config file, the generated hooks or the affected Agent files change. Without a terminal, `refresh` saves only when given the `--revision` of a preview someone has reviewed; a bare scheduled refresh only shows the differences.
+- Skillshare does not check generated commands for portability. The options in `generator`, such as `--executable kata`, keep local paths out. If a local path appears in the differences, the user should decline and correct those options.
+- The generated events replace the binding's `events` as a whole, so a binding with a `generator` must hold every event that generator writes. `hooks import` can save one entry per event; those must be merged into one entry, and the others removed, before `refresh`. Otherwise the same handlers run twice.
+- A handler added by hand shows as removed lines before the question; one worth keeping belongs in its own entry. `generator`, `files`, `description`, `enabled` and other bindings stay. YAML comments inside the entry are lost, as with `hooks edit`.
 
 ### When a generator may run
 
@@ -87,8 +89,9 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 - `generator` is added to `Binding` in `internal/hooks/model.go` and to `schemas/hooks.schema.json`. It must contain `{config}`.
 - The first version covers Agents that keep hooks as a map of events in one shared file: Claude Code, Codex, Gemini CLI, Cursor, Factory Droid, Qwen Code and Muse Code, and extra accounts of these. Antigravity, Copilot, Git and Agents whose hooks are code are left out.
 - Existing code reads the generated file (`parseNative`), validates it (`validateEntry`), compares events (`eventChanges`) and saves only if nothing changed since the preview (`PreviewMutation`, `Mutate`). No new dependency.
+- One check must be added: `PreviewMutation` reads the config again after the generators finish, so it would accept an edit made while they ran and then replace it. `refresh` must remember the config file's contents from before the generators start, and stop if the preview reads anything different.
 - The dashboard's hook editor rebuilds a binding from the fields it knows (`bindingToDraft` and `draftToBinding` in `ui/src/components/hooks/hooksView.ts`). It must keep `generator` from the first version on, or saving there would delete it. `hooks import --replace`, `hooks add --replace` and `hooks edit` replace the whole entry, so they also remove `generator` unless the new entry has it.
-- First tests, with a fake generator: a saved 10 against a generated 3 is reported while the config and Agent files stay byte-identical; `list`, `sync` and project mode never start the generator; `refresh` without a terminal saves nothing.
+- First tests, with a fake generator: a saved 10 against a generated 3 is reported while the config and Agent files stay byte-identical; `list`, `sync` and project mode never start the generator; without a terminal, `refresh` saves nothing on its own or with an outdated `--revision`, and saves with the reviewed one; an entry edited while the generator runs keeps that edit, and `refresh` saves nothing.
 
 One cost for users: older Skillshare versions reject unknown keys and refuse the whole hooks section. Every machine sharing the config must be upgraded before `generator` is added.
 
