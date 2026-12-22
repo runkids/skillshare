@@ -9,7 +9,7 @@ before the filter was added.
 - Global-mode agent filters under `targets.<name>.agents`
 - Include filter keeps only matching agents and prunes prior non-matching links
 - Exclude filter removes matching agents from the target on re-sync
-- Nested agent paths are filtered by flattened target filename
+- Nested agent paths are filtered by flattened target filename without `.md`
 
 ## Environment
 
@@ -141,7 +141,7 @@ Expected:
 - draft-notes present=no
 - draft-checklist present=no
 
-### 3. Nested agents are filtered by flattened target filename
+### 3. Nested agents are filtered by flattened target filename without `.md`
 
 ```bash
 set -e
@@ -187,4 +187,4 @@ Expected:
 
 - Include filters prune already-synced non-matching agents on the next `sync agents`
 - Exclude filters remove matching agents from the target while keeping non-matching ones
-- Nested agent paths are matched against flattened target filenames
+- Nested agent paths are matched against flattened target filenames without `.md`
