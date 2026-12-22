@@ -185,7 +185,7 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 
 func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
 	src, dst := t.TempDir(), t.TempDir()
-	writeTestFile(t, src, "guide.md", "root")
+	writeTestFile(t, src, "a/guide.md", "one")
 	writeTestFile(t, src, "writing/guide.md", "original")
 	writeTestFile(t, dst, "guide.md", "revision")
 	m := extrasListTUIModel{

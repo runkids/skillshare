@@ -1124,25 +1124,23 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 		}
 
 		destRel := rel
-		if target.Flatten {
-			destRel = filepath.Base(rel)
-		}
 		matches := byName[rel]
-		switch len(matches) {
-		case 0:
+		if len(matches) > 0 {
+			destRel = matches[0] // Flatten keeps the first path in source order.
+		}
+		if target.Flatten && contentEqual(filepath.Join(sourceDir, destRel), path) {
+			result.Skipped++
+			return nil
+		}
+		if len(matches) == 0 {
+			if target.Flatten {
+				destRel = filepath.Base(rel)
+			}
 			if !filter.keeps(destRel) {
 				result.Skipped++
 				return nil
 			}
-		case 1:
-			destRel = matches[0]
-		default:
-			for _, match := range matches {
-				if contentEqual(filepath.Join(sourceDir, match), path) {
-					result.Skipped++
-					return nil
-				}
-			}
+		} else if len(matches) > 1 && destRel != rel {
 			result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: several source files have this name: %s", rel, strings.Join(matches, ", ")))
 			return nil
 		}
