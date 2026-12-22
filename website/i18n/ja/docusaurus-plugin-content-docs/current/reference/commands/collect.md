@@ -136,19 +136,6 @@ Local agents in targets
 
 複数のターゲットに同じ名前のアイテムがある場合、`collect --all` はターゲット名の順で最初のターゲットのものを収集し、残りをスキップします。`--force` を付けても同じです。
 
-```bash
-$ skillshare collect --all
-Local skills in targets
-  notes  claude · ~/.claude/skills/notes
-  notes  cursor · ~/.cursor/skills/notes
-? Collect these skills to source? [y/N] y
-
-✓ notes  copied to source
-! notes  in more than one target; selected the one from claude
-
-! Collected 1 skill, 1 skipped · 0.0s
-```
-
 別のターゲットのものを使うには、`skillshare collect cursor`（agent は `skillshare collect agents cursor`）のようにそのターゲットを指定して収集します。ソースに同じ名前がすでにある場合は `--force` を付けてください。
 
 ## ワークフロー
