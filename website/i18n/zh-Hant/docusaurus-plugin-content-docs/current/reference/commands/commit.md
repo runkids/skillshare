@@ -51,7 +51,7 @@ flowchart TD
 | `extras` | Extras source（`~/.config/skillshare/extras/`） |
 | `root` | Config root（`~/.config/skillshare/`）— 在同一個 repo 中對 skills + agents + extras 一併進行版本控制 |
 
-如果 `git_root` 已變更，但 git repo 仍位於另一個 scope 的目錄中，`commit` 會印出「Git root mismatch」錯誤，並提供兩種解決方式：在設定的 scope 上開始一個全新的儲存庫，或把 `git_root` 改回儲存庫所在的 scope。請參閱 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+如果 `git_root` 已變更，但 git repo 仍位於另一個 scope 的目錄中，`commit` 會印出「Git root mismatch」錯誤，並說明解決方式：把 `git_root` 改回儲存庫所在的 scope，或在可行時，在設定的 scope 上開始一個全新的儲存庫。請參閱 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
 
 ## Prerequisites
 

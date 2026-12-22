@@ -51,7 +51,7 @@ flowchart TD
 | `extras` | Extras source (`~/.config/skillshare/extras/`) |
 | `root` | Config root (`~/.config/skillshare/`) — skills + agents + extras를 하나의 repo에서 버전 관리 |
 
-`git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `commit`은 두 가지 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. 설정된 scope에서 새 repo를 시작하거나, `git_root`를 repo가 있는 scope로 되돌리면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+`git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `commit`은 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. `git_root`를 repo가 있는 scope로 되돌리거나, 가능한 경우 설정된 scope에서 새 repo를 시작하면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 ## 사전 준비 사항
 

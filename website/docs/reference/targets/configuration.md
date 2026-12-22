@@ -1100,16 +1100,24 @@ Set during init with `skillshare init --git-root <scope>`, or with **Change sett
 Switch the scope headlessly on an already-initialized setup:
 
 ```bash
-git init "<scope-dir>"               # skip if the scope directory already has its own repo
 skillshare init --git-root <scope>   # global mode; add -g if your cwd is a project
 ```
 
-The second command reuses the repo at the new scope directory, persists `git_root` to config, and does not prompt or require `--remote`. Run `git init` first because `skillshare init` creates no repo in a directory that is already inside one, such as `skills` when the existing repo is at `root`. Neither command moves an existing repo — switching scope means "start versioning a different directory", not "relocate history":
+This creates a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does not move an existing repo — switching scope means "start versioning a different directory", not "relocate history":
 
-- **Fresh history** — run both commands above to start an empty repo at the new scope.
+- **Fresh history** — run the command above. If the scope directory is already inside another repo, as `skills` is when the existing repo is at `root`, the command creates no repo there. Run `git init` first:
+
+  ```bash
+  git init "<scope-dir>"
+  # Only if Git has no user.name and user.email; without them, commits fail
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
 - **Keep history** — leave `git_root` at, or set it back to, the scope that has the repo. Do not move `.git` to another scope's directory: file paths in the repo are relative to the scope's directory, so the next `push` would delete or move files on the remote.
 
-You can also edit `git_root` in `config.yaml` directly. However it was changed, if `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error that offers both options: the two commands for a fresh repo, or the `git_root` value that keeps using the existing one.
+You can also edit `git_root` in `config.yaml` directly. However it was changed, if `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error. It always offers the `git_root` value that keeps using the existing repo, and offers `skillshare init --git-root <scope>` where that command can create a new one.
 
 :::note Global mode only
 `git_root` applies to global mode only. Project mode uses the `.skillshare/` directory and does not support this field.

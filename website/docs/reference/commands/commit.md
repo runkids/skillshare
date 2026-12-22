@@ -52,7 +52,7 @@ flowchart TD
 | `extras` | Extras source (`~/.config/skillshare/extras/`) |
 | `root` | Config root (`~/.config/skillshare/`) — versions skills + agents + extras in one repo |
 
-If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error with two ways to fix it: start a fresh repo at the configured scope, or set `git_root` back to the scope that has the repo. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
+If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error that says how to fix it: set `git_root` back to the scope that has the repo or, where possible, start a fresh repo at the configured scope. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
 
 ## Prerequisites
 

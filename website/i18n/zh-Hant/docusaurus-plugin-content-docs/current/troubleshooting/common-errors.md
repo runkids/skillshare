@@ -263,17 +263,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這會發生在你編輯 `config.yaml` 中的 `git_root` 時，或是既有儲存庫在 `root`、而你只執行了 `skillshare init --git-root <scope>` 時：該 scope 目錄已經位於那個儲存庫之內，因此不會建立新的儲存庫。切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這會發生在你編輯 `config.yaml` 中的 `git_root` 時，或是你對一個已經位於另一個儲存庫之內的目錄（例如既有儲存庫在 `root` 時的 `skills`）執行 `skillshare init --git-root <scope>` 時：該指令不會在其中建立新的儲存庫。切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解決方法：** 從錯誤訊息印出的兩個選項中選一個：
+**解決方法：** 把 `git_root` 改回去以保留歷史紀錄，或開始一個全新的儲存庫：
 ```bash
-# 在設定的 scope 上開始一個全新的儲存庫（沒有歷史紀錄）
-git init "<scope-dir>"
-skillshare init --git-root <scope>
-
-# 或繼續使用既有的儲存庫，保留歷史紀錄：把 config.yaml 的 git_root 改回去
+# 繼續使用既有的儲存庫，保留歷史紀錄：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
+
+# 或在設定的 scope 上開始一個全新的儲存庫（沒有歷史紀錄）
+skillshare init --git-root <scope>
 ```
+
+當該 scope 目錄位於另一個儲存庫之內時，錯誤訊息不會提供 `skillshare init` 選項。要在那裡開始全新的儲存庫，請在 init 指令之前先執行 `git init "<scope-dir>"`；參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)，其中也說明了所需的 Git 身分。
 
 ### `tracked repository clone is missing`
 

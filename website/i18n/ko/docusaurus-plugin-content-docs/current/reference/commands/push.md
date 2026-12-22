@@ -45,7 +45,7 @@ flowchart TD
 
 ## Git Root Scope
 
-`push`는 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `push`는 두 가지 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. 설정된 scope에서 새 repo를 시작하거나, `git_root`를 repo가 있는 scope로 되돌리면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+`push`는 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `push`는 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. `git_root`를 repo가 있는 scope로 되돌리거나, 가능한 경우 설정된 scope에서 새 repo를 시작하면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 `git_root: root`에서 아직 push하지 않은 commit이 `config.yaml` 또는 `config.yaml/` 아래 파일을 추가하거나 수정했다면, 이후 commit에서 삭제했더라도 `push`는 거부됩니다. `--pull`과 `--dry-run`에도 적용되며 staging이나 pull 전에 검사합니다. dry-run은 아무것도 변경하지 않습니다. 오류에는 해당 commit hash가 표시됩니다. `push`가 보내는 remote(upstream remote, 첫 push 전에는 `origin`)의 어떤 ref에도 포함되지 않은 commit을 아직 push하지 않은 것으로 보므로, 그 remote에 이미 있는 history는 거부되지 않습니다. `push`는 `push.default`나 `remote.pushDefault`와 관계없이 항상 현재 branch만 그 remote로 보냅니다.
 

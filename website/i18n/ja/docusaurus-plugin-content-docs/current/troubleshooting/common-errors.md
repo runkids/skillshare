@@ -281,21 +281,24 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 **原因:** `config.yaml` の `git_root` が git リポジトリのないスコープディレクトリを指しているが、
 別のスコープディレクトリにはリポジトリがある。これは、`config.yaml` の `git_root` を直接
-編集した場合や、既存のリポジトリが `root` にある状態で `skillshare init --git-root <scope>` だけを
-実行した場合に発生します。後者では、スコープディレクトリがすでにそのリポジトリの内側にあるため、
-新しいリポジトリは作成されません。スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
+編集した場合や、既存のリポジトリが `root` にある場合の `skills` のように、すでに別のリポジトリの内側にある
+ディレクトリに対して `skillshare init --git-root <scope>` を実行した場合に発生します。後者では、このコマンドはそこに
+新しいリポジトリを作成しません。スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
 ことであり、「既存の履歴を移動する」ことではありません。
 [`git_root`](/docs/reference/targets/configuration#git-root) を参照してください。
 
-**解決策:** エラーが表示する2つのオプションのいずれかを選んでください。
+**解決策:** `git_root` を戻して履歴を保持するか、新しいリポジトリを開始してください。
 ```bash
-# 設定されているスコープに新しいリポジトリを開始する（履歴なし）
-git init "<scope-dir>"
-skillshare init --git-root <scope>
-
-# または既存のリポジトリを履歴ごと使い続ける: config.yaml の git_root を戻す
+# 既存のリポジトリを履歴ごと使い続ける: config.yaml の git_root を戻す
 #   git_root: <scope-that-has-the-repo>
+
+# または設定されているスコープに新しいリポジトリを開始する（履歴なし）
+skillshare init --git-root <scope>
 ```
+
+スコープディレクトリが別のリポジトリの内側にある場合、エラーに `skillshare init` のオプションは表示されません。
+そこで新しく開始するには、init コマンドの前に `git init "<scope-dir>"` を実行してください。必要な Git の identity も含め、
+詳細は [init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) を参照してください。
 
 ### `tracked repository clone is missing`
 
