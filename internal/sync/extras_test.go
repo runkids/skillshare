@@ -1147,6 +1147,20 @@ func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
 }
 
 func TestCollectExtraFiles_FlattenNestedTarget(t *testing.T) {
+	t.Run("unchanged nested copy after flattened edit", func(t *testing.T) {
+		rel := filepath.Join("writing", "guide.md")
+		src, dst := setupExtrasTest(t, map[string]string{rel: "original"})
+		writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+		writeFile(t, filepath.Join(dst, rel), "original")
+		want := "skipped " + rel + ": name conflicts with source: " + rel
+		for _, dryRun := range []bool{true, false} {
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true, DryRun: dryRun})
+			if err != nil || result.Collected != 1 || len(result.Errors) != 1 || result.Errors[0] != want {
+				t.Errorf("dryRun=%t: collect = %+v, %v", dryRun, result, err)
+			}
+		}
+	})
+
 	for _, tc := range []struct {
 		name, source, nested       string
 		collected, skipped, errors int

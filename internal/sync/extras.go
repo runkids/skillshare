@@ -1132,7 +1132,7 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 			syncedRel = matches[0] // Flatten keeps the first path in source order.
 		}
 		switch {
-		case target.Flatten && contentEqual(filepath.Join(sourceDir, syncedRel), path),
+		case target.Flatten && !claimed[filepath.Join(sourceDir, syncedRel)] && contentEqual(filepath.Join(sourceDir, syncedRel), path),
 			len(matches) == 0 && !filter.keeps(destRel):
 			result.Skipped++
 			return nil
