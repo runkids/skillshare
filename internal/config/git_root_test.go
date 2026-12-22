@@ -1,8 +1,10 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +77,40 @@ func TestGitRootMismatch(t *testing.T) {
 	}
 	if _, _, m := cfg.GitRootMismatch(); m {
 		t.Errorf("configured root has a repo: expected no mismatch")
+	}
+}
+
+func TestGitRootSources(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	out := t.TempDir()
+	rules := filepath.Join(BaseDir(), "extras", "rules")
+	for _, tc := range []struct {
+		name     string
+		cfg      Config
+		want     map[string]bool
+		warnings []string
+	}{
+		{"skills scope", Config{}, map[string]bool{".": true}, nil},
+		{"kept extra", Config{GitRoot: "root", Source: filepath.Join(out, "skills"), Extras: []ExtraConfig{{Name: "rules", Source: rules}}}, map[string]bool{"skills": false, "agents": true, "extras": false, "extras/rules": true}, []string{"skills", "extras"}},
+		{"project files", Config{GitRoot: "root", Projects: map[string]ManagedProject{
+			"missing": {Name: "demo", Extras: []ExtraConfig{{Name: "a", File: "a.md", Source: out}, {Name: "b", File: "b.md"}}},
+		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/demo/a.md": false, "extras/projects/demo/b.md": true}, []string{"extras/projects/demo/a.md"}},
+		{"missing projects", Config{GitRoot: "root", Projects: map[string]ManagedProject{
+			"one": {Name: "one", Extras: []ExtraConfig{{Name: "a", Source: out}}},
+			"two": {Name: "two", Extras: []ExtraConfig{{Name: "b", Source: out}}},
+		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/one": false, "extras/projects/two": false}, []string{"extras/projects/one", "extras/projects/two"}},
+		{"custom parent", Config{GitRoot: "extras", ExtrasSource: t.TempDir(), Extras: []ExtraConfig{{Name: "rules", Source: out}}}, map[string]bool{".": true, "rules": false}, []string{"extras/rules"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, warnings := tc.cfg.GitRootSources()
+			if !maps.Equal(got, tc.want) || len(warnings) != len(tc.warnings) {
+				t.Fatalf("got %v, %v", got, warnings)
+			}
+			for _, name := range tc.warnings {
+				if !strings.Contains(strings.Join(warnings, "\n"), "The "+name+" source ") {
+					t.Errorf("missing %s in %v", name, warnings)
+				}
+			}
+		})
 	}
 }

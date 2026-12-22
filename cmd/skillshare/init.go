@@ -305,7 +305,7 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 			}
 			// Commit any uncommitted source files so push/pull work cleanly
 			if !opts.dryRun {
-				if err := commitSourceFiles(gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+				if err := commitSourceFiles(gitRoot, cfg); err != nil {
 					ui.Warning("Failed to commit source files: %v", err)
 				}
 			}
@@ -569,13 +569,17 @@ func printGitIdentityNote(dir string) {
 
 // commitSourceFiles creates a single commit with all source files
 // (.gitignore, copied skills, installed skills).
-func commitSourceFiles(sourcePath, skills string) error {
+func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	gitDir := filepath.Join(sourcePath, ".git")
 	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 		return nil
 	}
 
-	printSourceLinkWarnings(sourcePath, skills, "init", nil)
+	folders, _ := cfg.GitRootSources()
+	if err := gitops.CheckMovedSources(sourcePath, folders); err != nil {
+		return err
+	}
+	printSourceLinkWarnings(sourcePath, cfg.EffectiveSkillsSource(), "init", nil)
 	addCmd := gitenv.Command("add", ".")
 	addCmd.Dir = sourcePath
 	if out, err := addCmd.CombinedOutput(); err != nil {

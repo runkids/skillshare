@@ -912,3 +912,39 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestGitOutsideSource(t *testing.T) {
+	s, _ := newTestServer(t)
+	outside := filepath.Join(t.TempDir(), "skills")
+	setServerGitRoot(t, "root", outside)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	git("remote", "add", "origin", testutil.SetupBareRemoteRepo(t, t.TempDir()))
+	addSkill(t, filepath.Join(base, "skills"), "demo")
+	git("add", "skills")
+	git("commit", "-m", "track skills")
+	head := git("rev-parse", "HEAD")
+	if err := os.Rename(filepath.Join(base, "skills"), outside); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-u", "skills")
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"message":"x"}`)))
+		if rr.Code != 400 || !strings.Contains(rr.Body.String(), "skills/demo") || git("rev-parse", "HEAD") != head {
+			t.Fatalf("%s: %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+	git("commit", "-m", "Stop tracking skills")
+	for _, body := range []string{`{"dryRun":true}`, `{}`, `{}`} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(body)))
+		if rr.Code != 200 || !strings.Contains(rr.Body.String(), outside) || !strings.Contains(rr.Body.String(), "Warning:") {
+			t.Fatalf("%d %s", rr.Code, rr.Body.String())
+		}
+	}
+}

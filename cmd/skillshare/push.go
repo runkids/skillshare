@@ -258,15 +258,23 @@ func cmdPush(args []string) (err error) {
 	}
 
 	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
-	if sweep.hasNotice() {
+	folders, warnings := cfg.GitRootSources()
+	if sweep.hasNotice() || len(warnings) > 0 {
 		spinner.Stop()
 		sweep.printNotices(source)
+		for _, warning := range warnings {
+			ui.Warning("%s", warning)
+		}
 		if len(sweep.nested) > 0 {
 			return errNestedRepos // would push empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
 	changes, err := getGitChanges(source)
 	if err != nil {
 		spinner.Fail("Failed to check git status")

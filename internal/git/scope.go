@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -672,4 +673,48 @@ func isGitlink(dir, sub string) bool {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(out)), "160000")
+}
+
+// CheckMovedSources refuses deletions owned by a moved source before staging.
+func CheckMovedSources(dir string, folders map[string]bool) error {
+	for _, active := range folders {
+		if !active {
+			return checkSourceDeletions(dir, folders)
+		}
+	}
+	return nil
+}
+
+func checkSourceDeletions(dir string, folders map[string]bool) error {
+	cmd := gitenv.Command("status", "--porcelain", "-z", "--no-renames", "--untracked-files=no")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("check moved sources: %w", err)
+	}
+	count, first := 0, ""
+	for entry := range strings.SplitSeq(string(out), "\x00") {
+		if len(entry) < 4 || (entry[0] != 'D' && entry[1] != 'D') {
+			continue
+		}
+		// The most specific configured source owns the file.
+		for p := entry[3:]; ; p = path.Dir(p) {
+			if active, ok := folders[p]; ok {
+				if !active {
+					if count == 0 {
+						first = entry[3:]
+					}
+					count++
+				}
+				break
+			}
+			if p == "." {
+				break
+			}
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	return fmt.Errorf("refusing to delete %d tracked file(s) from moved sources, including %q. Other machines would lose these files on pull.\nMove the source back and restore its path in config.yaml, or stop tracking it intentionally (this commits every pending change to tracked files):\ngit -C %s commit -a -m \"Stop tracking moved sources\"\nskillshare push", count, first, shellQuoteLink(dir))
 }

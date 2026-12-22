@@ -1206,3 +1206,51 @@ func normalizeAuditBlockThreshold(v string) (string, error) {
 		return "", fmt.Errorf("unsupported value %q", v)
 	}
 }
+
+// GitRootSources maps Git paths to active (true) or moved (false) sources.
+// Only warn for sources whose conventional location belongs to this scope.
+func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
+	root := sourcewalk.Canonical(c.EffectiveGitRoot())
+	base, extras := BaseDir(), c.EffectiveExtrasSource()
+	folders = make(map[string]bool)
+	relative := func(dir string) (string, bool) {
+		rel, err := filepath.Rel(root, sourcewalk.Canonical(dir))
+		return filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
+	}
+	check := func(name, source string, defaults ...string) {
+		if rel, ok := relative(source); ok {
+			folders[rel] = true
+			return
+		}
+		for _, dir := range defaults {
+			if rel, ok := relative(dir); ok {
+				if !folders[rel] {
+					folders[rel] = false
+				}
+				warnings = append(warnings, fmt.Sprintf("The %s source %s is outside the Git repository, so it is not backed up there.", name, source))
+			}
+		}
+	}
+	for _, name := range []string{"skills", "agents", "extras"} {
+		check(name, ScopeDir(c, name), filepath.Join(base, name))
+	}
+	checkExtra := func(extra ExtraConfig, dir string) {
+		name := filepath.Join("extras", dir, extra.File)
+		check(filepath.ToSlash(name), filepath.Join(extra.Source, extra.File), filepath.Join(base, name), filepath.Join(extras, dir, extra.File))
+	}
+	for _, extra := range c.Extras {
+		if extra.Source != "" {
+			checkExtra(extra, extra.Name)
+		}
+	}
+	// A missing project checkout can still have files tracked in HEAD.
+	for dir, project := range c.Projects {
+		resolved, _ := c.ProjectExtras(dir, project)
+		for _, extra := range resolved {
+			name, _, _ := SplitProjectTarget(extra.Name)
+			checkExtra(extra, filepath.Join("projects", name))
+		}
+	}
+	slices.Sort(warnings)
+	return folders, slices.Compact(warnings)
+}

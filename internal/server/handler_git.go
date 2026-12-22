@@ -386,7 +386,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	if _, blocked := s.rootScopeGuard(w, src, body.DryRun); blocked {
 		return
 	}
 
@@ -472,7 +472,8 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	warnings, blocked := s.rootScopeGuard(w, src, body.DryRun)
+	if blocked {
 		return
 	}
 
@@ -488,14 +489,13 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 			"dry_run": body.DryRun,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage("nothing to push (working tree clean)", warnings), DryRun: body.DryRun})
 		return
 	}
 
-	warnings := []string{}
 	if body.DryRun {
 		if status != "" {
-			warnings = git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "push")
+			warnings = append(warnings, git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "push")...)
 		}
 		s.writeOpsLog("push", "ok", start, map[string]any{
 			"summary": "dry run",
@@ -588,21 +588,25 @@ func (s *Server) gitSource(w http.ResponseWriter) (string, bool) {
 // repos would upload as empty submodules, and keeps config.yaml untracked. The
 // config mutation runs only on a real request — on dry-run the guard is
 // strictly read-only so a preview never writes .gitignore or rewrites the
-// index. No-op off the root scope. Returns blocked=true once it has written an
+// index. All scopes check for moved sources. Returns blocked=true once it has written an
 // error response.
-func (s *Server) rootScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
-	if s.cfg.GitRoot != "root" {
-		return false
+func (s *Server) rootScopeGuard(w http.ResponseWriter, src string, dryRun bool) (warnings []string, blocked bool) {
+	if s.cfg.GitRoot == "root" {
+		if nested, err := git.NestedRepos(src); err == nil && len(nested) > 0 {
+			writeError(w, http.StatusBadRequest,
+				"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
+			return nil, true
+		}
+		if !dryRun {
+			_, _ = git.EnsureConfigUntracked(src)
+		}
 	}
-	if nested, err := git.NestedRepos(src); err == nil && len(nested) > 0 {
-		writeError(w, http.StatusBadRequest,
-			"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
-		return true
+	folders, warnings := s.cfg.GitRootSources()
+	if err := git.CheckMovedSources(src, folders); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return nil, true
 	}
-	if !dryRun {
-		_, _ = git.EnsureConfigUntracked(src)
-	}
-	return false
+	return warnings, false
 }
 
 type absorbNestedRequest struct {

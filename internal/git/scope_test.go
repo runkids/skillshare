@@ -995,3 +995,38 @@ func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
 	}
 }
+
+func TestCheckMovedSources(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "$backup")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "init")
+	file := filepath.Join(dir, "extras", "rules")
+	if err := os.Mkdir(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "add", ".")
+	moved := map[string]bool{"extras": true, "extras/rules": false}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, staged := range []bool{false, true} {
+		if staged {
+			gitExec(t, dir, "add", "-u")
+		}
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "extras/rules") || !strings.Contains(err.Error(), shellQuoteLink(dir)) {
+			t.Fatalf("staged=%v: %v", staged, err)
+		}
+		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
