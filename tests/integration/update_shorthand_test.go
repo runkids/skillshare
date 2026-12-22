@@ -117,11 +117,19 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 			for _, group := range []string{"root", "team"} {
 				writeSkill(t, dir, filepath.Join(group, "notes"), "notes", "Notes")
 			}
+			runCLI("install", "./team/notes", "--into", "team").AssertSuccess(t)
+			for _, name := range []string{".//notes", "././notes"} {
+				result := runCLI("check", name)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "not found as tracked repo or skill with metadata")
+				if scope == "-g" {
+					runCLI("update", name, "--dry-run").AssertFailure(t)
+				}
+			}
 			repo := addPendingTrackedRepo(t, sb, source, "_notes")
 			runCLI("check", "./notes", "--json").AssertSuccess(t)
 			runCLI("update", "./notes", "--dry-run").AssertSuccess(t)
 			runCLI("install", "./root/notes").AssertSuccess(t)
-			runCLI("install", "./team/notes", "--into", "team").AssertSuccess(t)
 			for _, name := range []string{"notes", "notes/"} {
 				result := runCLI("check", name)
 				result.AssertFailure(t)

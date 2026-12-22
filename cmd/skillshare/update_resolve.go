@@ -22,9 +22,9 @@ type updateTarget struct {
 
 // An explicit root path must never fall back to a nested basename.
 func explicitRootName(input string) (string, bool) {
-	name, ok := strings.CutPrefix(filepath.ToSlash(input), "./")
-	name = strings.TrimRight(name, "/")
-	return name, ok && name != "" && !strings.Contains(name, "/")
+	slash := filepath.ToSlash(input)
+	name := path.Clean(slash)
+	return name, strings.HasPrefix(slash, "./") && name != "." && !strings.Contains(name, "/")
 }
 
 // An explicit root directory takes precedence over the _repo shorthand.
@@ -35,8 +35,7 @@ func matchesRootRepo(sourceDir, name, repo string) bool {
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
-	_, rootOnly := explicitRootName(name)
-	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
+	name, rootOnly := explicitRootName(name)
 	var matches []updateTarget
 
 	// Search tracked repos
