@@ -281,3 +281,33 @@ func TestPluginReleaseFlowLostAfterPreview(t *testing.T) {
 		})
 	}
 }
+
+func TestPluginReleaseFlowPrefixSwitch(t *testing.T) {
+	f := newReleaseFlow(t)
+	a, _ := releaseHost(t)
+	r := releaseAddRequest()
+	prefix := "codex-v"
+	r.TagPrefix = &prefix
+	f.tag = "codex-v0.8.0"
+	a.apply(r)
+	b, _ := releaseHost(t)
+	r.TagPrefix = nil
+	f.tag, f.sha = "v1.12.0", f.head
+	b.apply(r)
+	f.tag, f.sha = "codex-v0.8.0", f.first
+	named := Request{Action: "update", Name: "demo", Targets: r.Targets, Track: "release", TagPrefix: &prefix}
+	p := b.preview(named)
+	if !p.RequiresRevision || p.Revision == "" {
+		t.Fatalf("missing review: %+v", p)
+	}
+	if _, err := b.service.Apply(t.Context(), named, ""); err == nil {
+		t.Fatal("accepted unreviewed prefix switch")
+	}
+	b.receive(a)
+	for _, req := range []Request{{Action: "sync"}, {Action: "update", All: true}} {
+		b.apply(req)
+		assertReleaseSnapshot(t, b, "v1.12.0", f.head, "Later")
+	}
+	b.apply(named)
+	assertReleaseSnapshot(t, b, f.tag, f.first, "Hello")
+}

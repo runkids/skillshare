@@ -101,7 +101,7 @@ func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery
 }
 
 func checkReleaseProgress(old Binding, next Discovery) error {
-	if old.ReleaseTag == "" || next.Track == "" {
+	if old.ReleaseTag == "" || next.Track == "" || releasePrefix(old.TagPrefix) != releasePrefix(next.TagPrefix) {
 		return nil
 	}
 	if old.ReleaseTag == next.ReleaseTag && old.Commit != next.Commit {
