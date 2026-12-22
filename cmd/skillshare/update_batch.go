@@ -302,12 +302,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			if subdir == "" {
 				subdir = "."
 			}
-			if _, taken := skillTargetMap[subdir]; taken {
-				standaloneSkills = append(standaloneSkills, t)
-				continue
-			}
-			skillTargetMap[subdir] = t.path
-			pathToTarget[subdir] = t
+			skillTargetMap[t.path] = subdir
+			pathToTarget[t.path] = t
 		}
 
 		if len(skillTargetMap) == 0 {
@@ -339,10 +335,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			continue
 		}
 
-		for subdir := range skillTargetMap {
-			t := pathToTarget[subdir]
+		for _, t := range pathToTarget {
 
-			if err := batchResult.Errors[subdir]; err != nil {
+			if err := batchResult.Errors[t.path]; err != nil {
 				if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
@@ -362,10 +357,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				} else {
 					recordFailure(t.name, "skill", err)
 				}
-			} else if res := batchResult.Results[subdir]; res != nil {
+			} else if res := batchResult.Results[t.path]; res != nil {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
 				auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
-			} else if batchResult.Current[subdir] {
+			} else if batchResult.Current[t.path] {
 				result.upToDate++
 			} else {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
@@ -382,7 +377,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 
 	// Phase 3: standalone skills
-	if phaseCurrent < phaseTotal {
+	if len(standaloneSkills) > 0 {
 		phaseCurrent++
 		if phaseTotal > 1 {
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s...", plural(len(standaloneSkills), "standalone skill")))

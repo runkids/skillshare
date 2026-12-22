@@ -358,7 +358,7 @@ func TestUpdateSkillsFromRepo_ReportsAndMovesTheBaseline(t *testing.T) {
 	add("c")
 
 	opts := InstallOptions{SourceDir: sourceDir, SkipAudit: true, Update: true, Force: true}
-	res, err := UpdateSkillsFromRepo(url, "", map[string]string{"skills/a": dest}, opts)
+	res, err := UpdateSkillsFromRepo(url, "", map[string]string{dest: "skills/a"}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestUpdateSkillsFromRepo_ReportsAndMovesTheBaseline(t *testing.T) {
 	if got := baselineOf(t, sourceDir, url); !slices.Contains(got, "skills/c") {
 		t.Errorf("baseline = %v, want it moved to include c", got)
 	}
-	if res, _ = UpdateSkillsFromRepo(url, "", map[string]string{"skills/a": dest}, opts); len(res.NewUpstream) != 0 {
+	if res, _ = UpdateSkillsFromRepo(url, "", map[string]string{dest: "skills/a"}, opts); len(res.NewUpstream) != 0 {
 		t.Errorf("second update reported %+v again", res.NewUpstream)
 	}
 }
@@ -383,7 +383,7 @@ func TestUpdateSkillsFromRepo_DryRunLeavesTheBaselineAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	add("c")
-	if _, err := UpdateSkillsFromRepo(url, "", map[string]string{"skills/a": dest}, InstallOptions{SourceDir: sourceDir, SkipAudit: true, Update: true, DryRun: true}); err != nil {
+	if _, err := UpdateSkillsFromRepo(url, "", map[string]string{dest: "skills/a"}, InstallOptions{SourceDir: sourceDir, SkipAudit: true, Update: true, DryRun: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := baselineOf(t, sourceDir, url); slices.Contains(got, "skills/c") {

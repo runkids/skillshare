@@ -846,6 +846,9 @@ func TestUpdateAll_GroupedSkillsHonourInstalledBranch(t *testing.T) {
 			t.Fatalf("%s: expected dev-v2 content after update --all, got:\n%s", name, data)
 		}
 	}
+	if counts := runUpdateAllJSON(t, sb); counts.Updated != 0 || counts.UpToDate != 3 {
+		t.Fatalf("expected all three installations to be current, got %+v", counts)
+	}
 }
 
 // Injection lines used by the generic accepted-finding integration tests.

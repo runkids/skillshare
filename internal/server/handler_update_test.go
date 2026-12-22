@@ -375,6 +375,25 @@ func TestHandleUpdateStream_SameRepoSkillsReportInRequestOrder(t *testing.T) {
 	}
 }
 
+func TestHandleUpdateStream_TwoCopiesOfSameSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "alpha", "copy")
+	alias := *s.skillsStore.GetByPath("alpha")
+	s.skillsStore.Set("copy", &alias)
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"updated", "up-to-date"} {
+		items := streamUpdate(t, s, "alpha,copy")
+		if len(items) != 2 || items[0].Name != "alpha" || items[1].Name != "copy" ||
+			items[0].Action != want || items[1].Action != want {
+			t.Fatalf("expected both copies to be %s, got %+v", want, items)
+		}
+	}
+}
+
 // One skill's outcome must not change its repo-mates', and the messages the
 // dashboard matches for Force Retry and Purge must survive the shared fetch.
 func TestHandleUpdate_AllReportsEachSkillOfSharedRepo(t *testing.T) {
