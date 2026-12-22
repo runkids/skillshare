@@ -598,7 +598,7 @@ func TestUpdateProject_Glob(t *testing.T) {
 	names := []string{"core-one", "core-two", "helper"}
 	for _, name := range names {
 		src := filepath.Join(sb.Root, name)
-		sb.WriteFile(filepath.Join(src, "SKILL.md"), "---\nname: "+name+"\ndescription: Notes\n---\nNotes")
+		writeSkill(t, sb.Root, name, name, "Notes")
 		sb.RunCLIInDir(project, "install", src, "--into", "team", "-p").AssertSuccess(t)
 		sb.WriteFile(filepath.Join(src, "news"), "changed")
 	}

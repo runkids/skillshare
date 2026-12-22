@@ -597,10 +597,8 @@ func printUpdateHelp() {
 }
 
 func expandUpdateGlob(sourcePath, pattern string, walk sourcewalk.Options, warnings *[]string) []updateTarget {
-	matches, err := resolveByGlob(sourcePath, pattern, walk)
-	if err != nil {
-		*warnings = append(*warnings, fmt.Sprintf("%s: %v", pattern, err))
-	} else if len(matches) == 0 {
+	matches := resolveByGlob(sourcePath, pattern, walk)
+	if len(matches) == 0 {
 		*warnings = append(*warnings, fmt.Sprintf("%s: no skills match pattern", pattern))
 	} else {
 		ui.Note(fmt.Sprintf("Pattern '%s' matched %s", pattern, plural(len(matches), "item")))

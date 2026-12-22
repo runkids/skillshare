@@ -59,7 +59,7 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 // resolveByGlob searches tracked repos and updatable skills whose basenames
 // match the given glob pattern (e.g. "core-*", "_team-?"). Returns all matches
 // sorted by name.
-func resolveByGlob(sourceDir, pattern string, walks ...sourcewalk.Options) ([]updateTarget, error) {
+func resolveByGlob(sourceDir, pattern string, walks ...sourcewalk.Options) []updateTarget {
 	var matches []updateTarget
 
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
@@ -69,15 +69,16 @@ func resolveByGlob(sourceDir, pattern string, walks ...sourcewalk.Options) ([]up
 		}
 	}
 
+	store, _ := install.LoadMetadata(sourceDir)
 	skills, _ := install.GetUpdatableSkills(sourceDir)
 	for _, s := range skills {
 		if matchGlob(pattern, filepath.Base(s)) {
-			matches = append(matches, updateTarget{name: s, path: filepath.Join(sourceDir, s), isRepo: false})
+			matches = append(matches, updateTarget{name: s, path: filepath.Join(sourceDir, s), meta: store.GetByPath(s)})
 		}
 	}
 
 	sort.Slice(matches, func(i, j int) bool { return matches[i].name < matches[j].name })
-	return matches, nil
+	return matches
 }
 
 // resolveGroupUpdatable finds all updatable items (tracked repos or skills with

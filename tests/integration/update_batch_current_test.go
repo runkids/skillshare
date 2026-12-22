@@ -135,6 +135,21 @@ func TestUpdateProject_UnchangedGroupedSkillsAreUpToDate(t *testing.T) {
 	if got.Updated != 0 || got.UpToDate != 2 {
 		t.Fatalf("project mode, named skills: got %+v, want 0 updated and 2 up to date", got)
 	}
+
+	skills := filepath.Join(projectRoot, ".skillshare", "skills")
+	writeSkill(t, skills, "alpha", "alpha", "my edit")
+	result = sb.RunCLIInDir(projectRoot, "update", "*a", "-p", "--skip-audit", "--json")
+	result.AssertSuccess(t)
+	if data := sb.ReadFile(filepath.Join(skills, "alpha", "SKILL.md")); !strings.Contains(data, "my edit") {
+		t.Errorf("glob overwrote local edit: %s", data)
+	}
+	got = updateCounts{}
+	if err := json.Unmarshal([]byte(result.Stdout), &got); err != nil {
+		t.Fatalf("parse update JSON: %v\n%s", err, result.Stdout)
+	}
+	if got.Skipped != 1 || got.UpToDate != 1 || got.Updated != 0 {
+		t.Errorf("project glob: got %+v, want one skipped and one up to date", got)
+	}
 }
 
 // A project lock pins each skill's commit. An upstream commit that leaves a

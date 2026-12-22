@@ -160,10 +160,7 @@ func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
 	setupTrackedRepo(t, src, "_team-db")
 	setupTrackedRepo(t, src, "_other-repo")
 
-	matches, err := resolveByGlob(src, "_team-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := resolveByGlob(src, "_team-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
@@ -180,10 +177,7 @@ func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
 	setupUpdatableSkill(t, src, "core-db")
 	setupUpdatableSkill(t, src, "utils")
 
-	matches, err := resolveByGlob(src, "core-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := resolveByGlob(src, "core-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
@@ -199,10 +193,7 @@ func TestResolveByGlob_CaseInsensitive(t *testing.T) {
 	setupUpdatableSkill(t, src, "Core-Auth")
 	setupUpdatableSkill(t, src, "core-db")
 
-	matches, err := resolveByGlob(src, "CORE-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := resolveByGlob(src, "CORE-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 case-insensitive matches, got %d", len(matches))
 	}
@@ -212,10 +203,7 @@ func TestResolveByGlob_NoMatch(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "utils")
 
-	matches, err := resolveByGlob(src, "core-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := resolveByGlob(src, "core-*")
 	if len(matches) != 0 {
 		t.Errorf("expected 0 matches, got %d", len(matches))
 	}
@@ -227,10 +215,7 @@ func TestResolveByGlob_SortedByName(t *testing.T) {
 	setupUpdatableSkill(t, src, "a-skill")
 	setupUpdatableSkill(t, src, "m-skill")
 
-	matches, err := resolveByGlob(src, "*-skill")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := resolveByGlob(src, "*-skill")
 	if len(matches) != 3 {
 		t.Fatalf("expected 3 matches, got %d", len(matches))
 	}
