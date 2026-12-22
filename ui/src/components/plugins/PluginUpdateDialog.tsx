@@ -17,6 +17,7 @@ import { PluginTile, Toggle, VersionChange } from './PluginList';
 import {
   herdrPackageTest,
   installedVersion,
+  outgrown,
   unverified as isUnverified,
   updatedTargets,
   versionMoves,
@@ -70,8 +71,9 @@ export default function PluginUpdateDialog({
   );
   const names = pending.map((p) => p.name);
   const unverified = changes.filter(isUnverified);
-  // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there until that changes.
-  const blocked = changes.filter((c) => c.action === 'blocked');
+  // A source that no longer offers a compatible plugin for an Agent, or a frontend T3 has outgrown:
+  // nothing can be updated there until that changes.
+  const blocked = changes.filter((c) => c.action === 'blocked' || outgrown(c));
   const others = [
     {
       title: t('plugins.updateDialog.blockedTitle'),
@@ -85,7 +87,7 @@ export default function PluginUpdateDialog({
     },
   ].filter((g) => g.rows.length > 0);
   const idle = changes
-    .filter((c) => c.action === 'noop' && !c.guidance)
+    .filter((c) => c.action === 'noop' && !c.guidance && !outgrown(c))
     .map((c) => ({
       name: c.name,
       target: c.target,
@@ -163,7 +165,9 @@ export default function PluginUpdateDialog({
                             })}
                           </span>
                         ) : (
-                          (c.action !== 'noop' || c.guidance) && (
+                          (c.action !== 'noop' || c.guidance) &&
+                          // T3Details above already gives this reason.
+                          (!c.frontend || c.message !== c.frontend.evidence) && (
                             <span className="text-xs text-ink-3">{keyedMessage(t, c)}</span>
                           )
                         )}

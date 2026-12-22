@@ -138,6 +138,10 @@ export function updatesPending(updates: Updates, inventory?: PluginInventory): U
 export const unverified = (c: PluginPlan['changes'][number]) =>
   c.action === 'native-check' || (c.action === 'noop' && !!c.guidance);
 
+/** A frontend the installed T3 no longer matches, with no update to apply: only the user can act on it. */
+export const outgrown = (c: PluginPlan['changes'][number]) =>
+  (c.action === 'noop' || c.action === 'skip') && c.frontend?.compatibility === 'incompatible';
+
 /** The server joins each failed target's English text; show the translated messages once each instead. */
 export function failureText(t: T, response: PluginResult) {
   const failed = new Set(
@@ -495,7 +499,7 @@ export function usePluginsFlow({
 
   /**
    * Runs a check and tells what it came back with: `review` when it found an update, a failure, a
-   * block or an Agent it could not verify, `current` when it found none of those.
+   * block, an outgrown frontend or an Agent it could not verify, `current` when it found none of those.
    */
   const check = async (): Promise<'failed' | 'current' | 'imported' | 'review'> => {
     setFailure('');
@@ -517,7 +521,7 @@ export function usePluginsFlow({
       Object.values(result.data?.answers ?? {}).some(
         ({ plan, error }) => !!error || plan?.blocked,
       ) ||
-      changes.some((c) => c.action === 'blocked' || (unverified(c) && !imported(c)));
+      changes.some((c) => c.action === 'blocked' || outgrown(c) || (unverified(c) && !imported(c)));
     if (review) return 'review';
     return changes.some(imported) ? 'imported' : 'current';
   };

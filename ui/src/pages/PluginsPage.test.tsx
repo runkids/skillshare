@@ -425,11 +425,13 @@ describe('PluginsPage', () => {
     });
   };
   it('shows T3 compatibility in the update picker without sending desktop state back', async () => {
+    const source = 'https://github.com/harpreetchima/roam-chat-context';
+    const commit = '4a27d45be63227a2018a170060236c62eb99969a';
     vi.mocked(pluginsApi.list).mockResolvedValue({
       targetDefinitions: [
         { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
       ],
-      packages: { demo: { bindings: { t3: { id: 'demo', source: '/demo' } } } },
+      packages: { demo: { bindings: { t3: { id: 'demo', source } } } },
       hosts: [],
     });
     vi.mocked(pluginsApi.check).mockImplementationOnce(async (on) => {
@@ -444,7 +446,7 @@ describe('PluginsPage', () => {
               target: 't3',
               id: 'demo',
               action: 'update-available',
-              binding: { id: 'demo', version: '2' },
+              binding: { id: 'demo', version: '2', source, commit },
               frontend: {
                 desktop: {
                   os: 'darwin',
@@ -455,7 +457,7 @@ describe('PluginsPage', () => {
                 },
                 compatibility: 'incompatible',
                 evidence: 'Requires 0.1.16',
-                setup: '/demo',
+                setup: `${source}/tree/${commit}#readme`,
               },
             },
           ],
@@ -474,9 +476,52 @@ describe('PluginsPage', () => {
     );
     await waitFor(() => expect(pluginsApi.update).toHaveBeenCalledTimes(1));
     expect(vi.mocked(pluginsApi.update).mock.calls[0][0]).toEqual([
-      { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2' } } },
+      { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2', source, commit } } },
     ]);
   });
+  it.each([{ action: 'noop' }, { action: 'skip', failed: true, message: 'Requires 0.1.16' }])(
+    'opens Check on a $action T3 frontend the desktop outgrew, listed once with nothing to tick',
+    async (change) => {
+      vi.mocked(pluginsApi.list).mockResolvedValue({
+        targetDefinitions: [
+          { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
+        ],
+        packages: { demo: { bindings: { t3: { id: 'demo' } } } },
+        hosts: [],
+      });
+      vi.mocked(pluginsApi.check).mockImplementation(async (on) => {
+        on({
+          name: 'demo',
+          plan: {
+            revision: 'a',
+            blocked: false,
+            changes: [
+              {
+                ...change,
+                name: 'demo',
+                target: 't3',
+                id: 'demo',
+                frontend: {
+                  desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled', version: '0.1.17' },
+                  compatibility: 'incompatible',
+                  evidence: 'Requires 0.1.16',
+                  setup: '/demo',
+                },
+              },
+            ],
+          },
+        });
+      });
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'plugins.check' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      // getByText also fails on a second copy of the row or of its reason.
+      expect(dialog.getByText('demo')).toBeInTheDocument();
+      expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
+      expect(dialog.queryByText(/plugins\.outcome\.unchanged/)).not.toBeInTheDocument();
+      expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+    },
+  );
   it('checks for updates on its own and sends every plugin ticked in one batch', async () => {
     twoBehind();
     mount();

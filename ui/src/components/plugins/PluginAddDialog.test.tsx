@@ -220,8 +220,12 @@ describe('PluginAddDialog targets', () => {
   it('discovers a T3 frontend by explicit choice and previews only T3', async () => {
     const preview = vi.fn();
     const definitions = [{ target: 't3', label: 'T3 Code', project: false, operations: ['add'] }];
+    const source = 'https://github.com/harpreetchima/roam-chat-context';
+    const commit = '4a27d45be63227a2018a170060236c62eb99969a';
+    const setup = `${source}/tree/${commit}#readme`;
     vi.mocked(pluginsApi.discover).mockResolvedValueOnce({
-      source: '/demo',
+      source,
+      commit,
       digest: 'abc',
       targetDefinitions: definitions,
       candidates: [{ name: 'demo', description: '', version: '', components: [], targets: ['t3'] }],
@@ -229,13 +233,13 @@ describe('PluginAddDialog targets', () => {
         desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled', version: '0.1.16' },
         compatibility: 'version-matched',
         evidence: 'Desktop version matches',
-        setup: 'https://example.org/setup',
+        setup,
       },
     });
-    render(
+    const { unmount } = render(
       <PluginAddDialog
         definitions={definitions}
-        initialSource="/demo"
+        initialSource={source}
         onClose={() => {}}
         onPreview={preview}
       />,
@@ -245,33 +249,18 @@ describe('PluginAddDialog targets', () => {
     fireEvent.click(choice);
     fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
     expect(await screen.findByText('Desktop version matches')).toBeInTheDocument();
-    expect(pluginsApi.discover).toHaveBeenCalledWith(
-      '/demo',
-      undefined,
-      undefined,
-      undefined,
-      't3',
-    );
+    expect(pluginsApi.discover).toHaveBeenCalledWith(source, undefined, undefined, undefined, 't3');
     expect(screen.getByText('plugins.t3.version-matched')).toBeInTheDocument();
     expect(screen.queryByText('bundle.add.tabBundle')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'plugins.t3.setup' })).toHaveAttribute(
-      'href',
-      'https://example.org/setup',
-    );
+    expect(screen.getByRole('link', { name: 'plugins.t3.setup' })).toHaveAttribute('href', setup);
     fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
     expect(preview).toHaveBeenCalledWith(
       expect.objectContaining({ plugin: 'demo', targets: ['t3'] }),
     );
-  });
-  it('keeps T3 discovery out of project mode', () => {
+
+    unmount();
     context.isProjectMode = true;
-    render(
-      <PluginAddDialog
-        definitions={[{ target: 't3', label: 'T3 Code', project: false, operations: ['add'] }]}
-        onClose={() => {}}
-        onPreview={vi.fn()}
-      />,
-    );
+    render(<PluginAddDialog definitions={definitions} onClose={() => {}} onPreview={preview} />);
     expect(screen.queryByRole('checkbox', { name: 'plugins.t3.choice' })).not.toBeInTheDocument();
   });
   it('sends a Herdr launcher entry with the first discovery', async () => {
