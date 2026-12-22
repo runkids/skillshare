@@ -13,6 +13,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // WriteScopeGitignore ensures a .gitignore at dir. If none exists it writes a
@@ -588,13 +589,27 @@ func snapshotConfig(path string) (put func() (replaced bool, err error), err err
 // NestedRepos returns subdirectories of dir (relative paths, excluding dir
 // itself) that contain their own .git. Git records such directories as gitlinks
 // (submodules) on commit, silently dropping all of their files — so callers warn
-// about them before staging a root-scope repo. The walk prunes at each match and
-// skips .git / .git.disabled internals; results are sorted. Repos that git
-// ignores and does not track (such as tracked skill repos in the managed
-// .gitignore block) are left out, because staging never adds them.
+// about them before staging. The walk prunes at each match and skips .git /
+// .git.disabled internals; results are sorted. Repos that git ignores and does
+// not track (such as tracked skill repos in the managed .gitignore block) are
+// left out, because staging never adds them. So are submodules .gitmodules
+// declares: another machine can fetch their files.
 func NestedRepos(dir string) ([]string, error) {
-	root := filepath.Clean(dir)
-	found := make([]string, 0)
+	root := utils.ResolveSymlink(filepath.Clean(dir)) // WalkDir does not enter a linked root
+	repos, err := subdirsHolding(root, ".git")
+	found := make([]string, 0, len(repos))
+	for _, rel := range repos {
+		if !IsIgnoredUntracked(root, rel) && !isSubmodule(root, rel) {
+			found = append(found, rel)
+		}
+	}
+	return found, err
+}
+
+// subdirsHolding returns the subdirectories of root, sorted and relative to it,
+// that hold an entry called name. It does not look inside a match.
+func subdirsHolding(root, name string) ([]string, error) {
+	var found []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || !d.IsDir() {
 			return nil //nolint:nilerr // skip unreadable entries, keep walking
@@ -602,14 +617,12 @@ func NestedRepos(dir string) ([]string, error) {
 		if path == root {
 			return nil // the scope repo's own .git is not "nested"
 		}
-		if name := d.Name(); name == ".git" || name == ".git.disabled" {
+		if base := d.Name(); base == ".git" || base == ".git.disabled" {
 			return filepath.SkipDir
 		}
-		if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
+		if _, statErr := os.Stat(filepath.Join(path, name)); statErr == nil {
 			rel, _ := filepath.Rel(root, path)
-			if !IsIgnoredUntracked(root, rel) {
-				found = append(found, rel)
-			}
+			found = append(found, rel)
 			return filepath.SkipDir // don't descend into a nested repo
 		}
 		return nil
@@ -630,6 +643,14 @@ func IsIgnoredUntracked(dir, path string) bool {
 	return cmd.Run() == nil
 }
 
+// isSubmodule reports whether path is a submodule that the repo at dir declares
+// in .gitmodules. Git fails for any other path, a bare gitlink included.
+func isSubmodule(dir, path string) bool {
+	cmd := gitenv.Command("submodule", "--quiet", "status", "--", filepath.ToSlash(path))
+	cmd.Dir = dir
+	return cmd.Run() == nil
+}
+
 // DisableNestedRepo neutralizes a nested git repo at dir/sub by renaming its
 // .git to .git.disabled (reversible: rename back to re-enable) and ensuring
 // .git.disabled is gitignored so the disabled internals are never committed.
@@ -646,6 +667,30 @@ func DisableNestedRepo(dir, sub string) error {
 	if err := os.Rename(gitDir, disabled); err != nil {
 		return err
 	}
+	return settleDisabledRepo(dir, sub)
+}
+
+// SettleDisabledRepos finishes what DisableNestedRepo does for repos the user
+// disabled by renaming .git, as the CLI tells them to. Run it before staging:
+// otherwise the files stay missing and .git.disabled is committed.
+func SettleDisabledRepos(dir string) error {
+	root := utils.ResolveSymlink(filepath.Clean(dir))
+	subs, err := subdirsHolding(root, ".git.disabled")
+	if err != nil {
+		return err
+	}
+	for _, sub := range subs {
+		if _, err := os.Stat(filepath.Join(root, sub, ".git")); err == nil {
+			continue // enabled again
+		}
+		if err := settleDisabledRepo(root, sub); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func settleDisabledRepo(dir, sub string) error {
 	if err := ensureGitignoreEntry(dir, ".git.disabled"); err != nil {
 		return err
 	}

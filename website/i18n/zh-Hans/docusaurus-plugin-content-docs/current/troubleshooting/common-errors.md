@@ -305,12 +305,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因：** 当 `git_root: root` 时，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。
+**原因：** 在 `git_root` 所选的文件夹中，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。在 `.gitmodules` 中声明的 submodule 也会被跳过。
 
 **解决方式：**
 ```bash
 # 停用每个被报告的嵌套仓库（可逆——改回名字即可重新启用）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 也可以在 Web UI 的 Git Sync 页面上一键停用。skillshare 也会自动把 `config.yaml` 排除在 root-scope 仓库之外（因为它包含机器专属的路径）。
 

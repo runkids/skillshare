@@ -691,7 +691,7 @@
   "gitSync.scope.initTitle": "¿Inicializar repositorio git?",
   "gitSync.scope.initMessage": "Inicializa un repositorio git en el ámbito \"{scope}\" y empieza a controlar sus versiones a partir de ahora. El ámbito \"root\" versiona skills, agents y extras juntos.",
   "gitSync.scope.hint": "La carpeta que se versiona. root guarda skills, agents y extras en un solo repo.",
-  "gitSync.nested.title": "Ámbito root: acción necesaria",
+  "gitSync.nested.title": "Repositorios Git anidados: acción necesaria",
   "gitSync.nested.hint": "{dirs} tienen su propio .git, así que se subirían como submódulos vacíos. Desactivarlo lo renombra a .git.disabled y se puede deshacer.",
   "gitSync.nested.disableButton": "Desactivar .git anidado",
   "gitSync.nested.disabled": "Repositorio anidado desactivado: {dirs}",

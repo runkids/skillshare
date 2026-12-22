@@ -427,6 +427,26 @@ func TestNestedRepos_SkipsGitignoredRepos(t *testing.T) {
 	}
 }
 
+// A submodule declared in .gitmodules has a URL to fetch its files from, so it
+// must not block commit/push. The scope may be a folder inside a larger repo.
+func TestNestedRepos_SkipsDeclaredSubmodules(t *testing.T) {
+	base := t.TempDir()
+	lib, top := filepath.Join(base, "lib"), filepath.Join(base, "top")
+	gitExec(t, base, "init", "-q", lib)
+	gitExec(t, lib, "commit", "-q", "--allow-empty", "-m", "init")
+	gitExec(t, base, "init", "-q", top)
+	gitExec(t, top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "skills/declared")
+	gitExec(t, top, "init", "-q", "skills/manual")
+
+	got, err := NestedRepos(filepath.Join(top, "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "manual" {
+		t.Errorf("want [manual], got %v", got)
+	}
+}
+
 // A nested repo under a directory still recorded as a gitlink makes git refuse
 // to answer for that path; the ignored tracked repo must still be skipped.
 func TestNestedRepos_SkipsGitignoredReposBesideGitlinkError(t *testing.T) {

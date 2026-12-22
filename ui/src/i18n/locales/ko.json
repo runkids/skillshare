@@ -691,7 +691,7 @@
   "gitSync.scope.initTitle": "git 저장소를 초기화할까요?",
   "gitSync.scope.initMessage": "\"{scope}\" 스코프에 git 저장소를 초기화하고 지금부터 버전 관리를 시작합니다. \"root\" 스코프는 skills, agents, extras를 함께 버전 관리합니다.",
   "gitSync.scope.hint": "버전 관리할 폴더입니다. root는 skills, agents, extras를 한 저장소에 둡니다.",
-  "gitSync.nested.title": "Root 스코프: 조치 필요",
+  "gitSync.nested.title": "중첩된 Git 저장소: 조치 필요",
   "gitSync.nested.hint": "{dirs}에 자체 .git이 있어 빈 서브모듈로 올라갑니다. 비활성화하면 .git.disabled로 이름이 바뀌며 되돌릴 수 있습니다.",
   "gitSync.nested.disableButton": "중첩된 .git 비활성화",
   "gitSync.nested.disabled": "중첩 저장소를 비활성화함: {dirs}",

@@ -32,9 +32,9 @@ type gitStatusResponse struct {
 	Ahead int `json:"ahead"`
 	// Behind counts upstream commits HEAD lacks as of the last fetch, i.e. what a pull brings in.
 	Behind int `json:"behind"`
-	// Root-scope hazards (populated only when scope == "root"): NestedRepos are
-	// subdirectories with their own .git that commit as empty submodules;
-	// ConfigTracked means config.yaml leaked into version control.
+	// NestedRepos are subdirectories with their own .git that commit as empty
+	// submodules. ConfigTracked means config.yaml leaked into version control;
+	// it is set only when scope == "root".
 	NestedRepos   []string `json:"nestedRepos"`
 	ConfigTracked bool     `json:"configTracked"`
 }
@@ -113,11 +113,10 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Behind = git.BehindCount(src)
 	}
 
-	// Root-scope hazards: nested submodule traps and a leaked config.yaml.
+	if nested, err := git.NestedRepos(src); err == nil {
+		resp.NestedRepos = nested
+	}
 	if scope == "root" {
-		if nested, err := git.NestedRepos(src); err == nil {
-			resp.NestedRepos = nested
-		}
 		resp.ConfigTracked = git.IsConfigTracked(src)
 	}
 
@@ -386,7 +385,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	if s.gitScopeGuard(w, src, body.DryRun) {
 		return
 	}
 
@@ -472,7 +471,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	if s.gitScopeGuard(w, src, body.DryRun) {
 		return
 	}
 
@@ -583,23 +582,26 @@ func (s *Server) gitSource(w http.ResponseWriter) (string, bool) {
 	return s.cfg.EffectiveGitRoot(), true
 }
 
-// rootScopeGuard enforces root-scope safety before staging (server-side parity
-// with the CLI push sweep). It blocks the request with a 400 when nested git
-// repos would upload as empty submodules, and keeps config.yaml untracked. The
-// config mutation runs only on a real request — on dry-run the guard is
-// strictly read-only so a preview never writes .gitignore or rewrites the
-// index. No-op off the root scope. Returns blocked=true once it has written an
-// error response.
-func (s *Server) rootScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
-	if s.cfg.GitRoot != "root" {
-		return false
-	}
+// gitScopeGuard checks the scope's repo before staging (server-side parity with
+// the CLI push sweep). It blocks the request with a 400 when nested git repos
+// would upload as empty submodules and, at the root scope, keeps config.yaml
+// untracked. The config mutation runs only on a real request — on dry-run the
+// guard is strictly read-only so a preview never writes .gitignore or rewrites
+// the index. Returns blocked=true once it has written an error response.
+func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
 	if nested, err := git.NestedRepos(src); err == nil && len(nested) > 0 {
 		writeError(w, http.StatusBadRequest,
 			"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
 		return true
 	}
-	if !dryRun {
+	if dryRun {
+		return false
+	}
+	if err := git.SettleDisabledRepos(src); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to prepare disabled repositories: "+err.Error())
+		return true
+	}
+	if s.cfg.GitRoot == "root" {
 		_, _ = git.EnsureConfigUntracked(src)
 	}
 	return false
@@ -609,9 +611,9 @@ type absorbNestedRequest struct {
 	Subdirs []string `json:"subdirs"`
 }
 
-// handleAbsorbNested disables nested git repos under the root scope by renaming
+// handleAbsorbNested disables nested git repos under the git scope by renaming
 // each <sub>/.git to <sub>/.git.disabled, so the directory's files get tracked
-// normally instead of as an empty submodule. Global mode + root scope only; each
+// normally instead of as an empty submodule. Global mode only; each
 // subdir must match a currently-detected nested repo (this also blocks path
 // traversal).
 func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
@@ -637,11 +639,10 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.cfg.GitRoot != "root" {
-		writeError(w, http.StatusBadRequest, "nested repos can only be disabled at the root scope")
+	src, ok := s.gitSource(w)
+	if !ok {
 		return
 	}
-	src := s.cfg.EffectiveGitRoot()
 
 	allowed := make(map[string]bool)
 	if nested, err := git.NestedRepos(src); err == nil {

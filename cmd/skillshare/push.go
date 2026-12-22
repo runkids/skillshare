@@ -257,7 +257,7 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -265,6 +265,13 @@ func cmdPush(args []string) (err error) {
 			return errNestedRepos // would push empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
+	}
+
+	if !opts.dryRun {
+		if err := gitops.SettleDisabledRepos(source); err != nil {
+			spinner.Fail("Failed to prepare disabled repositories")
+			return err
+		}
 	}
 
 	changes, err := getGitChanges(source)

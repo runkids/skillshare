@@ -329,16 +329,17 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因:** `git_root: root` の場合、Git が無視していないサブディレクトリ（例: 手動で clone した
+**原因:** `git_root` が選ぶフォルダの中で、Git が無視していないサブディレクトリ（例: 手動で clone した
 Skill）が独自の `.git` を持っている。Git はこれを **空のサブモジュール** として
 アップロードし、そのファイルを黙って失ってしまうため、それぞれのネストされたリポジトリが無効化
 されるまで `commit`/`push` は中止されます。`--track` でインストールした Tracked リポジトリは
 管理対象の `.gitignore` ブロックに記載されるため、すでにコミット済みでない限りスキップされます。
+`.gitmodules` で宣言されたサブモジュールもスキップされます。
 
 **解決策:**
 ```bash
 # 報告された各ネストされたリポジトリを無効化する（可逆的 — 名前を戻せば再度有効化できる）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 または Web UI の Git Sync ページでワンクリック無効化を使ってください。skillshare は、
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
@@ -50,7 +51,7 @@ func cmdCommit(args []string) error {
 		return err
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -58,6 +59,13 @@ func cmdCommit(args []string) error {
 			return errNestedRepos // would commit empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
+	}
+
+	if !opts.dryRun {
+		if err := gitops.SettleDisabledRepos(source); err != nil {
+			spinner.Fail("Failed to prepare disabled repositories")
+			return err
+		}
 	}
 
 	changes, err := getGitChanges(source)

@@ -561,6 +561,76 @@ func TestGitRoot_NestedRepoBlocksCommit(t *testing.T) {
 	}
 }
 
+// Issue 1514: with the skills scope, which init uses without a remote, a skill
+// cloned by hand was pushed as an empty folder and reported as success.
+func TestGitRoot_NestedRepoBlocksPushInSkillsScope(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", remote)
+	helper := filepath.Join(sb.SourcePath, "helper")
+	grMkdir(t, helper)
+	grWrite(t, filepath.Join(helper, "SKILL.md"), "# helper\n")
+	testutil.RunGit(t, helper, "init")
+	testutil.ConfigureGitUser(t, helper)
+	testutil.RunGit(t, helper, "add", "-A")
+	testutil.RunGit(t, helper, "commit", "-m", "helper")
+
+	for _, args := range [][]string{{"push", "-m", "x"}, {"push", "-m", "x", "--dry-run"}, {"commit", "-m", "x"}} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "Nested git repositories")
+	}
+	if refs := testutil.RunGit(t, remote, "for-each-ref"); refs != "" {
+		t.Errorf("the refused push reached the remote: %s", refs)
+	}
+}
+
+// Someone who already committed the empty folder and then disables the repo as
+// the command says must get its files into the next push, without .git.disabled.
+func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", remote)
+	for _, name := range []string{"committed", "fresh"} {
+		dir := filepath.Join(sb.SourcePath, name)
+		grMkdir(t, dir)
+		grWrite(t, filepath.Join(dir, "SKILL.md"), "# "+name+"\n")
+		testutil.RunGit(t, dir, "init")
+		testutil.ConfigureGitUser(t, dir)
+		testutil.RunGit(t, dir, "add", "-A")
+		testutil.RunGit(t, dir, "commit", "-m", name)
+	}
+	testutil.RunGit(t, sb.SourcePath, "add", "committed")
+	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "empty folder")
+	for _, name := range []string{"committed", "fresh"} {
+		dir := filepath.Join(sb.SourcePath, name)
+		if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(dir, ".git.disabled")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sb.RunCLI("push", "-m", "x").AssertSuccess(t)
+	files := testutil.RunGit(t, sb.SourcePath, "ls-tree", "-r", "--name-only", "HEAD")
+	if !strings.Contains(files, "committed/SKILL.md") || !strings.Contains(files, "fresh/SKILL.md") || strings.Contains(files, ".git.disabled") {
+		t.Errorf("committed files:\n%s", files)
+	}
+	if ahead := testutil.RunGit(t, sb.SourcePath, "rev-list", "--count", "HEAD", "--not", "--remotes"); ahead != "0" {
+		t.Errorf("%s commits were not pushed", ahead)
+	}
+}
+
 // A root-scope dry-run must be strictly read-only: it must not run
 // `git rm --cached config.yaml`. Regression test for the sweep mutating the
 // repo before the dry-run check.

@@ -55,22 +55,22 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 	return root, nil
 }
 
-// rootSweepResult reports what the root-scope safety sweep changed or found.
-type rootSweepResult struct {
+// gitSweepResult reports what the safety sweep changed or found.
+type gitSweepResult struct {
 	configUntracked bool     // config.yaml was (or, on dry-run, would be) untracked
 	ignoreRepair    bool     // dry-run: .gitignore would gain a config.yaml rule
 	nested          []string // subdirs (relative) that have their own .git
 	dryRun          bool     // when true, the sweep made no changes (notice wording differs)
 }
 
-func (r rootSweepResult) hasNotice() bool {
+func (r gitSweepResult) hasNotice() bool {
 	return r.configUntracked || r.ignoreRepair || len(r.nested) > 0
 }
 
 // previewChanges adjusts a dry run's `git status --porcelain` output for the
 // .gitignore repair a real run makes first: config.yaml drops out and
 // .gitignore is listed as modified.
-func (r rootSweepResult) previewChanges(changes string) string {
+func (r gitSweepResult) previewChanges(changes string) string {
 	if !r.ignoreRepair {
 		return changes
 	}
@@ -92,11 +92,11 @@ func (r rootSweepResult) previewChanges(changes string) string {
 	return strings.Join(kept, "\n")
 }
 
-// rootScopeSafetySweep guards a root-scope repo before staging. It detects
-// nested git repos that would otherwise be committed as empty submodules and
-// keeps skillshare's own config.yaml out of version control (the push-time net
-// for repos not created via InitScopeRepo). It is a no-op (zero result) for
-// non-root scopes.
+// gitSafetySweep guards the scope's repo before staging. In every scope it
+// detects nested git repos that would otherwise be committed as empty
+// submodules. At the root scope it also keeps skillshare's own config.yaml out
+// of version control (the push-time net for repos not created via
+// InitScopeRepo).
 //
 // When dryRun is true the sweep is strictly read-only: it reports whether
 // config.yaml WOULD be untracked (via IsConfigTracked) without writing
@@ -105,13 +105,13 @@ func (r rootSweepResult) previewChanges(changes string) string {
 // behavior, never a blocked push. Nested-repo detection is always read-only.
 // Push checks unpushed config history separately before this sweep: removing
 // config.yaml from the index cannot remove it from earlier commits.
-func rootScopeSafetySweep(cfg *config.Config, dir string, dryRun bool) rootSweepResult {
-	res := rootSweepResult{dryRun: dryRun}
-	if cfg.GitRoot != "root" {
-		return res
-	}
+func gitSafetySweep(cfg *config.Config, dir string, dryRun bool) gitSweepResult {
+	res := gitSweepResult{dryRun: dryRun}
 	if nested, err := gitops.NestedRepos(dir); err == nil {
 		res.nested = nested
+	}
+	if cfg.GitRoot != "root" {
+		return res
 	}
 	if dryRun {
 		res.configUntracked = gitops.IsConfigTracked(dir)
@@ -124,7 +124,7 @@ func rootScopeSafetySweep(cfg *config.Config, dir string, dryRun bool) rootSweep
 
 // printNotices reports the sweep outcome. Callers stop any active spinner first
 // so the warning box renders cleanly.
-func (r rootSweepResult) printNotices(dir string) {
+func (r gitSweepResult) printNotices(dir string) {
 	if r.configUntracked {
 		if r.dryRun {
 			fmt.Println("  Would remove config.yaml from version control")
@@ -153,7 +153,7 @@ func (r rootSweepResult) printNotices(dir string) {
 	}
 }
 
-// errNestedRepos blocks commit/push when a root-scope repo contains nested git
+// errNestedRepos blocks commit/push when the scope's repo contains nested git
 // repositories. They would upload as empty submodules (silent data loss), so
 // the operation aborts until the user disables them. printNotices renders the
 // per-directory remediation box; this carries only the short headline for the
