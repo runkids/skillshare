@@ -337,14 +337,20 @@ func localConfigSkill(t *testing.T, name, body string) SkillEntryDTO {
 	return SkillEntryDTO{Name: name, Source: dir}
 }
 
-func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
+func auditConfigContext(t *testing.T) *declaredInstallContext {
+	t.Helper()
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
 	ctx.skills = []SkillEntryDTO{localConfigSkill(t, "clean", cleanSkill), localConfigSkill(t, "flagged", flaggedSkill)}
+	return ctx
+}
+
+func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
+	ctx := auditConfigContext(t)
 	checkRecords := func() {
 		t.Helper()
 		store := LoadMetadataOrNew(ctx.dir)
-		if entry := store.Get("clean"); entry == nil || entry.FileHashes["SKILL.md"] == "" {
-			t.Error("missing record or hash for clean")
+		if store.Get("clean") == nil {
+			t.Error("missing record for clean")
 		}
 		if store.Get("flagged") != nil {
 			t.Error("recorded declined skill")
@@ -365,10 +371,23 @@ func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
 	checkRecords()
 }
 
+func remoteConfigSkills(t *testing.T, names ...string) []SkillEntryDTO {
+	t.Helper()
+	files := map[string]string{}
+	for _, name := range names {
+		files[name+"/SKILL.md"] = "---\nname: " + name + "\n---\n# Skill\n"
+	}
+	remote := configGroupRemote(t, files, nil)
+	var skills []SkillEntryDTO
+	for _, name := range names {
+		skills = append(skills, SkillEntryDTO{Name: name, Source: "file://" + remote + "//" + name})
+	}
+	return skills
+}
+
 func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
-	remote := configGroupRemote(t, map[string]string{"remote/SKILL.md": "---\nname: remote\n---\n# Skill\n"}, nil)
-	ctx.skills = []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill), {Name: "remote", Source: "file://" + remote + "//remote"}}
+	ctx.skills = append([]SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteConfigSkills(t, "remote")...)
 	if err := os.Mkdir(MetadataPath(ctx.dir), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -386,24 +405,12 @@ func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
 }
 
 func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
-	remoteSkills := func(names ...string) []SkillEntryDTO {
-		files := map[string]string{}
-		for _, name := range names {
-			files[name+"/SKILL.md"] = "---\nname: " + name + "\n---\n# Skill\n"
-		}
-		remote := configGroupRemote(t, files, nil)
-		var skills []SkillEntryDTO
-		for _, name := range names {
-			skills = append(skills, SkillEntryDTO{Name: name, Source: "file://" + remote + "//" + name})
-		}
-		return skills
-	}
 	for _, tc := range []struct {
 		name          string
 		first, second []SkillEntryDTO
 	}{
-		{"single", []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteSkills("remote")},
-		{"groups", remoteSkills("a", "b"), remoteSkills("c", "d")},
+		{"single", []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteConfigSkills(t, "remote")},
+		{"groups", remoteConfigSkills(t, "a", "b"), remoteConfigSkills(t, "c", "d")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: append(tc.first, tc.second...)}

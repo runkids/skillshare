@@ -14,10 +14,8 @@ import (
 )
 
 func TestInstallFromConfig_InterruptedBeforeAuditConfirm(t *testing.T) {
-	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
-	flagged := localConfigSkill(t, "flagged", flaggedSkill)
-	ctx.skills = []SkillEntryDTO{localConfigSkill(t, "clean", cleanSkill), flagged}
-	pipe := filepath.Join(flagged.Source, "asset")
+	ctx := auditConfigContext(t)
+	pipe := filepath.Join(ctx.skills[1].Source, "asset")
 	if err := syscall.Mkfifo(pipe, 0600); err != nil {
 		t.Fatal(err)
 	}
