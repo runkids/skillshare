@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"skillshare/internal/config"
@@ -220,8 +221,10 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 // that no longer resolve, and files that differ from the source.
 func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath string) (errors, warnings []string) {
 	label := extra.Name + " → " + shortenPath(target.Path)
+	var broken []string
 	if extra.File == "" {
-		for _, name := range findBrokenSymlinks(targetPath) {
+		broken = findBrokenSymlinks(targetPath)
+		for _, name := range broken {
 			errors = append(errors, label+": broken symlink "+name)
 		}
 	}
@@ -236,6 +239,12 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	resolved.Path = targetPath
 	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, func(config.ExtraConfig) string { return sourceDir }) {
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
+			d.items = slices.DeleteFunc(d.items, func(item extraDiffItem) bool {
+				return item.action == "remove" && slices.Contains(broken, item.file)
+			})
+			if len(d.items) == 0 {
+				continue
+			}
 			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync (%s %s)", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}
 	}

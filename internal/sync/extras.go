@@ -595,12 +595,7 @@ func ExtraMergeOrphans(sourcePath string, target config.ExtraTargetConfig, files
 }
 
 func (copies *copyTracker) pruneExtraMerge(sourcePath string, files []string, flatten bool, mode string, dryRun bool) ([]string, []string) {
-	expected := make(map[string]bool, len(files))
-	for _, rel := range files {
-		if output, ok := FlattenRel(rel, flatten, expected); ok {
-			expected[output] = true
-		}
-	}
+	expected := extraTargetFileSet(files, flatten, "")
 	var removed, errs []string
 	if mode == "merge" {
 		if dryRun {
@@ -782,16 +777,18 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 			outputExt = spec.OutputExt
 		}
 	}
-	seen := make(map[string]bool)
-	managed := make(map[string]bool)
+	return extraTargetFileSet(files, target.Flatten, outputExt), nil
+}
+
+func extraTargetFileSet(files []string, flatten bool, outputExt string) map[string]bool {
+	managed := make(map[string]bool, len(files))
 	for _, rel := range files {
-		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
-		if !ok {
-			continue
+		if flatten {
+			rel = filepath.Base(rel)
 		}
-		managed[ApplyOutputExt(tgtRel, outputExt)] = true
+		managed[ApplyOutputExt(rel, outputExt)] = true
 	}
-	return managed, nil
+	return managed
 }
 
 // LinksTo reports whether link is a symlink to dir, comparing the link text

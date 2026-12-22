@@ -15,9 +15,9 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(root, "extras", "init", "notes", "--target", ".claude/notes", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "extras", "init", "notes", "--target", "~/notes", "-p").AssertSuccess(t)
 	src := filepath.Join(root, ".skillshare", "extras", "notes")
-	dst := filepath.Join(root, ".claude", "notes")
+	dst := filepath.Join(sb.Home, "notes")
 	sb.WriteFile(filepath.Join(src, "keep.md"), "keep")
 	sb.WriteFile(filepath.Join(src, "drop.md"), "drop")
 	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
@@ -32,6 +32,7 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 	result.AssertSuccess(t)
 	var report struct {
 		Extras []struct {
+			Target string
 			Synced bool
 			Items  []struct{ Action, File string }
 		}
@@ -39,7 +40,7 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Extras) != 1 || report.Extras[0].Synced || len(report.Extras[0].Items) != 1 ||
+	if len(report.Extras) != 1 || report.Extras[0].Target != "~/notes" || report.Extras[0].Synced || len(report.Extras[0].Items) != 1 ||
 		report.Extras[0].Items[0].Action != "remove" || report.Extras[0].Items[0].File != "drop.md" {
 		t.Fatalf("unexpected diff: %s", result.Stdout)
 	}
@@ -55,12 +56,16 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 		res := sb.RunCLIInDir(root, args...)
 		res.AssertSuccess(t)
 		res.AssertAnyOutputContains(t, `"pruned": 1`)
-		_, err := os.Readlink(filepath.Join(dst, "drop.md"))
-		if (dry && err != nil) || (!dry && !os.IsNotExist(err)) {
-			t.Fatalf("drop.md after dry-run=%v: %v", dry, err)
+		drop := filepath.Join(dst, "drop.md")
+		if dry {
+			if !sb.IsSymlink(drop) {
+				t.Fatal("dry run removed drop.md")
+			}
+		} else if _, err := os.Lstat(drop); !os.IsNotExist(err) {
+			t.Fatalf("expected drop.md to be gone, got %v", err)
 		}
-		if _, err := os.Readlink(filepath.Join(dst, "keep.md")); err != nil {
-			t.Fatal(err)
+		if !sb.IsSymlink(filepath.Join(dst, "keep.md")) {
+			t.Fatal("missing keep.md link")
 		}
 	}
 
@@ -70,7 +75,7 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 	last := sb.RunCLIInDir(root, "sync", "extras", "-p", "--dry-run")
 	last.AssertSuccess(t)
 	last.AssertAnyOutputContains(t, "1 pruned")
-	if _, err := os.Readlink(filepath.Join(dst, "keep.md")); err != nil {
-		t.Fatal(err)
+	if !sb.IsSymlink(filepath.Join(dst, "keep.md")) {
+		t.Fatal("dry run removed keep.md")
 	}
 }

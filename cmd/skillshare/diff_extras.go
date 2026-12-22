@@ -73,6 +73,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				targetPath: t.Path,
 				mode:       mode,
 			}
+			t.Path = config.ExpandPath(t.Path)
 
 			// Symlink mode links the whole folder, so only the folder itself is checked.
 			if mode == "symlink" {

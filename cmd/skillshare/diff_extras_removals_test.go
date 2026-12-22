@@ -13,13 +13,8 @@ func TestCollectExtrasDiff_MergeCopyRemoval(t *testing.T) {
 	t.Cleanup(sync.SetFileLinksForTest(false))
 	src, dst := t.TempDir(), t.TempDir()
 	extra := config.ExtraConfig{Name: "notes", Targets: []config.ExtraTargetConfig{{Path: dst, Flatten: true}}}
-	if err := os.Mkdir(filepath.Join(src, "nested"), 0755); err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range []string{"keep.md", "drop.md"} {
-		if err := os.WriteFile(filepath.Join(src, "nested", name), []byte(name), 0644); err != nil {
-			t.Fatal(err)
-		}
+		writeTestFile(t, src, filepath.Join("nested", name), name)
 	}
 	run := func(dry bool) int {
 		t.Helper()
@@ -48,5 +43,16 @@ func TestCollectExtrasDiff_MergeCopyRemoval(t *testing.T) {
 	}
 	if n := run(false); n != 1 {
 		t.Errorf("live sync pruned %d, want 1", n)
+	}
+}
+
+func TestExtraTargetFindings_BrokenRemoval(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	if err := os.Symlink(filepath.Join(src, "drop.md"), filepath.Join(dst, "drop.md")); err != nil {
+		t.Fatal(err)
+	}
+	errs, warnings := extraTargetFindings(config.ExtraConfig{Name: "notes"}, config.ExtraTargetConfig{Path: dst}, src, dst)
+	if len(errs) != 1 || len(warnings) != 0 {
+		t.Fatalf("expected only the broken link error, got %v, %v", errs, warnings)
 	}
 }
