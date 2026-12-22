@@ -59,15 +59,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			logSummary.Setup = plan
 			var accepted bool
 			ui.WithLivePaused(func() {
-				fmt.Printf("Setup for %q: %s\n", plan.Repo, strings.Join(plan.Parts, ", "))
-				for _, part := range plan.Removed {
-					fmt.Printf("  Remove %q\n", part)
-				}
-				for _, target := range slices.Sorted(maps.Keys(plan.Hooks.Bindings)) {
-					events, _ := json.Marshal(plan.Hooks.Bindings[target].Events)
-					fmt.Printf("  Hooks %q: %s\n", target, events)
-				}
-				fmt.Printf("  Revision %s\n", plan.Revision)
+				printSetupPreview(plan, root, cfg.TrackedSetups[plan.Repo].Digest)
 				if !opts.DryRun && opts.SetupRevision == "" && ui.IsTTY() {
 					accepted, err = ui.ConfirmAction("Save these definitions for sync --all? Review the checkout before approving code.", false)
 				}
@@ -197,6 +189,39 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	}
 
 	return logSummary, nil
+}
+
+// printSetupPreview shows what accepting the setup would save. approved is the
+// digest this setup was last saved with, or "" on a first review.
+func printSetupPreview(plan *trackedsetup.Plan, root, approved string) {
+	fmt.Printf("Setup for %q: %s\n", plan.Repo, strings.Join(plan.Parts, ", "))
+	for _, part := range plan.Removed {
+		fmt.Printf("  Remove %q\n", part)
+	}
+	for _, target := range slices.Sorted(maps.Keys(plan.Hooks.Bindings)) {
+		events, _ := json.Marshal(plan.Hooks.Bindings[target].Events)
+		fmt.Printf("  Hooks %q: %s\n", target, events)
+	}
+	renderSetupFileChanges(root, approved)
+	fmt.Printf("  Revision %s\n", plan.Revision)
+}
+
+// renderSetupFileChanges lists the files that differ from the approved
+// snapshot, since a changed script can leave every hook command as it was.
+// Without a local snapshot there is nothing to compare.
+func renderSetupFileChanges(root, approved string) {
+	if approved == "" {
+		return
+	}
+	before, err := install.ComputeFileHashes(filepath.Join(config.StateDir(), "tracked-hooks", approved))
+	if err != nil {
+		return
+	}
+	after, err := install.ComputeFileHashes(root)
+	if err != nil {
+		return
+	}
+	renderHashDiffSummary(before, after)
 }
 
 func handleGitInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
