@@ -82,7 +82,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
-			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
+			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) || sync.ShouldReplacePerFileTarget(sourceDir, t.Path) {
 				// Target doesn't exist — all files need to be added
 				for _, f := range files {
 					r.items = append(r.items, extraDiffItem{

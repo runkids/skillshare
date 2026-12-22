@@ -372,6 +372,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	}
 	var items []extrasDiffItem
 	seen := make(map[string]bool)
+	replaceFolder := syncpkg.ShouldReplacePerFileTarget(sourceDir, targetDir)
 
 	for _, rel := range sourceFiles {
 		tgtRel, ok := syncpkg.FlattenRel(rel, flatten, seen)
@@ -383,7 +384,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		targetFile := filepath.Join(targetDir, tgtRel)
 
 		info, err := os.Lstat(targetFile)
-		if err != nil {
+		if err != nil || replaceFolder {
 			// Target file missing
 			items = append(items, extrasDiffItem{
 				Action: "create",

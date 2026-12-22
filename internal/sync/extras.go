@@ -851,9 +851,10 @@ func sameDirectoryEntry(a, b string) bool {
 	return leftErr == nil && rightErr == nil && os.SameFile(left, right)
 }
 
+// ShouldReplacePerFileTarget reports whether sync will replace a folder link before writing files.
 // A source link may itself depend on the target. Compare its immediate
 // destination, since resolving both paths fully loses the link direction.
-func shouldReplacePerFileTarget(source, target string) bool {
+func ShouldReplacePerFileTarget(source, target string) bool {
 	if !LinksTo(target, source) {
 		return false
 	}
@@ -877,7 +878,7 @@ func shouldReplacePerFileTarget(source, target string) bool {
 // preparePerFileTarget replaces a whole-folder source link before any
 // per-file writes. A preview sees the empty directory sync would create.
 func preparePerFileTarget(source, target string, dryRun bool) (previewEmpty bool, err error) {
-	if !shouldReplacePerFileTarget(source, target) {
+	if !ShouldReplacePerFileTarget(source, target) {
 		return false, nil
 	}
 	if dryRun {

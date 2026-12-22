@@ -225,7 +225,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Check what exists in target (store type for symlink detection)
 	existing := make(map[string]os.FileMode) // key=filename, value=type bits
-	if entries, err := os.ReadDir(targetDir); err == nil {
+	if entries, err := os.ReadDir(targetDir); err == nil && (ac.Mode == "symlink" || !sync.ShouldReplacePerFileTarget(sourceDir, targetDir)) {
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 				continue

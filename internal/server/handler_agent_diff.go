@@ -58,7 +58,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 
 	// Read existing .md files in target
 	existing := make(map[string]os.FileMode)
-	if entries, err := os.ReadDir(targetDir); err == nil {
+	if entries, err := os.ReadDir(targetDir); err == nil && (ac.Mode == "symlink" || !sync.ShouldReplacePerFileTarget(sourceDir, targetDir)) {
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 				continue

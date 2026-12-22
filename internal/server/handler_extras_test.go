@@ -1261,3 +1261,21 @@ func TestHandleExtrasCreate_SingleFileTargetHeld(t *testing.T) {
 		t.Errorf("extras after rejected create = %+v, want unchanged", s.cfg.Extras)
 	}
 }
+
+func TestBuildExtrasDiffItems_LeaveSymlinkMode(t *testing.T) {
+	src := t.TempDir()
+	file := filepath.Join(src, "a.md")
+	if err := os.WriteFile(file, []byte("# A"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.Symlink(src, target); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		got := buildExtrasDiffItems([]string{"a.md"}, src, target, mode, false, "")
+		if len(got) != 1 || got[0].Action != "create" {
+			t.Errorf("%s: expected a pending addition, got %+v", mode, got)
+		}
+	}
+}

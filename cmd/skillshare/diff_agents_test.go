@@ -167,3 +167,22 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
 	}
 }
+
+func TestComputeAgentDiff_LeaveSymlinkMode(t *testing.T) {
+	src := t.TempDir()
+	file := filepath.Join(src, "a.md")
+	if err := os.WriteFile(file, []byte("# A"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.Symlink(src, target); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", AbsPath: file, RelPath: "a.md"}}
+	for _, mode := range []string{"copy", "merge"} {
+		got := computeAgentDiff("claude", target, src, config.ResourceTargetConfig{Mode: mode}, agents)
+		if got.syncCount != 1 || len(got.items) != 1 || got.items[0].action != "add" {
+			t.Errorf("%s: expected a pending addition, got %+v", mode, got)
+		}
+	}
+}

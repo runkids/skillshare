@@ -56,3 +56,22 @@ func TestCollectExtrasDiff_MergeRelativeLinkInSync(t *testing.T) {
 		t.Errorf("a synced relative link: expected in sync, got %+v", got)
 	}
 }
+
+func TestCollectExtrasDiff_LeaveSymlinkMode(t *testing.T) {
+	src := t.TempDir()
+	file := filepath.Join(src, "a.md")
+	if err := os.WriteFile(file, []byte("# A"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.Symlink(src, target); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: mode}}}}
+		got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+		if len(got) != 1 || len(got[0].items) != 1 || got[0].items[0].action != "add" {
+			t.Errorf("%s: expected a pending addition, got %+v", mode, got)
+		}
+	}
+}
