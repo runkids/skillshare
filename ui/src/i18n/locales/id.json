@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "{pulled} ditarik · {skipped} dilewati · {failed} gagal",
   "collectDialog.pulled": "Ditarik",
   "collectDialog.skipped": "Dilewati · sudah ada di sumber",
+  "collectDialog.skipReason.selfCopy": "Dilewati · sudah ada di sumber; entri tidak dapat disalin ke dirinya sendiri",
+  "collectDialog.skipReason.sourceLink": "Dilewati · tautan sumber yang diikuti dipertahankan; pengumpulan tidak dapat menggantinya",
   "collectDialog.failed": "Gagal · {error}",
   "collectDialog.pulledHint": "Item yang ditarik sekarang ada di sumber Anda. Jalankan Sync untuk mengirimnya ke target lain.",
   "sync.run.one": "Sinkronkan {count} perubahan",

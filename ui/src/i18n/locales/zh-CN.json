@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "已拉取 {pulled} · 跳过 {skipped} · 失败 {failed}",
   "collectDialog.pulled": "已拉取",
   "collectDialog.skipped": "已跳过 · 来源中已有",
+  "collectDialog.skipReason.selfCopy": "已跳过 · 条目已在来源中，无法复制到自身",
+  "collectDialog.skipReason.sourceLink": "已跳过 · 已保留跟随的来源链接，收集时不会替换该链接",
   "collectDialog.failed": "失败 · {error}",
   "collectDialog.pulledHint": "拉取的项目已在来源中。执行 Sync 即可发送到其他目标。",
   "sync.run.one": "同步 {count} 项变更",

@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "가져옴 {pulled} · 건너뜀 {skipped} · 실패 {failed}",
   "collectDialog.pulled": "가져옴",
   "collectDialog.skipped": "건너뜀 · 이미 소스에 있음",
+  "collectDialog.skipReason.selfCopy": "건너뜀 · 이미 소스에 있어 같은 위치에 복사할 수 없음",
+  "collectDialog.skipReason.sourceLink": "건너뜀 · 따라가는 소스 링크는 유지되며 수집으로 바꿀 수 없음",
   "collectDialog.failed": "실패 · {error}",
   "collectDialog.pulledHint": "가져온 항목이 이제 소스에 있습니다. Sync를 실행해 다른 대상으로 보내세요.",
   "sync.run.one": "변경 {count}개 동기화",

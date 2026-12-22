@@ -691,6 +691,12 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
 	}
 
+	// One directory under two spellings (a dotfiles-style source link)
+	// holds no local agents: every entry is already in the source.
+	if utils.SameDir(targetDir, sourcePath) {
+		return agents, nil
+	}
+
 	if utils.IsLinkMode(targetDir, info.Mode()) {
 		absLink, err := utils.ResolveLinkTarget(targetDir)
 		if err != nil {
@@ -749,6 +755,9 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 // PullAgent copies a single local agent file from target to source.
 func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 	destPath := filepath.Join(sourcePath, agent.Name)
+	if utils.SameDir(agent.Path, destPath) {
+		return ErrSelfCollect
+	}
 
 	if _, err := os.Stat(destPath); err == nil {
 		if !force {
@@ -773,7 +782,8 @@ func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 // PullAgents copies multiple local agent files from targets to source.
 func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*PullResult, error) {
 	result := &PullResult{
-		Failed: make(map[string]error),
+		Failed:   make(map[string]error),
+		Warnings: make(map[string]string),
 	}
 
 	if !opts.DryRun {
@@ -783,7 +793,18 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 	}
 
 	for _, agent := range agents {
+		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = ErrSelfCollect.Error()
+			continue
+		}
 		if opts.DryRun {
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+					result.Skipped = append(result.Skipped, agent.Name)
+					continue
+				}
+			}
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -792,6 +813,9 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		if err != nil {
 			if errors.Is(err, ErrAlreadyExists) {
 				result.Skipped = append(result.Skipped, agent.Name)
+			} else if errors.Is(err, ErrSelfCollect) {
+				result.Skipped = append(result.Skipped, agent.Name)
+				result.Warnings[agent.Name] = err.Error()
 			} else {
 				result.Failed[agent.Name] = err
 			}
