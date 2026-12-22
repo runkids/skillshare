@@ -8,6 +8,7 @@ import {
   discardable,
   extraGroups,
   failureExplanation,
+  forceFixes,
   groupByFolder,
   groupInSync,
   sharedTopFolder,
@@ -635,11 +636,27 @@ describe('runSync', () => {
           message: 'codex: sync failed: conflict - symlink points to /x',
           conflict: true,
         },
+        {
+          target: 'claude',
+          part: 'skill',
+          error: 'local edits would be lost: notes/SKILL.md',
+          message: 'claude: sync failed: local edits would be lost: notes/SKILL.md',
+          local_edits: true,
+        },
+        {
+          target: 'cursor',
+          part: 'skill',
+          error: 'links to other folders cannot move into the source: elsewhere',
+          message:
+            'cursor: sync failed: links to other folders cannot move into the source: elsewhere',
+        },
       ],
     });
     const { failures } = await runSync(run);
-    expect(failures).toEqual([
-      { target: 'codex', part: 'skill', error: 'conflict - symlink points to /x', conflict: true },
+    expect(failures.map((f) => [f.target, f.error, forceFixes(f)])).toEqual([
+      ['codex', 'conflict - symlink points to /x', true],
+      ['claude', 'local edits would be lost: notes/SKILL.md', true],
+      ['cursor', 'links to other folders cannot move into the source: elsewhere', false],
     ]);
   });
 

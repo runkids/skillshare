@@ -599,7 +599,12 @@ export interface SyncFailure {
   error: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
+
+/** Whether syncing again with Force would get past this failure. */
+export const forceFixes = (f: SyncFailure) => !!(f.conflict || f.local_edits);
 
 // OS error texts (Go's syscall messages) and the explanation each gets; read-only first, as it also denies writes.
 const KNOWN_ERRORS: [string, string][] = [
@@ -691,7 +696,13 @@ export async function runSync(run: SyncRun) {
     }
   }
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
-    ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
+    ({ target, part, error, conflict, local_edits }) => ({
+      target,
+      part,
+      error,
+      conflict,
+      local_edits,
+    }),
   );
   if (run.extras) {
     const extras = await api.syncExtras({
