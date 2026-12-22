@@ -650,8 +650,12 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 
 		if strings.HasPrefix(info.Name(), ".") {
-			// A broken hidden link alone is not proof that we created it.
-			if mode != "merge" || !utils.IsLinkMode(path, info.Mode()) || !linkPointsIntoSource(path, sourcePath) {
+			// Merge links retain the source filename, even when the source is gone.
+			if !utils.IsLinkMode(path, info.Mode()) {
+				return nil
+			}
+			dest, err := utils.ResolveLinkTarget(path)
+			if err != nil || filepath.Base(dest) != info.Name() || !linkTargetInSource(dest, sourcePath) {
 				return nil
 			}
 		} else if mode == "merge" {

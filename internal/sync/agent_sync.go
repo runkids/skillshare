@@ -100,10 +100,11 @@ func PrunableLink(path, sourceDir string) bool {
 	} else if err != nil {
 		return false // e.g. permission denied: not proven broken
 	}
-	return linkPointsIntoSource(path, sourceDir)
+	absLink, err := utils.ResolveLinkTarget(path)
+	return err == nil && linkTargetInSource(absLink, sourceDir)
 }
 
-func linkPointsIntoSource(path, sourceDir string) bool {
+func linkTargetInSource(absLink, sourceDir string) bool {
 	absDir, err := filepath.Abs(sourceDir)
 	if err != nil {
 		return false
@@ -112,8 +113,7 @@ func linkPointsIntoSource(path, sourceDir string) bool {
 	under := func(p string) bool {
 		return utils.PathHasPrefix(p, absDir+sep) || utils.PathHasPrefix(p, utils.ResolveSymlink(absDir)+sep)
 	}
-	absLink, err := utils.ResolveLinkTarget(path)
-	return err == nil && (under(absLink) || under(utils.ResolveSymlink(absLink)))
+	return under(absLink) || under(utils.ResolveSymlink(absLink))
 }
 
 // syncAgentsMerge creates per-file symlinks in targetDir for each discovered agent.

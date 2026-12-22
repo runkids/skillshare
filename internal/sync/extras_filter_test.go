@@ -125,14 +125,10 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 	RunExtraTargets(extra, src, runTestOptions())
 
 	local := filepath.Join(tgt, ".local")
-	if err := os.WriteFile(local, []byte("keep"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	for name, dest := range map[string]string{".mine": local, ".broken": filepath.Join(tgt, "missing")} {
-		if err := os.Symlink(dest, filepath.Join(tgt, name)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFile(t, local, "keep")
+	symlink(t, local, filepath.Join(tgt, ".mine"))
+	symlink(t, filepath.Join(tgt, "missing"), filepath.Join(tgt, ".broken"))
+	symlink(t, filepath.Join(src, "other.md"), filepath.Join(tgt, ".alias"))
 	extra.Targets[0].Exclude = []string{"*editorconfig"}
 	run := RunExtraTargets(extra, src, runTestOptions())
 	if r := run.Targets[0]; r.Err != nil || r.Result.Pruned != 3 {
@@ -151,10 +147,13 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 
 	extra.Targets[0].Exclude = nil
 	RunExtraTargets(extra, src, runTestOptions())
+	if err := os.Remove(filepath.Join(src, ".editorconfig")); err != nil {
+		t.Fatal(err)
+	}
 	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != len(files) || len(errs) != 0 {
 		t.Fatalf("pruned %d, errors %v", n, errs)
 	}
-	for _, name := range []string{".local", ".mine", ".broken"} {
+	for _, name := range []string{".local", ".mine", ".broken", ".alias"} {
 		if _, err := os.Lstat(filepath.Join(tgt, name)); err != nil {
 			t.Error(err)
 		}
