@@ -144,7 +144,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// For other cases (e.g., git with subdir), reinstall automatically
 	// --update implies willingness to reinstall when git pull is not possible
 
-	if err := opts.CheckReplacement(destPath); err != nil {
+	if err := opts.checkReplacement(destPath); err != nil {
 		return nil, err
 	}
 	if opts.DryRun {
@@ -319,7 +319,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		return false, nil
 	}
 
-	if err := opts.CheckReplacement(destPath); err != nil {
+	if err := opts.checkReplacement(destPath); err != nil {
 		return true, err
 	}
 	if opts.DryRun {

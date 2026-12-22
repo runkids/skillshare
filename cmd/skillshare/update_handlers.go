@@ -263,11 +263,6 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
-		if modified || !install.IsGitRepo(skillPath) {
-			if err := uc.makeInstallOpts().CheckReplacement(skillPath); err != nil {
-				return updateResult{skipped: 1}, err
-			}
-		}
 		action := "would reinstall "
 		if modified {
 			action = "would merge upstream changes "

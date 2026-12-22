@@ -266,7 +266,6 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 					// A merge needs this skill's own base, not the shared fetch.
 					progressBar.UpdateTitle(fmt.Sprintf("Merging %s", t.name))
 					ok, res, err := updateSkillFromMeta(uc, t.path, t.meta, true)
-					var nested *install.NestedSkillError
 					var conflict *install.MergeConflictError
 					switch {
 					case err == nil && !ok:
@@ -277,8 +276,6 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 						result.updated++
 						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
 						auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
-					case errors.As(err, &nested):
-						recordRefusal(t, err)
 					case isSecurityError(err):
 						result.securityFailed++
 						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})

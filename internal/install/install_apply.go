@@ -424,8 +424,7 @@ func (e *NestedSkillError) Error() string {
 	return fmt.Sprintf("%s; use skillshare move to move it outside %q", reason, e.Parent)
 }
 
-// CheckReplacement also serves previews that skip staging entirely.
-func (opts InstallOptions) CheckReplacement(destPath string) error {
+func (opts InstallOptions) checkReplacement(destPath string) error {
 	store, err := loadMetadataFile(opts.SourceDir)
 	if err != nil {
 		return err
@@ -491,7 +490,9 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 
 	// Check if destination exists
 	destInfo, destErr := os.Stat(destPath)
-	if destErr == nil {
+	destExists := destErr == nil
+
+	if destExists {
 		if opts.Update {
 			return handleUpdate(source, destPath, result, opts)
 		}
@@ -507,7 +508,7 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
 		if opts.Force || !opts.DryRun {
-			if err := opts.CheckReplacement(destPath); err != nil {
+			if err := opts.checkReplacement(destPath); err != nil {
 				return nil, err
 			}
 		}
@@ -735,7 +736,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
-		if err := opts.CheckReplacement(destPath); err != nil {
+		if err := opts.checkReplacement(destPath); err != nil {
 			return nil, err
 		}
 		// Stage the new content in a temp dir and swap only after the copy and

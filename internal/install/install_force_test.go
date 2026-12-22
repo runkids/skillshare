@@ -214,7 +214,7 @@ func TestCheckReplacementAliasedGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := InstallOptions{SourceDir: root}
-	if err := opts.CheckReplacement(filepath.Join(root, "alias", "tools")); err == nil || !strings.Contains(err.Error(), "group/tools/notes") {
+	if err := opts.checkReplacement(filepath.Join(root, "alias", "tools")); err == nil || !strings.Contains(err.Error(), "group/tools/notes") {
 		t.Fatalf("expected nested skill refusal, got %v", err)
 	}
 }
