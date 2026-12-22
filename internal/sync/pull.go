@@ -254,7 +254,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			}
 		}
 		drops, err := wouldDropSkills(dest, skill.Path)
-		if err != nil {
+		if err != nil && opts.Force {
 			result.Failed[skill.Name] = err
 			continue
 		}

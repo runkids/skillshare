@@ -666,9 +666,9 @@ func TestPullSkills_UnreadableGroup(t *testing.T) {
 		t.Skip("requires Unix permissions and a non-root user")
 	}
 	for _, tc := range []struct {
-		name   string
-		dryRun bool
-	}{{"preview", true}, {"apply", false}} {
+		name          string
+		dryRun, force bool
+	}{{"preview", true, true}, {"apply", false, true}, {"preview without force", true, false}, {"apply without force", false, false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, local := t.TempDir(), t.TempDir()
 			dest := filepath.Join(source, "team")
@@ -683,9 +683,9 @@ func TestPullSkills_UnreadableGroup(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true, DryRun: tc.dryRun})
-			if err != nil || result.Failed["team"] == nil || len(result.Pulled) != 0 {
-				t.Errorf("expected team to fail: %+v, %v", result, err)
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force, DryRun: tc.dryRun})
+			if err != nil || len(result.Pulled) != 0 || (result.Failed["team"] != nil) != tc.force || slices.Contains(result.Skipped, "team") == tc.force {
+				t.Errorf("unexpected result for team: %+v, %v", result, err)
 			}
 			if err := os.Chmod(dest, 0755); err != nil {
 				t.Fatal(err)
