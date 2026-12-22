@@ -384,6 +384,30 @@ func TestDetectDir_GooseAndOpenHands(t *testing.T) {
 	}
 }
 
+func TestCrowSharesUniversalPaths(t *testing.T) {
+	if got, want := DetectDir("crow"), normalizeTargetPath("~/.agents/crow"); got != want {
+		t.Errorf("DetectDir(crow) = %q, want %q", got, want)
+	}
+	if got := CanonicalTargetName("crow-cli"); got != "crow" {
+		t.Errorf("CanonicalTargetName(crow-cli) = %q, want crow", got)
+	}
+	if got, ok := LookupGlobalTarget("crow"); !ok || got.Path != DefaultTargets()["universal"].Path {
+		t.Errorf("crow global skills = %q, want universal path", got.Path)
+	}
+	for _, name := range []string{"crow", "crow-cli"} {
+		if got, ok := LookupProjectTarget(name); !ok || filepath.ToSlash(got.Path) != ".agents/skills" {
+			t.Errorf("%s project skills = %q, want .agents/skills", name, got.Path)
+		}
+		for _, project := range []bool{false, true} {
+			got, ok := LookupInstructions(name, project)
+			want, _ := LookupInstructions("universal", project)
+			if !ok || got.Path != want.Path {
+				t.Errorf("%s instructions (project=%t) = %q, want %q", name, project, got.Path, want.Path)
+			}
+		}
+	}
+}
+
 // Zencoder documents ~/.agents/skills as primary and ~/.zencoder/skills as
 // deprecated but still read, so it follows the shared directory like codex.
 func TestDefaultTargets_ZencoderSharesUniversalPath(t *testing.T) {

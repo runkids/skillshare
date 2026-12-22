@@ -47,7 +47,7 @@ func TestCleanupInDir_RemovesOrphanedStaging(t *testing.T) {
 
 func TestBackupInterruptedProcess(t *testing.T) {
 	if root := os.Getenv("SKILLSHARE_TEST_INTERRUPTED_BACKUP"); root != "" {
-		_, err := createInDir(root, "claude", os.Getenv("SKILLSHARE_TEST_BACKUP_TARGET"), func(_, dst string) error {
+		_, err := createInDir(root, "claude", os.Getenv("SKILLSHARE_TEST_BACKUP_TARGET"), time.Now(), func(_, dst string) error {
 			writeTestFile(t, filepath.Join(dst, "partial.txt"), "partial")
 			writeTestFile(t, filepath.Join(root, "ready"), dst)
 			for {

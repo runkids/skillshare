@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.38.8] - 2026-12-20
+
+### New Features
+
+#### Plugins
+
+- **Follow a Claude plugin's release branch** — when a marketplace uses `git-subdir` in the same GitHub repository, discovery shows the repository, folder and ref. Add reads the manifest from that folder. Check and update follow its ref, not the catalog branch. If the branch disappears, the installed copy stays in place. If a new ID would conflict with an existing install, preview shows both IDs. Refs: #1370, #1407.
+  ```bash
+  skillshare plugin discover Dangerboi/kata-plugin --target claude -g
+  skillshare plugin add Dangerboi/kata-plugin --plugin kata-cc --target claude -g --dry-run
+  ```
+- **Review Codex hooks after installation** — when a successful install or update includes hooks, Skillshare reminds you to review them in Codex with `/hooks`. Refs: #1395, #1400.
+
+#### Audit, MCP and targets
+
+- **See where a flagged metadata address is used** — `skillshare audit --format json` includes `relatedLocations` for same-file uses, such as checking whether a host is in a blocklist. The terminal and dashboard show this context without changing severity or blocking decisions. Refs: #1371, #1404, #1406.
+- **Change Pi tool exposure in one project** — on the project's MCP tab, edit a global server's Pi tool exposure. For example, set `exposure: direct` for one project while keeping the connection and credentials global. Refs: #1334, #1393.
+- **Sync skills to Crow** — Crow reads the universal skills folder. In a project, run `skillshare target add crow -p`. Refs: #1384, #1385.
+
+### Bug Fixes
+
+- **Portable Windows paths** — saving configuration on Windows now uses forward slashes for home-relative paths, including project folders in `mcp.projects`, and for relative paths in project config. Absolute Windows paths stay unchanged. Refs: #1382, #1387, #1388.
+- **MCP settings** — saving changes preserves blank lines between configuration sections. Refs: #1389.
+- **Herdr Library** — the In sync list shows up to 150 items per page across groups. Filtering still searches the whole list and returns to page one. Refs: #1372, #1405.
+
+### Performance
+
+- **Install several skills from one repository** — installing a group from config now fetches the selected folders together instead of downloading the entire repository. If a link needs files outside those folders, Skillshare can fall back to the full repository. Refs: #1386, #1394.
+
 ## [0.38.7] - 2026-12-18
 
 ### New Features

@@ -51,6 +51,33 @@ func TestSparseCloneSubdir_FileURL(t *testing.T) {
 	}
 }
 
+// A group of skills from one repository is fetched with one sparse clone
+// naming every folder, not a whole-repository clone (#1386).
+func TestSparseCloneSubdirs_MultipleFolders(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	if !gitSupportsSparseCheckout() {
+		t.Skip("git does not support sparse-checkout")
+	}
+
+	remote := sparseFixtureRemote(t)
+	dest := filepath.Join(t.TempDir(), "clone")
+
+	// Duplicate and padded entries collapse to one pattern each.
+	if err := sparseCloneSubdirs("file://"+remote, []string{"skills/one", " skills/one ", "other"}, dest, "", nil, nil); err != nil {
+		t.Fatalf("sparseCloneSubdirs() error = %v", err)
+	}
+	for _, rel := range []string{"skills/one/SKILL.md", "other/README.md"} {
+		if _, err := os.Stat(filepath.Join(dest, filepath.FromSlash(rel))); err != nil {
+			t.Fatalf("expected %s to exist: %v", rel, err)
+		}
+	}
+	if err := sparseCloneSubdirs("file://"+remote, []string{""}, filepath.Join(t.TempDir(), "clone"), "", nil, nil); err == nil {
+		t.Fatal("expected empty subdir to be rejected")
+	}
+}
+
 // Git exports GIT_DIR to hooks in a linked worktree; a hook running install
 // must not turn on sparse checkout in that repository (#852).
 func TestSparseCloneSubdir_IgnoresCallerGitDir(t *testing.T) {

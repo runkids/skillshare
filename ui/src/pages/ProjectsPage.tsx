@@ -138,8 +138,8 @@ export default function ProjectsPage() {
           action={addButton}
         />
       ) : (
-        <div className="ss-list">
-          <div className="ss-lh">
+        <div className="ss-list @container">
+          <div className="ss-lh hidden @4xl:flex">
             <span className="w-[30px]" />
             <span className="flex-1">{t('projects.col.project')}</span>
             <span className="w-[120px]">{t('projects.targets')}</span>
@@ -170,7 +170,7 @@ export default function ProjectsPage() {
                       ? 'hooks'
                       : 'mcp',
                 )}
-                className="ss-r link !min-h-[56px]"
+                className="ss-r link !min-h-[56px] flex-wrap gap-y-1 @4xl:flex-nowrap"
               >
                 <span className="ss-cat target">
                   <Folder size={16} />
@@ -179,9 +179,11 @@ export default function ProjectsPage() {
                   <span className="font-semibold">
                     {p.name}{' '}
                     {p.origin === 'local' && (
-                      <span className="ss-tag" title={p.originPath}>
-                        <HardDrive size={11} aria-hidden="true" />
-                        {t('projects.origin.local')}
+                      <span className="ss-tag max-w-full" title={p.originPath}>
+                        <HardDrive size={11} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate leading-[17px]">
+                          {t('projects.origin.local')}
+                        </span>
                       </span>
                     )}
                   </span>
@@ -189,15 +191,18 @@ export default function ProjectsPage() {
                     {shortenHome(p.path)}
                   </span>
                 </span>
-                <span className="w-[120px] shrink-0">
-                  {tools.length > 0 && (
-                    <AgentStack targets={tools} max={STACK} title={tools.join(', ')} />
-                  )}
+                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                <span className="order-last flex w-full items-center gap-3 pl-[42px] @4xl:order-none @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
+                  <span className="shrink-0 empty:hidden @4xl:w-[120px] @4xl:empty:block">
+                    {tools.length > 0 && (
+                      <AgentStack targets={tools} max={STACK} title={tools.join(', ')} />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2 @4xl:w-[270px] @4xl:flex-none">
+                    {content(p)}
+                  </span>
                 </span>
-                <span className="w-[270px] shrink-0 truncate text-[13px] text-ink-2">
-                  {content(p)}
-                </span>
-                <span className="w-[130px] shrink-0">
+                <span className="shrink-0 @4xl:w-[130px]">
                   <span className={`ss-st ${TONE[state]}`}>
                     {t(
                       state === 'conflict'
@@ -262,7 +267,7 @@ export default function ProjectsPage() {
             setAdding(false);
             void invalidate(queryClient, 'projectAdded');
             toast(t('projects.added', { name: shortenHome(root) }), 'success');
-            // The server answers with the key as typed; the page is addressed by the absolute folder.
+            // The server answers with the saved key; the page is addressed by the absolute folder.
             void api.listProjects().then((fresh) => {
               const added = fresh.projects.find((p) => p.root === root);
               if (added) void navigate(projectUrl(added.path));

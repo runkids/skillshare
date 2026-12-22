@@ -68,7 +68,7 @@ func TestSaveKeepsTwoSpaceIndent(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(s.ConfigPath)
-	want := "ignore:\n  - '**/.git/**'\nplugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude:\n          imported: true\n"
+	want := "ignore:\n  - '**/.git/**'\n\nplugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude:\n          imported: true\n"
 	if !strings.HasPrefix(string(data), want) {
 		t.Errorf("got:\n%s\nwant prefix:\n%s", data, want)
 	}

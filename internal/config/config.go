@@ -806,6 +806,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.
 	// Project candidates must not discard this raw section while loading in place.

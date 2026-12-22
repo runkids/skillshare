@@ -43,7 +43,8 @@
   }
   .ss-tabs {
     display: flex;
-    gap: 22px;
+    flex-wrap: wrap;
+    gap: 10px 22px;
     border-bottom: 1px solid var(--line);
   }
   :root[data-theme='playful'] .ss-tabs {

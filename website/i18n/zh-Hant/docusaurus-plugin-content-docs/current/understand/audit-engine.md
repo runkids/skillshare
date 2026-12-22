@@ -85,7 +85,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | `persistence` | 提及 payload、malware 或 backdoor 的持久化指令 |
 | `data-exfiltration` | 透過 `dig`/`nslookup`/`host`，在子網域中使用命令替換進行 DNS 資料外洩 |
 | `self-propagation` | 把 payload 散播到其他檔案或專案的自我複製指令 |
-| `hardcoded-secret` | 內嵌的 API 金鑰、token 與密碼：Google API 金鑰（`AIza...`）、AWS access key（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack token（`xox[bporas]-`）、OpenAI 金鑰、Anthropic 金鑰、Stripe 金鑰、PEM 私鑰區塊，以及高熵值的一般 `api_key`/`secret_key`/`password` 賦值 |
+| `hardcoded-secret` | 內嵌的 API 金鑰、token 與密碼：Google API 金鑰（`AIza...`）、AWS access key（`AKIA...`/`ASIA...`）、GitHub token（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack token（`xox[bporas]-`）、OpenAI 金鑰、Anthropic 金鑰、Stripe 金鑰、PEM 私鑰區塊，以及高熵值的一般 `api_key`/`secret_key`/`password` 賦值 |
 | `reference-escapes-root` | 明確參照解析到 skill 目錄之外 |
 
 > **為什麼是 high？** 隱藏的 Unicode 字元可以讓惡意指令在程式碼審查時看不見。雙向文字控制字元可以重新排列可見文字以偽裝惡意程式碼（Trojan Source）。Base64 混淆是常見的規避人工檢查手法。像 `rm -rf /` 這樣的破壞性命令可能造成無法復原的損害。`curl | bash` 是經典的遠端程式碼執行向量 — 抓取的內容會直接在你的 shell 中執行。Config/記憶檔案下毒會跨 AI session 持續存在。DNS 外洩把竊取的資料編碼在子網域查詢中。自我複製指令會建立 repository worm。Skill 檔案中的硬編碼機密資料（API 金鑰、token、私鑰）代表憑證已外洩或是刻意暴露憑證 — 兩者都是應該被審查的供應鏈風險。
@@ -507,8 +507,9 @@ JSON/SARIF 輸出中的每筆 finding 都包含：
 | `confidence` | float | 信心分數（0–1）。Static：0.95，Dataflow：0.85 |
 | `fingerprint` | string | 用於去重複與追蹤的穩定 SHA-256 雜湊值 |
 | `severityContext` | string | `severity` 低於規則本身等級的原因。`python-inert`：內建 credential-access 規則在 Python 註解或 docstring 中的比對，從 `CRITICAL` 降為 `HIGH`（[詳情](#credential-access)） |
+| `relatedLocations` | array | [同一檔案中使用相符中繼資料值的位置](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` 欄位若為空值，會在 JSON 中被省略（向下相容）。
+`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext`、`relatedLocations` 欄位若為空值，會在 JSON 中被省略（向下相容）。
 
 在 SARIF 輸出中，`ruleId` 會對應到 SARIF 的 `ruleId` 欄位，而 `fingerprint` 會包含在每筆結果的 `fingerprints` 屬性中。`severityContext` 會包含在每筆結果的 `properties` 中。
 
@@ -547,6 +548,8 @@ JSON/SARIF 輸出中的每筆 finding 都包含：
 也支援 command hook 的字串 `args` 陣列。 規則 ID 支援透過 `audit rules` 停用及覆寫嚴重性。 [英文詳細說明](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 敏感目標與反序列化 {#sensitive-destinations}
+
+當程式將中繼資料位址指派給變數時，`relatedLocations` 會列出同一檔案中最多五處可能的使用位置。`membership-check` 表示檢查集合是否包含該值，`comparison` 表示比較，`reference` 表示其他引用。行內檢查可能指向發現問題的同一行。CLI 文字輸出也會列出這些位置。在儀表板的稽核頁面展開「相關位置」，或在資源詳情中展開該筆發現，即可查看程式碼片段。這些資訊僅供審查，不會改變嚴重性。集合成員檢查本身無法證明呼叫端會拒絕該位址。
 
 這些靜態發現提供供審查的證據，不證明 SSRF、不可信輸入或執行時期可利用性。不會解析別名、DNS、重新導向、資料來源或任意多行語法，也不會傳送網路請求或執行反序列化。
 

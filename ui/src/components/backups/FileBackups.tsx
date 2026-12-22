@@ -54,29 +54,31 @@ export default function FileBackups() {
           description={t('backup.files.empty.description')}
         />
       ) : (
-        <div className="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-5">
-          <div className="ss-list" role="list" aria-label={t('backup.files.listLabel')}>
-            {files.map((f) => (
-              <button
-                key={f.path}
-                type="button"
-                role="listitem"
-                aria-current={f === selected}
-                className={`ss-r link w-full text-left ${f === selected ? 'sel' : ''}`}
-                onClick={() => setPicked(f.path)}
-              >
-                <AgentTile target={f.target} iconSize={16} fallback={<FileText size={15} />} />
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="truncate font-mono text-[13px] font-semibold" title={f.path}>
-                    {shortenHome(f.path)}
+        <div className="@container">
+          <div className="grid grid-cols-1 items-start gap-5 @2xl:grid-cols-[360px_minmax(0,1fr)]">
+            <div className="ss-list" role="list" aria-label={t('backup.files.listLabel')}>
+              {files.map((f) => (
+                <button
+                  key={f.path}
+                  type="button"
+                  role="listitem"
+                  aria-current={f === selected}
+                  className={`ss-r link w-full text-left ${f === selected ? 'sel' : ''}`}
+                  onClick={() => setPicked(f.path)}
+                >
+                  <AgentTile target={f.target} iconSize={16} fallback={<FileText size={15} />} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate font-mono text-[13px] font-semibold" title={f.path}>
+                      {shortenHome(f.path)}
+                    </span>
+                    <span className="truncate text-xs text-ink-3">{ownerLine(f)}</span>
                   </span>
-                  <span className="truncate text-xs text-ink-3">{ownerLine(f)}</span>
-                </span>
-                <span className="ss-cnt">{f.versions}</span>
-              </button>
-            ))}
+                  <span className="ss-cnt">{f.versions}</span>
+                </button>
+              ))}
+            </div>
+            <Versions key={selected.path} file={selected} />
           </div>
-          <Versions key={selected.path} file={selected} />
         </div>
       )}
     </>
@@ -133,10 +135,10 @@ function Versions({ file }: { file: FileBackup }) {
         </div>
       ) : (
         data.versions.map((v) => (
-          <div key={v.id} className="ss-r !items-start gap-3 !py-3">
+          <div key={v.id} className="ss-r flex-wrap !items-start gap-3 !py-3">
             <span className={`ss-st mt-[6px] ${kindTone[v.kind]}`} aria-hidden="true" />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex items-center gap-2">
+            <span className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[13px] font-semibold">
                   {formatDateTime(v.time, locale, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
