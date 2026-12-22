@@ -4,6 +4,7 @@ package integration
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -347,9 +348,11 @@ func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 func TestUnlink_TrashDashName(t *testing.T) {
 	for _, tc := range []struct{ mode, name, undo string }{
 		{"-g", "-local", "skillshare trash restore --global -- -local"},
+		{"-p", "-my notes", "skillshare trash restore --project -- "},
+		{"-g", "-my notes", "skillshare trash restore --global -- "},
 		{"-p", "-g", "skillshare trash restore --project -- -g"},
 	} {
-		t.Run(tc.mode, func(t *testing.T) {
+		t.Run(tc.mode+"/"+tc.name, func(t *testing.T) {
 			sb, checkout := linkSandbox(t)
 			defer sb.Cleanup()
 			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
@@ -362,7 +365,21 @@ func TestUnlink_TrashDashName(t *testing.T) {
 			result := sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name)
 			result.AssertSuccess(t)
 			result.AssertAnyOutputContains(t, tc.undo)
-			sb.RunCLIInDir(cwd, strings.Fields(tc.undo)[1:]...).AssertSuccess(t)
+			invalid := sb.RunCLIInDir(cwd, "trash", tc.mode, "--", "restore", tc.name)
+			invalid.AssertFailure(t)
+			invalid.AssertAnyOutputContains(t, "unknown subcommand: --")
+			_, tail, ok := strings.Cut(result.Stdout, "skillshare trash restore ")
+			args, _, hasLabel := strings.Cut(tail, "  undo")
+			if !ok || !hasLabel {
+				t.Fatalf("missing undo command in %q", result.Stdout)
+			}
+			undo := "skillshare trash restore " + args
+			cmd := exec.Command("sh", "-c", `skillshare() { "$0" "$@"; }; `+undo, sb.BinaryPath)
+			cmd.Dir = cwd
+			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+cwd)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v\n%s", undo, err, out)
+			}
 			if !utils.IsSymlinkOrJunction(filepath.Join(source, tc.name)) {
 				t.Fatal("link was not restored")
 			}

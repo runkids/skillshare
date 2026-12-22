@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -37,6 +36,10 @@ func cmdTrash(args []string) error {
 	// Extract kind filter (e.g. "skillshare trash agents list" or "--all").
 	kind, rest := parseKindArgWithAll(rest)
 
+	if len(rest) == 0 && len(options) < len(args) {
+		printTrashHelp()
+		return fmt.Errorf("unknown subcommand: --")
+	}
 	if len(rest) == 0 || wantsHelp(rest) {
 		printTrashHelp()
 		return nil
@@ -168,32 +171,10 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 	return nil
 }
 
-func parseTrashName(args []string) (string, error) {
-	var name string
-	options := true
-	for _, arg := range args {
-		switch {
-		case options && arg == "--":
-			options = false
-		case options && strings.HasPrefix(arg, "-"):
-			return "", fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return "", fmt.Errorf("unexpected argument: %s", arg)
-		default:
-			name = arg
-		}
-	}
-	if name == "" {
-		printTrashHelp()
-		return "", fmt.Errorf("skill name is required")
-	}
-	return name, nil
-}
-
 func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
 	start := time.Now()
 
-	name, err := parseTrashName(args)
+	name, err := parseSingleName(args, "skill", printTrashHelp)
 	if err != nil {
 		return err
 	}
@@ -247,7 +228,7 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
-	name, err := parseTrashName(args)
+	name, err := parseSingleName(args, "skill", printTrashHelp)
 	if err != nil {
 		return err
 	}

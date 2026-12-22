@@ -195,26 +195,9 @@ func cmdUnlink(args []string) error {
 		return err
 	}
 
-	var name string
-	options := true
-	for _, arg := range rest {
-		switch {
-		case options && arg == "--":
-			options = false
-		case options && (arg == "--help" || arg == "-h"):
-			printUnlinkHelp()
-			return nil
-		case options && strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return fmt.Errorf("unexpected argument: %s", arg)
-		default:
-			name = arg
-		}
-	}
-	if name == "" {
-		printUnlinkHelp()
-		return fmt.Errorf("link name is required")
+	name, err := parseSingleName(rest, "link", printUnlinkHelp)
+	if err != nil {
+		return err
 	}
 	scope, err := loadLinkScope(mode)
 	if err != nil {
@@ -236,13 +219,13 @@ func cmdUnlink(args []string) error {
 	}
 	logLinkOp(scope.configPath, "unlink", opArgs, start, status, err)
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
-	undo := "skillshare trash restore " + name + scope.flags
+	undo := "skillshare trash restore " + shellArg(name) + scope.flags
 	if strings.HasPrefix(name, "-") {
 		flags := scope.flags
 		if scope.global {
 			flags = " --global"
 		}
-		undo = "skillshare trash restore" + flags + " -- " + name
+		undo = "skillshare trash restore" + flags + " -- " + shellArg(name)
 	}
 	ui.Next(
 		"skillshare sync"+scope.flags, "remove its skills from your targets",
