@@ -586,6 +586,25 @@ Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ A
 
 어느 방법을 쓰든, skill을 다시 불러오려면 Antigravity를 재시작하세요.
 
+### Sync 후 Forge의 설정, provider, skill이 사라짐 {#forge-lost-settings}
+
+**Cause:** 이전 버전의 skillshare가 `~/forge`를 만들었습니다. Forge는 `~/forge`가 있으면 `~/.forge` 대신 그 폴더를 사용합니다. 삭제된 것은 없으며, 파일은 `~/.forge`에 그대로 있습니다.
+
+skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원래부터 `~/forge`를 사용해 왔다면 그대로 두세요.
+
+**Solution:**
+
+1. `~/forge`의 이름을 바꾸세요. Forge가 더 최근의 대화나 로그인 정보를 저장했을 수 있으므로 삭제하지 마세요.
+2. `~/.config/skillshare/config.yaml`에서 forgecode의 skills 경로를 `~/forge/skills`에서 `~/.forge/skills`로 바꾸세요. 홈 디렉터리의 전체 경로로 적혀 있을 수도 있습니다. 바꾸지 않으면 다음 sync 때 `~/forge`가 다시 만들어집니다.
+3. Forge와 `AGENTS.md`를 공유한다면 `extras`에 있는 해당 `path`도 `~/forge`에서 `~/.forge`로 바꾸세요.
+4. 다시 sync하세요.
+
+```bash
+skillshare sync
+```
+
+`extras`의 경로를 바꿨다면 `skillshare sync extras`도 실행하세요.
+
 ### `skill name 'X' is defined in multiple places`
 
 **Cause:** 여러 skill이 동일한 `name` 필드를 가지고 있으며 같은 Target에 도달합니다.

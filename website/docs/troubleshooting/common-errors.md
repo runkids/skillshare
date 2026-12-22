@@ -623,6 +623,25 @@ In Antigravity: **Settings → Customizations → Skill Custom Paths → "+ Add"
 
 Either way, restart Antigravity to reload skills.
 
+### Forge lost its settings, provider and skills after a sync {#forge-lost-settings}
+
+**Cause:** An earlier skillshare version created `~/forge`. Forge uses that folder instead of `~/.forge` whenever it exists. Nothing was deleted: your files are still in `~/.forge`.
+
+This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is.
+
+**Solution:**
+
+1. Rename `~/forge`. Don't delete it: Forge may have saved newer conversations or logins there.
+2. In `~/.config/skillshare/config.yaml`, change the forgecode skills path from `~/forge/skills` to `~/.forge/skills`. It may be written with your full home path. If you skip this, the next sync creates `~/forge` again.
+3. If you share an `AGENTS.md` with Forge, also change its `path` under `extras` from `~/forge` to `~/.forge`.
+4. Sync again:
+
+```bash
+skillshare sync
+```
+
+If you changed a path under `extras`, also run `skillshare sync extras`.
+
 ### `skill name 'X' is defined in multiple places`
 
 **Cause:** Multiple skills have the same `name` field and land on the same target.

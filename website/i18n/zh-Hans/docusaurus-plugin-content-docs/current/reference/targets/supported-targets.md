@@ -145,7 +145,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -259,6 +259,10 @@ Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 
 ## CUGA
 
 只有在 `settings.toml` 中设置 `[skills] enabled = true`，且 `[skills] root` 保持默认值 `cuga` 时，CUGA 才会读取 `.cuga/skills`。仅同步文件并不会启用发现。参见 [CUGA 的配置指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
+
+## ForgeCode
+
+ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。
 
 ## JCode
 
