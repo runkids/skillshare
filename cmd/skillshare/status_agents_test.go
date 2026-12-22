@@ -89,7 +89,14 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "real", "local.md"), nil, 0644); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"linked", "missing", "real", "wrong"} {
+	copied := filepath.Join(root, "copied")
+	if _, err := sync.SyncAgents(agents[:1], src, copied, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(copied, "local.md"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"linked", "missing", "real", "copied", "wrong"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(root, name)
 			ac := config.ResourceTargetConfig{Mode: "symlink", Path: path, Include: []string{"plain"}}
@@ -103,7 +110,7 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 			}
 			ok := name == "linked"
 			want, changes, reason := 0, 1, "not in target"
-			if name == "real" {
+			if name == "real" || name == "copied" {
 				changes, reason = 2, "real folder (sync agents --force to replace)"
 			}
 			if ok {
@@ -134,8 +141,12 @@ func TestAgentDirectorySymlinkStatus(t *testing.T) {
 			if !ok && (len(diff.items) == 0 || diff.items[0].reason != reason) {
 				t.Errorf("directory reason = %+v", diff.items)
 			}
-			if ok && len(mergeAgentResults(nil, []targetDiffResult{diff})) != 0 {
-				t.Error("listed synced agent-only target")
+			if name == "copied" && (len(diff.items) != 2 || diff.items[1].action != "local" || diff.items[1].name != "local.md") {
+				t.Errorf("local diff = %+v", diff.items)
+			}
+			merged := mergeAgentResults(nil, []targetDiffResult{diff})
+			if len(merged) != 1 || merged[0].mode != "symlink" || merged[0].inSync() != ok {
+				t.Errorf("agent-only diff = %+v", merged)
 			}
 			combined := mergeAgentDiffsGlobal(cfg, []targetDiffResult{{name: "claude", mode: "merge", synced: true}}, "")
 			if len(combined) != 1 || combined[0].agentMode != "symlink" || combined[0].mode != "merge" || combined[0].inSync() != ok {

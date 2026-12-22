@@ -364,14 +364,18 @@ func TestComputeAgentTargetDiff_DirectorySymlink(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), wrong); err != nil {
 		t.Fatal(err)
 	}
+	copied, _ := copiedAgentFixture(t, "copy")
+	if err := os.WriteFile(filepath.Join(copied, "local.md"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(real, "local.md")
-	for path, action := range map[string]string{wrong: "link", real: "skip", file: "skip", missing: "link"} {
+	for path, action := range map[string]string{wrong: "link", real: "skip", copied: "skip", file: "skip", missing: "link"} {
 		want := 1
-		if path == real {
+		if path == real || path == copied {
 			want = 2
 		}
 		items := computeAgentTargetDiff("claude", path, src, ac, agents)
-		if len(items) != want || items[0].Skill != "(entire directory)" || items[0].Kind != kindAgent || items[0].Action != action || (path == real && items[1].Action != "local") {
+		if len(items) != want || items[0].Skill != "(entire directory)" || items[0].Kind != kindAgent || items[0].Action != action || (want == 2 && (items[1].Action != "local" || items[1].Skill != "local.md")) {
 			t.Errorf("directory diff = %+v", items)
 		}
 	}

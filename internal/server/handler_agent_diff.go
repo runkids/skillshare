@@ -20,7 +20,6 @@ import (
 // recorded in its manifest.
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
-	var realFolder bool
 	if ac.Mode == "symlink" && ac.Extension == "" {
 		if info, err := os.Stat(sourceDir); err == nil && info.IsDir() {
 			root := sync.ClassifyTargetRoot(targetDir, sourceDir)
@@ -34,10 +33,15 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if _, err := os.Lstat(targetDir); root != sync.TargetRootPlain || err != nil {
 				return items
 			}
-			realFolder = true
 			items[0].Action = "skip"
 			items[0].Reason = "real folder or file (sync --force to replace)"
-			agents = nil
+			locals, _ := sync.FindLocalAgents(targetDir, sourceDir)
+			for _, local := range locals {
+				items = append(items, diffItem{
+					Skill: local.Name, Action: "local", Reason: "local file", Kind: kindAgent,
+				})
+			}
+			return items
 		}
 	} else {
 		filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
@@ -188,8 +192,5 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		}
 	}
 
-	if realFolder {
-		return withoutPrunes(items)
-	}
 	return items
 }

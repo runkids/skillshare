@@ -163,7 +163,7 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 			if !ar.synced {
 				skillResults[i].synced = false
 			}
-		} else if len(ar.items) > 0 {
+		} else {
 			skillResults = append(skillResults, ar)
 		}
 	}
@@ -193,10 +193,16 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			})
 			r.syncCount++
 		}
-		if root != sync.TargetRootPlain {
-			return r
+		if root == sync.TargetRootPlain {
+			locals, _ := sync.FindLocalAgents(targetDir, sourceDir)
+			for _, local := range locals {
+				r.items = append(r.items, copyDiffEntry{
+					action: "local", name: local.Name, kind: "agent", reason: "local file",
+				})
+				r.localCount++
+			}
 		}
-		agents = nil
+		return r
 	}
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
