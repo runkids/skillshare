@@ -119,10 +119,10 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	defer src.Close()
 	destRel := trackedName
 	if opts.Into != "" {
-		if err := src.MkdirAll(opts.Into, 0755); err != nil {
-			return nil, fmt.Errorf("failed to create --into directory: %w", err)
-		}
 		destRel = filepath.Join(opts.Into, trackedName)
+		if err := src.CheckParent(destRel); err != nil {
+			return nil, err
+		}
 	}
 	destPath := filepath.Join(sourceDir, destRel)
 
@@ -182,6 +182,12 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if opts.DryRun {
 		result.Action = "would clone"
 		return result, nil
+	}
+
+	if opts.Into != "" {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create --into directory: %w", err)
+		}
 	}
 
 	// Clone tracked repos with a download-optimized strategy first, then

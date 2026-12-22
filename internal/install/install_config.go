@@ -377,7 +377,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 
-			if groupDir != "" {
+			if groupDir != "" && !opts.DryRun {
 				if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
 					fail(displayName, fmt.Errorf("failed to create group directory: %w", err))
 					continue
@@ -552,7 +552,7 @@ func installPlainFromConfig(
 	}
 
 	// Ensure group directory exists.
-	if groupDir != "" {
+	if groupDir != "" && !opts.DryRun {
 		if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
 			return fmt.Errorf("failed to create group directory: %w", err)
 		}

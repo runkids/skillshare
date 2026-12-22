@@ -358,7 +358,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 		// Check the group as a parent so a followed top-level link is allowed.
 		return src.CheckParent(filepath.Join(opts.Into, "skill"))
 	}
-	return sourcefs.MkdirAllIn(sourceDir, opts.Into, opts.SourceFollow)
+	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
 
 // checkIntoFolder reports why opts.Into is no place for an install, with the

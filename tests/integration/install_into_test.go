@@ -168,7 +168,7 @@ func TestInstall_Into_DryRun(t *testing.T) {
 					source = filepath.Join(project, ".skillshare", "skills")
 				}
 				for _, name := range []string{"notes", "draft"} {
-					sb.WriteFile(filepath.Join(project, name, "SKILL.md"), "# "+name)
+					writeSkill(t, project, name, name, name)
 				}
 				args := []string{"install", "./notes", "--into", "draft/group", scope, "--dry-run"}
 				if format == "json" {
@@ -186,4 +186,37 @@ func TestInstall_Into_DryRun(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestInstall_Into_DryRunTrackedAndConfig(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(project, "targets:\n  - claude\nskills:\n  - name: demo\n    source: "+repo+"\n    group: configured/group\n")
+
+	sb.RunCLIInDir(project, "install", repo, "--track", "--into", "tracked/group", "-p", "--dry-run").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
+	for _, group := range []string{"tracked", "configured"} {
+		if _, err := os.Stat(filepath.Join(project, ".skillshare", "skills", group)); !os.IsNotExist(err) {
+			t.Errorf("expected %s to remain absent after preview, stat error = %v", group, err)
+		}
+	}
+}
+
+func TestInstall_Into_DryRunLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := "file://" + createMultiSkillGitRepo(t, sb, "batch", []string{"one", "two", "three"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(sb.SourcePath, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	refused := sb.RunCLI("install", repo, "--all", "--into", "alias/new", "-g", "--dry-run")
+	refused.AssertFailure(t)
+	refused.AssertAnyOutputContains(t, "is a link")
+
+	sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
+	writeSkill(t, sb.Root, "notes", "notes", "notes")
+	sb.RunCLI("install", filepath.Join(sb.Root, "notes"), "--into", "alias", "-g", "--dry-run").AssertSuccess(t)
 }

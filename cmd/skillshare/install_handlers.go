@@ -343,7 +343,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		if opts.DryRun {
 			logSummary.planSkills(source, selected)
-			if err := checkIntoFolder(cfg.EffectiveSkillsSource(), opts); err != nil {
+			if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
 				return logSummary, err
 			}
 			fmt.Println()
