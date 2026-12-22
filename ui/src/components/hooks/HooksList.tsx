@@ -300,23 +300,24 @@ export default function HooksList({
         return (
           <article key={name} aria-label={name} className="ss-box flex flex-col gap-2.5 !p-4">
             <div className="flex items-center gap-2.5">
-              <span
-                title={name}
-                className={`min-w-0 truncate font-mono font-semibold ${enabled ? '' : 'text-ink-3'}`}
-              >
-                {name}
-              </span>
-              {status && !problems[name] && (
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span
-                  className={`ss-tag !font-sans ${states.includes('conflict') && enabled ? 'bad' : ''}`}
+                  title={name}
+                  className={`min-w-0 truncate font-mono font-semibold ${enabled ? '' : 'text-ink-3'}`}
                 >
-                  {enabled && states.includes('pending') && !states.includes('conflict') && (
-                    <span className="h-[5px] w-[5px] rounded-full bg-ink" aria-hidden="true" />
-                  )}
-                  {status}
+                  {name}
                 </span>
-              )}
-              <span className="flex-1" />
+                {status && !problems[name] && (
+                  <span
+                    className={`ss-tag !font-sans ${states.includes('conflict') && enabled ? 'bad' : ''}`}
+                  >
+                    {enabled && states.includes('pending') && !states.includes('conflict') && (
+                      <span className="h-[5px] w-[5px] rounded-full bg-ink" aria-hidden="true" />
+                    )}
+                    {status}
+                  </span>
+                )}
+              </span>
               <span className={`ss-stack ${enabled ? '' : 'opacity-45 grayscale'}`}>
                 {agents.map((a, i) => (
                   <AgentTile
