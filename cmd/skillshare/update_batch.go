@@ -296,8 +296,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			if subdir == "" {
 				subdir = "."
 			}
-			skillTargetMap[subdir] = t.path
-			pathToTarget[subdir] = t
+			skillTargetMap[t.path] = subdir
+			pathToTarget[t.path] = t
 		}
 
 		if len(skillTargetMap) == 0 {
@@ -328,10 +328,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			continue
 		}
 
-		for subdir := range skillTargetMap {
-			t := pathToTarget[subdir]
+		for dest, t := range pathToTarget {
 
-			if err := batchResult.Errors[subdir]; err != nil {
+			if err := batchResult.Errors[dest]; err != nil {
 				if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
@@ -351,10 +350,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				} else {
 					result.skipped++
 				}
-			} else if res := batchResult.Results[subdir]; res != nil {
+			} else if res := batchResult.Results[dest]; res != nil {
 				result.updated++
 				auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
-			} else if batchResult.Current[subdir] {
+			} else if batchResult.Current[dest] {
 				result.upToDate++
 			} else {
 				result.skipped++

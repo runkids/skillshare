@@ -40,7 +40,7 @@ func TestUpdateSkillsFromRepo_ConfiguredHosts(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dest, "SKILL.md"), []byte("# Old skill\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				targets["skills/"+name] = dest
+				targets[dest] = "skills/" + name
 			}
 			result, err := UpdateSkillsFromRepo("https://"+tt.host+"/org/repo.git", "main", targets, InstallOptions{
 				ParseOptions: tt.opts, SourceDir: root, Update: true, Force: true,
@@ -51,7 +51,7 @@ func TestUpdateSkillsFromRepo_ConfiguredHosts(t *testing.T) {
 			if len(result.Errors) != 0 {
 				t.Fatalf("grouped update failed: %v", result.Errors)
 			}
-			for subdir, dest := range targets {
+			for dest, subdir := range targets {
 				body, err := os.ReadFile(filepath.Join(dest, "SKILL.md"))
 				if err != nil || string(body) != files[subdir+"/SKILL.md"] {
 					t.Fatalf("updated %s content = %q, error = %v", subdir, body, err)
@@ -359,16 +359,16 @@ func TestUpdateSkillsFromRepo_SkillOnlyInTargetDotDirNotStale(t *testing.T) {
 	dest := filepath.Join(sourceDir, "my-skill")
 
 	result, err := UpdateSkillsFromRepo("file://"+repo, "",
-		map[string]string{".claude/skills/my-skill": dest},
+		map[string]string{dest: ".claude/skills/my-skill"},
 		InstallOptions{Update: true, SkipAudit: true, SourceDir: sourceDir})
 	if err != nil {
 		t.Fatalf("UpdateSkillsFromRepo failed: %v", err)
 	}
 
-	if updateErr, exists := result.Errors[".claude/skills/my-skill"]; exists {
+	if updateErr, exists := result.Errors[dest]; exists {
 		t.Fatalf("expected no error for skill inside target dot-dir, got: %v", updateErr)
 	}
-	if _, exists := result.Results[".claude/skills/my-skill"]; !exists {
+	if _, exists := result.Results[dest]; !exists {
 		t.Fatal("expected install result for skill inside target dot-dir")
 	}
 	if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); err != nil {
@@ -393,14 +393,14 @@ func TestUpdateSkillsFromRepo_BlockedAuditKeepsInstalledSkill(t *testing.T) {
 
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "my-skill")
-	targets := map[string]string{"skills/my-skill": dest}
+	targets := map[string]string{dest: "skills/my-skill"}
 	opts := InstallOptions{Update: true, Force: true, AuditThreshold: "CRITICAL", SourceDir: sourceDir}
 
 	result, err := UpdateSkillsFromRepo("file://"+repo, "", targets, opts)
 	if err != nil {
 		t.Fatalf("initial install failed: %v", err)
 	}
-	if installErr := result.Errors["skills/my-skill"]; installErr != nil {
+	if installErr := result.Errors[dest]; installErr != nil {
 		t.Fatalf("initial install error: %v", installErr)
 	}
 	before, err := LoadMetadata(sourceDir)
@@ -420,7 +420,7 @@ func TestUpdateSkillsFromRepo_BlockedAuditKeepsInstalledSkill(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateSkillsFromRepo failed: %v", err)
 	}
-	updateErr := result.Errors["skills/my-skill"]
+	updateErr := result.Errors[dest]
 	if !errors.Is(updateErr, audit.ErrBlocked) {
 		t.Fatalf("expected audit block error, got: %v", updateErr)
 	}
@@ -468,12 +468,12 @@ func TestUpdateSkillsFromRepo_UsesInstalledBranch(t *testing.T) {
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "my-skill")
 	result, err := UpdateSkillsFromRepo("file://"+repo, "dev",
-		map[string]string{"skills/my-skill": dest},
+		map[string]string{dest: "skills/my-skill"},
 		InstallOptions{Update: true, SkipAudit: true, SourceDir: sourceDir})
 	if err != nil {
 		t.Fatalf("UpdateSkillsFromRepo failed: %v", err)
 	}
-	if updateErr := result.Errors["skills/my-skill"]; updateErr != nil {
+	if updateErr := result.Errors[dest]; updateErr != nil {
 		t.Fatalf("unexpected error: %v", updateErr)
 	}
 	data, err := os.ReadFile(filepath.Join(dest, "SKILL.md"))

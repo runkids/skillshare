@@ -657,8 +657,8 @@ func (b *skillBatch) update(name string) updateResultItem {
 func (b *skillBatch) updateRepo(repoURL, branch string) {
 	s := b.s
 	sourceDir := s.cfg.EffectiveSkillsSource()
-	targets := make(map[string]string) // repo subdir → skill path
-	owners := make(map[string]string)  // repo subdir → skill name
+	targets := make(map[string]string) // skill path → repo subdir
+	owners := make(map[string]string)  // skill path → skill name
 	sources := make(map[string]string) // skill name → the source its record keeps
 	for _, name := range b.names {
 		if _, ok := b.done[name]; ok {
@@ -688,16 +688,8 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		if subdir == "" {
 			subdir = "."
 		}
-		if owners[subdir] == name {
-			continue // named twice in the request
-		}
-		if _, taken := targets[subdir]; taken {
-			// A second local copy of the same repo path updates on its own.
-			b.done[name] = s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
-			continue
-		}
-		targets[subdir] = skillPath
-		owners[subdir] = name
+		targets[skillPath] = subdir
+		owners[skillPath] = name
 		sources[name] = install.RecordedSourceString(entry, s.parseOpts())
 	}
 	if len(targets) == 0 {
@@ -707,20 +699,20 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	opts := s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
 	res, err := install.UpdateSkillsFromRepo(repoURL, branch, targets, opts)
-	for subdir, name := range owners {
+	for skillPath, name := range owners {
 		item := updateResultItem{Name: name}
 		switch {
 		case err != nil:
 			item.Action, item.Message = "error", err.Error()
-		case res.Errors[subdir] != nil:
-			item.Action, item.Message = "error", res.Errors[subdir].Error()
-		case res.Results[subdir] != nil:
+		case res.Errors[skillPath] != nil:
+			item.Action, item.Message = "error", res.Errors[skillPath].Error()
+		case res.Results[skillPath] != nil:
 			item.Action, item.Message = "updated", "reinstalled from source"
-			if label := res.Results[subdir].AuditRiskLabel; label != "" {
-				item.AuditRiskScore = res.Results[subdir].AuditRiskScore
+			if label := res.Results[skillPath].AuditRiskLabel; label != "" {
+				item.AuditRiskScore = res.Results[skillPath].AuditRiskScore
 				item.AuditRiskLabel = label
 			}
-		case res.Current[subdir]:
+		case res.Current[skillPath]:
 			item.Action = "up-to-date"
 		default:
 			item.Action = "skipped"

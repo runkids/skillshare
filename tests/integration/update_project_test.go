@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -443,6 +444,25 @@ func TestUpdateProject_BatchAll_SubdirSkills_NoDuplication(t *testing.T) {
 		skillPath := filepath.Join(skillsDir, name, "SKILL.md")
 		if _, err := os.Stat(skillPath); err != nil {
 			t.Errorf("skill %s should still exist at %s", name, skillPath)
+		}
+	}
+
+	// Two installations of the same upstream skill must both receive a glob update.
+	store, _ = install.LoadMetadata(skillsDir)
+	for _, name := range []string{"one/alpha", "two/alpha"} {
+		sb.WriteFile(filepath.Join(skillsDir, name, "SKILL.md"), "# old")
+		store.Set(name, &install.MetadataEntry{
+			Source: repoURL + "//skills/alpha", Type: "git", RepoURL: repoURL, Subdir: "skills/alpha",
+		})
+	}
+	if err := store.Save(skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(projectRoot, "update", "a*", "-p", "--skip-audit").AssertSuccess(t)
+	for _, name := range []string{"one/alpha", "two/alpha"} {
+		body, err := os.ReadFile(filepath.Join(skillsDir, name, "SKILL.md"))
+		if err != nil || !strings.Contains(string(body), "alpha v1") {
+			t.Errorf("%s after glob update = %q, error = %v", name, body, err)
 		}
 	}
 }
