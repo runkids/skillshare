@@ -410,9 +410,5 @@ func logProject(cfg *config.Config, command, action, root, status string, err er
 	if err != nil {
 		e.Message = err.Error()
 	}
-	limit := config.DefaultLogMaxEntries
-	if cfg.Log.MaxEntries != nil && *cfg.Log.MaxEntries >= 0 {
-		limit = *cfg.Log.MaxEntries
-	}
-	_ = oplog.WriteWithLimit(config.ReadOnlyConfigPath(), oplog.OpsFile, e, limit)
+	_ = oplog.WriteWithLimit(config.ReadOnlyConfigPath(), oplog.OpsFile, e, cfg.Log.EffectiveMaxEntries())
 }

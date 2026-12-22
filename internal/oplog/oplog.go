@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gofrs/flock"
+
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
@@ -78,10 +80,7 @@ func MaxEntries() int {
 	if err != nil {
 		return config.DefaultLogMaxEntries
 	}
-	if cfg.Log.MaxEntries == nil || *cfg.Log.MaxEntries < 0 {
-		return config.DefaultLogMaxEntries
-	}
-	return *cfg.Log.MaxEntries
+	return cfg.Log.EffectiveMaxEntries()
 }
 
 // Write appends a single JSONL entry to the named log file. A source keeps no
@@ -91,7 +90,7 @@ func Write(configPath, filename string, e Entry) error {
 	return WriteWithLimit(configPath, filename, e, MaxEntries())
 }
 
-func appendEntry(configPath, filename string, e Entry) error {
+func appendEntry(path string, e Entry) error {
 	e.Args = maps.Clone(e.Args)
 	for _, key := range sourceArgs {
 		if source, ok := e.Args[key].(string); ok {
@@ -101,6 +100,26 @@ func appendEntry(configPath, filename string, e Entry) error {
 		}
 	}
 
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	return json.NewEncoder(f).Encode(e)
+}
+
+func ensureProjectLogGitignore(configPath string) {
+	configDir, ok := projectConfigDir(configPath)
+	if !ok {
+		return
+	}
+	_ = install.UpdateGitIgnore(configDir, "/logs")
+}
+
+// WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
+// maxEntries <= 0 means unlimited.
+func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error {
 	// A command that failed in a folder that is not a project must not create
 	// the project directory just to log the failure.
 	if projectDir, ok := projectConfigDir(configPath); ok {
@@ -128,27 +147,14 @@ func appendEntry(configPath, filename string, e Entry) error {
 		ensureProjectLogGitignore(configPath)
 	}
 
-	f, err := os.OpenFile(filepath.Join(dir, filename), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
+	path := filepath.Join(dir, filename)
+	lock := flock.New(path + ".lock")
+	if err := lock.Lock(); err != nil {
 		return err
 	}
-	defer f.Close()
+	defer lock.Unlock()
 
-	return json.NewEncoder(f).Encode(e)
-}
-
-func ensureProjectLogGitignore(configPath string) {
-	configDir, ok := projectConfigDir(configPath)
-	if !ok {
-		return
-	}
-	_ = install.UpdateGitIgnore(configDir, "/logs")
-}
-
-// WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
-// maxEntries <= 0 means unlimited.
-func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error {
-	if err := appendEntry(configPath, filename, e); err != nil {
+	if err := appendEntry(path, e); err != nil {
 		return err
 	}
 
@@ -158,7 +164,6 @@ func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error 
 
 	// Hysteresis: only truncate when 20% over limit to avoid frequent rewrites
 	threshold := maxEntries + maxEntries/5
-	path := filepath.Join(LogDir(configPath), filename)
 	entries, err := readAllEntries(path)
 	if err != nil || len(entries) <= threshold {
 		return nil
@@ -265,6 +270,15 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 	}
 
 	path := filepath.Join(LogDir(configPath), filename)
+	lock := flock.New(path + ".lock")
+	if err := lock.Lock(); err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	defer lock.Unlock()
+
 	all, err := readAllEntries(path)
 	if err != nil {
 		return 0, err
@@ -311,6 +325,12 @@ func Clear(configPath, filename string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
+	lock := flock.New(path + ".lock")
+	if err := lock.Lock(); err != nil {
+		return err
+	}
+	defer lock.Unlock()
+
 	return os.Truncate(path, 0)
 }
 

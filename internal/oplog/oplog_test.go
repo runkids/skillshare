@@ -1,10 +1,12 @@
 package oplog
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,7 +18,9 @@ func tempConfigPath(t *testing.T) string {
 	dir := t.TempDir()
 	// Isolate XDG_STATE_HOME so global-mode LogDir() doesn't collide across tests
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	return filepath.Join(dir, "config.yaml")
+	path := filepath.Join(dir, "config.yaml")
+	t.Setenv("SKILLSHARE_CONFIG", path)
+	return path
 }
 
 func TestLogDir_Global(t *testing.T) {
@@ -766,7 +770,6 @@ func TestLogDir_SelectedGlobalConfigRoundTrip(t *testing.T) {
 
 func TestWrite_ConfiguredLimitPerFile(t *testing.T) {
 	cfgPath := tempConfigPath(t)
-	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
 	if err := os.WriteFile(cfgPath, []byte("source: /tmp/skills\nlog:\n  max_entries: 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -784,6 +787,51 @@ func TestWrite_ConfiguredLimitPerFile(t *testing.T) {
 		}
 		if len(entries) != 3 {
 			t.Errorf("%s has %d entries, want 3", file, len(entries))
+		}
+	}
+}
+
+func TestWrite_ConcurrentTrim(t *testing.T) {
+	cfg := tempConfigPath(t)
+	dir := LogDir(cfg)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, AuditFile)
+	seed := strings.Repeat("{\"cmd\":\"seed\"}\n", 1200)
+	if err := os.WriteFile(path, []byte(seed), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	want := make(map[string]int)
+	for i := range 40 {
+		cmd := fmt.Sprintf("audit-%d", i)
+		want[cmd] = 1
+		wg.Go(func() {
+			if err := Write(cfg, AuditFile, NewEntry(cmd, "ok", 0)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(data)) {
+		var e Entry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatal(err)
+		}
+		if e.Command != "seed" {
+			want[e.Command]--
+		}
+	}
+	for cmd, remaining := range want {
+		if remaining != 0 {
+			t.Errorf("%s occurred %d times, want once", cmd, 1-remaining)
 		}
 	}
 }
