@@ -435,8 +435,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 // folder, which sync links as a whole, instead of one per source file.
 func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 	name := filepath.Base(targetDir)
-	state := syncpkg.ExtraDirLinkState(sourceDir, targetDir)
-	switch state {
+	switch state := syncpkg.ExtraDirLinkState(sourceDir, targetDir); state {
 	case syncpkg.ExtraLinkSynced:
 		return nil
 	case syncpkg.ExtraLinkMissing:
@@ -445,12 +444,13 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 		if own, _ := syncpkg.OwnExtraFiles(targetDir, sourceDir, 1); len(own) > 0 {
 			return []extrasDiffItem{{Action: "update", File: name, Reason: syncpkg.ExtraFolderHoldsOwnFiles}}
 		}
-	case syncpkg.ExtraLinkElsewhere:
+		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
+	default:
 		if syncpkg.CanRepairExtraDirLink(sourceDir, targetDir) {
 			state = "linked to previous project folder"
 		}
+		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
-	return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 }
 
 func filesEqual(a, b string) bool {
