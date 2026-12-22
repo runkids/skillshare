@@ -61,14 +61,26 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// CommitsConflictError is a pull that stopped because upstream changed the same
+// lines as the checkout's own commits. Force keeps those commits, so it stops too.
+type CommitsConflictError struct {
+	RepoPath string
+	Files    []string
+}
+
+func (e *CommitsConflictError) Error() string {
+	return fmt.Sprintf("your commits conflict with upstream in %s; merge them with git in %s", strings.Join(e.Files, ", "), e.RepoPath)
+}
+
 // TrackedRepoOptions configures one tracked-repo update.
 type TrackedRepoOptions struct {
 	// SourceDir is the source root that holds the repo's metadata and accepted
 	// findings.
 	SourceDir    string
 	ParseOptions install.ParseOptions
-	// Force discards uncommitted changes, pulls with a hard reset and lets
-	// audit findings through. It never overrides a scan that could not run.
+	// Force discards uncommitted changes and lets audit findings through. It
+	// keeps commits of the checkout's own and merges upstream into them; without
+	// any it resets to upstream. It never overrides a scan that could not run.
 	Force       bool
 	DryRun      bool
 	SkipAudit   bool
@@ -186,11 +198,20 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		}
 		res.InPlace, publish = true, candidate.PublishInPlace
 	} else {
+		// Asked of the checkout: the candidate has no reflog of upstream.
+		ownCommits := git.HasOwnCommits(repoPath)
 		pull := git.PullWithProgress
-		if opts.Force {
+		switch {
+		case opts.Force && ownCommits:
+			pull = git.ForcePullKeepingCommits
+		case opts.Force:
 			pull = git.ForcePullWithProgress
 		}
 		if info, err = pull(candidate.Path, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress); err != nil {
+			var conflict *git.PullConflictError
+			if ownCommits && errors.As(err, &conflict) {
+				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
+			}
 			return res, &Error{Stage: StagePull, Err: err}
 		}
 	}

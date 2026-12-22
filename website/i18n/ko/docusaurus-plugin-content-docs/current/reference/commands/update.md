@@ -441,7 +441,7 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge`는 여기에 적용되지 않습니다. 직접 변경한 내용이 있는 repo는 함께 사용해도 그대로 유지되며, `--all`을 사용할 때도 그 사실을 알려 줍니다. `--force`는 repo의 커밋되지 않은 변경 사항을 모두 버리고, 감사 결과가 있어도 업데이트를 진행합니다.
+`--merge`는 여기에 적용되지 않습니다. 직접 변경한 내용이 있는 repo는 함께 사용해도 그대로 유지되며, `--all`을 사용할 때도 그 사실을 알려 줍니다. `--force`는 repo의 커밋되지 않은 변경 사항을 모두 버리고, 감사 결과가 있어도 업데이트를 진행합니다. 저장소에 직접 만든 커밋은 유지하고, `--force` 없는 `update`처럼 upstream을 병합합니다. 양쪽이 같은 줄을 바꿨다면 `update`는 아무것도 바꾸지 않고 파일 이름을 알려 준 뒤, `--all`일 때도 오류로 종료합니다. checkout에서 git으로 직접 병합하세요. 직접 만든 커밋이 없으면 upstream이 기록을 다시 썼더라도 `--force`는 저장소를 upstream에 맞춥니다.
 
 커밋되지 않은 변경 사항이 이미 upstream 파일과 같다면 업데이트를 막지 않습니다. Syncthing 같은 파일 동기화 도구가 repo의 파일만 다른 컴퓨터로 옮기고 `.git`은 옮기지 않을 때 이런 상태가 됩니다. `update`는 fetch한 뒤 checkout 전체를 upstream과 비교합니다. 모든 파일이 일치하고, stage된 변경이 없고, checkout에만 있는 commit도 없으면 새 commit을 감사한 다음 파일을 쓰지 않고 branch만 그 commit으로 옮기고 업데이트됨으로 보고합니다. 그렇지 않으면 업데이트를 거부하고, 직접 변경한 항목을 먼저, 나머지는 `(already matches upstream)` 표시와 함께 보여 줍니다. `--dry-run`은 fetch하지 않으므로 이런 repo도 커밋되지 않은 변경 사항이 있다고 보고합니다. 감사에서 차단되더라도 파일은 다른 도구가 둔 것이므로 checkout에 남습니다.
 

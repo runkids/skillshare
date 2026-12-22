@@ -1169,6 +1169,46 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	return finishUpdateInfo(repoPath, info), nil
 }
 
+// HasOwnCommits reports whether the checked-out branch holds commits that were
+// never on origin's branch. After upstream rewrote its history the old upstream
+// commits are not on it any more either; the reflog tells them from the user's.
+// A repository that cannot say counts as having some.
+func HasOwnCommits(repoPath string) bool {
+	branch, err := GetCurrentBranch(repoPath)
+	if err != nil {
+		return true
+	}
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = repoPath
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	upstream := "refs/remotes/origin/" + branch
+	base, err := run("merge-base", "--fork-point", upstream, "HEAD")
+	if err != nil {
+		if base, err = run("merge-base", upstream, "HEAD"); err != nil {
+			return true
+		}
+	}
+	own, err := run("rev-list", "--max-count=1", base+"..HEAD")
+	return err != nil || own != ""
+}
+
+// ForcePullKeepingCommits discards what is not committed, then merges upstream
+// into the branch as PullWithProgress does. Moving to upstream and back first
+// clears untracked files that would block the merge.
+func ForcePullKeepingCommits(repoPath string, extraEnv []string, onProgress func(string)) (*UpdateInfo, error) {
+	info, err := ForcePullWithProgress(repoPath, extraEnv, onProgress)
+	if err != nil {
+		return nil, err
+	}
+	if err := ResetHard(repoPath, info.BeforeHash); err != nil {
+		return nil, err
+	}
+	return PullWithProgress(repoPath, extraEnv, onProgress)
+}
+
 // ForcePullWithEnv fetches and resets to origin with additional env vars.
 func ForcePullWithEnv(repoPath string, extraEnv []string) (*UpdateInfo, error) {
 	return ForcePullWithProgress(repoPath, extraEnv, nil)

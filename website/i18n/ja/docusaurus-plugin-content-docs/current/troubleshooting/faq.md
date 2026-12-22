@@ -51,7 +51,7 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 を参照してください。
 
 `_dev-skills` のようにリンクされた Tracked リポジトリでは、`skillshare update _dev-skills` は
-実際のチェックアウトの中で git を実行し、`--force` はそのチェックアウトをリセットします。
+実際のチェックアウトで git を実行し、`--force` はその中の未コミットの変更も破棄します。
 `skillshare unlink _dev-skills` はリンクのみを削除し、チェックアウトは決して削除しません。
 
 ### Skill を外部ドライブに置けますか？
