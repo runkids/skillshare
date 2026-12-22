@@ -538,10 +538,18 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 // previewExtraParent allows missing directories that MkdirAll would create.
 func previewExtraParent(tgtFile string) error {
 	dir := filepath.Dir(tgtFile)
-	info, err := os.Stat(dir)
-	if os.IsNotExist(err) {
-		return nil
+	for {
+		_, err := os.Lstat(dir)
+		if err == nil {
+			break
+		}
+		parent := filepath.Dir(dir)
+		if !os.IsNotExist(err) || parent == dir {
+			return err
+		}
+		dir = parent
 	}
+	info, err := os.Stat(dir)
 	if err != nil {
 		return err
 	}

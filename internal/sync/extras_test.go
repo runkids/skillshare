@@ -327,18 +327,25 @@ func TestSyncExtra_DryRun(t *testing.T) {
 
 func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
 	for _, tc := range []struct {
-		name, mode string
-		spec       *ExtensionSpec
+		name, mode, dir string
+		dangling        bool
+		spec            *ExtensionSpec
 	}{
-		{"copy", "copy", nil},
-		{"merge", "merge", nil},
-		{"extension", "copy", &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
+		{"copy", "copy", "docs", false, nil},
+		{"dangling link", "copy", "docs", true, nil},
+		{"nested", "copy", "docs/api", false, nil},
+		{"merge", "merge", "docs", false, nil},
+		{"extension", "copy", "docs", false, &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rel := filepath.Join("docs", "guide.md")
+			rel := filepath.Join(tc.dir, "guide.md")
 			src, tgt := setupExtrasTest(t, map[string]string{rel: "guide", "other.md": "other"})
 			blocker := filepath.Join(tgt, "docs")
-			if err := os.WriteFile(blocker, []byte("local"), 0644); err != nil {
+			if tc.dangling {
+				if err := os.Symlink("missing", blocker); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(blocker, []byte("local"), 0644); err != nil {
 				t.Fatal(err)
 			}
 			for _, dryRun := range []bool{true, false} {
@@ -349,7 +356,11 @@ func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
 				if result.Synced != 1 || result.Skipped != 0 || len(result.Errors) != 1 || !strings.HasPrefix(result.Errors[0], rel+":") {
 					t.Errorf("dryRun=%v: unexpected result %+v", dryRun, result)
 				}
-				if data, err := os.ReadFile(blocker); err != nil || string(data) != "local" {
+				if tc.dangling {
+					if dest, err := os.Readlink(blocker); err != nil || dest != "missing" {
+						t.Fatalf("dryRun=%v: link changed: %q, %v", dryRun, dest, err)
+					}
+				} else if data, err := os.ReadFile(blocker); err != nil || string(data) != "local" {
 					t.Fatalf("dryRun=%v: blocker changed: %q, %v", dryRun, data, err)
 				}
 				if dryRun {
