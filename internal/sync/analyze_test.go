@@ -97,6 +97,33 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 
 // With skills off nothing is synced, but links a sharing target keeps and
 // copies left from copy mode are still in the folder, so the tool loads them.
+func TestTargetSkills_SkillsOffMatchesStandardLinkByDestination(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "team/notes", "linked")
+	writeAnalyzeSkill(t, src, "notes", "unlinked")
+	dest, err := filepath.Rel(tgt, filepath.Join(src, "team", "notes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dest, filepath.Join(tgt, "notes")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	target := skillTarget(tgt, "merge")
+	target.Skills.Enabled = &off
+	got, err := TargetSkills("cursor", target, "merge", src, discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].FlatName != "team__notes" || got[0].Local {
+		t.Errorf("want only the linked team/notes source skill, got %+v", got)
+	}
+}
+
 func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, src, "linked", "body")

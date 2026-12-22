@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -141,9 +142,10 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	if utils.ResolveSymlink(targetPath) == utils.ResolveSymlink(absSource) {
 		return discovered
 	}
-	byFlat := make(map[string]DiscoveredSkill, len(discovered))
-	for _, s := range discovered {
-		byFlat[s.FlatName] = s
+	// The sharing target may use standard naming, so match the link destination.
+	bySource := make(map[string]int, len(discovered))
+	for i, s := range discovered {
+		bySource[sourcewalk.Canonical(s.SourcePath)] = i
 	}
 	var skills []DiscoveredSkill
 	entries, _ := os.ReadDir(targetPath)
@@ -152,8 +154,8 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		if e.Type()&os.ModeSymlink == 0 || !linksIntoSource(path, absSource) {
 			continue
 		}
-		if s, ok := byFlat[e.Name()]; ok {
-			skills = append(skills, s)
+		if i, ok := bySource[sourcewalk.Canonical(path)]; ok {
+			skills = append(skills, discovered[i])
 		}
 	}
 	// Real folders: copies and local skills alike (filepath.Walk skips the links above).
