@@ -217,7 +217,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Analyze project-level skills (`.skillshare/`) |
 | `--global`, `-g` | Analyze global skills (`~/.config/skillshare`) |
 | `--filter <text>` | Filter skills by name/path substring |
-| `--by-skill`, `--by-skill=unused` | Grouped JSON uses this shape instead of the default and filtered reports below. It includes the window in `from` and `to` and skips cache writes. Group by source across targets. Sort by distinct 30-day loads (default) or by estimated listing tokens on targets with zero loads. Shared events count once. A shared listing counts once toward savings, and only if none of its readers recorded a load. Missing data is excluded from savings. With `--json`, each row in `skills` includes `source`, `loads` (null without data), `unused_tokens` and `targets` with listing and body costs and available usage. |
+| `--by-skill`, `--by-skill=unused` | Group skills by source across targets, sorted by distinct 30-day loads (default) or by unused listing tokens: the estimated listing cost on targets with zero loads. Agents that share a folder each count their own listing; `universal` shares Codex's, so a load through either clears it. Targets without data don't count as unused. Leaves out the cost of [MCP tool definitions](#mcp-tool-definitions) and skips cache writes. With `--json`, this shape replaces the reports below: the window in `from` and `to`, and `skills` rows with `source`, `loads` (null without data), `unused_tokens` and `targets` (listing and body costs, and available usage). |
 | `--fail-on <severity>` | Exit 1 when a skill has lint issues at or above `error` or `warning`; skips the TUI |
 | `--json` | Output as JSON (for scripting/CI) |
 | `--help`, `-h` | Show help |
