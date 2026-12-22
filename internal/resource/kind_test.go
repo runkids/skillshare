@@ -368,6 +368,7 @@ func TestFindAgent(t *testing.T) {
 		agent("team/lead.md", "lead", false),
 		agent("team__lead.md.md", "literal", true),
 		agent("old/solo.md", "solo", true),
+		agent("docs/guide.MD", "guide", false),
 		agent("team/guide.md", "guide", false),
 		agent("team__guide.md", "literal-guide", true),
 	}
@@ -381,6 +382,7 @@ func TestFindAgent(t *testing.T) {
 		{"lead", "lead.md"},                            // an exact path beats an active name match
 		{"solo", "old/solo.md"},                        // a disabled name match is still found
 		{"team__reviewer.md", "team/reviewer.md"},      // flat name
+		{"docs/guide", "docs/guide.MD"},
 		{"team__guide.md", "team__guide.md"},           // exact path beats an earlier flat name
 		{"team__lead.md", "team__lead.md.md"},          // a stem beats an earlier flat name
 		{"missing", ""},

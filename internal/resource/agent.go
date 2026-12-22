@@ -205,7 +205,7 @@ func AgentFlatName(relPath string) string {
 // agent over one disabled by .agentignore.
 func FindAgent(agents []DiscoveredResource, name string) (DiscoveredResource, bool) {
 	for _, a := range agents {
-		if a.RelPath == name || strings.TrimSuffix(a.RelPath, ".md") == name {
+		if a.RelPath == name || strings.TrimSuffix(a.RelPath, filepath.Ext(a.RelPath)) == name {
 			return a, true
 		}
 	}

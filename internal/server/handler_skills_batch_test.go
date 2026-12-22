@@ -457,21 +457,14 @@ func TestAgentEndpoints_ActOnTheFileTheirRelPathNames(t *testing.T) {
 		{"disable", http.MethodPost, "/api/resources/%s/disable?kind=agent", "", disabled},
 		{"content save", http.MethodPut, "/api/resources/%s/content?kind=agent", `{"content":"# saved"}`,
 			func(dir, rel string) bool { return contains(filepath.Join(dir, rel), "# saved") }},
-		{"targets", http.MethodPatch, "/api/resources/%s/targets", `{"target":"claude"}`,
-			func(dir, rel string) bool { return contains(filepath.Join(dir, rel), "claude") }},
 	}
 	for _, action := range actions {
 		for _, rel := range []string{nested, literal} {
 			t.Run(action.name+" "+rel, func(t *testing.T) {
-				s, src := newTestServer(t)
-				dir := filepath.Join(t.TempDir(), "agents")
-				raw := "source: " + src + "\nagents_source: " + dir + "\nmode: merge\ntargets: {}\n"
-				if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
-					t.Fatal(err)
-				}
-				os.MkdirAll(filepath.Join(dir, "team"), 0755)
-				os.WriteFile(filepath.Join(dir, nested), []byte("# nested"), 0644)
-				os.WriteFile(filepath.Join(dir, literal), []byte("# literal"), 0644)
+				s, _ := newTestServer(t)
+				dir := s.agentsSource()
+				addAgent(t, dir, nested)
+				addAgent(t, dir, literal)
 
 				path, body := action.path, action.body
 				if strings.Contains(path, "%s") {
@@ -492,5 +485,22 @@ func TestAgentEndpoints_ActOnTheFileTheirRelPathNames(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestHandleSetSkillTargets_MissingSkillLeavesNestedAgentUnchanged(t *testing.T) {
+	s, _ := newTestServer(t)
+	dir := s.agentsSource()
+	addAgent(t, dir, "team/guide.md")
+	path := filepath.Join(dir, "team/guide.md")
+	before := []byte("---\nname: guide\ntargets: [claude]\n---\n# agent")
+	if err := os.WriteFile(path, before, 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/guide/targets", strings.NewReader(`{"target":""}`)))
+	after, err := os.ReadFile(path)
+	if err != nil || rr.Code != http.StatusNotFound || !bytes.Equal(before, after) {
+		t.Fatalf("got %d %s, agent changed: %v, read error: %v", rr.Code, rr.Body.String(), !bytes.Equal(before, after), err)
 	}
 }

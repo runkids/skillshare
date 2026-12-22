@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"skillshare/internal/install"
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
@@ -105,7 +106,12 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 	s.mu.RUnlock()
 
 	if agentsSource != "" {
-		if d, err := findAgent(agentsSource, name); err == nil {
+		agents, _ := resource.AgentKind{}.DiscoverAll(agentsSource)
+		for _, d := range agents {
+			if d.FlatName != name {
+				continue
+			}
+
 			var values []string
 			if req.Target != "" {
 				values = []string{req.Target}

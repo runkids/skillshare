@@ -15,6 +15,8 @@ vi.mock('../api/client', async (load) => ({
     getSyncMatrix: vi.fn(),
     listTargets: vi.fn(),
     getResource: vi.fn(),
+    saveSkillContent: vi.fn(),
+    disableResource: vi.fn(),
     listSkills: vi.fn(),
     auditSkill: vi.fn(),
     diff: vi.fn(),
@@ -94,8 +96,16 @@ function renderPlainSkill(tab: string, findings: AuditFinding[]) {
     sourcePath: '/skills/grp/demo',
     isInRepo: false,
   };
-  vi.mocked(api.getResource).mockResolvedValue({ resource: plain, skillMdContent: '', files: [] });
-  vi.mocked(api.listSkills).mockResolvedValue({ resources: [plain] });
+  renderDetail(`/skills/grp__demo?tab=${tab}`, [plain], findings);
+}
+
+function renderDetail(path: string, resources: Skill[], findings: AuditFinding[]) {
+  vi.mocked(api.getResource).mockResolvedValue({
+    resource: resources[0],
+    skillMdContent: '',
+    files: [],
+  });
+  vi.mocked(api.listSkills).mockResolvedValue({ resources });
   vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 1 });
   vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as never);
   vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as never);
@@ -103,14 +113,14 @@ function renderPlainSkill(tab: string, findings: AuditFinding[]) {
     result: { findings, threshold: 'CRITICAL' },
   } as never);
   render(
-    <MemoryRouter initialEntries={[`/skills/grp__demo?tab=${tab}`]}>
+    <MemoryRouter initialEntries={[path]}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <I18nProvider>
           <ToastProvider>
             <Routes>
-              <Route path="/skills/:name" element={<ResourceDetailPage />} />
+              <Route path="/:kind/:name" element={<ResourceDetailPage />} />
             </Routes>
           </ToastProvider>
         </I18nProvider>
@@ -403,4 +413,32 @@ it('offers no merge when a branch switch hits local edits', async () => {
   await user.click(within(switchDialog).getByRole('button', { name: 'Switch and reinstall' }));
   const dialog = await screen.findByRole('dialog', { name: 'Modified locally' });
   expect(within(dialog).queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+});
+
+it('saves and disables the nested agent when two paths share a flat name', async () => {
+  const user = userEvent.setup();
+  const agent = (relPath: string): Skill => ({
+    name: 'guide',
+    kind: 'agent',
+    flatName: 'team__guide.md',
+    relPath,
+    sourcePath: `/agents/${relPath}`,
+    isInRepo: false,
+  });
+  renderDetail('/agents/team%2Fguide.md', [agent('team/guide.md'), agent('team__guide.md')], []);
+
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  await user.type(screen.getByRole('textbox', { name: 'Body' }), 'updated');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(api.saveSkillContent).toHaveBeenCalledWith(
+    'team/guide.md',
+    expect.stringContaining('updated'),
+    'agent',
+  );
+
+  await user.click(await screen.findByRole('button', { name: 'More actions' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+  expect(api.disableResource).toHaveBeenCalledWith('team/guide.md', 'agent');
 });
