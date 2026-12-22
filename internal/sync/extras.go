@@ -151,6 +151,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
 	}
 
+	previewEmpty, err := preparePerFileTarget(sourcePath, targetPath, dryRun)
+	if err != nil {
+		return nil, err
+	}
+
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
 	var copies *copyTracker
@@ -193,7 +198,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// matching the non-dry-run skip path below — while a missing target, a
 		// leftover symlink, or --force would be (re)written and counts as synced.
 		if dryRun {
-			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil &&
+			if info, lstatErr := os.Lstat(tgtFile); !previewEmpty && lstatErr == nil &&
 				!utils.IsLinkMode(tgtFile, info.Mode()) && !force {
 				result.Skipped++
 			} else {
@@ -440,15 +445,6 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, dryRun, force bool, projectRoot string) (*ExtraResult, error) {
 	result := &ExtraResult{}
 
-	var copies *copyTracker
-	if mode == "merge" {
-		copies = loadCopyTracker(targetPath)
-		if !canCreateFileLink() {
-			mode = "copy"
-			result.Warnings = append(result.Warnings, FileLinkFallbackWarning)
-		}
-	}
-
 	files, warnings, err := DiscoverExtraTargetFiles(sourcePath, "", target)
 	if err != nil {
 		return nil, err
@@ -458,6 +454,20 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	absSrc, err := filepath.Abs(sourcePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
+	}
+
+	previewEmpty, err := preparePerFileTarget(sourcePath, targetPath, dryRun)
+	if err != nil {
+		return nil, err
+	}
+
+	var copies *copyTracker
+	if mode == "merge" {
+		copies = loadCopyTracker(targetPath)
+		if !canCreateFileLink() {
+			mode = "copy"
+			result.Warnings = append(result.Warnings, FileLinkFallbackWarning)
+		}
 	}
 
 	seen := make(map[string]string) // basename → original rel path (flatten only)
@@ -481,6 +491,10 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
+		if previewEmpty {
+			result.Synced++
+			continue
+		}
 		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
@@ -816,6 +830,24 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 		managed[ApplyOutputExt(tgtRel, outputExt)] = true
 	}
 	return managed, nil
+}
+
+// preparePerFileTarget replaces a whole-folder source link before any
+// per-file writes. A preview sees the empty directory sync would create.
+func preparePerFileTarget(source, target string, dryRun bool) (previewEmpty bool, err error) {
+	if !LinksTo(target, source) {
+		return false, nil
+	}
+	if dryRun {
+		return true, nil
+	}
+	if err := os.Remove(target); err != nil {
+		return false, fmt.Errorf("failed to remove directory symlink: %w", err)
+	}
+	if err := os.Mkdir(target, 0755); err != nil {
+		return false, fmt.Errorf("failed to create target directory: %w", err)
+	}
+	return false, nil
 }
 
 // LinksTo reports whether link is a symlink to dir, comparing the link text
