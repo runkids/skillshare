@@ -3,9 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +17,6 @@ import (
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
-	"skillshare/internal/utils"
 )
 
 // uninstallMode holds what differs between global and project skill uninstall.
@@ -214,24 +211,6 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 	if n, _ := trash.Cleanup(mode.trashDir, 0); n > 0 {
 		ui.Note(fmt.Sprintf("Cleaned up %d expired trash item%s", n, pluralS(n)))
 	}
-}
-
-// A declaration moves no folder, and moving a link leaves its contents behind.
-func collapseTargets(targets []*uninstallTarget) []*uninstallTarget {
-	var folders []os.FileInfo
-	for _, target := range targets {
-		if info, err := os.Lstat(target.path); err == nil && !target.declaration && !utils.IsSymlinkOrJunction(target.path) {
-			folders = append(folders, info)
-		}
-	}
-	return slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
-		for dir := filepath.Dir(child.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
-				return true
-			}
-		}
-		return false
-	})
 }
 
 // runUninstallSkills resolves, checks, confirms and removes skills for either

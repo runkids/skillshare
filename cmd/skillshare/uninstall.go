@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -230,6 +231,24 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 		}
 	}
 	return targets, nil
+}
+
+// A declaration moves no folder, and moving a link leaves its contents behind.
+func collapseTargets(targets []*uninstallTarget) []*uninstallTarget {
+	var folders []os.FileInfo
+	for _, target := range targets {
+		if info, err := os.Lstat(target.path); err == nil && !target.declaration && !utils.IsSymlinkOrJunction(target.path) {
+			folders = append(folders, info)
+		}
+	}
+	return slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
+		for dir := filepath.Dir(child.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // resolveGroupSkills finds all skills under a group directory (prefix match).
