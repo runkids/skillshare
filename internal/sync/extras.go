@@ -486,43 +486,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 
-	if mode == "merge" || (!dryRun && copies != nil) {
-		sourceSet := make(map[string]bool, len(files))
-		if target.Flatten {
-			for base := range seen {
-				sourceSet[base] = true
-			}
-		} else {
-			for _, f := range files {
-				sourceSet[f] = true
-			}
-		}
-		if dryRun {
-			result.Pruned = len(ExtraMergeOrphans(targetPath, sourcePath, sourceSet))
-			return result, nil
-		}
-		if mode == "merge" {
-			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
-			result.Pruned = pruned
-			result.Errors = append(result.Errors, pruneErrors...)
-		}
-		if copies != nil {
-			// Outputs another extra's extension converted share this manifest,
-			// and this extra does not own them. Its own earlier outputs, from
-			// before it stopped using an extension, are pruned.
-			for key, dir := range copies.m.SourceDirs {
-				if dir != sourcePath {
-					sourceSet[filepath.FromSlash(key)] = true
-				}
-			}
-			removed, err := copies.pruneOrphans(sourceSet, false)
-			if err != nil {
-				result.Errors = append(result.Errors, err.Error())
-			}
-			for _, rel := range removed {
-				cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
-				result.Pruned++
-			}
+	if copies != nil {
+		removed, errs := copies.pruneExtraMerge(sourcePath, files, target.Flatten, mode, dryRun)
+		result.Pruned = len(removed)
+		result.Errors = append(result.Errors, errs...)
+		if !dryRun {
 			if err := copies.save(); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
 			}
@@ -615,9 +583,53 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 	return 1, 0, nil
 }
 
-// ExtraMergeOrphans returns target-relative links a merge sync would prune.
-func ExtraMergeOrphans(targetPath, sourcePath string, sourceFiles map[string]bool) []string {
-	return extraOrphans(targetPath, sourcePath, sourceFiles, "merge")
+// ExtraMergeOrphans previews the target-relative paths a merge sync would remove.
+func ExtraMergeOrphans(sourcePath string, target config.ExtraTargetConfig, files []string) []string {
+	if EffectiveMode(target.Mode) != "merge" || target.Extension != "" {
+		return nil
+	}
+	copies := loadCopyTracker(target.Path)
+	removed, _ := copies.pruneExtraMerge(sourcePath, files, target.Flatten, ExtraTargetMode(target.Mode, false), true)
+	sort.Strings(removed)
+	return removed
+}
+
+func (copies *copyTracker) pruneExtraMerge(sourcePath string, files []string, flatten bool, mode string, dryRun bool) ([]string, []string) {
+	expected := make(map[string]bool, len(files))
+	for _, rel := range files {
+		if output, ok := FlattenRel(rel, flatten, expected); ok {
+			expected[output] = true
+		}
+	}
+	var removed, errs []string
+	if mode == "merge" {
+		if dryRun {
+			removed = extraOrphans(copies.dir, sourcePath, expected, mode)
+			// Live pruning removes links before checking tracked copies.
+			for _, rel := range removed {
+				expected[rel] = true
+			}
+		} else {
+			removed, errs = pruneExtraOrphans(copies.dir, sourcePath, expected, mode)
+		}
+	}
+	// Protect other extras' converted outputs in the shared manifest, but
+	// prune our own outputs after switching away from an extension.
+	for key, dir := range copies.m.SourceDirs {
+		if dir != sourcePath {
+			expected[filepath.FromSlash(key)] = true
+		}
+	}
+	pruned, err := copies.pruneOrphans(expected, dryRun)
+	if err != nil {
+		errs = append(errs, err.Error())
+	}
+	if !dryRun {
+		for _, rel := range pruned {
+			cleanEmptyParents(filepath.Dir(filepath.Join(copies.dir, rel)), copies.dir)
+		}
+	}
+	return append(removed, pruned...), errs
 }
 
 func extraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) []string {
@@ -669,14 +681,14 @@ func extraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mo
 	return toRemove
 }
 
-func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
+func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned []string, errors []string) {
 	for _, rel := range extraOrphans(targetPath, sourcePath, sourceFiles, mode) {
 		path := filepath.Join(targetPath, rel)
 		if err := os.Remove(path); err != nil {
 			errors = append(errors, fmt.Sprintf("prune %s: %v", path, err))
 			continue
 		}
-		pruned++
+		pruned = append(pruned, rel)
 
 		// Clean empty parent directories up to targetPath
 		cleanEmptyParents(filepath.Dir(path), targetPath)
@@ -697,7 +709,8 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 	}
 	// An empty source set means "nothing should remain" — every managed file
 	// under the target is an orphan and gets pruned.
-	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode)
+	removed, errs := pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode)
+	return len(removed), errs
 }
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed

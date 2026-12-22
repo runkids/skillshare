@@ -154,6 +154,10 @@ func TestSyncExtraPerFile_KeepsOtherExtrasTransformOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if got := ExtraMergeOrphans(srcB, config.ExtraTargetConfig{Path: tgt}, nil); len(got) != 0 {
+		t.Fatalf("preview would remove another extra's outputs: %v", got)
+	}
+
 	for i := 0; i < 2; i++ {
 		if _, err := syncExtraDir(srcB, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
 			t.Fatal(err)
@@ -175,6 +179,18 @@ func TestSyncExtraPerFile_PrunesOwnOutputsAfterExtensionRemoved(t *testing.T) {
 	src, tgt := setupExtrasTest(t, map[string]string{"foo.md": "# foo"})
 	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "toml"}
 	if _, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	target := config.ExtraTargetConfig{Path: tgt}
+	if got := ExtraMergeOrphans(src, target, []string{"foo.md"}); len(got) != 1 || got[0] != "foo.toml" {
+		t.Fatalf("preview removals = %v, want [foo.toml]", got)
+	}
+	preview, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{DryRun: true})
+	if err != nil || preview.Pruned != 1 {
+		t.Fatalf("dry run = %+v, %v, want one removal", preview, err)
+	}
+	if _, err := os.Stat(filepath.Join(tgt, "foo.toml")); err != nil {
 		t.Fatal(err)
 	}
 
