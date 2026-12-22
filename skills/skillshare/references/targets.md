@@ -226,7 +226,8 @@ to `projects/<name>` under the extras source (relative resolves against it); `ta
 to the folder (relative paths resolve against it and cannot leave it). They sync with
 `sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
 folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
-`project remove` restores their targets. Renaming the project moves the default source. A
+`project remove` restores their targets. Renaming the project writes
+`source: projects/<old name>` on extras without one, so they keep their folder. A
 top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
 `skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
 relative to the folder; `remove --prune` clears what they delivered).
