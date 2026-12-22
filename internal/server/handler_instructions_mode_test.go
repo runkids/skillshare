@@ -212,3 +212,33 @@ func TestSharedInstructionsMode_DirectoryConflictPreservesModeAndAllowsRetry(t *
 		t.Fatalf("retry failed: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestSharedInstructionsMode_Goose(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("GOOSE_PATH_ROOT", "")
+	s, home := newInstructionsServer(t, "goose")
+	attachShared(t, s, "goose")
+
+	path := filepath.Join(home, ".config", "goose", ".goosehints")
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("expected regular Goose hints file, got %v, err = %v", info, err)
+	}
+	if got := readFile(t, path); got != "team\n" {
+		t.Errorf("Goose hints = %q", got)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := cfg.Extras[0].Targets[0].Mode; mode != "copy" {
+		t.Errorf("saved mode = %q, want copy", mode)
+	}
+
+	rr := instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/goose/mode", `{"mode":"symlink"}`)
+	res := decodeBody[struct {
+		Warnings []ssync.FileWarning `json:"warnings"`
+	}](t, rr)
+	if rr.Code != http.StatusOK || len(res.Warnings) != 1 || res.Warnings[0].Code != "goose_link" {
+		t.Errorf("switch to symlink: %d %v", rr.Code, res.Warnings)
+	}
+}

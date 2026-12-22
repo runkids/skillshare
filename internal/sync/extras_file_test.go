@@ -567,3 +567,54 @@ func TestSyncExtraFile_ModeSwitchPreservesEmptyImportBase(t *testing.T) {
 		t.Fatalf("deleted import content resurrected: %q", got)
 	}
 }
+
+func TestSyncExtraFile_GooseLinkWarning(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode string
+		warn       bool
+	}{
+		{".goosehints", "symlink", true},
+		{".goosehints", "merge", true},
+		{".goosehints", "copy", false},
+		{"AGENTS.md", "symlink", false},
+	} {
+		t.Run(tc.name+"/"+tc.mode, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "team")
+			f := NewExtraFile(src, "AGENTS.md", tgt, tc.name, tc.mode)
+			for range 2 {
+				res, err := SyncExtraFile(f, false, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				w := res.FileWarnings
+				if tc.warn {
+					if len(w) != 1 || w[0].Code != "goose_link" || w[0].Params["path"] != f.Target {
+						t.Fatalf("expected Goose link warning, got %v", w)
+					}
+				} else if len(w) != 0 {
+					t.Fatalf("unexpected warnings: %v", w)
+				}
+			}
+		})
+	}
+}
+
+func TestSyncExtraFile_IdenticalCopyKeepsOriginal(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "team")
+	f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "copy")
+	if err := os.WriteFile(f.Target, []byte("team"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !isOurExtraCopy(f.Target) {
+		t.Fatal("identical copy was not recorded")
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.Target); got != "team" {
+		t.Errorf("restored hints = %q", got)
+	}
+}
