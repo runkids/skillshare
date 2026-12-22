@@ -142,7 +142,7 @@ project mode에서는 restore가 — backup과 마찬가지로 — agent에 대�
 restore is not supported in project mode (except for agents)
 ```
 
-`skillshare backup --list`로 백업을 나열할 때, agent 백업은 `-agents` 접미사가 붙은 별도 항목으로 표시됩니다(예: `claude-agents`).
+`skillshare backup --list`로 백업을 나열할 때, agent 백업은 `<target> agents`라는 이름의 별도 항목으로 표시됩니다(예: `claude agents`).
 
 ## 참고 항목
 

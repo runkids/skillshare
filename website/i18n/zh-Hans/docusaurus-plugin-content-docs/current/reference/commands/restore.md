@@ -142,7 +142,7 @@ skillshare restore --all claude                        # 一次性恢复 skills 
 restore is not supported in project mode (except for agents)
 ```
 
-通过 `skillshare backup --list` 列出备份时，agent 备份会以带 `-agents` 后缀的独立条目显示（例如 `claude-agents`）。
+通过 `skillshare backup --list` 列出备份时，agent 备份会以 `<target> agents` 的名称作为独立条目显示（例如 `claude agents`）。
 
 ## 另请参阅
 

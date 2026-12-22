@@ -143,7 +143,7 @@ In project mode, restore — like backup — only operates on agents. Without th
 restore is not supported in project mode (except for agents)
 ```
 
-When listing backups via `skillshare backup --list`, agent backups show as separate entries with the `-agents` suffix (e.g. `claude-agents`).
+When listing backups via `skillshare backup --list`, agent backups show as separate entries named `<target> agents` (e.g. `claude agents`).
 
 ## See Also
 

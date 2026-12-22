@@ -142,7 +142,7 @@ skillshare restore --all claude                        # Skills + agents in one 
 restore is not supported in project mode (except for agents)
 ```
 
-透過 `skillshare backup --list` 列出備份時，agent 備份會以帶有 `-agents` 後綴的獨立條目顯示（例如 `claude-agents`）。
+透過 `skillshare backup --list` 列出備份時，agent 備份會以 `<target> agents` 的名稱作為獨立條目顯示（例如 `claude agents`）。
 
 ## 另請參閱
 
