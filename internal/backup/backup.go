@@ -398,21 +398,24 @@ func listedEntry(root, name string) string {
 		return name
 	}
 	dir := filepath.Join(root, name)
-	// Both kinds can have a manifest, but only merge-mode skills record links.
+	// Skills manage links in merge mode and directories in copy mode. Agents manage files.
 	if data, err := os.ReadFile(filepath.Join(dir, ".skillshare-manifest.json")); err == nil {
 		var manifest struct {
 			Managed map[string]string `json:"managed"`
 		}
 		if json.Unmarshal(data, &manifest) == nil {
-			for _, value := range manifest.Managed {
+			for key, value := range manifest.Managed {
 				if value == "symlink" {
+					return encoded
+				}
+				if info, err := os.Stat(filepath.Join(dir, key)); err == nil && info.IsDir() {
 					return encoded
 				}
 			}
 		}
 	}
 
-	var topAgent, skill, agent, anyFile bool
+	var topAgent, skill bool
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || path == dir {
 			return err
@@ -427,23 +430,19 @@ func listedEntry(root, name string) string {
 		if utils.IsOSMetadataFile(d.Name()) {
 			return nil
 		}
-		anyFile = true
 		if d.Name() == "SKILL.md" {
 			skill = true
 		}
-		if !utils.IsHidden(d.Name()) && !resource.ConventionalExcludes[d.Name()] {
-			agent = true
-			if filepath.Dir(path) == dir {
-				topAgent = true
-				return filepath.SkipAll
-			}
+		if filepath.Dir(path) == dir && !utils.IsHidden(d.Name()) && !resource.ConventionalExcludes[d.Name()] {
+			topAgent = true
+			return filepath.SkipAll
 		}
 		return nil
 	})
 	if err != nil {
 		return ""
 	}
-	if !topAgent && (skill || !agent && anyFile) {
+	if !topAgent && skill {
 		return encoded
 	}
 	return name

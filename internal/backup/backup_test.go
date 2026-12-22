@@ -634,24 +634,25 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 
 func TestLegacyAgentEntryKind(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		files  []string
-		merge  bool
-		skills bool
+		name     string
+		files    []string
+		manifest string
+		skills   bool
 	}{
-		{"nested", []string{"group/notes/SKILL.md"}, false, true},
-		{"system", []string{".system/notes/SKILL.md"}, false, true},
-		{"system with agent", []string{".system/notes/SKILL.md", "helper.md"}, false, false},
-		{"extension agent", []string{"helper.toml", "notes/SKILL.md"}, false, false},
-		{"merge with loose file", []string{".skillshare-manifest.json", "notes.md"}, true, true},
-		{"nested agent", []string{"group/helper.md"}, false, false},
-		{"nested mixed", []string{"group/helper.md", "notes/SKILL.md"}, false, true},
-		{"readme", []string{"README.md"}, false, true},
-		{"nested readme", []string{"notes/README.md"}, false, true},
-		{"empty", nil, false, false},
-		{"manifest", []string{".skillshare-manifest.json"}, false, true},
-		{"metadata", []string{".DS_Store"}, false, false},
-		{"agent", []string{".skillshare-manifest.json", "helper.md"}, false, false},
+		{"nested", []string{"group/notes/SKILL.md"}, "", true},
+		{"system", []string{".system/notes/SKILL.md"}, "", true},
+		{"system with agent", []string{".system/notes/SKILL.md", "helper.md"}, "", false},
+		{"extension agent", []string{"helper.toml", "notes/SKILL.md"}, "", false},
+		{"merge with loose file", []string{"notes.md"}, `{"managed":{"notes":"symlink"}}`, true},
+		{"copy with loose file", []string{"notes/SKILL.md", "todo.txt"}, `{"managed":{"notes":"checksum"}}`, true},
+		{"nested agent", []string{"group/helper.md"}, "", false},
+		{"nested mixed", []string{"group/helper.md", "notes/SKILL.md"}, "", true},
+		{"readme", []string{"README.md"}, "", false},
+		{"nested readme", []string{"notes/README.md"}, "", false},
+		{"empty", nil, "", false},
+		{"manifest", nil, `{"managed":{"helper.md":"checksum"}}`, false},
+		{"metadata", []string{".DS_Store"}, "", false},
+		{"agent", []string{"helper.md"}, `{"managed":{"helper.md":"checksum"}}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -665,14 +666,10 @@ func TestLegacyAgentEntryKind(t *testing.T) {
 				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 					t.Fatal(err)
 				}
-				content := "content"
-				if file == ".skillshare-manifest.json" {
-					content = `{"managed":{"helper.md":"checksum"}}`
-					if tc.merge {
-						content = `{"managed":{"notes":"symlink"}}`
-					}
-				}
-				writeTestFile(t, path, content)
+				writeTestFile(t, path, "content")
+			}
+			if tc.manifest != "" {
+				writeTestFile(t, filepath.Join(dir, ".skillshare-manifest.json"), tc.manifest)
 			}
 			want, other := entry, entry+".skills"
 			if tc.skills {
