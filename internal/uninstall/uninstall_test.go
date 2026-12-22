@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -168,6 +169,42 @@ func TestRun_FolderWithDirtyRepoNeedsForce(t *testing.T) {
 
 	f.opts.Force = true
 	if out := Run([]Item{folder}, f.opts); out.Results[0].Err != nil || exists(folder.Path) {
+		t.Errorf("forced uninstall = %v", out.Results[0].Err)
+	}
+}
+
+// A repo below a directory that cannot be read may be dirty, so not finding it
+// must not pass for a clean folder.
+func TestRun_FolderWithUnreadableDirNeedsForce(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permissions do not stop this user")
+	}
+	f := newFixture(t)
+	repo := f.repo(t, "tools/locked/_papers")
+	locked := filepath.Dir(repo.Path)
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	folder := Item{Name: "tools", Path: filepath.Join(f.source, "tools"), TrashName: "tools"}
+
+	for _, err := range []error{Preflight([]Item{folder}, f.opts)[0], Run([]Item{folder}, f.opts).Results[0].Err} {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) {
+			t.Fatalf("err = %v, want *StatusError", err)
+		}
+	}
+	if !exists(folder.Path) {
+		t.Fatal("refused folder must stay")
+	}
+
+	f.opts.Force = true
+	out := Run([]Item{folder}, f.opts)
+	moved, _ := filepath.Glob(filepath.Join(f.opts.TrashDir, "tools_*", "locked"))
+	for _, dir := range moved {
+		_ = os.Chmod(dir, 0o755) // or the temp dir cannot be removed
+	}
+	if out.Results[0].Err != nil || exists(folder.Path) {
 		t.Errorf("forced uninstall = %v", out.Results[0].Err)
 	}
 }

@@ -146,7 +146,7 @@ func checkRepos(item Item) error {
 	if utils.IsSymlinkOrJunction(item.Path) {
 		return nil
 	}
-	repos, err := install.GetTrackedRepos(item.Path)
+	repos, err := install.AllTrackedRepos(item.Path)
 	if err != nil {
 		return &StatusError{Err: err}
 	}
