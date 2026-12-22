@@ -93,7 +93,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				outputExt = spec.OutputExt
 			}
 			seen := make(map[string]bool)
-			_, statErr := os.Stat(t.Path)
+			_, statErr := os.Lstat(t.Path)
 			targetMissing := os.IsNotExist(statErr)
 			allSynced := !targetMissing
 			for _, rel := range files {
