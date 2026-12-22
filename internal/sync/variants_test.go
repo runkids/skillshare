@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 func TestTrackedHostRouting(t *testing.T) {
@@ -20,6 +21,7 @@ func TestTrackedHostRouting(t *testing.T) {
 		want       map[string]string
 	}{
 		{"pair", "_example", []string{"claude", "codex"}, map[string]string{"claude": "claude", "codex": "codex", "cursor": ""}},
+		{"exact", "_repo", []string{"agents", "codex"}, map[string]string{"universal": "agents"}},
 		{"codiff", "_repo", []string{"agy", "claude", "codex", "opencode", "pi"}, map[string]string{"antigravity-cli": "agy", "claude": "claude", "codex": "codex", "opencode": "opencode", "pi": "pi", "universal": "codex", "codex-work": "codex", "cursor": ""}},
 		{"into", "claude/skills/_team", []string{"claude", "codex"}, map[string]string{"claude": "claude", "codex": "codex"}},
 	} {
@@ -53,7 +55,7 @@ func TestTrackedHostRouting(t *testing.T) {
 					}
 					continue
 				}
-				assertFlatNames(t, got, []string{strings.ReplaceAll(tc.repo, "/", "__") + "__" + want + "__skills__demo"})
+				assertFlatNames(t, got, []string{utils.PathToFlatName(filepath.Join(tc.repo, want, "skills", "demo"))})
 			}
 		})
 	}
