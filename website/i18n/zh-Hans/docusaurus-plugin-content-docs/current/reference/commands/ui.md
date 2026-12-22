@@ -194,8 +194,8 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | POST | `/api/audit/rules/reset` | 删除自定义规则并恢复内置默认值 |
 | PATCH | `/api/audit/policy` | 设置 `blockThreshold`、`profile`，或两者一起 |
 | GET | `/api/log` | 列出日志条目，支持可选的过滤条件 |
-| GET | `/api/config` | 以 YAML 形式获取 config |
-| PUT | `/api/config` | 更新 config YAML |
+| GET | `/api/config` | 以 YAML 形式获取 config，并附带对应其确切内容的 `revision` |
+| PUT | `/api/config` | 更新 config YAML。发送 `GET` 返回的 `revision` 后，如果文件在此之后发生了变更，会以 `409` 和错误码 `config_changed` 拒绝保存；不发送时，保存会直接替换现有内容 |
 | GET | `/api/skillignore` | 获取 `.skillignore` 内容、存在时的 `.skillignore.local` 内容，以及忽略统计 |
 | PUT | `/api/skillignore` | 更新 `.skillignore` 内容 |
 | GET | `/api/doctor` | 运行所有健康检查（JSON） |

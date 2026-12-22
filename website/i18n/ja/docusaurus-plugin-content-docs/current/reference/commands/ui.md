@@ -194,8 +194,8 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | POST | `/api/audit/rules/reset` | カスタムルールを削除し、組み込みのデフォルトに戻す |
 | PATCH | `/api/audit/policy` | `blockThreshold`、`profile`、またはその両方を設定 |
 | GET | `/api/log` | オプションのフィルタ付きでログエントリを一覧 |
-| GET | `/api/config` | 設定を YAML として取得 |
-| PUT | `/api/config` | 設定 YAML を更新 |
+| GET | `/api/config` | 設定を YAML として取得。内容そのものに対応する `revision` 付き |
+| PUT | `/api/config` | 設定 YAML を更新。`GET` で得た `revision` を送ると、その後ファイルが変更されていた場合に `409` とエラーコード `config_changed` で保存を拒否する。送らない場合は、現在の内容をそのまま置き換える |
 | GET | `/api/skillignore` | `.skillignore` の内容、ある場合は `.skillignore.local` の内容、ignore の統計を取得 |
 | PUT | `/api/skillignore` | `.skillignore` の内容を更新 |
 | GET | `/api/doctor` | すべてのヘルスチェックを実行（JSON） |

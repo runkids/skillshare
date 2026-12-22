@@ -194,8 +194,8 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | POST | `/api/audit/rules/reset` | 사용자 지정 rule을 삭제하고 built-in 기본값으로 복원 |
 | PATCH | `/api/audit/policy` | `blockThreshold`, `profile`, 또는 둘 다 설정 |
 | GET | `/api/log` | 선택적 필터와 함께 로그 항목 조회 |
-| GET | `/api/config` | config를 YAML로 조회 |
-| PUT | `/api/config` | config YAML 업데이트 |
+| GET | `/api/config` | config를 YAML로 조회하며, 정확한 내용에 대한 `revision`을 함께 반환 |
+| PUT | `/api/config` | config YAML 업데이트. `GET`에서 받은 `revision`을 보내면 그 후 파일이 변경된 경우 `409`와 오류 코드 `config_changed`로 저장을 거부합니다. 보내지 않으면 현재 내용을 그대로 교체합니다 |
 | GET | `/api/skillignore` | `.skillignore` 내용, 있으면 `.skillignore.local` 내용, ignore 통계 조회 |
 | PUT | `/api/skillignore` | `.skillignore` 내용 업데이트 |
 | GET | `/api/doctor` | 모든 상태 검사 실행(JSON) |
