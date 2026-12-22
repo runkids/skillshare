@@ -370,7 +370,7 @@ extras:
 
 **Constraints:**
 - `merge`와 `copy` mode에서만 작동합니다 — `symlink` mode와는 함께 사용할 수 없습니다
-- `collect`에서 target 최상위에 있는 파일은 해당 target에 동기화되는 source 파일 중 이름이 같은 파일로 되돌아가고, 그 밖의 파일은 source 루트에 배치됩니다. 이름이 같은 source 파일이 여러 개이고 그 모두와 내용이 다르면 `--force`를 사용해도 경고와 함께 건너뜁니다
+- `collect`에서 target 최상위에 있는 파일은 원래의 source 파일로 되돌아가고, 새 이름의 파일은 source 루트에 배치됩니다. 이름이 같은 source 파일이 여러 개이고 `sync`가 하위 디렉터리의 파일을 사용하면, 편집된 복사본은 `--force`를 사용해도 경고와 함께 건너뜁니다. target의 하위 디렉터리에 있는 파일도 이름이 같은 source 파일이 이미 있으면 마찬가지입니다
 
 ---
 

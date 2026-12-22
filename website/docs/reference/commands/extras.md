@@ -441,7 +441,7 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- With `collect`, a file at the top of the target goes back to the source file of the same name, among those the target syncs; any other file goes to the source root. If several source files have that name and the file differs from all of them, it is skipped with a warning, even with `--force`
+- With `collect`, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name
 
 ---
 

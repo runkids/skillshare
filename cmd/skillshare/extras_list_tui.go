@@ -1127,7 +1127,7 @@ func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
 		}
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("collected %d file(s) into %q: %s", collected, name, strings.Join(problems, "; "))
+		return "", fmt.Errorf("collected %d file(s) into %q, with problems: %s", collected, name, strings.Join(problems, "; "))
 	}
 
 	return fmt.Sprintf("✓ Collected %d file(s) into %q", collected, name), nil
