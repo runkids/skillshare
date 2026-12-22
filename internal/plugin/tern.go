@@ -18,26 +18,24 @@ func inspectTern(root string) (string, string, TargetPackage, bool) {
 	if os.IsNotExist(err) {
 		return "", "", info, false
 	}
-	var m struct {
-		ID          string `toml:"id"`
-		Version     string `toml:"version"`
-		Description string `toml:"description"`
-	}
+	var m map[string]any
 	if err == nil {
 		err = toml.Unmarshal(data, &m)
 	}
-	info.Version = m.Version
+	id, _ := m["id"].(string)
+	description, _ := m["description"].(string)
+	info.Version, _ = m["version"].(string)
 	reason := ""
 	switch {
 	case err != nil:
 		reason = "Invalid plugin.toml: " + err.Error()
-	case !validTargetID("tern", m.ID):
+	case !validTargetID("tern", id):
 		reason = "plugin.toml requires an id matching ^[a-z][a-z0-9-]{0,31}$ other than tern"
 	}
 	if reason != "" {
 		info.block("plugins.problem.invalidManifest", reason, map[string]string{"manifest": info.Manifest})
 	}
-	return m.ID, m.Description, info, true
+	return id, description, info, true
 }
 
 func parseTernInventory(data []byte) ([]Installed, error) {

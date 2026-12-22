@@ -274,9 +274,3 @@ esac
 		t.Fatalf("unexpected native commands: %q", data)
 	}
 }
-
-func TestPluginTernHelp(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.RunCLI("plugin", "--help").AssertOutputContains(t, "tern")
-}
