@@ -48,7 +48,6 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 		ui.Note(fmt.Sprintf("but the git repo lives at: %s (%s)", dir, scope))
 		ui.Note("Fix it with one of:")
 		ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
-		ui.Note(fmt.Sprintf("  - mv \"%s/.git\" \"%s/.git\"   (move the existing repo over, keeps history)", dir, root))
 		ui.Note(fmt.Sprintf("  - set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}

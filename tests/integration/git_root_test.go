@@ -70,9 +70,12 @@ func TestGitRoot_MismatchGuidance(t *testing.T) {
 	testutil.ConfigureGitUser(t, skills)
 
 	result := sb.RunCLI("commit", "-m", "x")
-	out := result.Stdout + result.Stderr
-	if !strings.Contains(out, "Git root mismatch") {
-		t.Errorf("expected mismatch guidance, got:\nstdout: %s\nstderr: %s", result.Stdout, result.Stderr)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root root")
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "mv ") {
+		t.Errorf("mismatch guidance must not suggest moving .git between scopes, got:\n%s", out)
 	}
 }
 
