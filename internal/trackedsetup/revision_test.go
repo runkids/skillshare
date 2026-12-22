@@ -49,3 +49,22 @@ func TestReviewManifest(t *testing.T) {
 		})
 	}
 }
+
+func TestApplyUsesValidatedSection(t *testing.T) {
+	cfg, root := fixture(t)
+	p, err := Discover(cfg, root, root, "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Hooks.Bindings = nil
+	if err = p.Apply(cfg, root, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(config.ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "check.js") {
+		t.Fatal("lost validated hook")
+	}
+}

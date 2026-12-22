@@ -52,21 +52,20 @@ func (p *Plan) validate(cfg *config.Config) error {
 		return nil
 	}
 	// Check the actual native schema during preview, without changing cfg.
-	var section yaml.Node
 	if cfg.Hooks.Kind != 0 {
 		data, err := yaml.Marshal(&cfg.Hooks)
 		if err != nil {
 			return err
 		}
-		if err := yaml.Unmarshal(data, &section); err != nil {
+		if err := yaml.Unmarshal(data, &p.section); err != nil {
 			return err
 		}
-		section = *section.Content[0]
+		p.section = *p.section.Content[0]
 	}
-	if err := hooks.SetManagedEntry(&section, config.SetupName(p.Repo), &p.Hooks); err != nil {
+	if err := hooks.SetManagedEntry(&p.section, config.SetupName(p.Repo), &p.Hooks); err != nil {
 		return err
 	}
-	return hooks.ValidateSection(&section, config.ConfigPath(), false, cfg.AgentConfigDirTargetAgents())
+	return hooks.ValidateSection(&p.section, config.ConfigPath(), false, cfg.AgentConfigDirTargetAgents())
 }
 
 // Use the same state directory resolution as config.StateDir on each POSIX

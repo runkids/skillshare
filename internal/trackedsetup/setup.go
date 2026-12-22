@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 )
@@ -25,6 +27,7 @@ type Plan struct {
 	Revision       string      `json:"revision"`
 	digest         string
 	configRevision string
+	section        yaml.Node
 }
 
 func fingerprint(v any) string {

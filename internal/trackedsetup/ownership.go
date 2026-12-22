@@ -24,20 +24,10 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	if len(p.Parts) == 0 {
 		return Detach(cfg, map[string]bool{p.Repo: true})
 	}
-	name := config.SetupName(p.Repo)
-	if len(p.Hooks.Bindings) > 0 {
-		if err := hooks.SetManagedEntry(&cfg.Hooks, name, &p.Hooks); err != nil {
-			return err
-		}
-		if err := hooks.ValidateSection(&cfg.Hooks, config.ConfigPath(), false, cfg.AgentConfigDirTargetAgents()); err != nil {
-			return err
-		}
-		if err := hooks.PublishTrackedSnapshot(root, p.Snapshot, p.digest); err != nil {
-			return err
-		}
-	} else if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
+	if err := hooks.PublishTrackedSnapshot(root, p.Snapshot, p.digest); err != nil {
 		return err
 	}
+	cfg.Hooks = p.section
 	if cfg.TrackedSetups == nil {
 		cfg.TrackedSetups = make(map[string]config.TrackedSetup)
 	}
