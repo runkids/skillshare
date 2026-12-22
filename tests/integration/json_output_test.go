@@ -1392,10 +1392,16 @@ func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
 					r := sb.RunCLIInDir(dir, args...)
 					r.AssertFailure(t)
 					out := parseJSON(t, r.Stdout)
-					if out["error"] != "no valid skills to update" {
-						t.Fatalf("unexpected error: %v", out)
+					msg, _ := out["error"].(string)
+					if !strings.HasPrefix(msg, "no valid skills to update") {
+						t.Errorf("unexpected error: %v", out)
 					}
-					assertWarning(t, out, tc.want)
+					if !strings.Contains(msg, tc.want) {
+						t.Errorf("expected error containing %q, got %q", tc.want, msg)
+					}
+					if len(out) != 1 {
+						t.Errorf("expected only error, got %v", out)
+					}
 				})
 			}
 			check := func(want string, args ...string) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -149,7 +150,11 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	if len(targets) == 0 {
 		if len(resolveWarnings) > 0 {
-			return &updateResult{resolveWarnings: resolveWarnings}, fmt.Errorf("no valid skills to update")
+			noTargetsErr := fmt.Errorf("no valid skills to update")
+			if opts.jsonOutput {
+				noTargetsErr = fmt.Errorf("%w: %s", noTargetsErr, strings.Join(resolveWarnings, "; "))
+			}
+			return nil, noTargetsErr
 		}
 		return nil, fmt.Errorf("no skills found")
 	}
