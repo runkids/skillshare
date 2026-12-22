@@ -140,7 +140,7 @@ tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없�
 
 누락된 tracked 저장소가 없으면 `missing_tracked_repos` 필드는 생략됩니다.
 
-update 전체가 실패하면 0이 아닌 코드로 종료하고, 최상위 `error` 필드에 메시지가 들어갑니다. 프로젝트가 없는 폴더에서 실행한 `update -p --dry-run`처럼 시작하지 못한 update는 `{"error": "..."}`만 출력합니다.
+한 항목이라도 update에 실패하면 0이 아닌 코드로 종료하고, 최상위 `error` 필드에 메시지가 들어갑니다. 프로젝트가 없는 폴더에서 실행한 `update -p --dry-run`처럼 시작하지 못한 update는 `{"error": "..."}`만 출력합니다.
 
 ### Agent JSON 출력
 
@@ -187,7 +187,7 @@ skillshare update skill-a skill-b skill-c
 
 업데이트 가능한 skill(tracked 저장소 또는 metadata가 있는 skill)만 처리됩니다. 찾을 수 없는 skill은 경고만 표시되고 실패로 이어지지 않습니다. 다만 어떤 skill이든 **보안 audit gate에 의해 차단**되면 batch 명령은 0이 아닌 코드로 종료됩니다.
 
-로컬 소스를 읽을 수 없으면 명령은 skill 이름과 이유를 표시하고 다른 skill의 업데이트를 계속한 후 종료 코드 1로 종료합니다.
+skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유를 표시하고 나머지 업데이트를 계속한 후 종료 코드 1로 종료합니다.
 
 ### Glob 패턴
 

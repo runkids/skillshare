@@ -1411,7 +1411,7 @@ func TestUpdate_TrackedPullFailure(t *testing.T) {
 	}
 	result := sb.RunCLI("update", "--all", "--json")
 	result.AssertExitCode(t, 1)
-	result.AssertOutputContains(t, `"error": "1 target could not be updated"`)
+	result.AssertOutputContains(t, `"error": "1 item could not be updated"`)
 	out := parseMergeJSON(t, result.Stdout)
 	item := out.item(t, name)
 	if out.Skipped != 1 || item.Status != "failed" || item.Error == "" || out.item(t, clean).Status != "updated" {

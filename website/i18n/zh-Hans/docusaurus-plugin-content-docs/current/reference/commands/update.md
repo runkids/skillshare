@@ -140,7 +140,7 @@ skillshare update --all --json
 
 当没有 tracked repos 缺失时，`missing_tracked_repos` 字段会被省略。
 
-整个 update 失败时，会以非零状态退出，顶层的 `error` 字段包含错误信息。没能开始的 update（例如在没有项目的文件夹中运行 `update -p --dry-run`）只输出 `{"error": "..."}`。
+update 失败时（哪怕只有一项），会以非零状态退出，顶层的 `error` 字段包含错误信息。没能开始的 update（例如在没有项目的文件夹中运行 `update -p --dry-run`）只输出 `{"error": "..."}`。
 
 ### Agent JSON 输出
 
@@ -187,7 +187,7 @@ skillshare update skill-a skill-b skill-c
 
 只有可更新的 skills（tracked repos 或带 metadata 的 skills）会被处理。找不到的 skills 会被警告但不会导致失败。但是，如果任何 skill 被 **security audit gate 阻止**，批量命令会以非零代码退出。
 
-如果无法读取本地来源，命令会报告 skill 名称和原因，继续更新其他 skill，最后以退出码 1 结束。
+如果某个 skill 或 tracked repo 更新失败，命令会报告原因，继续更新其余项，最后以退出码 1 结束。
 
 ### Glob 模式
 

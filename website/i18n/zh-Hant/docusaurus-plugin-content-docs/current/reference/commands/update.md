@@ -140,7 +140,7 @@ skillshare update --all --json
 
 若沒有任何 tracked 儲存庫缺失，則不會出現 `missing_tracked_repos` 欄位。
 
-整個 update 失敗時，會以非零狀態結束，最上層的 `error` 欄位帶有錯誤訊息。沒能開始的 update（例如在沒有專案的資料夾執行 `update -p --dry-run`）只會輸出 `{"error": "..."}`。
+update 失敗時（即使只有一項），會以非零狀態結束，最上層的 `error` 欄位帶有錯誤訊息。沒能開始的 update（例如在沒有專案的資料夾執行 `update -p --dry-run`）只會輸出 `{"error": "..."}`。
 
 ### Agent JSON 輸出
 
@@ -187,7 +187,7 @@ skillshare update skill-a skill-b skill-c
 
 只有可更新的 skills（tracked 儲存庫或有 metadata 的 skills）會被處理。找不到的 skills 會有警告但不會導致失敗。不過，若任何 skill 被**安全性 audit 關卡封鎖**，批次指令會以非零狀態碼結束。
 
-如果無法讀取本機來源，命令會列出 skill 名稱和原因，繼續更新其他 skill，最後以結束碼 1 結束。
+如果某個 skill 或 tracked 儲存庫更新失敗，命令會列出原因，繼續更新其餘項目，最後以結束碼 1 結束。
 
 ### Glob 模式
 

@@ -140,7 +140,7 @@ tracked repos が metadata に宣言されているがディスク上に存在�
 
 `missing_tracked_repos` フィールドは、欠落している tracked repos がない場合は省略されます。
 
-update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
+1 項目でも update に失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
 
 ### Agent の JSON 出力
 
@@ -187,7 +187,7 @@ skillshare update skill-a skill-b skill-c
 
 更新可能な skill（tracked repos または metadata を持つ skill）のみが処理されます。見つからない skill は警告されますが失敗にはなりません。ただし、いずれかの skill が **security audit gate によってブロック**された場合、バッチコマンドは非ゼロのコードで終了します。
 
-ローカルのソースを読み取れない場合、コマンドは skill 名と理由を表示し、他の skill の更新を続けてから終了コード 1 で終了します。
+skill または tracked repo の更新に失敗した場合、コマンドは理由を表示し、残りの更新を続けてから終了コード 1 で終了します。
 
 ### Glob パターン
 

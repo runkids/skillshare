@@ -141,7 +141,7 @@ When tracked repos are declared in metadata but missing on disk, each is reporte
 
 The `missing_tracked_repos` field is omitted when no tracked repos are missing.
 
-When the update fails as a whole, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p --dry-run` in a folder with no project, prints only `{"error": "..."}`.
+When the update fails, even for one item, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p --dry-run` in a folder with no project, prints only `{"error": "..."}`.
 
 ### Agent JSON Output
 
@@ -188,7 +188,7 @@ skillshare update skill-a skill-b skill-c
 
 Only updatable skills (tracked repos or skills with metadata) are processed. Skills not found are warned but don't cause failure. However, if any skill is **blocked by the security audit gate**, the batch command exits with a non-zero code.
 
-If a local source cannot be read, the command reports the skill name and reason, continues updating the other skills, then exits with code 1.
+If a skill or tracked repo fails to update, the command reports the reason, continues with the rest, then exits with code 1.
 
 ### Glob Patterns
 

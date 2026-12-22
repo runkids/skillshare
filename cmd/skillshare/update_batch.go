@@ -519,7 +519,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		errs = append(errs, fmt.Errorf("%s blocked by security audit", plural(result.securityFailed, "update")))
 	}
 	if len(failedEntries) > 0 {
-		errs = append(errs, fmt.Errorf("%s could not be updated", plural(len(failedEntries), "target")))
+		errs = append(errs, fmt.Errorf("%s could not be updated", plural(len(failedEntries), "item")))
 	}
 	if len(fetchFailedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%s could not be fetched", plural(len(fetchFailedEntries), "repository")))
