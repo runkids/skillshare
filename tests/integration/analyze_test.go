@@ -198,6 +198,27 @@ func TestAnalyze_NoSkillReachesTarget_DoesNotSuggestTargetAdd(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "No skills reach any target")
 	result.AssertOutputNotContains(t, "target add")
+
+	result = sb.RunCLI("analyze", "claude")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "claude")
+
+	result = sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	var output struct {
+		Targets []struct {
+			Name       string            `json:"name"`
+			SkillCount int               `json:"skill_count"`
+			Skills     []json.RawMessage `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Targets) != 1 || output.Targets[0].Name != "claude" ||
+		output.Targets[0].SkillCount != 0 || output.Targets[0].Skills == nil || len(output.Targets[0].Skills) != 0 {
+		t.Fatalf("expected one empty claude target, got %s", result.Stdout)
+	}
 }
 
 func TestAnalyze_UnknownTarget(t *testing.T) {

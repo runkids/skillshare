@@ -528,7 +528,7 @@ func buildAnalyzeEntries(
 			return nil, fmt.Errorf("target %s: %w", name, err)
 		}
 
-		if len(filtered) == 0 {
+		if filterTarget == "" && len(filtered) == 0 {
 			continue
 		}
 
