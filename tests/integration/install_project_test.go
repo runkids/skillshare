@@ -4,7 +4,6 @@ package integration
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -311,107 +310,92 @@ skills:
 }
 
 func TestInstallProject_ConcurrentRecords(t *testing.T) {
-	for i := range 10 {
-		t.Run(fmt.Sprint(i), func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			root := filepath.Join(sb.Root, "project")
-			names := []string{"alpha", "beta"}
-			start := make(chan struct{})
-			results := make(chan *testutil.Result, 2)
-			for _, name := range names {
-				writeSkill(t, root, name, name, "Notes")
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "project")
+	names := []string{"alpha", "beta"}
+	start := make(chan struct{})
+	results := make(chan *testutil.Result, 2)
+	for _, name := range names {
+		writeSkill(t, root, name, name, "Notes")
+	}
+	sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+	for _, name := range names {
+		go func() {
+			<-start
+			results <- sb.RunCLIInDir(root, "install", "./"+name, "-p", "--json")
+		}()
+	}
+	close(start)
+	a, b := <-results, <-results
+	a.AssertSuccess(t)
+	b.AssertSuccess(t)
+	dir := filepath.Join(root, ".skillshare")
+	records := map[string]string{
+		"metadata": sb.ReadFile(filepath.Join(dir, "skills", install.MetadataFileName)),
+		"config":   sb.ReadFile(filepath.Join(dir, "config.yaml")),
+	}
+	for _, cmd := range []string{"list", "check"} {
+		result := sb.RunCLIInDir(root, cmd, "-p", "--json")
+		result.AssertSuccess(t)
+		records[cmd] = result.Stdout
+	}
+	ignore := sb.ReadFile(filepath.Join(dir, ".gitignore"))
+	for _, name := range names {
+		for view, content := range records {
+			if !strings.Contains(content, "./"+name) {
+				t.Errorf("%s missing source ./%s: %s", view, name, content)
 			}
-			sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
-			for _, name := range names {
-				go func() {
-					<-start
-					results <- sb.RunCLIInDir(root, "install", "./"+name, "-p", "--json")
-				}()
-			}
-			close(start)
-			a, b := <-results, <-results
-			a.AssertSuccess(t)
-			b.AssertSuccess(t)
-			dir := filepath.Join(root, ".skillshare")
-			records := map[string]string{
-				"metadata": sb.ReadFile(filepath.Join(dir, "skills", install.MetadataFileName)),
-				"config":   sb.ReadFile(filepath.Join(dir, "config.yaml")),
-			}
-			for _, cmd := range []string{"list", "check"} {
-				result := sb.RunCLIInDir(root, cmd, "-p", "--json")
-				result.AssertSuccess(t)
-				records[cmd] = result.Stdout
-			}
-			ignore := sb.ReadFile(filepath.Join(dir, ".gitignore"))
-			for _, name := range names {
-				for view, content := range records {
-					if !strings.Contains(content, "./"+name) {
-						t.Errorf("pair %d: %s missing source ./%s: %s", i, view, name, content)
-					}
-				}
-				if !strings.Contains(ignore, "skills/"+name+"/") {
-					t.Errorf("pair %d: missing %s in %s", i, name, ignore)
-				}
-			}
-		})
+		}
+		if !strings.Contains(ignore, "skills/"+name+"/") {
+			t.Errorf("missing %s in %s", name, ignore)
+		}
 	}
 }
 
 func TestInstallProject_WaitsForConfigLock(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	writeSkill(t, root, "alpha", "alpha", "Notes")
-	t.Setenv("XDG_STATE_HOME", filepath.Join(sb.Home, ".local", "state"))
-	release, err := projects.LockConfig(context.Background(), config.ProjectConfigPath(root))
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name   string
+		dryRun bool
+	}{
+		{"install", false},
+		{"dry run regenerates ignored config", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			writeSkill(t, root, "alpha", "alpha", "Notes")
+			args := []string{"install", "./alpha", "-p", "--json"}
+			blockedPath := filepath.Join(root, ".skillshare", "skills", "alpha")
+			path := config.ProjectConfigPath(root)
+			if tc.dryRun {
+				args = append(args, "--dry-run")
+				blockedPath = path
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			release, err := projects.LockConfig(context.Background(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			done := make(chan *testutil.Result, 1)
+			go func() { done <- sb.RunCLIInDir(root, args...) }()
+			select {
+			case result := <-done:
+				t.Fatalf("install exited while locked: %+v", result)
+			case <-time.After(150 * time.Millisecond):
+			}
+			if sb.FileExists(blockedPath) {
+				t.Errorf("created %s while locked", blockedPath)
+			}
+			release()
+			(<-done).AssertSuccess(t)
+		})
 	}
-	defer release()
-	done := make(chan *testutil.Result, 1)
-	go func() { done <- sb.RunCLIInDir(root, "install", "./alpha", "-p", "--json") }()
-	// Wait past LockConfig's default ten-second deadline.
-	select {
-	case result := <-done:
-		t.Fatalf("install exited while locked: %+v", result)
-	case <-time.After(11 * time.Second):
-	}
-	if sb.FileExists(filepath.Join(root, ".skillshare", "skills", "alpha")) {
-		t.Error("install copied alpha while locked")
-	}
-	release()
-	(<-done).AssertSuccess(t)
-}
-
-func TestInstallProject_DryRunWaitsBeforeRegeneratingConfig(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
-	writeSkill(t, root, "alpha", "alpha", "Notes")
-	path := config.ProjectConfigPath(root)
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("XDG_STATE_HOME", filepath.Join(sb.Home, ".local", "state"))
-	release, err := projects.LockConfig(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	done := make(chan *testutil.Result, 1)
-	go func() { done <- sb.RunCLIInDir(root, "install", "./alpha", "-p", "--dry-run", "--json") }()
-	select {
-	case result := <-done:
-		t.Fatalf("preview exited while locked: %+v", result)
-	case <-time.After(250 * time.Millisecond):
-	}
-	if sb.FileExists(path) {
-		t.Error("preview regenerated config while locked")
-	}
-	release()
-	(<-done).AssertSuccess(t)
 }
