@@ -452,10 +452,13 @@ func targetRemove(args []string) error {
 		return err
 	}
 
-	cfg, err := config.LoadWithoutProjects()
+	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+	// A project target still uses its agents folder, but is never removed or saved here.
+	all := cfg.Targets
+	cfg.Targets = cfg.OwnTargets()
 
 	toRemove, err := resolveTargetsToRemove(cfg, opts)
 	if err != nil {
@@ -463,7 +466,7 @@ func targetRemove(args []string) error {
 	}
 
 	if opts.dryRun {
-		return targetRemoveDryRun(cfg, toRemove)
+		return targetRemoveDryRun(cfg, all, toRemove)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -475,16 +478,8 @@ func targetRemove(args []string) error {
 	}
 	var warnings []string
 	removed := 0
-	for _, targetName := range toRemove {
+	for _, targetName := range removeAgents(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false) {
 		target := cfg.Targets[targetName]
-		msg, err := detachAgents(cfg.Targets, targetName, leaving, cfg.EffectiveAgentsSource(), false, false)
-		if err != nil {
-			ui.Row(ui.MarkFail, targetName, err.Error(), width)
-			continue
-		}
-		if msg != "" {
-			ui.Row(ui.MarkOK, targetName, msg, width)
-		}
 		// Another target writing the same folder (codex and universal) still owns its links.
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "skills off, folder left as is", width)
@@ -526,17 +521,22 @@ func targetRemove(args []string) error {
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
 	}
+	return reportRemoved(removed, len(toRemove))
+}
+
+// reportRemoved says how many targets were removed, and fails when some stayed.
+func reportRemoved(removed, wanted int) error {
 	if removed > 0 {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
 	}
-	if removed < len(toRemove) {
-		return fmt.Errorf("failed to remove %d of %d targets", len(toRemove)-removed, len(toRemove))
+	if removed < wanted {
+		return fmt.Errorf("failed to remove %d of %d targets", wanted-removed, wanted)
 	}
 	return nil
 }
 
-func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
+func targetRemoveDryRun(cfg *config.Config, all map[string]config.TargetConfig, toRemove []string) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
 	leaving := make(map[string]bool, len(toRemove))
@@ -575,7 +575,7 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 			warnings = append(warnings, warning)
 		}
 	}
-	if err := previewAgentRemoval(cfg.Targets, toRemove, leaving, cfg.EffectiveAgentsSource(), false, width); err != nil {
+	if err := previewAgentRemoval(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false, width); err != nil {
 		return err
 	}
 	for _, warning := range warnings {

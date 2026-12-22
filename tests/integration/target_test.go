@@ -697,10 +697,10 @@ func TestTargetRemove_AgentFailureKeepsSkills(t *testing.T) {
 	skills := sb.CreateTarget("claude")
 	source := createAgentSource(t, sb, nil)
 	agents := filepath.Join(t.TempDir(), "agents")
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n      mode: symlink\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n      mode: symlink\n  codex:\n    skills:\n      path: " + skills + "\n")
 	sb.RunCLI("sync").AssertSuccess(t)
 	brokenAgentFolder(t, source, agents)
-	sb.RunCLI("target", "remove", "claude").AssertFailure(t)
+	sb.RunCLI("target", "remove", "--all").AssertFailure(t)
 	if !sb.IsSymlink(filepath.Join(skills, "alpha")) {
 		t.Fatal("failed removal detached skills")
 	}

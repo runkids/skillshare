@@ -167,6 +167,8 @@ func targetRemoveProject(args []string, root string) error {
 	for _, name := range toRemove {
 		leaving[name] = true
 	}
+	wanted := len(toRemove)
+	toRemove = removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true)
 	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
@@ -179,12 +181,6 @@ func targetRemoveProject(args []string, root string) error {
 		}
 	}
 
-	for _, name := range toRemove {
-		if _, err := detachAgents(targets, name, leaving, cfg.EffectiveAgentsSource(root), true, false); err != nil {
-			return fmt.Errorf("%s agents: %w", name, err)
-		}
-	}
-
 	cfg.Targets = filterProjectTargets(cfg.Targets, toRemove)
 	if err := cfg.Save(root); err != nil {
 		return err
@@ -193,9 +189,9 @@ func targetRemoveProject(args []string, root string) error {
 		ui.Warning("%s", warning)
 	}
 
-	ui.Done(ui.MarkOK, "Removed "+plural(len(toRemove), "target"), 0)
+	err = reportRemoved(len(toRemove), wanted)
 	ui.Next("skillshare sync", "update target links")
-	return nil
+	return err
 }
 
 func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, agentsSource, root string) error {

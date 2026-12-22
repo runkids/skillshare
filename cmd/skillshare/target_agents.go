@@ -238,6 +238,27 @@ func detachAgents(targets map[string]config.TargetConfig, name string, leaving m
 	return "agents detached", nil
 }
 
+// removeAgents detaches agents ahead of skills and returns the targets that may
+// go on. A failed one is reported and no longer counts as leaving, so the skills
+// it shares stay.
+func removeAgents(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool) []string {
+	width := ui.RowWidth(names...)
+	var done []string
+	for _, name := range names {
+		msg, err := detachAgents(targets, name, leaving, source, projectMode, false)
+		if err != nil {
+			ui.Row(ui.MarkFail, name, err.Error(), width)
+			delete(leaving, name)
+			continue
+		}
+		if msg != "" {
+			ui.Row(ui.MarkOK, name, msg, width)
+		}
+		done = append(done, name)
+	}
+	return done
+}
+
 func previewAgentRemoval(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool, width int) error {
 	for _, name := range names {
 		msg, err := detachAgents(targets, name, leaving, source, projectMode, true)
