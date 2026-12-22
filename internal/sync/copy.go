@@ -95,15 +95,13 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
 		if err != nil {
 			return nil, err
 		}
 		if onProgress != nil {
 			onProgress(i+1, len(resolution.Skills), activeName)
 		}
-
-		targetSkillPath := filepath.Join(sc.Path, activeName)
 
 		// Compute source mtime for fast-path skip
 		currentMtime, mtimeErr := DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)

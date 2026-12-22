@@ -304,13 +304,13 @@ func TestSelectActiveTargetNameForSync_DryRunRenamesASharedCopyOnce(t *testing.T
 	taken := resolution.ValidTargetNames()
 	var got []string
 	for _, s := range resolution.Skills {
-		name, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, true)
+		_, path, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, name)
+		got = append(got, filepath.Base(path))
 	}
 	if strings.Join(got, ",") != "dev,b__dev" {
-		t.Fatalf("active names = %v, want dev for a/dev (renamed later) and b__dev", got)
+		t.Fatalf("inspected entries = %v, want dev for a/dev (renamed later) and b__dev", got)
 	}
 }

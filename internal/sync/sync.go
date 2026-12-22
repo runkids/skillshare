@@ -711,12 +711,10 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 	taken := resolution.ValidTargetNames()
 	for _, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, dryRun)
 		if err != nil {
 			return nil, err
 		}
-		targetSkillPath := filepath.Join(sc.Path, activeName)
-
 		// Check if skill exists in target
 		_, err = os.Lstat(targetSkillPath)
 		if err == nil {

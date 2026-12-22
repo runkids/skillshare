@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +174,33 @@ func TestSync_TargetNamingStandard_FollowsACollisionBothWays(t *testing.T) {
 	}
 }
 
+func checkNamingPreview(t *testing.T, sb *testutil.Sandbox, targetPath string) {
+	t.Helper()
+	manifest := filepath.Join(targetPath, ssync.ManifestFile)
+	before := sb.ReadFile(manifest)
+	type counts struct {
+		Linked, Updated, Local, Pruned int
+		Warnings                       []string
+	}
+	run := func(args ...string) counts {
+		t.Helper()
+		result := sb.RunCLI(args...)
+		result.AssertSuccess(t)
+		var got counts
+		if err := json.Unmarshal([]byte(result.Stdout), &got); err != nil {
+			t.Fatalf("sync --json: %v\n%s", err, result.Stdout)
+		}
+		return got
+	}
+	preview := run("sync", "--dry-run", "--json")
+	if !sb.FileExists(filepath.Join(targetPath, "frontend__dev")) || sb.FileExists(filepath.Join(targetPath, "dev")) || sb.ReadFile(manifest) != before {
+		t.Fatal("dry run changed target entries or manifest")
+	}
+	if applied := run("sync", "--json"); !reflect.DeepEqual(preview, applied) {
+		t.Fatalf("preview %+v differs from sync %+v", preview, applied)
+	}
+}
+
 func TestSync_TargetNamingStandard_MergeMigratesManagedFlatEntry(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -203,8 +231,7 @@ targets:
     mode: merge
 `)
 
-	result := sb.RunCLI("sync")
-	result.AssertSuccess(t)
+	checkNamingPreview(t, sb, targetPath)
 
 	if !sb.IsSymlink(filepath.Join(targetPath, "dev")) {
 		t.Fatal("expected managed entry to migrate to bare name dev")
@@ -244,8 +271,7 @@ targets:
     mode: copy
 `)
 
-	result := sb.RunCLI("sync")
-	result.AssertSuccess(t)
+	checkNamingPreview(t, sb, targetPath)
 
 	if !sb.FileExists(filepath.Join(targetPath, "dev", "SKILL.md")) {
 		t.Fatal("expected managed copy to migrate to bare name dev")
@@ -300,6 +326,10 @@ targets:
     path: ` + targetPath + `
     mode: merge
 `)
+
+	preview := sb.RunCLI("sync", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "kept legacy managed entry")
 
 	result := sb.RunCLI("sync")
 	result.AssertSuccess(t)
