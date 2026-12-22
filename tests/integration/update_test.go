@@ -819,17 +819,25 @@ func TestUpdateAll_GroupedSkillsHonourInstalledBranch(t *testing.T) {
 	gitPush(t, workClone)
 
 	for _, name := range names {
-		sb.RunCLI("install", "file://"+remoteRepo+"//skills/"+name, "-b", "dev", "--skip-audit").AssertSuccess(t)
+		sb.RunCLI("install", "file://"+remoteRepo+"//skills/"+name, "--name", name, "-b", "dev", "--skip-audit").AssertSuccess(t)
 	}
+
+	sb.RunCLI("install", "file://"+remoteRepo+"//skills/alpha", "--name", "copy", "-b", "dev", "--skip-audit").AssertSuccess(t)
 
 	writeSkills("dev-v2")
 	gitAddCommit(t, workClone, "dev skills v2")
 	gitPush(t, workClone)
 
-	result := sb.RunCLI("update", "--all", "--skip-audit")
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
 	result.AssertSuccess(t)
-
-	for _, name := range names {
+	out := parseMergeJSON(t, result.Stdout)
+	if out.Updated != 3 || len(out.Items) != 3 {
+		t.Fatalf("expected all three installations to update, got %+v", out)
+	}
+	for _, name := range append(names, "copy") {
+		if item := out.item(t, name); item.Status != "updated" {
+			t.Errorf("%s: expected updated, got %+v", name, item)
+		}
 		data, err := os.ReadFile(filepath.Join(sb.SourcePath, name, "SKILL.md"))
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)

@@ -188,7 +188,6 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			continue
 		}
 		updated, auditResult, err := updateTrackedRepoQuick(uc, t.path)
-		var opErr *update.Error
 		var statusErr *gitStatusError
 		var offBranch *offBranchError
 		var dirtyRepo *dirtyRepoError
@@ -212,14 +211,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			} else if errors.As(err, &statusErr) {
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
-			} else if errors.As(err, &opErr) {
-				recordFailure(t.name, "repo", err)
+			} else if errors.As(err, &dirtyRepo) {
+				dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: err.Error()})
 			} else {
-				if errors.As(err, &dirtyRepo) {
-					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				}
-				result.skipped++
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: updateTrackedRepoErrorMessage(t, err, uc.isProject())})
+				recordFailure(t.name, "repo", err)
 			}
 		} else if updated {
 			result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "updated"})
@@ -306,6 +302,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			if subdir == "" {
 				subdir = "."
 			}
+			if _, taken := skillTargetMap[subdir]; taken {
+				standaloneSkills = append(standaloneSkills, t)
+				continue
+			}
 			skillTargetMap[subdir] = t.path
 			pathToTarget[subdir] = t
 		}
@@ -382,7 +382,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 
 	// Phase 3: standalone skills
-	if len(standaloneSkills) > 0 {
+	if phaseCurrent < phaseTotal {
 		phaseCurrent++
 		if phaseTotal > 1 {
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s...", plural(len(standaloneSkills), "standalone skill")))
