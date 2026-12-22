@@ -143,35 +143,58 @@ context_budget:
 }
 
 func TestSync_JSON_ContextCostDisabledSymlink(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
 
-	sb.CreateSkill("one", map[string]string{
-		"SKILL.md": "---\nname: one\ndescription: A long enough description\n---\nBody",
-	})
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
+			files := map[string]string{
+				"SKILL.md": "---\nname: one\ndescription: A long enough description\n---\nBody",
+			}
+			const budget = `context_budget:
+  warn_always_loaded_tokens: 1
+`
+			run := sb.RunCLI
+			if scope == "project" {
+				root := sb.SetupProjectDir("claude")
+				sb.CreateProjectSkill(root, "one", files)
+				sb.WriteProjectConfig(root, `targets:
+  - name: claude
+    skills:
+      mode: symlink
+`+budget)
+				run = func(args ...string) *testutil.Result {
+					return sb.RunCLIInDir(root, append(args, "-p")...)
+				}
+			} else {
+				sb.CreateSkill("one", files)
+				sb.WriteConfig(`source: ` + sb.SourcePath + `
 mode: symlink
 targets:
   claude:
     skills:
-      path: ` + sb.CreateTarget("claude") + `
-context_budget:
-  warn_always_loaded_tokens: 1
-`)
-	sb.RunCLI("disable", "one").AssertSuccess(t)
-	result := sb.RunCLI("sync", "--json")
-	result.AssertSuccess(t)
-	var output struct {
-		Cost struct {
-			Warnings []struct {
-				Target string `json:"target"`
-			} `json:"warnings"`
-		} `json:"context_cost"`
-	}
-	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-		t.Fatal(err)
-	}
-	if len(output.Cost.Warnings) != 1 || output.Cost.Warnings[0].Target != "claude" {
-		t.Fatalf("expected budget warning for linked skill, got %s", result.Stdout)
+      path: ` + sb.CreateTarget("claude") + "\n" + budget)
+			}
+			run("disable", "one").AssertSuccess(t)
+			summary := run("sync")
+			summary.AssertSuccess(t)
+			summary.AssertAnyOutputContains(t, "Synced 0 skills to 1 target")
+
+			result := run("sync", "--json")
+			result.AssertSuccess(t)
+			var output struct {
+				Cost struct {
+					Warnings []struct {
+						Target string `json:"target"`
+					} `json:"warnings"`
+				} `json:"context_cost"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+				t.Fatal(err)
+			}
+			if len(output.Cost.Warnings) != 1 || output.Cost.Warnings[0].Target != "claude" {
+				t.Fatalf("expected budget warning for linked skill, got %s", result.Stdout)
+			}
+		})
 	}
 }

@@ -12,7 +12,7 @@ import (
 // TargetSkills returns the skills a target actually loads, for analyze and
 // context-cost reports.
 //
-// A symlink-mode target exposes the whole source folder, so every discovered
+// A working or planned symlink exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
 // such as DiscoverSourceSkillsForAnalyze). Any other mode gets the enabled
 // skills its include/exclude and `targets:` filters let through, plus the
@@ -29,6 +29,11 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 		mode = defaultMode
 	}
 	if mode == "symlink" {
+		// Sync refuses to replace these paths, even in a dry run.
+		switch CheckStatus(sc.Path, sourcePath) {
+		case StatusConflict, StatusUnknown:
+			return enabledSkills(discovered), nil
+		}
 		return discovered, nil
 	}
 

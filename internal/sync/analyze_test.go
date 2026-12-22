@@ -41,6 +41,21 @@ func TestEstimateTokens_WideRunesCostOneEach(t *testing.T) {
 	}
 }
 
+func TestTargetSkills_ConflictingSymlinkCountsOnlyEnabled(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(t.TempDir(), target); err != nil {
+		t.Fatal(err)
+	}
+	discovered := []DiscoveredSkill{{FlatName: "kept"}, {FlatName: "off", Disabled: true}}
+	got, err := TargetSkills("claude", skillTarget(target, "symlink"), "merge", t.TempDir(), discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].FlatName != "kept" {
+		t.Fatalf("want only kept, got %+v", got)
+	}
+}
+
 func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 	src := t.TempDir()
 	writeAnalyzeSkill(t, src, "kept", "body")
