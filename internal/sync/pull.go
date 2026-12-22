@@ -75,8 +75,7 @@ const (
 )
 
 // ClassifyLocal reports what the entry name in targetPath is. The target
-// status count, collect and diff share this classification. Collect also
-// checks the source ignore rules.
+// status count, collect and diff all use it, so they list the same skills.
 // In copy mode, folders the manifest records are skillshare's copies; in merge
 // mode they are listed until sync prunes them, so collect can still keep them.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
@@ -99,11 +98,18 @@ func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Mani
 	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
 		return NotLocal
 	}
+	if disabledInSource(skillignore.ReadMatcher(sourcePath), name) {
+		return NotLocal
+	}
 	return LocalSkill
 }
 
+func disabledInSource(ignore *skillignore.Matcher, name string) bool {
+	return ignore.Match(name, true) || ignore.Match(utils.FlatNameToPath(name), true)
+}
+
 // FindLocalSkills finds the skills collect can copy from a target directory:
-// local skills enabled by the source ignore rules.
+// the entries ClassifyLocal reports as LocalSkill.
 // syncMode should be the target's current sync mode ("merge", "copy", or "symlink").
 func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo, error) {
 	var skills []LocalSkillInfo
@@ -141,9 +147,8 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		return nil, err
 	}
 
-	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, entry := range entries {
-		if ignore.Match(entry.Name(), true) || ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
+		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
 		skillPath := filepath.Join(targetPath, entry.Name())
@@ -221,7 +226,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 	// Dashboard requests can arrive after the source rules have changed.
 	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, skill := range skills {
-		if ignore.Match(skill.Name, true) {
+		if disabledInSource(ignore, skill.Name) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = "disabled in source"
 			continue

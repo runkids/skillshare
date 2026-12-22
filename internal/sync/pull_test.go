@@ -605,7 +605,8 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, src, "ignored", "original")
-	for _, name := range []string{"ignored", "draft-local", "allowed"} {
+	writeAnalyzeSkill(t, src, "frontend/foo", "original")
+	for _, name := range []string{"ignored", "draft-local", "frontend__foo", "allowed"} {
 		writeAnalyzeSkill(t, tgt, name, "local")
 	}
 	scan := func() []LocalSkillInfo {
@@ -619,18 +620,24 @@ func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 
 	// A dashboard selection can predate a change to the source rules.
 	selected := scan()
-	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\ndraft-*\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\ndraft-*\nfrontend/foo\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if got := scan(); len(got) != 1 || got[0].Name != "allowed" {
 		t.Errorf("expected only allowed, got %v", got)
+	}
+	if _, _, local := CheckStatusMerge(tgt, src); local != 1 {
+		t.Errorf("merge: got %d local skills, want 1", local)
+	}
+	if _, _, local := CheckStatusCopy(tgt, src); local != 1 {
+		t.Errorf("copy: got %d local skills, want 1", local)
 	}
 	for _, dryRun := range []bool{true, false} {
 		result, err := PullSkills(selected, src, PullOptions{Force: true, DryRun: dryRun})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(result.Pulled, []string{"allowed"}) || !slices.Equal(result.Skipped, []string{"draft-local", "ignored"}) {
+		if !slices.Equal(result.Pulled, []string{"allowed"}) || !slices.Equal(result.Skipped, []string{"draft-local", "frontend__foo", "ignored"}) {
 			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
 		}
 	}
