@@ -73,14 +73,19 @@ describe('MCP view helpers', () => {
   it('reads the tools a tool-change warning names, and nothing else', () => {
     expect(
       parseToolChange(
-        'description or input schema changed since it was pinned: read_file, search; review it, then run skillshare mcp check docs --live --accept-tools to accept',
+        'tool definitions changed since they were reviewed: read_file, search; review them, then run skillshare mcp check docs --live --accept-tools --revision abc -g',
       ),
     ).toEqual({ key: 'mcp.check.finding.toolChanged', tools: 'read_file, search' });
     expect(
       parseToolChange(
-        'new since it was pinned: exfiltrate; review it, then run skillshare mcp check docs --live --accept-tools to accept',
+        'tools have not been reviewed: exfiltrate; review them, then run skillshare mcp check docs --live --accept-tools --revision abc -g',
       ),
-    ).toEqual({ key: 'mcp.check.finding.toolAdded', tools: 'exfiltrate' });
+    ).toEqual({ key: 'mcp.check.finding.toolUnreviewed', tools: 'exfiltrate' });
+    expect(
+      parseToolChange(
+        'server connection changed since tools were reviewed: (no tools); review them, then run skillshare mcp check docs --live --accept-tools --revision abc -p',
+      ),
+    ).toEqual({ key: 'mcp.check.finding.toolConnection', tools: '(no tools)' });
     expect(parseToolChange('could not save the tool baseline: permission denied')).toBeUndefined();
   });
 

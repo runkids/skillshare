@@ -330,10 +330,11 @@ export const pinFindingKey = (f: { message: string; subject?: string }) =>
 
 // A live check's tool-change warnings, as internal/mcp/check_pins.go words them.
 const toolChangeKeys: Record<string, string> = {
-  'description or input schema changed since it was pinned: ': 'mcp.check.finding.toolChanged',
-  'new since it was pinned: ': 'mcp.check.finding.toolAdded',
+  'tool definitions changed since they were reviewed: ': 'mcp.check.finding.toolChanged',
+  'server connection changed since tools were reviewed: ': 'mcp.check.finding.toolConnection',
+  'tools have not been reviewed: ': 'mcp.check.finding.toolUnreviewed',
 };
-const toolChangeReview = '; review it, then run ';
+const toolChangeReview = '; review them, then run ';
 
 /** The sentence key and tool names of a tool-change warning; undefined for any other message. */
 export const parseToolChange = (message: string) => {
