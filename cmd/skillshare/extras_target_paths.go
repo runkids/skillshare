@@ -2,6 +2,8 @@ package main
 
 import (
 	"path/filepath"
+	"runtime"
+	"syscall"
 
 	"skillshare/internal/config"
 )
@@ -23,7 +25,16 @@ func storedExtraTargetPath(mode runMode, path string) (string, error) {
 	if mode == modeProject || path == "" {
 		return path, nil
 	}
-	return filepath.Abs(config.ExpandPath(path))
+	path = config.ExpandPath(path)
+	if runtime.GOOS == "windows" || filepath.IsAbs(path) {
+		return filepath.Abs(path)
+	}
+	// os.Getwd may preserve a symlink in PWD, making .. select the wrong parent.
+	dir, err := syscall.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, path), nil
 }
 
 func extraTargetPathMatches(mode runMode, cwd, left, right string) bool {
