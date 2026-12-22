@@ -26,7 +26,7 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。フォルダ名が[無効化](/docs/reference/commands/enable)された名前やパターンに一致する Skill は、`--force` を付けても collect されません。
+スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。フォルダ名が[無効化](/docs/reference/commands/enable)された名前やパターンに一致する Skill は、`--force` を付けても collect されず、`diff` とダッシュボードにも表示されません。`group/inner` へのルールは、`group__inner` という名前のフォルダにも適用されます。
 
 ## 何が起きるか
 

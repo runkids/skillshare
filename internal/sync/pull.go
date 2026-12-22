@@ -65,7 +65,8 @@ type LocalKind int
 
 const (
 	// NotLocal is an entry sync put there, or one that holds no skill: a plain
-	// file, a folder without SKILL.md, a broken link, a hidden name.
+	// file, a folder without SKILL.md, a broken link, a hidden name. A skill
+	// folder the source's ignore rules disable is NotLocal too.
 	NotLocal LocalKind = iota
 	// LocalSkill is a folder holding a skill, which collect copies into the source.
 	LocalSkill
@@ -104,6 +105,8 @@ func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Mani
 	return LocalSkill
 }
 
+// disabledInSource reports whether the source's ignore rules match a target
+// folder's name, or the nested path that name flattens.
 func disabledInSource(ignore *skillignore.Matcher, name string) bool {
 	return ignore.Match(name, true) || ignore.Match(utils.FlatNameToPath(name), true)
 }

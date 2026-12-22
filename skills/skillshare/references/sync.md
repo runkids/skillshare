@@ -128,7 +128,7 @@ skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
 
-A skill folder whose name matches a disabled name or pattern (`.skillignore`) is not collected, even with `--force`.
+A skill folder whose name matches a disabled name or pattern (`.skillignore`) is not collected, even with `--force`, and `diff` does not list it. A rule for `group/inner` also covers a folder named `group__inner`.
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
