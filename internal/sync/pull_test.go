@@ -381,3 +381,87 @@ func TestHasSkillFile_RejectsDirectoryNamedSkillMd(t *testing.T) {
 		t.Error("a directory named SKILL.md is not a skill file")
 	}
 }
+
+// A dotfiles-style source link makes the source path a symlink to the real
+// directory the target also points at. Discovery must compare directory
+// identity, not spellings, or collect previews the source skills as local
+// additions and --force then removes them (issue #1487).
+func TestFindLocalSkills_SourceIsSymlinkToTargetDir(t *testing.T) {
+	tmp := t.TempDir()
+	real := filepath.Join(tmp, "dot")
+	skill := filepath.Join(real, "notes")
+	os.MkdirAll(skill, 0755)
+	os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("notes"), 0644)
+
+	src := filepath.Join(tmp, "source")
+	if err := os.Symlink(real, src); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	tgt := filepath.Join(tmp, "target")
+	if err := os.Symlink(real, tgt); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	skills, err := FindLocalSkills(tgt, src, "symlink")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 0 {
+		t.Fatalf("expected no local skills when target and source are one directory, got %+v", skills)
+	}
+}
+
+// Even if discovery hands PullSkill a skill whose path is the destination
+// itself (through a source symlink), --force must refuse instead of
+// removing its own input before copying.
+func TestPullSkill_ForceRefusesSelfCopy(t *testing.T) {
+	tmp := t.TempDir()
+	real := filepath.Join(tmp, "dot")
+	skill := filepath.Join(real, "notes")
+	os.MkdirAll(skill, 0755)
+	os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("original"), 0644)
+
+	src := filepath.Join(tmp, "source")
+	if err := os.Symlink(real, src); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	err := PullSkill(LocalSkillInfo{Name: "notes", Path: skill}, src, true)
+	if err == nil {
+		t.Fatal("expected PullSkill to refuse copying a skill onto itself")
+	}
+	data, readErr := os.ReadFile(filepath.Join(skill, "SKILL.md"))
+	if readErr != nil {
+		t.Fatalf("original skill was removed: %v", readErr)
+	}
+	if string(data) != "original" {
+		t.Errorf("expected original content preserved, got %q", string(data))
+	}
+}
+
+// The agent half of collect has the same shape: PullAgent removes the
+// destination before reading the input, so a self-copy deletes the agent.
+func TestPullAgent_ForceRefusesSelfCopy(t *testing.T) {
+	tmp := t.TempDir()
+	real := filepath.Join(tmp, "dot")
+	os.MkdirAll(real, 0755)
+	agentPath := filepath.Join(real, "review.md")
+	os.WriteFile(agentPath, []byte("original"), 0644)
+
+	src := filepath.Join(tmp, "source")
+	if err := os.Symlink(real, src); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	err := PullAgent(LocalAgentInfo{Name: "review.md", Path: agentPath}, src, true)
+	if err == nil {
+		t.Fatal("expected PullAgent to refuse copying an agent onto itself")
+	}
+	data, readErr := os.ReadFile(agentPath)
+	if readErr != nil {
+		t.Fatalf("original agent was removed: %v", readErr)
+	}
+	if string(data) != "original" {
+		t.Errorf("expected original content preserved, got %q", string(data))
+	}
+}
