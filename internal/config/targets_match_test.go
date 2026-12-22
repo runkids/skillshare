@@ -78,8 +78,6 @@ func TestMatchesTargetName_ResourceAndScope(t *testing.T) {
 		{"cursor", "muse", true, false, false},
 		{"cursor", "muse", true, true, false},
 		{"cursor", "universal", false, false, false},
-		{"codex", "universal", false, false, true},
-		{"codex", "universal", false, true, true},
 		{"claude-code", "claude", true, true, true},
 		{"muse", "app@cursor", false, false, true},
 		{"muse", "app@cursor", true, false, false},

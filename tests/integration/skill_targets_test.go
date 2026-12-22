@@ -182,7 +182,7 @@ func TestSkillTargets_GlobalCursorMuse(t *testing.T) {
 	for _, name := range names {
 		content := "---\ntargets: [" + name + "]\n---\n# " + name
 		sb.CreateSkill("s-"+name, map[string]string{"SKILL.md": content})
-		sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", name+".md"), content)
+		createAgentSource(t, sb, map[string]string{name + ".md": content})
 	}
 	cfg := "source: " + sb.SourcePath + "\ntargets:\n"
 	for _, target := range names[:2] {

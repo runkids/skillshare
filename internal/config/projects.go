@@ -171,8 +171,7 @@ func (p ManagedProject) ToolGroups(root string) ([]ProjectToolGroup, error) {
 			groups = append(groups, ProjectToolGroup{SkillsPath: path})
 		}
 		groups[i].Tools = append(groups[i].Tools, tool)
-		// ponytail: one agents folder per group. targets.yaml has at most one tool with
-		// project agents per shared skills folder; split the group if that changes.
+		// For tools sharing a skills folder, the first tool with a project agents folder supplies it.
 		if agents, ok := LookupProjectAgentTarget(tool); ok && groups[i].AgentsPath == "" {
 			groups[i].AgentsPath = filepath.Join(root, agents.Path)
 		}
