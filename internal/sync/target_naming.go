@@ -317,17 +317,19 @@ type namedTarget struct{ naming, name string }
 
 // targetNameCandidates returns the entry name a skill gets under each target
 // naming, in the order a manifest without naming records is checked. The
-// standard and prefixed names come from the folder name, which standard naming
-// requires name: to match, so no SKILL.md has to be read. A prefixed skill whose
-// name: differs from its folder is missed here; prune removes its old copy and
-// sync copies it again under the new name.
+// standard name must match the folder. Prefixed naming also accepts a
+// different name from SKILL.md.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
 	base := filepath.Base(filepath.Clean(skill.SourcePath))
-	return []namedTarget{
+	candidates := []namedTarget{
 		{"flat", skill.FlatName},
 		{"standard", base},
 		{"prefixed", PrefixedTargetName(skill, base)},
 	}
+	if name, err := utils.ParseSkillName(skill.SourcePath); err == nil && name != base && skillpkg.ValidateName(name, name) == "" {
+		candidates = append(candidates, namedTarget{"prefixed", PrefixedTargetName(skill, name)})
+	}
+	return candidates
 }
 
 // PrefixedTargetName returns "<repo>-<name>" for a skill inside a tracked repo,
