@@ -924,7 +924,7 @@ func diffFingerprint(items []copyDiffEntry) string {
 // actionCategory groups diff items by the user action needed.
 type actionCategory struct {
 	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "warn"
-	label  string // e.g. "New", "Modified", "Local Override"
+	label  string // e.g. "New", "Modified", "Local override"
 	names  []string
 	expand bool // true = list skill names
 }
@@ -961,15 +961,15 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
-			add("override", "override", "Local Override", item.name)
+			add("override", "override", "Local override", item.name)
 		case strings.Contains(item.reason, "orphan"):
 			add("orphan", "orphan", "Orphan", item.name)
 		case item.keptAt != "":
 			add("kept", "kept", "Local only, skill kept under old name", item.name)
 		case item.reason == "local only" || item.reason == "not in source" || item.reason == "local file":
-			add("local", "local", "Local Only", item.name)
+			add("local", "local", "Local only", item.name)
 		case item.foreign:
-			add("foreign", "foreign", "From Another Tool", item.name)
+			add("foreign", "foreign", "From another tool", item.name)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1039,7 +1039,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	var groupLabels []string
 	for _, fp := range groupOrder {
 		for _, cat := range categorizeItems(groups[fp].result.items) {
-			groupLabels = append(groupLabels, sentenceCase(cat.label))
+			groupLabels = append(groupLabels, cat.label)
 		}
 	}
 	groupWidth := ui.RowWidth(groupLabels...)
@@ -1224,7 +1224,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	cats := categorizeItems(items)
 	labels := make([]string, len(cats))
 	for i, cat := range cats {
-		labels[i] = sentenceCase(cat.label)
+		labels[i] = cat.label
 	}
 	fileIndent := strings.Repeat(" ", width+4)
 
@@ -1314,14 +1314,6 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	if len(times) > 0 {
 		ui.Note(strings.Join(times, " · "))
 	}
-}
-
-// sentenceCase turns "Local Only" into "Local only".
-func sentenceCase(s string) string {
-	if s == "" {
-		return s
-	}
-	return s[:1] + strings.ToLower(s[1:])
 }
 
 func findDiffItem(items []copyDiffEntry, name string) *copyDiffEntry {

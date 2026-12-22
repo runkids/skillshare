@@ -474,13 +474,10 @@ func TestProjectAgentFlatNameConflict(t *testing.T) {
 			root := setupProjectWithAgents(t, sb)
 			source := filepath.Join(root, ".skillshare", "agents")
 			target := filepath.Join(root, ".claude", "agents")
-			if err := os.Rename(filepath.Join(source, "tutor.md"), filepath.Join(source, "plain.md")); err != nil {
+			if err := os.Mkdir(filepath.Join(source, "Team"), 0755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Mkdir(filepath.Join(source, "team"), 0755); err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range []string{"team/guide.md", "team__guide.md"} {
+			for _, name := range []string{"Team/Guide.md", "Team__Guide.md"} {
 				if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
 					t.Fatal(err)
 				}
@@ -495,7 +492,7 @@ func TestProjectAgentFlatNameConflict(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			const reason = "agents team/guide.md and team__guide.md would each sync as team__guide.md"
+			const reason = "agents Team/Guide.md and Team__Guide.md would each sync as Team__Guide.md"
 			for i := 0; i < 2; i++ {
 				r := sb.RunCLIInDir(root, "sync", "-p", "agents", "--json")
 				r.AssertSuccess(t)
@@ -505,11 +502,11 @@ func TestProjectAgentFlatNameConflict(t *testing.T) {
 					r.AssertAnyOutputContains(t, `"linked": 1`)
 				}
 			}
-			info, err := os.Lstat(filepath.Join(target, "plain.md"))
+			info, err := os.Lstat(filepath.Join(target, "tutor.md"))
 			if err != nil || (mode == "merge" && info.Mode()&os.ModeSymlink == 0) || (mode == "copy" && !info.Mode().IsRegular()) {
-				t.Fatalf("plain.md: %v, %v", info, err)
+				t.Fatalf("tutor.md: %v, %v", info, err)
 			}
-			if _, err := os.Lstat(filepath.Join(target, "team__guide.md")); !os.IsNotExist(err) {
+			if _, err := os.Lstat(filepath.Join(target, "Team__Guide.md")); !os.IsNotExist(err) {
 				t.Fatalf("unexpected conflict output: %v", err)
 			}
 			diff := sb.RunCLIInDir(root, "diff", "-p", "agents", "--json")
@@ -518,6 +515,7 @@ func TestProjectAgentFlatNameConflict(t *testing.T) {
 			diff.AssertAnyOutputContains(t, reason)
 			text := sb.RunCLIInDir(root, "diff", "-p", "agents", "--no-tui")
 			text.AssertSuccess(t)
+			text.AssertOutputContains(t, reason)
 			text.AssertOutputContains(t, "1 target: 1 skipped")
 		})
 	}
