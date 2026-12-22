@@ -375,20 +375,12 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 }
 
 func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
-	src, tgt, other := t.TempDir(), t.TempDir(), t.TempDir()
-	dirLink(t, filepath.Join(tgt, "live"), other)
-	recordInManifest(t, tgt, "live")
-	gone := filepath.Join(other, "gone")
-	writeSkillMD(t, gone, "gone")
-	dirLink(t, filepath.Join(tgt, "broken"), gone)
-	if err := os.RemoveAll(gone); err != nil {
-		t.Fatal(err)
-	}
-	m, err := ReadManifest(tgt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.Managed["broken"] = "checksum"
+	src, tgt := t.TempDir(), t.TempDir()
+	setupExternalLinks(t, tgt)
+	m := &Manifest{Managed: map[string]string{
+		"live-external":   manifestSymlink,
+		"broken-external": "checksum",
+	}}
 	if err := WriteManifest(tgt, m); err != nil {
 		t.Fatal(err)
 	}
@@ -398,15 +390,29 @@ func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(res.Removed, []string{"broken"}) {
+		if !slices.Equal(res.Removed, []string{"broken-external"}) {
 			t.Errorf("dryRun=%v: removed %v, want only broken", dryRun, res.Removed)
 		}
 	}
-	if !utils.IsSymlinkOrJunction(filepath.Join(tgt, "live")) {
+	if !utils.IsSymlinkOrJunction(filepath.Join(tgt, "live-external")) {
 		t.Error("removed live external link recorded in merge mode")
 	}
-	if _, err := os.Lstat(filepath.Join(tgt, "broken")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(tgt, "broken-external")); !os.IsNotExist(err) {
 		t.Errorf("expected broken link to be pruned, got %v", err)
+	}
+}
+
+func setupExternalLinks(t *testing.T, tgt string) {
+	t.Helper()
+	other := t.TempDir()
+	gone := filepath.Join(other, "gone")
+	if err := os.MkdirAll(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dirLink(t, filepath.Join(tgt, "live-external"), other)
+	dirLink(t, filepath.Join(tgt, "broken-external"), gone)
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -414,23 +420,27 @@ func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
 // no skill maps to, with what prune does to it.
 func TestOrphanLinkVerdict(t *testing.T) {
 	src, tgt := setupMergeTest(t, "alpha")
-	other := t.TempDir()
-	gone := filepath.Join(other, "gone")
-	if err := os.MkdirAll(gone, 0o755); err != nil {
+	setupExternalLinks(t, tgt)
+	dirLink(t, filepath.Join(tgt, "live-in-source"), filepath.Join(src, "alpha"))
+	blocked := filepath.Join(t.TempDir(), "blocked")
+	child := filepath.Join(blocked, "child")
+	if err := os.MkdirAll(child, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	dirLink(t, filepath.Join(tgt, "live-in-source"), filepath.Join(src, "alpha"))
-	dirLink(t, filepath.Join(tgt, "live-external"), other)
-	dirLink(t, filepath.Join(tgt, "broken-external"), gone)
+	dirLink(t, filepath.Join(tgt, "blocked-external"), child)
+	if err := os.RemoveAll(blocked); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(blocked, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	renamed := filepath.Join(src, "renamed")
 	if err := os.MkdirAll(renamed, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	dirLink(t, filepath.Join(tgt, "broken-in-source"), renamed)
-	for _, dir := range []string{gone, renamed} {
-		if err := os.RemoveAll(dir); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.RemoveAll(renamed); err != nil {
+		t.Fatal(err)
 	}
 
 	cases := []struct {
@@ -445,6 +455,7 @@ func TestOrphanLinkVerdict(t *testing.T) {
 		{link: "live-external"},
 		{link: "live-external", inManifest: true, warn: true},
 		{link: "live-external", force: true, remove: true},
+		{link: "blocked-external", inManifest: true, warn: true},
 		{link: "broken-external", warn: true},
 		{link: "broken-external", inManifest: true, remove: true},
 		{link: "broken-external", force: true, remove: true},

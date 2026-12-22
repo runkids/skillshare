@@ -198,7 +198,7 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
 	}
 	_, statErr := os.Stat(dest)
-	broken := statErr != nil
+	broken := errors.Is(statErr, os.ErrNotExist)
 	absSource, absErr := filepath.Abs(sourcePath)
 
 	switch {
