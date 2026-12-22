@@ -157,19 +157,28 @@ func TestInstall_ForceDoesNotCopyItsBackup(t *testing.T) {
 }
 
 func TestInstallNestedSkill(t *testing.T) {
-	for _, mode := range []string{"direct", "discovery", "missing", "preview", "alias", "update"} {
+	for _, mode := range []string{"direct", "discovery", "missing", "preview", "alias", "update", "dot-group"} {
 		t.Run(mode, func(t *testing.T) {
 			root, upstream := t.TempDir(), t.TempDir()
-			dest := filepath.Join(root, "group", "tools")
+			group := "group"
+			if mode == "dot-group" {
+				group = ""
+			}
+			parent := filepath.ToSlash(filepath.Join(group, "tools"))
+			dest := filepath.Join(root, group, "tools")
 			writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
 			writeTree(t, dest, map[string]string{"SKILL.md": "old"})
 			store := NewMetadataStore()
-			store.Set("group/tools", &MetadataEntry{Source: upstream, Type: "local"})
+			store.Set(parent, &MetadataEntry{Source: upstream, Type: "local"})
 			child := &MetadataEntry{Group: "group/tools"}
 			if mode == "update" {
 				child.Bundle = "papers"
 			}
-			store.Set("notes", child)
+			if mode == "dot-group" {
+				store.Set("tools/notes", &MetadataEntry{Group: "./tools", Bundle: "papers"})
+			} else {
+				store.Set("notes", child)
+			}
 			if mode == "missing" {
 				// An intermediate directory may have become a regular file.
 				store.Set("group/tools/sub/old", &MetadataEntry{})
@@ -182,7 +191,7 @@ func TestInstallNestedSkill(t *testing.T) {
 				writeTree(t, dest, map[string]string{"notes/SKILL.md": "edited"})
 			}
 			src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
-			opts := InstallOptions{SourceDir: root, Into: "group"}
+			opts := InstallOptions{SourceDir: root, Into: group}
 			discover := func() error {
 				_, err := InstallFromDiscovery(&DiscoveryResult{Source: src, RepoPath: upstream}, SkillInfo{Name: "tools", Path: "."}, dest, opts)
 				return err
@@ -205,7 +214,7 @@ func TestInstallNestedSkill(t *testing.T) {
 				opts.Into = "alias"
 				dest = filepath.Join(root, "alias", "tools")
 			}
-			opts.Update = mode == "update"
+			opts.Update = mode == "update" || mode == "dot-group"
 			opts.Force = !opts.Update
 			for _, dry := range []bool{true, false} {
 				opts.DryRun = dry
@@ -221,7 +230,7 @@ func TestInstallNestedSkill(t *testing.T) {
 					}
 					continue
 				}
-				if err == nil || !strings.Contains(err.Error(), "group/tools/notes") {
+				if err == nil || !strings.Contains(err.Error(), parent+"/notes") {
 					t.Fatalf("dry=%v: expected nested skill refusal, got %v", dry, err)
 				}
 				if opts.Update {
