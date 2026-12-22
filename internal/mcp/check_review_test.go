@@ -190,6 +190,22 @@ func TestToolReviewAuditProjectRules(t *testing.T) {
 	if review == nil || !strings.Contains(fmt.Sprint(findings), "tool definitions were not audited") {
 		t.Fatalf("invalid rules: %+v %+v", review, findings)
 	}
+	s := checkService(t, "mcp: {}\n")
+	s.ConfigPath = filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.WriteFile(s.ConfigPath, []byte(liveConfig("pinned", map[string]string{"MCP_LIVE_TOOLS": pinnedTools})), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.ProjectRoot = root
+	opts := liveCheck(10*time.Second, tokenEnv)
+	opts.AcceptTools = true
+	report, err := s.Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := fmt.Sprint(report.Servers)
+	if !strings.Contains(got, "accepted tool definitions") || !strings.Contains(got, "tool definitions were not audited") {
+		t.Errorf("approval: %s", got)
+	}
 }
 
 func TestToolReviewDefinitionRedactsSecrets(t *testing.T) {
