@@ -19,7 +19,8 @@ import (
 )
 
 func cmdTrash(args []string) error {
-	mode, rest, err := parseModeArgs(args)
+	options := optionArgs(args)
+	mode, rest, err := parseModeArgs(options)
 	if err != nil {
 		return err
 	}
@@ -55,6 +56,7 @@ func cmdTrash(args []string) error {
 		}
 	}
 
+	filteredArgs = append(filteredArgs, args[len(options):]...)
 	switch sub {
 	case "list", "ls":
 		return trashList(mode, cwd, noTUI, kind)
@@ -166,28 +168,34 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 	return nil
 }
 
-func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
-	start := time.Now()
-
+func parseTrashName(args []string) (string, error) {
 	var name string
+	options := true
 	for _, arg := range args {
 		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
+		case options && arg == "--":
+			options = false
+		case options && strings.HasPrefix(arg, "-"):
+			return "", fmt.Errorf("unknown option: %s", arg)
+		case name != "":
+			return "", fmt.Errorf("unexpected argument: %s", arg)
 		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
 			name = arg
 		}
 	}
-
 	if name == "" {
 		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+		return "", fmt.Errorf("skill name is required")
+	}
+	return name, nil
+}
+
+func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
+	start := time.Now()
+
+	name, err := parseTrashName(args)
+	if err != nil {
+		return err
 	}
 
 	cfgPath := resolveTrashCfgPath(mode, cwd)
@@ -239,25 +247,9 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
-	var name string
-	for _, arg := range args {
-		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
-			name = arg
-		}
-	}
-
-	if name == "" {
-		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+	name, err := parseTrashName(args)
+	if err != nil {
+		return err
 	}
 
 	trashBase := resolveTrashBase(mode, cwd, kind)
@@ -418,6 +410,7 @@ func printTrashHelp() {
 			{"empty", "Permanently delete all items from trash"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
+			{"--", "End options before a restore or delete name starting with -"},
 			{"-f, --force", "empty: skip the confirmation"},
 			{"--all", "Include both skills and agents"},
 			{"--no-tui", "Disable interactive TUI, use plain text output"},

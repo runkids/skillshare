@@ -343,3 +343,31 @@ func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+func TestUnlink_TrashDashName(t *testing.T) {
+	for _, tc := range []struct{ mode, name, undo string }{
+		{"-g", "-local", "skillshare trash restore --global -- -local"},
+		{"-p", "-g", "skillshare trash restore --project -- -g"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			cwd, source := sb.Root, sb.SourcePath
+			if tc.mode == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+			}
+			sb.RunCLIInDir(cwd, "link", checkout, "--name", tc.name, "--enable", tc.mode).AssertSuccess(t)
+			result := sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, tc.undo)
+			sb.RunCLIInDir(cwd, strings.Fields(tc.undo)[1:]...).AssertSuccess(t)
+			if !utils.IsSymlinkOrJunction(filepath.Join(source, tc.name)) {
+				t.Fatal("link was not restored")
+			}
+			sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name).AssertSuccess(t)
+			sb.RunCLIInDir(cwd, "trash", "delete", tc.mode, "--", tc.name).AssertSuccess(t)
+		})
+	}
+}

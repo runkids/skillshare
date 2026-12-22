@@ -73,6 +73,8 @@ Trash
   Each item is removed for good 7 days after it was trashed
 ```
 
+For names starting with `-`, put all options before `--`, as in `skillshare trash restore -p -- -local` or `skillshare trash delete -p -- -local`.
+
 ### restore
 
 Restore the most recent trashed version back to the source directory:
