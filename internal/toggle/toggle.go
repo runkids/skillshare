@@ -20,6 +20,7 @@ import (
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/utils"
 )
 
 // Source is a skills or agents source and how to walk it.
@@ -94,16 +95,13 @@ func (src Source) Discover() (*Set, error) {
 // ValidateName rejects ambiguous CLI agent aliases before any rules are edited.
 // Exact selectors take precedence and a shared filename is a valid group.
 func (s *Set) ValidateName(name string) error {
-	if !s.src.Agent {
-		return nil
-	}
 	if _, ok := resource.FindExactAgent(s.agents, name); ok {
 		return nil
 	}
 	var paths []string
 	filenameOnly := true
 	for _, a := range s.agents {
-		if a.Name == name {
+		if a.Name == name && utils.ParseFrontmatterField(a.SourcePath, "name") == name {
 			filenameOnly = filenameOnly && strings.TrimSuffix(path.Base(a.RelPath), ".md") == name
 			paths = append(paths, a.RelPath)
 		}
@@ -116,17 +114,21 @@ func (s *Set) ValidateName(name string) error {
 
 // Named returns the items name refers to; the first is the one the dashboard
 // toggles. An exact relPath or flat name names that item alone. Otherwise an
-// agent resolves through resource.FindAgent, then by file name with or without
-// .md, and a skill folder name names every skill in a folder of that name.
+// agent filename (with or without .md) names the whole group before falling
+// back to a frontmatter name. A skill folder name names every matching skill.
 func (s *Set) Named(name string) []Item {
 	if s.src.Agent {
+		if d, ok := resource.FindExactAgent(s.agents, name); ok {
+			return []Item{s.byRelPath[d.RelPath]}
+		}
+		base := strings.TrimSuffix(name, ".md") + ".md"
+		if items := s.byBase[base]; len(items) > 0 {
+			return items
+		}
 		if d, ok := resource.FindAgent(s.agents, name); ok {
 			return []Item{s.byRelPath[d.RelPath]}
 		}
-		if items := s.byBase[name]; len(items) > 0 || strings.HasSuffix(name, ".md") {
-			return items
-		}
-		return s.byBase[name+".md"]
+		return nil
 	}
 	if it, ok := s.byRelPath[name]; ok {
 		return []Item{it}

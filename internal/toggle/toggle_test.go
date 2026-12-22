@@ -298,6 +298,7 @@ func TestValidateName(t *testing.T) {
 	set, err := source(t, true, map[string]string{
 		"a/guide.md": "# Guide",
 		"b/guide.md": "# Guide",
+		"c/x.md":     "---\nname: guide\n---\n",
 		"a/rev.md":   "---\nname: critic\n---\n",
 		"b/check.md": "---\nname: critic\n---\n",
 	}).Discover()
