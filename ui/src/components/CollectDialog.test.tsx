@@ -49,7 +49,7 @@ describe('CollectDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Collect 2 items' }));
 
     await screen.findByRole('dialog', { name: 'Collect results' });
-    const rows = screen.getAllByText('notes').map((name) => name.parentElement);
+    const rows = screen.getAllByText('notes').map((name) => name.closest('.ss-r'));
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent(first);
     expect(rows[0]).not.toHaveTextContent(duplicate);

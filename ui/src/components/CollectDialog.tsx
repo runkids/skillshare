@@ -165,27 +165,37 @@ export default function CollectDialog({
         <div className="db">
           <div className="ss-list !shadow-none">
             {results.map(({ item, outcome, error: why, reason }) => (
-              <div key={keyOf(item)} className="ss-r !min-h-11">
+              <div key={keyOf(item)} className="ss-r !min-h-11 !items-start !py-2.5">
                 {outcome === 'pulled' ? (
-                  <CircleCheck size={16} className="shrink-0 text-ok" />
+                  <CircleCheck size={16} className="mt-[5px] shrink-0 text-ok" />
                 ) : outcome === 'skipped' ? (
-                  <CircleMinus size={16} className="shrink-0 text-ink-3" />
+                  <CircleMinus size={16} className="mt-[5px] shrink-0 text-ink-3" />
                 ) : (
-                  <CircleX size={16} className="shrink-0 text-bad" />
+                  <CircleX size={16} className="mt-[5px] shrink-0 text-bad" />
                 )}
                 <KindMark kind={item.kind} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">
-                  {displayName(item)}
-                </span>
-                <span
-                  className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why ?? collectSkipReason(reason, t)}
-                >
-                  {outcome === 'pulled'
-                    ? t('collectDialog.pulled')
-                    : outcome === 'skipped'
-                      ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
-                      : t('collectDialog.failed', { error: why ?? '' })}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
+                  {/* As tall as the kind mark, so the first line centres on it. */}
+                  <span className="flex min-h-[26px] flex-wrap items-center gap-x-3">
+                    <span className="min-w-0 font-mono text-[13px] font-semibold">
+                      {displayName(item)}
+                    </span>
+                    {!target && (
+                      <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+                        <AgentIcon target={item.targetName} size={14} />
+                        {item.targetName}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
+                  >
+                    {outcome === 'pulled'
+                      ? t('collectDialog.pulled')
+                      : outcome === 'skipped'
+                        ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
+                        : t('collectDialog.failed', { error: why ?? '' })}
+                  </span>
                 </span>
               </div>
             ))}
