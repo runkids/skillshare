@@ -239,11 +239,11 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 Skillshare는 T3 Code 사용자 지정 프런트엔드의 소스, ref, 커밋을 추적합니다. 파일을 복사하거나 빌드하지 않으며 T3 설정도 바꾸지 않습니다.
 
-전역 모드에서 `--target t3`만 지정하세요. 소스는 Git 저장소나 로컬 디렉터리일 수 있으며 매니페스트는 필요 없습니다. 예시는 `v0.11.0` 태그만 확인하고 새 태그는 알리지 않습니다. 브랜치를 추적하려면 `--source-ref`에 브랜치 이름을 지정하세요. 생략하면 기본 브랜치를 추적합니다. 다른 ref는 `update --source-ref REF --dry-run`으로 미리 볼 수 있습니다. 저장소 이름이 같은 포크 두 개를 추적하려면 각각 다른 `--name`을 지정하세요. 특정 컴퓨터에서 추적하지 않으려면 동기화 전에 `disable --machine-local`을 실행하세요.
+전역 모드에서 `--target t3`만 지정하세요. 소스는 Git 저장소나 로컬 디렉터리일 수 있으며 매니페스트는 필요 없습니다. Skillshare는 파일이 아니라 커밋을 비교하므로 `check`는 로컬 디렉터리의 업데이트를 알리지 않습니다. 예시는 `v0.11.0` 태그만 확인하고 새 태그는 알리지 않습니다. 브랜치를 추적하려면 `--source-ref`에 브랜치 이름을 지정하세요. 생략하면 기본 브랜치를 추적합니다. 다른 ref는 `update --source-ref REF --dry-run`으로 미리 볼 수 있습니다. 저장소 이름이 같은 포크 두 개를 추적하려면 각각 다른 `--name`을 지정하세요. 특정 컴퓨터에서 추적하지 않으려면 동기화 전에 `disable --machine-local`을 실행하세요.
 
 요구 사항이 확인된 것은 macOS arm64에서 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0)의 원본 커밋뿐입니다. T3 0.1.16이면 `version-matched`, 다른 버전이면 `incompatible`입니다. 다른 소스나 플랫폼이거나 T3 버전을 읽을 수 없으면 `unknown`입니다. 버전이 일치해도 서명, 아카이브, 도우미까지 확인된 것은 아닙니다. 이는 Roam이 확인합니다.
 
-`add`, `update`, `sync`는 호환되지 않는 프런트엔드도 모든 컴퓨터에서 추적하고 `incompatible`로 표시합니다. 추적해도 T3에는 아무 변화가 없습니다. `--dry-run`과 `check`도 같은 결과를 표시하며, T3를 업그레이드한 뒤에도 마찬가지입니다.
+`add`, `update`, `sync`는 호환되지 않는 프런트엔드도 모든 컴퓨터에서 추적하고 `incompatible`로 표시합니다. 추적해도 T3에는 아무 변화가 없습니다. 이 컴퓨터에서 동기화한 뒤에는 T3를 업그레이드해도 `check`로 호환성을 확인할 수 있으며, 동기화 전에는 `sync --dry-run`을 사용하세요.
 
 빌드와 도우미 설치는 프로젝트의 설정 안내에 따라 직접 진행하세요. 그런 다음 T3에서 **View → Use Custom Frontend… → Trust and Use**를 선택하고 `index.html`이 있는 폴더를 지정하세요. 업데이트한 뒤에도 같은 방법으로 다시 빌드하세요. Skillshare에 표시되는 저장된 프런트엔드는 T3에 저장된 선택이며, 실행 중인 것과 다를 수 있습니다.
 

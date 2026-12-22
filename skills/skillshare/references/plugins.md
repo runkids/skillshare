@@ -431,11 +431,11 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 Skillshare tracks a T3 Code custom frontend by its source, ref and commit. It doesn't copy or build the frontend, or change T3's settings.
 
-Pass `--target t3` on its own, in global mode. The source can be a Git repository or a local directory, and needs no manifest. The example checks the `v0.11.0` tag only and won't announce newer tags. To follow a branch, pass its name to `--source-ref`, or omit the flag for the default branch. Preview a different ref with `update --source-ref REF --dry-run`. To track two forks with the same repository name, give each its own `--name`. A machine can opt out with `disable --machine-local` before syncing.
+Pass `--target t3` on its own, in global mode. The source can be a Git repository or a local directory, and needs no manifest. Skillshare compares commits, not files, so `check` reports no updates for a local directory. The example checks the `v0.11.0` tag only and won't announce newer tags. To follow a branch, pass its name to `--source-ref`, or omit the flag for the default branch. Preview a different ref with `update --source-ref REF --dry-run`. To track two forks with the same repository name, give each its own `--name`. A machine can opt out with `disable --machine-local` before syncing.
 
 Only the original Roam Chat Context v0.11.0 commit on macOS arm64 has a verified requirement: T3 0.1.16 is `version-matched`, and any other version is `incompatible`. Other sources and platforms are `unknown`, as is a T3 version Skillshare can't read. A version match doesn't cover signatures, archives or helpers; Roam checks those.
 
-`add`, `update` and `sync` track an incompatible frontend on every machine and show it as `incompatible`. Tracking changes nothing in T3. `--dry-run` and `check` show the same result, including after you upgrade T3.
+`add`, `update` and `sync` track an incompatible frontend on every machine and show it as `incompatible`. Tracking changes nothing in T3. `check` shows compatibility once this machine has synced the frontend, including after you upgrade T3; before that, use `sync --dry-run`.
 
 Build the frontend and install any helper yourself, following the project's setup instructions. Then choose **View → Use Custom Frontend… → Trust and Use** in T3 and pick the folder that contains `index.html`. After an update, rebuild it the same way. The saved frontend Skillshare shows is T3's saved choice, which can differ from what is running.
 

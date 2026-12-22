@@ -259,11 +259,11 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 Skillshare 按来源、ref 和提交跟踪 T3 Code 自定义前端，不会复制或构建前端，也不会更改 T3 的设置。
 
-在全局模式下单独指定 `--target t3`。来源可以是 Git 仓库或本地目录，无需清单。示例只检查 `v0.11.0` 标签，不会提示更新的标签。要跟踪分支，请用 `--source-ref` 指定分支名；省略则跟踪默认分支。用 `update --source-ref REF --dry-run` 预览其他 ref。要跟踪两个仓库名相同的 fork，请分别指定不同的 `--name`。如果某台机器不需要跟踪，请在同步前运行 `disable --machine-local`。
+在全局模式下单独指定 `--target t3`。来源可以是 Git 仓库或本地目录，无需清单。Skillshare 比较的是提交而不是文件，因此 `check` 不会提示本地目录有更新。示例只检查 `v0.11.0` 标签，不会提示更新的标签。要跟踪分支，请用 `--source-ref` 指定分支名；省略则跟踪默认分支。用 `update --source-ref REF --dry-run` 预览其他 ref。要跟踪两个仓库名相同的 fork，请分别指定不同的 `--name`。如果某台机器不需要跟踪，请在同步前运行 `disable --machine-local`。
 
 只有 macOS arm64 上 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) 的原始提交有经过验证的版本要求：T3 0.1.16 显示 `version-matched`，其他版本显示 `incompatible`。其他来源或平台，以及无法读取 T3 版本时，显示 `unknown`。版本匹配不代表签名、归档文件和辅助程序已通过检查，这些由 Roam 检查。
 
-`add`、`update` 和 `sync` 会在每台机器上跟踪不兼容的前端，并将其显示为 `incompatible`。跟踪不会更改 T3 的任何内容。`--dry-run` 和 `check` 显示相同的结果，升级 T3 后也是如此。
+`add`、`update` 和 `sync` 会在每台机器上跟踪不兼容的前端，并将其显示为 `incompatible`。跟踪不会更改 T3 的任何内容。在本机同步该前端后，可用 `check` 查看兼容性，升级 T3 后也是如此；同步前请用 `sync --dry-run` 查看。
 
 请按照项目的设置说明自行构建前端并安装所需的辅助程序，然后在 T3 中选择 **View → Use Custom Frontend… → Trust and Use**，并选取包含 `index.html` 的文件夹。更新后，请用同样的方法重新构建。Skillshare 显示的是 T3 中已保存的前端选择，可能与正在运行的前端不同。
 
