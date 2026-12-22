@@ -56,6 +56,9 @@ func TestToolReviewRevisionAndFieldChanges(t *testing.T) {
 	opts.AcceptTools = true
 	opts.AcceptRevision = review.Revision
 	check()
+	if repeated := check(); repeated.Summary.Errors != 0 || !strings.Contains(fmt.Sprint(repeated.Servers), "accepted tool definitions") {
+		t.Errorf("repeat approval: %+v", repeated.Servers)
+	}
 	opts.AcceptTools = false
 	opts.AcceptRevision = ""
 	tools = `[{"name":"other"},{"outputSchema":[1],"inputSchema":{},"description":"before","name":"echo"}]`
@@ -276,6 +279,11 @@ func TestToolReviewEmpty(t *testing.T) {
 	p := newLiveProbe(Server{Command: "tool"}, "", time.Second, offlineCheck())
 	p.tools = map[string]probedTool{}
 	s := checkService(t, "mcp: {}\n")
+	opts := liveCheck(10*time.Second, tokenEnv)
+	opts.AcceptTools, opts.AcceptRevision = true, "stale"
+	if _, err := s.Check(opts); err == nil || !strings.Contains(err.Error(), "matches no probed tool list") {
+		t.Errorf("empty approval: %v", err)
+	}
 	empty, findings := s.loadToolBaseline().compare("", "empty", p)
 	if empty == nil || empty.Status != "unreviewed" || empty.Revision == "" || len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "tools have not been reviewed: (no tools); review them") {
 		t.Fatalf("empty review: %+v %+v", empty, findings)

@@ -110,11 +110,10 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 	}
 	for i := range report.Servers {
 		result := &report.Servers[i]
-		if result.Live == nil || result.Live.Review == nil {
+		if result.Live == nil || (rev == "" && result.Live.Review == nil) {
 			continue
 		}
-		revision := result.Live.Review.Revision
-		if rev != "" && rev != revision {
+		if rev != "" && rev != toolRevision(baseline.scope(result.Project), result.Name, recordFor(probes[i])) {
 			continue
 		}
 		if err := baseline.accept(s, result.Project, result.Name, probes[i]); err != nil {
@@ -126,8 +125,10 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		}
 		message := "accepted tool definitions"
 		var changes []string
-		for _, c := range result.Live.Review.Changes {
-			changes = append(changes, c.Tool+": "+c.Change)
+		if review := result.Live.Review; review != nil {
+			for _, c := range review.Changes {
+				changes = append(changes, c.Tool+": "+c.Change)
+			}
 		}
 		if len(changes) > 0 {
 			message += ": " + strings.Join(changes, ", ")
@@ -141,9 +142,13 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		}
 	}
 	if rev != "" {
+		message := fmt.Sprintf("revision %s matches no probed tool list; nothing was accepted; run the live check again and review what it reports", rev)
+		if len(report.Servers) == 0 {
+			return errors.New(message)
+		}
 		for i := range report.Servers {
 			result := &report.Servers[i]
-			result.Findings = append(result.Findings, CheckFinding{Level: "error", Check: "tool-change", Message: fmt.Sprintf("revision %s matches no probed tool list; nothing was accepted; run the live check again and review what it reports", rev)})
+			result.Findings = append(result.Findings, CheckFinding{Level: "error", Check: "tool-change", Message: message})
 		}
 		return nil
 	}
