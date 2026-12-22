@@ -770,3 +770,36 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataStore_GetByPath_TrackedFallback(t *testing.T) {
+	store := NewMetadataStore()
+	entry := &MetadataEntry{Source: "org/notes"}
+	store.Set("notes", entry)
+	if got := store.GetByPath("tools/notes"); got != nil {
+		t.Errorf("unowned skill inherited top-level metadata: %+v", got)
+	}
+	if got := store.GetByPath("tools/_repo/skills/notes"); got != entry {
+		t.Errorf("tracked member lost basename lookup: %+v", got)
+	}
+}
+
+func TestMetadataEntry_LocallyModifiedReleasedPlugin(t *testing.T) {
+	dir := t.TempDir()
+	writeDemoSkill(t, dir, "original")
+	hashes, err := ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", FileHashes: hashes}
+	if entry.LocallyModified(dir) {
+		t.Fatal("unchanged skill reported as modified")
+	}
+	writeDemoSkill(t, dir, "mine")
+	if !entry.LocallyModified(dir) {
+		t.Error("missed edits to a previously released plugin skill")
+	}
+	entry.Type = "local-subdir"
+	if entry.LocallyModified(dir) {
+		t.Error("ordinary local subdir install reported as modified")
+	}
+}

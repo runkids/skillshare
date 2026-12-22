@@ -488,12 +488,6 @@ func (s *Service) applyPluginToWorkspace(
 	if auditErr != nil {
 		return prev, items, warnings, auditErr
 	}
-	// Record --accept-audit acceptances in the store that publishBundleSkills saves:
-	// a separate save of the metadata file would be overwritten by it.
-	for _, stg := range staged {
-		store.AcceptFindings(stg.plan.relPath, stg.accepted)
-	}
-
 	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
 	items = append(items, pubItems...)
 	warnings = append(warnings, pubWarnings...)
@@ -637,6 +631,15 @@ func (s *Service) planBundleSkills(
 	for _, rel := range slices.Sorted(maps.Keys(prevOwned)) {
 		if !selectedPaths[rel] {
 			toRemove = append(toRemove, rel)
+			// All selected skills share the same destination directory. Stage
+			// unchanged copies too if that directory will move to trash.
+			if strings.HasPrefix(b.Into+"/", rel+"/") && s.skillRemoval(store, rel, opts.force).Action == "remove" {
+				for i := range planned {
+					if planned[i].action == "up_to_date" {
+						planned[i].action = "install"
+					}
+				}
+			}
 		}
 	}
 	return planned, toRemove, modifiedItems, warnings, nil
@@ -913,18 +916,15 @@ func (s *Service) publishBundleSkills(
 	var items []ItemAction
 	var warnings []string
 
-	// Trashing a replaced copy prunes its audit acceptances. The plugin's copy
-	// keeps the ones this run accepted, and a skill the bundle already owned
-	// (a local edit --force replaces) keeps its earlier ones too.
+	// Moving a skill or its parent to trash prunes its audit acceptances.
+	// Keep earlier acceptances only for copies the bundle already owned.
 	var takeovers []string
 	accepted := map[string][]string{}
 	for _, stg := range staged {
-		if !stg.plan.takeover {
-			continue
-		}
 		rel := stg.plan.relPath
-		takeovers = append(takeovers, rel)
-		accepted[rel] = stg.accepted
+		if stg.plan.takeover {
+			takeovers = append(takeovers, rel)
+		}
 		if e := store.GetByPath(rel); e != nil && e.Bundle == b.Name {
 			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
@@ -932,31 +932,7 @@ func (s *Service) publishBundleSkills(
 	if err := s.trashSkills(root, store, takeovers); err != nil {
 		return nil, items, warnings, err
 	}
-	for rel, keys := range accepted {
-		store.AcceptFindings(rel, keys)
-	}
-
-	for _, stg := range staged {
-		ps := stg.plan
-		name := filepath.FromSlash(ps.relPath)
-		if err := root.RemoveAll(name); err != nil {
-			return nil, items, warnings, fmt.Errorf("replace skill %q: %w", ps.relPath, err)
-		}
-		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
-			return nil, items, warnings, err
-		}
-		if err := root.CopyIn(stg.stageDir, name); err != nil {
-			return nil, items, warnings, fmt.Errorf("install skill %q: %w", ps.relPath, err)
-		}
-		hashes, err := install.ComputeFileHashes(ps.destDir)
-		if err != nil {
-			return nil, items, warnings, fmt.Errorf("hash skill %q: %w", ps.relPath, err)
-		}
-		store.Set(ps.relPath, buildSkillMetadataEntry(b, pi, ps.item, acq, hashes))
-		owned[ps.relPath] = true
-		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
-	}
-
+	// Check and move deselected parents before installing anything under them.
 	var removed []string
 	for _, rel := range skillsToRemove {
 		action := s.skillRemoval(store, rel, opts.force)
@@ -968,14 +944,42 @@ func (s *Service) publishBundleSkills(
 			removed = append(removed, rel)
 		}
 	}
-	// Save the records of the skills written above even when the move to
-	// trash fails, so the next update does not take them for local edits.
 	trashErr := s.trashSkills(root, store, removed)
-	if err := store.Save(s.SkillsSource); err != nil {
-		return nil, items, warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
+
+	var installErr error
+	for _, stg := range staged {
+		ps := stg.plan
+		name := filepath.FromSlash(ps.relPath)
+		if err := root.RemoveAll(name); err != nil {
+			installErr = fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+			break
+		}
+		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			installErr = err
+			break
+		}
+		if err := root.CopyIn(stg.stageDir, name); err != nil {
+			installErr = fmt.Errorf("install skill %q: %w", ps.relPath, err)
+			break
+		}
+		hashes, err := install.ComputeFileHashes(ps.destDir)
+		if err != nil {
+			installErr = fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+			break
+		}
+		store.AcceptFindings(ps.relPath, accepted[ps.relPath])
+		store.AcceptFindings(ps.relPath, stg.accepted)
+		store.Set(ps.relPath, buildSkillMetadataEntry(b, pi, ps.item, acq, hashes))
+		owned[ps.relPath] = true
+		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
 	}
-	if trashErr != nil {
-		return nil, items, warnings, trashErr
+
+	// Persist releases and completed installs even if a later move or copy failed.
+	if err := store.Save(s.SkillsSource); err != nil {
+		return nil, items, warnings, errors.Join(trashErr, installErr, fmt.Errorf("save skill metadata: %w", err))
+	}
+	if trashErr != nil || installErr != nil {
+		return nil, items, warnings, errors.Join(trashErr, installErr)
 	}
 	return owned, items, warnings, nil
 }

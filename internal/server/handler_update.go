@@ -226,7 +226,7 @@ func (s *Server) updateSingleByKind(name, kind string, force, skipAudit, merge b
 	// A tracked repo's own entry has a Source too; a reinstall would drop its
 	// tracked state, so checkouts go to the tracked-repo update. A tracked repo
 	// whose checkout is gone is not reinstalled, nor matched by basename.
-	if entry := s.skillsStore.GetExact(name); entry != nil && entry.Source != "" && !install.IsTrackedCheckout(skillPath) {
+	if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != "" && !install.IsTrackedCheckout(skillPath) {
 		if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) {
 			return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name)}
 		}
@@ -484,7 +484,7 @@ func trackedBlockMessage(e *install.AuditGateError) string {
 func (s *Server) switchSkillBranch(name, branch string, force, skipAudit bool) updateResultItem {
 	name = path.Clean(filepath.ToSlash(name))
 	skillPath := filepath.Join(s.cfg.EffectiveSkillsSource(), name)
-	if entry := s.skillsStore.GetExact(name); entry == nil || entry.Source == "" || entry.Tracked || install.IsTrackedCheckout(skillPath) {
+	if entry := s.skillsStore.GetByPath(name); entry == nil || entry.Source == "" || entry.Tracked || install.IsTrackedCheckout(skillPath) {
 		return updateResultItem{Name: name, Action: "error", Message: "only a skill installed from a remote source can switch branch"}
 	}
 	walk := s.skillsWalk()
@@ -515,7 +515,7 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 	if refusal := s.refuseFollowedCheckout(name, skillPath, follow); refusal != nil {
 		return *refusal
 	}
-	entry := s.skillsStore.GetExact(name)
+	entry := s.skillsStore.GetByPath(name)
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
 	}
@@ -639,7 +639,7 @@ func (b *skillBatch) update(name string) updateResultItem {
 	if item, ok := b.done[name]; ok {
 		return item
 	}
-	entry := b.s.skillsStore.GetExact(name)
+	entry := b.s.skillsStore.GetByPath(name)
 	// In a batch a bundle skill is skipped like a modified one; its bundle updates it.
 	if bErr := install.BundleSkillError(name, entry); bErr != nil {
 		return updateResultItem{Name: name, Action: "skipped", Message: bErr.Error()}
@@ -664,7 +664,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		if _, ok := b.done[name]; ok {
 			continue
 		}
-		entry := s.skillsStore.GetExact(name)
+		entry := s.skillsStore.GetByPath(name)
 		if entry == nil || entry.Bundle != "" || entry.RepoURL != repoURL || entry.Branch != branch {
 			continue
 		}
@@ -735,7 +735,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	// the record keeps it, as updating one skill does.
 	respelled := false
 	for name, source := range sources {
-		if entry := s.skillsStore.GetExact(name); entry != nil && entry.Source != source && b.done[name].Action == "updated" {
+		if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != source && b.done[name].Action == "updated" {
 			entry.Source = source
 			respelled = true
 		}
@@ -776,7 +776,7 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 		if relP, relErr2 := filepath.Rel(walkRoot, path); relErr2 == nil {
 			relName = filepath.ToSlash(relP)
 		}
-		entry := store.GetExact(relName)
+		entry := store.GetByPath(relName)
 		if entry == nil || entry.Source == "" {
 			return nil // continue walking into subdirectories
 		}

@@ -113,12 +113,16 @@ func (s *MetadataStore) GetByPath(relPath string) *MetadataEntry {
 	if s == nil {
 		return nil
 	}
-	base := filepath.Base(filepath.ToSlash(relPath))
+	relPath = filepath.ToSlash(relPath)
 	// Basename-only fallback: tracked repos store metadata with short keys
 	// (e.g. "agent-browser") but discovery produces full relPaths including
 	// the repo prefix (e.g. "_repo/agent-browser/agent-browser").
-	if e := s.Entries[base]; e != nil && e.Group == "" {
-		return e
+	if e := s.Entries[path.Base(relPath)]; e != nil && e.Group == "" {
+		for segment := range strings.SplitSeq(path.Dir(relPath), "/") {
+			if utils.IsTrackedRepoDir(segment) {
+				return e
+			}
+		}
 	}
 	return nil
 }
@@ -218,12 +222,15 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 	return found, nil
 }
 
-// LocallyModified reports whether a remote skill's files at dir differ from
-// the hashes recorded at install or update time. Tracked repos, local installs,
+// LocallyModified reports whether a remote or formerly bundled local skill differs from
+// the hashes recorded at install or update time. Tracked repos, ordinary local installs,
 // entries without recorded hashes and missing directories are never reported;
 // a directory that cannot be hashed is, so update does not overwrite it.
 func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow) bool {
-	if !e.hasRemoteFileHashes() {
+	// Older releases cleared Bundle but left the local plugin source and subdir.
+	// Ordinary local subdirectory installs use "local-subdir".
+	released := e != nil && !e.Tracked && e.Bundle == "" && e.Type == "local" && e.Subdir != "" && len(e.FileHashes) > 0
+	if !e.hasRemoteFileHashes() && !released {
 		return false
 	}
 	if _, err := os.Stat(dir); err != nil {

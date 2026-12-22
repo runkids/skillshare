@@ -411,13 +411,7 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 		t.Fatal(err)
 	}
 	setupUpdatableSkill(t, src, "notes")
-	dir := filepath.Join(src, "tools", "notes")
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# Mine"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	writeSkill(t, filepath.Join(src, "tools"), "notes")
 	matches, err := resolveGroupUpdatable("tools", src)
 	if err != nil || len(matches) != 0 {
 		t.Errorf("group matches = %v, err = %v", matches, err)
