@@ -256,7 +256,7 @@ skillshare sync
 - 別のコミットでインストールされている。`--frozen` はインストール済みのコピーを動かさないため、`skillshare install -p` でロックされたコミットに合わせてください。
 - ローカルに変更がある。ロックされた `tree_hash` やインストール時の内容と異なるファイルがある、または tracked リポジトリのチェックアウトにコミットされていない変更がある。
 
-信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。
+信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。インストールできない場合も終了コード 1 で失敗し、ロックの不一致とは別に報告されます。
 
 ```bash
 skillshare install -p --frozen
@@ -265,7 +265,7 @@ skillshare check -p --exit-code
 
 最初のコマンドは、ロックと config が食い違うとジョブを失敗させます。2 つ目は、ロックにまだ含まれていないコミットが upstream にある場合に失敗させます。`--frozen` はソース引数、`--dry-run`、`--force` と併用できず、プロジェクトに `.skillshare/config.yaml` がない場合は作成せずに失敗します。プロジェクトモードでのみ動作します（`-p` を付けるか、プロジェクト内で実行します。グローバルモードにはロックファイルがありません）。自動的に有効になることはありません。
 
-`--json` を付けると、不一致の skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
+`--json` を付けると、不一致またはインストールに失敗した skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
 
 ## プロジェクトモード
 
@@ -397,7 +397,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
+tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致またはインストールの失敗があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
 
 ```json
 {
