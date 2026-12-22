@@ -200,13 +200,22 @@ func AgentFlatName(relPath string) string {
 	return utils.PathToFlatName(relPath)
 }
 
-// FindAgent resolves a user-supplied agent name. An exact flat name or
-// relative path (with or without .md) wins regardless of state; otherwise a
-// frontmatter or file name match is used, preferring an active agent over one
-// disabled by .agentignore.
+// FindAgent checks the relative path first, then the path without .md,
+// then the flat name, regardless of state. For frontmatter or file names,
+// it prefers an active agent over one disabled by .agentignore.
 func FindAgent(agents []DiscoveredResource, name string) (DiscoveredResource, bool) {
 	for _, a := range agents {
-		if a.FlatName == name || a.RelPath == name || strings.TrimSuffix(a.RelPath, ".md") == name {
+		if a.RelPath == name {
+			return a, true
+		}
+	}
+	for _, a := range agents {
+		if strings.TrimSuffix(a.RelPath, ".md") == name {
+			return a, true
+		}
+	}
+	for _, a := range agents {
+		if a.FlatName == name {
 			return a, true
 		}
 	}

@@ -367,6 +367,10 @@ func TestFindAgent(t *testing.T) {
 		agent("lead.md", "lead", true),
 		agent("team/lead.md", "lead", false),
 		agent("old/solo.md", "solo", true),
+		agent("team/guide.md", "guide", false),
+		agent("team__guide.md", "literal", true),
+		agent("notes.md.md", "notes.md", false),
+		agent("notes.md", "notes", false),
 	}
 	tests := []struct {
 		name string
@@ -378,6 +382,9 @@ func TestFindAgent(t *testing.T) {
 		{"lead", "lead.md"},                            // an exact path beats an active name match
 		{"team__lead.md", "team/lead.md"},              // flat name
 		{"solo", "old/solo.md"},                        // a disabled name match is still found
+		{"team__guide.md", "team__guide.md"},           // exact path beats an earlier flat name
+		{"team__guide", "team__guide.md"},
+		{"notes.md", "notes.md"}, // full path beats an earlier stem
 		{"missing", ""},
 	}
 	for _, tt := range tests {
