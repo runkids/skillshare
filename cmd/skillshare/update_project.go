@@ -111,7 +111,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		// Regular skill with metadata
 		skillPath := filepath.Join(sourcePath, name)
 		if info, err := os.Stat(skillPath); err == nil && info.IsDir() {
-			entry := metaStore.Get(name)
+			entry := metaStore.GetExact(name)
 			if bErr := install.BundleSkillError(name, entry); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
@@ -222,7 +222,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			skillDir := filepath.Dir(path)
 			rel, _ := filepath.Rel(walkRoot, skillDir)
 			if rel != "." {
-				if entry := metaStore.Get(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
+				if entry := metaStore.GetExact(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 					targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
 				}
 			}

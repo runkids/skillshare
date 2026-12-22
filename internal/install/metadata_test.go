@@ -770,3 +770,16 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataStore_GetExactLegacyGroup(t *testing.T) {
+	store := NewMetadataStore()
+	entry := &MetadataEntry{Group: "team", Source: "github.com/example/notes"}
+	store.Set("notes", entry)
+
+	if got := store.GetExact("notes"); got != nil {
+		t.Errorf("root notes resolved to team/notes: %+v", got)
+	}
+	if got := store.GetExact("team/notes"); got != entry {
+		t.Errorf("team/notes = %+v, want legacy entry", got)
+	}
+}

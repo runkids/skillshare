@@ -177,7 +177,7 @@ func isGroupDir(name, sourceDir string, store *install.MetadataStore) bool {
 		return false
 	}
 	// Not a skill with metadata
-	if entry := store.Get(name); entry != nil && entry.Source != "" {
+	if entry := store.Get(filepath.ToSlash(filepath.Clean(name))); entry != nil && entry.Source != "" {
 		return false
 	}
 	// Not a skill directory (has SKILL.md)

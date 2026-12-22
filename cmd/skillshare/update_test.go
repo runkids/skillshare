@@ -401,3 +401,16 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
 	}
 }
+
+func TestIsGroupDir_ExplicitRootWithoutSkillFile(t *testing.T) {
+	src := t.TempDir()
+	if err := os.Mkdir(filepath.Join(src, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("notes", &install.MetadataEntry{Source: "github.com/example/notes"})
+
+	if isGroupDir("./notes", src, store) {
+		t.Error("./notes is an installed skill even without SKILL.md")
+	}
+}
