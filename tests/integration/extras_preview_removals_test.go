@@ -79,3 +79,26 @@ func TestExtras_PreviewMergeRemoval(t *testing.T) {
 		t.Fatal("dry run removed keep.md")
 	}
 }
+
+func TestExtras_PreviewSkipsAgentTargetRemovals(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, `targets:
+  - claude
+extras:
+  - name: agents
+    targets:
+      - path: .claude/agents
+`)
+	src := filepath.Join(root, ".skillshare", "extras", "agents", "drop.md")
+	sb.WriteFile(src, "drop")
+	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
+	if err := os.Remove(src); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(root, ".skillshare", "agents", "demo.md"), "# Demo")
+	diff := sb.RunCLIInDir(root, "diff", "-p", "--json")
+	diff.AssertSuccess(t)
+	diff.AssertOutputNotContains(t, `"file": "drop.md"`)
+}

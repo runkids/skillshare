@@ -43,6 +43,27 @@ type extraDiffJSONItem struct {
 	Reason string `json:"reason"`
 }
 
+// markAgentTargets resolves ownership only when the agents extra is configured.
+func markAgentTargets(extras []config.ExtraConfig, cfg *config.Config, root string) {
+	for _, extra := range extras {
+		if extra.Name != config.AgentsExtraName {
+			continue
+		}
+		mode := modeGlobal
+		var paths map[string]bool
+		if root != "" {
+			mode = modeProject
+			paths = collectAgentTargetPathsProject(root)
+		} else {
+			paths = collectAgentTargetPathsGlobal(cfg)
+		}
+		for i, target := range extra.Targets {
+			path := canonicalExtraTargetPath(mode, root, target.Path)
+			extra.Targets[i].ManagedByAgents = paths[path]
+		}
+	}
+}
+
 // collectExtrasDiff computes diff for all configured extras.
 func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
 	var results []extraDiffResult
@@ -145,9 +166,11 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				}
 			}
 
-			for _, rel := range sync.ExtraMergeOrphans(sourceDir, t, files) {
-				r.items = append(r.items, extraDiffItem{action: "remove", file: rel, reason: "orphaned file"})
-				allSynced = false
+			if !t.ManagedByAgents {
+				for _, rel := range sync.ExtraMergeOrphans(sourceDir, t, files) {
+					r.items = append(r.items, extraDiffItem{action: "remove", file: rel, reason: "orphaned file"})
+					allSynced = false
+				}
 			}
 			r.synced = allSynced
 			results = append(results, r)

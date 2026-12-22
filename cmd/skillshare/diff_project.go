@@ -118,6 +118,7 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	progress.stop()
 
 	// Extras diff (always included when extras are configured)
+	markAgentTargets(runtime.config.Extras, nil, root)
 	var extrasResults []extraDiffResult
 	if len(runtime.config.Extras) > 0 {
 		extrasResults = collectExtrasDiff(runtime.config.Extras, func(extra config.ExtraConfig) string {

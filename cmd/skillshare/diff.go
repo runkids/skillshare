@@ -533,6 +533,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	}
 
 	// Extras diff (always included when extras are configured)
+	markAgentTargets(cfg.EffectiveExtras(), cfg, "")
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
 		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {

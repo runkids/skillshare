@@ -147,14 +147,23 @@ func TestSyncExtraFile_WithoutFileLinksReplacesLinkWithCopy(t *testing.T) {
 
 func TestSyncExtra_MergeCopiesUpdatesAndPrunesWithoutFileLinks(t *testing.T) {
 	withoutFileLinks(t)
-	src, tgt := setupExtrasTest(t, map[string]string{"a.md": "v1", "b.md": "b"})
-	if _, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+	src, tgt := setupExtrasTest(t, map[string]string{"nested/a.md": "v1", "nested/b.md": "b"})
+	target := config.ExtraTargetConfig{Path: tgt, Flatten: true}
+	if _, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(src, "a.md"), []byte("v2"), 0644)
-	os.Remove(filepath.Join(src, "b.md"))
+	os.WriteFile(filepath.Join(src, "nested", "a.md"), []byte("v2"), 0644)
+	os.Remove(filepath.Join(src, "nested", "b.md"))
 
-	res, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+	if got := ExtraMergeOrphans(src, target, []string{"nested/a.md"}); len(got) != 1 || got[0] != "b.md" {
+		t.Fatalf("preview removals = %v, want [b.md]", got)
+	}
+	preview, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{DryRun: true})
+	if err != nil || preview.Pruned != 1 || readFile(t, filepath.Join(tgt, "b.md")) != "b" {
+		t.Fatalf("dry run = %+v, %v, want one pending removal", preview, err)
+	}
+
+	res, err := syncExtraDir(src, tgt, "merge", target, nil, ExtraSyncOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

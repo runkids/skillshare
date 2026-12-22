@@ -600,10 +600,6 @@ func (copies *copyTracker) pruneExtraMerge(sourcePath string, files []string, fl
 	if mode == "merge" {
 		if dryRun {
 			removed = extraOrphans(copies.dir, sourcePath, expected, mode)
-			// Live pruning removes links before checking tracked copies.
-			for _, rel := range removed {
-				expected[rel] = true
-			}
 		} else {
 			removed, errs = pruneExtraOrphans(copies.dir, sourcePath, expected, mode)
 		}
