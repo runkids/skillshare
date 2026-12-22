@@ -115,3 +115,48 @@ func TestCollectExtraFiles_SkipsFilteredOutFiles(t *testing.T) {
 		t.Errorf("draft.md must stay out of the source, stat err = %v", err)
 	}
 }
+
+func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
+	files := map[string]string{".editorconfig": "a", "sub/.editorconfig": "b", "sub/editorconfig": "c", "other.md": "d"}
+	src, tgt := setupExtrasTest(t, files)
+	second := t.TempDir()
+	extra := filterTestExtra(tgt, config.ExtraTargetConfig{})
+	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: second})
+	RunExtraTargets(extra, src, runTestOptions())
+
+	local := filepath.Join(tgt, ".local")
+	if err := os.WriteFile(local, []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, dest := range map[string]string{".mine": local, ".broken": filepath.Join(tgt, "missing")} {
+		if err := os.Symlink(dest, filepath.Join(tgt, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extra.Targets[0].Exclude = []string{"*editorconfig"}
+	run := RunExtraTargets(extra, src, runTestOptions())
+	if r := run.Targets[0]; r.Err != nil || r.Result.Pruned != 3 {
+		t.Fatalf("expected three editorconfig links pruned, got %+v", r)
+	}
+	for name := range files {
+		if _, err := os.Readlink(filepath.Join(second, name)); err != nil {
+			t.Error(err)
+		}
+		if name != "other.md" {
+			if _, err := os.Lstat(filepath.Join(tgt, name)); !os.IsNotExist(err) {
+				t.Errorf("%s should have been pruned, got %v", name, err)
+			}
+		}
+	}
+
+	extra.Targets[0].Exclude = nil
+	RunExtraTargets(extra, src, runTestOptions())
+	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != len(files) || len(errs) != 0 {
+		t.Fatalf("pruned %d, errors %v", n, errs)
+	}
+	for _, name := range []string{".local", ".mine", ".broken"} {
+		if _, err := os.Lstat(filepath.Join(tgt, name)); err != nil {
+			t.Error(err)
+		}
+	}
+}
