@@ -340,7 +340,7 @@ In JSON mode, the output includes a `filtered_summary` with aggregated token cou
 }
 ```
 
-Without a target argument, `skills` lists each skill once across all targets, plus enabled source skills that reach no target.
+Without a target argument, `skills` lists each skill once across all targets, plus enabled source skills that reach no target. `filtered_summary` counts only skills loaded by at least one target, each once.
 
 When the output covers a single target with [usage data](#skill-usage), it also has `usage`, counted over the matched skills only.
 

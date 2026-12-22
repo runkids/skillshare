@@ -959,16 +959,21 @@ func TestAnalyzeProject_FilterSelectsTheSameSkillsForGateTextAndJSON(t *testing.
 func TestAnalyze_JSONFilterListsEachSkillOnce(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude", "codex")
+	root := sb.SetupProjectDir("claude", "codex", "cursor")
 	sb.CreateProjectSkill(root, "team-shared", map[string]string{"SKILL.md": "---\nname: team-shared\ndescription: Write notes\n---\nNotes."})
 	for _, name := range []string{"team-lost", "team-ignored"} {
 		sb.CreateProjectSkill(root, name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\nNotes."})
 	}
 	sb.WriteFile(filepath.Join(root, ".skillshare", "skills", ".skillignore"), "team-ignored\n")
+	sb.CreateProjectSkill(root, "team-copy", map[string]string{"SKILL.md": "---\nname: team-copy\ndescription: Copy\n---\nCopied notes."})
+	sb.RunCLIInDir(root, "target", "cursor", "-p", "--mode", "copy").AssertSuccess(t)
+	sb.RunCLIInDir(root, "target", "cursor", "-p", "--add-include", "team-copy").AssertSuccess(t)
 	for _, target := range []string{"claude", "codex"} {
+		sb.RunCLIInDir(root, "target", target, "-p", "--add-exclude", "team-copy").AssertSuccess(t)
 		sb.RunCLIInDir(root, "target", target, "-p", "--add-exclude", "team-lost").AssertSuccess(t)
 	}
 	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "target", "cursor", "-p", "--skills=false").AssertSuccess(t)
 	result := sb.RunCLIInDir(root, "analyze", "-p", "--json", "--filter", "team", "--fail-on", "error")
 	result.AssertExitCode(t, 1)
 	var out struct {
@@ -985,13 +990,13 @@ func TestAnalyze_JSONFilterListsEachSkillOnce(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Matched != 2 || out.Total != 2 || len(out.Skills) != 2 ||
-		out.Skills[0].Name != "team-shared" || out.Skills[1].Name != "team-lost" ||
-		len(out.Skills[1].Issues) == 0 || out.Skills[1].Issues[0].Rule != "missing-description" {
+	if out.Matched != 3 || out.Total != 3 || len(out.Skills) != 3 ||
+		out.Skills[0].Name != "team-shared" || out.Skills[1].Name != "team-copy" || out.Skills[2].Name != "team-lost" ||
+		len(out.Skills[2].Issues) == 0 || out.Skills[2].Issues[0].Rule != "missing-description" {
 		t.Fatalf("unexpected skills: %s", result.Stdout)
 	}
 	tokens := 0
-	for _, skill := range out.Skills {
+	for _, skill := range out.Skills[:2] {
 		tokens += skill.DescriptionTokens + skill.BodyTokens
 	}
 	if out.Summary.Total.Tokens != tokens {

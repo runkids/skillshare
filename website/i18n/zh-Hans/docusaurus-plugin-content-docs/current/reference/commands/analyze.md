@@ -337,7 +337,7 @@ skillshare analyze -p --json           # JSON 输出
 }
 ```
 
-不带 target 参数时，`skills` 会列出所有 target 的 skill，每个只列一次，并包括不会同步到任何 target 的已启用 source skill。
+不带 target 参数时，`skills` 会列出所有 target 的 skill，每个只列一次，并包括不会同步到任何 target 的已启用 source skill。`filtered_summary` 只统计至少一个 target 加载的 skill，每个只计一次。
 
 当输出只涉及一个 target 且它有[使用数据](#skill-usage)时，还会有 `usage`，只统计匹配筛选的 skill。
 
