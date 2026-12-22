@@ -96,7 +96,8 @@ function useTargetHealth() {
       (tgt.mode === 'merge' && tgt.status === 'merged') ||
       (tgt.mode === 'copy' && tgt.status === 'copied');
     const pending = counted
-      ? Math.max(0, (tgt.expectedSkillCount ?? sourceSkillCount) - tgt.linkedCount)
+      ? (tgt.missingSkillCount ??
+        Math.max(0, (tgt.expectedSkillCount ?? sourceSkillCount) - tgt.linkedCount))
       : 0;
     const linked =
       tgt.linkedCount > 0

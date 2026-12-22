@@ -106,6 +106,15 @@ describe('DashboardPage', () => {
     } as unknown as HookInventory);
   });
 
+  it('shows pending replacements even when the linked count matches', async () => {
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [{ ...target('codex', 'merged'), missingSkillCount: 1 }],
+      sourceSkillCount: 3,
+    } as Awaited<ReturnType<typeof api.listTargets>>);
+    renderPage();
+    expect((await screen.findAllByText('1 pending')).length).toBeGreaterThan(0);
+  });
+
   describe('updating a tracked repo', () => {
     beforeEach(() => {
       vi.mocked(api.getOverview).mockResolvedValue({

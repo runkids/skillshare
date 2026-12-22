@@ -40,12 +40,13 @@ func serve(t *testing.T, s *Server, method, path, body string) *httptest.Respons
 }
 
 type skillsTargetItem struct {
-	Name             string   `json:"name"`
-	SkillsEnabled    bool     `json:"skillsEnabled"`
-	SkillsReadFrom   []string `json:"skillsReadFrom"`
-	SkillsAlsoReadBy []string `json:"skillsAlsoReadBy"`
-	SkillsSharedWith []string `json:"skillsSharedWith"`
-	LinkedCount      int      `json:"linkedCount"`
+	Name              string   `json:"name"`
+	SkillsEnabled     bool     `json:"skillsEnabled"`
+	SkillsReadFrom    []string `json:"skillsReadFrom"`
+	SkillsAlsoReadBy  []string `json:"skillsAlsoReadBy"`
+	SkillsSharedWith  []string `json:"skillsSharedWith"`
+	MissingSkillCount int      `json:"missingSkillCount"`
+	LinkedCount       int      `json:"linkedCount"`
 }
 
 func listSkillsTargets(t *testing.T, s *Server) map[string]skillsTargetItem {
@@ -276,5 +277,18 @@ func TestProjectMode_SkillsOffRoundTrip(t *testing.T) {
 	}
 	if listSkillsTargets(t, s)["claude"].SkillsEnabled {
 		t.Error("GET /api/targets should report skills off")
+	}
+}
+
+func TestListTargets_IncludeReplacement(t *testing.T) {
+	s, source, _, _ := newSkillsOffServer(t)
+	addSkill(t, source, "diary")
+	rr := serve(t, s, http.MethodPatch, "/api/targets/gemini", `{"include":["diary"]}`)
+	if rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	got := listSkillsTargets(t, s)["gemini"]
+	if got.LinkedCount != 1 || got.MissingSkillCount != 1 {
+		t.Fatalf("want one physical link and one missing skill, got %+v", got)
 	}
 }

@@ -33,11 +33,31 @@ func SkillSyncedToTarget(resolution *TargetSkillResolution, mode, targetPath, so
 		if legacy, err := findLegacyTargetEntry(mode, targetPath, resolved, taken, manifest); err == nil && legacy.name != "" {
 			return true
 		}
-		entry := filepath.Join(targetPath, resolved.TargetName)
-		info, err := os.Lstat(entry)
-		return err == nil && isManagedTargetEntry(mode, entry, info, resolved, manifest, namedTarget{name: resolved.TargetName})
+		return managedAtTargetName(mode, targetPath, resolved, manifest)
 	}
 	return false
+}
+
+func managedAtTargetName(mode, targetPath string, resolved ResolvedTargetSkill, manifest *Manifest) bool {
+	entry := filepath.Join(targetPath, resolved.TargetName)
+	info, err := os.Lstat(entry)
+	return err == nil && isManagedTargetEntry(mode, entry, info, resolved, manifest, namedTarget{name: resolved.TargetName})
+}
+
+// SyncedSkillCount counts expected skills present under their current or earlier
+// names. LegacyNames assigns a shared legacy copy to just one skill.
+func (r *TargetSkillResolution) SyncedSkillCount(mode, targetPath string) int {
+	manifest, err := ReadManifest(targetPath)
+	if err != nil {
+		return 0
+	}
+	count := len(r.LegacyNames(mode, targetPath, manifest))
+	for _, skill := range r.Skills {
+		if managedAtTargetName(mode, targetPath, skill, manifest) {
+			count++
+		}
+	}
+	return count
 }
 
 // AgentSyncedToTarget reports whether sync has placed agent in targetDir.

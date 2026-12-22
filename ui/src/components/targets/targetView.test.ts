@@ -38,6 +38,11 @@ const row = (
 ): SyncMatrixEntry => ({ skill, target: 'claude', status, reason: '', kind });
 
 describe('targetHealth', () => {
+  it('reports a replacement even when the physical count matches', () => {
+    const changed = target({ linkedCount: 1, expectedSkillCount: 1, missingSkillCount: 1 });
+    expect(targetHealth(changed)).toEqual({ state: 'pending', pending: 1 });
+  });
+
   it('counts skills and agents the next sync would add', () => {
     expect(
       targetHealth(

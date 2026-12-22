@@ -279,6 +279,12 @@ func TestLegacyNames_FirstSkillClaimsASharedLegacyCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolution.SyncedSkillCount("copy", target); got != 1 {
+		t.Fatalf("shared legacy copy counted %d times, want once", got)
+	}
 	legacy := resolution.LegacyNames("copy", target, manifest)
 	if got := legacy["dev"].Skill.RelPath; got != "a/dev" {
 		t.Fatalf("dev is claimed by %q, want a/dev", got)

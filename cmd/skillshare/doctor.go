@@ -638,10 +638,9 @@ func envOrDefault(name, def string) string {
 // cachedTargetStatus stores CheckStatusMerge/Copy results so checkSyncDrift
 // can reuse them without a second call.
 type cachedTargetStatus struct {
-	syncedCount int
-	mode        string
-	status      sync.TargetStatus
-	needsSync   bool
+	mode      string
+	status    sync.TargetStatus
+	needsSync bool
 }
 
 // checkTargets checks each target. With sourceComplete, skills is the whole
@@ -813,7 +812,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	case "merge":
 		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source)
 		cached.status = status
-		cached.syncedCount = linkedCount
 		switch status {
 		case sync.StatusMerged:
 			statusWord = "merged"
@@ -828,7 +826,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	case "copy":
 		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path, source)
 		cached.status = status
-		cached.syncedCount = managedCount
 		switch status {
 		case sync.StatusCopied:
 			statusWord = "copied"
@@ -885,40 +882,29 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 			continue
 		}
 		sc := target.SkillsConfig()
-		expectedCount, err := sync.ExpectedSkillCount(name, sc, discovered)
+		resolution, err := sync.ResolveTargetSkillsForTarget(name, sc, discovered)
 		if err != nil {
 			ui.Row(ui.MarkFail, name, fmt.Sprintf("invalid include/exclude config: %v", err), width)
 			result.addError()
 			continue
 		}
-		if expectedCount == 0 {
-			continue
-		}
-
+		verb := "linked"
 		if cached.mode == "copy" {
 			if cached.status != sync.StatusCopied {
 				continue
 			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d copied)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d copied", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
-		} else {
-			if cached.status != sync.StatusMerged {
-				continue
-			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d linked)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d linked", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
+			verb = "copied"
+		} else if cached.status != sync.StatusMerged {
+			continue
+		}
+		expected := len(resolution.Skills)
+		synced := resolution.SyncedSkillCount(cached.mode, sc.Path)
+		if drift := expected - synced; drift > 0 {
+			detail := fmt.Sprintf("%d/%d %s", synced, expected, verb)
+			ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(" · "+detail), width)
+			result.suggest("skillshare sync", "bring the targets up to date")
+			result.addWarning()
+			driftDetails = append(driftDetails, fmt.Sprintf("%s: %d skill(s) not synced (%s)", name, drift, detail))
 		}
 	}
 

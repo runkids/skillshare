@@ -108,3 +108,33 @@ targets:
 		t.Fatalf("local-only folder is no longer listed:\n%s", js.Stdout)
 	}
 }
+
+func TestStatusDoctor_IncludeReplacement(t *testing.T) {
+	for mode, verb := range map[string]string{"merge": "linked", "copy": "copied"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			for _, name := range []string{"notes", "diary"} {
+				sb.CreateSkill(name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n"})
+			}
+			path := sb.CreateTarget("claude")
+			include := func(name string) {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + path +
+					"\n    mode: " + mode + "\n    include: [" + name + "]\n")
+			}
+			include("notes")
+			sb.RunCLI("sync").AssertSuccess(t)
+			include("diary")
+			for _, cmd := range []string{"status", "doctor"} {
+				result := sb.RunCLI(cmd)
+				result.AssertOutputContains(t, "0/1 "+verb)
+				result.AssertOutputContains(t, "1 skill not synced")
+			}
+			sb.RunCLI("status", "--json").AssertOutputContains(t, `"synced_count": 1`)
+			sb.RunCLI("sync").AssertSuccess(t)
+			status := sb.RunCLI("status")
+			status.AssertOutputContains(t, "1 "+verb)
+			status.AssertOutputNotContains(t, "not synced")
+		})
+	}
+}

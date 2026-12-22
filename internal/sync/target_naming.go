@@ -213,17 +213,6 @@ func (r *TargetSkillResolution) ValidTargetNames() map[string]bool {
 	return names
 }
 
-// ExpectedSkillCount is how many skills sync places in a target: the ones its
-// filters select, less those naming validation skips. Running sync again cannot
-// add the rest, so status and doctor must not count them as missing.
-func ExpectedSkillCount(targetName string, sc config.ResourceTargetConfig, allSkills []DiscoveredSkill) (int, error) {
-	resolution, err := ResolveTargetSkillsForTarget(targetName, sc, allSkills)
-	if err != nil {
-		return 0, err
-	}
-	return len(resolution.Skills), nil
-}
-
 // LegacyNames returns the entries in targetPath that a skill still holds under
 // the name another target naming gave it, keyed by that name. Sync renames such
 // an entry unless the new name is taken, so prune and diff must not treat it
