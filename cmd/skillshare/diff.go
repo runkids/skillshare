@@ -644,9 +644,12 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	}
 
 	// An external link (a dotfiles manager) counts as the directory it leads
-	// to, as in sync; only symlink mode compares the link itself.
-	switch root := sync.ClassifyTargetRoot(sc.Path, source); {
-	case root == sync.TargetRootSourceLink || (mode == "symlink" && root != sync.TargetRootPlain):
+	// to, as in sync; only symlink mode compares the link itself. Sync to copy
+	// or merge replaces a link to the source with an empty directory.
+	root := sync.ClassifyTargetRoot(sc.Path, source)
+	leavesSymlink := root == sync.TargetRootSourceLink && (mode == "copy" || mode == "merge")
+	switch {
+	case (root == sync.TargetRootSourceLink && !leavesSymlink) || (mode == "symlink" && root != sync.TargetRootPlain):
 		r.mode = "symlink"
 		collectSymlinkDiff(&r, sc.Path, source)
 		dp.add(len(resolution.Skills))
@@ -657,20 +660,32 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	// Legacy lookups read the manifest in both modes: a merge link the manifest
-	// records may be another skill's, which this skill takes over.
-	manifest, _ := sync.ReadManifest(sc.Path)
-	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	r.keepOrphans = sourceIncomplete
+	if leavesSymlink {
+		// No dstDir: through the link it is the source itself.
+		for _, resolved := range resolution.Skills {
+			r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "source only", isSync: true, srcDir: resolved.Skill.SourcePath})
+		}
+		r.syncCount = len(r.items)
+		r.synced = len(r.items) == 0
+		dp.add(len(resolution.Skills))
+	} else {
+		// Legacy lookups read the manifest in both modes: a merge link the manifest
+		// records may be another skill's, which this skill takes over.
+		manifest, _ := sync.ReadManifest(sc.Path)
+		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
+		if mode == "copy" {
+			collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
+		} else {
+			// Merge mode (instant)
+			collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
+			dp.add(len(resolution.Skills))
+		}
+	}
 	if mode == "copy" {
-		collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
 		}
-	} else {
-		// Merge mode (instant)
-		collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
-		dp.add(len(resolution.Skills))
 	}
 
 	for _, warning := range resolution.SelectionWarnings {
@@ -682,7 +697,9 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 
 	// Compute mtime only for copy mode (merge uses symlinks, mtime is misleading)
 	if mode == "copy" {
-		r.dstMtime = latestMtime(sourcewalk.Canonical(sc.Path))
+		if !leavesSymlink {
+			r.dstMtime = latestMtime(sourcewalk.Canonical(sc.Path))
+		}
 		var srcLatest time.Time
 		for _, resolved := range resolution.Skills {
 			mt := copiedMtime(resolved.Skill.SourcePath, ignorePatterns)

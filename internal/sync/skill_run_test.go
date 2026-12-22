@@ -119,9 +119,7 @@ func TestSyncSkillTarget_PreviewLeavingSymlink(t *testing.T) {
 	for _, mode := range []string{"copy", "merge"} {
 		t.Run(mode, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "skills")
-			if err := os.Symlink(source, path); err != nil {
-				t.Fatal(err)
-			}
+			symlink(t, source, path)
 			target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: path, Exclude: []string{"diary"}}}
 			st := SkillTarget{Name: "claude", Mode: mode, Target: target}
 			preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
@@ -136,14 +134,42 @@ func TestSyncSkillTarget_PreviewLeavingSymlink(t *testing.T) {
 	}
 }
 
+// Copy mode reads every source skill, so a skill sync cannot copy fails the
+// preview with the same error.
+func TestSyncSkillTarget_PreviewLeavingSymlinkReportsUnreadableSkill(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "loop"))
+	path := filepath.Join(t.TempDir(), "skills")
+	symlink(t, source, path)
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+
+	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+	actual := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+
+	if actual.Err == nil || preview.Err == nil || preview.Err.Error() != actual.Err.Error() || preview.Linked != nil {
+		t.Fatalf("preview = %+v, sync = %+v", preview, actual)
+	}
+}
+
+func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "__pycache__", "loop"))
+	path := filepath.Join(t.TempDir(), "skills")
+	symlink(t, source, path)
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+
+	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+	if preview.Err != nil || !slices.Equal(preview.Linked, []string{"alpha"}) {
+		t.Fatalf("preview = %+v, want alpha copied", preview)
+	}
+}
+
 func TestSyncSkillTarget_PreviewExternalLinkKeepsLocal(t *testing.T) {
 	source, skills := skillRunSource(t)
 	external := t.TempDir()
 	createTempSkill(t, external, "alpha", "local")
 	path := filepath.Join(t.TempDir(), "skills")
-	if err := os.Symlink(external, path); err != nil {
-		t.Fatal(err)
-	}
+	symlink(t, external, path)
 	for _, mode := range []string{"copy", "merge"} {
 		target := SkillTarget{Name: "claude", Mode: mode, Target: config.TargetConfig{Path: path}}
 		r := SyncSkillTarget(target, skills, SkillRunOptions{Source: source, DryRun: true})
