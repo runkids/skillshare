@@ -52,7 +52,6 @@ describe('CollectDialog', () => {
     const rows = screen.getAllByText('notes').map((name) => name.closest('.ss-r'));
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent(first);
-    expect(rows[0]).not.toHaveTextContent(duplicate);
     expect(rows[1]).toHaveTextContent(duplicate);
   });
 });

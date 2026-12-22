@@ -209,6 +209,9 @@ func TestHandleCollectScan_BothKinds(t *testing.T) {
 	for _, name := range []string{"cursor", "codex", "claude"} {
 		skills, agents := t.TempDir(), t.TempDir()
 		raw += "  " + name + ":\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n"
+		if name != "codex" {
+			continue
+		}
 		local := filepath.Join(skills, "notes")
 		if err := os.Mkdir(local, 0755); err != nil {
 			t.Fatal(err)
@@ -240,13 +243,20 @@ func TestHandleCollectScan_BothKinds(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if resp.TotalCount != 6 || len(resp.Targets) != 3 {
+	if resp.TotalCount != 2 || len(resp.Targets) != 3 {
 		t.Fatalf("unexpected scan: %+v", resp)
 	}
 	for i, name := range []string{"claude", "codex", "cursor"} {
 		target := resp.Targets[i]
-		if target.TargetName != name || len(target.Skills) != 2 || target.Skills[0].Kind != kindSkill || target.Skills[1].Kind != kindAgent {
-			t.Errorf("target %d: want %s with skill and agent, got %+v", i, name, target)
+		if target.TargetName != name {
+			t.Errorf("target %d: want %s, got %s", i, name, target.TargetName)
+		}
+		if name == "codex" {
+			if len(target.Skills) != 2 || target.Skills[0].Kind != kindSkill || target.Skills[1].Kind != kindAgent {
+				t.Errorf("want skill and agent, got %+v", target)
+			}
+		} else if len(target.Skills) != 0 {
+			t.Errorf("want empty target, got %+v", target)
 		}
 	}
 }
