@@ -12,8 +12,8 @@ Add a `t3` target to the plugin commands and dashboard, in global mode only. It 
 
 - **Track** a frontend with `plugin add SOURCE --target t3 --source-ref REF -g`. The shared config holds the source and ref. Each machine records its own commit, so machines that follow a branch can be on different commits.
 - **Report** updates to the tracked ref, and the frontend saved in T3. A tag such as `v0.11.0` won't report newer tags. The saved frontend may not be the one running, because T3 opens its bundled frontend when the saved one is missing.
-- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. For now, only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown` and can be tracked. Every result links to the frontend's source for setup instructions.
-- **Refuse** to add an incompatible frontend or update to one. `sync` skips it, reports it as failed with the reason, and still applies the other plugins. If T3 is upgraded after a frontend is tracked, `check` shows it as incompatible and tracking continues.
+- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. For now, only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown`. Every result links to the frontend's source for setup instructions.
+- **Never block.** A mismatch is only a report. `add`, `update`, and `sync` still track an incompatible frontend and report the mismatch, and `sync` doesn't fail for it. The user decides whether to build it or switch.
 - **Remove** with `plugin remove`, which only stops tracking.
 
 Users install, update, and remove builds and helpers themselves, and choose **Trust and Use** in T3. To go back to the bundled frontend, they choose **View → Restore Bundled Frontend** in T3. Skillshare never touches helpers or graph credentials.
