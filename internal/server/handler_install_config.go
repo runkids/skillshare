@@ -39,16 +39,7 @@ func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
-	dir := c.s.gitignoreDir()
-	if dir == "" {
-		return nil
-	}
-	prefix := c.s.projectGitignorePrefix()
-	entries := make([]string, len(names))
-	for i, name := range names {
-		entries[i] = prefix + "/" + name
-	}
-	return install.UpdateGitIgnoreBatch(dir, entries)
+	return config.IgnoreProjectSkills(c.s.gitignoreDir(), c.s.projectGitignorePrefix(), names)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }

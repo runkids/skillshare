@@ -13,6 +13,18 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+// IgnoreProjectSkills adds a batch of installed skills to the project .gitignore.
+func IgnoreProjectSkills(dir, prefix string, names []string) error {
+	if dir == "" {
+		return nil
+	}
+	entries := make([]string, len(names))
+	for i, name := range names {
+		entries[i] = prefix + "/" + name
+	}
+	return install.UpdateGitIgnoreBatch(dir, entries)
+}
+
 // ReconcileProjectSkills scans the project source directory recursively for
 // remotely-installed skills (those with install metadata or tracked repos)
 // and ensures they are present in the MetadataStore.

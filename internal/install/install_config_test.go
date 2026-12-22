@@ -1,6 +1,7 @@
 package install
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -336,33 +337,41 @@ func localConfigSkill(t *testing.T, name, body string) SkillEntryDTO {
 	return SkillEntryDTO{Name: name, Source: dir}
 }
 
-func TestInstallFromConfig_BatchesSuccessfulSkills(t *testing.T) {
-	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: []SkillEntryDTO{
-		localConfigSkill(t, "a", cleanSkill), localConfigSkill(t, "b", flaggedSkill), localConfigSkill(t, "c", cleanSkill),
-	}}
+func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
+	var names []string
+	for i := range 65 {
+		name := fmt.Sprintf("clean-%02d", i)
+		names = append(names, name)
+		ctx.skills = append(ctx.skills, localConfigSkill(t, name, cleanSkill))
+	}
+	ctx.skills = append(ctx.skills, localConfigSkill(t, "flagged", flaggedSkill))
+	checkRecords := func() {
+		t.Helper()
+		store := LoadMetadataOrNew(ctx.dir)
+		for _, name := range names {
+			if entry := store.Get(name); entry == nil || entry.FileHashes["SKILL.md"] == "" {
+				t.Errorf("missing record or hash for %s", name)
+				break
+			}
+		}
+		if store.Get("flagged") != nil {
+			t.Error("recorded declined skill")
+		}
+	}
 	asked := false
 	result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
 		asked = true
-		if LoadMetadataOrNew(ctx.dir).Get("a") != nil {
-			t.Error("wrote a before the local batch finished")
+		checkRecords()
+		if len(ctx.batches) != 2 || !slices.Equal(ctx.batches[0], names[:64]) || !slices.Equal(ctx.batches[1], names[64:]) {
+			t.Errorf("batches = %v", ctx.batches)
 		}
 		return false, nil
 	}})
-	if err != nil || !asked || !slices.Equal(result.FailedSkills, []string{"b"}) {
+	if err != nil || !asked || !slices.Equal(result.FailedSkills, []string{"flagged"}) {
 		t.Fatalf("asked=%v result=%+v err=%v", asked, result, err)
 	}
-	if len(ctx.batches) != 1 || !slices.Equal(ctx.batches[0], []string{"a", "c"}) {
-		t.Fatalf("batches = %v", ctx.batches)
-	}
-	store := LoadMetadataOrNew(ctx.dir)
-	for _, name := range []string{"a", "c"} {
-		if entry := store.Get(name); entry == nil || entry.FileHashes["SKILL.md"] == "" {
-			t.Errorf("missing record or hash for %s", name)
-		}
-	}
-	if store.Get("b") != nil {
-		t.Error("recorded declined skill")
-	}
+	checkRecords()
 }
 
 func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {

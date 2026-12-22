@@ -347,7 +347,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
-	// Persist successful installs before the next potentially slow download.
+	// Bound the number of successful plain installs awaiting metadata and ignore rules if interrupted.
+	const batchSize = 64
 	var writes []metadataWrite
 	opts.metadataQueue = &writes
 	start := len(result.InstalledSkills)
@@ -361,6 +362,13 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				ui.Warning("post-install hook failed: %v", err)
 			}
 			start = len(result.InstalledSkills)
+		}
+	}
+
+	if confirm := opts.AuditConfirm; confirm != nil {
+		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
+			flush()
+			return confirm(gate)
 		}
 	}
 
@@ -420,6 +428,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			result.InstalledSkills = append(result.InstalledSkills, displayName)
 			result.Installed++
+			if len(result.InstalledSkills)-start >= batchSize {
+				flush()
+			}
 		}
 
 		CleanupDiscovery(discovery)
@@ -444,6 +455,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 		result.InstalledSkills = append(result.InstalledSkills, displayName)
 		result.Installed++
+		if len(result.InstalledSkills)-start >= batchSize {
+			flush()
+		}
 	}
 
 	flush()
