@@ -288,3 +288,32 @@ func TestTargetProject_RemoveDryRunPreviewsTheCopiesWarning(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
 }
+
+func TestTargetProject_RemoveSharedSkills(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("cursor", "codex")
+			sb.WriteProjectConfig(root, `targets:
+  - name: cursor
+    mode: `+mode+`
+  - name: codex
+    mode: `+mode+`
+`)
+			sb.CreateProjectSkill(root, "notes", map[string]string{"SKILL.md": "# Notes"})
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+			preview := sb.RunCLIInDir(root, "target", "remove", "cursor", "-p", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
+			sb.RunCLIInDir(root, "target", "remove", "cursor", "-p").AssertSuccess(t)
+
+			sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "notes", "SKILL.md"), "# Revised notes")
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(root, ".agents", "skills", "notes", "SKILL.md")); got != "# Revised notes" {
+				t.Fatalf("remaining target got %q", got)
+			}
+		})
+	}
+}

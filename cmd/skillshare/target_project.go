@@ -170,6 +170,9 @@ func targetRemoveProject(args []string, root string) error {
 	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
+			if sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath) != "" {
+				continue
+			}
 			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
 			if _, err := unlinkTarget(target, sourcePath); err != nil {
 				ui.Warning("%s: %v", name, err)
@@ -209,6 +212,10 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		sc := target.SkillsConfig()
 		if !sc.IsEnabled() {
 			ui.Row(ui.MarkNone, name, "would remove from config · skills off, folder left as is", width)
+			continue
+		}
+		if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
+			ui.Row(ui.MarkNone, name, fmt.Sprintf("would remove from config · skills kept, %s uses the same folder", keeper), width)
 			continue
 		}
 		if _, err := os.Lstat(sc.Path); err != nil {
