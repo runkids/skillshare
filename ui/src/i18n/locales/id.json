@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} ditarik · {skipped} dilewati · {failed} gagal",
   "collectDialog.pulled": "Ditarik",
   "collectDialog.skipped": "Dilewati · sudah ada di sumber",
+  "collectDialog.skipReason.duplicate": "Dilewati · ada di lebih dari satu target; versi dari {target} yang dipilih",
   "collectDialog.skipReason.selfCopy": "Dilewati · sudah ada di sumber; entri tidak dapat disalin ke dirinya sendiri",
   "collectDialog.skipReason.sourceLink": "Dilewati · tautan sumber yang diikuti dipertahankan; pengumpulan tidak dapat menggantinya",
   "collectDialog.failed": "Gagal · {error}",

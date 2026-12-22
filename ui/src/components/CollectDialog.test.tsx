@@ -1,0 +1,58 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../i18n';
+import CollectDialog from './CollectDialog';
+import { api } from '../api/client';
+
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  const copy = (targetName: string) => ({
+    targetName,
+    skills: [{ name: 'notes', kind: 'skill', targetName, path: '', size: 1, modTime: '' }],
+  });
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      listSkills: vi.fn().mockResolvedValue({ resources: [] }),
+      collectScan: vi
+        .fn()
+        .mockResolvedValue({ targets: [copy('claude'), copy('cursor')], totalCount: 2 }),
+      collect: vi.fn(),
+    },
+  };
+});
+
+describe('CollectDialog', () => {
+  const warning = 'in more than one target; selected the one from claude';
+  const duplicate = 'Skipped · in more than one target; selected the one from claude';
+
+  it.each([
+    { result: { pulled: ['notes'], failed: {} as Record<string, string> }, first: 'Pulled' },
+    { result: { pulled: [], failed: { notes: 'disk full' } }, first: 'Failed · disk full' },
+  ])('credits only the first copy of a shared name: $first', async ({ result, first }) => {
+    vi.mocked(api.collect).mockResolvedValueOnce({
+      ...result,
+      skipped: ['notes'],
+      warnings: { notes: warning },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <CollectDialog onClose={() => {}} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect 2 items' }));
+
+    await screen.findByRole('dialog', { name: 'Collect results' });
+    const rows = screen.getAllByText('notes').map((name) => name.parentElement);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(first);
+    expect(rows[0]).not.toHaveTextContent(duplicate);
+    expect(rows[1]).toHaveTextContent(duplicate);
+  });
+});

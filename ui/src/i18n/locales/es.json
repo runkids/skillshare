@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} importados · {skipped} omitidos · {failed} fallidos",
   "collectDialog.pulled": "Importado",
   "collectDialog.skipped": "Omitido · ya está en el origen",
+  "collectDialog.skipReason.duplicate": "Omitido · está en más de un destino; se eligió la versión de {target}",
   "collectDialog.skipReason.selfCopy": "Omitido · ya está en el origen; no se puede copiar sobre sí mismo",
   "collectDialog.skipReason.sourceLink": "Omitido · se conservó el enlace seguido en el origen; no se puede reemplazar al importar",
   "collectDialog.failed": "Falló · {error}",

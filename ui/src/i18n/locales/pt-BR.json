@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} copiados · {skipped} ignorados · {failed} com falha",
   "collectDialog.pulled": "Copiado",
   "collectDialog.skipped": "Ignorado · já está na origem",
+  "collectDialog.skipReason.duplicate": "Ignorado · está em mais de um destino; foi escolhida a versão de {target}",
   "collectDialog.skipReason.selfCopy": "Ignorado · já está na origem; não é possível copiar o item sobre si mesmo",
   "collectDialog.skipReason.sourceLink": "Ignorado · o link seguido na origem foi preservado e não pode ser substituído na coleta",
   "collectDialog.failed": "Falhou · {error}",

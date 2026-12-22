@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} récupérés · {skipped} ignorés · {failed} en échec",
   "collectDialog.pulled": "Récupéré",
   "collectDialog.skipped": "Ignoré · déjà dans la source",
+  "collectDialog.skipReason.duplicate": "Ignoré · présent dans plusieurs cibles ; la version de {target} a été retenue",
   "collectDialog.skipReason.selfCopy": "Ignoré · déjà dans la source ; impossible de copier l’élément sur lui-même",
   "collectDialog.skipReason.sourceLink": "Ignoré · lien suivi dans la source conservé ; la collecte ne peut pas le remplacer",
   "collectDialog.failed": "Échec · {error}",

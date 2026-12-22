@@ -34,6 +34,8 @@ type Outcome = {
 };
 
 function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT>) {
+  const chosen = reason?.match(/^in more than one target; selected the one from (.+)$/);
+  if (chosen) return t('collectDialog.skipReason.duplicate', { target: chosen[1] });
   switch (reason) {
     case 'already in source; collect cannot copy it onto itself':
       return t('collectDialog.skipReason.selfCopy');
@@ -112,16 +114,19 @@ export default function CollectDialog({
           skills: group.map((i) => ({ name: i.name, targetName: i.targetName, kind: i.kind })),
           force,
         });
+        const reported = new Set<string>();
         for (const item of group) {
-          const failure = res.failed?.[item.name];
+          // The API reports by name, so only the first copy sent can have been pulled or failed.
+          const id = `${item.kind ?? 'skill'}/${item.name}`;
+          const first = !reported.has(id);
+          reported.add(id);
+          const failure = first ? res.failed?.[item.name] : undefined;
           outcomes.push(
             failure
               ? { item, outcome: 'failed', error: failure }
-              : {
-                  item,
-                  outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped',
-                  reason: res.warnings?.[item.name],
-                },
+              : first && res.pulled?.includes(item.name)
+                ? { item, outcome: 'pulled' }
+                : { item, outcome: 'skipped', reason: res.warnings?.[item.name] },
           );
         }
       }
