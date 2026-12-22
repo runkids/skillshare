@@ -728,14 +728,9 @@ func TestSync_ProjectJSONMissingSkillsSource(t *testing.T) {
 	for _, args := range [][]string{{"sync", "-p", "--json"}, {"sync", "--all", "-p", "--json"}} {
 		result := sb.RunCLIInDir(dir, args...)
 		result.AssertExitCode(t, 1)
-		var output struct {
-			Error string `json:"error"`
-		}
-		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-			t.Fatal(err)
-		}
-		if want := "source directory does not exist: " + source; output.Error != want {
-			t.Errorf("%v: error = %q, want %q", args, output.Error, want)
+		got := parseJSON(t, result.Stdout)["error"]
+		if want := "source directory does not exist: " + source; got != want {
+			t.Errorf("%v: error = %q, want %q", args, got, want)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".claude", "agents", "review.md")); err != nil {
