@@ -42,9 +42,8 @@ The exporter does nothing until the machine's owner writes a setup file with:
 - an alias for the machine;
 - each target to export: its folder, its skill source folder, and aliases for
   its project and its tool;
-- the skills wanted in that target: each one's folder in the source, its entry
-  name in the target (which depends on the target's naming setting) and its
-  alias.
+- the skills wanted in that target: each one's folder in the source, its path
+  inside the target folder and its alias.
 
 It reads only those targets and source folders, checks them on disk during the
 export, and does not read Skillshare's configuration. Each listed skill gets
@@ -52,12 +51,13 @@ the first state that fits:
 
 | Order | State | Rule |
 |---|---|---|
-| 1 | `unknown` | The check could not be made: the target folder or skill source folder is absent or unreadable; or the entry or its `SKILL.md` exists but cannot be read; or the target folder is not a link to the source, the entry is a real folder, and the manifest is absent or unreadable |
-| 2 | `applied` | The skill's `SKILL.md` is present through the target, and one of these holds: the target folder links to the source; the entry links to that skill in the source; or the entry is a real folder with a checksum in the manifest, and any origin recorded there is that skill |
-| 3 | `configured` | The check was made and `applied` does not hold: no such entry, a regular file, a link that is broken or leads elsewhere, no `SKILL.md`, or a folder the manifest does not record as a copy of that skill |
+| 1 | `unknown` | The check could not be made: the target folder or skill source folder is absent or unreadable; or the entry, its `SKILL.md` or a file to be hashed exists but cannot be read; or the target folder is not a link to the source, the entry is a real folder, and the manifest is absent or unreadable |
+| 2 | `applied` | The skill's `SKILL.md` is present through the target, and one of these holds: the target folder links to the source; the entry links to that skill in the source; or the entry is a real folder whose current contents, hashed as Skillshare hashes copies, match its checksum in the manifest, and any origin recorded there is that skill |
+| 3 | `configured` | The check was made and `applied` does not hold: no such entry, a regular file, a link that is broken or leads elsewhere, no `SKILL.md`, or a folder that the manifest does not record as a copy of that skill or that no longer matches its checksum |
 
 A manifest record alone never gives `applied`. For a copy, `applied` means the
-skill is present, not that its content is current or unedited.
+skill is present, but it may be behind the source. A copy that was edited, or
+whose `name` was rewritten for `prefixed` naming, reads `configured`.
 
 Every published name comes from the setup file. A listed item missing any of
 its aliases is refused; only unlisted items are left out. Snapshots have no
