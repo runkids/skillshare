@@ -97,7 +97,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-add と edit は、書き込む前に有効な設定全体を検証します。編集は project が保存されている場所（`config.yaml`、またはこのマシンだけの project ならこのマシン）に保存されます。`config.yaml` では、YAML アンカーで宣言された project を編集すると、そのアンカーのエイリアスも変更されます。変更の結果には影響を受けたルートが列挙されます。何も変わらない add や edit は `applied: false` と `unchanged: true` を返し、それでも `--sync` は実行されます。異なる設定で add を繰り返すと失敗し、`project edit` を案内します。`--scan` を付けた場合は、そのフォルダーをスキップします。カスタム名はルートに見える形（例: `~name`、`./name`、`C:name`）にはできません。
+add と edit は、書き込む前に有効な設定全体を検証し、`config.yaml` を保存する前には、このマシンだけの project を除いた内容も検証します。編集は project が保存されている場所（`config.yaml`、またはこのマシンだけの project ならこのマシン）に保存されます。`config.yaml` では、YAML アンカーで宣言された project を編集すると、そのアンカーのエイリアスも変更されます。変更の結果には影響を受けたルートが列挙されます。何も変わらない add や edit は `applied: false` と `unchanged: true` を返し、それでも `--sync` は実行されます。異なる設定で add を繰り返すと失敗し、`project edit` を案内します。`--scan` を付けた場合は、そのフォルダーをスキップします。カスタム名はルートに見える形（例: `~name`、`./name`、`C:name`）にはできません。
 
 ### project の削除 {#remove}
 

@@ -97,7 +97,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-add 和 edit 会在写入前校验完整的有效配置。编辑会保存在项目所在的位置：`config.yaml`，或仅本机项目所在的本机。在 `config.yaml` 中，编辑通过 YAML 锚点声明的项目，也会改变该锚点的别名。变更结果会列出受影响的根路径。没有任何变化的 add 或 edit 会返回 `applied: false` 和 `unchanged: true`，但仍会执行 `--sync`。用不同的设置重复执行 add 会失败，并提示改用 `project edit`；加上 `--scan` 时则会跳过该文件夹。自定义名称不能看起来像根路径（例如 `~name`、`./name` 或 `C:name`）。
+add 和 edit 会在写入前校验完整的有效配置，保存 `config.yaml` 前还会校验其不含仅本机项目时的内容。编辑会保存在项目所在的位置：`config.yaml`，或仅本机项目所在的本机。在 `config.yaml` 中，编辑通过 YAML 锚点声明的项目，也会改变该锚点的别名。变更结果会列出受影响的根路径。没有任何变化的 add 或 edit 会返回 `applied: false` 和 `unchanged: true`，但仍会执行 `--sync`。用不同的设置重复执行 add 会失败，并提示改用 `project edit`；加上 `--scan` 时则会跳过该文件夹。自定义名称不能看起来像根路径（例如 `~name`、`./name` 或 `C:name`）。
 
 ### 移除项目 {#remove}
 
