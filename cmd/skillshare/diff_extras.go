@@ -82,24 +82,20 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
-			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
-				// Target doesn't exist — all files need to be added
-				for _, f := range files {
-					r.items = append(r.items, extraDiffItem{
-						action: "add",
-						file:   f,
-						reason: "target directory missing",
-					})
-				}
-				results = append(results, r)
-				continue
-			}
-
-			// Compare source files with target
-			allSynced := true
+			_, dirErr := os.Stat(t.Path)
+			missingDir := os.IsNotExist(dirErr)
+			seen := make(map[string]bool)
 			for _, rel := range files {
+				targetRel, ok := sync.FlattenRel(rel, t.Flatten, seen)
+				if !ok {
+					continue
+				}
+				if missingDir {
+					r.items = append(r.items, extraDiffItem{action: "add", file: rel, reason: "target directory missing"})
+					continue
+				}
 				sourceFile := filepath.Join(sourceDir, rel)
-				targetFile := filepath.Join(t.Path, rel)
+				targetFile := filepath.Join(t.Path, targetRel)
 
 				tInfo, statErr := os.Lstat(targetFile)
 				if statErr != nil {
@@ -108,7 +104,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 						file:   rel,
 						reason: "missing in target",
 					})
-					allSynced = false
 					continue
 				}
 
@@ -122,7 +117,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 								file:   rel,
 								reason: fmt.Sprintf("symlink points to %s", link),
 							})
-							allSynced = false
 						}
 					} else {
 						r.items = append(r.items, extraDiffItem{
@@ -130,21 +124,19 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 							file:   rel,
 							reason: "not a symlink (local file)",
 						})
-						allSynced = false
 					}
 				case "copy":
-					if !tInfo.Mode().IsRegular() {
+					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, t.Extension != ""); reason != "" {
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   rel,
-							reason: "not a regular file",
+							reason: reason,
 						})
-						allSynced = false
 					}
 				}
 			}
 
-			r.synced = allSynced
+			r.synced = !missingDir && len(r.items) == 0
 			results = append(results, r)
 		}
 	}
