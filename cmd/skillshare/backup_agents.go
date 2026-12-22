@@ -20,7 +20,11 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	if err != nil {
 		return err
 	}
-	return createAgentBackups(backupDir, targets, targetName, dryRun, backup.FreshSnapshotTime(backupDir))
+	var at time.Time // stays zero on a dry run, which prints no snapshot path
+	if !dryRun {
+		at = backup.FreshSnapshotTime(backupDir)
+	}
+	return createAgentBackups(backupDir, targets, targetName, dryRun, at)
 }
 
 func createAgentBackups(backupDir string, targets []agentTarget, targetName string, dryRun bool, snapshotTime time.Time) error {
