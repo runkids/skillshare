@@ -387,3 +387,19 @@ func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
 		t.Fatalf("head = %s, want upstream %s", head, upstream)
 	}
 }
+
+func TestLock_ExistingTrackedRepoFollowsNewPin(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, bump := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	head := bump("v2")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != head {
+		t.Fatalf("tracked HEAD = %s, want %s", got, head)
+	}
+}

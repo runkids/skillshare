@@ -460,3 +460,24 @@ func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
 		t.Fatalf("install changed replacement skill: %s", got)
 	}
 }
+
+func TestUnlink_ProjectRelinkInstallPreservesPersonalClone(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := linkedProject(t, sb, root)
+	remote, _ := lockRemote(t, sb)
+	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+	run("unlink", "box", "-p").AssertSuccess(t)
+
+	clone := filepath.Join(root, "other", "demo")
+	testutil.RunGit(t, root, "clone", strings.TrimSuffix(remote, "//skills/demo"), clone)
+	writeSkill(t, clone, "skills/demo", "demo", "Personal")
+	testutil.RunGit(t, clone, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "Personal")
+	head := testutil.RunGit(t, clone, "rev-parse", "HEAD")
+	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+	run("install", "-p").AssertSuccess(t)
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != head {
+		t.Fatalf("install moved personal clone HEAD from %s to %s", head, got)
+	}
+}
