@@ -149,7 +149,7 @@ Local skills in targets
 ! Collected 1 skill, 1 skipped · 0.0s
 ```
 
-다른 target의 항목을 사용하려면 `skillshare collect cursor`처럼 해당 target을 지정해 수집하세요. source에 같은 이름이 이미 있으면 `--force`를 추가하세요.
+다른 target의 항목을 사용하려면 `skillshare collect cursor`(agent는 `skillshare collect agents cursor`)처럼 해당 target을 지정해 수집하세요. source에 같은 이름이 이미 있으면 `--force`를 추가하세요.
 
 ## 워크플로우
 

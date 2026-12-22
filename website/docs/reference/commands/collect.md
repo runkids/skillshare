@@ -150,7 +150,7 @@ Local skills in targets
 ! Collected 1 skill, 1 skipped · 0.0s
 ```
 
-To take another target's version, collect from that target: `skillshare collect cursor`. Add `--force` if the source already has the name.
+To take another target's version, collect from that target: `skillshare collect cursor` (agents: `skillshare collect agents cursor`). Add `--force` if the source already has the name.
 
 ## Workflow
 

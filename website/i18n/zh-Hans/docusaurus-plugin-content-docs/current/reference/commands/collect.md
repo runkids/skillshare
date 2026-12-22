@@ -149,7 +149,7 @@ Local skills in targets
 ! Collected 1 skill, 1 skipped · 0.0s
 ```
 
-要使用其他 target 中的版本，请指定该 target 进行收集，例如 `skillshare collect cursor`。如果 source 中已有同名项目，请加上 `--force`。
+要使用其他 target 中的版本，请指定该 target 进行收集，例如 `skillshare collect cursor`（agents 使用 `skillshare collect agents cursor`）。如果 source 中已有同名项目，请加上 `--force`。
 
 ## 工作流
 
