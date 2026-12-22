@@ -260,7 +260,7 @@ func TestSyncWriters_SkipDisabledTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := SyncTarget("gemini", tc, f.source, false, ""); err != nil {
+	if err := SyncTarget(tc, SkillRunOptions{Source: f.source}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := SyncTargetMergeWithSkills("gemini", tc, skills, f.source, false, false, ""); err != nil {

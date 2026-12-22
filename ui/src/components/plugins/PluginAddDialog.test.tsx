@@ -69,6 +69,48 @@ describe('PluginAddDialog targets', () => {
       expect(preview.mock.calls[0][0]).not.toHaveProperty('sourceRef');
     },
   );
+  it('shows the Claude folder and release ref before preview', async () => {
+    vi.mocked(pluginsApi.discover).mockResolvedValue({
+      source: 'https://github.com/example/plugins.git',
+      digest: 'abc',
+      candidates: [
+        {
+          name: 'demo',
+          description: '',
+          version: '',
+          targets: ['claude'],
+          components: [],
+          targetInfo: {
+            claude: {
+              manifest: '',
+              components: [],
+              gitSubdir: {
+                repo: 'example/plugins',
+                path: 'plugins/claude',
+                ref: 'release/claude',
+              },
+            },
+          },
+        },
+      ],
+    });
+    const preview = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PluginAddDialog initialSource="example/plugins" onClose={() => {}} onPreview={preview} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
+    expect(
+      await screen.findByText(/example\/plugins · plugins\/claude · release\/claude/),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'https://github.com/example/plugins.git',
+        sourceRef: undefined,
+        plugin: 'demo',
+      }),
+    );
+  });
   it('offers all compatible new targets and submits Antigravity identity', async () => {
     const preview = vi.fn().mockResolvedValue(undefined);
     render(<PluginAddDialog initialSource="/demo" onClose={() => {}} onPreview={preview} />);
@@ -141,6 +183,34 @@ describe('PluginAddDialog targets', () => {
       ),
     );
   });
+  it.each([undefined, 'catalog'])(
+    'opens blocked Agents on the catalog ref %s',
+    async (sourceRef) => {
+      render(
+        <PluginAddDialog
+          initialSource="https://github.com/example/plugins.git"
+          initialName="demo"
+          bound={{
+            claude: {
+              id: 'demo@market',
+              source: 'https://github.com/example/plugins/tree/HEAD/plugins/claude',
+              sourceRef: 'release/claude',
+            },
+          }}
+          recorded={{ plugin: 'demo', sourceRef }}
+          onClose={() => {}}
+          onPreview={vi.fn()}
+        />,
+      );
+      await waitFor(() =>
+        expect(pluginsApi.discover).toHaveBeenCalledWith(
+          'https://github.com/example/plugins.git',
+          sourceRef,
+          undefined,
+        ),
+      );
+    },
+  );
   it('shows why other Agents cannot take a plugin that is being extended', async () => {
     vi.mocked(pluginsApi.discover).mockResolvedValue({
       source: '/demo',

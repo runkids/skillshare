@@ -130,6 +130,11 @@ func InstalledCommit(skillPath string, entry *MetadataEntry) string {
 	return entry.Commit
 }
 
+// LockedCommitRefs is where a tracked repo keeps locked commits that its branch
+// did not hold. They came from origin, but no reflog of the branch says so, and
+// update --force must not take them for the user's.
+const LockedCommitRefs = "refs/skillshare/locked/"
+
 // resetTrackedToCommit moves a freshly cloned tracked repo to the locked
 // commit. HEAD stays on its branch so `update` can still pull.
 func resetTrackedToCommit(repoPath, sha string, extraEnv []string) error {
@@ -149,14 +154,26 @@ func resetTrackedToCommit(repoPath, sha string, extraEnv []string) error {
 			return fmt.Errorf("fetch history for locked commit %s: %w", shortHash(sha), err)
 		}
 	}
-	if gitResetHard(repoPath, sha) == nil {
-		return nil
+	// A commit already here is on the cloned branch or the user's own.
+	if hasCommitLocally(repoPath, sha) {
+		return gitResetHard(repoPath, sha)
 	}
-	// Not on the cloned branch (the single-branch clone has nothing else).
-	if err := runGitCommandEnv([]string{"fetch", "--quiet", "origin", sha}, repoPath, extraEnv); err != nil {
+	// Only origin can have it, so it is recorded as such.
+	ref := LockedCommitRefs + sha
+	if err := runGitCommandEnv([]string{"fetch", "--quiet", "origin", "+" + sha + ":" + ref}, repoPath, extraEnv); err != nil {
 		return fmt.Errorf("locked commit %s is not available: %w", shortHash(sha), err)
 	}
-	return gitResetHard(repoPath, "FETCH_HEAD")
+	return gitResetHard(repoPath, ref)
+}
+
+// hasCommitLocally reports whether the repo holds the commit. In a partial clone
+// git fetches a missing object as soon as a command names it, which would make
+// every commit origin has look present, so no transport is allowed here.
+func hasCommitLocally(repoPath, sha string) bool {
+	cmd := gitenv.Command("cat-file", "-e", sha+"^{commit}")
+	cmd.Dir = repoPath
+	cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL=none")
+	return cmd.Run() == nil
 }
 
 func gitOutput(repoPath string, args ...string) (string, error) {

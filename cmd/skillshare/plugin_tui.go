@@ -110,7 +110,11 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		for _, c := range d.Candidates {
 			if c.Problem == "" {
 				candidates = append(candidates, c)
-				items = append(items, checklistItemData{label: c.Name, desc: c.Description + " · " + strings.Join(c.Components, ", ")})
+				desc := c.Description + " · " + strings.Join(c.Components, ", ")
+				if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
+					desc = folder.String()
+				}
+				items = append(items, checklistItemData{label: c.Name, desc: desc})
 			}
 		}
 		if len(candidates) == 0 {

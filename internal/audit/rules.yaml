@@ -335,13 +335,13 @@ rules:
     severity: HIGH
     pattern: hardcoded-secret
     message: "AWS access key detected"
-    regex: 'AKIA[0-9A-Z]{16}'
+    regex: '(?:AKIA|ASIA)[0-9A-Z]{16}'
 
   - id: hardcoded-secret-2
     severity: HIGH
     pattern: hardcoded-secret
-    message: "GitHub personal access token (classic) detected"
-    regex: 'gh[ps]_[A-Za-z0-9_]{36,}'
+    message: "GitHub token detected"
+    regex: 'gh[psour]_[A-Za-z0-9_]{36,}'
 
   - id: hardcoded-secret-3
     severity: HIGH
@@ -377,7 +377,7 @@ rules:
     severity: HIGH
     pattern: hardcoded-secret
     message: "Private key block detected"
-    regex: '-----BEGIN (RSA|DSA|EC|OPENSSH) PRIVATE KEY-----'
+    regex: '-----BEGIN (?:(?:RSA|DSA|EC|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----'
 
   - id: hardcoded-secret-9
     severity: HIGH

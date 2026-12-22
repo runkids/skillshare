@@ -63,6 +63,87 @@ it('keeps the recorded bare release policy when rebinding an Agent without pinni
     'demo:codex',
   );
 });
+it('adds Codex from the catalog, not the previously installed Claude release folder', async () => {
+  const source = 'https://github.com/example/plugins.git';
+  vi.mocked(pluginsApi.discover).mockResolvedValue({
+    source,
+    digest: 'abc',
+    candidates: [
+      { name: 'demo', targets: ['codex'], description: '', version: '', components: [] },
+    ],
+  });
+  const onAdd = vi.fn();
+  show(
+    {
+      targetDefinitions: [
+        { target: 'claude', label: 'Claude', project: true, operations: ['add'] },
+        { target: 'codex', label: 'Codex', project: true, operations: ['add'] },
+      ],
+      packages: {
+        demo: {
+          source,
+          bindings: {
+            claude: {
+              id: 'demo@market',
+              source: 'https://github.com/example/plugins/tree/HEAD/plugins/claude',
+              sourceRef: 'release/claude',
+            },
+          },
+        },
+      },
+      hosts: [],
+    },
+    onAdd,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, undefined, undefined, 'demo');
+  expect(onAdd).toHaveBeenCalledWith(
+    expect.objectContaining({ source, targets: ['codex'] }),
+    'demo:codex',
+  );
+});
+it('keeps the catalog release policy when a Claude release folder is installed beside it', async () => {
+  const source = 'https://github.com/example/plugins.git';
+  const policy = { track: 'release' as const, tagPrefix: 'codex-v' };
+  vi.mocked(pluginsApi.discover).mockResolvedValue({
+    source,
+    ...policy,
+    digest: 'abc',
+    candidates: [
+      { name: 'demo', targets: ['codex'], description: '', version: '', components: [] },
+    ],
+  });
+  const onAdd = vi.fn();
+  show(
+    {
+      targetDefinitions: [
+        { target: 'claude', label: 'Claude', project: true, operations: ['add'] },
+        { target: 'codex', label: 'Codex', project: true, operations: ['add'] },
+      ],
+      packages: {
+        demo: {
+          source,
+          ...policy,
+          bindings: {
+            claude: {
+              id: 'demo@market',
+              source: 'https://github.com/example/plugins/tree/HEAD/plugins/claude',
+              sourceRef: 'release/claude',
+            },
+          },
+        },
+      },
+      hosts: [],
+    },
+    onAdd,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined);
+  expect(onAdd).toHaveBeenCalledWith(
+    { action: 'add', name: 'demo', plugin: 'demo', source, ...policy, targets: ['codex'] },
+    'demo:codex',
+  );
+});
 it('adds another Pi account from an explicit npm recipe without Git discovery', () => {
   const onAdd = vi.fn();
   show(

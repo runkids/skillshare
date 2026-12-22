@@ -439,9 +439,9 @@ export default function ConfigPage() {
           }}
         />
       </div>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 @4xl:flex-nowrap">
         <span className="text-[13px] text-ink-3">{editor.hint}</span>
-        <span className="flex items-center gap-2.5">
+        <span className="flex flex-wrap items-center gap-2.5 @4xl:flex-nowrap">
           {tab === 'config' && (
             <Button
               variant="ghost"
@@ -540,35 +540,40 @@ export default function ConfigPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-[140px_minmax(0,1fr)_240px] items-start gap-5">
-            <nav className="flex flex-col" aria-label={t('settings.tab.files')}>
-              {FILES.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`ss-nv ${tab === value ? 'on' : ''}`}
-                  aria-current={tab === value ? 'page' : undefined}
-                  onClick={() => handleTabChange(value)}
-                >
-                  <FileCode size={15} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
-                  {dirtyOf(value) && (
-                    <span
-                      className="n"
-                      title={t('config.unsavedChanges')}
-                      aria-label={t('config.unsavedChanges')}
-                    >
-                      •
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
+          <div className="@container">
+            <div className="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[140px_minmax(0,1fr)_240px]">
+              <nav
+                className="flex flex-wrap gap-1 @4xl:flex-col @4xl:flex-nowrap @4xl:gap-0"
+                aria-label={t('settings.tab.files')}
+              >
+                {FILES.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`ss-nv ${tab === value ? 'on' : ''}`}
+                    aria-current={tab === value ? 'page' : undefined}
+                    onClick={() => handleTabChange(value)}
+                  >
+                    <FileCode size={15} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
+                    {dirtyOf(value) && (
+                      <span
+                        className="n"
+                        title={t('config.unsavedChanges')}
+                        aria-label={t('config.unsavedChanges')}
+                      >
+                        •
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
 
-            {expanded ? <div /> : editorBlock}
+              {expanded ? <div /> : editorBlock}
 
-            {/* Sticky: the file can be long, the panel should stay where the eye is */}
-            <div className="sticky top-6">{!expanded && panelBlock}</div>
+              {/* Sticky beside the editor: the file can be long, the panel should stay where the eye is */}
+              <div className="top-6 min-w-0 @4xl:sticky">{!expanded && panelBlock}</div>
+            </div>
           </div>
         </>
       )}
@@ -587,9 +592,11 @@ export default function ConfigPage() {
           onClose={() => setExpanded(false)}
         />
         <div className="db">
-          <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5">
-            {expanded && editorBlock}
-            {expanded && panelBlock}
+          <div className="@container">
+            <div className="grid grid-cols-1 items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_360px]">
+              {expanded && editorBlock}
+              {expanded && panelBlock}
+            </div>
           </div>
         </div>
       </DialogShell>

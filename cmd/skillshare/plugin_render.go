@@ -57,6 +57,9 @@ func printPluginDiscovery(d *plugin.Discovery) {
 			}
 			ui.Row(mark, c.Name, value, width)
 		}
+		if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
+			ui.Note(folder.String())
+		}
 		if c.Problem != "" {
 			ui.Note(c.Problem)
 		}

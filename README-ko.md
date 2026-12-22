@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.7 — 보안 감사는 이제 `install`과 `update`가 skill을 저장하기 전에 그 skill이 내세우는 게시자를 확인하고, 다른 링크나 대괄호 안에 있는 링크도 검사합니다. 파일 동기화 도구로 복사한 경우처럼 추적 저장소의 파일이 이미 업스트림과 같으면 `update`가 이를 받아들이며, `update --json`은 감사가 차단한 skill을 모두 표시합니다. `sync`는 skill 목록을 현재 모델의 컨텍스트 윈도(Claude Code는 1M)와 비교하고, Homebrew formula는 셸 자동 완성도 설치합니다. [update 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/update) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.8 — Claude 플러그인이 같은 GitHub 저장소의 릴리스 브랜치를 추적할 수 있습니다. Codex 플러그인이 훅을 선언하면 `/hooks`에서 검토하도록 안내합니다. 감사 결과에는 감지된 메타데이터 주소가 같은 파일의 어디에서 쓰이는지 표시됩니다. Crow도 지원합니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
