@@ -46,7 +46,7 @@ extras:
 
 The button does not appear for linked files, in project mode, or for another tool's file shown on a target's page (such as Codex under `universal`).
 
-**Existing setups.** No migration and no new dependency. An older skillshare ignores `order` in `config.yaml` and drops it when it saves the config. But v0.29.0 and later without this feature cannot load a config whose machine-local project registry holds `order` (for example after `skillshare project localize`), so remove it there before downgrading. Link and `copy` targets hold only one shared file, so `order` has no effect there. Detaching a file removes its number with its entry. Editing a target, including its location, file name or mode, keeps its number. The file sizes also requested in #1299 are separate from this proposal.
+**Existing setups.** No migration and no new dependency. An older skillshare ignores `order` in `config.yaml` and drops it when it saves the config. But v0.38.0 and later without this feature cannot load a config whose machine-local project registry holds `order` (for example after `skillshare project localize`), so remove it there before downgrading. Link and `copy` targets hold only one shared file, so `order` has no effect there. Detaching a file removes its number with its entry. Editing a target, including its location, file name or mode, keeps its number. The file sizes also requested in #1299 are separate from this proposal.
 
 ## Alternatives Considered
 
