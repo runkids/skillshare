@@ -552,34 +552,6 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// extraManagedParent returns the first parent of rel that we can prune. It
-// stops at a user's file, but looks for our old links under a user's folder link.
-func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (string, error) {
-	parts := strings.Split(rel, string(filepath.Separator))
-	for i := range parts[:len(parts)-1] {
-		parent := filepath.Join(parts[:i+1]...)
-		path := filepath.Join(root, parent)
-		info, err := os.Lstat(path)
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		if err != nil {
-			return "", err
-		}
-		if !info.IsDir() {
-			link := utils.IsLinkMode(path, info.Mode())
-			dir := cmp.Or(copies.m.SourceDirs[filepath.ToSlash(parent)], sourcePath)
-			if (link && linkPointsIntoSource(path, sourcePath)) || (dir == sourcePath && copies.owns(parent)) {
-				return path, nil
-			}
-			if !link {
-				return "", nil
-			}
-		}
-	}
-	return "", nil
-}
-
 // syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
 // copies, when set, tracks copies made in place of merge-mode links under
 // the target-relative name tgtRel.
@@ -661,6 +633,34 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 	}
 
 	return 1, 0, nil
+}
+
+// extraManagedParent returns the first parent of rel that we can prune. It
+// stops at a user's file, but looks for our old links under a user's folder link.
+func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (string, error) {
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i := range parts[:len(parts)-1] {
+		parent := filepath.Join(parts[:i+1]...)
+		path := filepath.Join(root, parent)
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			link := utils.IsLinkMode(path, info.Mode())
+			dir := cmp.Or(copies.m.SourceDirs[filepath.ToSlash(parent)], sourcePath)
+			if (link && linkPointsIntoSource(path, sourcePath)) || (dir == sourcePath && copies.owns(parent)) {
+				return path, nil
+			}
+			if !link {
+				return "", nil
+			}
+		}
+	}
+	return "", nil
 }
 
 // pruneExtraOrphans walks the target directory and removes files that have no

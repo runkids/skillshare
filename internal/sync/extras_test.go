@@ -114,6 +114,185 @@ func TestSyncExtra_MergeMode(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_MergeFileBecomesFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		project, force                bool
+		dangling, linkedFolder        bool
+		flatten, copyFirst, copyAgain bool
+	}{
+		{name: "linked folder force", linkedFolder: true, force: true},
+		{name: "global"},
+		{name: "project", project: true},
+		{name: "global force", force: true},
+		{name: "project force", project: true, force: true},
+		{name: "dangling", dangling: true, flatten: true},
+		{name: "flatten off", flatten: true},
+		{name: "copy", copyFirst: true, copyAgain: true},
+		{name: "links restored", copyFirst: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			old := "guide"
+			if tc.linkedFolder {
+				old = "guide/sub"
+			}
+			if tc.flatten {
+				old = "sub/guide"
+			}
+			target := config.ExtraTargetConfig{Flatten: tc.flatten}
+			if tc.copyFirst {
+				withoutFileLinks(t)
+			}
+			src, tgt := setupExtrasTest(t, map[string]string{old: "old", "other.md": "other"})
+			var local string
+			if tc.linkedFolder {
+				local = t.TempDir()
+				symlink(t, local, filepath.Join(tgt, "guide"))
+			}
+			opts := ExtraSyncOptions{}
+			if tc.project {
+				opts.ProjectRoot = filepath.Dir(src)
+			}
+			run := func(want int) *ExtraResult {
+				t.Helper()
+				r, err := syncExtraDir(src, tgt, "merge", target, nil, opts)
+				if opts.DryRun && err == nil && len(r.Errors) == 0 {
+					if r.Synced != want || r.Skipped != 0 {
+						t.Errorf("preview = %+v, want %d synced", r, want)
+					}
+				} else if err != nil || len(r.Errors) != 0 || r.Synced != want || r.Skipped != 0 {
+					t.Fatalf("sync = %+v, %v, want %d synced", r, err, want)
+				}
+				return r
+			}
+			run(2)
+			target.Flatten = false
+			if tc.copyFirst && !tc.copyAgain {
+				t.Cleanup(SetFileLinksForTest(true))
+			}
+			want := 4
+			if !tc.flatten || tc.dangling {
+				want = 3
+				if err := os.Remove(filepath.Join(src, old)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeFile(t, filepath.Join(src, "guide/sub/chapter.md"), "chapter")
+			writeFile(t, filepath.Join(src, "fresh/chapter.md"), "fresh")
+			opts.DryRun = true
+			run(want)
+			managed := filepath.Join(tgt, old)
+			if tc.flatten {
+				managed = filepath.Join(tgt, "guide")
+			}
+			guide := filepath.Join(tgt, "guide")
+			if tc.copyFirst {
+				if !isRegularFile(t, guide) {
+					t.Fatal("preview removed copy")
+				}
+			} else if !LinksTo(managed, filepath.Join(src, old)) {
+				t.Fatal("preview removed managed link")
+			}
+			opts.DryRun, opts.Force = false, tc.force
+			if r := run(want); r.Pruned != 1 {
+				t.Errorf("want one pruned parent, got %+v", r)
+			}
+			chapter := filepath.Join(src, "guide/sub/chapter.md")
+			if data, err := os.ReadFile(chapter); err != nil || string(data) != "chapter" {
+				t.Errorf("source chapter = %q, %v", data, err)
+			}
+			if tc.linkedFolder && !LinksTo(guide, local) {
+				t.Fatal("removed local folder link")
+			}
+			delivered := filepath.Join(guide, "sub/chapter.md")
+			if tc.copyAgain {
+				if data, err := os.ReadFile(delivered); err != nil || string(data) != "chapter" || !isRegularFile(t, delivered) {
+					t.Fatalf("chapter copy = %q, %v", data, err)
+				}
+			} else if !LinksTo(delivered, chapter) {
+				t.Fatal("missing chapter link")
+			}
+		})
+	}
+}
+
+func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
+	t.Run("broken link under local folder link", func(t *testing.T) {
+		src, tgt := setupExtrasTest(t, map[string]string{"a/guide/chapter.md": "chapter"})
+		local := t.TempDir()
+		symlink(t, local, filepath.Join(tgt, "a"))
+		guide := filepath.Join(local, "guide")
+		missing := filepath.Join(local, "missing")
+		symlink(t, missing, guide)
+
+		r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "failed to create parent dir") {
+			t.Errorf("want parent directory error, got %+v, %v", r, err)
+		}
+		if got, err := os.Readlink(guide); err != nil || got != missing {
+			t.Fatalf("local guide link = %q, %v, want %q", got, err, missing)
+		}
+	})
+
+	t.Run("extension output", func(t *testing.T) {
+		ext, tgt := setupExtrasTest(t, map[string]string{"guide": "extension"})
+		spec := &ExtensionSpec{Run: []string{"cat"}}
+		r, err := syncExtraDir(ext, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
+		if err != nil || len(r.Errors) != 0 || r.Synced != 1 {
+			t.Fatalf("extension sync = %+v, %v", r, err)
+		}
+		src, _ := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter"})
+		r, err = syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "not a directory") {
+			t.Errorf("want not a directory, got %+v, %v", r, err)
+		}
+		if data, err := os.ReadFile(filepath.Join(tgt, "guide")); err != nil || string(data) != "extension" {
+			t.Fatalf("extension output = %q, %v", data, err)
+		}
+	})
+
+	t.Run("replacement link", func(t *testing.T) {
+		withoutFileLinks(t)
+		src, tgt := setupExtrasTest(t, map[string]string{"guide": "old"})
+		guide := filepath.Join(tgt, "guide")
+		r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || len(r.Errors) != 0 || !isRegularFile(t, guide) {
+			t.Fatalf("copy sync = %+v, %v", r, err)
+		}
+		t.Cleanup(SetFileLinksForTest(true))
+		local := filepath.Join(t.TempDir(), "local")
+		writeFile(t, local, "old")
+		if err := os.Remove(guide); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, local, guide)
+		if err := os.Remove(filepath.Join(src, "guide")); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(src, "guide/chapter.md"), "chapter")
+		r, err = syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || !LinksTo(guide, local) {
+			t.Fatalf("replacement link lost: %+v, %v", r, err)
+		}
+	})
+
+	src, tgt := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter", "notes/chapter.md": "chapter"})
+	local := t.TempDir()
+	symlink(t, local, filepath.Join(tgt, "guide"))
+	notes := filepath.Join(tgt, "notes")
+	writeFile(t, notes, "local")
+	r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Force: true})
+	if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "notes") || r.Synced != 1 || r.Skipped != 0 {
+		t.Fatalf("sync = %+v, %v", r, err)
+	}
+	if data, err := os.ReadFile(notes); err != nil || string(data) != "local" {
+		t.Fatalf("local file = %q, %v", data, err)
+	}
+	if !LinksTo(filepath.Join(local, "chapter.md"), filepath.Join(src, "guide/chapter.md")) || !LinksTo(filepath.Join(tgt, "guide"), local) {
+		t.Fatal("expected delivery through the local folder link")
+	}
+}
+
 // --- syncExtraDir copy mode tests ---
 
 func TestSyncExtra_CopyMode(t *testing.T) {
@@ -1055,184 +1234,5 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 	}
 	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
-	}
-}
-
-func TestSyncExtra_MergeFileBecomesFolder(t *testing.T) {
-	for _, tc := range []struct {
-		name                          string
-		project, force                bool
-		dangling, linkedFolder        bool
-		flatten, copyFirst, copyAgain bool
-	}{
-		{name: "linked folder force", linkedFolder: true, force: true},
-		{name: "global"},
-		{name: "project", project: true},
-		{name: "global force", force: true},
-		{name: "project force", project: true, force: true},
-		{name: "dangling", dangling: true, flatten: true},
-		{name: "flatten off", flatten: true},
-		{name: "copy", copyFirst: true, copyAgain: true},
-		{name: "links restored", copyFirst: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			old := "guide"
-			if tc.linkedFolder {
-				old = "guide/sub"
-			}
-			if tc.flatten {
-				old = "sub/guide"
-			}
-			target := config.ExtraTargetConfig{Flatten: tc.flatten}
-			if tc.copyFirst {
-				withoutFileLinks(t)
-			}
-			src, tgt := setupExtrasTest(t, map[string]string{old: "old", "other.md": "other"})
-			var local string
-			if tc.linkedFolder {
-				local = t.TempDir()
-				symlink(t, local, filepath.Join(tgt, "guide"))
-			}
-			opts := ExtraSyncOptions{}
-			if tc.project {
-				opts.ProjectRoot = filepath.Dir(src)
-			}
-			run := func(want int) *ExtraResult {
-				t.Helper()
-				r, err := syncExtraDir(src, tgt, "merge", target, nil, opts)
-				if opts.DryRun && err == nil && len(r.Errors) == 0 {
-					if r.Synced != want || r.Skipped != 0 {
-						t.Errorf("preview = %+v, want %d synced", r, want)
-					}
-				} else if err != nil || len(r.Errors) != 0 || r.Synced != want || r.Skipped != 0 {
-					t.Fatalf("sync = %+v, %v, want %d synced", r, err, want)
-				}
-				return r
-			}
-			run(2)
-			target.Flatten = false
-			if tc.copyFirst && !tc.copyAgain {
-				t.Cleanup(SetFileLinksForTest(true))
-			}
-			want := 4
-			if !tc.flatten || tc.dangling {
-				want = 3
-				if err := os.Remove(filepath.Join(src, old)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			writeFile(t, filepath.Join(src, "guide/sub/chapter.md"), "chapter")
-			writeFile(t, filepath.Join(src, "fresh/chapter.md"), "fresh")
-			opts.DryRun = true
-			run(want)
-			managed := filepath.Join(tgt, old)
-			if tc.flatten {
-				managed = filepath.Join(tgt, "guide")
-			}
-			guide := filepath.Join(tgt, "guide")
-			if tc.copyFirst {
-				if !isRegularFile(t, guide) {
-					t.Fatal("preview removed copy")
-				}
-			} else if !LinksTo(managed, filepath.Join(src, old)) {
-				t.Fatal("preview removed managed link")
-			}
-			opts.DryRun, opts.Force = false, tc.force
-			if r := run(want); r.Pruned != 1 {
-				t.Errorf("want one pruned parent, got %+v", r)
-			}
-			chapter := filepath.Join(src, "guide/sub/chapter.md")
-			if data, err := os.ReadFile(chapter); err != nil || string(data) != "chapter" {
-				t.Errorf("source chapter = %q, %v", data, err)
-			}
-			if tc.linkedFolder && !LinksTo(guide, local) {
-				t.Fatal("removed local folder link")
-			}
-			delivered := filepath.Join(guide, "sub/chapter.md")
-			if tc.copyAgain {
-				if data, err := os.ReadFile(delivered); err != nil || string(data) != "chapter" || !isRegularFile(t, delivered) {
-					t.Fatalf("chapter copy = %q, %v", data, err)
-				}
-			} else if !LinksTo(delivered, chapter) {
-				t.Fatal("missing chapter link")
-			}
-		})
-	}
-}
-
-func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
-	t.Run("broken link under local folder link", func(t *testing.T) {
-		src, tgt := setupExtrasTest(t, map[string]string{"a/guide/chapter.md": "chapter"})
-		local := t.TempDir()
-		symlink(t, local, filepath.Join(tgt, "a"))
-		guide := filepath.Join(local, "guide")
-		missing := filepath.Join(local, "missing")
-		symlink(t, missing, guide)
-
-		r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
-		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "failed to create parent dir") {
-			t.Errorf("want parent directory error, got %+v, %v", r, err)
-		}
-		if got, err := os.Readlink(guide); err != nil || got != missing {
-			t.Fatalf("local guide link = %q, %v, want %q", got, err, missing)
-		}
-	})
-
-	t.Run("extension output", func(t *testing.T) {
-		ext, tgt := setupExtrasTest(t, map[string]string{"guide": "extension"})
-		spec := &ExtensionSpec{Run: []string{"cat"}}
-		r, err := syncExtraDir(ext, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
-		if err != nil || len(r.Errors) != 0 || r.Synced != 1 {
-			t.Fatalf("extension sync = %+v, %v", r, err)
-		}
-		src, _ := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter"})
-		r, err = syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
-		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "not a directory") {
-			t.Errorf("want not a directory, got %+v, %v", r, err)
-		}
-		if data, err := os.ReadFile(filepath.Join(tgt, "guide")); err != nil || string(data) != "extension" {
-			t.Fatalf("extension output = %q, %v", data, err)
-		}
-	})
-
-	t.Run("replacement link", func(t *testing.T) {
-		withoutFileLinks(t)
-		src, tgt := setupExtrasTest(t, map[string]string{"guide": "old"})
-		guide := filepath.Join(tgt, "guide")
-		r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
-		if err != nil || len(r.Errors) != 0 || !isRegularFile(t, guide) {
-			t.Fatalf("copy sync = %+v, %v", r, err)
-		}
-		t.Cleanup(SetFileLinksForTest(true))
-		local := filepath.Join(t.TempDir(), "local")
-		writeFile(t, local, "old")
-		if err := os.Remove(guide); err != nil {
-			t.Fatal(err)
-		}
-		symlink(t, local, guide)
-		if err := os.Remove(filepath.Join(src, "guide")); err != nil {
-			t.Fatal(err)
-		}
-		writeFile(t, filepath.Join(src, "guide/chapter.md"), "chapter")
-		r, err = syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
-		if err != nil || !LinksTo(guide, local) {
-			t.Fatalf("replacement link lost: %+v, %v", r, err)
-		}
-	})
-
-	src, tgt := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter", "notes/chapter.md": "chapter"})
-	local := t.TempDir()
-	symlink(t, local, filepath.Join(tgt, "guide"))
-	notes := filepath.Join(tgt, "notes")
-	writeFile(t, notes, "local")
-	r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Force: true})
-	if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "notes") || r.Synced != 1 || r.Skipped != 0 {
-		t.Fatalf("sync = %+v, %v", r, err)
-	}
-	if data, err := os.ReadFile(notes); err != nil || string(data) != "local" {
-		t.Fatalf("local file = %q, %v", data, err)
-	}
-	if !LinksTo(filepath.Join(local, "chapter.md"), filepath.Join(src, "guide/chapter.md")) || !LinksTo(filepath.Join(tgt, "guide"), local) {
-		t.Fatal("expected delivery through the local folder link")
 	}
 }
