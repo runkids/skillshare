@@ -1108,9 +1108,7 @@ func TestDiscoverSourceSkills_DirOnlyRulesMatchSkillFolder(t *testing.T) {
 
 func markTrackedRepo(t *testing.T, src, repo string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(src, repo, ".git"), 0755); err != nil {
-		t.Fatal(err)
-	}
+	mustMkdir(t, filepath.Join(src, repo, ".git"))
 }
 
 func TestDiscoverSourceSkills_WithoutCheckout(t *testing.T) {

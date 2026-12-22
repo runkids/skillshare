@@ -77,8 +77,16 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
 			before, _ := utils.FileHashFormatted(skillMDPath)
 			changed, err := setSourceFrontmatterList(source, skillMDPath, "metadata.targets", values, walk.Follow)
-			if err == nil && changed {
-				if after, hashErr := utils.FileHashFormatted(skillMDPath); hashErr == nil && s.skillsStore.CarryFileHash(d.RelPath, "SKILL.md", before, after) {
+			if err == nil {
+				key := filepath.ToSlash(d.RelPath)
+				_, dirty := s.skillsStore.TargetOverrides[key]
+				delete(s.skillsStore.TargetOverrides, key)
+				if changed {
+					if after, hashErr := utils.FileHashFormatted(skillMDPath); hashErr == nil {
+						dirty = s.skillsStore.CarryFileHash(d.RelPath, "SKILL.md", before, after) || dirty
+					}
+				}
+				if dirty {
 					err = s.skillsStore.Save(s.cfg.EffectiveSkillsSource())
 				}
 			}

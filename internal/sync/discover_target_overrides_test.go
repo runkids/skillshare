@@ -67,10 +67,10 @@ func TestDiscover_NoTargetOverrideUsesFrontmatter(t *testing.T) {
 	}
 }
 
-func TestDiscover_TargetOverrideIgnoredForRegularSkill(t *testing.T) {
+func TestDiscover_TargetOverrideAppliesAfterReclassification(t *testing.T) {
 	src := setupTrackedSkills(t, map[string][]string{"local": {"claude"}})
 
-	if got := discoveredTargets(t, src)["local"]; !reflect.DeepEqual(got, []string{"cursor"}) {
-		t.Errorf("regular skill: want frontmatter [cursor], got %v", got)
+	if got := discoveredTargets(t, src)["local"]; !reflect.DeepEqual(got, []string{"claude"}) {
+		t.Errorf("regular skill: want saved override [claude], got %v", got)
 	}
 }

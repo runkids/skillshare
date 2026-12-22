@@ -104,9 +104,7 @@ func TestHandleDiffChanges_DifferentCopiesSplitIntoGroups(t *testing.T) {
 func TestHandleDiffChanges_PrefixedNameIsNotAChange(t *testing.T) {
 	s, src := newTestServer(t)
 	copyTargets(t, s, "prefixed", "codex")
-	if err := os.MkdirAll(filepath.Join(src, "_emil-design", ".git"), 0755); err != nil {
-		t.Fatal(err)
-	}
+	addTrackedRepo(t, src, "_emil-design")
 	addSkillNested(t, src, "_emil-design/skills/prototype")
 	syncCopy(t, s, src, "codex")
 	writeSkillFile(t, src, "_emil-design/skills/prototype/notes.md", "new notes")

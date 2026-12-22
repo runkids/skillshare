@@ -80,6 +80,9 @@ func TestSkillKind_Discover(t *testing.T) {
 func TestSkillKind_Discover_Nested(t *testing.T) {
 	dir := t.TempDir()
 
+	if err := os.MkdirAll(filepath.Join(dir, "_team", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	os.MkdirAll(filepath.Join(dir, "_team", "frontend", "ui"), 0o755)
 	os.WriteFile(filepath.Join(dir, "_team", "frontend", "ui", "SKILL.md"), []byte("---\nname: ui\n---\n"), 0o644)
 
@@ -104,7 +107,7 @@ func TestSkillKind_Discover_Nested(t *testing.T) {
 		t.Error("expected IsNested=true for nested skill")
 	}
 	if !r.IsInRepo {
-		t.Error("expected IsInRepo=true for _-prefixed dir")
+		t.Error("expected IsInRepo=true for tracked repo")
 	}
 }
 

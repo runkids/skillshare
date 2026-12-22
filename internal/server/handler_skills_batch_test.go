@@ -424,3 +424,35 @@ func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
 		t.Fatalf("got %d %s, SKILL.md changed: %v; want 409 and no change", rr.Code, rr.Body.String(), string(after) != string(before))
 	}
 }
+
+func TestHandleSetSkillTargets_PlainUnderscore(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	s.skillsStore.SetTargetOverride("_draft", []string{"claude"})
+	s.skillsStore.SetTargetOverride("_draft/nested", []string{"cursor"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	if got := effectiveTargets(t, src, "_draft"); len(got) != 1 || got[0] != "claude" {
+		t.Errorf("expected saved override, got %v", got)
+	}
+	setSkillTarget(t, s, "_draft", "")
+	if got := effectiveTargets(t, src, "_draft"); len(got) != 0 {
+		t.Errorf("expected all targets, got %v", got)
+	}
+	if got := install.LoadTargetOverrides(src); len(got) != 1 || len(got["_draft/nested"]) != 1 {
+		t.Errorf("expected only nested override, got %v", got)
+	}
+}
+
+func TestHandleBatchUninstall_PlainUnderscore(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	b, _ := json.Marshal(batchUninstallRequest{Names: []string{"_draft"}, Force: true})
+	req := httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(b))
+	rr := httptest.NewRecorder()
+	s.handleBatchUninstall(rr, req)
+	if _, err := os.Stat(filepath.Join(src, "_draft")); !os.IsNotExist(err) || rr.Code != http.StatusOK {
+		t.Fatalf("uninstall failed: %d %s, stat: %v", rr.Code, rr.Body.String(), err)
+	}
+}

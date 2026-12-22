@@ -793,6 +793,7 @@ func TestHandleUpdateTarget_DisablingSkillsSkipsNamingCheck(t *testing.T) {
 
 func TestHandleListTargets_SeparatesSkipRemedies(t *testing.T) {
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	addTrackedRepo(t, src, "_repo")
 	target := s.cfg.Targets["claude"]
 	target.Skills = &config.ResourceTargetConfig{Path: target.Path, TargetNaming: "standard"}
 	s.cfg.Targets["claude"] = target

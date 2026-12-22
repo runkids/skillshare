@@ -23,6 +23,7 @@ func TestHandleSync_SharedVariantsStaySynced(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			dest := t.TempDir()
 			s, src := newTestServerWithTargets(t, map[string]string{"codex": dest, "universal": dest})
+			addTrackedRepo(t, src, "_repo")
 			s.cfg.Mode = mode
 			for _, agent := range []string{"claude", "codex"} {
 				addSkill(t, src, "_repo/skills/"+agent+"/fix")

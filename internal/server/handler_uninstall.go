@@ -212,7 +212,7 @@ func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, so
 		_, followed = walk.Follow.Resolve(skill.SourcePath)
 	}
 	// An explicit managed repo takes precedence over a skill's basename.
-	if managedRepo || (repoName && !followed) {
+	if managedRepo || (repoName && !followed && (skill == nil || skill.IsInRepo)) {
 		if !install.IsGitRepo(repoPath) {
 			return uninstall.Item{}, errors.New("not a tracked repository: " + name)
 		}

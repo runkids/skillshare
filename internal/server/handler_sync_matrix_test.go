@@ -31,6 +31,7 @@ func TestHandleSyncMatrix_Empty(t *testing.T) {
 
 func TestSyncMatrixUsesSharedVariantSelection(t *testing.T) {
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir(), "codex-work": t.TempDir(), "universal": t.TempDir()})
+	addTrackedRepo(t, src, "_repo")
 	account := s.cfg.Targets["codex-work"]
 	account.Agent = "codex"
 	account.ConfigDir = t.TempDir()
@@ -467,6 +468,7 @@ func TestSyncMatrixAmbiguityReasonCode(t *testing.T) {
 func TestSyncMatrixPreviewRecomputesSharedVariantSelection(t *testing.T) {
 	shared := t.TempDir()
 	s, src := newTestServerWithTargets(t, map[string]string{"codex": shared, "universal": shared})
+	addTrackedRepo(t, src, "_repo")
 	for _, agent := range []string{"claude", "codex"} {
 		addSkill(t, src, "_repo/skills/"+agent+"/fix")
 	}

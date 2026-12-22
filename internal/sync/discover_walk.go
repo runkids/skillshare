@@ -469,21 +469,11 @@ func walkRepoAgentsSkills(walkRoot string, repoRoots map[string]bool, skills []D
 	return nil
 }
 
-// applyTargetOverrides replaces the frontmatter targets of tracked-repo skills
-// with the overrides stored in the source's .metadata.json, so every consumer
-// of discovery sees the same effective targets. An empty override means all
-// targets.
+// applyTargetOverrides honors saved dashboard targets even for skills formerly
+// classified as tracked. An empty override means all targets.
 func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
-	var overrides map[string][]string
-	loaded := false
+	overrides := install.LoadTargetOverrides(sourceDir)
 	for i := range skills {
-		if !skills[i].IsInRepo {
-			continue
-		}
-		if !loaded {
-			overrides = install.LoadTargetOverrides(sourceDir)
-			loaded = true
-		}
 		targets, ok := overrides[skills[i].RelPath]
 		if !ok {
 			continue
