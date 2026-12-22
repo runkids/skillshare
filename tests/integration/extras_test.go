@@ -1481,6 +1481,32 @@ func TestExtrasSyncPreservedLocalMessage(t *testing.T) {
 	}
 }
 
+// Regression for #1627: a file that needs --force is mentioned next to the
+// ones that were synced. A flatten conflict is not one of them.
+func TestExtrasSync_SkippedNextToSynced(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	extras := filepath.Join(filepath.Dir(sb.SourcePath), "extras")
+	target := filepath.Join(sb.Home, "rules")
+	flat := filepath.Join(sb.Home, "flat")
+	sb.WriteFile(filepath.Join(extras, "rules", "a.md"), "shared")
+	sb.WriteFile(filepath.Join(extras, "rules", "b.md"), "shared")
+	sb.WriteFile(filepath.Join(target, "a.md"), "mine")
+	sb.WriteFile(filepath.Join(extras, "notes", "x", "c.md"), "x")
+	sb.WriteFile(filepath.Join(extras, "notes", "y", "c.md"), "y")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + target +
+		"\n  - name: notes\n    targets:\n      - path: " + flat + "\n        flatten: true\n")
+
+	r := sb.RunCLI("sync", "extras", "-g")
+
+	r.AssertSuccess(t)
+	r.AssertOutputContains(t, "1 files synced · 1 files skipped (use --force to override)")
+	r.AssertOutputContains(t, "flatten conflict")
+	if n := strings.Count(r.Stdout, "1 files skipped (use --force to override)"); n != 1 {
+		t.Errorf("%d rows ask for --force, want only the one of rules:\n%s", n, r.Stdout)
+	}
+}
+
 // sync extras --force does not replace a symlink-mode target folder that
 // holds the user's own files.
 func TestExtrasSymlinkForce_KeepsOwnFiles(t *testing.T) {

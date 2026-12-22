@@ -441,16 +441,16 @@ func reportExtraTarget(extraName string, tr sync.ExtraTargetRun, jsonOutput bool
 	}
 
 	verb := syncVerb(tr.Mode)
+	synced := countPart{result.Synced, "files " + verb}
+	// A flatten conflict has its own warning below.
+	skipped := countPart{result.Skipped - result.Preserved - result.Shadowed, "files skipped (use --force to override)"}
 	preserved := countPart{result.Preserved, "local preserved"}
-	switch {
-	case result.Synced > 0:
-		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("",
-			countPart{result.Synced, "files " + verb}, countPart{result.Pruned, "pruned"}, preserved), totals.width)
-	case result.Skipped > result.Preserved:
-		ui.Row(ui.MarkWarn, extraName, fmt.Sprintf("%s  %d files skipped (use --force to override)", shortTarget, result.Skipped-result.Preserved), totals.width)
-	default:
-		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("up to date", preserved), totals.width)
+	mark := ui.MarkOK
+	if skipped.n > 0 {
+		mark = ui.MarkWarn
 	}
+	ui.Row(mark, extraName, shortTarget+"  "+syncCounts("up to date",
+		synced, skipped, countPart{result.Pruned, "pruned"}, preserved), totals.width)
 
 	for _, e := range result.Errors {
 		fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), e)
