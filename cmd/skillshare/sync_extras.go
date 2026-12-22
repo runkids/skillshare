@@ -103,7 +103,13 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	configDir := filepath.Dir(cfg.EffectiveSkillsSource())
 
 	// Auto-migrate legacy extras directories (flat → extras/<name>/)
-	if warnings := config.MigrateExtrasDir(configDir, cfg.Extras); len(warnings) > 0 {
+	if warnings := config.MigrateExtrasDir(configDir, cfg.Extras, config.MigrateExtrasOptions{
+		DryRun: dryRun,
+		ReservedPaths: []string{
+			cfg.EffectiveSkillsSource(),
+			cfg.EffectiveAgentsSource(),
+		},
+	}); len(warnings) > 0 {
 		for _, w := range warnings {
 			ui.Warning(w)
 		}
