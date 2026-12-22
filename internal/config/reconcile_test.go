@@ -56,6 +56,9 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
 		t.Fatal(err)
 	}
+	if entry := store.Get("_synced"); entry == nil || !entry.Tracked {
+		t.Fatal("reconcile cleared tracking for _synced")
+	}
 	loaded, err := install.LoadMetadata(sourceDir)
 	if err != nil {
 		t.Fatal(err)

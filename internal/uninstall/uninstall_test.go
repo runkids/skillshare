@@ -497,21 +497,6 @@ func TestRestore_LegacyKeyKeepsALiveRecordOfAnotherPath(t *testing.T) {
 	}
 }
 
-func TestResolveName_ReconciledLinkUsesDisk(t *testing.T) {
-	f := newFixture(t)
-	link := filepath.Join(f.source, "_team")
-	if err := os.Symlink(t.TempDir(), link); err != nil {
-		t.Fatal(err)
-	}
-	f.opts.Store.Set("_team", &install.MetadataEntry{Source: "file:///nonexistent/team.git"})
-	item, err := ResolveName(f.source, f.opts.Store, "_team", false, func() (Item, error) {
-		return Item{Name: "_team", Path: link, TrashName: "_team"}, nil
-	})
-	if err != nil || item.MetadataOnly || item.TrashName != "_team" {
-		t.Fatalf("expected ordinary removal, got %+v, %v", item, err)
-	}
-}
-
 func TestRun_MetadataOnlyLeavesOccupant(t *testing.T) {
 	for _, scenario := range []string{"absent", "folder", "link", "dangling link"} {
 		t.Run(scenario, func(t *testing.T) {

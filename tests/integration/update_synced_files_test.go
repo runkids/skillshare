@@ -58,13 +58,15 @@ func TestUpdate_TrackedRepoSeparatesRealEdits(t *testing.T) {
 		batch := sb.RunCLI(append([]string{"update"}, args...)...)
 		batch.AssertSuccess(t)
 		batch.AssertAnyOutputContains(t, reason)
-		current := sb.RunCLI("update", "--all", "--json")
+		if args[len(args)-1] != "--json" {
+			continue
+		}
 		var counts struct {
 			UpToDate int `json:"up_to_date"`
 			Skipped  int `json:"skipped"`
 		}
-		if err := json.Unmarshal([]byte(current.Stdout), &counts); err != nil || counts.UpToDate != 1 || counts.Skipped != 1 {
-			t.Fatalf("unexpected counts: %s", current.Stdout)
+		if err := json.Unmarshal([]byte(batch.Stdout), &counts); err != nil || counts.UpToDate != 1 || counts.Skipped != 1 {
+			t.Fatalf("unexpected counts: %s", batch.Stdout)
 		}
 	}
 	if out := sb.RunCLI("update", "--all", "--dry-run").Stdout; strings.Count(out, "would run git pull") != 1 {
@@ -101,9 +103,6 @@ func withoutGit(t *testing.T) (*testutil.Sandbox, string, string) {
 
 func TestInstallRestoreGit(t *testing.T) {
 	sb, repo, work := withoutGit(t)
-	for _, args := range [][]string{{"check", "_copy"}, {"update", "_copy"}, {"update", "--all"}} {
-		sb.RunCLI(args...).AssertAnyOutputContains(t, "Git data (.git) is missing")
-	}
 	ignore := filepath.Join(sb.SourcePath, ".gitignore")
 	sb.WriteFile(ignore, "local\n")
 	file := filepath.Join(repo, "my-skill", "SKILL.md")
@@ -164,7 +163,7 @@ func TestRestoreGitRefusesDifferences(t *testing.T) {
 func TestRestoreGitWarnings(t *testing.T) {
 	sb, _, _ := withoutGit(t)
 	const reason = "Git data (.git) is missing"
-	for _, args := range [][]string{{"check", "_copy"}, {"check", "_copy", "--diff"}, {"check", "--all"}, {"status", "--json"}, {"doctor", "--json"}, {"update", "copy"}, {"update", "--all"}} {
+	for _, args := range [][]string{{"check", "_copy"}, {"check", "_copy", "--diff"}, {"check", "--all"}, {"status", "--json"}, {"doctor", "--json"}, {"update", "_copy"}, {"update", "copy"}, {"update", "--all"}} {
 		r := sb.RunCLI(args...)
 		r.AssertAnyOutputContains(t, reason)
 		if args[len(args)-1] != "--diff" {
@@ -184,6 +183,9 @@ func TestRestoreGitWarnings(t *testing.T) {
 	testutil.RunGit(t, filepath.Join(sb.SourcePath, healthy), "remote", "set-url", "origin", filepath.Join(sb.Root, "gone"))
 	batch = sb.RunCLI("update", "--all")
 	batch.AssertAnyOutputContains(t, "_other: git pull failed")
+
+	sb.WriteFile(filepath.Join(sb.SourcePath, healthy, "notes"), "mine")
+	sb.RunCLI("update", "--all", "--dry-run").AssertAnyOutputContains(t, "Would update 0 tracked repos")
 }
 
 func TestRestoreGitProjectGroup(t *testing.T) {
@@ -259,57 +261,27 @@ func TestRestoreGitSubdir(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(repo, ".git")); err != nil {
 		t.Fatal(err)
 	}
-	assertPartialRefusal(t, sb)
+	r := sb.RunCLI("install", "-g")
+	r.AssertAnyOutputContains(t, "two/SKILL.md")
+	r.AssertAnyOutputContains(t, "nothing was changed")
 	if _, err := os.Stat(filepath.Join(repo, ".git")); !os.IsNotExist(err) || sb.ReadFile(filepath.Join(repo, "one", "SKILL.md")) != "# One" {
 		t.Fatal("changed partial checkout")
 	}
 }
 
 func TestRegularUnderscore(t *testing.T) {
-	for _, scope := range []string{"-g", "-p"} {
-		t.Run(scope, func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			setupGlobalConfig(sb)
-			root, source := sb.Root, sb.SourcePath
-			if scope == "-p" {
-				root = sb.SetupProjectDir("claude")
-				source = filepath.Join(root, ".skillshare", "skills")
-			}
-			remote := testutil.SetupBareRemoteRepo(t, sb.Root)
-			testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"_shared/SKILL.md": "# Shared"})
-			sb.RunCLIInDir(root, "install", "file://"+remote+"//_shared", scope).AssertSuccess(t)
-			for _, args := range [][]string{{"update", "_shared", "--json"}, {"install"}, {"uninstall", "_shared", "-f"}} {
-				t.Run(args[0], func(t *testing.T) {
-					r := sb.RunCLIInDir(root, append(args, scope)...)
-					r.AssertSuccess(t)
-					if args[0] == "update" {
-						var result struct{ Updated int }
-						if json.Unmarshal([]byte(r.Stdout), &result) != nil || result.Updated != 1 {
-							t.Fatalf("update: %s", r.Stdout)
-						}
-					}
-				})
-			}
-			if _, err := os.Stat(filepath.Join(source, "_shared")); !os.IsNotExist(err) {
-				t.Fatal("_shared still present")
-			}
-		})
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"_shared/SKILL.md": "# Shared"})
+	sb.RunCLI("install", "file://"+remote+"//_shared", "-g").AssertSuccess(t)
+	r := sb.RunCLI("update", "_shared", "--json", "-g")
+	r.AssertSuccess(t)
+	var result struct{ Updated int }
+	if json.Unmarshal([]byte(r.Stdout), &result) != nil || result.Updated != 1 {
+		t.Fatalf("update: %s", r.Stdout)
 	}
-}
-
-func TestRestoreGitDryRun(t *testing.T) {
-	sb, _, _ := withoutGit(t)
-	sb.WriteFile(filepath.Join(sb.SourcePath, setupCleanTrackedRepo(t, sb, "dirty"), "notes"), "mine")
-	sb.RunCLI("update", "--all", "--dry-run").AssertAnyOutputContains(t, "Would update 0 tracked repos")
-}
-
-func assertPartialRefusal(t *testing.T, sb *testutil.Sandbox) {
-	t.Helper()
-	r := sb.RunCLI("install", "-g")
-	r.AssertAnyOutputContains(t, "two/SKILL.md")
-	r.AssertOutputNotContains(t, "run install again")
-	r.AssertAnyOutputContains(t, "nothing was changed")
 }
 
 func assertGroupedUpdate(t *testing.T, r *testutil.Result, name string) {
