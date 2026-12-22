@@ -66,6 +66,24 @@ func (d *desired) skipGitRoot(root string) {
 	d.gitSkipped[root] = true
 }
 
+// takeOverGit drops a gone config's command records here and passes on its include record.
+func (pl *planner) takeOverGit(d gitDestination, state ledger) (keys []string) {
+	for key, r := range state.Records {
+		include := r.Path == d.includeTarget && r.Hash == digest([]byte(d.includeValue))
+		if r.Target != "git" || !ownerGone(r.Owner) || !include && (r.Path != d.hooksFile || r.Event == "") {
+			continue
+		}
+		delete(pl.p.state.Records, key)
+		keys = append(keys, key)
+		if include {
+			r.Owner, r.Root = pl.source.ConfigPath, d.root
+			key = elementKey(r.Owner, d.identity, r.Path, r.Event, "", 0)
+			pl.p.state.Records[key], keys = r, append(keys, key)
+		}
+	}
+	return keys
+}
+
 func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error) {
 	d := w.destination
 	s := pl.s.scopedFor(d.root)
@@ -133,7 +151,7 @@ func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error)
 			}
 			pl.p.state.Records[filekey] = record{Owner: owner, Target: "git", Path: d.hooksFile, Root: d.root, Hash: digest(w.content)}
 		}
-		f.keys = append(f.keys, filekey)
+		f.keys = append(pl.takeOverGit(d, state), filekey)
 		for _, key := range sortedKeys(wanted) {
 			next := wanted[key]
 			prior, had := state.Records[key]

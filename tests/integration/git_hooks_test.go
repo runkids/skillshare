@@ -84,6 +84,11 @@ func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
 }
 
 func testGitHooksRemovedWorktree(t *testing.T, deleteFile bool) {
+	t.Run("remove", func(t *testing.T) { testGitHooksTakeover(t, deleteFile, false) })
+	t.Run("recreate", func(t *testing.T) { testGitHooksTakeover(t, deleteFile, true) })
+}
+
+func testGitHooksTakeover(t *testing.T, deleteFile, recreate bool) {
 	sb := newHooksSandbox(t)
 	defer sb.Cleanup()
 	t.Setenv("HOME", sb.Home)
@@ -131,4 +136,25 @@ func testGitHooksRemovedWorktree(t *testing.T, deleteFile bool) {
 	if strings.Contains(r.Stdout+r.Stderr, owner) {
 		t.Fatal("still warned about the removed worktree after takeover")
 	}
+	if !strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
+		t.Fatal("project include missing after takeover")
+	}
+	if !recreate {
+		sb.RunCLIInDir(root, "hooks", "remove", "demo", "--sync", "-p").AssertSuccess(t)
+		if strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
+			t.Fatal("project include remained after removing the main checkout's hook")
+		}
+		return
+	}
+
+	testutil.RunGit(t, root, "worktree", "add", linked, "linked")
+	sb.WriteFile(owner, "targets: []\n")
+	before = map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
+	r = sb.RunCLIInDir(linked, "hooks", "sync", "-p")
+	for path, content := range before {
+		if sb.ReadFile(path) != content {
+			t.Errorf("sync in recreated worktree modified %s", path)
+		}
+	}
+	r.AssertSuccess(t)
 }
