@@ -606,7 +606,7 @@ func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, src, "ignored", "original")
 	writeAnalyzeSkill(t, src, "frontend/foo", "original")
-	for _, name := range []string{"ignored", "draft-local", "frontend__foo", "allowed"} {
+	for _, name := range []string{"ignored", "draft-local", "frontend__foo", "allowed", "notes__draft"} {
 		writeAnalyzeSkill(t, tgt, name, "local")
 	}
 	scan := func() []LocalSkillInfo {
@@ -620,24 +620,24 @@ func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 
 	// A dashboard selection can predate a change to the source rules.
 	selected := scan()
-	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\ndraft-*\nfrontend/foo\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\ndraft-*\ndraft\nfrontend/foo\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if got := scan(); len(got) != 1 || got[0].Name != "allowed" {
-		t.Errorf("expected only allowed, got %v", got)
+	if got := scan(); len(got) != 2 || got[0].Name != "allowed" || got[1].Name != "notes__draft" {
+		t.Errorf("expected allowed and notes__draft, got %v", got)
 	}
-	if _, _, local := CheckStatusMerge(tgt, src); local != 1 {
-		t.Errorf("merge: got %d local skills, want 1", local)
+	if _, _, local := CheckStatusMerge(tgt, src); local != 2 {
+		t.Errorf("merge: got %d local skills, want 2", local)
 	}
-	if _, _, local := CheckStatusCopy(tgt, src); local != 1 {
-		t.Errorf("copy: got %d local skills, want 1", local)
+	if _, _, local := CheckStatusCopy(tgt, src); local != 2 {
+		t.Errorf("copy: got %d local skills, want 2", local)
 	}
 	for _, dryRun := range []bool{true, false} {
 		result, err := PullSkills(selected, src, PullOptions{Force: true, DryRun: dryRun})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(result.Pulled, []string{"allowed"}) || !slices.Equal(result.Skipped, []string{"draft-local", "frontend__foo", "ignored"}) {
+		if !slices.Equal(result.Pulled, []string{"allowed", "notes__draft"}) || !slices.Equal(result.Skipped, []string{"draft-local", "frontend__foo", "ignored"}) {
 			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
 		}
 	}

@@ -80,6 +80,16 @@ const (
 // In copy mode, folders the manifest records are skillshare's copies; in merge
 // mode they are listed until sync prunes them, so collect can still keep them.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
+	var scan localClassifier
+	return scan.classify(targetPath, name, sourcePath, syncMode, manifest)
+}
+
+// A scan reads the source rules once, on the first eligible folder.
+type localClassifier struct {
+	ignore *skillignore.Matcher
+}
+
+func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
 	if utils.IsHidden(name) {
 		return NotLocal
 	}
@@ -99,16 +109,26 @@ func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Mani
 	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
 		return NotLocal
 	}
-	if disabledInSource(skillignore.ReadMatcher(sourcePath), name) {
+	if c.ignore == nil {
+		c.ignore = skillignore.ReadMatcher(sourcePath)
+	}
+	if disabledInSource(c.ignore, sourcePath, name) {
 		return NotLocal
 	}
 	return LocalSkill
 }
 
 // disabledInSource reports whether the source's ignore rules match a target
-// folder's name, or the nested path that name flattens.
-func disabledInSource(ignore *skillignore.Matcher, name string) bool {
-	return ignore.Match(name, true) || ignore.Match(utils.FlatNameToPath(name), true)
+// folder's name, or an existing nested source skill it represents.
+func disabledInSource(ignore *skillignore.Matcher, sourcePath, name string) bool {
+	if !ignore.HasRules() {
+		return false
+	}
+	if ignore.Match(name, true) {
+		return true
+	}
+	origin := migrationOrigin(&Manifest{}, sourcePath, name)
+	return origin != name && ignore.Match(origin, true)
 }
 
 // FindLocalSkills finds the skills collect can copy from a target directory:
@@ -150,8 +170,9 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		return nil, err
 	}
 
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
 		skillPath := filepath.Join(targetPath, entry.Name())
@@ -229,7 +250,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 	// Dashboard requests can arrive after the source rules have changed.
 	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, skill := range skills {
-		if disabledInSource(ignore, skill.Name) {
+		if disabledInSource(ignore, sourcePath, skill.Name) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = "disabled in source"
 			continue

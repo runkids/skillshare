@@ -1212,6 +1212,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 	manifest, _ := ReadManifest(targetPath)
 	absSource, _ := filepath.Abs(sourcePath)
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
 		if manifest.SkipsHidden(entry.Name()) {
 			continue
@@ -1224,7 +1225,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if ClassifyLocal(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
 			localCount++
 		}
 	}
