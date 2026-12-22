@@ -140,7 +140,7 @@ tracked repos が metadata に宣言されているがディスク上に存在�
 
 `missing_tracked_repos` フィールドは、欠落している tracked repos がない場合は省略されます。
 
-1 項目でも update に失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
+update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
 
 ### Agent の JSON 出力
 
