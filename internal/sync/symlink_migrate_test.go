@@ -186,6 +186,37 @@ func TestSymlinkSwitch_IgnoresOriginOutsideSource(t *testing.T) {
 	}
 }
 
+// The skill moved after the last copy, so its recorded place is stale.
+func TestSymlinkSwitch_EditedCopyOfMovedSkillIsNotRevived(t *testing.T) {
+	source, target := switchFixture(t)
+	if err := os.Rename(filepath.Join(source, "team"), filepath.Join(source, "archive")); err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(target, "team__guide", "SKILL.md")
+	writeSwitchFile(t, edited, "edited")
+	refused := func() {
+		t.Helper()
+		assertRefused(t, switchSync(source, target, false), target, "moved or uninstalled: team__guide")
+		assertSwitchFile(t, edited, "edited")
+	}
+	refused()
+	writeSwitchFile(t, filepath.Join(source, "team"), "a file where the folder was")
+	refused()
+	if err := os.Remove(filepath.Join(source, "team")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := switchSync(source, target, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"team", "team__guide"} {
+		if _, err := os.Stat(filepath.Join(source, name)); err == nil {
+			t.Errorf("the moved skill came back as %s", name)
+		}
+	}
+	assertSwitchFile(t, filepath.Join(source, "archive", "guide", "SKILL.md"), "shared")
+}
+
 // Merge mode records no origin for the link a user replaced with a folder.
 func TestSymlinkSwitch_FlatNameWithoutOriginIsTheNestedSkill(t *testing.T) {
 	source, target := switchFixture(t)

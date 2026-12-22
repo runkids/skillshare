@@ -43,7 +43,7 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 	}
 
 	plan := &migrationPlan{}
-	var differ, links []string
+	var differ, orphans, links []string
 	planned := map[string]string{} // place in the source → file that goes there
 	junk := skillignore.Compile([]string{".DS_Store", "__pycache__/"})
 
@@ -62,6 +62,16 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 		}
 
 		dstRoot := filepath.Join(sourcePath, migrationOrigin(manifest, sourcePath, name))
+		// The skill of an edited copy was moved or uninstalled since. Migrating
+		// the copy would bring that skill back at its old place.
+		if recorded := manifest.Managed[name]; entry.IsDir() && recorded != "" && recorded != manifestSymlink {
+			if _, err := os.Stat(filepath.Join(dstRoot, "SKILL.md")); err != nil {
+				if !force {
+					orphans = append(orphans, name)
+				}
+				continue
+			}
+		}
 		err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 			if err != nil {
 				return err
@@ -118,6 +128,9 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 	var problems []string
 	if len(differ) > 0 {
 		problems = append(problems, fmt.Sprintf("local files differ from the source: %s (copy your edits into the source, or run sync --force to discard them)", ListNames(differ)))
+	}
+	if len(orphans) > 0 {
+		problems = append(problems, fmt.Sprintf("edited copies of skills that were moved or uninstalled: %s (copy your edits into the source and remove these folders, or run sync --force to discard them)", ListNames(orphans)))
 	}
 	if len(links) > 0 {
 		problems = append(problems, fmt.Sprintf("links to other folders cannot move into the source: %s (remove them from the target first)", ListNames(links)))
