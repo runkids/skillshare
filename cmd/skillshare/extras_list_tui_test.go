@@ -195,4 +195,15 @@ func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
 	if _, err := m.doCollect("docs", dst); err == nil || !strings.Contains(err.Error(), "guide.md") {
 		t.Fatalf("expected ambiguous guide.md error, got %v", err)
 	}
+
+	writeTestFile(t, dst, "new.md", "new")
+	missing := filepath.Join(t.TempDir(), "missing")
+	extra := &m.projCfg.Extras[0]
+	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: missing, Mode: "copy"})
+	_, err := m.doCollect("docs", "")
+	for _, want := range []string{"collected 1 file(s)", "guide.md", "collect from " + missing} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected collect error containing %q, got %v", want, err)
+		}
+	}
 }
