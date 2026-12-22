@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -163,6 +164,7 @@ func createBackup(targetName string, dryRun bool) error {
 
 	spinner := ui.StartSpinner("Backing up targets...")
 	var results []backupResult
+	var errs []error
 	created := 0
 	failed := 0
 	for _, name := range names {
@@ -171,6 +173,7 @@ func createBackup(targetName string, dryRun bool) error {
 		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			failed++
 			continue
 		}
@@ -195,7 +198,7 @@ func createBackup(targetName string, dryRun bool) error {
 
 	fmt.Println()
 	printBackupDone(created, failed, "", spinner.Started())
-	return nil
+	return errors.Join(errs...)
 }
 
 // printBackupDone closes a backup run; what names the backed-up folders
