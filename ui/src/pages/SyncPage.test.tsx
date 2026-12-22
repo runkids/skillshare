@@ -593,6 +593,33 @@ describe('Sync page items a sync leaves alone', () => {
     expect(screen.getByRole('button', { name: 'Collect into source' })).toBeInTheDocument();
   });
 
+  it('lists a new skill in a plain _ folder apart from its namesake', async () => {
+    const paths = ['_drafts/a', 'drafts/a', '_team/a'];
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: paths.map((relPath) => ({
+        kind: 'skill',
+        flatName: relPath.replace('/', '__'),
+        relPath,
+        isInRepo: relPath === '_team/a',
+      })),
+    } as never);
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [
+        {
+          target: 'claude',
+          items: paths.map((p) => ({ skill: p.replace('/', '__'), action: 'link', reason: 'new' })),
+        },
+      ],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+    for (const name of ['_drafts/a', 'drafts/a', 'team/a'])
+      expect(await screen.findByText(name)).toBeInTheDocument();
+  });
+
   it('counts ignored skills by their file and links to its rules', async () => {
     vi.mocked(api.diff).mockResolvedValue({
       diffs: [],

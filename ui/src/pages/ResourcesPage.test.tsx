@@ -353,6 +353,41 @@ describe('Move to folder', () => {
   });
 });
 
+describe('Folder view', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('skillshare:resource-filters', '{"skill":{"group":"folder"}}');
+    vi.clearAllMocks();
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('_drafts/a', { isInRepo: false }), at('drafts/b'), at('_team/c')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as unknown as Awaited<
+      ReturnType<typeof api.getSyncMatrix>
+    >);
+  });
+
+  it('keeps a plain _ folder apart from its namesake, in headers and the filter', async () => {
+    const user = userEvent.setup();
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    mount();
+    for (const name of ['_drafts', 'drafts', 'team'])
+      expect(await screen.findByRole('button', { name })).toHaveAttribute('aria-expanded');
+
+    await user.click(screen.getByText('Folder', { selector: '[role=combobox] span' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'All',
+      '_drafts (1)',
+      'drafts (1)',
+      'team (1)',
+    ]);
+  });
+});
+
 describe('Uninstall a package', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -386,6 +421,26 @@ describe('Uninstall a package', () => {
         force: false,
       }),
     );
+  });
+
+  it('names a plain _ folder as written in the results', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('_drafts/a', { isInRepo: false }), at('drafts/b')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.batchUninstall).mockResolvedValue({
+      results: [
+        { name: '_drafts__a', success: true },
+        { name: 'drafts__b', success: false },
+      ],
+      summary: { succeeded: 1, failed: 1 },
+    } as Awaited<ReturnType<typeof api.batchUninstall>>);
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    expect(await screen.findByText('_drafts/a')).toBeInTheDocument();
+    expect(screen.getByText('drafts/b')).toBeInTheDocument();
   });
 
   it('still sends the nested skills of a linked folder root, which only unlinks', async () => {

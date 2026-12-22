@@ -989,8 +989,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     );
   };
 
+  // `_` and `__` spell a repository name only in a repository; a plain folder keeps its own.
+  const repoFolders = new Set(items.map(repoOf));
+  const folderSpelling = (key: string) => (repoFolders.has(key) ? formatTrackedRepoName(key) : key);
   const folderName = (key: string) =>
-    key === '' ? t('resources.folder.root') : formatTrackedRepoName(key);
+    key === '' ? t('resources.folder.root') : folderSpelling(key);
 
   const folderLabel = (g: FolderGroup) => (g.link ? g.link.name : folderName(g.key));
 
@@ -1787,9 +1790,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                   options={[
                     { value: 'all', label: 'All' },
                     ...[...folderIndex]
-                      .sort((a, b) =>
-                        formatTrackedRepoName(a[0]).localeCompare(formatTrackedRepoName(b[0])),
-                      )
+                      .sort((a, b) => folderSpelling(a[0]).localeCompare(folderSpelling(b[0])))
                       .map(([key, n]) => ({
                         value: `/${key}`,
                         label: `${folderName(key)} (${n})`,

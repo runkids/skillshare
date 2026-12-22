@@ -8,6 +8,7 @@ import {
   descendantCount,
   nestSkills,
   outermost,
+  parentPath,
   sortSkills,
   withAncestors,
 } from './resourceGrouping';
@@ -105,6 +106,28 @@ describe('groupByFolder', () => {
       ['', ['root']],
       ['work', ['b', 'a']],
     ]);
+  });
+
+  it('orders folders by the label each one shows', () => {
+    const groups = groupByFolder([
+      skill('work/a'),
+      skill('_zeta/b'),
+      skill('_beta/c', { isInRepo: true }),
+    ]);
+
+    expect(groups.map((g) => g.key)).toEqual(['_zeta', '_beta', 'work']);
+  });
+});
+
+describe('parentPath', () => {
+  it('keeps plain folder names distinct and formats only a tracked repo', () => {
+    expect(
+      [
+        skill('_drafts/a'),
+        skill('drafts/b'),
+        skill('org/_repo/skills/c', { isInRepo: true, repoPath: 'org/_repo' }),
+      ].map((s) => parentPath(s)),
+    ).toEqual(['_drafts', 'drafts', 'org/_repo/skills']);
   });
 });
 

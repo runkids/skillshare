@@ -221,6 +221,33 @@ describe('UpdatePage', () => {
     });
   });
 
+  it('keeps a plain _ folder apart from its namesake in the folder filter', async () => {
+    const installed = (relPath: string, isInRepo = false) => ({
+      ...nestedSkill,
+      name: relPath.split('/').pop()!,
+      flatName: relPath.replace(/\//g, '__'),
+      relPath,
+      isInRepo,
+    });
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [installed('_drafts/a'), installed('drafts/b'), installed('_team/c', true)],
+    });
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByText('Folder', { selector: '[role=combobox] span' }));
+
+    // _team is the tracked repo, so its folder reads as the repo name.
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'All3',
+      '_drafts1',
+      'drafts1',
+      'team1',
+    ]);
+  });
+
   it('updates an agent repo as an agent, by its folder', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({
       resources: [

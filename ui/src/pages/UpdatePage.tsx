@@ -907,6 +907,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   });
   const folders = new Map<string, number>();
   for (const u of filterable) folders.set(unitFolder(u), (folders.get(unitFolder(u)) ?? 0) + 1);
+  const repoFolders = new Set(filterable.filter((u) => u.isRepo).map((u) => u.name));
+  const folderSpelling = (key: string) => (repoFolders.has(key) ? formatTrackedRepoName(key) : key);
   const statusLabel: Record<UpdateStatus, string> = {
     updates: t('update.check.updateAvailable'),
     modified: t('update.check.dirty'),
@@ -1762,13 +1764,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                       return [
                         countOption('all', t('resources.status.all'), base.length, current),
                         ...[...folders.keys()]
-                          .sort((a, b) =>
-                            formatTrackedRepoName(a).localeCompare(formatTrackedRepoName(b)),
-                          )
+                          .sort((a, b) => folderSpelling(a).localeCompare(folderSpelling(b)))
                           .map((key) =>
                             countOption(
                               `/${key}`,
-                              key === '' ? t('resources.folder.root') : formatTrackedRepoName(key),
+                              key === '' ? t('resources.folder.root') : folderSpelling(key),
                               base.filter((u) => unitFolder(u) === key).length,
                               current,
                             ),

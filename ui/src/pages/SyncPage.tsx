@@ -339,11 +339,14 @@ export default function SyncPage() {
             .map((e) => e.target),
         );
   // Show a skill by its source path; flattened target names (_repo__skills__x) are hard to read.
-  const relPaths = new Map(skillList.map((s) => [s.flatName, s.relPath]));
-  const display = (r: ChangeRow) =>
-    r.part === 'skill'
-      ? formatTrackedRepoName(relPaths.get(r.name) ?? r.name.replace(/__/g, '/'))
-      : r.name;
+  const listed = new Map(skillList.map((s) => [s.flatName, s]));
+  const display = (r: ChangeRow) => {
+    if (r.part !== 'skill') return r.name;
+    const skill = listed.get(r.name);
+    // A plain folder keeps its own spelling; a row the list does not name reads as before.
+    if (skill && !skill.isInRepo) return skill.relPath;
+    return formatTrackedRepoName(skill?.relPath ?? r.name.replace(/__/g, '/'));
+  };
   // A filter narrows what is listed; Sync still writes every target.
   // An MCP or hooks row names its Agent and keeps its project apart, as the root it is declared
   // under; read it as that project's target, `<project>@<tool>`, so it shows and filters as one.
