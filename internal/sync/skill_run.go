@@ -14,6 +14,10 @@ import (
 // other than the source. Force replaces the link.
 var ErrSymlinkConflict = errors.New("conflict")
 
+// ErrLocalEdits marks a switch to symlink mode that stopped to keep the
+// target's own edits. Force discards them.
+var ErrLocalEdits = errors.New("local edits would be lost")
+
 // SkillTarget is one target a skill sync visits.
 type SkillTarget struct {
 	Name   string
