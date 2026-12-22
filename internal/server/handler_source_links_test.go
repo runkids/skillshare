@@ -249,8 +249,8 @@ func TestHandleRemoveSourceLink_ProjectForgetsRecord(t *testing.T) {
 		t.Fatalf("project record retained: %d %s %v", rr.Code, rr.Body.String(), err)
 	}
 	cfg, err := config.LoadProject(root)
-	if err != nil || len(cfg.Skills) != 0 || len(s.projectCfg.Skills) != 0 {
-		t.Fatalf("project declaration retained: %+v %v", cfg, err)
+	if err != nil || len(cfg.Skills) != 1 || len(s.projectCfg.Skills) != 1 {
+		t.Fatalf("project declaration lost: %+v %v", cfg, err)
 	}
 	if entry := trash.FindByName(s.trashBase(), "_team"); entry == nil {
 		t.Fatal("project link not trashed")

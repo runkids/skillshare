@@ -254,7 +254,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock := false
 		if _, err := os.Stat(destPath); err == nil {
-			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
+			// A reused link can point at an authored skill with no install record.
+			if locked == "" || (!opts.Force && (!opts.Update || (store.GetExact(displayName) == nil && !IsGitRepo(destPath)))) ||
+				InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -136,13 +135,6 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 	if res.MetadataErr != nil {
 		warning = fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
 		log.Printf("warning: %s", warning)
-	}
-	if s.IsProjectMode() {
-		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, []string{strings.TrimRight(name, `/\`)}); err != nil {
-			msg := fmt.Sprintf("Unlinked, but could not update project config or lockfile: %v", err)
-			log.Printf("warning: %s", msg)
-			warning = strings.TrimSpace(warning + " " + msg)
-		}
 	}
 	if res.ReloadErr != nil {
 		log.Printf("warning: failed to reload skills metadata: %v", res.ReloadErr)
