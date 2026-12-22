@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -209,9 +210,7 @@ func TestInstall_Into_DryRunLinks(t *testing.T) {
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
 	repo := "file://" + createMultiSkillGitRepo(t, sb, "batch", []string{"one", "two", "three"})
-	if err := os.Symlink(t.TempDir(), filepath.Join(sb.SourcePath, "alias")); err != nil {
-		t.Fatal(err)
-	}
+	sb.CreateSymlink(t.TempDir(), filepath.Join(sb.SourcePath, "alias"))
 	refused := sb.RunCLI("install", repo, "--all", "--into", "alias/new", "-g", "--dry-run")
 	refused.AssertFailure(t)
 	refused.AssertAnyOutputContains(t, "is a link")
@@ -219,4 +218,32 @@ func TestInstall_Into_DryRunLinks(t *testing.T) {
 	sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
 	writeSkill(t, sb.Root, "notes", "notes", "notes")
 	sb.RunCLI("install", filepath.Join(sb.Root, "notes"), "--into", "alias", "-g", "--dry-run").AssertSuccess(t)
+}
+
+func TestInstall_Into_DryRunRefusesConfigLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.CreateSymlink(t.TempDir(), filepath.Join(project, ".skillshare", "skills", "team"))
+	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: team\n"
+	for _, mode := range []string{"single", "grouped"} {
+		t.Run(mode, func(t *testing.T) {
+			sb.WriteProjectConfig(project, config)
+			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+			result.AssertAnyOutputContains(t, "is a link")
+		})
+		config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n"
+	}
+}
+
+func TestInstall_Into_DryRunRefusesTrackedAgentFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "team"), "file")
+	repo := "file://" + createMultiSkillGitRepo(t, sb, "agents-repo", []string{"one"})
+	result := sb.RunCLI("install", repo, "--track", "--kind", "agent", "--into", "team", "-g", "--dry-run")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "not a directory")
 }

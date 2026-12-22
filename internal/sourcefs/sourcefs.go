@@ -83,6 +83,24 @@ func Create(dir string, follow ...*sourcewalk.Follow) (*Root, error) {
 	return Open(dir, follow...)
 }
 
+// EnsureDirIn validates a directory without creating it during a dry run.
+func EnsureDirIn(dir, name string, dryRun bool, follow *sourcewalk.Follow) error {
+	name = filepath.FromSlash(name)
+	if !dryRun {
+		return MkdirAllIn(dir, name, follow)
+	}
+	r, err := Open(dir, follow)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	// Check the group as a parent so a followed top-level link is allowed.
+	return r.CheckParent(filepath.Join(name, "skill"))
+}
+
 // MkdirAllIn creates name below the source root dir, creating the root when
 // it is missing. It is for callers that write nothing else.
 func MkdirAllIn(dir, name string, follow ...*sourcewalk.Follow) error {
@@ -202,9 +220,8 @@ func (r *Root) CheckNoLink(name string) error {
 }
 
 // CheckParent refuses name when any existing component above the last one is
-// a link. A move out of the source (trash) uses it: renaming the last
-// component never follows it, but a link above it would move content that
-// lives outside the source.
+// a link or a non-directory. Trash can rename a final link safely, but a
+// link above it would move content that lives outside the source.
 func (r *Root) CheckParent(name string) error {
 	if l, rest, ok, err := r.through(name); ok || err != nil {
 		if err != nil {
@@ -216,11 +233,7 @@ func (r *Root) CheckParent(name string) error {
 }
 
 func (r *Root) checkComponents(name string, includeLast bool) error {
-	name = filepath.Clean(name)
-	if name == "." {
-		return nil
-	}
-	parts := strings.Split(name, string(filepath.Separator))
+	parts := strings.Split(filepath.Clean(name), string(filepath.Separator))
 	if !includeLast {
 		parts = parts[:len(parts)-1]
 	}
@@ -237,6 +250,9 @@ func (r *Root) checkComponents(name string, includeLast bool) error {
 		abs := filepath.Join(r.dir, prefix)
 		if utils.IsLinkMode(abs, info.Mode()) {
 			return &LinkError{Path: abs}
+		}
+		if !includeLast && !info.IsDir() {
+			return fmt.Errorf("%s is not a directory", abs)
 		}
 	}
 	return nil

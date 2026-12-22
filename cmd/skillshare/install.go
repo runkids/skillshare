@@ -346,19 +346,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
 	}
-	if opts.DryRun {
-		src, err := sourcefs.Open(sourceDir, opts.SourceFollow)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		defer src.Close()
-		// Check the group as a parent so a followed top-level link is allowed.
-		return src.CheckParent(filepath.Join(opts.Into, "skill"))
-	}
-	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
+	return sourcefs.EnsureDirIn(sourceDir, opts.Into, opts.DryRun, opts.SourceFollow)
 }
 
 // checkIntoFolder reports why opts.Into is no place for an install, with the
