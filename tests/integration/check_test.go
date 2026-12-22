@@ -995,3 +995,55 @@ func TestCheckProject_RelativeLocalSource_DetectsChangeUntilUpdated(t *testing.T
 		t.Fatalf("after update: status = %q, want up_to_date", got)
 	}
 }
+
+func TestCheck_LocalSourceDirectorySymlink(t *testing.T) {
+	for _, mode := range []string{"global", "project"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.Root
+			flag := "-g"
+			if mode == "project" {
+				root = sb.SetupProjectDir("claude")
+				flag = "-p"
+			} else {
+				setupGlobalConfig(sb)
+			}
+
+			file := filepath.Join(root, "diary", "SKILL.md")
+			const header = "---\nname: diary\ndescription: Notes\n---\n"
+			sb.WriteFile(file, header+"Notes")
+			sb.CreateSymlink("diary", filepath.Join(root, "alias"))
+			for _, name := range []string{"diary", "alias"} {
+				sb.RunCLIInDir(root, "install", "./"+name, "--name", name, flag).AssertSuccess(t)
+			}
+
+			assertStatus := func(want string) {
+				t.Helper()
+				result := sb.RunCLIInDir(root, "check", flag, "--json")
+				result.AssertSuccess(t)
+				var output checkOutput
+				if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+					t.Fatal(err)
+				}
+				status := make(map[string]string)
+				for _, skill := range output.Skills {
+					status[skill.Name] = skill.Status
+				}
+				for _, name := range []string{"diary", "alias"} {
+					if status[name] != want {
+						t.Fatalf("%s status = %q, want %q", name, status[name], want)
+					}
+				}
+			}
+
+			assertStatus("up_to_date")
+			sb.WriteFile(file, header+"Updated notes")
+			assertStatus("update_available")
+			sb.RunCLIInDir(root, "update", "--all", flag).AssertSuccess(t)
+			assertStatus("up_to_date")
+			sb.RunCLIInDir(root, "update", "alias", flag).AssertSuccess(t)
+			assertStatus("up_to_date")
+		})
+	}
+}

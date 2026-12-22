@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 // LocalSourceStatus compares the files at a local install's recorded source
@@ -39,7 +40,8 @@ func LocalSourceStatus(entry *install.MetadataEntry, baseDir string) (status, me
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
 		return "error", "local source not found: " + path
 	}
-	hashes, err := install.ComputeFileHashes(path)
+	// filepath.Walk does not follow a directory symlink at the source root.
+	hashes, err := install.ComputeFileHashes(sourcewalk.Canonical(path))
 	if err != nil {
 		return "error", "cannot read local source: " + err.Error()
 	}
