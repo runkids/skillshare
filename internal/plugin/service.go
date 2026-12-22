@@ -1061,7 +1061,9 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
 		failChange(h.Error, h.ErrorKey, h.ErrorArgs)
 	}
-	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") && (c.Action == "update" || c.Action == "remove") {
+	reinstall := r.Action == "update" && c.Action == "install"
+	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") &&
+		(c.Action == "update" || c.Action == "remove" || reinstall) {
 		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
 			c.Failed = true
 			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil

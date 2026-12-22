@@ -130,6 +130,11 @@ func (s *Service) previewLocalCopy(target, id string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := os.Lstat(dest); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
 	marker, config, err := s.localOwnershipPaths(root, base, id)
 	if err != nil {
 		return err

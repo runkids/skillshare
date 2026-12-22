@@ -79,6 +79,8 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 			if target == "cursor" {
 				manifest = ".cursor-plugin/plugin.json"
 			}
+			// Keep the folder recognizable when the target's manifest is renamed.
+			writePluginFile(t, source, ".claude-plugin/plugin.json", `{"name":"demo","version":"1"}`)
 			writePluginFile(t, source, manifest, `{"name":"demo","version":"1"}`)
 			writePluginFile(t, source, "skills/demo/SKILL.md", "hello")
 			s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
@@ -105,6 +107,24 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 			applyPluginRequest(t, s, Request{Action: "update", Name: "demo"})
 			if data, _ := os.ReadFile(installed); string(data) != "updated" {
 				t.Fatal("source update not applied")
+			}
+			dest := filepath.Join(root, "demo")
+			path := filepath.Join(dest, manifest)
+			if err := os.Rename(path, path+".bak"); err != nil {
+				t.Fatal(err)
+			}
+			writePluginFile(t, source, "skills/demo/SKILL.md", "reinstalled")
+			update := Request{Action: "update", Name: "demo", Targets: []string{target}}
+			plan, err := s.Preview(context.Background(), update)
+			if err != nil || plan.Blocked || len(plan.Changes) != 1 || plan.Changes[0].Action != "install" || !plan.Changes[0].Failed || !strings.Contains(plan.Changes[0].Message, "Local plugin files were edited locally") {
+				t.Fatalf("renamed manifest preview: %+v, %v", plan, err)
+			}
+			if err := os.RemoveAll(dest); err != nil {
+				t.Fatal(err)
+			}
+			applyPluginRequest(t, s, update)
+			if data, err := os.ReadFile(installed); err != nil || string(data) != "reinstalled" {
+				t.Fatalf("missing folder was not restored: %q, %v", data, err)
 			}
 			remove := Request{Action: "remove", Name: "demo", Targets: []string{target}}
 			beforeEdit, err := s.Preview(context.Background(), remove)
