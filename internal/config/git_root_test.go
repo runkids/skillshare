@@ -93,11 +93,11 @@ func TestGitRootSources(t *testing.T) {
 		{"skills scope", Config{}, map[string]bool{".": true}, nil},
 		{"kept extra", Config{GitRoot: "root", Source: filepath.Join(out, "skills"), Extras: []ExtraConfig{{Name: "rules", Source: rules}}}, map[string]bool{"skills": false, "agents": true, "extras": false, "extras/rules": true}, []string{"skills", "extras"}},
 		{"project files", Config{GitRoot: "root", Projects: map[string]ManagedProject{
-			"missing": {Name: "demo", Extras: []ExtraConfig{{Name: "a", File: "a.md", Source: out}, {Name: "b", File: "b.md"}}},
+			filepath.Join(out, "missing"): {Name: "demo", Extras: []ExtraConfig{{Name: "a", File: "a.md", Source: out}, {Name: "b", File: "b.md"}}},
 		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/demo/a.md": false, "extras/projects/demo/b.md": true}, []string{"extras/projects/demo/a.md"}},
 		{"missing projects", Config{GitRoot: "root", Projects: map[string]ManagedProject{
-			"one": {Name: "one", Extras: []ExtraConfig{{Name: "a", Source: out}}},
-			"two": {Name: "two", Extras: []ExtraConfig{{Name: "b", Source: out}}},
+			filepath.Join(out, "one"): {Name: "one", Extras: []ExtraConfig{{Name: "a", Source: out}}},
+			filepath.Join(out, "two"): {Name: "two", Extras: []ExtraConfig{{Name: "b", Source: out}}},
 		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/one": false, "extras/projects/two": false}, []string{"extras/projects/one", "extras/projects/two"}},
 		{"moved parent", Config{GitRoot: "root", ExtrasSource: out, Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": false}, []string{"extras"}},
 		{"linked default", Config{GitRoot: "root", Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/rules": false}, []string{"extras/rules"}},

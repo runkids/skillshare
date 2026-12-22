@@ -87,6 +87,11 @@ beforeEach(() => {
   });
 });
 
+const warned = {
+  success: true,
+  message: 'pushed successfully\nWarning: agents source /home/me/agents is not backed up',
+};
+
 describe('updates from another computer', () => {
   const conflicts = {
     localHash: 'local-head',
@@ -186,6 +191,7 @@ describe('updates from another computer', () => {
 
   it('syncs both ways: commits, pulls, then pushes', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
+    vi.mocked(api.push).mockResolvedValue(warned);
     mount();
     await syncBothWays();
     await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
@@ -194,6 +200,8 @@ describe('updates from another computer', () => {
       (fn) => vi.mocked(fn).mock.invocationCallOrder[0],
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(await screen.findByText('Synced with the remote')).toBeTruthy();
+    expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
   });
 
   it('stops before pushing when syncing both ways hits a conflict', async () => {
@@ -263,44 +271,48 @@ describe('updates from another computer', () => {
   });
 });
 
-describe('a push that leaves a source out of the backup', () => {
-  const warned = {
-    success: true,
-    message: 'pushed successfully\nWarning: agents source /home/me/agents is not backed up',
-  };
+describe('push result notes', () => {
   const commitAndPush = () => click('Commit and push');
 
   it.each([
-    ['commit and push', {}, commitAndPush, 'Changes committed and pushed'],
+    ['commit and push', {}, commitAndPush, 'Changes committed and pushed', warned, true],
+    [
+      'commit and push without warnings',
+      {},
+      commitAndPush,
+      'Changes committed and pushed',
+      { success: true, message: 'pushed successfully' },
+      false,
+    ],
     [
       'push of existing commits',
       { isDirty: false, files: [], ahead: 2 },
       () => click('Push 2 commits'),
       'Pushed 2 commits',
+      warned,
+      true,
     ],
-    ['sync both ways', {}, syncBothWays, 'Synced with the remote'],
-    ['sync both ways to an empty remote', {}, syncBothWays, 'Synced with the remote'],
-  ])('keeps the warning on screen after %s', async (name, changes, start, done) => {
-    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, ...changes });
-    vi.mocked(api.push).mockResolvedValue(warned);
-    if (name.endsWith('empty remote')) {
-      vi.mocked(api.pull).mockRejectedValueOnce(
-        new ApiError(400, 'empty', { code: 'remote_empty' }),
-      );
-    }
-    mount();
-    await start();
-    expect(await screen.findByText(done)).toBeTruthy();
-    expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
-  });
-
-  it('leaves no note after a push without a warning', async () => {
-    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    mount();
-    await commitAndPush();
-    expect(await screen.findByText('Changes committed and pushed')).toBeTruthy();
-    expect(screen.queryByText('pushed successfully')).toBeNull();
-  });
+    ['sync both ways to an empty remote', {}, syncBothWays, 'Synced with the remote', warned, true],
+  ])(
+    'shows the expected note after %s',
+    async (name, changes, start, done, response, hasWarning) => {
+      vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, ...changes });
+      vi.mocked(api.push).mockResolvedValue(response);
+      if (name.endsWith('empty remote')) {
+        vi.mocked(api.pull).mockRejectedValueOnce(
+          new ApiError(400, 'empty', { code: 'remote_empty' }),
+        );
+      }
+      mount();
+      await start();
+      expect(await screen.findByText(done)).toBeTruthy();
+      if (hasWarning) {
+        expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
+      } else {
+        expect(screen.queryByText(response.message)).toBeNull();
+      }
+    },
+  );
 });
 
 describe('discard changes', () => {

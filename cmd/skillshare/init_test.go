@@ -272,7 +272,7 @@ func TestCommitSourceFiles_WarnsSourceLinkAtConfigRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := captureStdout(t, func() {
-		if err := commitSourceFiles(repo, &config.Config{Source: skills}); err != nil {
+		if err := commitSourceFiles(repo, &config.Config{GitRoot: "root", Source: skills}); err != nil {
 			t.Fatal(err)
 		}
 	})

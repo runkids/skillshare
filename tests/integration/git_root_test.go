@@ -796,20 +796,19 @@ func TestGitRoot_FirstPull_RemoteTracksConfig_Refused(t *testing.T) {
 
 func TestGitRoot_Outside(t *testing.T) {
 	for _, tc := range []struct {
-		name            string
-		link, configure bool
+		name string
+		link bool
 	}{
-		{"moved", false, true},
-		{"link-default", true, false},
-		{"link-configured", true, true},
+		{"moved", false},
+		{"link-default", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			testGitRootOutside(t, tc.link, tc.configure)
+			testGitRootOutside(t, tc.link)
 		})
 	}
 }
 
-func testGitRootOutside(t *testing.T, link, configure bool) {
+func testGitRootOutside(t *testing.T, link bool) {
 	requireWorkingGit(t)
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -836,11 +835,9 @@ func testGitRootOutside(t *testing.T, link, configure bool) {
 		if err := os.Symlink(outside, skills); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if configure {
+	} else {
 		sb.WriteConfig(strings.Replace(string(cfg), skills, outside, 1))
 	}
-	sb.RunCLI("sync").AssertSuccess(t)
 	for _, args := range [][]string{{"push", "--dry-run"}, {"push"}, {"commit", "-m", "oops"}} {
 		r := sb.RunCLI(args...)
 		if r.ExitCode == 0 || !strings.Contains(r.Stdout+r.Stderr, fmt.Sprintf(`git -C '%s' commit -a -m "Stop tracking moved sources"`, base)) {

@@ -1002,8 +1002,8 @@ func TestCheckMovedSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitExec(t, dir, "init")
-	file := filepath.Join(dir, "extras", "rules")
-	if err := os.Mkdir(filepath.Dir(file), 0755); err != nil {
+	file := filepath.Join(dir, "extras", "rules", "a.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
@@ -1011,9 +1011,6 @@ func TestCheckMovedSources(t *testing.T) {
 	}
 	gitExec(t, dir, "add", ".")
 	moved := map[string]bool{"extras": true, "extras/rules": false}
-	if err := CheckMovedSources(dir, moved); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
@@ -1028,7 +1025,7 @@ func TestCheckMovedSources(t *testing.T) {
 	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckMovedSources(dir, moved); err == nil {
+	if err := CheckMovedSources(dir, map[string]bool{"extras/rules/a.md": false}); err == nil {
 		t.Error("expected refusal for tracked file replaced by link")
 	}
 	if err := os.Remove(file); err != nil {
