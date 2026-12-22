@@ -172,13 +172,13 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, 루트의 `plugin.json` 또는 `agy`가 허용하는 Claude 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | Grok Build | `.grok-plugin/plugin.json` 또는 Claude 매니페스트 | import/remove만 가능. 설치에는 네이티브 trust 필요 | 아니요 | 네이티브로 업데이트 |
-| Tern | 루트 `plugin.toml` | Yes | No | 검토한 스냅샷을 `--force`로 다시 설치 |
+| Tern | `plugin.toml` | Yes | No | 검토한 스냅샷을 `--force`로 다시 설치 |
 | Muse Code | `.muse-plugin/plugin.json`, Claude 또는 Codex 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 새로고침된 스냅샷을 다시 설치. Muse에서 비활성화한 plugin은 비활성화 유지 |
 | Kimi Code | `kimi.plugin.json` 또는 `.kimi-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Hermes | `.hermes-plugin/plugin.yaml` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Devin | `.devin-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 
-Tern은 저장소 루트의 `plugin.toml`만 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다. CLI가 없으면 대상을 지정하지 않은 sync는 Tern을 건너뛰고 다른 Tern 작업은 차단됩니다.
+Tern은 패키지 디렉터리의 `plugin.toml`을 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다. CLI가 없으면 대상을 지정하지 않은 sync는 Tern을 건너뛰고 다른 Tern 작업은 차단됩니다.
 
 Kimi의 비대화형 lifecycle, Hermes의 profile inventory/consent, Devin의 로컬 inventory/trust/cloud 구분은 아직 이러한 adapter들에 의해 검증되지 않았습니다. 이들의 형식은 discovery 중에 표시되지만, 설치는 사유와 함께 비활성화됩니다. source가 target을 선언한다고 해서 Skillshare가 이를 관리할 수 있다는 의미는 아닙니다. `list --json`과 `discover --json`은 허용된 작업과 함께 `targetDefinitions`를 포함합니다. discovery는 또한 각 형식의 버전, 구성 요소, entry, 검증 문제에 대한 `targetInfo`를 노출합니다. 손상된 매니페스트는 해당 target에만 격리되며, 잘못된 카탈로그는 유효한 형식을 숨기지 않고 경고로 보고됩니다.
 

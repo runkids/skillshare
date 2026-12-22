@@ -39,7 +39,7 @@ Cursor와 Antigravity 데스크톱은 대신 로컬 플러그인 디렉터리에
 컨테이너 안에서 실행되는 대시보드는 호스트 머신에만 설치된 플러그인을 관리할 수
 없습니다. 로컬 CLI를 사용하거나, 네이티브 클라이언트 옆에서 Skillshare를 실행하세요.
 
-Tern은 저장소 루트의 `plugin.toml`만 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다. CLI가 없으면 대상을 지정하지 않은 sync는 Tern을 건너뛰고 다른 Tern 작업은 차단됩니다.
+Tern은 패키지 디렉터리의 `plugin.toml`을 검색합니다. Skillshare는 Tern CLI로 전역 플러그인만 관리합니다. CLI가 없으면 대상을 지정하지 않은 sync는 Tern을 건너뛰고 다른 Tern 작업은 차단됩니다.
 
 설치 Target은 **Claude Code, Codex, Cursor, Antigravity Desktop, Antigravity CLI,
 GitHub Copilot CLI, Muse Code, Tern, Pi, OpenCode**입니다. Grok은 import 전에 네이티브 설치와 신뢰

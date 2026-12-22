@@ -462,7 +462,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 				c.block("plugins.problem.pathEscapes", "Plugin path escapes the marketplace: "+rel, map[string]string{"path": rel})
 			default:
 				dir := filepath.Join(root, clean)
-				found, err := inspectPackage(dir, clean == ".", explicit...)
+				found, err := inspect(dir, explicit...)
 				ompPackage := false
 				if info, ok := found.TargetInfo["omp"]; path == ".omp-plugin/marketplace.json" && ok && info.Manifest == "package.json" && (info.Problem == "" || info.ProblemKey == "plugins.problem.ompName") {
 					// A marketplace names an OMP package independently of its optional npm name.

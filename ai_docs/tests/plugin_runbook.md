@@ -105,7 +105,7 @@ PATH=/tmp/skillshare-plugin-clients/node_modules/.bin:$PATH SKILLSHARE_PLUGIN_EX
 - Antigravity CLI uses `agy`, separate from the desktop alias. Native 1.2.6
   install/list/remove was checked separately with isolated HOME/XDG directories.
 - Kimi/Hermes/Devin remain discovery-only. Grok install/update requires native trust.
-- Tern (fake CLI) installs the reviewed snapshot, updates with --force, imports by id and removes by id. Only a root plugin.toml qualifies.
+- Tern (fake CLI) installs the reviewed snapshot, updates with --force, imports by id and removes by id. Discovery reads plugin.toml in the package directory.
 - Muse Code (fake CLI) installs the snapshot, rebinds only a moved Skillshare snapshot,
   never replaces or removes a plugin installed from the user's own folder, keeps a disabled plugin
   disabled through update and `manage`, and removes without `--delete-data`. Skillshare

@@ -31,7 +31,7 @@ Codex 的話，Codex 桌面 app 內附的 CLI 也算；Codex 裝在其他位置�
 Cursor 與 Antigravity desktop 則是直接在其本機 plugin 目錄中接收完整的檔案。
 在容器中執行的 dashboard 無法管理僅安裝在主機上的 plugin。請改用本機 CLI，或將 Skillshare 與原生 client 並行執行。
 
-Tern 僅辨識儲存庫根目錄的 `plugin.toml`。Skillshare 透過 Tern CLI 管理全域外掛，不支援專案外掛。缺少 CLI 時，未指定目標的 sync 會略過 Tern，其他 Tern 操作會遭封鎖。
+Tern 辨識外掛套件目錄的 `plugin.toml`。Skillshare 透過 Tern CLI 管理全域外掛，不支援專案外掛。缺少 CLI 時，未指定目標的 sync 會略過 Tern，其他 Tern 操作會遭封鎖。
 
 安裝 target 包含 **Claude Code、Codex、Cursor、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Tern、Pi 與 OpenCode**。Grok 需要先在原生環境安裝並信任後才能匯入。

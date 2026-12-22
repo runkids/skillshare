@@ -37,7 +37,7 @@ Cursor 与 Antigravity 桌面版则会在其本地 plugin 目录中直接接收�
 运行在容器内的控制台，无法管理只安装在主机上的 plugin。
 请改用本地 CLI，或让 Skillshare 与这些原生客户端运行在同一台机器上。
 
-Tern 仅识别仓库根目录的 `plugin.toml`。Skillshare 通过 Tern CLI 管理全局插件，不支持项目插件。缺少 CLI 时，未指定目标的 sync 会跳过 Tern，其他 Tern 操作会被阻止。
+Tern 识别插件包目录的 `plugin.toml`。Skillshare 通过 Tern CLI 管理全局插件，不支持项目插件。缺少 CLI 时，未指定目标的 sync 会跳过 Tern，其他 Tern 操作会被阻止。
 
 安装目标为 **Claude Code、Codex、Cursor、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Tern、Pi 与 OpenCode**。Grok 在导入前需要先完成原生安装

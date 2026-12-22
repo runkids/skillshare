@@ -344,7 +344,7 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
   updates require known native enabled state (`agy plugin list --json`); disabled or
   imported installations must be updated in agy.
 - Grok install/update requires native trust; never add `--trust` automatically.
-- Tern (global only) reads a root `plugin.toml`. It runs `tern plugin install <path>`
+- Tern (global only) reads `plugin.toml` in the package directory. It runs `tern plugin install <path>`
   on the reviewed snapshot, adds `--force` for updates, reads `tern plugin list --json`
   for check and import, and runs `tern plugin remove <id>` for removal.
 - Muse (global only) reads an Agent Plugins root manifest, `.muse-plugin`, `.claude-plugin`

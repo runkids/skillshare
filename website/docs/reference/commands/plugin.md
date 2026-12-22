@@ -208,13 +208,13 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, root `plugin.json`, or Claude manifest accepted by `agy` | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude manifest, or Agent Plugins root manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | Grok Build | `.grok-plugin/plugin.json` or Claude manifest | Import/remove only; native trust required for install | No | Update natively |
-| Tern | Root `plugin.toml` | Yes | No | Reinstall the reviewed snapshot with `--force` |
+| Tern | `plugin.toml` | Yes | No | Reinstall the reviewed snapshot with `--force` |
 | Muse Code | `.muse-plugin/plugin.json`, Claude or Codex manifest, or Agent Plugins root manifest | Yes | No | Install the refreshed snapshot again; a plugin disabled in Muse stays disabled |
 | Kimi Code | `kimi.plugin.json` or `.kimi-plugin/plugin.json` | Discovery only | No | Not automated |
 | Hermes | `.hermes-plugin/plugin.yaml` | Discovery only | No | Not automated |
 | Devin | `.devin-plugin/plugin.json` | Discovery only | No | Not automated |
 
-Skillshare recognizes `plugin.toml` only at the repository root and manages Tern plugins globally through the Tern CLI. If the CLI is missing, sync without an explicit target skips Tern. Other Tern operations are blocked.
+Skillshare recognizes `plugin.toml` in the package directory and manages Tern plugins globally through the Tern CLI. If the CLI is missing, sync without an explicit target skips Tern. Other Tern operations are blocked.
 
 Kimi's noninteractive lifecycle, Hermes's profile inventory/consent, and Devin's
 local inventory/trust/cloud distinction are not yet verified by these adapters.

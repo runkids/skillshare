@@ -16,10 +16,6 @@ import (
 type manifestSpec struct{ path, target string }
 
 func inspect(root string, explicit ...string) (Candidate, error) {
-	return inspectPackage(root, true, explicit...)
-}
-
-func inspectPackage(root string, repositoryRoot bool, explicit ...string) (Candidate, error) {
 	c := Candidate{Targets: []string{}, Components: []string{}, TargetInfo: map[string]TargetPackage{}}
 	var claudeFields map[string]json.RawMessage
 	var rootSchema string
@@ -174,17 +170,15 @@ func inspectPackage(root string, repositoryRoot bool, explicit ...string) (Candi
 			}
 		}
 	}
-	if repositoryRoot {
-		if id, desc, info, found := inspectTern(root); found {
-			if info.Problem == "" {
-				if c.Name == "" {
-					c.Name, c.Description = id, desc
-				} else if c.Name != id {
-					info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
-				}
+	if id, desc, info, found := inspectTern(root); found {
+		if info.Problem == "" {
+			if c.Name == "" {
+				c.Name, c.Description = id, desc
+			} else if c.Name != id {
+				info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
 			}
-			c.TargetInfo["tern"] = info
 		}
+		c.TargetInfo["tern"] = info
 	}
 	// Codex reads a Claude manifest when none of its own comes first, but only the fields it
 	// understands, so Claude's other components (agents, for example) are not offered to it.

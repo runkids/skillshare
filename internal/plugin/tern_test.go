@@ -98,13 +98,13 @@ func TestTernExistingInstallationRequiresImport(t *testing.T) {
 	}
 }
 
-func TestTernRootDiscovery(t *testing.T) {
+func TestTernDiscovery(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, ".claude-plugin/marketplace.json", `{"name":"market","plugins":[{"name":"demo","source":"./demo"}]}`)
 	writeFile(t, root, "demo/.claude-plugin/plugin.json", `{"name":"demo"}`)
 	writeFile(t, root, "demo/plugin.toml", "id='demo'")
 	d, err := discoverRoot(root, root)
-	if err != nil || len(d.Candidates) != 1 || d.Candidates[0].TargetInfo["tern"].Manifest != "" {
+	if err != nil || len(d.Candidates) != 1 || d.Candidates[0].TargetInfo["tern"].Manifest != "plugin.toml" {
 		t.Fatalf("nested discovery: %+v %v", d, err)
 	}
 	for _, manifest := range []string{"id = [", "id='Upper'", "id='tern'"} {

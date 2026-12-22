@@ -39,7 +39,7 @@ Cursor and Antigravity desktop instead receive complete files in their local plu
 A dashboard running inside a container cannot manage plugins installed only on
 the host machine. Use the local CLI, or run Skillshare beside the native clients.
 
-Skillshare recognizes `plugin.toml` only at the repository root and manages Tern plugins globally through the Tern CLI. If the CLI is missing, sync without an explicit target skips Tern. Other Tern operations are blocked.
+Skillshare recognizes `plugin.toml` in the package directory and manages Tern plugins globally through the Tern CLI. If the CLI is missing, sync without an explicit target skips Tern. Other Tern operations are blocked.
 
 Install targets are **Claude Code, Codex, Cursor, Antigravity Desktop, Antigravity CLI,
 GitHub Copilot CLI, Muse Code, Tern, Pi, and OpenCode**. Grok requires native installation and trust
