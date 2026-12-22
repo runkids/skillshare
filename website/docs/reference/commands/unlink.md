@@ -23,8 +23,8 @@ $ skillshare unlink _dev-skills
 ✓ Unlinked _dev-skills → trash, kept 7 days; its target is untouched
 
 Next
-  skillshare sync                       remove its skills from your targets
-  skillshare trash restore _dev-skills  undo
+  skillshare sync                                remove its skills from your targets
+  skillshare trash restore _dev-skills --global  undo
 ```
 
 ## What Happens

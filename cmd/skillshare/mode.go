@@ -180,7 +180,7 @@ func projectDirHasContent(dir string) bool {
 }
 
 func parseSingleName(args []string, noun string, printHelp func()) (string, error) {
-	var name string
+	var names []string
 	options := true
 	for _, arg := range args {
 		switch {
@@ -188,15 +188,16 @@ func parseSingleName(args []string, noun string, printHelp func()) (string, erro
 			options = false
 		case options && strings.HasPrefix(arg, "-"):
 			return "", fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return "", fmt.Errorf("unexpected argument: %s", arg)
 		default:
-			name = arg
+			names = append(names, arg)
 		}
 	}
-	if name == "" {
+	if len(names) > 1 {
+		return "", fmt.Errorf("unexpected argument: %s", names[1])
+	}
+	if len(names) == 0 || names[0] == "" {
 		printHelp()
 		return "", fmt.Errorf("%s name is required", noun)
 	}
-	return name, nil
+	return names[0], nil
 }

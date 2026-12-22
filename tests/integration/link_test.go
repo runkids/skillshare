@@ -4,7 +4,6 @@ package integration
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -346,11 +345,15 @@ func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 }
 
 func TestUnlink_TrashDashName(t *testing.T) {
-	for _, tc := range []struct{ mode, name, undo string }{
-		{"-g", "-local", "skillshare trash restore --global -- -local"},
-		{"-p", "-my notes", "skillshare trash restore --project -- "},
-		{"-g", "-my notes", "skillshare trash restore --global -- "},
-		{"-p", "-g", "skillshare trash restore --project -- -g"},
+	quoted := "'-my notes'"
+	if runtime.GOOS == "windows" {
+		quoted = `"-my notes"`
+	}
+	for _, tc := range []struct{ mode, name, flag, printed string }{
+		{"-g", "-local", "--global", "-local"},
+		{"-p", "-my notes", "--project", quoted},
+		{"-g", "-my notes", "--global", quoted},
+		{"-p", "-g", "--project", "-g"},
 	} {
 		t.Run(tc.mode+"/"+tc.name, func(t *testing.T) {
 			sb, checkout := linkSandbox(t)
@@ -364,22 +367,11 @@ func TestUnlink_TrashDashName(t *testing.T) {
 			sb.RunCLIInDir(cwd, "link", checkout, "--name", tc.name, "--enable", tc.mode).AssertSuccess(t)
 			result := sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name)
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, tc.undo)
+			result.AssertAnyOutputContains(t, "skillshare trash restore "+tc.flag+" -- "+tc.printed+"  undo")
 			invalid := sb.RunCLIInDir(cwd, "trash", tc.mode, "--", "restore", tc.name)
 			invalid.AssertFailure(t)
 			invalid.AssertAnyOutputContains(t, "unknown subcommand: --")
-			_, tail, ok := strings.Cut(result.Stdout, "skillshare trash restore ")
-			args, _, hasLabel := strings.Cut(tail, "  undo")
-			if !ok || !hasLabel {
-				t.Fatalf("missing undo command in %q", result.Stdout)
-			}
-			undo := "skillshare trash restore " + args
-			cmd := exec.Command("sh", "-c", `skillshare() { "$0" "$@"; }; `+undo, sb.BinaryPath)
-			cmd.Dir = cwd
-			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+cwd)
-			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("%s: %v\n%s", undo, err, out)
-			}
+			sb.RunCLIInDir(cwd, "trash", "restore", tc.flag, "--", tc.name).AssertSuccess(t)
 			if !utils.IsSymlinkOrJunction(filepath.Join(source, tc.name)) {
 				t.Fatal("link was not restored")
 			}
@@ -387,4 +379,33 @@ func TestUnlink_TrashDashName(t *testing.T) {
 			sb.RunCLIInDir(cwd, "trash", "delete", tc.mode, "--", tc.name).AssertSuccess(t)
 		})
 	}
+}
+
+func TestEmptyFirstNameRejectsSecond(t *testing.T) {
+	for _, args := range [][]string{{"unlink"}, {"trash", "restore"}, {"trash", "delete"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			sb.RunCLI("link", checkout, "--name", "-local", "--enable", "-g").AssertSuccess(t)
+			if args[0] == "trash" {
+				sb.RunCLI("unlink", "-g", "--", "-local").AssertSuccess(t)
+			}
+			result := sb.RunCLI(append(args, "-g", "--", "", "-local")...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "unexpected argument: -local")
+		})
+	}
+}
+
+func TestUnlink_GlobalUndoInProject(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	cwd := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(cwd, "link", checkout, "--name", "plain", "--enable", "-g").AssertSuccess(t)
+	result := sb.RunCLIInDir(cwd, "unlink", "-g", "plain")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare trash restore plain --global")
+	sb.RunCLIInDir(cwd, "trash", "restore", "plain", "--global").AssertSuccess(t)
 }
