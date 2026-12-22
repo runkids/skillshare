@@ -173,6 +173,31 @@ func TestMove_RequiresNameAndDestination(t *testing.T) {
 	result.AssertAnyOutputContains(t, "skillshare move <skill|folder>... <dest-folder>")
 }
 
+// Issue 1430: moving a disabled skill to the root also disabled its namesake in
+// another folder, and sync pruned that link.
+func TestMove_DisabledSkillToRootKeepsNamesakeEnabled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	for _, rel := range []string{"one/alpha", "two/alpha"} {
+		sb.CreateNestedSkill(rel, map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	}
+
+	for _, args := range [][]string{{"disable", "one/alpha"}, {"move", "one/alpha", "."}, {"sync"}} {
+		sb.RunCLI(args...).AssertSuccess(t)
+	}
+	if !sb.FileExists(filepath.Join(target, "two__alpha")) || sb.FileExists(filepath.Join(target, "alpha")) {
+		t.Error("only the moved skill should stay disabled")
+	}
+
+	sb.RunCLI("enable", "alpha").AssertSuccess(t)
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(target, "alpha")) {
+		t.Error("enable did not undo the rule that followed the skill")
+	}
+}
+
 func TestMoveProject_CarriesPinGroupAndGitignore(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

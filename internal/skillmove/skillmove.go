@@ -130,12 +130,14 @@ type Planned struct {
 }
 
 // renames maps each path that moves to where it goes: the root, its skills and
-// whatever carries a record below it, so a literal ignore line or a lock pin
-// naming any of them follows.
+// the folders between them, so a literal ignore line or a lock pin naming any
+// of them follows.
 func (p Planned) renames() map[string]string {
 	m := map[string]string{p.From: p.To}
 	for _, s := range p.Skills {
-		m[s.From] = s.To
+		for from := s.From; from != p.From; from = path.Dir(from) {
+			m[from] = p.To + strings.TrimPrefix(from, p.From)
+		}
 	}
 	return m
 }
