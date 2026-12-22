@@ -35,7 +35,7 @@ func (c serverInstallContext) Reconcile() error {
 	return nil
 }
 
-func (c serverInstallContext) PostInstallSkill(displayName string) error {
+func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
@@ -43,7 +43,12 @@ func (c serverInstallContext) PostInstallSkill(displayName string) error {
 	if dir == "" {
 		return nil
 	}
-	return install.UpdateGitIgnore(dir, c.s.projectGitignorePrefix()+"/"+displayName)
+	prefix := c.s.projectGitignorePrefix()
+	entries := make([]string, len(names))
+	for i, name := range names {
+		entries[i] = prefix + "/" + name
+	}
+	return install.UpdateGitIgnoreBatch(dir, entries)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }

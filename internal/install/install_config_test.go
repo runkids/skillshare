@@ -4,7 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"skillshare/internal/audit"
 )
 
 func TestGroupConfigSkillsByRepo(t *testing.T) {
@@ -311,5 +314,92 @@ func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
 	defer CleanupDiscovery(discovery)
 	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "shared", "templates", "t.md")); err != nil {
 		t.Fatalf("fallback clone does not hold the full link target: %v", err)
+	}
+}
+
+type declaredInstallContext struct {
+	metadataInstallContext
+	skills  []SkillEntryDTO
+	batches [][]string
+}
+
+func (c *declaredInstallContext) ConfigSkills() []SkillEntryDTO { return c.skills }
+func (c *declaredInstallContext) PostInstallSkills(names []string) error {
+	c.batches = append(c.batches, slices.Clone(names))
+	return nil
+}
+
+func localConfigSkill(t *testing.T, name, body string) SkillEntryDTO {
+	t.Helper()
+	dir := t.TempDir()
+	writeDemoSkill(t, dir, body)
+	return SkillEntryDTO{Name: name, Source: dir}
+}
+
+func TestInstallFromConfig_BatchesSuccessfulSkills(t *testing.T) {
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: []SkillEntryDTO{
+		localConfigSkill(t, "a", cleanSkill), localConfigSkill(t, "b", flaggedSkill), localConfigSkill(t, "c", cleanSkill),
+	}}
+	asked := false
+	result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
+		asked = true
+		if LoadMetadataOrNew(ctx.dir).Get("a") != nil {
+			t.Error("wrote a before the local batch finished")
+		}
+		return false, nil
+	}})
+	if err != nil || !asked || !slices.Equal(result.FailedSkills, []string{"b"}) {
+		t.Fatalf("asked=%v result=%+v err=%v", asked, result, err)
+	}
+	if len(ctx.batches) != 1 || !slices.Equal(ctx.batches[0], []string{"a", "c"}) {
+		t.Fatalf("batches = %v", ctx.batches)
+	}
+	store := LoadMetadataOrNew(ctx.dir)
+	for _, name := range []string{"a", "c"} {
+		if entry := store.Get(name); entry == nil || entry.FileHashes["SKILL.md"] == "" {
+			t.Errorf("missing record or hash for %s", name)
+		}
+	}
+	if store.Get("b") != nil {
+		t.Error("recorded declined skill")
+	}
+}
+
+func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
+	remoteSkills := func(names ...string) []SkillEntryDTO {
+		files := map[string]string{}
+		for _, name := range names {
+			files[name+"/SKILL.md"] = "---\nname: " + name + "\n---\n# Skill\n"
+		}
+		remote := configGroupRemote(t, files, nil)
+		var skills []SkillEntryDTO
+		for _, name := range names {
+			skills = append(skills, SkillEntryDTO{Name: name, Source: "file://" + remote + "//" + name})
+		}
+		return skills
+	}
+	for _, tc := range []struct {
+		name          string
+		first, second []SkillEntryDTO
+	}{
+		{"single", []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteSkills("remote")},
+		{"groups", remoteSkills("a", "b"), remoteSkills("c", "d")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: append(tc.first, tc.second...)}
+			seen := false
+			result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, OnProgress: func(string) {
+				store := LoadMetadataOrNew(ctx.dir)
+				for _, skill := range tc.first {
+					if store.Get(skill.Name) == nil {
+						return
+					}
+				}
+				seen = true
+			}})
+			if err != nil || result.Installed != len(ctx.skills) || !seen {
+				t.Fatalf("saw prior records during download=%v result=%+v err=%v", seen, result, err)
+			}
+		})
 	}
 }

@@ -201,8 +201,8 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 
 // InstallFromConfig iterates over the remote skills listed in the config
 // (via ctx.ConfigSkills) and installs each one that is not already present.
-// It handles both tracked repos and plain skills, delegates per-skill hooks
-// to ctx.PostInstallSkill, and calls ctx.Reconcile when at least one skill
+// It handles both tracked repos and plain skills, delegates batch hooks
+// to ctx.PostInstallSkills, and calls ctx.Reconcile when at least one skill
 // was installed or found moved, so the moved skill's record follows it.
 //
 // The caller is responsible for UI chrome (logo, spinner, next-steps).
@@ -347,8 +347,26 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
+	// Persist successful installs before the next potentially slow download.
+	var writes []metadataWrite
+	opts.metadataQueue = &writes
+	start := len(result.InstalledSkills)
+	flush := func() {
+		if err := writeMetadataBatch(sourcePath, writes); err != nil {
+			ui.Warning("failed to save install metadata: %v", err)
+		}
+		writes = nil
+		if names := result.InstalledSkills[start:]; len(names) > 0 {
+			if err := ctx.PostInstallSkills(names); err != nil {
+				ui.Warning("post-install hook failed: %v", err)
+			}
+			start = len(result.InstalledSkills)
+		}
+	}
+
 	// ── Phase 2: grouped plain skills (clone once per repo) ──
 	for _, group := range groups {
+		flush()
 		discovery, cloneErr := discoverConfigGroup(group, opts.OnProgress)
 
 		if cloneErr != nil {
@@ -397,9 +415,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 
-			if err := ctx.PostInstallSkill(displayName); err != nil {
-				ui.Warning("post-install hook failed for %s: %v", displayName, err)
-			}
 			if !opts.Quiet {
 				ui.StepDone(displayName, "installed")
 			}
@@ -411,13 +426,16 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		singles = append(singles, fallback...)
 	}
 
-	// ── Phase 3: singles (unchanged per-skill flow) ──
+	// ── Phase 3: singles ──
 	for _, e := range singles {
 		groupDir, bareName := e.dto.EffectiveParts()
 		displayName := e.dto.FullName()
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 
-		if err := installPlainFromConfig(ctx, e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
+		if e.source.Type != SourceTypeLocalPath {
+			flush()
+		}
+		if err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
 			fail(displayName, err)
 			continue
 		}
@@ -427,6 +445,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledSkills = append(result.InstalledSkills, displayName)
 		result.Installed++
 	}
+
+	flush()
 
 	// ── Phase 4: Reconcile config after installs and moves ──
 	if (result.Installed > 0 || moved > 0) && !opts.DryRun {
@@ -538,7 +558,6 @@ func installTrackedFromConfig(
 // installPlainFromConfig installs a single non-tracked skill from config.
 // It returns why the install failed; the caller reports it.
 func installPlainFromConfig(
-	ctx InstallContext,
 	source *Source,
 	sourcePath string,
 	destPath string,
@@ -568,10 +587,6 @@ func installPlainFromConfig(
 			ui.StepDone(displayName, result.Action)
 		}
 		return nil
-	}
-
-	if err := ctx.PostInstallSkill(displayName); err != nil {
-		ui.Warning("post-install hook failed for %s: %v", displayName, err)
 	}
 
 	if !opts.Quiet {

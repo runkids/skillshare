@@ -361,7 +361,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		result.upstream = &upstreamListing{source: discovery.Source, paths: paths}
 	}
 	fullSource, fullSubdir := discoveredSkillSourceParts(discovery, rootSkill)
-	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, fullSource, fullSubdir, opts); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
