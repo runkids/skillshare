@@ -132,11 +132,14 @@ Agent 恢复与 skill 恢复类似，但作用于由 `backup agents`（以及在
 ```bash
 skillshare restore agents claude                       # claude 的最新 agent 备份
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents（唯一允许的 project mode）
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # 仅 project agents
 skillshare restore --all claude                        # 一次性恢复 skills + agents
 ```
 
-在 project mode 下，restore——与 backup 一样——只对 agents 起作用。不带 `agents` 参数时会报错：
+使用 `--all -g` 时，如果缺少 agent 路径或 agent 备份，则视为没有可恢复的 agents，skills 仍会照常恢复。如果某个已配置的 skills target 与 agent 备份同名（例如 `claude-agents`），global agent 恢复会拒绝这个有歧义的条目并报错。
+
+在 project mode 下，restore——与 backup 一样——只对 agents 起作用。请使用 `agents` 或 `--all`。两者都省略时会报错：
 
 ```
 restore is not supported in project mode (except for agents)

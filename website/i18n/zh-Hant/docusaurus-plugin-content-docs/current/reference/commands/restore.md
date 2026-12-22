@@ -132,11 +132,14 @@ Agent 還原的方式與 skill 還原相同，但操作的是由 `backup agents`
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-在 project mode 下，restore 和 backup 一樣，只能操作 agents。若不加上 `agents` 參數會報錯：
+使用 `--all -g` 時，如果缺少 agent 路徑或 agent 備份，則視為沒有可還原的 agents，skills 仍會照常還原。如果某個已設定的 skills target 與 agent 備份同名（例如 `claude-agents`），global agent 還原會拒絕這個有歧義的條目並報錯。
+
+在 project mode 下，restore 和 backup 一樣，只能操作 agents。請使用 `agents` 或 `--all`。兩者都省略時會報錯：
 
 ```
 restore is not supported in project mode (except for agents)

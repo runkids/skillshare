@@ -76,7 +76,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 // restoreAgentBackup restores agent target directories from backup.
 func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, force, dryRun bool, allCfg *config.Config) error {
 	if targetName == "" {
-		return fmt.Errorf("usage: skillshare restore agents <target> [--from <timestamp>] [--force] [--dry-run]")
+		return fmt.Errorf("usage: skillshare restore <agents|--all> <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
 	var backupDir string
