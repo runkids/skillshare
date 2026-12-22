@@ -84,15 +84,15 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 			p.Parts = append(p.Parts, part)
 		}
 	}
-	if len(p.Parts) == 0 && !repeat {
-		return nil, fmt.Errorf("no supported setup for configured targets")
-	}
 	if selection != "*" && !repeat {
 		for _, part := range wanted {
 			if !slices.Contains(p.Parts, part) {
 				return nil, fmt.Errorf("setup part %q unavailable", part)
 			}
 		}
+	}
+	if len(p.Parts) == 0 && !repeat {
+		return nil, fmt.Errorf("no supported setup for configured targets")
 	}
 	for _, part := range previous.Parts {
 		if !slices.Contains(p.Parts, part) {

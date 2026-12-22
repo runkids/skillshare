@@ -27,3 +27,10 @@ func TestReviewChangedConfig(t *testing.T) {
 		t.Fatal("accepted stale configuration")
 	}
 }
+
+func TestReviewUnavailablePart(t *testing.T) {
+	cfg, root := fixture(t)
+	if _, err := Discover(cfg, root, root, "hooks@cluade"); err == nil || !strings.Contains(err.Error(), "hooks@cluade") {
+		t.Fatalf("missing part name: %v", err)
+	}
+}
