@@ -38,6 +38,21 @@ func (pl *planner) collectGitRetired(d *desired, state ledger) {
 	}
 }
 
+func (pl *planner) warnGitLeftover(d *desired, state ledger) {
+	if pl.s.ProjectRoot == "" || len(state.Records) == 0 {
+		return
+	}
+	dest, err := pl.s.gitDestination("")
+	if err != nil || len(d.git[dest.identity].commands) > 0 {
+		return
+	}
+	r, ok := state.Records[fileKey(dest.hooksFile)]
+	if !ok || !pathExists(dest.hooksFile) || !ownerGone(r.Owner) {
+		return
+	}
+	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s were last generated from %s, which no longer exists, so they may still run. Check the file, then delete it to remove them, or take them over with 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, r.Owner))
+}
+
 func (d *desired) skipGitRoot(root string) {
 	if d.gitSkipped == nil {
 		d.gitSkipped = map[string]bool{}

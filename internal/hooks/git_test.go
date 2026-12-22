@@ -458,3 +458,27 @@ func TestGitGlobalDestinationResolvesParentAlias(t *testing.T) {
 		t.Fatalf("parent alias retained in destination: %+v", d)
 	}
 }
+
+func TestGitLeftoverRequiresMissingOwnerAndExistingFile(t *testing.T) {
+	e := gitEnv(t)
+	root := t.TempDir()
+	gitSetup(t, root, "init", "--quiet")
+	s := e.service.scoped(root)
+	dest, err := s.gitDestination("")
+	must(t, err)
+	owner := filepath.Join(t.TempDir(), "config.yaml")
+	write(t, owner, "targets: []\n")
+	write(t, dest.hooksFile, "# generated\n")
+	state := ledger{Records: map[string]record{fileKey(dest.hooksFile): {Owner: owner, Target: "git", Path: dest.hooksFile}}}
+	pl := planner{s: s, p: &Plan{}}
+	pl.warnGitLeftover(&desired{}, state)
+	if len(pl.p.Warnings) != 0 {
+		t.Fatalf("existing owner: %v", pl.p.Warnings)
+	}
+	must(t, os.Remove(owner))
+	must(t, os.Remove(dest.hooksFile))
+	pl.warnGitLeftover(&desired{}, state)
+	if len(pl.p.Warnings) != 0 {
+		t.Fatalf("deleted file: %v", pl.p.Warnings)
+	}
+}

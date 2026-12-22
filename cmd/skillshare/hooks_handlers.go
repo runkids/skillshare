@@ -118,7 +118,9 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 		})
 		if len(pending.Changes) > 0 {
 			ui.Section("Pending sync")
-			printHooksChanges(&pending, nil)
+		}
+		printHooksChanges(&pending, nil)
+		if len(pending.Changes) > 0 {
 			ui.Next("skillshare hooks sync", "write them into Agent files")
 		}
 	}

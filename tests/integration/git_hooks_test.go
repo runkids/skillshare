@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"skillshare/internal/hooks"
+	"skillshare/internal/testutil"
 )
 
 func TestGitHooksCLILifecycle(t *testing.T) {
@@ -75,4 +76,46 @@ func TestGitHooksCLILifecycle(t *testing.T) {
 		t.Fatal("project include missing")
 	}
 	sb.RunCLIInDir(root, "hooks", "remove", "guard", "--sync", "-p").AssertSuccess(t)
+}
+
+func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
+	sb := newHooksSandbox(t)
+	defer sb.Cleanup()
+	t.Setenv("HOME", sb.Home)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	root := filepath.Join(sb.Root, "repo")
+	linked := filepath.Join(sb.Root, "linked")
+	testutil.RunGit(t, sb.Root, "init", root)
+	testutil.ConfigureGitUser(t, root)
+	testutil.RunGit(t, root, "commit", "--allow-empty", "-m", "init")
+	testutil.RunGit(t, root, "worktree", "add", "-b", "linked", linked)
+	owner := filepath.Join(linked, ".skillshare", "config.yaml")
+	sb.WriteFile(owner, "targets: []\n")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
+	entry := filepath.Join(sb.Root, "entry.yaml")
+	sb.WriteFile(entry, "bindings:\n  git:\n    commands:\n      demo:\n        events: [post-commit]\n        command: echo demo\n")
+	sb.RunCLIInDir(linked, "hooks", "add", "demo", "-p", "--file", entry, "--sync").AssertSuccess(t)
+	testutil.RunGit(t, root, "worktree", "remove", "--force", linked)
+
+	file := filepath.Join(root, ".git", "skillshare", "hooks.gitconfig")
+	config := filepath.Join(root, ".git", "config")
+	before := map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
+	for _, command := range []string{"list", "sync"} {
+		r := sb.RunCLIInDir(root, "hooks", command, "-p")
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, file)
+		r.AssertAnyOutputContains(t, owner)
+		r.AssertAnyOutputContains(t, "--replace")
+		for path, content := range before {
+			if sb.ReadFile(path) != content {
+				t.Fatalf("%s modified %s", command, path)
+			}
+		}
+	}
+	sb.RunCLIInDir(root, "hooks", "add", "demo", "-p", "--file", entry, "--sync", "--replace").AssertSuccess(t)
+	r := sb.RunCLIInDir(root, "hooks", "list", "-p")
+	r.AssertSuccess(t)
+	if strings.Contains(r.Stdout+r.Stderr, owner) {
+		t.Fatal("still warned about the removed worktree after takeover")
+	}
 }

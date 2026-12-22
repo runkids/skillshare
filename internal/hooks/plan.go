@@ -578,6 +578,7 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		return nil, err
 	}
 	pl.collectGitRetired(d, state)
+	pl.warnGitLeftover(d, state)
 	// A file the source no longer writes still needs a plan, to remove what it left there.
 	for key, r := range state.Records {
 		if r.Owner != owner {
