@@ -581,6 +581,8 @@ Agent sync は 3 つすべての mode（merge、copy、symlink）をサポート
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
+merge mode と copy mode では、`team/guide.md` と `team__guide.md` のように 2 つの agents が target 内で同じフラット名になる場合、どちらかの名前を変更するまで、sync は両方をスキップして両方のパスを警告に表示し、残りの sync には影響しません。
+
 ---
 
 ## Plugin の Sync

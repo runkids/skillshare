@@ -221,7 +221,7 @@ skillshare diff agents claude      # Specific target
 skillshare diff agents --json      # JSON output
 ```
 
-Agent diff shows missing agents (need sync), orphan links and agent copies that sync will prune, and local-only agent files. Only targets with an `agents` path configuration are included. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
+Agent diff shows missing agents (need sync), orphan links and agent copies that sync will prune, local-only agent files, and agents that sync skips because they [share a flat name](/docs/reference/commands/sync#agent-sync). Only targets with an `agents` path configuration are included. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
 ---
 
@@ -263,9 +263,9 @@ skillshare diff --json
 }
 ```
 
-`synced` is `true` when `sync` has nothing to do for the target. Items with `"is_sync": false`, such as folders that exist only in the target, are still listed but do not make it `false`. The text output likewise counts a target with only local-only folders as in sync.
+`synced` is `true` when `sync` has nothing to do for the target. Items with `"is_sync": false`, such as folders that exist only in the target, are still listed but do not make it `false`, except `skip` items. The text output likewise counts a target with only local-only folders as in sync.
 
-`action` is `add`, `modify`, `remove`, or `kept`. `kept` means a local folder holds the name the current `target_naming` gives the skill, so the skill stays under its old name and sync leaves the folder alone.
+`action` is `add`, `modify`, `remove`, `kept`, or `skip`. `skip` marks something sync leaves out until you fix it, such as two agents that share a flat name; `reason` says why. `kept` means a local folder holds the name the current `target_naming` gives the skill, so the skill stays under its old name and sync leaves the folder alone.
 
 ## See Also
 

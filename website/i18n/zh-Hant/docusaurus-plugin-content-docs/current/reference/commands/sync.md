@@ -581,6 +581,8 @@ Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 targ
 
 孤兒清理、`.agentignore` 篩選，以及 per-target include/exclude filters，運作方式都與 skills 相同。
 
+在 merge 與 copy mode 下，如果兩個 agents 在 target 中會得到相同的扁平名稱（例如 `team/guide.md` 與 `team__guide.md`），sync 會略過這兩個 agents，並在警告中列出兩者的路徑，其餘同步不受影響，直到其中一個重新命名為止。
+
 ---
 
 ## Sync Plugins
