@@ -496,7 +496,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 					// ponytail: other Agents are unverified, so they are blocked too; unblock one once its CLI is checked.
 					args := map[string]string{"name": name, "manifest": found.Name}
 					for target, info := range found.TargetInfo {
-						if target != "claude" && target != "pi" && !(target == "omp" && ompPackage) && info.Problem == "" {
+						if target != "claude" && target != "pi" && target != "tern" && !(target == "omp" && ompPackage) && info.Problem == "" {
 							info.block("plugins.problem.catalogNameDiffers", "Catalog and manifest names differ for "+name, args)
 							found.TargetInfo[target] = info
 						}

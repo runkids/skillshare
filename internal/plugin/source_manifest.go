@@ -174,9 +174,8 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		if info.Problem == "" {
 			if c.Name == "" {
 				c.Name, c.Description = id, desc
-			} else if c.Name != id {
-				info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
 			}
+			info.Entry = id
 		}
 		c.TargetInfo["tern"] = info
 	}

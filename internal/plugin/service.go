@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -364,9 +365,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// Pi and OMP share the package an npm source names.
 				name = npmPackageName(r)
 			}
-			if name == "" {
-				name = c.Name
-			}
+			name = cmp.Or(name, c.Name)
 			folder := c.TargetInfo["claude"].GitSubdir
 			catalog := discovered
 			// Keep the catalog when other Agents have their own distributions.
@@ -419,8 +418,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
-				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "tern", "kimi", "hermes", "devin":
+				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
+				case "tern":
+					b.ID = c.TargetInfo[agent].Entry
 				case "herdr-app":
 					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
 				case "omp":

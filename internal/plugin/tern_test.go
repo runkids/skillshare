@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -138,5 +139,61 @@ func TestTernStoreIdentity(t *testing.T) {
 	t.Setenv("TERN_CONFIG_DIR", t.TempDir())
 	if first == s.storeIdentity("tern") {
 		t.Fatal("different Tern stores share receipts")
+	}
+}
+
+func TestTernMixedManifestLifecycle(t *testing.T) {
+	home, source := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	writeFile(t, source, ".claude-plugin/plugin.json", `{"name":"demo-claude"}`)
+	writeFile(t, source, "plugin.toml", "id='demo'\nversion='1'")
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	installed, updated := false, false
+	s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
+		cmd := strings.Join(args, " ")
+		switch {
+		case cmd == "plugin list --json":
+			if installed {
+				return []byte(`{"plugins":[{"id":"demo"}]}`), nil
+			}
+			return []byte(`{"plugins":[]}`), nil
+		case strings.HasPrefix(cmd, "plugin install "):
+			updated = installed && strings.Contains(cmd, "--force")
+			installed = true
+		case cmd == "plugin remove demo":
+			installed = false
+		}
+		return []byte("help"), nil
+	}
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"tern"}})
+	// A second machine shares the declaration but has no native install or receipts.
+	s = &Service{ConfigPath: s.ConfigPath, StateDir: t.TempDir(), Run: s.Run}
+	installed = false
+	applyPluginRequest(t, s, Request{Action: "sync", Name: "demo-claude"})
+	writeFile(t, source, "plugin.toml", "id='demo'\nversion='2'")
+	p, err := s.Preview(context.Background(), Request{Action: "check", Name: "demo-claude"})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].ID != "demo" || p.Changes[0].Action != "update-available" {
+		t.Fatalf("check: %+v %v", p, err)
+	}
+	applyPluginRequest(t, s, Request{Action: "update", Name: "demo-claude"})
+	if !updated {
+		t.Fatal("expected forced reinstall")
+	}
+	if err := os.Rename(source, filepath.Join(home, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	applyPluginRequest(t, s, Request{Action: "remove", Name: "demo-claude"})
+	if installed {
+		t.Fatal("expected plugin remove demo")
+	}
+}
+
+func TestTernCatalogAlias(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, ".claude-plugin/marketplace.json", `{"name":"market","plugins":[{"name":"alias","source":"./demo"}]}`)
+	writeFile(t, root, "demo/plugin.toml", "id='demo'")
+	d, err := discoverRoot(root, root)
+	if err != nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "alias" || !slices.Contains(d.Candidates[0].Targets, "tern") || d.Candidates[0].TargetInfo["tern"].Entry != "demo" {
+		t.Fatalf("catalog discovery: %+v %v", d, err)
 	}
 }
