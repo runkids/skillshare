@@ -1056,3 +1056,73 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
 	}
 }
+
+func TestCollectExtraFiles_FlattenResolvesSource(t *testing.T) {
+	for _, tc := range []struct {
+		name, content, want string
+		force, dryRun       bool
+		collected           int
+	}{
+		{"unchanged", "original", "original", false, false, 0},
+		{"protected", "revision", "original", false, false, 0},
+		{"preview", "revision", "original", true, true, 1},
+		{"overwrite", "revision", "revision", true, false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, dst := setupExtrasTest(t, map[string]string{"writing/guide.md": "original"})
+			if err := os.WriteFile(filepath.Join(dst, "guide.md"), []byte(tc.content), 0644); err != nil {
+				t.Fatal(err)
+			}
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: tc.force, DryRun: tc.dryRun})
+			if err != nil || result.Collected != tc.collected || result.Skipped != 1-tc.collected || len(result.Errors) != 0 {
+				t.Fatalf("collect = %+v, %v", result, err)
+			}
+			if _, err := os.Stat(filepath.Join(src, "guide.md")); !os.IsNotExist(err) {
+				t.Fatalf("unexpected root copy: %v", err)
+			}
+			if data, err := os.ReadFile(filepath.Join(src, "writing", "guide.md")); err != nil || string(data) != tc.want {
+				t.Fatalf("source = %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"guide.md": "root", "writing/guide.md": "original"})
+	if err := os.WriteFile(filepath.Join(dst, "guide.md"), []byte("revision"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	target := config.ExtraTargetConfig{Mode: "copy", Flatten: true}
+	opts := ExtraSyncOptions{Force: true}
+	result, err := CollectExtraFiles(src, dst, target, opts)
+	if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
+		t.Fatalf("ambiguous collect = %+v, %v", result, err)
+	}
+	target.Include = []string{"writing/**"}
+	result, err = CollectExtraFiles(src, dst, target, opts)
+	if err != nil || result.Collected != 1 || len(result.Errors) != 0 {
+		t.Fatalf("filtered collect = %+v, %v", result, err)
+	}
+	for rel, want := range map[string]string{"guide.md": "root", "writing/guide.md": "revision"} {
+		if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != want {
+			t.Errorf("%s = %q, %v", rel, data, err)
+		}
+	}
+}
+
+func TestCollectExtraFiles_FlattenSourceLink(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"writing/other.md": "other"})
+	outside := filepath.Join(t.TempDir(), "original")
+	os.WriteFile(outside, []byte("original"), 0644)
+	if err := os.Symlink(outside, filepath.Join(src, "writing", "guide.md")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	os.WriteFile(filepath.Join(dst, "guide.md"), []byte("revision"), 0644)
+	result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
+	if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
+		t.Fatalf("collect = %+v, %v", result, err)
+	}
+	if data, err := os.ReadFile(outside); err != nil || string(data) != "original" {
+		t.Fatalf("link destination = %q, %v", data, err)
+	}
+}

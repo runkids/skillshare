@@ -321,11 +321,8 @@ func OwnExtraFiles(dir, sourceDir string, limit int) ([]string, error) {
 			return true
 		}
 		if byName == nil {
-			byName = map[string][]string{}
 			files, _ := DiscoverExtraFiles(sourceDir)
-			for _, f := range files {
-				byName[filepath.Base(f)] = append(byName[filepath.Base(f)], f)
-			}
+			byName = extraFilesByName(files)
 		}
 		for _, f := range byName[filepath.Base(rel)] {
 			if contentEqual(filepath.Join(sourceDir, f), path) {
@@ -1045,14 +1042,23 @@ type ExtraCollectResult struct {
 	Errors    []string
 }
 
+func extraFilesByName(files []string) map[string][]string {
+	byName := make(map[string][]string)
+	for _, rel := range files {
+		base := filepath.Base(rel)
+		byName[base] = append(byName[base], rel)
+	}
+	return byName
+}
+
 // CollectExtraFiles scans targetDir for non-symlink local files,
 // copies them to sourceDir, and replaces originals with symlinks.
 // In copy mode the target files are left in place, since copy-mode
 // targets hold real files rather than symlinks.
 // When force is true, files that already exist in source are overwritten
 // (identical content is still skipped).
-// When flatten is true, collected files are placed in the source root
-// (basename only) rather than preserving the target subdirectory structure.
+// Flatten resolves unique source basenames, rejects ambiguous matches,
+// and places new files in the source root.
 // Files that include and exclude leave out of the target are skipped.
 // targetDir is the resolved path of target.
 func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetConfig, opts ExtraSyncOptions) (*ExtraCollectResult, error) {
@@ -1071,6 +1077,18 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	if !opts.DryRun {
 		if err := os.MkdirAll(sourceDir, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create source directory: %w", err)
+		}
+	}
+
+	var byName map[string][]string
+	if target.Flatten {
+		// A dry run can start without a source directory.
+		if _, err := os.Stat(sourceDir); !os.IsNotExist(err) {
+			files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
+			if err != nil {
+				return nil, err
+			}
+			byName = extraFilesByName(files)
 		}
 	}
 
@@ -1114,6 +1132,24 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 		destRel := rel
 		if target.Flatten {
 			destRel = filepath.Base(rel)
+			matches := byName[destRel]
+			if len(matches) > 1 {
+				result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: ambiguous flattened sources: %s", rel, strings.Join(matches, ", ")))
+				return nil
+			}
+			if len(matches) == 1 {
+				destRel = matches[0]
+				source := filepath.Join(sourceDir, destRel)
+				fi, err := os.Lstat(source)
+				if err != nil {
+					result.Errors = append(result.Errors, err.Error())
+					return nil
+				}
+				if utils.IsLinkMode(source, fi.Mode()) {
+					result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: source %s is a link", rel, destRel))
+					return nil
+				}
+			}
 		}
 		// A file the target's filters leave out would be pruned again by the
 		// next sync, so it stays where it is.

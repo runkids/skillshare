@@ -182,3 +182,20 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 		t.Fatalf("mode not saved:\n%s", data)
 	}
 }
+
+func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	os.MkdirAll(filepath.Join(src, "writing"), 0755)
+	for _, dir := range []string{src, filepath.Join(src, "writing"), dst} {
+		if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("original"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := extrasListTUIModel{
+		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: dst, Mode: "copy", Flatten: true}}}}},
+		sourceFunc: func(config.ExtraConfig) string { return src },
+	}
+	if _, err := m.doCollect("docs", dst); err == nil || !strings.Contains(err.Error(), "guide.md") {
+		t.Fatalf("expected ambiguous guide.md error, got %v", err)
+	}
+}
