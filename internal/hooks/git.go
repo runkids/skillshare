@@ -38,14 +38,9 @@ func (pl *planner) collectGitRetired(d *desired, state ledger) {
 	}
 }
 
-func (pl *planner) warnGitLeftover(d *desired) {
+func (pl *planner) warnGitLeftover() {
 	if pl.s.ProjectRoot == "" {
 		return
-	}
-	for _, w := range d.git {
-		if w.destination.root == "" && len(w.commands) > 0 {
-			return
-		}
 	}
 	dest, err := pl.s.gitDestination("")
 	if err != nil {
