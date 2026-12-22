@@ -3,12 +3,10 @@ package main
 import (
 	"fmt"
 	"io"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 
-	"skillshare/internal/textdiff"
 	"skillshare/internal/theme"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -872,9 +870,7 @@ func expandDiffCmd(entry *copyDiffEntry) tea.Cmd {
 			wg.Add(1)
 			go func(idx int, fe fileDiffEntry) {
 				defer wg.Done()
-				src := filepath.Join(entry.srcDir, fe.RelPath)
-				dst := filepath.Join(entry.dstDir, fe.RelPath)
-				results[idx] = textdiff.Files(dst, src)
+				results[idx] = fe.Patch(entry.srcDir, entry.dstDir)
 			}(i, f)
 		}
 		wg.Wait()

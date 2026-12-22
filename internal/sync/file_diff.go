@@ -16,12 +16,13 @@ import (
 // FileDiff is a single file-level difference between a skill's source and
 // its copy in a target.
 type FileDiff struct {
-	RelPath  string
-	Action   string // "add", "modify", "delete"
-	SrcSize  int64
-	DstSize  int64
-	SrcMtime time.Time
-	DstMtime time.Time
+	RelPath   string
+	Action    string // "add", "modify", "delete"
+	SrcSize   int64
+	DstSize   int64
+	SrcMtime  time.Time
+	DstMtime  time.Time
+	rewritten *string
 }
 
 // DiffFiles walks both directories and returns file-level diffs.
@@ -30,6 +31,12 @@ type FileDiff struct {
 // For a copy-mode target, copyIgnore holds the copy's ignore patterns, and the
 // source side lists only the files sync copies.
 func DiffFiles(srcDir, dstDir string, copyIgnore []string) []FileDiff {
+	files, _ := DiffCopyFiles(srcDir, dstDir, "", copyIgnore)
+	return files
+}
+
+// DiffCopyFiles compares the files after applying the copy's name rewrite.
+func DiffCopyFiles(srcDir, dstDir, copyName string, copyIgnore []string) ([]FileDiff, error) {
 	var srcFiles map[string]os.FileInfo
 	if copyIgnore != nil && srcDir != "" {
 		srcFiles = copiedFiles(srcDir, copyIgnore)
@@ -43,26 +50,34 @@ func DiffFiles(srcDir, dstDir string, copyIgnore []string) []FileDiff {
 	// Files in source
 	for rel, srcInfo := range srcFiles {
 		dstInfo, inDst := dstFiles[rel]
-		if !inDst {
-			entries = append(entries, FileDiff{
-				RelPath:  rel,
-				Action:   "add",
-				SrcSize:  srcInfo.Size(),
-				SrcMtime: srcInfo.ModTime(),
-			})
+		f := FileDiff{RelPath: rel, Action: "add", SrcSize: srcInfo.Size(), SrcMtime: srcInfo.ModTime()}
+		src := filepath.Join(srcDir, filepath.FromSlash(rel))
+		dst := filepath.Join(dstDir, filepath.FromSlash(rel))
+		if copyName != "" && rel == "SKILL.md" {
+			data, err := os.ReadFile(src)
+			if err != nil {
+				return nil, err
+			}
+			want, err := utils.WithFrontmatterValue(string(data), "name", copyName)
+			if err != nil {
+				return nil, err
+			}
+			f.rewritten = &want
+			f.SrcSize = int64(len(want))
+			if inDst && f.SrcSize == dstInfo.Size() {
+				if old, err := os.ReadFile(dst); err == nil && string(old) == want {
+					continue
+				}
+			}
+		} else if inDst && f.SrcSize == dstInfo.Size() && contentEqual(src, dst) {
 			continue
 		}
-		// Both exist — check if content differs
-		if srcInfo.Size() != dstInfo.Size() || !contentEqual(filepath.Join(srcDir, filepath.FromSlash(rel)), filepath.Join(dstDir, filepath.FromSlash(rel))) {
-			entries = append(entries, FileDiff{
-				RelPath:  rel,
-				Action:   "modify",
-				SrcSize:  srcInfo.Size(),
-				DstSize:  dstInfo.Size(),
-				SrcMtime: srcInfo.ModTime(),
-				DstMtime: dstInfo.ModTime(),
-			})
+		if inDst {
+			f.Action = "modify"
+			f.DstSize = dstInfo.Size()
+			f.DstMtime = dstInfo.ModTime()
 		}
+		entries = append(entries, f)
 	}
 
 	// Files only in destination
@@ -81,7 +96,22 @@ func DiffFiles(srcDir, dstDir string, copyIgnore []string) []FileDiff {
 		return entries[i].RelPath < entries[j].RelPath
 	})
 
-	return entries
+	return entries, nil
+}
+
+// Patch renders the same source content used for comparison and sizing.
+func (f FileDiff) Patch(srcDir, dstDir string) string {
+	var oldPath, newPath string
+	if f.Action != "add" {
+		oldPath = filepath.Join(dstDir, filepath.FromSlash(f.RelPath))
+	}
+	if f.rewritten != nil {
+		return textdiff.FileToString(oldPath, *f.rewritten)
+	}
+	if f.Action != "delete" {
+		newPath = filepath.Join(srcDir, filepath.FromSlash(f.RelPath))
+	}
+	return textdiff.Files(oldPath, newPath)
 }
 
 // CopyChanges lists what a sync would change in the copy at dstDir: each file
@@ -94,33 +124,12 @@ func CopyChanges(srcDir, dstDir, copyName string, ignorePatterns []string) ([]in
 	}
 	status := map[string]string{"add": "added", "modify": "modified", "delete": "deleted"}
 	changes := make([]install.FileChange, 0)
-	for _, f := range DiffFiles(srcDir, dstDir, ignorePatterns) {
-		oldPath := "" // an added file has no copy to read
-		if f.Action != "add" {
-			oldPath = filepath.Join(dstDir, filepath.FromSlash(f.RelPath))
-		}
-		newPath := filepath.Join(srcDir, filepath.FromSlash(f.RelPath))
-		var diff string
-		switch {
-		case f.Action == "delete":
-			diff = textdiff.Files(oldPath, "")
-		case copyName != "" && f.RelPath == "SKILL.md":
-			data, err := os.ReadFile(newPath)
-			if err != nil {
-				return nil, err
-			}
-			want, err := utils.WithFrontmatterValue(string(data), "name", copyName)
-			if err != nil {
-				return nil, err
-			}
-			old, _ := os.ReadFile(oldPath) // a missing copy reads as empty
-			if string(old) == want {
-				continue
-			}
-			diff = textdiff.Lines(string(old), want)
-		default:
-			diff = textdiff.Files(oldPath, newPath)
-		}
+	files, err := DiffCopyFiles(srcDir, dstDir, copyName, ignorePatterns)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		diff := f.Patch(srcDir, dstDir)
 		changes = append(changes, install.FileChange{Path: f.RelPath, Status: status[f.Action], Diff: diff})
 	}
 	return changes, nil

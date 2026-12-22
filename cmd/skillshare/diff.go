@@ -16,7 +16,6 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
-	"skillshare/internal/textdiff"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
@@ -176,6 +175,7 @@ type copyDiffEntry struct {
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
 	copyIgnore []string
+	copyName   string
 }
 
 // ensureFiles lazily populates file-level diffs on first access.
@@ -187,7 +187,12 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
-	e.files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	files, err := sync.DiffCopyFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
+	if err != nil {
+		// Preserve the raw preview when the name cannot be rewritten.
+		files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	}
+	e.files = files
 }
 
 // label is the item's name, plus the old name a kept skill stays at.
@@ -664,9 +669,6 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	r.keepOrphans = sourceIncomplete
 	if mode == "copy" {
 		collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
-		for i := range r.items {
-			r.items[i].copyIgnore = ignorePatterns
-		}
 	} else {
 		// Merge mode (instant)
 		collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
@@ -717,11 +719,16 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		dp.update(targetName, resolved.TargetName)
 		oldChecksum, isManaged := manifest.Managed[resolved.TargetName]
 		targetSkillPath := filepath.Join(targetPath, resolved.TargetName)
-		srcDir := skill.SourcePath
+		addEntry := func(action, reason, dst string) {
+			r.items = append(r.items, copyDiffEntry{
+				action: action, name: resolved.TargetName, reason: reason, isSync: true,
+				srcDir: skill.SourcePath, dstDir: dst, copyIgnore: ignorePatterns, copyName: resolved.CopyName(),
+			})
+		}
 		dstDir := targetSkillPath
 		// Another tool's link on the skill's name: sync keeps it, like a local copy.
 		if utils.IsSymlinkOrJunction(targetSkillPath) && !manifest.OwnsLink(resolved.TargetName, targetSkillPath, source) {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.ForeignLinkReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", sync.ForeignLinkReason, dstDir)
 			continue
 		}
 		if !isManaged {
@@ -729,35 +736,35 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 				if old, ok := renamedFrom[resolved.TargetName]; ok {
 					r.items = append(r.items, copyDiffEntry{action: "remove", name: resolved.TargetName, reason: sync.KeptLegacyReason(old), keptAt: old})
 				} else if info.IsDir() {
-					r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "local copy (sync --force to replace)", isSync: true, srcDir: srcDir, dstDir: dstDir})
+					addEntry("modify", "local copy (sync --force to replace)", dstDir)
 				} else {
-					r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
+					addEntry("modify", "target entry is not a directory", dstDir)
 				}
 			} else if old, ok := renamedFrom[resolved.TargetName]; ok && os.IsNotExist(err) {
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
+				addEntry("modify", sync.RenameReason(old), filepath.Join(targetPath, old))
 			} else if os.IsNotExist(err) {
-				r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "source only", isSync: true, srcDir: srcDir, dstDir: dstDir})
+				addEntry("add", "source only", dstDir)
 			} else {
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "cannot access target entry", isSync: true, srcDir: srcDir, dstDir: dstDir})
+				addEntry("modify", "cannot access target entry", dstDir)
 			}
 			continue
 		}
 		targetInfo, err := os.Stat(targetSkillPath)
 		if os.IsNotExist(err) {
-			r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "deleted from target", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("add", "deleted from target", dstDir)
 			continue
 		}
 		if err != nil {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "cannot access target entry", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", "cannot access target entry", dstDir)
 			continue
 		}
 		if !targetInfo.IsDir() {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", "target entry is not a directory", dstDir)
 			continue
 		}
 		// A copy made under another naming carries another name:, so sync re-copies it.
 		if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", sync.NamingChangedReason, dstDir)
 			continue
 		}
 		// mtime fast-path
@@ -767,11 +774,11 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		srcChecksum, err := sync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
 		if err != nil {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "cannot compute checksum", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", "cannot compute checksum", dstDir)
 			continue
 		}
 		if srcChecksum != oldChecksum {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "content changed", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			addEntry("modify", "content changed", dstDir)
 		}
 	}
 
@@ -1285,7 +1292,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				if f.Action != "modify" || item.srcDir == "" {
 					continue
 				}
-				diffText := textdiff.Files(filepath.Join(item.dstDir, f.RelPath), filepath.Join(item.srcDir, f.RelPath))
+				diffText := f.Patch(item.srcDir, item.dstDir)
 				if diffText == "" {
 					continue
 				}

@@ -65,8 +65,18 @@ func Files(oldPath, newPath string) string {
 		return "(file too large for diff)"
 	}
 
-	oldContent := readFileString(oldPath)
-	newContent := readFileString(newPath)
+	return checkedLines(readFileString(oldPath), readFileString(newPath))
+}
+
+// FileToString compares a file with generated content using the same limits as Files.
+func FileToString(oldPath, newContent string) string {
+	if fileExceedsSize(oldPath, maxDiffFileSize) || len(newContent) > maxDiffFileSize {
+		return "(file too large for diff)"
+	}
+	return checkedLines(readFileString(oldPath), newContent)
+}
+
+func checkedLines(oldContent, newContent string) string {
 
 	if isBinary(oldContent) || isBinary(newContent) {
 		return "(binary file differs)"
