@@ -26,7 +26,7 @@ import { useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 type Kind = 'skill' | 'agent';
-type Outcome = { item: LocalSkillInfo; outcome: 'pulled' | 'skipped' | 'failed'; error?: string };
+type Outcome = { item: LocalSkillInfo; outcome: 'pulled' | 'skipped' | 'failed'; error?: string; reason?: string };
 
 const keyOf = (i: LocalSkillInfo) => `${i.targetName}/${i.kind ?? 'skill'}/${i.name}`;
 const displayName = (i: LocalSkillInfo) =>
@@ -101,7 +101,11 @@ export default function CollectDialog({
           outcomes.push(
             failure
               ? { item, outcome: 'failed', error: failure }
-              : { item, outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped' },
+              : {
+                  item,
+                  outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped',
+                  reason: res.warnings?.[item.name],
+                },
           );
         }
       }
@@ -139,7 +143,7 @@ export default function CollectDialog({
         />
         <div className="db">
           <div className="ss-list !shadow-none">
-            {results.map(({ item, outcome, error: why }) => (
+            {results.map(({ item, outcome, error: why, reason }) => (
               <div key={keyOf(item)} className="ss-r !min-h-11">
                 {outcome === 'pulled' ? (
                   <CircleCheck size={16} className="shrink-0 text-ok" />
@@ -154,12 +158,12 @@ export default function CollectDialog({
                 </span>
                 <span
                   className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why}
+                  title={why ?? reason}
                 >
                   {outcome === 'pulled'
                     ? t('collectDialog.pulled')
                     : outcome === 'skipped'
-                      ? t('collectDialog.skipped')
+                      ? (reason ?? t('collectDialog.skipped'))
                       : t('collectDialog.failed', { error: why ?? '' })}
                 </span>
               </div>

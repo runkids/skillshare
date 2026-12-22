@@ -205,6 +205,14 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			}
 		}
 		if opts.DryRun {
+			// Preview must match apply: an entry already in source is
+			// skipped without --force, not predicted as pulled.
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, skill.Name)); err == nil {
+					result.Skipped = append(result.Skipped, skill.Name)
+					continue
+				}
+			}
 			result.Pulled = append(result.Pulled, skill.Name)
 			continue
 		}

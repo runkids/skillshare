@@ -799,6 +799,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 			continue
 		}
 		if opts.DryRun {
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+					result.Skipped = append(result.Skipped, agent.Name)
+					continue
+				}
+			}
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
