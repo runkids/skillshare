@@ -161,15 +161,29 @@ func TestRunAgentSync_LeaveSymlinkModePruning(t *testing.T) {
 }
 
 func TestLeaveSymlinkModeSourceUsesTarget(t *testing.T) {
-	for _, layout := range []string{"same path", "source links to target"} {
-		t.Run(layout, func(t *testing.T) {
+	for _, layout := range []struct {
+		name            string
+		alias, indirect bool
+	}{
+		{name: "same path"},
+		{name: "source links to target", indirect: true},
+		{name: "same link through alias", alias: true},
+		{name: "source links to target through alias", alias: true, indirect: true},
+	} {
+		t.Run(layout.name, func(t *testing.T) {
 			real, _, _ := transformFixture(t)
 			tgt := filepath.Join(filepath.Dir(real), "target")
 			dirLink(t, tgt, real)
 			src := tgt
-			if layout == "source links to target" {
+			if layout.alias {
+				alias := filepath.Join(t.TempDir(), "alias")
+				dirLink(t, alias, filepath.Dir(tgt))
+				src = filepath.Join(alias, filepath.Base(tgt))
+			}
+			if layout.indirect {
+				dest := src
 				src = filepath.Join(filepath.Dir(real), "source")
-				dirLink(t, src, tgt)
+				dirLink(t, src, dest)
 			}
 			for _, dry := range []bool{true, false} {
 				empty, err := preparePerFileTarget(src, tgt, dry)

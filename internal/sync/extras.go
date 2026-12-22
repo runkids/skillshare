@@ -844,6 +844,13 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensi
 
 const replaceFolderLinkWarning = "would replace the folder link with a real folder"
 
+// Lstat follows parent aliases while preserving the final link's identity.
+func sameDirectoryEntry(a, b string) bool {
+	left, leftErr := os.Lstat(a)
+	right, rightErr := os.Lstat(b)
+	return leftErr == nil && rightErr == nil && os.SameFile(left, right)
+}
+
 // A source link may itself depend on the target. Compare its immediate
 // destination, since resolving both paths fully loses the link direction.
 func shouldReplacePerFileTarget(source, target string) bool {
@@ -855,12 +862,12 @@ func shouldReplacePerFileTarget(source, target string) bool {
 		return false
 	}
 	tgt, err := filepath.Abs(target)
-	if err != nil || utils.PathsEqual(src, tgt) {
+	if err != nil || sameDirectoryEntry(src, tgt) {
 		return false
 	}
 	if utils.IsSymlinkOrJunction(src) {
 		dest, err := utils.ResolveLinkTarget(src)
-		if err != nil || utils.PathsEqual(dest, tgt) {
+		if err != nil || sameDirectoryEntry(dest, tgt) {
 			return false
 		}
 	}
