@@ -217,10 +217,13 @@ extras:
 A block sits between `<!-- skillshare:extra src="<source>" sha256=… -->` and
 `<!-- /skillshare:extra -->`; sync rewrites it in place when the source changes and
 never touches lines outside it. Several sources can share one target file this way.
-A block edited by hand shows as `modified` and sync stops for that target until the
+A hand-edited block shows as `modified`. In `prepend` and `append` modes, sync stops until the
 edit is copied back to the source or the block is removed; damaged markers stop
 sync, mode changes and restore until repaired. Switching modes removes what the
-previous mode wrote (block, `@` line, or copy), so the file never holds the source twice.
+previous mode wrote, including a block in a linked file. When switching from a block
+to `import`, `copy`, `merge` or `symlink`, preview and sync warn about hand edits
+inside the block and sync backs up the regular file first. If the file is linked,
+both stop and leave the edit in place.
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and

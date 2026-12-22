@@ -699,12 +699,16 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
+- In `prepend` and `append` modes, sync stops for a hand-edited block
   until the edit is copied back to the source or the block is removed.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
-  file without the block as its restore point. Switching between `prepend` and
+  file without the block as its restore point. If the target is a symlink, sync
+  removes the block from the linked file too. When switching to `import`, `copy`,
+  `merge` or `symlink`, preview and sync warn about a hand-edited block in a
+  regular file. Sync backs up the file before replacing the block. For a linked
+  file, both stop and leave the edit in place. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends

@@ -203,6 +203,10 @@ func syncExtraBlock(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	return applyExtraBlock(f, dryRun, false)
 }
 
+func (f ExtraFile) editedBlockError() error {
+	return fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
+}
+
 // applyExtraBlock is syncExtraBlock; with overwriteEdited a hand-edited block
 // is rewritten from the source instead of refused.
 func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, error) {
@@ -288,7 +292,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			updated = content + eol + block
 		}
 	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
-		return nil, fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
+		return nil, f.editedBlockError()
 	case found.body == body && contentBlockHash(found.body) == found.hash:
 		return result, nil
 	default:

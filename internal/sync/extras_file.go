@@ -127,7 +127,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 	case err != nil:
 		return nil, fmt.Errorf("failed to inspect target: %w", err)
 	case utils.IsSymlinkOrJunction(f.Target):
-		if !copyMode && f.isOurLink() && fileLinkUsable(f.Target) {
+		ourLink := f.isOurLink()
+		if !copyMode && ourLink && fileLinkUsable(f.Target) {
 			dest, _ := os.Readlink(f.Target)
 			if linkNeedsReformat(dest, relative) && !dryRun {
 				if err := reformatLink(f.Target, f.Source, relative); err != nil {
@@ -137,24 +138,40 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 			result.Synced = 1
 			return result, nil
 		}
-		// Before replacing a user's import link, remove our line from its
-		// destination and retain the user's base for a later mode switch.
-		data, _ := os.ReadFile(f.Target)
-		base, leavingImport := f.removeImport(string(data))
-		drift := attached && !f.isOurLink() && !leavingImport
-		if drift || !attached && !f.isOurLink() {
+		// Remove our instructions from the user's linked file before replacing the link.
+		var base string
+		var leavingImport, leavingBlock bool
+		if !ourLink {
+			data, _ := os.ReadFile(f.Target)
+			base, leavingImport = f.removeImport(string(data))
+			block, err := f.findContentBlock(strings.Split(base, "\n"))
+			if err != nil {
+				return nil, err
+			}
+			if block != nil {
+				if contentBlockHash(block.body) != block.hash {
+					return nil, f.editedBlockError()
+				}
+				base, leavingBlock = f.removeContentBlock(base)
+			}
+		}
+		leaving := leavingImport || leavingBlock
+		drift := attached && !ourLink && !leaving
+		if drift || !attached && !ourLink {
 			warning := replacementWarning(f.Target, dryRun)
 			result.addFileWarning(warning.Code, warning.Message, warning.Params)
 		}
-		if !dryRun && leavingImport {
+		if !dryRun && leaving {
 			if !attached {
 				if err := recordExtraRestoreLink(f.Target); err != nil {
 					return nil, err
 				}
 				attached = true
 			}
-			if err := recordExtraImportBase(f.Target, base); err != nil {
-				return nil, err
+			if leavingImport {
+				if err := recordExtraImportBase(f.Target, base); err != nil {
+					return nil, err
+				}
 			}
 			info, err := os.Stat(f.Target)
 			if err != nil {
@@ -172,7 +189,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// Any other symlink is left over from a mode change, or, on first
 		// attach, the user's own link: record it so restore can put it back.
 		if !dryRun {
-			if !attached && !f.isOurLink() {
+			if !attached && !ourLink {
 				if err := recordExtraRestoreLink(f.Target); err != nil {
 					return nil, err
 				}
@@ -386,17 +403,16 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	}
 	exists := ourLink || err == nil
 	// This extra's content block is left over from prepend or append mode; the
-	// import line takes its place. A hand-edited block is kept as a drift backup.
+	// import line takes its place. A link backup would save only the link, losing any edit.
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
 	if err != nil {
 		return nil, err // a damaged block must be repaired first, or the import line would double it
 	}
+	editedBlock := block != nil && contentBlockHash(block.body) != block.hash
+	if editedBlock && utils.IsSymlinkOrJunction(f.Target) {
+		return nil, f.editedBlockError()
+	}
 	if block != nil {
-		if contentBlockHash(block.body) != block.hash && !dryRun {
-			if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
-				return nil, err
-			}
-		}
 		stripped, _ := f.removeContentBlock(string(data))
 		data = []byte(stripped)
 	}
@@ -429,7 +445,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 			updated, changed = addImportLine(string(data), f.importLine())
 		}
 	}
-	if editedCopy {
+	if editedCopy || editedBlock {
 		warning := replacementWarning(f.Target, dryRun)
 		result.addFileWarning(warning.Code, warning.Message, warning.Params)
 	}
@@ -444,7 +460,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		return result, nil
 	}
 
-	if editedCopy {
+	if editedCopy || editedBlock {
 		if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
 			return nil, err
 		}

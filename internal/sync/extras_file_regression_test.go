@@ -9,6 +9,53 @@ import (
 	"testing"
 )
 
+func setupLinkedExtraBlock(t *testing.T, placement string) (ExtraFile, string) {
+	t.Helper()
+	src, tgt := setupExtraFileTest(t, "rule")
+	dot := filepath.Join(tgt, "guide.md")
+	if err := os.WriteFile(dot, []byte("personal\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", placement)
+	if err := os.Symlink("guide.md", f.Target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	return f, dot
+}
+
+func TestExtraFileBlockExternalLinkRestore(t *testing.T) {
+	for _, placement := range []string{"prepend", "append"} {
+		for _, mode := range []string{"copy", "merge"} {
+			t.Run(placement+"/"+mode, func(t *testing.T) {
+				f, dot := setupLinkedExtraBlock(t, placement)
+				before := readFile(t, dot)
+				f.Mode = mode
+				if _, err := SyncExtraFile(f, true, ""); err != nil {
+					t.Fatal(err)
+				}
+				if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" || readFile(t, dot) != before {
+					t.Fatal("preview changed the link or linked file")
+				}
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := RestoreExtraTarget(f); err != nil {
+					t.Fatal(err)
+				}
+				if got := readFile(t, dot); got != "personal\n" {
+					t.Fatalf("linked file = %q", got)
+				}
+				if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" {
+					t.Fatalf("restored link = %q, %v", dest, err)
+				}
+			})
+		}
+	}
+}
+
 func TestExtraFileImportExternalLinkRestore(t *testing.T) {
 	for _, via := range []string{"", "symlink", "copy"} {
 		t.Run(via, func(t *testing.T) {

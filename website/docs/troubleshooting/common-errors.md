@@ -194,7 +194,7 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 ### `the managed block of <source> in <target> was edited by hand`
 
-**Cause:** The text between the block's markers no longer matches what skillshare wrote. Sync does not overwrite it.
+**Cause:** The text between the block's markers no longer matches what skillshare wrote. Sync stops in `prepend` and `append` modes. If the target is a symlink, switching to another mode also stops. For a regular file, switching out of block modes warns and backs up the file first.
 
 **Solution:** On the dashboard's **AGENTS.md** tab, use **Collect block into** to keep the edit in the shared file, or **Rewrite block from** to drop it (it is kept as a drift backup). For other single-file extras, copy the edit back to the source file, or delete the block from the target, then sync again.
 

@@ -253,26 +253,66 @@ func TestSyncExtraFile_SwitchingImportToAppendDropsTheImportLine(t *testing.T) {
 	}
 }
 
-func TestSyncExtraFile_SwitchingPrependToImportDropsTheBlockAndKeepsAnEdit(t *testing.T) {
-	src, tgt := setupExtraFileTest(t, "rule")
-	target := filepath.Join(tgt, "CLAUDE.md")
-	os.WriteFile(target, []byte("# Mine\n"), 0644)
-	if _, err := SyncExtraFile(NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "prepend"), false, ""); err != nil {
-		t.Fatal(err)
-	}
-	edited := strings.Replace(readFile(t, target), "\nrule\n", "\nrule, edited\n", 1)
-	os.WriteFile(target, []byte(edited), 0644)
+func TestSyncExtraFile_SwitchingBlockToImportDropsTheBlockAndKeepsAnEdit(t *testing.T) {
+	for _, placement := range []string{"prepend", "append"} {
+		t.Run(placement, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "rule")
+			target := filepath.Join(tgt, "CLAUDE.md")
+			os.WriteFile(target, []byte("# Mine\n"), 0644)
+			if _, err := SyncExtraFile(NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", placement), false, ""); err != nil {
+				t.Fatal(err)
+			}
+			edited := strings.Replace(readFile(t, target), "\nrule\n", "\nrule, edited\n", 1)
+			os.WriteFile(target, []byte(edited), 0644)
 
-	imported := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
-	if _, err := SyncExtraFile(imported, false, ""); err != nil {
-		t.Fatal(err)
+			imported := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
+			for _, code := range []string{"would_back_up", "backed_up"} {
+				preview := code == "would_back_up"
+				res, err := SyncExtraFile(imported, preview, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(res.FileWarnings) != 1 || res.FileWarnings[0].Code != code {
+					t.Fatalf("warnings = %+v, want %s", res.FileWarnings, code)
+				}
+				if preview && (readFile(t, target) != edited || len(driftBackups(t, target)) != 0) {
+					t.Fatal("preview changed the file or wrote a backup")
+				}
+			}
+			got := readFile(t, target)
+			if strings.Contains(got, contentBlockEnd) || !imported.hasImport(got) || !strings.Contains(got, "# Mine\n") {
+				t.Fatalf("content =\n%s\nwant the @ line and the user's lines, no block", got)
+			}
+			if backups := driftBackups(t, target); len(backups) != 1 || backups[0] != edited {
+				t.Fatalf("drift backups = %q, want the edited file", backups)
+			}
+		})
 	}
-	got := readFile(t, target)
-	if strings.Contains(got, contentBlockEnd) || !imported.hasImport(got) || !strings.Contains(got, "# Mine\n") {
-		t.Fatalf("content =\n%s\nwant the @ line and the user's lines, no block", got)
-	}
-	if backups := driftBackups(t, target); len(backups) != 1 || backups[0] != edited {
-		t.Fatalf("drift backups = %q, want the edited file", backups)
+}
+
+func TestSyncExtraFile_LinkedBlockRefusesModeSwitch(t *testing.T) {
+	for _, mode := range []string{"import", "copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			f, dot := setupLinkedExtraBlock(t, "append")
+			content := readFile(t, dot)
+			f.Mode = mode
+			for _, tc := range []struct{ want, content string }{
+				{"edited by hand", strings.Replace(content, "\nrule\n", "\nedited\n", 1)},
+				{"damaged", strings.Replace(content, contentBlockEnd+"\n", "", 1)},
+			} {
+				if err := os.WriteFile(dot, []byte(tc.content), 0600); err != nil {
+					t.Fatal(err)
+				}
+				for _, preview := range []bool{true, false} {
+					if _, err := SyncExtraFile(f, preview, ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+						t.Fatalf("preview=%v: err = %v, want %s", preview, err, tc.want)
+					}
+					if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" || readFile(t, dot) != tc.content {
+						t.Fatal("refused switch changed the link or linked file")
+					}
+				}
+			}
+		})
 	}
 }
 
