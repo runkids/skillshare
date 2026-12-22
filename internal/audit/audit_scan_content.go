@@ -84,7 +84,7 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 		}
 	}
 
-	return findings
+	return attachMetadataUsage(findings, text)
 }
 
 // ScanMarkdownContentWithRules scans markdown content, suppresses selected

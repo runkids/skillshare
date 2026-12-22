@@ -11,6 +11,8 @@ import {
   describeMessage,
   canImportConflict,
   globalOverrideReachesPi,
+  globalOverrides,
+  inPageScope,
   groupByFile,
   isResolvable,
   joinCommand,
@@ -605,6 +607,70 @@ describe('globalOverrideReachesPi', () => {
         '/work/api',
       ),
     ).toBe(false);
+  });
+});
+
+describe('globalOverrides', () => {
+  const exposure = { piOptions: { exposure: 'direct' } };
+
+  it('lists the projects that override a global server, but not a shared one', () => {
+    expect(
+      globalOverrides({
+        servers: { docs: { url: 'https://d' }, wiki: { url: 'https://w', global: false } },
+        projects: {
+          '/work/web': { overrides: { docs: exposure } },
+          '/work/api': { overrides: { docs: exposure } },
+          '/work/wiki': { use: ['wiki'], overrides: { wiki: exposure } },
+        },
+      }),
+    ).toEqual({ docs: ['/work/api', '/work/web'] });
+  });
+});
+
+describe('inPageScope', () => {
+  const change = (name: string, root?: string, target = 'pi', switchOnly = false) => ({
+    name,
+    target,
+    action: 'remove',
+    path: `${root ?? '~'}/.pi/mcp.json`,
+    root,
+    switch: switchOnly,
+  });
+  const inScope = inPageScope(
+    {
+      servers: { docs: { url: 'https://d' }, wiki: { url: 'https://w', global: false } },
+      projects: {
+        '/work/web': { overrides: { docs: { piOptions: { exposure: 'direct' } } } },
+        '/work/api': { servers: { docs: { command: 'docs-mcp' } } },
+        '/work/old': {},
+        '/work/wiki': { use: ['wiki'] },
+      },
+    },
+    { wiki: ['/work/wiki'] },
+  );
+
+  it("counts the change to a project's Pi override of a global server as that server's", () => {
+    expect(inScope(change('docs', '/work/web'))).toBe(true);
+  });
+
+  it('counts the removal a cleared override leaves for the next sync', () => {
+    expect(inScope(change('docs', '/work/old'))).toBe(true);
+  });
+
+  it("leaves a project's own server of that name to the project's tab", () => {
+    expect(inScope(change('docs', '/work/api'))).toBe(false);
+  });
+
+  it("leaves a project's switch to its tab", () => {
+    expect(inScope(change('docs', '/work/old', 'pi', true))).toBe(false);
+  });
+
+  it("leaves another Agent's change in that project to its tab", () => {
+    expect(inScope(change('docs', '/work/web', 'claude'))).toBe(false);
+  });
+
+  it('counts a shared server in the projects that use it', () => {
+    expect(inScope(change('wiki', '/work/wiki', 'claude'))).toBe(true);
   });
 });
 

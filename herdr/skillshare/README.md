@@ -170,6 +170,7 @@ nothing waiting Overview says how many extras need a look instead of "Everything
 For skills and agents, In sync switches between List and By source (the default), which folds
 rows from the same repository, or local ones, into collapsible groups. A source with one row stays
 a plain row, and a filter opens every group.
+In sync shows up to 150 items per page across open groups and standalone rows. Previous and Next keep the filter and open groups. Changing the filter searches all items and returns to the first page.
 
 Hook rows name their agents or planned changes, and their preview shows the description, agents
 and native files. Top-level declared hooks offer confirmed Enable, Disable and Remove actions;

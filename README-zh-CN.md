@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.7 — 安全审计现在会在 `install` 和 `update` 保留 skill 之前，先检查它声称的发布者，也会检查包在其他链接或方括号里的链接。跟踪仓库的文件如果已经和上游相同（例如由文件同步工具复制过来），`update` 现在会接受它；`update --json` 也会列出每个被审计拦下的 skill。`sync` 改用当前模型的 context window 来比较 skill 列表（Claude Code 是 1M），Homebrew formula 也会安装 shell 自动补全。 [update 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/update) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 插件现在可以跟踪同一 GitHub 仓库中的发布分支。Codex 插件声明了 hooks 时，Skillshare 会提醒你在 `/hooks` 中检查。审计结果会显示标记的元数据地址在同一文件中的使用位置。新增 Crow 支持。 [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

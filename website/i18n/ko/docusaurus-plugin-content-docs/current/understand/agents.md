@@ -164,7 +164,7 @@ targets:
 - `extension`은 `copy` mode를 암시합니다. `extension`이 있는 target에 `mode: merge` 또는 `mode: symlink`를 설정하면 오류입니다.
 - Extension은 extras가 사용하는 것과 동일합니다: 단순 이름은 `~/.config/skillshare/extensions/`(project mode에서는 `.skillshare/extensions/`) 아래에서 해석되고, 경로는 그대로 사용됩니다. 스크립트 계약은 [Extension transforms](/docs/reference/commands/extras#extension-transforms)를 참고하세요.
 - extension이 파일 확장자를 변경하면 orphan 정리도 새 이름을 따라가므로, target이 `tutor.toml`을 받으면 남아 있던 `tutor.md` 사본이 제거됩니다.
-- 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다.
+- 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다. `.skillshare-manifest.json`에 기록된 이전 변환 결과와, merge mode에서 만든 agents source 링크는 삭제됩니다. 직접 작성하거나 수정한 파일, 기록을 남기지 않던 버전의 변환 결과처럼 그 밖의 파일은 그대로 남습니다.
 
 웹 대시보드에서는 target의 **Agents** 탭에서 이를 설정합니다.
 

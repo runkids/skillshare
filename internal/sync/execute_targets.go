@@ -30,6 +30,8 @@ type TargetFailure struct {
 	Error    string `json:"error"`
 	Message  string `json:"message"`
 	Conflict bool   `json:"conflict,omitempty"`
+	// LocalEdits means the target kept its own edits; force discards them.
+	LocalEdits bool `json:"local_edits,omitempty"`
 }
 
 // TargetUnmatchedInclude describes include patterns that selected no skill.
@@ -122,7 +124,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		failTarget := func(name string, err error) {
 			msg := name + ": sync failed: " + err.Error()
 			warnings = append(warnings, msg)
-			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict)})
+			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,

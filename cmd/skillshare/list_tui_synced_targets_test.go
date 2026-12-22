@@ -223,7 +223,7 @@ func TestFindSyncedTargets_SymlinkModeLinksWholeDirectory(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "skills")
 	writeSyncSkill(t, source, "demo", "demo")
 	tc := skillTarget(dst, "symlink", "")
-	if err := sync.SyncTarget("claude", tc, source, false, ""); err != nil {
+	if err := sync.SyncTarget(tc, sync.SkillRunOptions{Source: source}); err != nil {
 		t.Fatal(err)
 	}
 	m := syncedTargetsModel(t, source, map[string]config.TargetConfig{"claude": tc}, "")

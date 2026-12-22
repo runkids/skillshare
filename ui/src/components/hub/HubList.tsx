@@ -33,7 +33,7 @@ export default function HubList({
 }: Props) {
   const t = useT();
   return (
-    <div className="sticky top-6 z-20 flex flex-col gap-3">
+    <div className="relative z-30 flex flex-col gap-3 @4xl:sticky @4xl:top-6">
       <div className="ss-sec !mb-0">
         <h2>{t('hubs.browse.sources')}</h2>
         <span className="ss-cnt">{items.length}</span>

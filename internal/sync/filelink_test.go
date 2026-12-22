@@ -461,3 +461,29 @@ func TestSyncAgents_MergeWithoutFileLinksForceTakesOverIdenticalFile(t *testing.
 		t.Errorf("after takeover the file is %q and sync reported %+v; want it updated to v2", got, after)
 	}
 }
+
+// Reading the manifest for each agent made a diff quadratic (#1437), so one
+// read must serve every agent of a target.
+func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	var agents []resource.DiscoveredResource
+	for _, name := range []string{"a.md", "b.md", "edited.md"} {
+		mustWrite(t, filepath.Join(src, name), name)
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(src, name)})
+	}
+	if _, err := SyncAgents(agents, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(tgt, "edited.md"), "my own")
+
+	defer SetFileLinksForTest(true)()
+	action := AgentCopyActions("merge", tgt)
+	if err := RemoveManifest(tgt); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"relink", "relink", "skip"} {
+		if got := action(agents[i]); got != want {
+			t.Errorf("%s = %q, want %q", agents[i].FlatName, got, want)
+		}
+	}
+}
