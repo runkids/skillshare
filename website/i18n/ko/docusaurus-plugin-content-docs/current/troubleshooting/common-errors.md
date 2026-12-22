@@ -314,6 +314,12 @@ mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**Cause:** Source(skills, agents, extras)를 Git repo 안의 기본 폴더에서 repo 밖의 폴더로 옮겼습니다. Git은 이전 파일이 삭제된 것으로 보기 때문에, 커밋하면 repo에서 파일이 제거되고 다른 머신에서도 다음 `pull` 때 사라집니다. `commit`과 `push`는 아무것도 stage하지 않고 중단되며, 기존 설정에서 실행한 `init --remote`는 커밋을 건너뜁니다.
+
+**Solution:** 여기에 계속 백업하려면 폴더를 원래 위치로 옮기고 `config.yaml`의 경로를 되돌리세요. 더 이상 여기에 백업하지 않으려면 오류에 표시된 두 명령을 실행하세요. 첫 번째 명령인 `git commit -a`는 추적 중인 파일의 다른 변경 사항도 모두 커밋합니다. 옮긴 폴더는 그대로 유지되지만, 다른 머신에서는 다음 `pull` 때 이전 파일이 사라집니다. 이후 `push`는 성공하며 해당 Source를 백업하지 않는다고 경고합니다.
+
 ### `Invalid git_root`
 
 **Cause:** `config.yaml`의 `git_root`가 인식되지 않는 값(예: 오타)으로 설정되어 있습니다.

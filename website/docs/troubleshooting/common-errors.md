@@ -345,6 +345,12 @@ mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**Cause:** You moved a source (skills, agents, or extras) from its default folder in the Git repository to a folder outside it. Git sees the old files as deleted, so committing would remove them from the repository, and your other machines would lose them on their next `pull`. `commit` and `push` stop before staging anything, and `init --remote` on an existing setup skips its commit.
+
+**Solution:** To keep backing it up here, move the folder back and restore its path in `config.yaml`. To stop backing it up here, run the two commands shown in the error. The first, `git commit -a`, also commits every other pending change to tracked files. Your moved folder stays as it is, but other machines lose the old files on their next `pull`. From then on, `push` succeeds and warns that it does not back up that source.
+
 ### `Invalid git_root`
 
 **Cause:** `git_root` in `config.yaml` is set to an unrecognized value (e.g. a typo).

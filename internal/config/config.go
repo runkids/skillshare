@@ -1227,7 +1227,7 @@ func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
 				if !folders[rel] {
 					folders[rel] = false
 				}
-				warnings = append(warnings, fmt.Sprintf("The %s source %s is outside the Git repository, so it is not backed up there.", name, source))
+				warnings = append(warnings, fmt.Sprintf("The %s source %s is outside the Git repository that push uploads, so push does not back it up.", name, source))
 			}
 		}
 	}

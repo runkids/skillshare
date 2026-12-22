@@ -716,5 +716,5 @@ func checkSourceDeletions(dir string, folders map[string]bool) error {
 	if count == 0 {
 		return nil
 	}
-	return fmt.Errorf("refusing to delete %d tracked file(s) from moved sources, including %q. Other machines would lose these files on pull.\nMove the source back and restore its path in config.yaml, or stop tracking it intentionally (this commits every pending change to tracked files):\ngit -C %s commit -a -m \"Stop tracking moved sources\"\nskillshare push", count, first, shellQuoteLink(dir))
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source folder is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the folder back and restore its path in config.yaml.\nTo stop backing them up here and delete them from the repository, run these commands (the first also commits every other pending change to tracked files):\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", count, first, shellQuoteLink(dir))
 }

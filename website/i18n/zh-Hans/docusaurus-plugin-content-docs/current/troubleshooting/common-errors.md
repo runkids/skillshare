@@ -314,6 +314,12 @@ mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
 ```
 也可以在 Web UI 的 Git Sync 页面上一键停用。skillshare 也会自动把 `config.yaml` 排除在 root-scope 仓库之外（因为它包含机器专属的路径）。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因：** 你把某个 Source（skills、agents 或 extras）从 Git 仓库内的默认文件夹移到了仓库之外。Git 会认为原来的文件已被删除，因此提交会把它们从仓库中移除，其他机器下次 `pull` 时也会失去这些文件。`commit` 和 `push` 会在暂存任何内容之前中止，在已有设置上运行的 `init --remote` 会跳过提交。
+
+**解决方式：** 如果要继续在这里备份，请把文件夹移回原处，并恢复它在 `config.yaml` 中的路径。如果不再在这里备份，请运行错误消息中显示的两条命令。第一条 `git commit -a` 还会提交已跟踪文件的所有其他未提交更改。移走的文件夹保持不变，但其他机器下次 `pull` 时会失去原来的文件。此后 `push` 会成功，并警告它不会备份该 Source。
+
 ### `Invalid git_root`
 
 **原因：** `config.yaml` 中的 `git_root` 被设置成无法识别的值（例如拼写错误）。

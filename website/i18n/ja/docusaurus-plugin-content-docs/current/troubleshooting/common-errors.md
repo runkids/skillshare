@@ -344,6 +344,19 @@ mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に
 除外します。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因:** Source（Skill、Agent、extras）を、Git リポジトリ内のデフォルトのフォルダからリポジトリの
+外へ移動した。Git からは元のファイルが削除されたように見えるため、コミットするとリポジトリから削除され、
+他のマシンでも次の `pull` で失われます。`commit` と `push` は何もステージせずに中止し、既存の
+セットアップでの `init --remote` はコミットをスキップします。
+
+**解決策:** ここでのバックアップを続けるには、フォルダを元の場所に戻し、`config.yaml` のパスも元に
+戻してください。やめる場合は、エラーに表示された 2 つのコマンドを実行してください。最初の
+`git commit -a` は、追跡中のファイルに対する他の未コミットの変更もすべてコミットします。移動した
+フォルダはそのまま残りますが、他のマシンでは次の `pull` で元のファイルが失われます。以後、`push` は
+成功し、その Source をバックアップしないことを警告します。
+
 ### `Invalid git_root`
 
 **原因:** `config.yaml` の `git_root` が認識できない値に設定されている（例: タイプミス）。

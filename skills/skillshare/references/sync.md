@@ -157,6 +157,14 @@ commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
 
+If the user moved a source from its default folder in the Git repository to a folder
+outside it, `commit` and `push` (dry runs included) refuse when committing would delete
+its files from the repository, because other machines would lose them on their next pull.
+Ask the user which they want: move the folder back and restore its path in `config.yaml`,
+or stop backing it up there by running the two commands in the error. The first one also
+commits every other pending change to tracked files. Otherwise `push` succeeds and warns
+that it does not back up that source.
+
 **Project mode:** Use `git push` directly on the project repo.
 
 ## pull
