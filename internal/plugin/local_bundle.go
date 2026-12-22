@@ -126,19 +126,29 @@ func (s *Service) previewLocalCopy(target, id string) error {
 	if err != nil {
 		return err
 	}
-	dest := filepath.Join(root, id)
-	marker := filepath.Join(root, ".skillshare-"+id+".json")
-	if err := noSymlink(base, dest); err != nil {
+	dest, err := localDestination(root, base, id)
+	if err != nil {
 		return err
 	}
-	if err := noSymlink(base, marker); err != nil {
-		return err
-	}
-	config, err := filepath.Abs(s.ConfigPath)
+	marker, config, err := s.localOwnershipPaths(root, base, id)
 	if err != nil {
 		return err
 	}
 	return checkLocalCopy(dest, marker, config, isPycache)
+}
+
+func localDestination(root, base, id string) (string, error) {
+	dest := filepath.Join(root, id)
+	return dest, noSymlink(base, dest)
+}
+
+func (s *Service) localOwnershipPaths(scratch, base, id string) (string, string, error) {
+	marker := filepath.Join(scratch, ".skillshare-"+id+".json")
+	if err := noSymlink(base, marker); err != nil {
+		return "", "", err
+	}
+	config, err := filepath.Abs(s.ConfigPath)
+	return marker, config, err
 }
 
 func checkLocalCopy(dest, marker, config string, ignore func(string) bool) error {
@@ -172,10 +182,9 @@ func (s *Service) applyLocal(c Change, b Binding, source string) error {
 }
 
 func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, source string) error {
-	var err error
 	root, base := layout.root, layout.base
-	dest := filepath.Join(root, b.ID)
-	if err = noSymlink(base, dest); err != nil {
+	dest, err := localDestination(root, base, b.ID)
+	if err != nil {
 		return err
 	}
 	if err = os.MkdirAll(root, 0755); err != nil {
@@ -186,11 +195,7 @@ func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, so
 		return err
 	}
 	defer lock.Unlock()
-	marker := filepath.Join(layout.scratch, ".skillshare-"+b.ID+".json")
-	if err = noSymlink(base, marker); err != nil {
-		return err
-	}
-	config, err := filepath.Abs(s.ConfigPath)
+	marker, config, err := s.localOwnershipPaths(layout.scratch, base, b.ID)
 	if err != nil {
 		return err
 	}

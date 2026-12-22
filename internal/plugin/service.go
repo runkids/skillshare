@@ -1063,7 +1063,8 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	}
 	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") && (c.Action == "update" || c.Action == "remove") {
 		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
-			failChange(err.Error(), "", nil)
+			c.Failed = true
+			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil
 		}
 	}
 	if agent == "opencode" && openCode2(h.Version) && c.Action != "remove" && c.Action != "uninstall" && c.Action != "forget" && c.Action != "blocked" {
