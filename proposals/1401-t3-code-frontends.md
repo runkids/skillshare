@@ -8,11 +8,11 @@ T3 Code is a desktop app for coding agents. A custom frontend replaces its inter
 
 ## Proposed Solution
 
-Add a `t3` target to the plugin commands and dashboard, in global mode only. It only tracks and reports. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
+Add a `t3` target to the plugin commands and dashboard, in global mode only. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype.
 
 - **Track** a frontend with `plugin add SOURCE --target t3 --source-ref REF -g`. The shared config holds the source and ref. For a Git source, each machine records its own commit, so machines following a branch can differ. That commit isn't proof of what the user built or T3 runs. Skillshare doesn't check that the source is a T3 frontend.
-- **Report** updates to the tracked ref, and the frontend saved in T3. A tag such as `v0.11.0` won't report newer tags.
-- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. `check` judges the new commit if there's an update. Only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown`, including newer Roam commits on the right T3 version. Both link to the source for setup, or give a local directory's path. The dashboard's Check shows this only when something needs review.
+- **Report** new commits on the tracked ref, and the frontend saved in T3. A tag such as `v0.11.0` won't report newer tags, and a local directory never reports updates.
+- **Compare** the frontend with the installed T3 version during `--dry-run`, and during `check` once the machine syncs it. `check` judges the new commit if there's an update. Only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown`, including newer Roam commits on the right T3 version. Both show the source for setup. The dashboard's Check shows this only when something needs review.
 - **Never block.** A mismatch is only a report. `add`, `update`, and `sync` still track the frontend and show the mismatch, and `sync` doesn't fail. The user decides whether to build it or switch.
 - **Remove** with `plugin remove NAME --target t3 -g`, which stops tracking but keeps the source in the shared config. Without `--target`, it removes the whole entry, including other agents' installs. Skillshare saves no frontend files. The frontend's own instructions cover its files, helper, and credentials, as [Roam's do](https://github.com/harpreetchima/roam-chat-context/blob/v0.11.0/SETUP.md#data-and-removal).
 
