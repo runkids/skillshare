@@ -39,19 +39,29 @@ func serve(t *testing.T, s *Server, method, path, body string) *httptest.Respons
 	return rr
 }
 
-func listSkillsTargets(t *testing.T, s *Server) map[string]targetItem {
+type skillsTargetItem struct {
+	Name              string   `json:"name"`
+	SkillsEnabled     bool     `json:"skillsEnabled"`
+	SkillsReadFrom    []string `json:"skillsReadFrom"`
+	SkillsAlsoReadBy  []string `json:"skillsAlsoReadBy"`
+	SkillsSharedWith  []string `json:"skillsSharedWith"`
+	LinkedCount       int      `json:"linkedCount"`
+	MissingSkillCount int      `json:"missingSkillCount"`
+}
+
+func listSkillsTargets(t *testing.T, s *Server) map[string]skillsTargetItem {
 	t.Helper()
 	rr := serve(t, s, http.MethodGet, "/api/targets", "")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("list: %d %s", rr.Code, rr.Body.String())
 	}
 	var resp struct {
-		Targets []targetItem `json:"targets"`
+		Targets []skillsTargetItem `json:"targets"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]targetItem{}
+	out := map[string]skillsTargetItem{}
 	for _, item := range resp.Targets {
 		out[item.Name] = item
 	}
