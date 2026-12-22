@@ -62,18 +62,26 @@ func TestReplaceIdenticalCopiesKeepsLocalRepository(t *testing.T) {
 }
 
 func TestReplaceIdenticalCopiesIgnoresSourceGitDirectory(t *testing.T) {
-	cfg, skills, tgt := identicalCopySetup(t)
-	gitDir := filepath.Join(skills[0].SourcePath, ".git")
-	if err := os.Mkdir(gitDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	for _, kind := range []string{"directory", "file"} {
+		t.Run(kind, func(t *testing.T) {
+			cfg, skills, tgt := identicalCopySetup(t)
+			gitPath := filepath.Join(skills[0].SourcePath, ".git")
+			if kind == "directory" {
+				if err := os.Mkdir(gitPath, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(gitPath, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(gitPath, []byte("gitdir: ../repo/.git/worktrees/alpha\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 
-	replaceIdenticalCopies(cfg, skills)
-	if _, err := os.Lstat(filepath.Join(tgt, "alpha")); !os.IsNotExist(err) {
-		t.Fatalf("identical copy still in the target: %v", err)
+			replaceIdenticalCopies(cfg, skills)
+			if _, err := os.Lstat(filepath.Join(tgt, "alpha")); !os.IsNotExist(err) {
+				t.Fatalf("identical copy still in the target: %v", err)
+			}
+		})
 	}
 }
 
