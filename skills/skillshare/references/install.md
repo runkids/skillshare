@@ -271,7 +271,7 @@ skillshare update --all --discover  # Also install skills added upstream since t
 skillshare update my-skill -p       # Update project skill
 skillshare update _team-skills -p   # Pull tracked repo in project
 skillshare update --all -p          # All project remote/tracked skills
-skillshare update _repo --force -p  # Discard local changes
+skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 ```
 
 **Unpacked plugin skills** (`bundles:`) update with their plugin: `skillshare plugin update <name>`. `update` and `check` skip them in `--all`/`--group` and refuse them by name, pointing at `plugin update` or `plugin check`. In the dashboard they are managed from the Plugins page, and their SKILL.md is not editable.
@@ -282,7 +282,7 @@ skillshare update _repo --force -p  # Discard local changes
 |------|-------------|
 | `--all, -a` | Update all tracked repos and skills with metadata |
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
-| `--force, -f` | Discard local changes and force update |
+| `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip security audit gate |

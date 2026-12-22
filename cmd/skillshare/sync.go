@@ -55,7 +55,8 @@ type syncJSONOutput struct {
 	Agents []syncJSONTargetDetail `json:"agents,omitempty"`
 	// Warnings lists source links the run did not follow; a run that kept
 	// target entries because a link was unavailable says so here. A project
-	// whose Git info/exclude could not be updated is listed too.
+	// whose Git info/exclude could not be updated is listed too, and so is a
+	// target that could not be backed up before the run.
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -80,6 +81,9 @@ type syncAgentsJSONOutput struct {
 	Duration string                 `json:"duration"`
 	// Error is the error the run ended with, such as an unreadable agents source.
 	Error string `json:"error,omitempty"`
+	// Warnings lists targets that could not be backed up before the run, and a
+	// failed cleanup of old backups.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // syncModeStats aggregates per-target sync results for UI summary.
@@ -325,6 +329,9 @@ func cmdSync(args []string) error {
 		// Append agent sync when kind=all or --all
 		var agentRows []syncJSONTargetDetail
 		if kind == kindAll || hasAll {
+			if jsonOutput && !dryRun {
+				linkWarnings = append(linkWarnings, backupProjectAgentsJSON(cwd, invalid)...)
+			}
 			agentStats, agentErr := syncAgentsProject(cwd, invalid, dryRun, force, jsonOutput, start)
 			if agentErr != nil && err == nil {
 				err = agentErr
@@ -403,6 +410,10 @@ func cmdSync(args []string) error {
 				ui.Error("%s: %s", name, invalidConfigMessage(invalid[name]))
 			}
 		}
+		var backupWarnings []string
+		if jsonOutput && !dryRun {
+			backupWarnings = backupBeforeSyncJSON(syncCfg, false, true)
+		}
 		agentStats, agentErr := syncAgentsGlobal(syncCfg, dryRun, force, jsonOutput, start)
 		if agentErr == nil && len(invalidNames) > 0 {
 			agentErr = fmt.Errorf("some targets failed to sync")
@@ -415,7 +426,7 @@ func cmdSync(args []string) error {
 		}, start, agentErr)
 		syncGitExclude(cfg, dryRun, jsonOutput)
 		if jsonOutput {
-			return writeAgentsJSON(agentStats.rows, invalid, start, agentErr)
+			return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
 		}
 		return agentErr
 	}
@@ -460,9 +471,15 @@ func cmdSync(args []string) error {
 		ui.Section("Skills")
 	}
 
-	// Backup targets before sync (only if not dry-run and there are skills)
-	if !dryRun && len(discoveredSkills) > 0 && !jsonOutput {
-		backupTargetsBeforeSync(syncCfg)
+	// Backup targets before sync (only if not dry-run and there are skills).
+	// A --json run also covers the agents of --all here, as syncAgentsGlobal is quiet.
+	if !dryRun {
+		hasSkills := len(discoveredSkills) > 0
+		if jsonOutput {
+			linkWarnings = append(linkWarnings, backupBeforeSyncJSON(syncCfg, hasSkills, hasSkills || kind == kindAll || hasAll)...)
+		} else if hasSkills {
+			backupTargetsBeforeSync(syncCfg)
+		}
 	}
 
 	// Phase 2: Per-target sync (parallel)

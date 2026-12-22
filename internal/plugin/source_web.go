@@ -50,6 +50,14 @@ func resolveGitHubPluginLink(link *url.URL, kind string) (*install.Source, error
 	if err := (&install.RemoteRefs{}).Resolve(source); err != nil {
 		return nil, err
 	}
+	// ParseSource retains URL escapes. Git expects the literal folder name.
+	if kind == "tree" && strings.Contains(source.Subdir, "%") {
+		dir, err := url.PathUnescape(source.Subdir)
+		if err != nil || !validPluginSubdir(dir) {
+			return nil, pluginFolderError(source.Subdir)
+		}
+		source.Subdir = dir
+	}
 	if kind == "blob" {
 		file := "mods/" + name + "/main.js"
 		switch {

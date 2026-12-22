@@ -504,7 +504,14 @@ func CheckUse(servers map[string]Server, projects map[string]Project) error {
 			seen[name] = true
 		}
 		for _, name := range sortedKeys(project.Overrides) {
-			if !seen[name] {
+			if server, ok := servers[name]; ok && !server.Shared() {
+				if _, declared := project.Servers[name]; declared {
+					return fmt.Errorf("mcp.projects: %s has %s both under overrides and under servers; keep one", root, name)
+				}
+				if !project.Overrides[name].piExposureOnly() {
+					return fmt.Errorf("mcp.projects: %s overrides %s, which loads in every project, so only piOptions.exposure and piOptions.toolExposure can change there: Pi alone merges a project entry into its global server", root, name)
+				}
+			} else if !seen[name] {
 				return fmt.Errorf("mcp.projects: %s overrides %s, which it does not use", root, name)
 			}
 			// The server as this root loads it meets every rule the shared one does.

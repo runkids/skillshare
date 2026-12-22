@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	gosync "sync"
 
 	"skillshare/internal/config"
 	"skillshare/internal/skillignore"
@@ -225,36 +226,50 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 	return StatusUnknown
 }
 
-// MigrateToSource moves files from target to source, then creates symlink
-func MigrateToSource(targetPath, sourcePath string) error {
-	// Ensure source parent directory exists
-	if err := os.MkdirAll(filepath.Dir(sourcePath), 0755); err != nil {
-		return fmt.Errorf("failed to create source parent: %w", err)
-	}
+// migrateMu keeps two targets of a parallel sync from migrating into the same
+// source at once, so the second is compared with what the first moved.
+var migrateMu gosync.Mutex
 
-	// Check if source already exists
+// MigrateToSource moves the target's own files into the source and removes the
+// target, so a link can take its place. When a file would be lost it fails
+// before changing anything; see planMigration.
+func MigrateToSource(targetPath, sourcePath string, ignorePatterns []string, force, dryRun bool) error {
+	migrateMu.Lock()
+	defer migrateMu.Unlock()
+
 	if _, err := os.Stat(sourcePath); err == nil {
 		// Source exists - merge files
-		if err := mergeDirectories(targetPath, sourcePath); err != nil {
+		plan, err := planMigration(targetPath, sourcePath, ignorePatterns, force)
+		if err != nil || dryRun {
+			return err
+		}
+		if err := mergeDirectories(plan); err != nil {
 			return fmt.Errorf("failed to merge directories: %w", err)
 		}
 		// Remove original target
 		if err := os.RemoveAll(targetPath); err != nil {
 			return fmt.Errorf("failed to remove target after merge: %w", err)
 		}
-	} else {
-		// Source doesn't exist - just move
-		if err := os.Rename(targetPath, sourcePath); err != nil {
-			// Cross-device? Try copy then delete
-			if err := copyDirectory(targetPath, sourcePath); err != nil {
-				return fmt.Errorf("failed to copy to source: %w", err)
-			}
-			if err := os.RemoveAll(targetPath); err != nil {
-				return fmt.Errorf("failed to remove original after copy: %w", err)
-			}
-		}
+		return nil
+	}
+	if dryRun {
+		return nil
 	}
 
+	// Source doesn't exist - just move
+	if err := os.MkdirAll(filepath.Dir(sourcePath), 0755); err != nil {
+		return fmt.Errorf("failed to create source parent: %w", err)
+	}
+	RemoveManifest(targetPath) //nolint:errcheck
+	if err := os.Rename(targetPath, sourcePath); err != nil {
+		// Cross-device? Try copy then delete
+		if err := copyDirectory(targetPath, sourcePath); err != nil {
+			return fmt.Errorf("failed to copy to source: %w", err)
+		}
+		if err := os.RemoveAll(targetPath); err != nil {
+			return fmt.Errorf("failed to remove original after copy: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -287,19 +302,20 @@ func CreateSymlink(targetPath, sourcePath, projectRoot string) error {
 }
 
 // SyncTarget performs the sync operation for a single target.
-// projectRoot enables relative symlinks when non-empty.
-func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryRun bool, projectRoot string) error {
+func SyncTarget(target config.TargetConfig, opts SkillRunOptions) error {
+	sourcePath, dryRun, projectRoot := opts.Source, opts.DryRun, opts.ProjectRoot
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		return nil
 	}
 
-	// Remove manifest if present (merge/copy → symlink conversion)
-	if !dryRun {
+	status := CheckStatus(sc.Path, sourcePath)
+
+	// Remove manifest if present (merge/copy → symlink conversion). A folder's
+	// manifest says which entries are skillshare's, so the migration reads it.
+	if !dryRun && status != StatusHasFiles {
 		RemoveManifest(sc.Path) //nolint:errcheck
 	}
-
-	status := CheckStatus(sc.Path, sourcePath)
 
 	switch status {
 	case StatusLinked:
@@ -323,12 +339,12 @@ func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryR
 		return CreateSymlink(sc.Path, sourcePath, projectRoot)
 
 	case StatusHasFiles:
+		if err := MigrateToSource(sc.Path, sourcePath, opts.IgnorePatterns, opts.Force, dryRun); err != nil {
+			return err
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would migrate files from %s to %s, then create symlink\n", sc.Path, sourcePath)
 			return nil
-		}
-		if err := MigrateToSource(sc.Path, sourcePath); err != nil {
-			return err
 		}
 		return CreateSymlink(sc.Path, sourcePath, projectRoot)
 
@@ -352,28 +368,23 @@ func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryR
 	}
 }
 
-// mergeDirectories copies files from src to dst, skipping existing files
-func mergeDirectories(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
+// mergeDirectories copies the planned files into the source
+func mergeDirectories(plan *migrationPlan) error {
+	for _, rel := range plan.kept {
+		fmt.Fprintf(DiagOutput, "  skip (exists): %s\n", rel)
+	}
+	for _, dir := range plan.dirs {
+		dstPath := dir.dst
+		if err := os.MkdirAll(dstPath, dir.mode); err != nil {
 			return err
 		}
-
-		relPath, _ := filepath.Rel(src, path)
-		dstPath := filepath.Join(dst, relPath)
-
-		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
+	}
+	for _, file := range plan.files {
+		if err := copyFile(file.path, file.dst); err != nil {
+			return err
 		}
-
-		// Skip if destination exists
-		if _, err := os.Stat(dstPath); err == nil {
-			fmt.Fprintf(DiagOutput, "  skip (exists): %s\n", relPath)
-			return nil
-		}
-
-		return copyFile(path, dstPath)
-	})
+	}
+	return nil
 }
 
 // copyDirectory copies a directory recursively

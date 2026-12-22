@@ -926,6 +926,38 @@ func TestHandleSync_ReportsFailedTargetsApartFromWarnings(t *testing.T) {
 	}
 }
 
+func TestHandleSync_ReportsLocalEditsThatForceDiscards(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	target := filepath.Join(t.TempDir(), "claude-skills")
+	if err := os.MkdirAll(filepath.Join(target, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("my version"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: target, Mode: "symlink"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	var resp struct {
+		Failed []syncFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || !resp.Failed[0].LocalEdits || resp.Failed[0].Conflict {
+		t.Fatalf("expected one local-edits failure, got %+v", resp.Failed)
+	}
+}
+
 func TestHandleSync_SymlinkConflictReplacedWithForce(t *testing.T) {
 	s, src, linkPath, _ := newSymlinkConflictServer(t)
 

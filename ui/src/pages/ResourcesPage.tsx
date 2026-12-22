@@ -975,7 +975,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             <span className="flex shrink-0" style={targetsCol}>
               {pool.length > 0 && <GroupTargets name={name} pool={pool} />}
             </span>
-            <span className="w-[120px]" />
+            <span className="hidden w-[120px] @md:block" />
             {g.link ? (
               unlinkButton(g.link)
             ) : g.repo ? (
@@ -1134,7 +1134,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     return (
       <div
         key={s.flatName}
-        className={`ss-r ${selected.has(s.flatName) ? 'sel' : ''}`}
+        className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(s.flatName) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         {selectBox(s)}
@@ -1174,10 +1174,13 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {showSource && (
           <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
         )}
-        <span className="shrink-0" style={targetsCol}>
-          <TargetStack names={synced} reachable={reachable} max={cols.icons} />
+        {/* Narrow: a second line under the name. */}
+        <span className="order-last flex w-full items-center gap-3 pl-7 @md:contents">
+          <span className="shrink-0" style={targetsCol}>
+            <TargetStack names={synced} reachable={reachable} max={cols.icons} />
+          </span>
+          <span className="w-[120px]">{status$(tone, label)}</span>
         </span>
-        <span className="w-[120px]">{status$(tone, label)}</span>
         {actionsButton(s)}
       </div>
     );
@@ -1533,11 +1536,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           <span className="flex-1">{t('resources.col.name')}</span>
         )}
         {showSource && <span className="w-[150px]">{t('resources.col.source')}</span>}
-        <span className="shrink-0" style={targetsCol}>
+        <span className="hidden shrink-0 @md:block" style={targetsCol}>
           {t('resources.col.targets')}
         </span>
-        <span className="w-[120px]">{t('resources.col.status')}</span>
-        <span className="w-[30px]" />
+        <span className="hidden w-[120px] @md:block">{t('resources.col.status')}</span>
+        <span className="hidden w-[30px] @md:block" />
       </div>
     );
     let body: React.ReactNode;
@@ -1571,7 +1574,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       );
     }
     content = (
-      <div ref={listRef} className="ss-list stick">
+      <div ref={listRef} className="ss-list stick @container">
         {header}
         {body}
       </div>

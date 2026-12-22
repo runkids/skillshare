@@ -85,7 +85,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `persistence` | 提及 payload、malware 或 backdoor 的持久化指令 |
 | `data-exfiltration` | 通过 `dig`/`nslookup`/`host` 结合子域名中的命令替换进行的 DNS 数据渗出 |
 | `self-propagation` | 将 payload 传播到其他文件或项目的自我复制指令 |
-| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
+| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`/`ASIA...`）、GitHub 令牌（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
 | `reference-escapes-root` | 显式引用解析到 skill 目录之外 |
 
 > **为什么是 high？** 隐藏的 Unicode 字符可以让恶意指令在代码审查中不可见。双向文本控制字符可以重新排列可见文本以伪装恶意代码（Trojan Source）。Base64 混淆是绕过人工检查的常见手段。像 `rm -rf /` 这样的破坏性命令可能造成不可逆的损害。`curl | bash` 是经典的远程代码执行向量——获取的内容会直接在你的 shell 中运行。配置/记忆文件污染会跨 AI 会话持续存在。DNS 渗出将窃取的数据编码在子域名查询中。自我传播指令会制造仓库蠕虫。skill 文件中的硬编码机密（API 密钥、令牌、私钥）表明凭证已泄露或存在故意的凭证暴露——两者都是应该审查的供应链风险。
@@ -507,8 +507,9 @@ JSON/SARIF 输出中的每条发现结果都包含：
 | `confidence` | float | 置信度评分（0–1）。Static：0.95，Dataflow：0.85 |
 | `fingerprint` | string | 用于去重和追踪的稳定 SHA-256 哈希 |
 | `severityContext` | string | `severity` 低于规则本身级别的原因。`python-inert`：内置 credential-access 规则在 Python 注释或 docstring 中的匹配，从 `CRITICAL` 降为 `HIGH`（[详情](#credential-access)） |
+| `relatedLocations` | array | [同一文件中使用匹配元数据值的位置](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-当 `ruleId`、`analyzer`、`category`、`confidence`、`fingerprint` 和 `severityContext` 为空时，会从 JSON 中省略（向后兼容）。
+当 `ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` 和 `relatedLocations` 为空时，会从 JSON 中省略（向后兼容）。
 
 在 SARIF 输出中，`ruleId` 映射到 SARIF 的 `ruleId` 字段，`fingerprint` 包含在每个结果的 `fingerprints` 属性中。`severityContext` 包含在每个结果的 `properties` 中。
 
@@ -547,6 +548,8 @@ JSON/SARIF 输出中的每条发现结果都包含：
 也支持 command hook 的字符串 `args` 数组。 规则 ID 支持通过 `audit rules` 禁用及覆盖严重性。 [英文详细说明](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 敏感目标与反序列化 {#sensitive-destinations}
+
+当代码将元数据地址赋给变量时，`relatedLocations` 会列出同一文件中最多五处可能的使用位置。`membership-check` 表示检查集合是否包含该值，`comparison` 表示比较，`reference` 表示其他引用。行内检查可能指向检测结果所在的同一行。CLI 文本输出也会列出这些位置。在仪表板的审计页面展开“相关位置”，或在资源详情中展开该条检测结果，即可查看代码片段。这些信息仅供审查，不会改变严重性。成员检查本身不能证明调用方会拒绝该地址。
 
 这些静态发现提供供审查的证据，不证明 SSRF、不可信输入或运行时可利用性。不会解析别名、DNS、重定向、数据来源或任意多行语法，也不会发送网络请求或执行反序列化。
 

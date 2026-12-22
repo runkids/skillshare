@@ -40,12 +40,17 @@ type PullConflictError struct {
 	RepoPath   string         `json:"-"`
 }
 
-func (e *PullConflictError) Error() string {
+// Paths lists the conflicting files.
+func (e *PullConflictError) Paths() []string {
 	paths := make([]string, 0, len(e.Files))
 	for _, file := range e.Files {
 		paths = append(paths, file.Path)
 	}
-	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(paths, ", "), e.RepoPath)
+	return paths
+}
+
+func (e *PullConflictError) Error() string {
+	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(e.Paths(), ", "), e.RepoPath)
 }
 
 // PullWithResolution retries a pull with the user's reviewed choices, preserving both histories.

@@ -356,7 +356,7 @@ global config がそのサーバーを定義しているマシンでは `enabled
 
 Pi は project の同名エントリで global エントリを丸ごと置き換えますが、Pi 1.0.1 以降、`command`、`url`、`type` のないエントリは上書きになります。global サーバーの `enabled`、`exposure`、`toolExposure` だけを変え、args、env、認証情報は global サーバーのものが使われます。Pi の `/mcp` が書き込むのも同じエントリです。Pi 1.0.1 より前ではこのエントリは無効として報告されます。
 global の Pi config にそのサーバーがないマシンでは、Pi は起動時に上書き対象のサーバーがないと報告し、残りの設定は読み込みます。
-このスイッチは global サーバーの内容を必要としないため、project モードでも使えます。以前のリリースが global サーバーの `command` または `url` を含めて書き込んだエントリは、次の sync で上書きエントリに書き直されます。
+このスイッチは global サーバーの内容を必要としないため、project モードでも使えます。以前のリリースが global サーバーの `command` または `url` を含めて書き込んだエントリは、次の sync で上書きエントリに書き直されます。`mcp.projects` では、root が同じ種類のエントリで global サーバーの Pi の `exposure` を変えることもできます。[1 つの project だけで global サーバーの Pi の exposure を変える](#override-a-global-server)を参照してください。
 
 ### OpenCode と Kilo Code
 
@@ -548,8 +548,43 @@ mcp:
 
 root が実際に読み込むサーバーも上のすべてのルールを満たす必要があるため、override の
 `targets` にアカウントを指定したり、Pi にない exposure を設定したりはできません。override に
-指定できるのは、その root の `use` にあるサーバーだけです。その root でサーバーをオフにする、
+指定できるのは、その root の `use` にあるサーバーか、Pi の exposure だけを変える global サーバー（[下記](#override-a-global-server)）です。その root でサーバーをオフにする、
 サーバーを削除する、または global に戻すと、同じ保存で override も削除されます。
+
+#### 1 つの project だけで global サーバーの Pi の exposure を変える {#override-a-global-server}
+
+すべての project で読み込まれるサーバーにも override を指定できますが、対象は Pi の
+`exposure` と `toolExposure` だけです。
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # すべての project
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # project02 のみ
+```
+
+sync は `~/work/project02/.pi/mcp.json` に `"internal-docs": {"exposure": "direct"}` を書き込みます。
+Pi 1.0.1 以降、`command`、`url`、`type` のないエントリは global サーバーのこれらのフィールドだけを変え、
+接続と認証情報は global サーバーのものがそのまま使われます。サーバーに[ツールポリシー](#tool-policy)が
+ある場合、エントリには `toolExposure` も含まれるため、許可されたツールは project の exposure に従います。
+ほかの Agent は global エントリを project のエントリで置き換えるため何も書き込まれず、`targets`、`tools`、
+`options`、ほかの `piOptions` は拒否されます。
+
+Pi がサーバーを読み込まない場合や、root の targets に Pi が含まれない場合は何も書き込まれず、
+sync のプランにその旨が表示されます。1 つの root で global サーバーを override しつつ、それをオフにしたり
+同じ名前の独自サーバーを定義したりすることはできません。その root でサーバーをオフにする、サーバーを
+削除する、または共有サーバーにすると、同じ保存で override も削除されます。Pi の `/mcp` でその project の
+サーバーをオフにすると、エントリを置き換えるまで sync は競合を報告し、そこで変えた exposure は次の sync で元に戻ります。
+そこでサーバーをオフにするには Skillshare でオフにしてください。override は削除されます。
 
 `skillshare mcp list` は共有サーバーごとに `shared` 行を追加し、それを使う project、または
 `not used by any project` を表示します。`mcp list --json` にはトップレベルの `shared` 配列があります。
@@ -583,6 +618,9 @@ global mode では、ダッシュボードに **プロジェクト** ページ�
 - MCP ページでは、サーバーのダイアログに **Loads in** があり、**Every project** または
   **Chosen projects** を選べます。共有サーバーがあると一覧は **Global** と **Only in chosen projects** に分かれ、共有サーバーの行には **N projects** と表示されます。その行を展開するか、ダイアログで **Chosen projects** を選ぶと、`mcp.projects` のルートごとにチェックボックスが並びます。**Save** はチェックを入れた、または外したすべてのルートの `use` に名前を一度に追加・削除します。**Add folder…** はまだ一覧にないルートを追加します。そのルートには独自の `targets` がないため、`mcp.targets` が使われます。同じ名前のサーバーを独自に定義しているルートには、**Has its own** とその名前が表示されます。各ルートの矢印はその project の **MCP** タブを開きます。ただし、チェックが保存または破棄されるまで（ダイアログではほかの項目も含めて）待機します。
 - 共有サーバーを使う project は、その設定の一部を [override](#override-a-shared-server) できます。MCP ページで行を展開すると、そのサーバーを使う各 project の override が表示されます。override がなく Pi の tool exposure を継承している場合は、それが表示されます。各行には **Override** または **Edit override** があり、行のヘッダーには override の数が表示されます。サーバーのダイアログの project 一覧にも同じ内容が表示されますが、ボタンはありません。project の **MCP** タブでは、override したサーバーに **Overridden** タグが付き、その下の 1 行に project が変更する内容が表示され、鉛筆ボタンで同じダイアログが開きます。ダイアログでは接続を読み取り専用で表示し、Agents、**Pi tool exposure**（Pi だけが読みます。情報アイコンにもそう書かれています）、tool policy を設定できます。どれも値を選ぶまでは MCP ページに従い、**Reset to default** で 1 つずつ元に戻せます。保存すると root の override が置き換えられますが、ダイアログに表示されない設定（ほかの `piOptions` や `options` など）は保持されます。共有サーバーが Pi の `toolExposure` を設定している場合、Pi は tool policy を併用できないため、ツールは固定されます。
+- Pi がその project で読み込む global サーバーにも、project の **MCP** タブに同じ鉛筆ボタンが表示され、
+  [Pi の exposure の override](#override-a-global-server) を設定できます。そのダイアログには **Pi tool exposure** だけが表示されます。
+  MCP ページでは、そのサーバーの行にこうした override の数と、各 project とその変更内容が表示され、project のリンクからその **MCP** タブを開けます。
 - オフになっているサーバーには、オフになっている Agent のロゴが表示されます。オンのサーバーには読み込まれる Agent が表示され、
   同じ名前の project サーバーに置き換えられている場合は何も表示されません。project の Agent の中に
   project ごとのスイッチを持たないものがある場合、その行にはサーバーがそこでは引き続き読み込まれることが
@@ -1229,7 +1267,7 @@ Pi のサーバー名には英数字、`_`、`-` のみを使えます。`-` と
 エントリを丸ごと置き換えます。1 つの project で global サーバーをオフにするには、
 [1 つの project だけで global サーバーをオフにする](#turn-off-a-global-server-in-one-project)を参照してください。
 
-Pi 1.0.1 以降、Pi の `/mcp` は `enabled`、`exposure`、`toolExposure` だけを持つ project エントリを追加でき、同名の global サーバーを上書きします。これはサーバーではないため、インポートでは読み飛ばされます。`disabled` エントリも同じ上書きを書き込むため、ちょうど `{"enabled": false}` である上書きは競合になりません。sync がスイッチを書き込んだ後に Pi で追加した `exposure` などの Pi 設定は、sync が管理する他の Pi エントリと同様に保持されます。Pi でサーバーを再びオンにすると競合になります。project が同名のサーバーを定義している場合、または sync が書き込んでいない上書きが `disabled` エントリと異なる場合、そのエントリを置き換えるか Pi で上書きを削除するまで、sync は競合を報告します。
+Pi 1.0.1 以降、Pi の `/mcp` は `enabled`、`exposure`、`toolExposure` だけを持つ project エントリを追加でき、同名の global サーバーを上書きします。これはサーバーではないため、インポートでは読み飛ばされます。`disabled` エントリも同じ上書きを書き込むため、ちょうど `{"enabled": false}` である上書きは競合になりません。sync がスイッチを書き込んだ後に Pi で追加した `exposure` などの Pi 設定は、sync が管理する他の Pi エントリと同様に保持されます。Pi でサーバーを再びオンにすると競合になります。project が同名のサーバーを定義している場合、または sync が書き込んでいない上書きが `disabled` エントリや [exposure の override](#override-a-global-server) と異なる場合、そのエントリを置き換えるか Pi で上書きを削除するまで、sync は競合を報告します。
 
 Pi 1.0.4 の `--no-mcp` はその実行中の MCP を無効にします。`--tools` は項目が `mcp__` で始まる場合のみ MCP ツールを絞り込みます。同期後にサーバーが使えない場合は、これらの起動引数を確認してください。
 
