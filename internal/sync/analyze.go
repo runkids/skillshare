@@ -1,7 +1,6 @@
 package sync
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,8 +9,8 @@ import (
 	"skillshare/internal/utils"
 )
 
-// TargetSkillsWithNames returns selected skills and target folder names keyed
-// by source path for analyze and context-cost reports.
+// TargetSkills returns the skills a target actually loads, for analyze and
+// context-cost reports.
 //
 // A symlink-mode target exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
@@ -19,44 +18,34 @@ import (
 // skills its include/exclude and `targets:` filters let through, plus the
 // skills that already live in the target folder without coming from the
 // source (Local), which the tool loads just the same.
-func TargetSkillsWithNames(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, map[string]string, error) {
+func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
 	sc := target.SkillsConfig()
-	mode := cmp.Or(sc.Mode, defaultMode)
-	naming := config.EffectiveTargetNaming(sc.TargetNaming)
-	var resolved *TargetSkillResolution
-	var names map[string]string
-	var err error
-	if naming != "flat" {
-		resolved, err = ResolveTargetSkillsForTarget(name, sc, discovered)
-		if err == nil {
-			names = make(map[string]string, len(resolved.Skills))
-			for _, entry := range resolved.Skills {
-				names[entry.Skill.SourcePath] = entry.TargetName
-			}
-		}
-	}
 	if !sc.IsEnabled() {
 		// Nothing is synced, but the tool still loads whatever the folder holds.
-		return folderSkills(sc.Path, sourcePath, discovered), names, nil
+		return folderSkills(sc.Path, sourcePath, discovered), nil
+	}
+	mode := sc.Mode
+	if mode == "" {
+		mode = defaultMode
 	}
 	if mode == "symlink" {
-		return discovered, names, nil
-	}
-	if err != nil {
-		return nil, nil, err
+		return discovered, nil
 	}
 
 	skills, err := SelectTargetSkills(discovered, name, sc)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if mode == "copy" && naming == "prefixed" {
-		manifest, err := ReadManifest(sc.Path)
+	if mode == "copy" && config.EffectiveTargetNaming(sc.TargetNaming) == "prefixed" {
+		resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		// Pending and blocked renames still have the legacy copy on disk.
-		legacy := RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
+		var legacy map[string]string
+		if manifest, err := ReadManifest(sc.Path); err == nil {
+			legacy = RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
+		}
 		copies := make(map[string]string)
 		for _, entry := range resolved.Skills {
 			if n := entry.CopyName(); n != "" && legacy[n] == "" {
@@ -69,7 +58,7 @@ func TargetSkillsWithNames(name string, target config.TargetConfig, defaultMode,
 			}
 		}
 	}
-	return append(skills, localTargetSkills(sc.Path, sourcePath)...), names, nil
+	return append(skills, localTargetSkills(sc.Path, sourcePath)...), nil
 }
 
 // Reparse the rewrite because other fields can alias the name in YAML.
@@ -87,7 +76,27 @@ func renamedCopyContext(skill DiscoveredSkill, name string) DiscoveredSkill {
 	return skill
 }
 
-// TargetEntryName is the name of a skill's folder in a target, given its entry names.
+// TargetEntryNames maps each skill's source folder to the name of its folder in
+// the target, for a target whose naming is not flat. A skill missing from the map
+// keeps its FlatName.
+func TargetEntryNames(name string, target config.TargetConfig, discovered []DiscoveredSkill) map[string]string {
+	sc := target.SkillsConfig()
+	if config.EffectiveTargetNaming(sc.TargetNaming) == "flat" {
+		return nil
+	}
+	resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]string, len(resolved.Skills))
+	for _, s := range resolved.Skills {
+		names[s.Skill.SourcePath] = s.TargetName
+	}
+	return names
+}
+
+// TargetEntryName is the name of a skill's folder in a target, given the target's
+// TargetEntryNames.
 func TargetEntryName(names map[string]string, s DiscoveredSkill) string {
 	if name, ok := names[s.SourcePath]; ok {
 		return name

@@ -258,7 +258,7 @@ func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 	}
 	for _, mode := range []string{"merge", "symlink"} {
 		target := config.TargetConfig{Mode: mode}
-		loaded, _, err := TargetSkillsWithNames("codex", target, mode, src, skills)
+		loaded, err := TargetSkills("codex", target, mode, src, skills)
 		if err != nil {
 			t.Fatal(err)
 		}
