@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +28,7 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 		{os.Interrupt.String(), os.Interrupt, false},
 		{syscall.SIGTERM.String(), syscall.SIGTERM, false},
 		{syscall.SIGHUP.String(), syscall.SIGHUP, false},
+		{"closed_stdout", syscall.SIGPIPE, false},
 		{"second_interrupt", os.Interrupt, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,11 +50,23 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", "-p", "--json")
+			cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", "-p")
 			cmd.Dir = root
 			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+root)
 			var output bytes.Buffer
-			cmd.Stdout, cmd.Stderr = &output, &output
+			cmd.Stderr = &output
+			var reader io.ReadCloser
+			if tc.sig == syscall.SIGPIPE {
+				r, err := cmd.StdoutPipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer r.Close()
+				reader = r
+			} else {
+				cmd.Args = append(cmd.Args, "--json")
+				cmd.Stdout = &output
+			}
 			cmd.WaitDelay = time.Second
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
@@ -82,6 +96,11 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 					}
 					time.Sleep(10 * time.Millisecond)
 					continue
+				}
+				if reader != nil {
+					reader.Close()
+					writer.Close()
+					break
 				}
 				if err := cmd.Process.Signal(tc.sig); err != nil {
 					writer.Close()
@@ -114,7 +133,7 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 			}
 			select {
 			case err := <-done:
-				if err == nil || !strings.Contains(output.String(), "install interrupted") {
+				if reader == nil && (err == nil || !strings.Contains(output.String(), "install interrupted")) {
 					t.Fatalf("exit: %v, output: %s", err, output.String())
 				}
 			case <-ctx.Done():
@@ -125,12 +144,16 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if !strings.Contains(string(ignore), "skills/.metadata.json") {
+				t.Error("missing metadata ignore rule")
+			}
 			for _, name := range names[:3] {
 				if store.Get(name) == nil || !strings.Contains(string(ignore), "skills/"+name+"/") {
 					t.Errorf("missing record or ignore rule for %s", name)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(skills, "four")); !os.IsNotExist(err) {
+			// SIGPIPE may arrive after the fourth copy starts.
+			if _, err := os.Stat(filepath.Join(skills, "four")); reader == nil && !os.IsNotExist(err) {
 				t.Fatalf("four: %v", err)
 			}
 			sb.RunCLIInDir(root, "install", "-p", "--json").AssertSuccess(t)

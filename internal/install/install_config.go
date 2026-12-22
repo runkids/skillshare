@@ -471,8 +471,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	flush()
-	if err := stop.err(); err != nil {
-		return result, err
+	if stop.saveErr != nil {
+		return result, stop.err()
 	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
@@ -482,7 +482,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 	}
 
-	return result, nil
+	return result, stop.err()
 }
 
 // movedCopyOf returns the source-relative path the recorded skill was moved

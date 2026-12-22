@@ -25,7 +25,9 @@ func (s *configStop) hold() {
 		signals = append(signals, syscall.SIGHUP)
 	}
 	held := make(chan os.Signal, 1)
-	signal.Notify(held, signals...)
+	// A closed progress pipe can signal on every write. Record it as a
+	// stop request, but keep catching repeated writes until the batch is saved.
+	signal.Notify(held, append(signals, syscall.SIGPIPE)...)
 	// ctx ends on the first signal; held keeps one that lands during release.
 	ctx, stop := signal.NotifyContext(context.Background(), signals...)
 	release := func() { stop(); signal.Stop(held) }
