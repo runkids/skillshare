@@ -15,6 +15,7 @@ import (
 
 // moveMode is what differs between global and project mode.
 type moveMode struct {
+	declared  []config.SkillEntry
 	sourceDir string
 	walk      sourcewalk.Options
 	store     *install.MetadataStore
@@ -29,6 +30,7 @@ type moveMode struct {
 // options returns the core's view of the mode.
 func (m *moveMode) options(o *moveOptions) skillmove.Options {
 	return skillmove.Options{
+		Declared:        m.declared,
 		SourceDir:       m.sourceDir,
 		Follow:          m.walk.Follow,
 		Store:           m.store,

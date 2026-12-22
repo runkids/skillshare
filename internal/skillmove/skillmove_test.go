@@ -893,3 +893,42 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
 }
+
+func TestPlanDeclaredDestination(t *testing.T) {
+	const source = "github.com/user/repo/guide"
+	for _, tc := range []struct {
+		name, from, declared, record, branch, kind string
+		force, refuse                              bool
+	}{
+		{"different source", "blue/guide", "red/guide", "other", "", "", false, true},
+		{"different branch", "blue/guide", "red/guide", source, "dev", "", false, true},
+		{"no record", "blue/guide", "red/guide", "", "", "", false, true},
+		{"top level namesake", "blue/guide", "red/guide", "top", "", "", false, true},
+		{"nested skill", "blue", "red/blue/docs/guide", "", "", "", false, true},
+		{"nested folder", "blue", "red/blue/docs", "", "", "", false, true},
+		{"ancestor", "blue/guide", "red", source, "", "", false, true},
+		{"force", "blue/guide", "red/guide", "other", "", "", true, true},
+		{"matching", "blue/guide", "red/guide", source, "", "", false, false},
+		{"unrelated", "blue/guide", "red/guides", "", "", "", false, false},
+		{"absent child", "blue", "red/blue/missing", "", "", "", false, false},
+		{"agent", "blue/guide", "red/guide", "", "", "agent", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.skill(t, "blue/guide")
+			f.skill(t, "blue/docs/guide")
+			if tc.record == "top" {
+				f.record("guide")
+			} else if tc.record != "" {
+				f.store.Set("blue/guide", &install.MetadataEntry{Source: tc.record, Group: "blue"})
+			}
+			group, name := filepath.Split(tc.declared)
+			f.opts.Declared = []config.SkillEntry{{Name: name, Group: strings.TrimSuffix(group, "/"), Source: source, Branch: tc.branch, Kind: tc.kind}}
+			f.opts.Force = tc.force
+			got := f.plan(t, "red", tc.from)[0].Err
+			if tc.refuse && (got == nil || got.Code != CodeDestDeclared) || !tc.refuse && got != nil {
+				t.Fatalf("refusal = %v, want dest_declared: %v", got, tc.refuse)
+			}
+		})
+	}
+}

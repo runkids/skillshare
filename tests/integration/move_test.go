@@ -325,3 +325,32 @@ func TestInstallInto_BatchDryRunRefusesLikeTheInstall(t *testing.T) {
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "dest_is_skill")
 }
+
+func TestMoveProject_DeclaredDestination(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: guide\n    group: red\n    source: ./vendor/red/guide\n")
+	for _, color := range []string{"red", "blue"} {
+		sb.WriteFile(filepath.Join(root, "vendor", color, "guide", "SKILL.md"), "---\nname: guide\ndescription: Write notes\n---\n"+color+"\n")
+	}
+	sb.RunCLIInDir(root, "install", "./vendor/blue/guide", "--into", "blue", "-p").AssertSuccess(t)
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	before := sb.ReadFile(cfg)
+	result := sb.RunCLIInDir(root, "move", "blue/guide", "red", "-p", "--json")
+	result.AssertFailure(t)
+	if out := parseMoveJSON(t, result); len(out.Failed) != 1 || out.Failed[0].Code != "dest_declared" {
+		t.Fatalf("unexpected move result: %+v", out)
+	}
+	if sb.ReadFile(cfg) != before {
+		t.Fatal("refused move changed config")
+	}
+	skills := filepath.Join(root, ".skillshare", "skills")
+	if !strings.HasSuffix(sb.ReadFile(filepath.Join(skills, "blue/guide/SKILL.md")), "blue\n") {
+		t.Fatal("blue skill changed")
+	}
+	sb.RunCLIInDir(root, "install", "-p", "--json").AssertSuccess(t)
+	if !strings.HasSuffix(sb.ReadFile(filepath.Join(skills, "red/guide/SKILL.md")), "red\n") {
+		t.Fatal("expected red skill after install")
+	}
+}

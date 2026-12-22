@@ -75,6 +75,7 @@ func (s *Server) handleBatchMove(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	if s.IsProjectMode() {
+		opts.Declared = s.projectCfg.Skills
 		opts.ProjectRoot = s.projectRoot
 		opts.GitignoreDir, opts.GitignorePrefix = s.gitignoreDir(), s.projectGitignorePrefix()
 	}

@@ -1444,6 +1444,7 @@
   "move.result.later": "Later",
   "move.error.skill_not_found": "No such skill was found. Refresh the list and try again.",
   "move.error.ambiguous_name": "More than one skill has this name.",
+  "move.error.dest_declared": "The project config declares a different skill at or above this path. Choose another folder.",
   "move.error.dest_exists": "The destination already has an item with this name and it is not overwritten. Move it away, then try again.",
   "move.error.inside_tracked_repo": "This skill belongs to a tracked repo and cannot be moved.",
   "move.error.dest_inside_tracked_repo": "The destination is inside a tracked repo.",

@@ -296,3 +296,35 @@ func TestHandleBatchMove_RefusesABundleSkill(t *testing.T) {
 		t.Errorf("the refused move touched the skill: %v", err)
 	}
 }
+
+func TestHandleBatchMove_ProjectDeclaredDestination(t *testing.T) {
+	s, _ := newTestServer(t)
+	s.projectRoot = t.TempDir()
+	s.cfg.Source = filepath.Join(s.projectRoot, ".skillshare", "skills")
+	s.projectCfg = &config.ProjectConfig{
+		Targets: []config.ProjectTargetEntry{{Name: "claude"}},
+		Skills:  []config.SkillEntry{{Name: "demo", Group: "grp", Source: "github.com/user/repo/demo"}},
+	}
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	addSkill(t, s.cfg.Source, "demo")
+	s.skillsStore = install.NewMetadataStore()
+	cfg := config.ProjectConfigPath(s.projectRoot)
+	before, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, preview := range []bool{true, false} {
+		rr, resp := postMove(t, s, map[string]any{"names": []string{"demo"}, "dest": "grp", "dryRun": preview})
+		if len(resp.Results) != 1 || resp.Results[0].Success || resp.Results[0].ErrorCode != "dest_declared" {
+			t.Fatalf("dryRun=%v: %s", preview, rr.Body.String())
+		}
+		if after, err := os.ReadFile(cfg); err != nil || !bytes.Equal(before, after) {
+			t.Fatalf("config changed or unreadable: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(s.cfg.Source, "demo", "SKILL.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

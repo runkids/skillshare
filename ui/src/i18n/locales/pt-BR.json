@@ -1444,6 +1444,7 @@
   "move.result.later": "Depois",
   "move.error.skill_not_found": "Esse skill não foi encontrado. Atualize a lista e tente de novo.",
   "move.error.ambiguous_name": "Mais de um skill tem esse nome.",
+  "move.error.dest_declared": "A configuração do projeto declara outra habilidade neste caminho ou em uma pasta superior. Escolha outra pasta.",
   "move.error.dest_exists": "O destino já tem um item com esse nome e ele não é sobrescrito. Mova-o e tente de novo.",
   "move.error.inside_tracked_repo": "Este skill pertence a um repo rastreado e não pode ser movido.",
   "move.error.dest_inside_tracked_repo": "O destino está dentro de um repo rastreado.",

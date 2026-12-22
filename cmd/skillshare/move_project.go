@@ -24,6 +24,7 @@ func projectMoveMode(root string, dryRun bool) (*moveMode, error) {
 	targets, _ := config.ResolveValidProjectTargets(root, cfg)
 	gitignoreDir, prefix := config.ProjectGitignoreTarget(root, sourceDir)
 	return &moveMode{
+		declared:        cfg.Skills,
 		sourceDir:       sourceDir,
 		walk:            config.SkillsWalk(cfg.FollowSourceLinks, sourceDir, targets),
 		store:           store,

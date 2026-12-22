@@ -1444,6 +1444,7 @@
   "move.result.later": "Nanti",
   "move.error.skill_not_found": "Skill itu tidak ditemukan. Muat ulang daftar lalu coba lagi.",
   "move.error.ambiguous_name": "Lebih dari satu skill memiliki nama ini.",
+  "move.error.dest_declared": "Konfigurasi proyek mendeklarasikan skill lain di jalur ini atau di folder induknya. Pilih folder lain.",
   "move.error.dest_exists": "Tujuan sudah memiliki item dengan nama ini dan tidak ditimpa. Pindahkan dulu, lalu coba lagi.",
   "move.error.inside_tracked_repo": "Skill ini milik repo terlacak dan tidak bisa dipindah.",
   "move.error.dest_inside_tracked_repo": "Tujuan berada di dalam repo terlacak.",

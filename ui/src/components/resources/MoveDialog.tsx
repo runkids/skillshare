@@ -33,6 +33,7 @@ import { useNewFolderStep } from '../useNewFolderStep';
 const KNOWN_CODES = new Set([
   'skill_not_found',
   'ambiguous_name',
+  'dest_declared',
   'dest_exists',
   'inside_tracked_repo',
   'dest_inside_tracked_repo',

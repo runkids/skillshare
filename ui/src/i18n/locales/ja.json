@@ -1444,6 +1444,7 @@
   "move.result.later": "あとで",
   "move.error.skill_not_found": "その skill が見つかりません。一覧を更新してやり直してください。",
   "move.error.ambiguous_name": "同じ名前の skill が複数あります。",
+  "move.error.dest_declared": "プロジェクト設定で、このパスまたは上位フォルダに別のスキルが宣言されています。別のフォルダを選択してください。",
   "move.error.dest_exists": "移動先に同名の項目があり、上書きしません。移動してからやり直してください。",
   "move.error.inside_tracked_repo": "この skill は tracked repo に属しているため移動できません。",
   "move.error.dest_inside_tracked_repo": "移動先が tracked repo の中です。",

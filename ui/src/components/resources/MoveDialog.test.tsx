@@ -219,6 +219,19 @@ describe('MoveDialog', () => {
     );
   });
 
+  it('explains a project declaration conflict in the preview', async () => {
+    vi.mocked(api.moveResources).mockResolvedValue(
+      result(
+        [{ name: 'frontend__pdf', success: false, error: 'x', error_code: 'dest_declared' }],
+        true,
+      ),
+    );
+    const user = userEvent.setup();
+    mount({ skills: [ALL[0]] });
+    await pick(user, /^archive/);
+    expect(await screen.findByText(/config declares a different skill/)).toBeInTheDocument();
+  });
+
   it('shows what the preview refuses and leaves those items out of the move', async () => {
     vi.mocked(api.moveResources).mockImplementation(async (opts) =>
       result(

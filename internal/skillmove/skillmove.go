@@ -35,6 +35,7 @@ type Code string
 const (
 	CodeNotFound              Code = "skill_not_found"
 	CodeAmbiguousName         Code = "ambiguous_name"
+	CodeDestDeclared          Code = "dest_declared"
 	CodeDestExists            Code = "dest_exists"
 	CodeInsideTrackedRepo     Code = "inside_tracked_repo"
 	CodeDestInsideTrackedRepo Code = "dest_inside_tracked_repo"
@@ -88,6 +89,7 @@ func EnabledTargets(targets map[string]config.TargetConfig) []Target {
 
 // Options describes the source the names live in.
 type Options struct {
+	Declared  []config.SkillEntry
 	SourceDir string
 	Follow    *sourcewalk.Follow
 	Store     *install.MetadataStore // re-keyed and saved to SourceDir by Run
@@ -188,6 +190,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	}
 	refuseBatchConflicts(planned)
 	checkRecords(planned, o)
+	checkDeclarations(planned, o)
 	checkTargets(planned, discovered, o)
 	files := readIgnoreFiles(o.SourceDir)
 	before := files.matcher(nil)
@@ -426,6 +429,37 @@ func checkRecords(planned []Planned, o Options) {
 			}
 			seen[rel] = true
 			p.Records++
+		}
+	}
+}
+
+// checkDeclarations protects paths reserved by skills not yet installed here.
+// A matching record lets this checkout follow a move already in the config.
+func checkDeclarations(planned []Planned, o Options) {
+	declarations := config.ProjectSkillEntries(o.Declared)
+	for i := range planned {
+		p := &planned[i]
+		if p.Err != nil {
+			continue
+		}
+		for j, entry := range o.Declared {
+			if entry.EffectiveKind() != "skill" {
+				continue
+			}
+			dest := entry.FullName()
+			if dest == p.To || strings.HasPrefix(dest, p.To+"/") {
+				old := p.From + strings.TrimPrefix(dest, p.To)
+				if _, err := os.Lstat(filepath.Join(o.SourceDir, filepath.FromSlash(old))); errors.Is(err, fs.ErrNotExist) {
+					continue
+				}
+				if record := o.Store.GetExact(old); record != nil && record.MatchesDeclaration(declarations[j]) {
+					continue
+				}
+			} else if !strings.HasPrefix(p.To, dest+"/") {
+				continue
+			}
+			p.Err = &Refusal{CodeDestDeclared, fmt.Sprintf("config.yaml declares %s from %s; choose another folder, or remove that entry if it is stale", dest, entry.Source)}
+			break
 		}
 	}
 }

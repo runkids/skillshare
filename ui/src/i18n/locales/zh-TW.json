@@ -1444,6 +1444,7 @@
   "move.result.later": "稍後再說",
   "move.error.skill_not_found": "找不到這個 skill。請重新整理清單再試一次。",
   "move.error.ambiguous_name": "有不只一個 skill 叫這個名字。",
+  "move.error.dest_declared": "專案設定在此路徑或其上層目錄宣告了其他技能。請選擇其他資料夾。",
   "move.error.dest_exists": "目的地已有同名項目，不會覆蓋。先把它移開再試一次。",
   "move.error.inside_tracked_repo": "這個 skill 屬於 tracked repo，不能搬。",
   "move.error.dest_inside_tracked_repo": "目的地在 tracked repo 裡面。",

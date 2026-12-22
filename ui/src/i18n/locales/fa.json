@@ -1444,6 +1444,7 @@
   "move.result.later": "بعداً",
   "move.error.skill_not_found": "این skill پیدا نشد. فهرست را تازه کنید و دوباره امتحان کنید.",
   "move.error.ambiguous_name": "بیش از یک skill این نام را دارد.",
+  "move.error.dest_declared": "پیکربندی پروژه مهارت دیگری را در این مسیر یا یکی از پوشه‌های بالادستی تعریف کرده است. پوشهٔ دیگری انتخاب کنید.",
   "move.error.dest_exists": "مقصد از قبل مورد هم‌نامی دارد و بازنویسی نمی‌شود. آن را جابه‌جا کنید و دوباره امتحان کنید.",
   "move.error.inside_tracked_repo": "این skill به یک tracked repo تعلق دارد و قابل انتقال نیست.",
   "move.error.dest_inside_tracked_repo": "مقصد داخل یک tracked repo است.",
