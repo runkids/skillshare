@@ -47,15 +47,15 @@ func ScanExtraFrom(skillPath, sourceURL, projectRoot string, follow *sourcewalk.
 	return scanFrom(skillPath, sourceURL, projectRoot, true, follow)
 }
 
-func scanFrom(skillPath, sourceURL, projectRoot string, cursorRules bool, follow *sourcewalk.Follow) (*Result, error) {
+func scanFrom(skillPath, sourceURL, projectRoot string, extra bool, follow *sourcewalk.Follow) (*Result, error) {
 	if projectRoot == "" {
-		return scanDirectory(skillPath, &sourceURL, nil, disabledIDsGlobal(), nil, cursorRules, follow)
+		return scanDirectory(skillPath, &sourceURL, nil, disabledIDsGlobal(), nil, extra, follow)
 	}
 	rules, err := RulesWithProject(projectRoot)
 	if err != nil {
 		return nil, fmt.Errorf("load project rules: %w", err)
 	}
-	return scanDirectory(skillPath, &sourceURL, rules, disabledIDsForProject(projectRoot), nil, cursorRules, follow)
+	return scanDirectory(skillPath, &sourceURL, rules, disabledIDsForProject(projectRoot), nil, extra, follow)
 }
 
 // ScanFile scans a single file using global rules.
@@ -114,7 +114,7 @@ func scanSkillImpl(skillPath string, newSource *string, activeRules []rule, disa
 	return scanDirectory(skillPath, newSource, activeRules, disabled, registry, false, follow...)
 }
 
-func scanDirectory(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, cursorRules bool, follow ...*sourcewalk.Follow) (*Result, error) {
+func scanDirectory(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, extra bool, follow ...*sourcewalk.Follow) (*Result, error) {
 	logicalPath := skillPath
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -181,7 +181,7 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 		depth := relDepth(relPath)
 
 		if fi.IsDir() {
-			if path != skillPath && (fi.Name() == ".git" || fi.Name() == ".skillshare") {
+			if path != skillPath && (fi.Name() == ".git" || !extra && fi.Name() == ".skillshare") {
 				return filepath.SkipDir
 			}
 			if depth > maxScanDepth {
@@ -196,7 +196,7 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 		}
 
 		// Exclude skillshare's own metadata — not part of skill content.
-		if fi.Name() == ".skillshare-meta.json" {
+		if !extra && fi.Name() == ".skillshare-meta.json" {
 			return nil
 		}
 
@@ -204,8 +204,8 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 		// Header traversal may enter hidden directories, but the existing text
 		// and integrity scans for skills retain their hidden-directory boundary,
 		// measured inside the skill that holds the file.
-		headerOnly := !cursorRules && hiddenParent(roots.within(normalizedRel))
-		skipped := fi.Size() > maxScanFileSize || !(isScannable(fi.Name()) || cursorRules && isCursorRule(fi.Name()))
+		headerOnly := !extra && hiddenParent(roots.within(normalizedRel))
+		skipped := fi.Size() > maxScanFileSize || !(isScannable(fi.Name()) || extra && isExtraContent(fi.Name()))
 		special := isSpecialMode(fi.Mode())
 		var data []byte
 		if fi.Mode().IsRegular() && fi.Name() != ".git" && !utils.IsOSMetadataFile(fi.Name()) {
@@ -213,10 +213,10 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 			if !headerOnly && !skipped {
 				data, headerErr = os.ReadFile(path)
 				if headerErr == nil {
-					skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, cursorRules, data)
+					skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, extra, data)
 				}
 			} else {
-				skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, cursorRules)
+				skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, extra)
 			}
 			if headerErr != nil {
 				// Retain upstream's per-file read failure boundary: one locked
@@ -291,7 +291,7 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 		// Cache content for content-integrity check reuse.
 		fileCache[normalizedRel] = data
 
-		isMarkdown := strings.EqualFold(filepath.Ext(fi.Name()), ".md") || cursorRules && strings.EqualFold(filepath.Ext(fi.Name()), ".mdc")
+		isMarkdown := strings.EqualFold(filepath.Ext(fi.Name()), ".md") || extra && strings.EqualFold(filepath.Ext(fi.Name()), ".mdc")
 		if isMarkdown {
 			mdFiles = append(mdFiles, mdFileInfo{
 				relPath:  relPath,
@@ -753,7 +753,7 @@ func isSpecialMode(m fs.FileMode) bool {
 	return m&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice) != 0
 }
 
-func isCursorRule(name string) bool {
+func isExtraContent(name string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
-	return ext == ".mdc" || ext == ".cursorrules"
+	return name == ".skillshare-meta.json" || ext == ".mdc" || ext == ".cursorrules"
 }

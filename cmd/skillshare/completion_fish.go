@@ -365,7 +365,7 @@ complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l cli -d 'U
 complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l help -s h -d 'Show help'
 
 # update
-complete -c skillshare -n '__fish_skillshare_using_command update' -a 'agents' -d 'Update agents'
+complete -c skillshare -n '__fish_skillshare_using_command update' -a agents -d 'Update agents'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l all -s a -d 'Update all'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l force -s f -d 'Force update'

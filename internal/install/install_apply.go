@@ -529,9 +529,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	}
 
 	// Check for SKILL.md
-	if opts.Kind != "extra" {
-		checkSkillFile(destPath, result)
-	}
+	checkSkillFile(destPath, result)
 
 	result.Action = "copied"
 	return result, nil
@@ -947,11 +945,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Copy subdirectory to destination
 	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
-		kind := "skill"
-		if opts.Kind == "extra" {
-			kind = "extra"
-		}
-		return nil, fmt.Errorf("failed to copy %s: %w", kind, err)
+		return nil, fmt.Errorf("failed to copy skill: %w", err)
 	}
 
 	// Security audit
@@ -973,9 +967,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
-	if opts.Kind != "extra" {
-		result.upstream = listUpstream(source, tempRepoPath)
-	}
+	result.upstream = listUpstream(source, tempRepoPath)
 
 	// Check for SKILL.md
 	if opts.Kind != "extra" {

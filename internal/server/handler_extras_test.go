@@ -1283,9 +1283,17 @@ func TestDeleteRemoteExtraDropsProjectPin(t *testing.T) {
 	if err := lock.Save(projectdir.Resolve(root)); err != nil {
 		t.Fatal(err)
 	}
+	dir := projectdir.Resolve(root)
+	if err := install.UpdateGitIgnore(dir, "extras/rules/"); err != nil {
+		t.Fatal(err)
+	}
 	rr := serveExtras(s, http.MethodDelete, "/api/extras/rules", "")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
+	}
+	ignore, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil || strings.Contains(string(ignore), "extras/rules/") {
+		t.Fatalf("ignore after deletion: %s, %v", ignore, err)
 	}
 	lock, err := install.LoadExtrasLock(projectdir.Resolve(root))
 	if err != nil {

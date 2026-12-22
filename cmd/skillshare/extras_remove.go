@@ -109,9 +109,13 @@ func removeExtraFromProjectConfig(projCfg *config.ProjectConfig, cwd, name strin
 		return "", fmt.Errorf("extra %q not found in project config", name)
 	}
 
-	lock, err := install.LoadExtrasLock(projectdir.Resolve(cwd))
-	if err != nil {
-		return "", err
+	var lock *install.ExtrasLock
+	if removed.Remote != "" {
+		var err error
+		lock, err = install.LoadExtrasLock(projectdir.Resolve(cwd))
+		if err != nil {
+			return "", err
+		}
 	}
 	sourceDir := config.ResolveExtrasSourceDirProject(removed, projCfg.EffectiveExtrasSource(cwd), cwd)
 	restored, restoreErr := restoreExtraFileTargets(removed, sourceDir, modeProject, cwd)
@@ -120,9 +124,16 @@ func removeExtraFromProjectConfig(projCfg *config.ProjectConfig, cwd, name strin
 		if err := projCfg.Save(cwd); err != nil {
 			return "", fmt.Errorf("failed to save project config: %w", err)
 		}
-		lock.Drop(name)
-		if err := lock.Save(projectdir.Resolve(cwd)); err != nil {
-			return "", err
+		if lock != nil {
+			lock.Drop(name)
+			if err := lock.Save(projectdir.Resolve(cwd)); err != nil {
+				return "", err
+			}
+			if dir, entry := config.ProjectGitignoreTarget(cwd, sourceDir); dir != "" {
+				if _, err := install.RemoveFromGitIgnore(dir, entry); err != nil {
+					return "", err
+				}
+			}
 		}
 	}
 

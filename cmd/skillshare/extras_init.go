@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"skillshare/internal/config"
-	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -225,11 +224,6 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 
 	extra := o.extra()
 	sourceDir := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-	if sourceDir == filepath.Join(cfg.EffectiveExtrasSource(), o.name) {
-		if err := checkRetainedRemoteExtra(cfg.EffectiveExtrasSource(), o.name); err != nil {
-			return err
-		}
-	}
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
 	}
@@ -282,11 +276,6 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 
 	extra := o.extra()
 	sourceDir := config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
-	if sourceDir == filepath.Join(projCfg.EffectiveExtrasSource(cwd), o.name) {
-		if err := checkRetainedRemoteExtra(projCfg.EffectiveExtrasSource(cwd), o.name); err != nil {
-			return err
-		}
-	}
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
 	}
@@ -358,17 +347,6 @@ func singleFileTargetPath(extra config.ExtraConfig, t config.ExtraTargetConfig) 
 		name = extra.File
 	}
 	return filepath.Join(config.ExpandPath(t.Path), name)
-}
-
-func checkRetainedRemoteExtra(root, name string) error {
-	store, _, err := install.ReadMetadata(root)
-	if err != nil {
-		return err
-	}
-	if entry := store.GetByPath(name); entry != nil && entry.Kind == "extra" {
-		return fmt.Errorf("extra %q has a retained remote source; remove its files, metadata and ignore entry before initializing a local extra", name)
-	}
-	return nil
 }
 
 // replaceableExtras removes a local declaration before forced initialization.

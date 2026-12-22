@@ -279,7 +279,7 @@ func TestInstallExtra_ChangedBranchRequiresUpdate(t *testing.T) {
 	}
 }
 
-func TestInstallExtra_RemovedSourceCannotBecomeIgnoredLocalExtra(t *testing.T) {
+func TestInstallExtra_RemoveDropsIgnoreEntry(t *testing.T) {
 	for _, mode := range []string{"project", "global"} {
 		t.Run(mode, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
@@ -306,9 +306,9 @@ func TestInstallExtra_RemovedSourceCannotBecomeIgnoredLocalExtra(t *testing.T) {
 				t.Fatal("forced init changed the remote extra")
 			}
 			sb.RunCLIInDir(project, "extras", "remove", "rules", "--force", flag).AssertSuccess(t)
-			r = sb.RunCLIInDir(project, "extras", "init", "rules", "--target", target, flag)
-			r.AssertFailure(t)
-			r.AssertAnyOutputContains(t, "retained remote")
+			if mode == "project" && strings.Contains(sb.ReadFile(filepath.Join(project, ".skillshare/.gitignore")), "extras/rules/") {
+				t.Fatal("removed extra is still ignored")
+			}
 		})
 	}
 }
@@ -348,7 +348,7 @@ func TestInstallExtra_UpdateProtectsMetadataFiles(t *testing.T) {
 	}
 }
 
-func TestInstallExtra_UpdateUsesDefaultBranchWhenBranchOmitted(t *testing.T) {
+func TestInstallExtra_UpdateKeepsRecordedBranch(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
@@ -370,8 +370,8 @@ func TestInstallExtra_UpdateUsesDefaultBranchWhenBranchOmitted(t *testing.T) {
 	args := []string{"install", "file://" + hub, "--kind", "extra", "--name", "rules", "-p"}
 	sb.RunCLIInDir(project, append(args, "--branch", "alternate")...).AssertSuccess(t)
 	sb.RunCLIInDir(project, append(args, "--update")...).AssertSuccess(t)
-	if got := sb.ReadFile(filepath.Join(project, ".skillshare", "extras", "rules", "rule.md")); got != "default\n" {
-		t.Fatalf("install without --branch kept the alternate checkout: %q", got)
+	if got := sb.ReadFile(filepath.Join(project, ".skillshare", "extras", "rules", "rule.md")); got != "alternate\n" {
+		t.Fatalf("install without --branch left the alternate checkout: %q", got)
 	}
 }
 
@@ -400,6 +400,10 @@ func TestInstallExtra_ManifestUpdateFollowsMovedPin(t *testing.T) {
 	commitHubFile(t, sb, hub, "rules/a.mdc", "third\n")
 	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "-p").AssertSuccess(t)
 	sb.WriteFile(filepath.Join(root, "extras.lock.json"), newPin)
+	sb.RunCLIInDir(project, "install", "-p", "--json").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "third\n" {
+		t.Fatalf("JSON install moved installed extra: %q", got)
+	}
 	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "second\n" {
 		t.Fatalf("bare install did not follow pin: %q", got)
@@ -538,20 +542,6 @@ func TestRemoteExtrasRestoreContinuesAfterFailure(t *testing.T) {
 	}
 }
 
-func TestRemoteExtraRemoveReinstallUsesLatestCommit(t *testing.T) {
-	sb, hub, project := installRulesExtra(t, map[string]string{"rules/file.txt": "first\n"})
-	sb.RunCLIInDir(project, "extras", "remove", "rules", "--force", "-p").AssertSuccess(t)
-	commitHubFile(t, sb, hub, "rules/file.txt", "second\n")
-	commit := testutil.RunGit(t, hub, "rev-parse", "HEAD")
-	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
-	if extraPin(t, sb, project, "rules") != commit {
-		t.Errorf("reinstall did not pin latest commit")
-	}
-	if got := sb.ReadFile(filepath.Join(project, ".skillshare/extras/rules/file.txt")); got != "second\n" {
-		t.Errorf("reinstall did not restore latest content: %q", got)
-	}
-}
-
 func TestInstallExtra_SHA256Restore(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -601,5 +591,30 @@ func TestInstallExtra_GitignoreWriteFailureWarns(t *testing.T) {
 	}
 	if extraPin(t, sb, project, "rules") == "" {
 		t.Fatal("missing pin")
+	}
+}
+
+func TestInstallExtra_SourceFolderCollision(t *testing.T) {
+	sb, hub, project := installRulesExtra(t, map[string]string{"rules/a.md": "original"})
+	sb.WriteProjectConfig(project, "targets:\n  - claude\nextras:\n  - name: local\n    source: .skillshare/extras/rules\n    targets:\n      - path: docs\n")
+	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--force", "-p")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "local")
+}
+
+func TestInstallExtra_ReinstallKeepsRemovedSource(t *testing.T) {
+	sb, hub, project := installRulesExtra(t, map[string]string{"rules/a.md": "original"})
+	sb.RunCLIInDir(project, "extras", "remove", "rules", "--force", "-p").AssertSuccess(t)
+	commitHubFile(t, sb, hub, "rules/a.md", "updated")
+	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p", "--json")
+	r.AssertSuccess(t)
+	var output struct {
+		Skipped []string `json:"skipped"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &output); err != nil || len(output.Skipped) != 1 || output.Skipped[0] != "rules" {
+		t.Fatalf("expected skipped extra: %s, %v", r.Stdout, err)
+	}
+	if got := sb.ReadFile(filepath.Join(project, ".skillshare/extras/rules/a.md")); got != "original" {
+		t.Fatalf("reinstall replaced retained files: %q", got)
 	}
 }

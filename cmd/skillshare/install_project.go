@@ -75,7 +75,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	}
 
 	if parsed.opts.Kind == "extra" {
-		return installExtra(parsed.sourceArg, parsed.opts, runtime.config.EffectiveExtrasSource(root), root, &runtime.config.Extras, func() error { return runtime.config.Save(root) }, parseOptsFromProjectConfig(runtime.config))
+		return installExtra(parsed.sourceArg, parsed.opts, runtime.config.EffectiveExtrasSource(root), root, &runtime.config.Extras, runtime.config.Extras, func() error { return runtime.config.Save(root) }, parseOptsFromProjectConfig(runtime.config))
 	}
 	// A forced reinstall moves a skill that is already pinned.
 	if !parsed.opts.DryRun {

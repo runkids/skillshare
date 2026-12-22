@@ -784,7 +784,7 @@ skillshare extras source ~/company-shared/extras
 ---
 
 
-`skillshare install owner/ai-hub/rules --kind extra --name rules -p`로 원격 디렉터리를 설치한 뒤 target을 설정하고 sync합니다. `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p`로 업데이트합니다. 설정을 제거해도 다운로드한 파일은 남습니다. 같은 이름으로 로컬 extra를 초기화하려면 남은 파일, 메타데이터 및 ignore 항목을 먼저 제거하세요.
+`skillshare install owner/ai-hub/rules --kind extra --name rules -p`로 원격 디렉터리를 설치한 뒤 target을 설정하고 sync합니다. `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p`로 업데이트합니다. 설정을 제거하면 파일은 남고 프로젝트의 `.gitignore`에서 해당 폴더 항목이 삭제됩니다.
 
 ## See Also
 

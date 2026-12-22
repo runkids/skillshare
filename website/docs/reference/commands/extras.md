@@ -892,4 +892,4 @@ skillshare extras source ~/company-shared/extras
 
 ## Remote extras
 
-Install a remote directory with `skillshare install owner/ai-hub/rules --kind extra --name rules -p`, then configure targets and sync as usual. Update it with `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p`. Removing a remote declaration keeps its downloaded files and ignore entry; local initialization with the same name requires clearing the retained files, metadata, and ignore entry first.
+Install a remote directory with `skillshare install owner/ai-hub/rules --kind extra --name rules -p`, then configure targets and sync as usual. Update it with `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p`. Removing a remote extra keeps its files and removes the project’s Git ignore entry for that folder.

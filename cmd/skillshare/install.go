@@ -28,19 +28,18 @@ type installArgs struct {
 
 // installJSONOutput is the JSON representation for install --json output.
 type installJSONOutput struct {
-	Source        string                 `json:"source"`
-	Tracked       bool                   `json:"tracked"`
-	DryRun        bool                   `json:"dry_run"`
-	Into          string                 `json:"into,omitempty"`
-	Skills        []string               `json:"skills"`
-	Extras        []string               `json:"extras,omitempty"`
-	SkippedExtras []string               `json:"skipped_extras,omitempty"`
-	Skipped       []string               `json:"skipped"`
-	Failed        []string               `json:"failed"`
-	Duration      string                 `json:"duration"`
-	Error         string                 `json:"error,omitempty"`
-	Planned       *[]installPlannedSkill `json:"planned,omitempty"`
-	Frozen        []install.FrozenCheck  `json:"frozen,omitempty"`
+	Source   string                 `json:"source"`
+	Tracked  bool                   `json:"tracked"`
+	DryRun   bool                   `json:"dry_run"`
+	Into     string                 `json:"into,omitempty"`
+	Skills   []string               `json:"skills"`
+	Extras   []string               `json:"extras,omitempty"`
+	Skipped  []string               `json:"skipped"`
+	Failed   []string               `json:"failed"`
+	Duration string                 `json:"duration"`
+	Error    string                 `json:"error,omitempty"`
+	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
+	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
 }
 
 type installLogSummary struct {
@@ -49,7 +48,6 @@ type installLogSummary struct {
 	SkillCount      int
 	InstalledSkills []string
 	InstalledExtras []string
-	SkippedExtras   []string
 	SkippedSkills   []string
 	FailedSkills    []string
 	PlannedSkills   []installPlannedSkill
@@ -584,7 +582,7 @@ func cmdInstall(args []string) error {
 	}
 
 	if parsed.opts.Kind == "extra" {
-		summary, err := installExtra(parsed.sourceArg, parsed.opts, cfg.EffectiveExtrasSource(), "", &cfg.Extras, cfg.Save, parseOptsFromConfig(cfg))
+		summary, err := installExtra(parsed.sourceArg, parsed.opts, cfg.EffectiveExtrasSource(), "", &cfg.Extras, cfg.EffectiveExtras(), cfg.Save, parseOptsFromConfig(cfg))
 		summary.Mode = "global"
 		logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
 		if parsed.jsonOutput {
@@ -675,16 +673,15 @@ func cmdInstall(args []string) error {
 // installOutputJSON converts an install summary to JSON and writes to stdout.
 func installOutputJSON(summary installLogSummary, start time.Time, installErr error) error {
 	output := installJSONOutput{
-		Source:        summary.Source,
-		Tracked:       summary.Tracked,
-		DryRun:        summary.DryRun,
-		Into:          summary.Into,
-		Skills:        summary.InstalledSkills,
-		Extras:        summary.InstalledExtras,
-		SkippedExtras: summary.SkippedExtras,
-		Skipped:       summary.SkippedSkills,
-		Failed:        summary.FailedSkills,
-		Duration:      formatDuration(start),
+		Source:   summary.Source,
+		Tracked:  summary.Tracked,
+		DryRun:   summary.DryRun,
+		Into:     summary.Into,
+		Skills:   summary.InstalledSkills,
+		Extras:   summary.InstalledExtras,
+		Skipped:  summary.SkippedSkills,
+		Failed:   summary.FailedSkills,
+		Duration: formatDuration(start),
 	}
 	if summary.PlannedSkills != nil {
 		output.Planned = &summary.PlannedSkills
@@ -751,9 +748,6 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	if len(summary.InstalledExtras) > 0 {
 		fields["installed_extras"] = summary.InstalledExtras
 		fields["extra_count"] = len(summary.InstalledExtras)
-	}
-	if len(summary.SkippedExtras) > 0 {
-		fields["skipped_extras"] = summary.SkippedExtras
 	}
 	if len(summary.SkippedSkills) > 0 {
 		fields["skipped_skills"] = summary.SkippedSkills

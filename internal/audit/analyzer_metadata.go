@@ -24,7 +24,6 @@ func (a *metadataAnalyzer) Scope() AnalyzerScope { return ScopeSkill }
 
 // metaJSON is a minimal subset of install.SkillMeta to avoid import cycles.
 type metaJSON struct {
-	Kind       string            `json:"kind"`
 	RepoURL    string            `json:"repo_url"`
 	FileHashes map[string]string `json:"file_hashes"`
 }
@@ -131,7 +130,7 @@ func readMetaRepoURL(skillPath string) string {
 
 func readMetaFileHashes(skillPath string) map[string]string {
 	if e := findMetaEntry(skillPath); e != nil {
-		return integrityHashes(e)
+		return e.FileHashes
 	}
 	return nil
 }
@@ -386,22 +385,4 @@ func isWellKnownOrg(owner string) bool {
 		"google-gemini": true,
 	}
 	return known[strings.ToLower(owner)]
-}
-
-// integrityHashes removes only the executable-bit encoding produced for extras.
-func integrityHashes(e *metaJSON) map[string]string {
-	if e.Kind != "extra" {
-		return e.FileHashes
-	}
-	hashes := make(map[string]string, len(e.FileHashes))
-	for name, hash := range e.FileHashes {
-		if len(hash) == len("sha256:")+64+4 {
-			suffix := hash[len(hash)-4:]
-			if suffix[0] == ':' && (suffix[1] == '0' || suffix[1] == '1') && (suffix[2] == '0' || suffix[2] == '1') && (suffix[3] == '0' || suffix[3] == '1') {
-				hash = hash[:len(hash)-4]
-			}
-		}
-		hashes[name] = hash
-	}
-	return hashes
 }

@@ -1034,7 +1034,7 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 
 	removed := extras[idx]
 	var lock *install.ExtrasLock
-	if s.IsProjectMode() {
+	if s.IsProjectMode() && removed.Remote != "" {
 		var err error
 		lock, err = install.LoadExtrasLock(projectdir.Resolve(s.projectRoot))
 		if err != nil {
@@ -1066,6 +1066,12 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 			if err := lock.Save(projectdir.Resolve(s.projectRoot)); err != nil {
 				writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), nil)
 				return
+			}
+			if dir, entry := config.ProjectGitignoreTarget(projectRoot, sourceDir); dir != "" {
+				if _, err := install.RemoveFromGitIgnore(dir, entry); err != nil {
+					writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), nil)
+					return
+				}
 			}
 		}
 	}

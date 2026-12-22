@@ -3,7 +3,6 @@ package install
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -49,27 +48,5 @@ func TestExtrasLock(t *testing.T) {
 	}
 	if _, err := LoadExtrasLock(dir); err == nil {
 		t.Fatal("future lock accepted")
-	}
-}
-
-func TestExtraModeBaseline(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "script.sh")
-	if err := os.WriteFile(file, []byte("script"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	hashes, err := computeFileHashes(dir, "extra")
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry := &MetadataEntry{Kind: "extra", RepoURL: "fixture", FileHashes: hashes}
-	if entry.LocallyModified(dir) {
-		t.Fatal("fresh baseline marked modified")
-	}
-	if err := os.Chmod(file, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS != "windows" && !entry.LocallyModified(dir) {
-		t.Fatal("mode edit not protected")
 	}
 }

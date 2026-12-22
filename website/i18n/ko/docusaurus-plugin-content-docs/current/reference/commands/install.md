@@ -904,7 +904,7 @@ skillshare sync  # ← 잊지 마세요!
 원격 extra의 이름은 `--name`으로 지정합니다. `extras` 명령의 `--as`는 대상 파일 이름을 지정합니다.
 
 
-`skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다. 일반 프로젝트 설치는 로컬 수정이 없는 기존 extra도 고정된 커밋으로 이동합니다.
+`skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다. 일반 프로젝트 설치는 로컬 수정이 없는 기존 extra도 고정된 커밋으로 이동합니다. `--json`을 사용하면 `--force` 없이 기존 extra를 업데이트하지 않습니다.
 
 ## 참고 항목
 
@@ -915,4 +915,4 @@ skillshare sync  # ← 잊지 마세요!
 - [sync](/docs/reference/commands/sync) — skill을 target에 동기화
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — tracked repo를 이용한 조직 공유
 
-원격 extra를 업데이트하려면 원래 install 명령에 `--update`와 선택한 `--branch`를 추가합니다. 소스에 ref가 없으면 브랜치를 생략할 때 원격 기본 브랜치를 사용합니다. 실행 비트 기록이 없는 이전 기준은 첫 업데이트에 `--force`가 필요합니다. copy 모드에서 다른 대상 파일은 `skillshare sync extras --force`로 교체할 수 있습니다. 강제 로컬 init은 선언된 원격 extra를 거부하고 선언을 유지합니다.
+원래 명령에 `--update`를 추가하면 기록된 브랜치를 따릅니다. 브랜치를 바꾸려면 `--branch`를 지정하세요. copy 모드에서 다른 대상 파일은 `skillshare sync extras --force`로 교체할 수 있습니다. 강제 로컬 init은 선언된 원격 extra를 거부하고 선언을 유지합니다.

@@ -487,18 +487,13 @@ func TestMetadataAnalyzer_SourceURLWinsOverTheStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, projectRoot := range []string{"", t.TempDir()} {
-		const source = "https://github.com/acme/skills.git"
-		check := func(res *Result, err error) {
-			t.Helper()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(res.Findings) != 1 || res.Findings[0].RuleID != rulePublisherMismatch {
-				t.Fatalf("project %q: findings = %+v, want one publisher-mismatch", projectRoot, res.Findings)
-			}
+		res, err := ScanSkillFrom(dir, "https://github.com/acme/skills.git", projectRoot, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		check(ScanSkillFrom(dir, source, projectRoot, nil))
-		check(ScanExtraFrom(dir, source, projectRoot, nil))
+		if len(res.Findings) != 1 || res.Findings[0].RuleID != rulePublisherMismatch {
+			t.Fatalf("project %q: findings = %+v, want one publisher-mismatch", projectRoot, res.Findings)
+		}
 	}
 }
 
