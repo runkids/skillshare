@@ -202,3 +202,40 @@ func TestSyncExtraPerFile_PrunesOwnOutputsAfterExtensionRemoved(t *testing.T) {
 		t.Fatalf("foo.toml after switching to merge: err = %v, want it pruned", err)
 	}
 }
+
+func TestSyncExtraPerFile_MergeCopyRemoval(t *testing.T) {
+	t.Cleanup(SetFileLinksForTest(false))
+	src, dst := setupExtrasTest(t, map[string]string{"nested/keep.md": "keep", "nested/drop.md": "drop"})
+	target := config.ExtraTargetConfig{Path: dst, Flatten: true}
+	run := func(dry bool) int {
+		t.Helper()
+		result, err := syncExtraDir(src, dst, "merge", target, nil, ExtraSyncOptions{DryRun: dry})
+		if err != nil || len(result.Errors) > 0 {
+			t.Fatalf("sync = %+v, %v", result, err)
+		}
+		return result.Pruned
+	}
+	run(false)
+	if err := os.Remove(filepath.Join(src, "nested", "drop.md")); err != nil {
+		t.Fatal(err)
+	}
+	if got := ExtraMergeOrphans(src, target, []string{"nested/keep.md"}); len(got) != 1 || got[0] != "drop.md" {
+		t.Fatalf("preview removals = %v, want [drop.md]", got)
+	}
+	if n := run(true); n != 1 {
+		t.Errorf("dry run pruned %d, want 1", n)
+	}
+	drop := filepath.Join(dst, "drop.md")
+	if _, err := os.Stat(drop); err != nil {
+		t.Fatal(err)
+	}
+	if n := run(false); n != 1 {
+		t.Errorf("live sync pruned %d, want 1", n)
+	}
+	if _, err := os.Lstat(drop); !os.IsNotExist(err) {
+		t.Errorf("expected drop.md to be removed, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "keep.md")); err != nil {
+		t.Fatal(err)
+	}
+}
