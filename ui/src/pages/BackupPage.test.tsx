@@ -146,6 +146,7 @@ describe('BackupPage', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeEnabled(),
     );
+    expect(api.validateRestore).toHaveBeenCalledWith({ timestamp: TS, target: entry });
     await user.click(within(dialog).getByRole('button', { name: 'Restore' }));
 
     await waitFor(() =>

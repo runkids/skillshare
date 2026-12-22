@@ -633,32 +633,34 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 }
 
 func TestLegacyAgentEntryKind(t *testing.T) {
+	const entry = "claude-agents"
 	for _, tc := range []struct {
-		name     string
-		files    []string
-		manifest string
-		skills   bool
+		name, entry string
+		project     bool
+		files       []string
+		manifest    string
+		skills      bool
 	}{
-		{"nested", []string{"group/notes/SKILL.md"}, "", true},
-		{"system", []string{".system/notes/SKILL.md"}, "", true},
-		{"system with agent", []string{".system/notes/SKILL.md", "helper.md"}, "", false},
-		{"extension agent", []string{"helper.toml", "notes/SKILL.md"}, "", false},
-		{"merge with loose file", []string{"notes.md"}, `{"managed":{"notes":"symlink"}}`, true},
-		{"copy with loose file", []string{"notes/SKILL.md", "todo.txt"}, `{"managed":{"notes":"checksum"}}`, true},
-		{"removed copy", []string{"todo.txt"}, `{"managed":{"notes":"checksum"},"origins":{"notes":"notes"},"naming":{"notes":"flat"},"mtimes":{"notes":1}}`, true},
-		{"nested agent", []string{"group/helper.md"}, "", false},
-		{"nested mixed", []string{"group/helper.md", "notes/SKILL.md"}, "", true},
-		{"readme", []string{"README.md"}, "", false},
-		{"nested readme", []string{"notes/README.md"}, "", false},
-		{"empty", nil, "", false},
-		{"manifest", nil, `{"managed":{"helper.md":"checksum"}}`, false},
-		{"metadata", []string{".DS_Store"}, "", false},
-		{"agent", []string{"helper.md"}, `{"managed":{"helper.md":"checksum"}}`, false},
+		{"project", entry, true, []string{"group/notes/SKILL.md"}, "", false},
+		{"mixed case", "work-AGENTS", false, []string{"local.txt"}, "", true},
+		{"system", entry, false, []string{".system/notes/SKILL.md"}, "", true},
+		{"extension agent", entry, false, []string{".system/notes/SKILL.md", "helper.toml"}, "", false},
+		{"merge with loose file", entry, false, []string{"notes.md"}, `{"managed":{"notes":"symlink"}}`, true},
+		{"copy with loose file", entry, false, []string{"notes/SKILL.md", "todo.txt"}, `{"managed":{"notes":"checksum"}}`, true},
+		{"removed copy", entry, false, []string{"todo.txt"}, `{"managed":{"notes":"checksum"},"origins":{"notes":"notes"},"naming":{"notes":"flat"},"mtimes":{"notes":1}}`, true},
+		{"nested agent", entry, false, []string{"group/helper.md"}, "", false},
+		{"nested mixed", entry, false, []string{"group/helper.md", "group/notes/SKILL.md"}, "", true},
+		{"ignored files", entry, false, []string{"README.md", "Thumbs.db", "notes/SKILL.md"}, "", true},
+		{"empty", entry, false, nil, "", false},
+		{"manifest", entry, false, nil, `{"managed":{"helper.md":"checksum"}}`, false},
+		{"agent", entry, false, []string{"helper.md"}, `{"managed":{"helper.md":"checksum"}}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_DATA_HOME", t.TempDir())
-			root := BackupDir()
-			const entry = "claude-agents"
+			root, entry := BackupDir(), tc.entry
+			if tc.project {
+				root = ProjectBackupDir(t.TempDir())
+			}
 			dir := filepath.Join(root, "2025-01-01_00-00-00", entry)
 			if err := os.MkdirAll(dir, 0755); err != nil {
 				t.Fatal(err)
@@ -691,28 +693,6 @@ func TestLegacyAgentEntryKind(t *testing.T) {
 			}
 			if err := RestoreToPath(bs[0].Path, want, dest, RestoreOptions{}); err != nil {
 				t.Fatal(err)
-			}
-		})
-	}
-}
-
-func TestSnapshotScope(t *testing.T) {
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	for _, tc := range []struct {
-		root, entry, file, want string
-	}{
-		{ProjectBackupDir(t.TempDir()), "claude-agents", "group/notes/SKILL.md", "claude-agents"},
-		{BackupDir(), "work-AGENTS", "local.txt", "work-AGENTS.skills"},
-	} {
-		t.Run(tc.entry, func(t *testing.T) {
-			path := filepath.Join(tc.root, "2025-01-01_00-00-00", tc.entry, tc.file)
-			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-				t.Fatal(err)
-			}
-			writeTestFile(t, path, "content")
-			versions, err := ListBackupVersions(tc.root, tc.want)
-			if err != nil || len(versions) != 1 {
-				t.Fatalf("versions for %s: %v, %v", tc.want, versions, err)
 			}
 		})
 	}

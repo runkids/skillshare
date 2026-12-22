@@ -13,15 +13,12 @@ const version = (v: Partial<FileBackupVersion>): FileBackupVersion => ({
 });
 
 describe('backupView', () => {
-  it("reads a -agents snapshot as that target's agents folder", () => {
+  it('distinguishes agents from skills for a target ending in -agents', () => {
     expect(backupItem('claude-agents')).toEqual({
       name: 'claude-agents',
       target: 'claude',
       kind: 'agents',
     });
-  });
-
-  it('identifies skills for a target ending in -agents', () => {
     expect(backupItem('claude-agents.skills')).toEqual({
       name: 'claude-agents.skills',
       target: 'claude-agents',
