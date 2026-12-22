@@ -724,13 +724,37 @@ func ExtraFileStatus(f ExtraFile) string {
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
 func RestoreExtraTarget(f ExtraFile) (bool, error) {
-	if f.Mode == "import" {
-		return restoreExtraImport(f)
-	}
 	if isContentBlockMode(f.Mode) {
 		return restoreExtraBlock(f)
 	}
+	// A refused mode switch leaves the edited block behind the user's link.
+	// Forgetting the attachment would leave those instructions unmanaged.
+	if f.hasEditedLinkedBlock() {
+		return false, f.editedBlockError()
+	}
+	if f.Mode == "import" {
+		return restoreExtraImport(f)
+	}
+	return restoreExtraReplacement(f)
+}
 
+func (f ExtraFile) hasEditedLinkedBlock() bool {
+	if !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
+		return false
+	}
+	info, err := os.Stat(f.Target)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	data, err := os.ReadFile(f.Target)
+	if err != nil {
+		return false
+	}
+	block, _ := f.findContentBlock(strings.Split(string(data), "\n"))
+	return block != nil && block.edited()
+}
+
+func restoreExtraReplacement(f ExtraFile) (bool, error) {
 	info, err := os.Lstat(f.Target)
 	owned, drift := extraRestoreOwnership(f, info)
 	switch {

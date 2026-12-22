@@ -555,3 +555,25 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 		t.Fatalf("want no changes for a synced import, got %+v, %v", got, err)
 	}
 }
+
+func TestRestoreExtraTarget_RefusedLinkedBlockSwitch(t *testing.T) {
+	for _, mode := range []string{"copy", "merge", "import"} {
+		t.Run(mode, func(t *testing.T) {
+			f, dot := setupLinkedExtraBlock(t, "prepend")
+			edited := strings.Replace(readFile(t, dot), "\nrule\n", "\nedited\n", 1)
+			if err := os.WriteFile(dot, []byte(edited), 0600); err != nil {
+				t.Fatal(err)
+			}
+			f.Mode = mode
+			if _, err := SyncExtraFile(f, false, ""); err == nil || err.Error() != f.editedBlockError().Error() {
+				t.Fatalf("sync error = %v, want edited block refusal", err)
+			}
+			if changed, err := RestoreExtraTarget(f); changed || err == nil || err.Error() != f.editedBlockError().Error() {
+				t.Errorf("restore changed=%v err=%v, want edited block refusal", changed, err)
+			}
+			if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" || readFile(t, dot) != edited {
+				t.Fatal("restore changed the link or linked file")
+			}
+		})
+	}
+}
