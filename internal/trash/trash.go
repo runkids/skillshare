@@ -62,8 +62,20 @@ func validateTrashName(name string) error {
 
 // groupSuffix ends the trash folder of a group whose own name reads like a
 // trash entry ("release_2026-10-15_08-30-00"), so List walks into it instead of
-// taking the date in its name for the day it was trashed.
-const groupSuffix = "~"
+// taking the date in its name for the day it was trashed. Entries trashed
+// before the suffix existed keep their group's literal name, so it has to be
+// one that no group had.
+const groupSuffix = ".skillshare-group"
+
+// looksTrashed reports whether a group's name, without any suffixes, reads
+// like a trash entry.
+func looksTrashed(group string) bool {
+	for strings.HasSuffix(group, groupSuffix) {
+		group = strings.TrimSuffix(group, groupSuffix)
+	}
+	entry, _ := parseTrashName(group)
+	return entry != ""
+}
 
 // entryPath returns where the item called name is kept in trashBase.
 func entryPath(trashBase, name, timestamp string) string {
@@ -72,7 +84,7 @@ func entryPath(trashBase, name, timestamp string) string {
 	for i, group := range groups {
 		// A name that already ends in the suffix gets another one, so that
 		// groupName always finds the name that went in.
-		if entry, _ := parseTrashName(strings.TrimRight(group, groupSuffix)); entry != "" {
+		if looksTrashed(group) {
 			groups[i] = group + groupSuffix
 		}
 	}
@@ -81,9 +93,8 @@ func entryPath(trashBase, name, timestamp string) string {
 
 // groupName is the group a trash folder made by entryPath stands for.
 func groupName(folder string) string {
-	name := strings.TrimSuffix(folder, groupSuffix)
-	if entry, _ := parseTrashName(strings.TrimRight(name, groupSuffix)); entry != "" {
-		return name
+	if looksTrashed(folder) {
+		return strings.TrimSuffix(folder, groupSuffix)
 	}
 	return folder
 }

@@ -432,7 +432,7 @@ func TestCleanEmptyParents_StopsAtBoundary(t *testing.T) {
 // Issue 1464: a group named like a trash entry was taken for one, so cleanup
 // read the date in its name and deleted what had just been trashed.
 func TestCleanup_KeepsNewEntryInDatedGroup(t *testing.T) {
-	for _, group := range []string{"release_2020-10-15_08-30-00", "release_2020-10-15_08-30-00~", "release_2020-10-15", "backup~"} {
+	for _, group := range []string{"release_2020-10-15_08-30-00", "release_2020-10-15_08-30-00" + groupSuffix, "release_2020-10-15_08-30-00~", "release_2020-10-15", "backup" + groupSuffix} {
 		t.Run(group, func(t *testing.T) {
 			base, dest := t.TempDir(), t.TempDir()
 			name := "org/" + group + "/notes"
@@ -461,6 +461,19 @@ func TestCleanup_KeepsNewEntryInDatedGroup(t *testing.T) {
 				t.Error("restore did not bring the file back to its group")
 			}
 		})
+	}
+}
+
+// An entry trashed before groups got a suffix has its group's literal name on
+// disk, also when that name ends in something after the date.
+func TestList_OlderEntryKeepsItsGroupName(t *testing.T) {
+	base := t.TempDir()
+	const name = "release_2020-10-15_08-30-00~/notes"
+	if err := os.MkdirAll(filepath.Join(base, filepath.FromSlash(name)+"_"+time.Now().Format("2006-01-02_15-04-05")), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if FindByName(base, name) == nil {
+		t.Errorf("%s not listed, got %+v", name, List(base))
 	}
 }
 
