@@ -171,7 +171,7 @@ skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
 
-名前とグループは併用でき、いずれかに一致する agent がそれぞれ 1 回だけ更新されます。skill 名と異なり、どの agent にも一致しない agent 名またはグループが 1 つでもあると、更新を始める前にコマンドが失敗します。
+名前とグループは併用でき、いずれかに一致する agent がそれぞれ 1 回だけ更新されます。一致しない agent 名またはグループが 1 つでもあるとコマンド全体が失敗しますが、一致しない skill 名は、他に一致するものがあれば警告だけです。
 
 Agent の更新は skills と同じ audit gate に従います:
 

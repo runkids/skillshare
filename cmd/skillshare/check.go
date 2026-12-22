@@ -1078,13 +1078,13 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 }
 
 func printCheckHelp() {
-	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a positional name matches a group directory, it is automatically expanded.",
+	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a skill name matches a group directory, it is automatically expanded.",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name...", "Skill name(s) or tracked repo name(s) (optional)"},
+			{"name...", "Skill, agent, or tracked repo name(s) (optional)"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--all", "Check both skills and agents"},
-			{"-G, --group <name>", "Check all updatable skills in a group (repeatable)"},
+			{"-G, --group <name>", "Check all agents or updatable skills in a group (repeatable)"},
 			{"-p, --project", "Check project-level skills (.skillshare/)"},
 			{"-g, --global", "Check global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON, with new_skills for skills added upstream"},

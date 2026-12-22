@@ -171,7 +171,7 @@ skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
 
-名称和 group 可以同时使用：匹配任意一项的 agent 都会更新一次。与 skill 名称不同，只要有一个 agent 名称或 group 没有匹配到 agent，命令就会在更新开始前失败。
+名称和 group 可以同时使用：匹配任意一项的 agent 都会更新一次。只要有一个 agent 名称或 group 未匹配，整个命令就会失败；未匹配的 skill 名称在有其他匹配项时只会触发警告。
 
 Agent 更新遵循与 skills 相同的 audit gate：
 

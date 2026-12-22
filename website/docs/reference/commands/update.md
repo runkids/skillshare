@@ -172,7 +172,7 @@ skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
 
-Names and groups can be combined: every agent matched by either is updated once. Unlike a skill name, an agent name or group that matches no agent fails the command before anything is updated.
+Names and groups can be combined: every agent matched by either is updated once. One unmatched agent name or group fails the whole command; an unmatched skill name only warns when others match.
 
 Agent updates follow the same audit gate as skills:
 
