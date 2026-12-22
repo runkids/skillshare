@@ -213,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# 强制更新（丢弃本地变更）
+# 强制更新（丢弃未提交的变更）
 skillshare update team-skills -p --force
 
 # 卸载

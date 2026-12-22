@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
+	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -168,19 +171,41 @@ func PullSkill(skill LocalSkillInfo, sourcePath string, force bool, walks ...sou
 	}
 
 	// Check if skill already exists in source
-	if _, err := os.Stat(destPath); err == nil {
-		if !force {
-			return ErrAlreadyExists
+	if _, err := os.Stat(destPath); err == nil && !force {
+		return ErrAlreadyExists
+	}
+	return copyIntoSource(skill.Path, sourcePath, skill.Name, force)
+}
+
+// copyIntoSource copies the skill at path to name in the source. The copy is
+// made under a hidden sibling and swapped in once complete, so a failed one
+// leaves name as it was: free to retry, or holding the old skill.
+func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
+	source, err := sourcefs.Create(sourcePath)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+
+	staged := ".skillshare-collect-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	stagedPath := filepath.Join(sourcePath, staged)
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, source.RemoveAll(staged))
 		}
-		// Remove existing to overwrite
-		if err := os.RemoveAll(destPath); err != nil {
+	}()
+	// Skip .git directories: collect brings user content, not repository metadata.
+	if err := copyDirectorySkipGit(path, stagedPath); err != nil {
+		return err
+	}
+	destPath := filepath.Join(sourcePath, name)
+	// --force replaces a link itself, never what it points at.
+	if force && utils.IsSymlinkOrJunction(destPath) {
+		if err := source.Unlink(name); err != nil {
 			return fmt.Errorf("failed to remove existing: %w", err)
 		}
 	}
-
-	// Copy skill to source, skipping .git directories (collect brings
-	// user content, not repository metadata).
-	return copyDirectorySkipGit(skill.Path, destPath)
+	return install.SwapStagedIntoSource(sourcePath, stagedPath, destPath, nil)
 }
 
 // PullSkills pulls multiple skills to source
