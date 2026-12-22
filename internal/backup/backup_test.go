@@ -10,6 +10,22 @@ import (
 	"skillshare/internal/config"
 )
 
+func TestFreshSnapshotTime_SkipsExistingSecond(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().Truncate(time.Second)
+	if err := os.Mkdir(filepath.Join(dir, now.Format("2006-01-02_15-04-05")), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	at := FreshSnapshotTime(dir)
+	if !at.Truncate(time.Second).After(now) || at.After(time.Now()) {
+		t.Fatalf("expected a later, elapsed second after %v, got %v", now, at)
+	}
+	if _, err := os.Stat(filepath.Join(dir, at.Format("2006-01-02_15-04-05"))); !os.IsNotExist(err) {
+		t.Fatalf("expected an unused snapshot time, stat error: %v", err)
+	}
+}
+
 func TestCopyDir_RegularFiles(t *testing.T) {
 	src := t.TempDir()
 	dst := t.TempDir()

@@ -15,6 +15,45 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestBackup_SameSecondPreservesBothVersions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + target + `
+`)
+	sb.WriteFile(filepath.Join(target, "notes", "SKILL.md"), "# Notes")
+	version := filepath.Join(target, "notes", "version.txt")
+
+	// Give both commands a full second to hit the same timestamp.
+	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
+	versions := []string{"first", "second"}
+	for _, value := range versions {
+		sb.WriteFile(version, value)
+		sb.RunCLI("backup", "claude").AssertSuccess(t)
+	}
+
+	pattern := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups", "*", "claude", "notes", "version.txt")
+	files, err := filepath.Glob(pattern)
+	if err != nil || len(files) != len(versions) {
+		t.Fatalf("expected two backed-up versions, got %v (err: %v)", files, err)
+	}
+	for i, file := range files {
+		if got := sb.ReadFile(file); got != versions[i] {
+			t.Errorf("%s contains %q, want %q", file, got, versions[i])
+		}
+	}
+
+	sb.WriteFile(version, "changed")
+	sb.RunCLI("restore", "claude", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(version); got != "second" {
+		t.Errorf("restored %q, want second", got)
+	}
+}
+
 func TestBackup_AfterSync_SkipsSymlinkedSkills(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

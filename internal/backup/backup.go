@@ -41,6 +41,18 @@ func CreateInDir(backupDir, targetName, targetPath string) (string, error) {
 	return CreateInDirAt(backupDir, targetName, targetPath, time.Now())
 }
 
+// FreshSnapshotTime waits for an unused second so a manual backup batch
+// won't reuse an earlier snapshot. CreateInDirAt handles filesystem errors.
+func FreshSnapshotTime(backupDir string) time.Time {
+	for {
+		now := time.Now()
+		if _, err := os.Stat(filepath.Join(backupDir, now.Format("2006-01-02_15-04-05"))); err != nil {
+			return now
+		}
+		time.Sleep(time.Until(now.Truncate(time.Second).Add(time.Second)))
+	}
+}
+
 // CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
 func CreateInDirAt(backupDir, targetName, targetPath string, at time.Time) (string, error) {
 	return createInDir(backupDir, targetName, targetPath, at, copyDir)

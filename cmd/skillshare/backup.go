@@ -159,7 +159,7 @@ func createAllBackups(targetName string, dryRun bool) error {
 		}
 	}
 
-	at := time.Now()
+	at := manualBackupTime(backupDir, dryRun)
 	return errors.Join(createSkillBackups(cfg, targetName, dryRun, at), createAgentBackups(backupDir, agents, targetName, dryRun, at))
 }
 
@@ -168,7 +168,14 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	return createSkillBackups(cfg, targetName, dryRun, time.Now())
+	return createSkillBackups(cfg, targetName, dryRun, manualBackupTime(backup.BackupDir(), dryRun))
+}
+
+func manualBackupTime(backupDir string, dryRun bool) time.Time {
+	if dryRun {
+		return time.Now()
+	}
+	return backup.FreshSnapshotTime(backupDir)
 }
 
 func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at time.Time) error {
