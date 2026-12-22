@@ -371,9 +371,6 @@ type HubConfig struct {
 
 // ExtraTargetConfig holds configuration for one target of an extra resource.
 type ExtraTargetConfig struct {
-	// ManagedByAgents is set at runtime for extras previews.
-	ManagedByAgents bool `yaml:"-" json:"-"`
-
 	Path      string `yaml:"path"`
 	Mode      string `yaml:"mode,omitempty"`      // merge (default), symlink, copy, or import (single-file extras only)
 	Flatten   bool   `yaml:"flatten,omitempty"`   // flatten subdirectories into target root

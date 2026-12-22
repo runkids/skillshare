@@ -237,9 +237,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	}
 
 	runDoctorChecks(cfg, result, false)
-	extras := cfg.EffectiveExtras()
-	markAgentTargets(extras, cfg, "")
-	checkExtras(extras, result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
+	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)
 	checkProjectGitExclude(cfg, result)
 	ui.Section("Storage")
@@ -304,7 +302,6 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	}
 
 	runDoctorChecks(cfg, result, true, root)
-	markAgentTargets(rt.config.Extras, nil, root)
 	checkExtras(rt.config.Extras, result, true, "", "", root, rt.config.EffectiveExtrasSource(root), func() error { return rt.config.ValidateExtras(root) })
 	checkNativeResources(nil, root, result)
 	ui.Section("Storage")
