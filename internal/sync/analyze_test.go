@@ -224,21 +224,73 @@ func TestTargetSkills_ResolvedLocalOverride(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src, tgt := t.TempDir(), t.TempDir()
-			writeAnalyzeSkill(t, filepath.Join(src, "group"), "notes", "blocked")
+			target := skillTarget(tgt, mode)
+			writeAnalyzeSkill(t, src, "base", "delivered")
+			writeAnalyzeSkill(t, filepath.Join(src, "group"), "legacy", "kept flat")
+			syncTarget := func() {
+				t.Helper()
+				var err error
+				if mode == "copy" {
+					_, err = SyncTargetCopy("claude", target, src, false, false)
+				} else {
+					_, err = SyncTargetMerge("claude", target, src, false, false, "")
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode == "merge" {
+				writeAnalyzeSkill(t, src, "replaced", "old link")
+				syncTarget()
+				if err := os.Remove(filepath.Join(tgt, "replaced")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				syncTarget()
+				writeAnalyzeSkill(t, src, "replaced", "blocked")
+			}
+			writeAnalyzeSkill(t, tgt, "replaced", "local replacement")
+			writeAnalyzeSkill(t, tgt, "legacy", "local")
+			for _, name := range []string{"notes", "empty", "file", "foreign"} {
+				writeAnalyzeSkill(t, filepath.Join(src, "group"), name, "blocked")
+			}
 			writeAnalyzeSkill(t, src, "group/other", "invalid name")
 			writeAnalyzeSkill(t, tgt, "notes", "local")
+			if err := os.Mkdir(filepath.Join(tgt, "empty"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(tgt, "file"), nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			external := t.TempDir()
+			writeAnalyzeSkill(t, external, "foreign", "another tool")
+			if err := os.Symlink(filepath.Join(external, "foreign"), filepath.Join(tgt, "foreign")); err != nil {
+				t.Fatal(err)
+			}
+			target.Skills.TargetNaming = "standard"
+			syncTarget()
+			for _, name := range []string{"base", "group__legacy"} {
+				if _, err := os.Stat(filepath.Join(tgt, name, "SKILL.md")); err != nil {
+					t.Fatal(err)
+				}
+			}
 			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			target := skillTarget(tgt, mode)
-			target.Skills.TargetNaming = "standard"
 			got, err := TargetSkills("claude", target, mode, src, discovered)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(got) != 1 || !got[0].Local || got[0].FlatName != "notes" {
-				t.Errorf("want only local notes, got %+v", got)
+			want := map[string]bool{"base": false, "group__legacy": false, "notes": true, "legacy": true, "replaced": true}
+			byName := namesOf(got)
+			if len(got) != len(want) {
+				t.Errorf("want %d skills, got %+v", len(want), got)
+			}
+			for name, local := range want {
+				if skill, ok := byName[name]; !ok || skill.Local != local {
+					t.Errorf("want %s local=%v, got %+v", name, local, skill)
+				}
 			}
 		})
 	}

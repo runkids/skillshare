@@ -16,7 +16,7 @@ import (
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
 // such as DiscoverSourceSkillsForAnalyze). Any other mode gets the enabled
 // skills accepted by its filters and naming policy unless blocked by a
-// local folder at the resolved entry name. It also loads the
+// local entry and absent under earlier naming rules. It also loads the
 // skills that already live in the target folder without coming from the
 // source (Local), which the tool loads just the same.
 func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
@@ -37,17 +37,25 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	if err != nil {
 		return nil, err
 	}
-	local := localTargetSkills(sc.Path, sourcePath)
-	occupied := make(map[string]bool, len(local))
-	for _, s := range local {
-		top, _, _ := strings.Cut(s.RelPath, "/")
-		occupied[top] = true
+	if mode == "" {
+		mode = "merge"
+	}
+	var manifest *Manifest
+	var local []DiscoveredSkill
+	if sc.Path != "" && sourcePath != "" && utils.ResolveSymlink(sc.Path) != utils.ResolveSymlink(sourcePath) {
+		manifest, _ = ReadManifest(sc.Path)
+		if manifest != nil {
+			local = localTargetSkills(sc.Path, manifest)
+		}
 	}
 	skills := make([]DiscoveredSkill, 0, len(resolved.Skills)+len(local))
 	for _, entry := range resolved.Skills {
-		if !occupied[entry.TargetName] {
-			skills = append(skills, entry.Skill)
+		// A blocked rename can leave the skill delivered under its old name.
+		if manifest != nil && blockedTargetEntry(sc.Path, entry.TargetName, sourcePath, manifest) &&
+			!SkillSyncedToTarget(resolved, mode, sc.Path, sourcePath, entry.Skill.RelPath) {
+			continue
 		}
+		skills = append(skills, entry.Skill)
 	}
 	return append(skills, local...), nil
 }
@@ -96,23 +104,25 @@ func SkillLabel(targetName string, target config.TargetConfig, s DiscoveredSkill
 	return s.FlatName
 }
 
-// localTargetSkills finds skills that sit in targetPath as real folders but are
-// not managed by skillshare: merge mode links source skills, so a real folder
-// is local; copy mode records its copies in the manifest, so anything missing
-// from it is local. Errors mean "nothing to report" — the target folder may
-// not exist yet.
-func localTargetSkills(targetPath, sourcePath string) []DiscoveredSkill {
-	if targetPath == "" || sourcePath == "" {
-		return nil
-	}
-	info, err := os.Stat(targetPath)
-	if err != nil || !info.IsDir() || utils.ResolveSymlink(targetPath) == utils.ResolveSymlink(sourcePath) {
-		return nil
-	}
-	manifest, err := ReadManifest(targetPath)
+func blockedTargetEntry(targetPath, name, sourcePath string, manifest *Manifest) bool {
+	path := filepath.Join(targetPath, name)
+	info, err := os.Lstat(path)
 	if err != nil {
-		return nil
+		return false
 	}
+	if utils.IsLinkMode(path, info.Mode()) {
+		return !manifest.OwnsLink(name, path, sourcePath)
+	}
+	return !info.IsDir() || !recordedCopy(manifest, name)
+}
+
+func recordedCopy(manifest *Manifest, name string) bool {
+	record, ok := manifest.Managed[name]
+	return ok && record != manifestSymlink
+}
+
+// A real folder replacing a merge link is local even if the link is still recorded.
+func localTargetSkills(targetPath string, manifest *Manifest) []DiscoveredSkill {
 	// filepath.Walk does not follow symlinks, so merge-mode links never yield a SKILL.md.
 	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(manifest)})
 	if err != nil {
@@ -121,10 +131,7 @@ func localTargetSkills(targetPath, sourcePath string) []DiscoveredSkill {
 	var local []DiscoveredSkill
 	for _, s := range found {
 		top, _, _ := strings.Cut(s.RelPath, "/")
-		if _, managed := manifest.Managed[s.RelPath]; managed {
-			continue
-		}
-		if _, managed := manifest.Managed[top]; managed {
+		if recordedCopy(manifest, s.RelPath) || recordedCopy(manifest, top) {
 			continue
 		}
 		s.Local = true
