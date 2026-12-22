@@ -99,6 +99,29 @@ describe('ConfigPage', () => {
     expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toBe('draft-*\n');
   });
 
+  it('sends the revision of the file it just saved with the next save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.putConfig).mockResolvedValue({ success: true, warnings: [] });
+    renderPage('tab=config');
+
+    const editor = await screen.findByDisplayValue('source: ~/skills');
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: {},
+      raw: 'source: ~/mine\n# re-read\n',
+      revision: 'saved',
+    });
+    fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect((editor as HTMLTextAreaElement).value).toBe('source: ~/mine\n# re-read\n'),
+    );
+
+    fireEvent.change(editor, { target: { value: 'source: ~/next\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(api.putConfig).toHaveBeenLastCalledWith('source: ~/next\n', 'saved');
+  });
+
   it('keeps the text when config.yaml changed underneath, until Reload', async () => {
     const user = userEvent.setup();
     vi.mocked(api.putConfig).mockRejectedValue(

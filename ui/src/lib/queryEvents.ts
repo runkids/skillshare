@@ -16,6 +16,28 @@ const pluginReads = (): InvalidateQueryFilters[] => [
   { queryKey: k.plugins, exact: true },
   ...keys(k.pluginPackages, k.config, k.piExtensionsAll, k.ompExtensionsAll),
 ];
+/** What shows config.yaml or something derived from it. */
+const configReads = (): InvalidateQueryFilters[] => [
+  bundleList,
+  ...keys(
+    k.fileBackups.all,
+    k.plugins,
+    k.updatePolicy,
+    k.versionCheck,
+    k.config,
+    k.mcp,
+    k.overview,
+    k.targets.all,
+    k.skills.all,
+    k.extras,
+    k.extrasDiff(),
+    k.diff(),
+    k.syncMatrix(),
+    k.doctor,
+    k.instructions.all,
+    k.memory.all,
+  ),
+];
 
 /**
  * What each event makes stale. A mutation names what happened; the queries to refetch are listed here, once.
@@ -88,27 +110,7 @@ const events = {
   ],
 
   // Config
-  configSaved: () => [
-    bundleList,
-    ...keys(
-      k.fileBackups.all,
-      k.plugins,
-      k.updatePolicy,
-      k.versionCheck,
-      k.config,
-      k.mcp,
-      k.overview,
-      k.targets.all,
-      k.skills.all,
-      k.extras,
-      k.extrasDiff(),
-      k.diff(),
-      k.syncMatrix(),
-      k.doctor,
-      k.instructions.all,
-      k.memory.all,
-    ),
-  ],
+  configSaved: configReads,
   updatePolicyChanged: () => keys(k.versionCheck, k.doctor),
   settingsSaved: () => keys(k.updatePolicy, k.config, k.versionCheck, k.doctor),
   skillignoreSaved: () => keys(k.skillignore, ...ignoreFile, k.versionCheck),
@@ -122,9 +124,8 @@ const events = {
   projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
   instructionsChanged: () =>
     keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
-  // Restoring a version can rewrite a skill or agent file, too.
-  managedFilesChanged: () =>
-    keys(k.fileBackups.all, k.instructions.all, k.memory.all, k.skills.all, k.skills.files),
+  // Restoring a version can rewrite config.yaml, or a skill or agent file.
+  managedFilesChanged: () => [...configReads(), ...keys(k.skills.files)],
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
 

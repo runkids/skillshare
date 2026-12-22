@@ -102,8 +102,6 @@ export default function ConfigPage() {
     queryKey: queryKeys.config,
     queryFn: () => api.getConfig(),
     staleTime: staleTimes.config,
-    // The editor saves the whole file, so it opens on the current text.
-    refetchOnMount: 'always',
   });
   const configFile = useEditableFile(configData, {
     skipEmpty: true,
@@ -126,10 +124,9 @@ export default function ConfigPage() {
         toast(t('config.toast.savedSuccess'), 'success');
       }
       setShowSyncBanner(true);
-      // Invalidate all data that depends on config
-      void invalidate(queryClient, 'configSaved');
-      // The next save must send the revision of the file just written.
-      await queryClient.refetchQueries({ queryKey: queryKeys.config }, { cancelRefetch: false });
+      // Invalidate all data that depends on config. Wait for the re-read: the next save must
+      // send the revision of the file just written.
+      await invalidate(queryClient, 'configSaved');
       return formatted;
     },
   });
