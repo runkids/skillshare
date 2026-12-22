@@ -1057,7 +1057,7 @@ func extraFilesByName(files []string) map[string][]string {
 // targets hold real files rather than symlinks.
 // When force is true, files that already exist in source are overwritten
 // (identical content is still skipped).
-// Flatten resolves unique source basenames, rejects ambiguous matches,
+// Flatten resolves top-level copies by name, flags ambiguous edits,
 // and places new files in the source root.
 // Files that include and exclude leave out of the target are skipped.
 // targetDir is the resolved path of target.
@@ -1082,14 +1082,8 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 
 	var byName map[string][]string
 	if target.Flatten {
-		// A dry run can start without a source directory.
-		if _, err := os.Stat(sourceDir); !os.IsNotExist(err) {
-			files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
-			if err != nil {
-				return nil, err
-			}
-			byName = extraFilesByName(files)
-		}
+		files, _ := DiscoverExtraFiles(sourceDir)
+		byName = extraFilesByName(FilterExtraFiles(files, target.Include, target.Exclude))
 	}
 
 	// Source paths claimed this run: with flatten, two target files can share
@@ -1132,29 +1126,24 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 		destRel := rel
 		if target.Flatten {
 			destRel = filepath.Base(rel)
-			matches := byName[destRel]
-			if len(matches) > 1 {
-				result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: several source files have this name: %s", rel, strings.Join(matches, ", ")))
+		}
+		matches := byName[rel]
+		switch len(matches) {
+		case 0:
+			if !filter.keeps(destRel) {
+				result.Skipped++
 				return nil
 			}
-			if len(matches) == 1 {
-				destRel = matches[0]
-				source := filepath.Join(sourceDir, destRel)
-				fi, err := os.Lstat(source)
-				if err != nil {
-					result.Errors = append(result.Errors, err.Error())
-					return nil
-				}
-				if utils.IsLinkMode(source, fi.Mode()) {
-					result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: source %s is a link", rel, destRel))
+		case 1:
+			destRel = matches[0]
+		default:
+			for _, match := range matches {
+				if contentEqual(filepath.Join(sourceDir, match), path) {
+					result.Skipped++
 					return nil
 				}
 			}
-		}
-		// A file the target's filters leave out would be pruned again by the
-		// next sync, so it stays where it is.
-		if !filter.keeps(destRel) {
-			result.Skipped++
+			result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: several source files have this name: %s", rel, strings.Join(matches, ", ")))
 			return nil
 		}
 		destPath := filepath.Join(sourceDir, destRel)

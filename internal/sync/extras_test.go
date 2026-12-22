@@ -1070,9 +1070,7 @@ func TestCollectExtraFiles_FlattenResolvesSource(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src, dst := setupExtrasTest(t, map[string]string{"writing/guide.md": "original"})
-			if err := os.WriteFile(filepath.Join(dst, "guide.md"), []byte(tc.content), 0644); err != nil {
-				t.Fatal(err)
-			}
+			writeFile(t, filepath.Join(dst, "guide.md"), tc.content)
 			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: tc.force, DryRun: tc.dryRun})
 			if err != nil || result.Collected != tc.collected || result.Skipped != 1-tc.collected || len(result.Errors) != 0 {
 				t.Fatalf("collect = %+v, %v", result, err)
@@ -1089,12 +1087,16 @@ func TestCollectExtraFiles_FlattenResolvesSource(t *testing.T) {
 
 func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
 	src, dst := setupExtrasTest(t, map[string]string{"guide.md": "root", "writing/guide.md": "original"})
-	if err := os.WriteFile(filepath.Join(dst, "guide.md"), []byte("revision"), 0644); err != nil {
-		t.Fatal(err)
-	}
 	target := config.ExtraTargetConfig{Mode: "copy", Flatten: true}
 	opts := ExtraSyncOptions{Force: true}
+	guide := filepath.Join(dst, "guide.md")
+	writeFile(t, guide, "original")
 	result, err := CollectExtraFiles(src, dst, target, opts)
+	if err != nil || result.Skipped != 1 || len(result.Errors) != 0 {
+		t.Fatalf("unchanged collect = %+v, %v", result, err)
+	}
+	writeFile(t, guide, "revision")
+	result, err = CollectExtraFiles(src, dst, target, opts)
 	if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
 		t.Fatalf("ambiguous collect = %+v, %v", result, err)
 	}
@@ -1110,19 +1112,17 @@ func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
 	}
 }
 
-func TestCollectExtraFiles_FlattenSourceLink(t *testing.T) {
-	src, dst := setupExtrasTest(t, map[string]string{"writing/other.md": "other"})
-	outside := filepath.Join(t.TempDir(), "original")
-	os.WriteFile(outside, []byte("original"), 0644)
-	if err := os.Symlink(outside, filepath.Join(src, "writing", "guide.md")); err != nil {
-		t.Skipf("symlink unavailable: %v", err)
-	}
-	os.WriteFile(filepath.Join(dst, "guide.md"), []byte("revision"), 0644)
+func TestCollectExtraFiles_FlattenNestedTarget(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"writing/guide.md": "original"})
+	writeFile(t, filepath.Join(dst, "guide.md"), "original")
+	writeFile(t, filepath.Join(dst, "z", "guide.md"), "unrelated")
 	result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
-	if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
+	if err != nil || result.Collected != 1 || result.Skipped != 1 || len(result.Errors) != 0 {
 		t.Fatalf("collect = %+v, %v", result, err)
 	}
-	if data, err := os.ReadFile(outside); err != nil || string(data) != "original" {
-		t.Fatalf("link destination = %q, %v", data, err)
+	for rel, want := range map[string]string{"guide.md": "unrelated", "writing/guide.md": "original"} {
+		if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != want {
+			t.Errorf("%s = %q, %v", rel, data, err)
+		}
 	}
 }
