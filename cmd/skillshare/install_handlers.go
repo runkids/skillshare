@@ -45,10 +45,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	}
 
 	if opts.SetupParts != "" {
-		if trackedKind != "skill" || source.HasSubdir() {
-			return logSummary, fmt.Errorf("--with-setup requires a whole skill repository")
-		}
-		if err := trackedsetup.CheckPlugin(cfg, source.CloneURL); err != nil {
+		if err := checkSetupSource(source, cfg, trackedKind); err != nil {
 			return logSummary, err
 		}
 		opts.SetupReview = func(root, dest string) error {
@@ -189,6 +186,19 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	}
 
 	return logSummary, nil
+}
+
+// checkSetupSource refuses sources setup cannot follow. It settles the URL's
+// ref first: a branch containing "/" reads as a subdirectory until the remote
+// is asked.
+func checkSetupSource(source *install.Source, cfg *config.Config, kind string) error {
+	if err := (&install.RemoteRefs{}).Resolve(source); err != nil {
+		return err
+	}
+	if kind != "skill" || source.HasSubdir() {
+		return fmt.Errorf("--with-setup requires a whole skill repository")
+	}
+	return trackedsetup.CheckPlugin(cfg, source.CloneURL)
 }
 
 // printSetupPreview shows what accepting the setup would save. approved is the

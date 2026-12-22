@@ -58,3 +58,10 @@ func TestSetupReviewFileChanges(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+func TestSetupReviewSlashBranch(t *testing.T) {
+	cfg, src, repo := setupReviewRepo(t)
+	runGit(t, repo, "branch", "feature/editor")
+	if _, err := handleTrackedRepoInstall(src, cfg, install.InstallOptions{Kind: "skill", Name: "editor", SetupParts: "*", DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+}
