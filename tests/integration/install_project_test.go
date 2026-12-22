@@ -13,6 +13,47 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestInstall_ProjectLocalUpdateTrailingSlash(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	cwd := sb.SetupProjectDir("claude")
+	const source = "./vendor/slash/notes"
+	writeSkill(t, cwd, source, "notes", "initial")
+	sb.RunCLIInDir(cwd, "install", source, "--name", "alias", "--into", "slash", "-p").AssertSuccess(t)
+
+	group := filepath.Join(cwd, ".skillshare", "skills", "slash")
+	for _, path := range []string{source + "/", filepath.Join(cwd, source)} {
+		writeSkill(t, cwd, source, "notes", path)
+		sb.RunCLIInDir(cwd, "install", path, "--update", "--into", "slash", "-p").AssertSuccess(t)
+		if got := sb.ReadFile(filepath.Join(group, "alias", "SKILL.md")); !strings.HasSuffix(got, "# "+path) {
+			t.Errorf("update from %q left stale alias: %q", path, got)
+		}
+		if sb.FileExists(filepath.Join(group, "notes")) {
+			t.Error("update created a duplicate installation")
+		}
+		if cfg := sb.ReadFile(filepath.Join(cwd, ".skillshare", "config.yaml")); !strings.Contains(cfg, source+"\n") {
+			t.Errorf("update from %q changed the recorded source: %s", path, cfg)
+		}
+	}
+}
+
+func TestInstall_ProjectLocalUpdateLiteralTilde(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	cwd := sb.SetupProjectDir("claude")
+	writeSkill(t, cwd, "./~/notes", "notes", "project")
+	writeSkill(t, sb.Home, "notes", "notes", "home")
+	sb.RunCLIInDir(cwd, "install", "./~/notes", "--name", "alias", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(cwd, "install", "~/notes", "--update", "-p").AssertSuccess(t)
+
+	skills := filepath.Join(cwd, ".skillshare", "skills")
+	for name, body := range map[string]string{"alias": "project", "notes": "home"} {
+		if got := sb.ReadFile(filepath.Join(skills, name, "SKILL.md")); !strings.HasSuffix(got, "# "+body) {
+			t.Errorf("expected %s to contain %s, got %q", name, body, got)
+		}
+	}
+}
+
 func TestInstallProject_LocalPath(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

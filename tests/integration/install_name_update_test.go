@@ -159,25 +159,3 @@ func TestInstall_ContainerDirectoryName_SourceUpdate(t *testing.T) {
 		}
 	}
 }
-
-func TestInstall_ProjectLocalUpdateTrailingSlash(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	cwd := sb.SetupProjectDir("claude")
-	const source = "./vendor/slash/notes"
-	file := filepath.Join(cwd, source, "SKILL.md")
-	sb.WriteFile(file, "---\nname: notes\n---\none")
-	sb.RunCLIInDir(cwd, "install", source, "--name", "alias", "--into", "slash", "-p").AssertSuccess(t)
-
-	const updated = "---\nname: notes\n---\ntwo"
-	sb.WriteFile(file, updated)
-	sb.RunCLIInDir(cwd, "install", source+"/", "--update", "--into", "slash", "-p").AssertSuccess(t)
-
-	group := filepath.Join(cwd, ".skillshare", "skills", "slash")
-	if got := sb.ReadFile(filepath.Join(group, "alias", "SKILL.md")); got != updated {
-		t.Errorf("expected refreshed alias, got %q", got)
-	}
-	if sb.FileExists(filepath.Join(group, "notes")) {
-		t.Error("update created a duplicate installation")
-	}
-}

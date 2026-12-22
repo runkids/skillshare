@@ -61,7 +61,8 @@ func hasWebURLMarker(webHost, raw string) bool {
 func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath string) bool {
 	fullSource := buildDiscoverySkillSource(source, skillPath)
 	if source.Type == SourceTypeLocalPath && isLocalPath(entry.Source) {
-		return filepath.Clean(entry.Source) == filepath.Clean(fullSource)
+		recorded, err := ParseSource(entry.Source)
+		return err == nil && recorded.Path == filepath.Join(source.Path, skillPath)
 	}
 	if entry.Source == fullSource {
 		return true

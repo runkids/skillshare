@@ -210,10 +210,16 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 		if existing != "" {
 			return "", fmt.Errorf("multiple installed skills match source %s; use --name to choose the update destination", fullSource)
 		}
-		existing = filepath.Base(rel)
+		existing = key
 	}
 	if existing != "" {
-		return existing, nil
+		// Keep shared project sources relative even when the update used an absolute path.
+		if source.Type == SourceTypeLocalPath && skill.Path == "." {
+			if recorded := store.Get(existing).Source; strings.HasPrefix(recorded, ".") {
+				source.Raw = recorded
+			}
+		}
+		return filepath.Base(existing), nil
 	}
 	destPath := filepath.Join(sourceDir, opts.Into, skill.Name)
 	if !opts.Force {
