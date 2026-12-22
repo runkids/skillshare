@@ -1370,3 +1370,22 @@ func createSkillsRemote(t *testing.T, root string, skills map[string]string) str
 	}
 	return "file://" + bare
 }
+
+func TestInit_AllTargetsForgeCode(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	os.Remove(sb.ConfigPath)
+	if err := os.Mkdir(filepath.Join(sb.Home, ".forge"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("init", "--no-copy", "--all-targets", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	if !strings.Contains(sb.ReadFile(sb.ConfigPath), "forgecode:") {
+		t.Fatal("expected init to detect ~/.forge")
+	}
+	sb.RunCLI("sync").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(sb.Home, "forge")); !os.IsNotExist(err) {
+		t.Errorf("sync must leave ~/forge absent, stat error = %v", err)
+	}
+}

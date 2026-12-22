@@ -1078,9 +1078,18 @@ func absEnv(name string) string {
 	return ""
 }
 
-// toolMove returns what moves a target's ~/.config folder to where its tool's own variable
-// points, or nil when that is unset.
+// toolMove returns the tool's relocation of its global paths, or nil for the defaults.
 func toolMove(name string) func(string) string {
+	if name == "forgecode" {
+		// ForgeCode prefers its legacy directory even when ~/.forge also exists.
+		// Creating it on a fresh install would hide the user's current settings.
+		if info, err := os.Stat(normalizeTargetPath("~/forge")); err == nil && info.IsDir() {
+			return func(path string) string {
+				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
+			}
+		}
+		return nil
+	}
 	rule, ok := toolConfigDirs[name]
 	root := absEnv(rule.env)
 	if !ok || root == "" {

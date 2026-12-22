@@ -744,3 +744,34 @@ func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
 		t.Error("omp should not read ~/.claude/skills by default")
 	}
 }
+
+func TestForgeCodeHome(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".forge"},
+		{"current", []string{".forge"}, ".forge"},
+		{"legacy", []string{"forge"}, "forge"},
+		{"both", []string{".forge", "forge"}, "forge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target, _ := LookupGlobalTarget("forgecode")
+			if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+				t.Errorf("skills = %q, want %q", target.Path, want)
+			}
+			instructions, _ := LookupInstructions("forgecode", false)
+			if want := filepath.Join(home, tc.want, "AGENTS.md"); instructions.Path != want {
+				t.Errorf("instructions = %q, want %q", instructions.Path, want)
+			}
+		})
+	}
+}
