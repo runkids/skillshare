@@ -8,9 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 )
 
 // Hash paths and file boundaries as well as contents. Copy through the same
@@ -37,7 +37,7 @@ func tree(root, dst string) (string, error) {
 		if name == "." {
 			return nil
 		}
-		if strings.EqualFold(name, ".git") {
+		if install.SkipsFileHash(d.Name(), d.IsDir()) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -118,7 +118,7 @@ func PublishTrackedSnapshot(root, dest, digest string) error {
 	return os.Rename(tmp, dest)
 }
 
-// TrackedDigest covers every regular file except Git metadata. Scripts can
+// TrackedDigest covers every file install.ComputeFileHashes lists. Scripts can
 // load sibling resources even if their own contents stay the same.
 func TrackedDigest(root string) (string, error) { return tree(root, "") }
 

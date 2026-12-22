@@ -92,6 +92,16 @@ func HasMeta(skillPath string) bool {
 	return err == nil
 }
 
+// SkipsFileHash reports whether ComputeFileHashes leaves out a file or, for
+// dir, a whole directory of this name.
+func SkipsFileHash(name string, dir bool) bool {
+	if dir {
+		return name == ".git"
+	}
+	// File managers write OS metadata into folders they open; not skill content (#743).
+	return name == MetaFileName || name == MetadataFileName || utils.IsOSMetadataFile(name)
+}
+
 // ComputeFileHashes walks skillPath and returns a map of relative file paths
 // to their "sha256:<hex>" digests. It skips .skillshare-meta.json and .git/.
 // Directory symlinks are skipped; file symlinks hash their target content.
@@ -110,19 +120,12 @@ func ComputeFileHashes(skillPath string, follow ...*sourcewalk.Follow) (map[stri
 			return walkErr
 		}
 		if info.IsDir() {
-			if info.Name() == ".git" {
+			if SkipsFileHash(info.Name(), true) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if info.Name() == MetaFileName {
-			return nil
-		}
-		if info.Name() == MetadataFileName {
-			return nil
-		}
-		// File managers write these into folders they open; not skill content (#743).
-		if utils.IsOSMetadataFile(info.Name()) {
+		if SkipsFileHash(info.Name(), false) {
 			return nil
 		}
 		if utils.IsLinkMode(path, info.Mode()) {
