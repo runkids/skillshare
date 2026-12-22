@@ -422,18 +422,26 @@ func TestOrphanLinkVerdict(t *testing.T) {
 	src, tgt := setupMergeTest(t, "alpha")
 	setupExternalLinks(t, tgt)
 	dirLink(t, filepath.Join(tgt, "live-in-source"), filepath.Join(src, "alpha"))
-	blocked := filepath.Join(t.TempDir(), "blocked")
-	child := filepath.Join(blocked, "child")
-	if err := os.MkdirAll(child, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	dirLink(t, filepath.Join(tgt, "blocked-external"), child)
-	if err := os.RemoveAll(blocked); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(blocked, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	t.Run("permission denied on external destination", func(t *testing.T) {
+		skipUnlessPermissionsEnforced(t)
+		blocked := t.TempDir()
+		child := filepath.Join(blocked, "child")
+		if err := os.Mkdir(child, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(tgt, "blocked-external")
+		dirLink(t, link, child)
+		if err := os.Chmod(blocked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(blocked, 0o755) })
+		if _, err := os.Stat(child); !os.IsPermission(err) {
+			t.Fatalf("stat destination: got %v, want permission denied", err)
+		}
+		if got := OrphanLink(link, src, true, false); got.RemoveReason != "" || got.KeptWarning == "" {
+			t.Errorf("got %+v, want link kept with warning", got)
+		}
+	})
 	renamed := filepath.Join(src, "renamed")
 	if err := os.MkdirAll(renamed, 0o755); err != nil {
 		t.Fatal(err)
@@ -455,7 +463,6 @@ func TestOrphanLinkVerdict(t *testing.T) {
 		{link: "live-external"},
 		{link: "live-external", inManifest: true, warn: true},
 		{link: "live-external", force: true, remove: true},
-		{link: "blocked-external", inManifest: true, warn: true},
 		{link: "broken-external", warn: true},
 		{link: "broken-external", inManifest: true, remove: true},
 		{link: "broken-external", force: true, remove: true},
