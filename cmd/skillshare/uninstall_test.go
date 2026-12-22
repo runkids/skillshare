@@ -273,17 +273,9 @@ func TestResolveGroupSkills_NamedSkillAndLegacyGroup(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := t.TempDir()
-			nested := filepath.Join(source, "pack", "nested")
-			if err := os.MkdirAll(nested, 0755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(nested, "SKILL.md"), nil, 0644); err != nil {
-				t.Fatal(err)
-			}
+			writeSkill(t, filepath.Join(source, "pack"), "nested")
 			if tc.skill {
-				if err := os.WriteFile(filepath.Join(source, "pack", "SKILL.md"), nil, 0644); err != nil {
-					t.Fatal(err)
-				}
+				writeSkill(t, source, "pack")
 			}
 			store := install.NewMetadataStore()
 			store.Entries["pack"] = &install.MetadataEntry{Source: "./pack", Group: tc.group}

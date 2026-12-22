@@ -258,7 +258,7 @@ func TestUninstallProject_GroupInstalledFolder(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
-	writeUninstallPack(sb, root)
+	writeUninstallPack(t, root)
 	sb.WriteFile(filepath.Join(root, "solo", "SKILL.md"), "# Solo")
 	for _, src := range []string{"./pack", "./solo"} {
 		sb.RunCLIInDir(root, "install", src, "--into", "team", "-p").AssertSuccess(t)

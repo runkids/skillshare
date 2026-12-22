@@ -302,6 +302,14 @@ func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, w
 			if entry == nil || entry.Source == "" || entry.Tracked || entry.Group != parent {
 				return nil
 			}
+			// Nested checkouts need their own dirty check before removal.
+			repos, err := install.GetTrackedRepos(path)
+			if err != nil {
+				return err
+			}
+			if len(repos) > 0 {
+				return nil
+			}
 		}
 		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo})
 		return filepath.SkipDir
