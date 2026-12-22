@@ -46,7 +46,7 @@ func TestSkillsFolderKeptBy_FollowsExternalLink(t *testing.T) {
 
 // Symlink-mode folders all lead to the source; each is its own link, so
 // none keeps another.
-func TestSkillsFolderKeptBy_SourceLinksAreNotShared(t *testing.T) {
+func TestSkillsFolderKeptBy_SourceLinkIdentity(t *testing.T) {
 	tmp := t.TempDir()
 	source := filepath.Join(tmp, "source")
 	if err := os.MkdirAll(source, 0o755); err != nil {
@@ -64,6 +64,14 @@ func TestSkillsFolderKeptBy_SourceLinksAreNotShared(t *testing.T) {
 	}
 	if got := SkillsFolderKeptBy(targets, "one", nil, source); got != "" {
 		t.Errorf("got %q, want none", got)
+	}
+	alias := filepath.Join(tmp, "alias")
+	if err := os.Symlink(tmp, alias); err != nil {
+		t.Fatal(err)
+	}
+	targets["two"].Skills.Path = filepath.Join(alias, "one")
+	if got := SkillsFolderKeptBy(targets, "one", nil, source); got != "two" {
+		t.Errorf("got %q, want two for the same link through a parent alias", got)
 	}
 }
 

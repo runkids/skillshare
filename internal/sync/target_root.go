@@ -2,6 +2,7 @@ package sync
 
 import (
 	"os"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
@@ -76,26 +77,32 @@ func rootLinkStatus(targetPath, sourcePath string, info os.FileInfo) (TargetStat
 	return StatusUnknown, false
 }
 
-// SkillsFolderKeptBy is config.SkillsPathKeptBy that also follows links: a
-// target whose folder leads to the same directory as name's shares it, either
-// way round. A folder that links to the source is never shared, since
-// removing it leaves other targets' links as they are.
+func targetFolderIdentity(path, sourcePath string) string {
+	if ClassifyTargetRoot(path, sourcePath) == TargetRootSourceLink {
+		return filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+	}
+	return sourcewalk.Canonical(path)
+}
+
+// SkillsFolderKeptBy extends config.SkillsPathKeptBy to follow directory aliases.
+// For links to the source, only paths to the same link entry share ownership.
+// Separate links can be removed independently.
 func SkillsFolderKeptBy(targets map[string]config.TargetConfig, name string, leaving map[string]bool, sourcePath string) string {
 	if keeper := config.SkillsPathKeptBy(targets, name, leaving); keeper != "" {
 		return keeper
 	}
 	self := targets[name]
 	path := config.ExpandPath(self.SkillsConfig().Path)
-	if path == "" || ClassifyTargetRoot(path, sourcePath) == TargetRootSourceLink {
+	if path == "" {
 		return ""
 	}
-	resolved := sourcewalk.Canonical(path)
+	resolved := targetFolderIdentity(path, sourcePath)
 	for other, target := range targets {
 		sc := target.SkillsConfig()
 		if other == name || leaving[other] || sc.Path == "" || !sc.IsEnabled() {
 			continue
 		}
-		if utils.PathsEqual(sourcewalk.Canonical(config.ExpandPath(sc.Path)), resolved) {
+		if utils.PathsEqual(targetFolderIdentity(config.ExpandPath(sc.Path), sourcePath), resolved) {
 			return other
 		}
 	}
