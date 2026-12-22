@@ -370,28 +370,8 @@ export function installedVersion(
 }
 
 /** A preview lists every binding; the ones it leaves alone (`idle`) fold away under the ones it changes (`active`). */
-export function reviewChanges(
-  plan: PluginPlan | undefined,
-  inventory?: PluginInventory,
-  request?: PluginRequest,
-) {
-  // A disabled binding saves the requested policy even when there is no native install to perform.
-  const changes = (plan?.changes ?? []).map((c) => {
-    if (
-      c.action !== 'noop' ||
-      c.binding?.sync !== false ||
-      request?.action !== 'update' ||
-      !(request.track || request.sourceRef)
-    )
-      return c;
-    return {
-      ...c,
-      action: 'policy',
-      binding: request.sourceRef
-        ? { id: c.binding.id, sourceRef: request.sourceRef, sync: false }
-        : c.binding,
-    };
-  });
+export function reviewChanges(plan: PluginPlan | undefined, inventory?: PluginInventory) {
+  const changes = plan?.changes ?? [];
   return {
     active: changes.filter((c) => c.action !== 'noop' || c.guidance || c.binding?.track),
     idle: changes
@@ -891,7 +871,7 @@ export function usePluginsFlow({
     clearResult: () => setResult(null),
     todo: syncTodo(inventory),
     pendingUpdates: updatesPending(updates, inventory),
-    ...reviewChanges(review?.plan, inventory, review?.request),
+    ...reviewChanges(review?.plan, inventory),
     changed: changedRuns(t, outcomes),
     isPi: piPackageTest(inventory),
   };

@@ -708,12 +708,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 							appendPrepared(failed)
 							continue
 						}
-						if r.Track != "" && !b.Selected() {
+						if !b.Selected() {
 							// Save the policy only. Include the selected release in the
 							// approval token without advancing the applied receipt.
-							b.Track, b.TagPrefix, b.SourceRef = disc.Track, disc.TagPrefix, disc.SourceRef
+							b.Track, b.TagPrefix, b.SourceRef = decl.Track, decl.TagPrefix, decl.SourceRef
 							b.ReleaseTag, b.Commit, b.Digest = disc.ReleaseTag, disc.Commit, disc.Digest
 							b.Version = candidate.TargetInfo[agent].Version
+							p.Changes = append(p.Changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "policy"})
+							continue
 						}
 					}
 				}

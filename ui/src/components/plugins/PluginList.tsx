@@ -130,10 +130,7 @@ function useSourceCandidate(inventory: PluginInventory, name: string) {
   const { source: recipe, sourceRef, entry, plugin } = recorded;
   const source = recipe?.startsWith('npm:') ? undefined : recipe;
   const policy = releasePolicy(recorded);
-  // Only managed snapshots depend on the plugin name. A release scan covers the whole source.
-  const args: Parameters<typeof pluginsApi.discover> = policy
-    ? [source!, policy, entry]
-    : [source!, sourceRef, entry, name];
+  const args: Parameters<typeof pluginsApi.discover> = [source!, policy ?? sourceRef, entry, name];
   const found = useQuery({
     queryKey: queryKeys.pluginDiscover(...args),
     queryFn: () => pluginsApi.discover(...args),

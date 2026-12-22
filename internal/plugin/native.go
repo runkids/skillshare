@@ -303,6 +303,19 @@ func (s *Service) host(ctx context.Context, target string) Host {
 	return h
 }
 
+// Inventory shows shared policy alongside the locally installed tag and commit.
+func (d *document) inventoryPackages() map[string]Package {
+	for name, pack := range d.packages {
+		for target, b := range pack.Bindings {
+			if decl, ok := d.intent[name].Bindings[target]; ok {
+				b.Track, b.TagPrefix, b.SourceRef = decl.Track, decl.TagPrefix, decl.SourceRef
+				pack.Bindings[target] = b
+			}
+		}
+	}
+	return d.packages
+}
+
 // Packages is the part of the inventory that config alone answers, so the dashboard can
 // draw the plugin list while Inventory is still waiting on each Agent's CLI.
 func (s *Service) Packages() (*Inventory, error) {
@@ -311,7 +324,7 @@ func (s *Service) Packages() (*Inventory, error) {
 		return nil, err
 	}
 	s.markMissingHerdrPanels(cfg)
-	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.packages, Hosts: []Host{}}, nil
+	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.inventoryPackages(), Hosts: []Host{}}, nil
 }
 
 func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
@@ -356,7 +369,7 @@ func (s *Service) InventoryEach(ctx context.Context, answered func(Host)) (*Inve
 		return Host{Error: "inventory unavailable"}
 	})
 	s.markMissingHerdrPanels(d)
-	result.Packages = d.packages
+	result.Packages = d.inventoryPackages()
 	return result, nil
 }
 

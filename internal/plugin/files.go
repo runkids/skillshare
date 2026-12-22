@@ -79,7 +79,9 @@ func (s *Service) snapshotDir(name string) (string, error) {
 
 // discoverSnapshot reads a remote source from the snapshot of a binding made from it, nil
 // when there is none. An edited snapshot is not owned, so it does not answer.
-func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry string) *Discovery {
+func (s *Service) discoverSnapshot(ctx context.Context, r Request) *Discovery {
+	name, source, entry := r.Name, r.Source, r.Entry
+	policy := declaration{SourceRef: r.SourceRef, Track: r.Track, TagPrefix: r.TagPrefix}
 	if name == "" || !strings.HasPrefix(source, "https://") {
 		return nil
 	}
@@ -89,7 +91,7 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 	}
 	for _, target := range slices.Sorted(maps.Keys(pack.Bindings)) {
 		b := pack.Bindings[target]
-		if b.Track != "" || b.Source != source || b.SourceRef != ref || b.Digest == "" || b.Cleanup || b.ContextChanged || !s.ownedSnapshot(b, target) {
+		if b.Source != source || !policy.samePolicy(b) || b.Digest == "" || b.Cleanup || b.ContextChanged || !s.ownedSnapshot(b, target) {
 			continue
 		}
 		found, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, entry)
@@ -98,6 +100,7 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 		}
 		// ownedSnapshot matched the content to b.Digest; the walk's own digest also counts any
 		// bytecode the plugin's scripts left there.
+		found.Track, found.TagPrefix, found.ReleaseTag = b.Track, b.TagPrefix, b.ReleaseTag
 		found.Digest, found.SourceRef, found.Commit = b.Digest, b.SourceRef, b.Commit
 		return found
 	}

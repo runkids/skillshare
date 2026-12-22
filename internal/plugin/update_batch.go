@@ -11,9 +11,9 @@ var ErrSourceMoved = errors.New("source changed since the check; check again")
 
 // Seen is what a check showed for one Agent of a plugin.
 type Seen struct {
-	Track      string  `json:"track,omitempty" yaml:"track,omitempty"`
-	TagPrefix  *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
-	ReleaseTag string  `json:"releaseTag,omitempty" yaml:"-"`
+	Track      string  `json:"track,omitempty"`
+	TagPrefix  *string `json:"tagPrefix,omitempty"`
+	ReleaseTag string  `json:"releaseTag,omitempty"`
 	ID         string  `json:"id,omitempty"`
 	Source     string  `json:"source,omitempty"`
 	SourceRef  string  `json:"sourceRef,omitempty"`

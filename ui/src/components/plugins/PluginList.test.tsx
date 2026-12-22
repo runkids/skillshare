@@ -57,7 +57,7 @@ it('keeps the recorded bare release policy when rebinding an Agent without pinni
     onAdd,
   );
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
-  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined);
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined, 'demo');
   expect(onAdd).toHaveBeenCalledWith(
     { action: 'add', name: 'demo', plugin: 'demo', source, ...policy, targets: ['codex'] },
     'demo:codex',
@@ -138,7 +138,7 @@ it('keeps the catalog release policy when a Claude release folder is installed b
     onAdd,
   );
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
-  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined);
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined, 'demo');
   expect(onAdd).toHaveBeenCalledWith(
     { action: 'add', name: 'demo', plugin: 'demo', source, ...policy, targets: ['codex'] },
     'demo:codex',
@@ -248,17 +248,14 @@ it('hands the group menu every package in the group', () => {
   expect(onGroupMenu).toHaveBeenCalledWith(expect.anything(), ['company-a', 'company-b']);
 });
 
-it.each([true, false])('shares only release discovery across plugins (release=%s)', (release) => {
+it.each([true, false])('requests each managed snapshot (release=%s)', (release) => {
   grouped(vi.fn(), vi.fn(), release);
   fireEvent.click(screen.getByRole('button', { name: 'plugins.groupShow' }));
-  if (release) {
-    expect(pluginsApi.discover).toHaveBeenCalledExactlyOnceWith(
-      'https://github.com/owner/pixel',
-      { track: 'release', tagPrefix: 'mod-v' },
+  for (const name of ['company-a', 'company-b'])
+    expect(pluginsApi.discover).toHaveBeenCalledWith(
+      release ? 'https://github.com/owner/pixel' : repo,
+      release ? { track: 'release', tagPrefix: 'mod-v' } : undefined,
       undefined,
+      name,
     );
-  } else {
-    for (const name of ['company-a', 'company-b'])
-      expect(pluginsApi.discover).toHaveBeenCalledWith(repo, undefined, undefined, name);
-  }
 });

@@ -254,7 +254,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
-		if c.Action == "selection" || c.Target == "" || c.ID == "" && c.Action == "forget" {
+		if c.Action == "policy" || c.Action == "selection" || c.Target == "" || c.ID == "" && c.Action == "forget" {
 			outcome.Status = "saved"
 
 			if c.Action == "forget" {

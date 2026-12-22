@@ -685,12 +685,9 @@ describe('PluginsPage', () => {
             name: 'demo',
             target: 'codex',
             id: base.id,
-            action: sync ? 'update' : 'noop',
+            action: sync ? 'update' : 'policy',
             requiresRevision: release && sync,
-            binding:
-              !sync && !release
-                ? { ...base, sync, commit: 'ahead123', ...resolved }
-                : { ...base, sync, commit: 'next1234', ...(release ? resolved : ref) },
+            binding: { ...base, sync, commit: 'next1234', ...(release ? resolved : ref) },
           },
         ],
       });

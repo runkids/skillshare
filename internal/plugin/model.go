@@ -67,8 +67,8 @@ type Package struct {
 }
 
 type Request struct {
-	Track      string  `json:"track,omitempty" yaml:"track,omitempty"`
-	TagPrefix  *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	Track      string  `json:"track,omitempty"`
+	TagPrefix  *string `json:"tagPrefix,omitempty"`
 	HerdrPanel bool    `json:"herdrPanel,omitempty"`
 	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
 	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it
@@ -195,9 +195,9 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
-	Track             string             `json:"track,omitempty" yaml:"track,omitempty"`
-	TagPrefix         *string            `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
-	ReleaseTag        string             `json:"releaseTag,omitempty" yaml:"-"`
+	Track             string             `json:"track,omitempty"`
+	TagPrefix         *string            `json:"tagPrefix,omitempty"`
+	ReleaseTag        string             `json:"releaseTag,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`

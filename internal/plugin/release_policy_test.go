@@ -154,7 +154,7 @@ func TestReleasePolicyMissingAndDisabled(t *testing.T) {
 	}
 	f.tag = "demo-v1.1.0"
 	p, err := s.Preview(t.Context(), req)
-	if err != nil || p.Changes[0].Binding.Commit != f.head {
+	if err != nil || p.Changes[0].Action != "policy" || p.Changes[0].Binding.Commit != f.head {
 		t.Fatalf("disabled preview: %+v %v", p, err)
 	}
 	f.tag = "demo-v1.2.0"
@@ -370,4 +370,44 @@ func TestReleasePolicySyncIncompatibleAgent(t *testing.T) {
 	}
 	applyFailure(t, h.service, req)
 	assertReleaseSnapshot(t, h, f.tag, f.first, "Hello")
+}
+
+func TestReleasePolicyManagedDiscovery(t *testing.T) {
+	f := newReleaseFlow(t)
+	h, _ := releaseHost(t)
+	r := releaseAddRequest()
+	h.apply(r)
+	f.offline = true
+	r.Name = "demo"
+	d, err := h.service.DiscoverRequest(t.Context(), r)
+	if err != nil || d.Track != r.Track || releasePrefix(d.TagPrefix) != *r.TagPrefix || d.ReleaseTag != f.tag || d.Commit != f.first {
+		t.Fatalf("snapshot: %+v %v", d, err)
+	}
+	r.TagPrefix = nil
+	if _, err := h.service.DiscoverRequest(t.Context(), r); err == nil {
+		t.Fatal("used snapshot for another prefix")
+	}
+}
+
+func TestReleasePolicyDisabledIntent(t *testing.T) {
+	f := newReleaseFlow(t)
+	h, _ := releaseHost(t)
+	r := releaseAddRequest()
+	h.apply(r)
+	h.apply(Request{Action: "disable", Name: "demo"})
+	req := Request{Action: "update", Name: "demo", SourceRef: "main", Targets: r.Targets}
+	if c := h.preview(req).Changes[0]; c.Action != "policy" || c.Binding.SourceRef != "main" || c.Binding.Track != "" {
+		t.Errorf("policy preview: %+v", c)
+	}
+	h.apply(req)
+	for _, load := range []func() (*Inventory, error){h.service.Packages, func() (*Inventory, error) { return h.service.Inventory(t.Context()) }} {
+		inv, err := load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := inv.Packages["demo"].Bindings["claude"]
+		if b.Track != "" || b.TagPrefix != nil || b.SourceRef != "main" || b.ReleaseTag != f.tag || b.Commit != f.first {
+			t.Errorf("saved policy and installed release: %+v", b)
+		}
+	}
 }

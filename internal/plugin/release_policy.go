@@ -58,14 +58,16 @@ func validatePolicy(source, ref, track string, prefix *string) error {
 	return nil
 }
 
-// DiscoverRequest resolves the requested policy before offering candidates. A
-// managed snapshot can answer a branch request, but cannot select a release.
+// DiscoverRequest prefers a managed snapshot with the requested policy.
 func (s *Service) DiscoverRequest(ctx context.Context, r Request) (*Discovery, error) {
 	if err := validatePolicy(r.Source, r.SourceRef, r.Track, r.TagPrefix); err != nil {
 		return nil, err
 	}
+	if d := s.discoverSnapshot(ctx, r); d != nil {
+		return s.withAccounts(d), nil
+	}
 	if r.Track == "" {
-		return s.DiscoverManaged(ctx, r.Name, r.Source, r.SourceRef, r.Entry)
+		return s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
 	}
 	preview := *s
 	preview.reads = &reads{}
@@ -87,7 +89,7 @@ func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery
 	if err != nil {
 		return nil, err
 	}
-	if _, err := hex.DecodeString(rel.commit); err != nil || len(rel.commit) != 40 || rel.tag == "" {
+	if rel.commit == "" || rel.tag == "" {
 		return nil, fmt.Errorf("release lookup returned an invalid tag or commit")
 	}
 	return s.discoverRelease(ctx, d, rel)
