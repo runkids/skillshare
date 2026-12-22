@@ -72,3 +72,34 @@ func TestExtrasGooseTargetModes(t *testing.T) {
 		}
 	}
 }
+
+func TestExtrasInitPromptPickedMerge(t *testing.T) {
+	a := extrasInitAnswers{singleFile: true, file: "AGENTS.md", targets: []extrasInitTarget{
+		{path: "/tmp/t", as: ".goosehints", mode: "merge"},
+	}}
+	if got := a.options().extra().Targets[0].Mode; got != "merge" {
+		t.Fatalf("picked merge for .goosehints, saved %q", got)
+	}
+}
+
+func TestExtrasInitPromptModeDefaults(t *testing.T) {
+	for _, tc := range []struct{ file, as, def, saved string }{
+		{".goosehints", "", "copy", "merge"},
+		{"AGENTS.md", ".goosehints", "copy", "merge"},
+		{".goosehints", "AGENTS.md", "merge", ""},
+		{"", "", "merge", ""},
+	} {
+		target := extrasInitTarget{path: "/tmp/t", as: tc.as, mode: "merge"}
+		a := extrasInitAnswers{singleFile: tc.file != "", file: tc.file, targets: []extrasInitTarget{target}}
+		options, selected := a.modeOptions(target)
+		for _, option := range options {
+			want := option.Name == tc.def
+			if (option.Value == selected) != want || strings.Contains(option.Label, "default") != want {
+				t.Errorf("%+v: unexpected option %+v with selection %q", tc, option, selected)
+			}
+		}
+		if got := a.options().extra().Targets[0].Mode; got != tc.saved {
+			t.Errorf("%+v: saved %q", tc, got)
+		}
+	}
+}
