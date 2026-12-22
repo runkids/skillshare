@@ -986,6 +986,16 @@ func TestHandleSync_SymlinkConflictReplacedWithForce(t *testing.T) {
 }
 
 func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
+	t.Run("all", func(t *testing.T) {
+		testInvalidTargetConfig(t, `{}`, []string{"alpha", "tutor.md"})
+	})
+	t.Run("agents", func(t *testing.T) {
+		testInvalidTargetConfig(t, `{"kind":"agent"}`, []string{"tutor.md"})
+	})
+}
+
+func testInvalidTargetConfig(t *testing.T, body string, wantLinked []string) {
+	t.Helper()
 	s, src, _ := newAgentSyncServer(t)
 	addSkill(t, src, "alpha")
 	file := filepath.Join(t.TempDir(), "skills-file")
@@ -1005,7 +1015,7 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
 
@@ -1020,8 +1030,8 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Results) != 1 || resp.Results[0].Target != "claude" || !slices.Equal(resp.Results[0].Linked, []string{"alpha", "tutor.md"}) {
-		t.Fatalf("expected only the claude row with alpha and tutor.md, got %+v", resp.Results)
+	if len(resp.Results) != 1 || resp.Results[0].Target != "claude" || !slices.Equal(resp.Results[0].Linked, wantLinked) {
+		t.Fatalf("expected only the claude row with %v, got %+v", wantLinked, resp.Results)
 	}
 	if len(resp.Failed) != 1 || resp.Failed[0].Target != "broken" || resp.Failed[0].Part != "config" ||
 		!strings.Contains(resp.Failed[0].Error, "path is not a directory") || !slices.Contains(resp.Warnings, resp.Failed[0].Message) {
@@ -1035,7 +1045,7 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
 	}
 	got, _ := json.Marshal(entries[0].Args["failed_targets"])
-	if e := entries[0]; e.Status != "partial" || e.Args["targets_failed"] != float64(1) || string(got) != `["broken"]` {
+	if e := entries[0]; e.Status != "partial" || e.Args["targets_total"] != float64(2) || e.Args["targets_failed"] != float64(1) || string(got) != `["broken"]` {
 		t.Fatalf("expected partial sync with broken failed, got status %q args %v", e.Status, e.Args)
 	}
 }

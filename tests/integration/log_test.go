@@ -282,46 +282,31 @@ func lastSyncLogEntry(t *testing.T, sb *testutil.Sandbox) (status string, args m
 	return entry.Status, entry.Args
 }
 
-func TestLog_SyncAgentsIgnoresUnusedTarget(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-
-	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
-	sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  universal:
-    skills:
-      path: ` + sb.CreateTarget("universal") + `
-  broken:
-    skills:
-      path: ` + sb.CreateTarget("broken") + `
-    agents:
-      path: ` + filepath.Join(sb.Home, "broken-agents") + `
-      include: ["["]
-`)
-
-	sb.RunCLI("sync", "agents").AssertFailure(t)
-
-	status, args := lastSyncLogEntry(t, sb)
-	if status != "error" || args["targets_total"] != float64(1) || args["targets_failed"] != float64(1) {
-		t.Fatalf("expected one failed agent target, got status %q args %v", status, args)
-	}
-}
-
 func TestLog_SyncAgentsCountsFailedTargets(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	for _, tc := range []struct {
+		target, status string
+		total          float64
+	}{
+		{"claude", "partial", 2},
+		{"universal", "error", 1},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
 
-	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
-	sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  claude:
-    skills:
-      path: ` + sb.CreateTarget("claude") + `
+			agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+			sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
+			agents := ""
+			if tc.target == "claude" {
+				agents = `
     agents:
-      path: ` + filepath.Join(sb.Home, "claude-agents") + `
+      path: ` + filepath.Join(sb.Home, "claude-agents")
+			}
+			sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  ` + tc.target + `:
+    skills:
+      path: ` + sb.CreateTarget(tc.target) + agents + `
   broken:
     skills:
       path: ` + sb.CreateTarget("broken") + `
@@ -330,12 +315,20 @@ targets:
       include: ["["]
 `)
 
-	sb.RunCLI("sync", "agents").AssertFailure(t)
+			sb.RunCLI("sync", "agents").AssertFailure(t)
 
-	status, args := lastSyncLogEntry(t, sb)
-	got, _ := json.Marshal(args["failed_targets"])
-	if status != "partial" || args["targets_failed"] != float64(1) || args["targets_total"] != float64(2) || string(got) != `["broken"]` {
-		t.Fatalf("expected partial sync with broken failed of 2 targets, got status %q args %v", status, args)
+			status, args := lastSyncLogEntry(t, sb)
+			got, _ := json.Marshal(args["failed_targets"])
+			if status != tc.status || args["targets_failed"] != float64(1) || args["targets_total"] != tc.total || string(got) != `["broken"]` {
+				t.Fatalf("expected %s with broken failed of %v targets, got status %q args %v", tc.status, tc.total, status, args)
+			}
+
+			if tc.status == "error" {
+				filtered := sb.RunCLI("log", "--cmd", "sync", "--status", "error", "--json")
+				filtered.AssertSuccess(t)
+				filtered.AssertOutputContains(t, "broken")
+			}
+		})
 	}
 }
 
