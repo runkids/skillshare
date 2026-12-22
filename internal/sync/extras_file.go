@@ -705,15 +705,8 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	if f.isOurLink() {
-		return true, false
-	}
-	// Sync leaves an identical preexisting file untouched, without attaching it.
-	if !info.Mode().IsRegular() || !extraAttached(f.Target) {
-		return false, false
-	}
-	owned = f.Mode == "copy" && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
-	return owned, !owned
+	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 
 func restoreExtraImport(f ExtraFile) (bool, error) {
@@ -809,11 +802,11 @@ func ReapplyExtraFile(f ExtraFile, projectRoot string) error {
 	return replaceDriftedTarget(f, projectRoot)
 }
 
-// replaceDriftedTarget links a modified target back to its source. The edited
-// file is kept as a drift backup, not a regular one: a later restore must put
-// back what was there before the target was attached, not the edit.
+// replaceDriftedTarget saves edits to attached files as drift so the original
+// restore point survives. Leave unattached files in place for SyncExtraFile
+// to record a restore point if it replaces them.
 func replaceDriftedTarget(f ExtraFile, projectRoot string) error {
-	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() {
+	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() && extraAttached(f.Target) {
 		if err := backupExtraDrift(f.Target, DriftReasonOverwrite); err != nil {
 			return err
 		}

@@ -154,27 +154,34 @@ func TestRestoreExtraTarget_AfterResolvingEditRestoresPreAttachState(t *testing.
 	}
 }
 
-func TestRestoreExtraTarget_KeepsIdenticalCopy(t *testing.T) {
-	for _, name := range []string{"before sync", "after sync"} {
-		t.Run(name, func(t *testing.T) {
-			src, tgt := setupExtraFileTest(t, "# agents")
+func TestRestoreExtraTarget_AfterResolvingIdenticalCopyEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		resolve func(ExtraFile, string) error
+		want    string
+	}{
+		{"reapply", ReapplyExtraFile, "shared"},
+		{"collect", CollectBackExtraFile, "edited"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "shared")
 			f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
-			if err := os.WriteFile(f.Target, []byte("# agents"), 0644); err != nil {
+			writeFile(t, f.Target, "shared")
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
 				t.Fatal(err)
 			}
-			if name == "after sync" {
-				if _, err := SyncExtraFile(f, false, ""); err != nil {
-					t.Fatal(err)
-				}
+			writeFile(t, f.Target, "edited")
+			if err := tc.resolve(f, ""); err != nil {
+				t.Fatal(err)
 			}
-			if p := PreviewRestoreExtraTarget(f); p.Kind != RestoreKindContent || p.Content != "# agents" || p.Drift {
-				t.Errorf("preview = %+v, want unchanged file", p)
+			if got := readFile(t, f.Target); got != tc.want || readFile(t, f.Source) != tc.want {
+				t.Fatalf("source and target should both contain %q after %s", tc.want, tc.name)
 			}
-			if restored, err := RestoreExtraTarget(f); err != nil || restored {
-				t.Fatalf("restored = %v, err = %v", restored, err)
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
 			}
-			if got := readFile(t, f.Target); got != "# agents" {
-				t.Fatalf("content = %q", got)
+			if got := readFile(t, f.Target); got != "edited" {
+				t.Fatalf("after detach = %q, want edited", got)
 			}
 		})
 	}
