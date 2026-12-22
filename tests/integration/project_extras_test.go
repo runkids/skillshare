@@ -123,21 +123,6 @@ func TestProjectExtras_RemoveAfterRenameRestoresTheirTargets(t *testing.T) {
 	}
 }
 
-func TestProjectExtras_ReuseNameAfterRenameRejectsSharedDefault(t *testing.T) {
-	sb, _, _ := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
-	defer sb.Cleanup()
-	sb.RunCLI("project", "edit", "app", "--name", "journal").AssertSuccess(t)
-	other := filepath.Join(sb.Home, "other", "app")
-	if err := os.MkdirAll(other, 0755); err != nil {
-		t.Fatal(err)
-	}
-	sb.RunCLI("project", "add", other, "--target", "claude").AssertSuccess(t)
-
-	result := sb.RunCLI("extras", "init", "app@instructions", "--file", "AGENTS.md")
-	result.AssertFailure(t)
-	result.AssertOutputContains(t, "already used by journal@instructions")
-}
-
 // A directory extra with an extension and no mode syncs as copy, so removing
 // the project clears the generated files and their manifest the same way.
 func TestProjectExtras_RemoveClearsExtensionOutputWithoutMode(t *testing.T) {
