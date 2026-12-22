@@ -206,20 +206,17 @@ func TestExtrasDoSync_BackupWarning(t *testing.T) {
 				t.Fatal(err)
 			}
 			extra.Targets[0].Mode = "import"
+			var failingDir string
 			if scenario == "later failure" {
-				linked := t.TempDir()
-				guide := filepath.Join(linked, "guide.md")
-				if err := os.Symlink(guide, filepath.Join(linked, extra.File)); err != nil {
-					t.Skipf("links unavailable: %v", err)
-				}
-				if err := os.WriteFile(guide, edited, 0644); err != nil {
+				failingDir = t.TempDir()
+				if err := os.Mkdir(filepath.Join(failingDir, extra.File), 0755); err != nil {
 					t.Fatal(err)
 				}
-				m.cfg.Extras[0].Targets = append(extra.Targets, config.ExtraTargetConfig{Path: linked, Mode: "import"})
+				m.cfg.Extras[0].Targets = append(extra.Targets, config.ExtraTargetConfig{Path: failingDir, Mode: "import"})
 			}
 			msg, err := m.doSync(extra.Name, "")
 			if scenario == "later failure" {
-				if err == nil || !strings.Contains(err.Error(), "backed up "+path) || !strings.Contains(err.Error(), "was edited by hand") || strings.Contains(err.Error(), "✓ Synced") {
+				if err == nil || !strings.Contains(err.Error(), "backed up "+path) || !strings.Contains(err.Error(), failingDir) || strings.Contains(err.Error(), "✓ Synced") {
 					t.Fatalf("sync message = %q, err = %v", msg, err)
 				}
 				return
