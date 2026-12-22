@@ -314,6 +314,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | エイリアス | 解決先 | 備考 |
 |-------|-------------|-------|
 | `agents` | `universal` | レガシー名 |
+| `agy` | `antigravity-cli` | 短縮名 |
 | `claude-code` | `claude` | レガシー名 |
 | `claw-code` | `claw` | 正式な製品名 |
 | `crow-cli` | `crow` | 正式な製品名 |

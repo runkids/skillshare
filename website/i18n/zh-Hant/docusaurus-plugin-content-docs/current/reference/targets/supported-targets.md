@@ -306,6 +306,7 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | 別名 | 對應到 | 備註 |
 |-------|-------------|-------|
 | `agents` | `universal` | 舊名稱 |
+| `agy` | `antigravity-cli` | 簡短名稱 |
 | `claude-code` | `claude` | 舊名稱 |
 | `claw-code` | `claw` | 完整產品名稱 |
 | `crow-cli` | `crow` | 完整產品名稱 |

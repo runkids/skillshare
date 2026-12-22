@@ -84,13 +84,23 @@ targets: [claude, cursor]
 ### Tracked repo 内の Agent 別バリアント {#agent-specific-variants-in-tracked-repositories}
 
 ```text
+# skills/<agent>/<スキルパス>：リポジトリ内のどこでも可
 _team/internal/skills/claude/review/SKILL.md
 _team/internal/skills/codex/review/SKILL.md
+
+# <agent>/skills/<スキルパス>：リポジトリ直下のみ
+_team/claude/skills/review/SKILL.md
+_team/codex/skills/review/SKILL.md
 ```
 
-Tracked repo 内の `skills/<既知の-agent>/<完全なスキルパス>/SKILL.md` は Agent 別バリアントとして自動認識されます。例：`_team/internal/skills/{claude,codex}/review/SKILL.md`。リポジトリ、Agent より前の完全なパス、Agent より後の完全なパスで1つの論理 Skill を識別します。バリアントが1つだけでも Agent による振り分けが適用され、`--into` 配下のリポジトリも対象です。
+Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を提供できます。バリアントとして扱われるのは、同じ場所で2つ以上の Agent が同じスキルパスを提供している場合だけです。1つの Agent にしかないコピーは通常の Skill です。`claude-code` などのエイリアスも使えますが、同じ Agent のエイリアス同士は1つの Agent と数えます。リポジトリ、Agent より前の完全なパス、Agent より後の完全なパスで1つの論理 Skill を識別します。片方の Agent のコピーを ignore しても、残りが通常の Skill に変わることはありません。
 
-**merge/copy:** 一致する Agent のファイルだけを選択します。`claude-code` などの登録済みエイリアスと、アカウント Target の `agent: codex` にも対応します。ディレクトリの共有は Agent の同一性を意味せず、`universal` が Codex バリアントを自動で受け取ることはありません。一致がなければ他のバリアントで代用せず、同じグループに同一 Agent のエイリアスが重複する場合は警告してスキップします。フィルターや上書き設定で明示的に選択してください。
+**merge/copy:** 各 Target は自分の Agent のコピーだけを受け取ります。該当するコピーがない Target には、どのコピーも入りません。2つ目の Codex アカウントなど、`agent: codex` を設定した Target は Codex 用を受け取ります。同じグループに同一 Agent のエイリアスが重複する場合は警告してスキップするので、フィルターや上書き設定で明示的に選択してください。`universal` の扱いは配置によって異なります。
+
+- `<agent>/skills/`：グローバルの skills フォルダが `~/.agents/skills` である Agent（Codex、Warp、Zed など）のコピーを `universal` も受け取ります。1つの Skill で該当するコピーが複数ある場合はどれも受け取らず、sync が警告します。
+- `skills/<agent>/`：`universal` だけでは Codex 用を受け取りません。
+
+**`--into`:** `--into claude/skills` のように Agent のフォルダ配下へインストールしたリポジトリは、その Agent 専用のままです。通常の Skill は `claude` に同期され、`codex` には同期されません。判定は Target 名で行うため、2つ目のアカウントの Target には届きませんが、その Agent と組み込みの skills フォルダを共有する Target には届きます。リポジトリ自体がバリアントを含む場合、その振り分け先はリポジトリ内の Agent フォルダで決まります。
 
 優先順位は Source の `.metadata.json` にある Target の上書き > 空でない frontmatter targets > バリアントの Agent 推論 > 従来のホストパス推論です。Source の空の上書きは全 Target を意味し、明示的な Target 宣言の既存の照合規則は維持されます。`.skillignore` と include/exclude は引き続き物理パスに適用されます。未知の Agent、`shared`/`default`、tracked repo 外の配置は通常の discovery のままで、代替バリアントは推論しません。
 
@@ -98,7 +108,15 @@ Tracked repo 内の `skills/<既知の-agent>/<完全なスキルパス>/SKILL.m
 
 **symlink:** ディレクトリ全体が公開されるため、バリアントの振り分けは適用できません。Agent ごとの選択には merge/copy を使ってください。同じ出力ディレクトリを共有する Target 間でも異なる選択を分離できず、既存のパス重複診断が適用されます。Source ファイルは変更しませんが、従来の prefixed copy 命名ではコピーの `name:` が書き換わる場合があります。Sparse checkout は行いません。
 
-アップグレード後の merge/copy は、Agent が一致しない既存の管理対象バリアントを Target から削除します。CLI/サーバーの警告で自動ルーティングによる削除と復元方法を説明し、dry-run でも通知します。Source の Target 上書きで必要なコピーを復元でき、空の上書きは全 Target を意味します。Source ファイルは残ります。Target 欄は推論を含む有効なルーティングを示し、提供元の宣言とは限りません。
+アップグレード後の最初の merge/copy sync は、以前 Target に配置したコピーのうち、自動ルーティングで選ばれなくなったものを削除します。自分の Agent 用のコピーがない Target からは、すべてのコピーが削除されます。CLI/サーバーは dry-run でも警告します。Source ファイルは残ります。
+
+コピーを復元するには、Source の [`.metadata.json`](/docs/reference/appendix/file-structure) の `target_overrides` に Source からの相対パスを追加し、もう一度 sync してください。
+
+```json
+"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
+```
+
+このリストはそのコピーの自動ルーティングを置き換えるので、受け取らせたい Target をすべて書いてください。空のリストは全 Target を意味します。Target 欄は推論を含む有効なルーティングを示し、提供元の宣言とは限りません。
 
 **エイリアス:** Target 名はエイリアスに対応しています。`claude` は `claude-code` として設定された
 Target に一致します。[対応する Target](/docs/reference/targets/supported-targets) を参照してください。

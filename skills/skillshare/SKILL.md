@@ -25,11 +25,14 @@ Check `skillshare <command> --help` if the installed version differs from these 
   when location matters instead of relying on auto-detection.
 - Skills are directories containing `SKILL.md`; agents are single Markdown files.
   Source paths can be customized. Use the configured sources instead of assuming defaults.
-- Tracked `skills/<known-agent>/<skill-path>/SKILL.md` copies form one logical skill
+- Tracked `skills/<known-agent>/<skill-path>/SKILL.md` copies, or repository-root
+  `<known-agent>/skills/<skill-path>/SKILL.md` copies, form one logical skill
   per repository/prefix/suffix. Merge/copy select the exact agent variant (including
   aliases and account `agent:` identity). Recognition requires the same suffix under
   two distinct canonical agents. Compatible targets sharing a folder select the
-  union of their agent identities; a universal-only target does not infer an agent.
+  union of their agent identities; a universal-only target infers no agent, except
+  that in the `<known-agent>/skills/` layout it gets the copy of an agent whose global
+  skills folder is `~/.agents/skills`, such as Codex.
   Status counts logical skills and physical variants; lists and sync operations retain
   physical names. Explicit targets/overrides and physical filters still apply.
   Whole-directory symlink mode exposes all variants. See [sync.md](references/sync.md).

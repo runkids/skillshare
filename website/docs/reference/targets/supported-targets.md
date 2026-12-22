@@ -313,6 +313,7 @@ Some targets have alternative names for backward compatibility or convenience:
 | Alias | Resolves To | Notes |
 |-------|-------------|-------|
 | `agents` | `universal` | Legacy name |
+| `agy` | `antigravity-cli` | Short name |
 | `claude-code` | `claude` | Legacy name |
 | `claw-code` | `claw` | Full product name |
 | `crow-cli` | `crow` | Full product name |

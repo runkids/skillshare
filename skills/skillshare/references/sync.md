@@ -40,9 +40,13 @@ Sync runs every target. A target whose sync fails, or whose own settings are inv
 
 Tracked repositories with `skills/<known-agent>/<skill-path>/SKILL.md` use exact
 agent routing in merge/copy mode only when the same complete suffix occurs beneath
-at least two distinct canonical agents under the same `skills/` parent. A lone
-agent-like category remains ordinary. Canonical aliases and account `agent:`
-identities match. Compatible targets sharing a skills folder select the union of
+at least two distinct canonical agents under the same `skills/` parent. Copies at
+`<known-agent>/skills/<skill-path>/SKILL.md` below the repository root follow the same
+rule; there a `universal` target also gets the copy of an agent whose global skills
+folder is `~/.agents/skills`, such as Codex, or none if several qualify. A lone
+agent-like category remains ordinary. A repository installed under an agent's folder
+(`--into claude/skills`) stays with that agent, unless its own variants route a skill.
+Canonical aliases and account `agent:` identities match. Compatible targets sharing a skills folder select the union of
 their agent identities, preserving each other's managed variants; incompatible
 settings retain overlap/conflict diagnostics. Source-local target overrides beat nonempty
 frontmatter targets, then variant inference, then old host-path inference. An empty
@@ -54,7 +58,9 @@ resource rows, sync results, and context cost count actual files. Full-directory
 symlink mode exposes all files. No conversion or sparse checkout is performed.
 On upgrade, merge/copy removes previously managed variants that do not match the
 target's Agent, with an automatic-routing warning (also in dry-run). Restore a
-desired copy with a source-local target override; an empty override targets all.
+desired copy with a source-local target override (`target_overrides` in the source's
+`.metadata.json`, keyed by source-relative path). It replaces automatic routing, so list
+every target that should get the copy; an empty override targets all.
 
 Copy mode note:
 - `skillshare doctor` duplicate checks ignore manifest-managed copy entries (expected mirrors of source).

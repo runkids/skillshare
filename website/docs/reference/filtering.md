@@ -74,25 +74,44 @@ targets: [claude, cursor]
 
 ### Agent-specific variants in tracked repositories
 
-A tracked repository can ship separate instructions for each agent:
+A tracked repository can ship separate instructions for each agent, in either of
+two layouts:
 
 ```text
+# skills/<agent>/<skill-path>, anywhere in the repository
 _team/internal/skills/claude/review/SKILL.md
 _team/internal/skills/codex/review/SKILL.md
+
+# <agent>/skills/<skill-path>, only at the repository root
+_team/claude/skills/review/SKILL.md
+_team/codex/skills/review/SKILL.md
 ```
 
-Skillshare recognizes repository-relative `skills/<known-agent>/<skill-path>`
-layouts automatically, including canonical aliases such as `claude-code` and
-repositories installed under `--into`. Merge and copy sync select the matching
-agent's file. A target with `agent: codex`, such as a second Codex account, gets
-the Codex variant. A shared skills directory does not establish agent identity:
-`universal` does not automatically receive the Codex variant.
+Skillshare treats the copies as variants of one skill only when at least two
+agents ship the same skill path in the same place. A copy that only one agent has
+is an ordinary skill. Agent folders can use aliases such as `claude-code`, but two
+aliases of one agent count as one agent.
+
+Merge and copy sync give each target its own agent's copy. A target whose agent has
+no copy gets none of them. A target with `agent: codex`, such as a second Codex
+account, gets the Codex copy. `universal` depends on the layout:
+
+- `<agent>/skills/`: `universal` also gets the copy of an agent whose global skills
+  folder is `~/.agents/skills`, such as Codex, Warp or Zed. If more than one copy of
+  a skill qualifies, it gets none of them and sync warns.
+- `skills/<agent>/`: `universal` does not get the Codex copy on its own.
+
+A repository installed under an agent's folder, for example with
+`--into claude/skills`, stays with that agent: its ordinary skills sync to `claude`
+but not to `codex`. This goes by target name, so a second account's target does not
+get them, while targets that share a built-in skills folder with the agent do. If the
+repository itself ships variants, its own agent folders decide where those go.
 
 The repository, complete path before the agent component, and complete path after
 it identify one logical skill. Different repositories, prefixes, or suffixes
-stay separate. A single recognized variant still uses agent routing. Unknown
-agent directories and layouts outside tracked repositories keep ordinary behavior;
-`shared` and `default` have no inferred fallback meaning.
+stay separate. Ignoring one agent's copy does not turn the other into an ordinary
+skill. Unknown agent directories and layouts outside tracked repositories keep
+ordinary behavior; `shared` and `default` have no inferred fallback meaning.
 
 Source-local target overrides take precedence over nonempty frontmatter targets,
 then recognized variant inference, then existing host-style path inference.
@@ -115,12 +134,21 @@ this routing. Use merge or copy for agent selection. Targets sharing a destinati
 directory also cannot keep different selections isolated; existing overlap
 diagnostics apply. Sparse checkout is not supported by this recognition.
 
-After upgrading, merge/copy sync removes previously managed variants whose agent
-does not match the target. The CLI and server warn when automatic agent routing
-removes those entries, including during dry-run. Set a source-local target override
-for the desired variant to restore it; an empty override restores all-target routing.
-The source files remain intact. The targets column shows effective routing, including
-inference; it does not imply that the producer declared that field.
+The first merge or copy sync after upgrading removes the copies it placed in a target
+earlier that automatic routing no longer selects for it. A target whose agent has no
+copy loses all of them. The CLI and server warn when this happens, including during
+dry-run. The source files remain intact.
+
+To restore a copy, add its path in the source to `target_overrides` in the source's
+[`.metadata.json`](/docs/reference/appendix/file-structure), then sync again:
+
+```json
+"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
+```
+
+The list replaces automatic routing for that copy, so name every target that should
+get it. An empty list sends it to every target. The targets column shows effective
+routing, including inference; it does not imply that the producer declared that field.
 
 **Aliases:** Target names support aliases. `claude` matches a target configured as `claude-code`. See [Supported Targets](/docs/reference/targets/supported-targets).
 

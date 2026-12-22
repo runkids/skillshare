@@ -307,6 +307,7 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 | Alias | Resolves To | Notes |
 |-------|-------------|-------|
 | `agents` | `universal` | 레거시 이름 |
+| `agy` | `antigravity-cli` | 짧은 이름 |
 | `claude-code` | `claude` | 레거시 이름 |
 | `claw-code` | `claw` | 전체 제품명 |
 | `crow-cli` | `crow` | 전체 제품명 |

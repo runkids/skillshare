@@ -74,13 +74,23 @@ targets: [claude, cursor]
 ### Tracked 저장소의 Agent별 변형본 {#agent-specific-variants-in-tracked-repositories}
 
 ```text
+# skills/<agent>/<스킬-경로>: 저장소 안 어디서나
 _team/internal/skills/claude/review/SKILL.md
 _team/internal/skills/codex/review/SKILL.md
+
+# <agent>/skills/<스킬-경로>: 저장소 루트에서만
+_team/claude/skills/review/SKILL.md
+_team/codex/skills/review/SKILL.md
 ```
 
-Tracked 저장소의 `skills/<알려진-agent>/<전체-스킬-경로>/SKILL.md`를 Agent별 변형본으로 자동 인식합니다. 예: `_team/internal/skills/{claude,codex}/review/SKILL.md`. 저장소, Agent 앞의 전체 경로, Agent 뒤의 전체 경로로 하나의 논리 Skill을 구분합니다. 변형본이 하나만 있어도 Agent별 라우팅이 적용되며, `--into` 아래의 저장소도 지원합니다.
+Tracked 저장소는 위의 두 구조 중 어느 쪽으로든 Agent별 지침을 제공할 수 있습니다. 같은 위치에서 둘 이상의 Agent가 같은 스킬 경로를 제공할 때만 변형본으로 처리합니다. 한 Agent에만 있는 사본은 일반 Skill입니다. `claude-code` 같은 별칭도 쓸 수 있지만, 같은 Agent의 별칭들은 하나의 Agent로 셉니다. 저장소, Agent 앞의 전체 경로, Agent 뒤의 전체 경로로 하나의 논리 Skill을 구분합니다. 한 Agent의 사본을 ignore해도 남은 사본이 일반 Skill로 바뀌지는 않습니다.
 
-**merge/copy:** 일치하는 Agent의 파일만 선택합니다. `claude-code` 같은 등록된 별칭과 계정 Target의 `agent: codex`도 지원합니다. 같은 디렉터리를 쓴다고 같은 Agent는 아니므로 `universal`은 Codex 변형본을 자동으로 받지 않습니다. 일치하는 변형본이 없으면 다른 파일로 대체하지 않습니다. 같은 그룹에 동일 Agent를 가리키는 별칭 변형본이 중복되면 경고하고 건너뛰므로 필터나 재정의로 하나를 명시적으로 선택하세요.
+**merge/copy:** 각 Target은 자기 Agent의 사본만 받습니다. 맞는 사본이 없는 Target은 어떤 사본도 받지 않습니다. 두 번째 Codex 계정처럼 `agent: codex`를 설정한 Target은 Codex 사본을 받습니다. 같은 그룹에 동일 Agent를 가리키는 별칭 변형본이 중복되면 경고하고 건너뛰므로 필터나 재정의로 하나를 명시적으로 선택하세요. `universal`은 구조에 따라 다릅니다.
+
+- `<agent>/skills/`: 전역 skills 폴더가 `~/.agents/skills`인 Agent(Codex, Warp, Zed 등)의 사본을 `universal`도 받습니다. 한 Skill에 해당하는 사본이 여러 개면 아무것도 받지 않고 sync가 경고합니다.
+- `skills/<agent>/`: `universal`만으로는 Codex 사본을 받지 않습니다.
+
+**`--into`:** `--into claude/skills`처럼 Agent 폴더 아래에 설치한 저장소는 그 Agent에만 속합니다. 일반 Skill은 `claude`로 동기화되고 `codex`로는 동기화되지 않습니다. Target 이름으로 판단하므로 두 번째 계정의 Target은 받지 못하지만, 그 Agent와 기본 skills 폴더를 공유하는 Target은 받습니다. 저장소 자체에 변형본이 있으면 저장소 안의 Agent 폴더가 그 변형본의 대상을 정합니다.
 
 라우팅 우선순위는 Source의 `.metadata.json` Target 재정의 > 비어 있지 않은 frontmatter targets > 변형본 Agent 추론 > 기존 호스트 경로 추론입니다. 빈 Source 재정의는 모든 Target을 뜻하며, 명시적 Target 선언의 기존 일치 규칙은 유지됩니다. `.skillignore`와 include/exclude는 계속 물리 경로에 적용됩니다. 알 수 없는 Agent, `shared`/`default`, tracked 저장소 밖의 구조는 일반 discovery 동작을 유지하며 대체 변형본을 추론하지 않습니다.
 
@@ -88,7 +98,15 @@ Tracked 저장소의 `skills/<알려진-agent>/<전체-스킬-경로>/SKILL.md`�
 
 **symlink:** 전체 디렉터리가 노출되므로 변형본 라우팅을 적용할 수 없습니다. Agent별 선택에는 merge/copy를 사용하세요. 대상 디렉터리를 공유하는 Target도 서로 다른 선택을 분리할 수 없으며 기존 경로 중복 진단이 적용됩니다. Source 파일은 바꾸지 않지만 기존 prefixed copy 이름 지정은 사본의 `name:`을 바꿀 수 있습니다. Sparse checkout은 수행하지 않습니다.
 
-업그레이드 후 merge/copy는 Agent가 일치하지 않는 기존 관리 변형본을 Target에서 제거하고 CLI/서버 경고로 자동 라우팅 이유를 알립니다(dry-run 포함). Source의 Target 재정의로 원하는 사본을 복원할 수 있으며 빈 재정의는 모든 Target을 뜻합니다. Source 파일은 유지됩니다. Target 열은 추론을 포함한 실제 라우팅을 표시하므로 제작자가 해당 필드를 선언했다는 뜻은 아닙니다.
+업그레이드 후 첫 merge/copy sync는 이전에 Target에 배치한 사본 중 자동 라우팅이 더 이상 선택하지 않는 것을 제거합니다. 자기 Agent의 사본이 없는 Target에서는 모든 사본이 제거됩니다. CLI/서버는 dry-run에서도 경고합니다. Source 파일은 유지됩니다.
+
+사본을 복원하려면 Source의 [`.metadata.json`](/docs/reference/appendix/file-structure)에 있는 `target_overrides`에 Source 기준 상대 경로를 추가한 뒤 다시 sync하세요.
+
+```json
+"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
+```
+
+이 목록은 해당 사본의 자동 라우팅을 대체하므로 사본을 받을 Target을 모두 적으세요. 빈 목록은 모든 Target을 뜻합니다. Target 열은 추론을 포함한 실제 라우팅을 표시하므로 제작자가 해당 필드를 선언했다는 뜻은 아닙니다.
 
 **별칭(Alias):** Target 이름은 별칭을 지원합니다. `claude`는 `claude-code`로 설정된 Target과도 일치합니다. [Supported Targets](/docs/reference/targets/supported-targets)를 참고하세요.
 

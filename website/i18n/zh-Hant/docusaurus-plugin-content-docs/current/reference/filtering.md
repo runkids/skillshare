@@ -74,13 +74,23 @@ targets: [claude, cursor]
 ### Tracked repo 中的 Agent 專用變體 {#agent-specific-variants-in-tracked-repositories}
 
 ```text
+# skills/<agent>/<技能路徑>：倉庫內任何位置
 _team/internal/skills/claude/review/SKILL.md
 _team/internal/skills/codex/review/SKILL.md
+
+# <agent>/skills/<技能路徑>：僅限倉庫根目錄
+_team/claude/skills/review/SKILL.md
+_team/codex/skills/review/SKILL.md
 ```
 
-在 tracked repo 中，`skills/<已知-agent>/<完整技能路徑>/SKILL.md` 會自動識別為 Agent 專用變體，例如 `_team/internal/skills/{claude,codex}/review/SKILL.md`。邏輯 Skill 由倉庫、Agent 前的完整路徑與 Agent 後的完整路徑共同決定；即使只剩一個變體也會依 Agent 路由。`--into` 下的倉庫也適用。
+Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說明。只有至少兩個 Agent 在同一位置提供相同的技能路徑時，這些副本才算同一個 Skill 的變體；只有一個 Agent 提供的副本是一般 Skill。Agent 資料夾可以使用 `claude-code` 等別名，但同一 Agent 的多個別名只算一個 Agent。邏輯 Skill 由倉庫、Agent 前的完整路徑與 Agent 後的完整路徑共同決定。忽略其中一個 Agent 的副本，不會讓另一個變成一般 Skill。
 
-**merge/copy：** 僅選擇符合 Agent 的檔案，支援 `claude-code` 等註冊別名以及帳戶 Target 的 `agent: codex`。共用目錄不代表同一 Agent，`universal` 不會自動接收 Codex 變體。找不到符合項目時不選其他變體；同一組中有多個符合同一 Agent 的別名變體時會略過並提示，須以篩選器或覆寫設定明確選擇。
+**merge/copy：** 每個 Target 只會取得自己 Agent 的副本；沒有對應副本的 Target 一份也不會拿到。設定了 `agent: codex` 的 Target（例如第二個 Codex 帳號）會取得 Codex 副本。同一組中有多個符合同一 Agent 的別名變體時會略過並提示，須以篩選器或覆寫設定明確選擇。`universal` 的行為取決於配置方式：
+
+- `<agent>/skills/`：如果某個 Agent 的全域 skills 資料夾是 `~/.agents/skills`（如 Codex、Warp、Zed），`universal` 也會取得它的副本。同一個 Skill 有多份副本符合條件時，`universal` 一份也不會拿到，sync 會發出警告。
+- `skills/<agent>/`：只有 `universal` 時不會取得 Codex 副本。
+
+**`--into`：** 安裝到某個 Agent 資料夾下的倉庫（例如使用 `--into claude/skills`）只歸該 Agent 使用：其中的一般 Skill 會同步到 `claude`，不會同步到 `codex`。這裡依 Target 名稱判斷，因此第二個帳號的 Target 不會取得它們，而與該 Agent 共用內建 skills 資料夾的 Target 會取得。如果倉庫本身帶有變體，則由倉庫內的 Agent 資料夾決定這些變體的去向。
 
 路由優先順序為：Source 的 `.metadata.json` Target 覆寫 > 非空 frontmatter targets > 變體 Agent 推斷 > 原有主機路徑推斷。空的 Source 覆寫表示所有 Target；明確宣告的 Target 保留原有比對規則。`.skillignore` 與 include/exclude 仍依實體路徑生效。未知 Agent、`shared`/`default` 及 tracked repo 外的配置保留一般探索行為，不推斷備用變體。
 
@@ -88,7 +98,15 @@ _team/internal/skills/codex/review/SKILL.md
 
 **symlink：** 整個目錄會暴露給 Target，無法依變體路由；需要選擇 Agent 時請使用 merge/copy。共用目標目錄的 Target 也無法隔離不同選擇，原有路徑衝突提示仍適用。Source 檔案保持不變；既有 prefixed copy 命名仍可能改寫副本的 `name:`。此功能不執行 sparse checkout。
 
-升級後，merge/copy 會移除已管理但 Agent 不符的目標變體，並透過 CLI/伺服器警告說明自動路由原因（dry-run 也會提示）。使用 Source 的 Target 覆寫可還原所需副本；空覆寫表示所有 Target。Source 檔案保持完整。Target 欄顯示有效路由（包含推斷），不代表提供者宣告了該欄位。
+升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。如果 Target 的 Agent 沒有對應副本，所有副本都會被移除。CLI/伺服器會發出警告，dry-run 時也一樣。Source 檔案保持完整。
+
+要還原某份副本，請把它相對於 Source 的路徑加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然後再次 sync：
+
+```json
+"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
+```
+
+這份清單會取代該副本的自動路由，因此請列出所有應取得它的 Target；空清單表示所有 Target。Target 欄顯示有效路由（包含推斷），不代表提供者宣告了該欄位。
 
 **別名：** Target 名稱支援別名。`claude` 會符合設定為 `claude-code` 的 target。參見 [Supported Targets](/docs/reference/targets/supported-targets)。
 
