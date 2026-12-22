@@ -45,10 +45,10 @@ type AgentTargetResult struct {
 }
 
 // PrunesAgentLink reports whether an agent sync in mode removes the orphan link
-// at path. Only merge mode prunes links; copy mode removes the copies it
-// tracks and leaves every link alone.
+// at path when syncing individual agent files.
 func PrunesAgentLink(mode, path, sourceDir string) bool {
-	return EffectiveMode(mode) == "merge" && PrunableLink(path, sourceDir)
+	mode = EffectiveMode(mode)
+	return (mode == "merge" || mode == "copy") && PrunableLink(path, sourceDir)
 }
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from
@@ -142,10 +142,10 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 
 	// Prune even when the source is empty so uninstall-all clears previously
 	// synced target entries, matching skills.
-	switch mode {
-	case "copy":
+	switch {
+	case mode == "copy" && spec != nil:
 		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, opts.DryRun)
-	case "merge":
+	case mode == "merge" || mode == "copy":
 		res.Pruned, res.PruneErr = PruneOrphanAgentLinks(t.Path, opts.Source, filtered, opts.DryRun)
 	}
 	if res.PruneErr != nil {

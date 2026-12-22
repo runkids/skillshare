@@ -35,13 +35,11 @@ func TestComputeAgentTargetDiff_OrphanSymlink(t *testing.T) {
 	targetDir := t.TempDir()
 	os.Symlink("/nonexistent/old.md", filepath.Join(targetDir, "orphan.md"))
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
-
-	if len(items) != 1 {
-		t.Fatalf("expected 1 item, got %d", len(items))
-	}
-	if items[0].Action != "prune" {
-		t.Errorf("expected action 'prune', got %q", items[0].Action)
+	for _, mode := range []string{"", "copy"} {
+		items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: mode}, nil)
+		if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "orphan.md" {
+			t.Errorf("mode %q: expected orphan.md to be pruned, got %+v", mode, items)
+		}
 	}
 }
 

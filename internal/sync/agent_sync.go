@@ -104,7 +104,7 @@ func linkResolvesToSource(absLink, absSource string) bool {
 
 // PrunableLink reports whether an orphan link at path may be removed: it is
 // broken, or it resolves inside sourceDir. Live links to other locations, which
-// skillshare never creates, survive. Merge-mode prune and the agent diffs both
+// skillshare never creates, survive. Agent pruning and the agent diffs both
 // call this, so a diff lists only the links sync removes.
 func PrunableLink(path, sourceDir string) bool {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
@@ -621,9 +621,8 @@ func SyncAgentsToTarget(agents []resource.DiscoveredResource, targetDir string, 
 	return syncAgentsMerge(agents, "", targetDir, dryRun, force, "")
 }
 
-// PruneOrphanAgentLinks removes file symlinks in targetDir that point into
-// sourceDir but don't correspond to any discovered agent. Links to other
-// locations are kept. For merge mode only.
+// PruneOrphanAgentLinks removes orphaned tracked copies and broken or
+// source-owned orphan links in both merge and copy modes.
 func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, dryRun bool) (removed []string, _ error) {
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
@@ -638,7 +637,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 		expected[a.FlatName] = true
 	}
 
-	// Copies stand in for links when file links are unavailable.
+	// Both modes can inherit tracked copies from a previous sync.
 	copies := loadCopyTracker(targetDir)
 	var errs []error
 	removed, err = copies.pruneOrphans(expected, dryRun)

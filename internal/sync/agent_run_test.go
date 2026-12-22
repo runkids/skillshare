@@ -108,3 +108,35 @@ func TestRunAgentSync_WarnsAboutFiltersThatSelectNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestRunAgentSync_CopyPrunesMergeLinks(t *testing.T) {
+	src, dst, other := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, path := range []string{filepath.Join(src, "paused.md"), filepath.Join(other, "external.md"), filepath.Join(dst, "local.md")} {
+		if err := os.WriteFile(path, []byte("# Agent"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, dir := range map[string]string{"paused.md": src, "gone.md": src, "external.md": other} {
+		if err := os.Symlink(filepath.Join(dir, name), filepath.Join(dst, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+
+	target := AgentTarget{Name: "claude", Path: dst, Config: config.ResourceTargetConfig{Mode: "copy"}}
+	for _, dry := range []bool{true, false} {
+		r := RunAgentSync([]AgentTarget{target}, nil, AgentRunOptions{Source: src, DryRun: dry, ResolveExtension: noExtension})[0]
+		if !slices.Equal(r.Pruned, []string{"gone.md", "paused.md"}) || r.PruneErr != nil {
+			t.Fatalf("dry run %v: unexpected result: %+v", dry, r)
+		}
+		for _, name := range []string{"gone.md", "paused.md", "external.md", "local.md"} {
+			_, err := os.Lstat(filepath.Join(dst, name))
+			if !dry && slices.Contains(r.Pruned, name) {
+				if !os.IsNotExist(err) {
+					t.Errorf("%s should be gone, got %v", name, err)
+				}
+			} else if err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}

@@ -99,19 +99,16 @@ func TestComputeAgentDiff_ListsOnlyOrphanLinksSyncPrunes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merge := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{}, nil)
-	copyMode := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
-
-	var listed []string
-	for _, item := range merge.items {
-		listed = append(listed, item.action+" "+item.name)
-	}
-	slices.Sort(listed)
-	if !slices.Equal(listed, []string{"remove broken.md", "remove stale.md"}) {
-		t.Errorf("merge listed %v, want only the two links sync prunes", listed)
-	}
-	if len(copyMode.items) != 0 {
-		t.Errorf("copy mode prunes no links, but the diff listed %+v", copyMode.items)
+	for _, mode := range []string{"", "copy"} {
+		diff := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: mode}, nil)
+		var listed []string
+		for _, item := range diff.items {
+			listed = append(listed, item.action+" "+item.name)
+		}
+		slices.Sort(listed)
+		if !slices.Equal(listed, []string{"remove broken.md", "remove stale.md"}) {
+			t.Errorf("mode %q listed %v, want only the two links sync prunes", mode, listed)
+		}
 	}
 }
 
