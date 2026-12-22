@@ -167,3 +167,39 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
 	}
 }
+
+func TestComputeAgentDiff_FlatNameConflict(t *testing.T) {
+	src, dir := t.TempDir(), t.TempDir()
+	const name = "team__guide.md"
+	literal := filepath.Join(src, name)
+	if err := os.WriteFile(literal, []byte("guide"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(literal, filepath.Join(dir, name)); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: name, RelPath: "team/guide.md", AbsPath: filepath.Join(src, "team", "guide.md")}, {FlatName: name, RelPath: name, AbsPath: literal}}
+	const reason = "agents team/guide.md and team__guide.md would each sync as team__guide.md; sync skips them until their names differ"
+	for _, ac := range []config.ResourceTargetConfig{{}, {Mode: "copy", Extension: "id"}} {
+		r := computeAgentDiff("claude", dir, src, ac, agents)
+		items := r.items
+		if r.synced || r.syncCount != 0 {
+			t.Fatalf("unexpected counts: %+v", r)
+		}
+		if len(items) != 1 || items[0].action != "skip" || items[0].name != name || items[0].reason != reason {
+			t.Fatalf("%+v: %+v", ac, items)
+		}
+	}
+	ac := config.ResourceTargetConfig{Mode: "symlink"}
+	if items := computeAgentDiff("claude", dir, src, ac, agents).items; len(items) != 0 {
+		t.Fatalf("symlink: %+v", items)
+	}
+}
+
+func TestAgentConflictCategory(t *testing.T) {
+	const reason = "agents orphan/guide.md and orphan__guide.md would each sync as orphan__guide.md; sync skips them until their names differ"
+	cats := categorizeItems([]copyDiffEntry{{action: "skip", name: "orphan__guide.md", kind: "agent", reason: reason}})
+	if len(cats) != 1 || cats[0].kind != "warn" || cats[0].label != reason {
+		t.Fatalf("conflict warning lost: %+v", cats)
+	}
+}

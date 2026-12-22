@@ -22,11 +22,15 @@ type AgentSyncResult struct {
 	Updated []string // Agents that had broken symlinks fixed or content updated
 }
 
-// AgentCollision represents two agents that flatten to the same filename.
+// AgentCollision represents agents that flatten to the same filename.
 type AgentCollision struct {
 	FlatName string // The colliding flat name (e.g. "helper.md")
-	PathA    string // First agent relative path
-	PathB    string // Second agent relative path
+	Paths    []string
+}
+
+func (c AgentCollision) Reason() string {
+	last := len(c.Paths) - 1
+	return fmt.Sprintf("agents %s and %s would each sync as %s; sync skips them until their names differ", strings.Join(c.Paths[:last], ", "), c.Paths[last], c.FlatName)
 }
 
 // LocalAgentInfo describes a local agent file in a target directory.
@@ -38,21 +42,17 @@ type LocalAgentInfo struct {
 
 // CheckAgentCollisions detects agents that flatten to the same filename.
 func CheckAgentCollisions(agents []resource.DiscoveredResource) []AgentCollision {
-	seen := make(map[string]string) // flatName → first relPath
+	paths := make(map[string][]string)
 	var collisions []AgentCollision
-
 	for _, a := range agents {
-		if prev, ok := seen[a.FlatName]; ok {
-			collisions = append(collisions, AgentCollision{
-				FlatName: a.FlatName,
-				PathA:    prev,
-				PathB:    a.RelPath,
-			})
-		} else {
-			seen[a.FlatName] = a.RelPath
+		paths[a.FlatName] = append(paths[a.FlatName], a.RelPath)
+	}
+	for _, a := range agents {
+		if group := paths[a.FlatName]; len(group) > 1 {
+			collisions = append(collisions, AgentCollision{FlatName: a.FlatName, Paths: group})
+			delete(paths, a.FlatName)
 		}
 	}
-
 	return collisions
 }
 

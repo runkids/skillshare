@@ -950,6 +950,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 
 	for _, item := range items {
 		switch {
+		case item.action == "skip":
+			add("warn:"+item.reason, "warn", item.reason, item.name)
 		case item.reason == "source only" || item.reason == "not in target":
 			add("new", "new", "New", item.name)
 		case item.reason == "deleted from target":

@@ -108,3 +108,52 @@ func TestRunAgentSync_WarnsAboutFiltersThatSelectNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestRunAgentSync_FlatNameConflict(t *testing.T) {
+	src := t.TempDir()
+	const name = "team__guide.md"
+	if err := os.Mkdir(filepath.Join(src, "team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	var agents []resource.DiscoveredResource
+	for _, rel := range []string{"team/guide.md", name} {
+		path := filepath.Join(src, rel)
+		if err := os.WriteFile(path, []byte(rel), 0644); err != nil {
+			t.Fatal(err)
+		}
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: rel, AbsPath: path})
+	}
+	run := func(ac config.ResourceTargetConfig, dir string, wantWarnings int) AgentTargetResult {
+		t.Helper()
+		r := RunAgentSync([]AgentTarget{{Name: "claude", Path: dir, Config: ac}}, agents, AgentRunOptions{Source: src, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+			if ext == "" {
+				return nil, nil
+			}
+			return &ExtensionSpec{Name: ext, Dir: src, Run: []string{"cat"}}, nil
+		}})[0]
+		if !r.Synced || r.SyncErr != nil || len(r.Warnings) != wantWarnings {
+			t.Fatalf("unexpected result: %+v", r)
+		}
+		return r
+	}
+	dir := t.TempDir()
+	link := filepath.Join(dir, name)
+	if err := os.Symlink(agents[0].AbsPath, link); err != nil {
+		t.Fatal(err)
+	}
+	run(config.ResourceTargetConfig{}, dir, 1)
+	if dest, err := os.Readlink(link); err != nil || dest != agents[0].AbsPath {
+		t.Fatalf("existing link: %q, %v", dest, err)
+	}
+	extDir := t.TempDir()
+	run(config.ResourceTargetConfig{Mode: "copy", Extension: "id"}, extDir, 1)
+	if _, err := os.Lstat(filepath.Join(extDir, name)); !os.IsNotExist(err) {
+		t.Fatalf("unexpected extension output: %v", err)
+	}
+	run(config.ResourceTargetConfig{Mode: "symlink"}, filepath.Join(t.TempDir(), "agents"), 0)
+	run(config.ResourceTargetConfig{Exclude: []string{"team__guide"}}, t.TempDir(), 0)
+	agents[1].Targets = []string{"cursor"}
+	if r := run(config.ResourceTargetConfig{}, t.TempDir(), 0); len(r.Linked) != 1 {
+		t.Fatalf("filtered result: %+v", r)
+	}
+}

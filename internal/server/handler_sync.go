@@ -490,7 +490,7 @@ const contentChangedReason = "content changed"
 
 type diffItem struct {
 	Skill  string `json:"skill"`
-	Action string `json:"action"` // "link", "update", "skip", "prune", "local", "kept" (the skill stays at a legacy entry; force changes nothing)
+	Action string `json:"action"` // "link", "update", "skip", "prune", "local", "kept" (legacy skill entry or conflicting agent names; force changes nothing)
 	Reason string `json:"reason"` // human-readable description
 	Kind   string `json:"kind,omitempty"`
 	// Foreign marks a "local" item that is another tool's skill: listed, but not collected.

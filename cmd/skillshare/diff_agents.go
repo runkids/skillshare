@@ -189,10 +189,17 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it
 	}
 
+	blocked := make(map[string]bool)
+	if ac.Mode != "symlink" {
+		for _, c := range sync.CheckAgentCollisions(agents) {
+			blocked[c.FlatName] = true
+			r.items = append(r.items, copyDiffEntry{action: "skip", name: c.FlatName, kind: "agent", reason: c.Reason()})
+		}
+	}
 	if ac.Extension != "" {
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
 		for i, a := range agents {
-			if !synced[i] {
+			if !blocked[a.FlatName] && !synced[i] {
 				r.items = append(r.items, copyDiffEntry{
 					action: "add",
 					name:   a.FlatName,
@@ -213,7 +220,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			})
 			r.syncCount++
 		}
-		r.synced = r.syncCount == 0
+		r.synced = r.inSync()
 		return r
 	}
 
@@ -240,6 +247,9 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
+		if blocked[flatName] {
+			continue
+		}
 		fileType, ok := existing[flatName]
 		if !ok {
 			r.items = append(r.items, copyDiffEntry{
@@ -352,6 +362,6 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		}
 	}
 
-	r.synced = r.syncCount == 0 && r.localCount == 0
+	r.synced = r.inSync() && r.localCount == 0
 	return r
 }

@@ -465,3 +465,57 @@ func TestSyncProject_All_NestedAgentsSameBasename_FlattensAndStaysStable(t *test
 }
 
 // --- default -p shows both skills and agents ---
+
+func TestProjectAgentFlatNameConflict(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := setupProjectWithAgents(t, sb)
+			source := filepath.Join(root, ".skillshare", "agents")
+			target := filepath.Join(root, ".claude", "agents")
+			if err := os.Rename(filepath.Join(source, "tutor.md"), filepath.Join(source, "plain.md")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(filepath.Join(source, "team"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"team/guide.md", "team__guide.md"} {
+				if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			configPath := filepath.Join(root, ".skillshare", "config.yaml")
+			f, err := os.OpenFile(configPath, os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = f.WriteString("      mode: " + mode + "\n")
+			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const reason = "agents team/guide.md and team__guide.md would each sync as team__guide.md"
+			for i := 0; i < 2; i++ {
+				r := sb.RunCLIInDir(root, "sync", "-p", "agents", "--json")
+				r.AssertSuccess(t)
+				r.AssertAnyOutputContains(t, "claude: "+reason)
+				r.AssertAnyOutputContains(t, `"updated": 0`)
+				if i == 0 {
+					r.AssertAnyOutputContains(t, `"linked": 1`)
+				}
+			}
+			info, err := os.Lstat(filepath.Join(target, "plain.md"))
+			if err != nil || (mode == "merge" && info.Mode()&os.ModeSymlink == 0) || (mode == "copy" && !info.Mode().IsRegular()) {
+				t.Fatalf("plain.md: %v, %v", info, err)
+			}
+			if _, err := os.Lstat(filepath.Join(target, "team__guide.md")); !os.IsNotExist(err) {
+				t.Fatalf("unexpected conflict output: %v", err)
+			}
+			diff := sb.RunCLIInDir(root, "diff", "-p", "agents", "--json")
+			diff.AssertSuccess(t)
+			diff.AssertAnyOutputContains(t, `"synced": false`)
+			diff.AssertAnyOutputContains(t, reason)
+		})
+	}
+}
