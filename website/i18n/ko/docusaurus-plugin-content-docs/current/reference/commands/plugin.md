@@ -274,7 +274,7 @@ Rex에는 자체 plugin 관리자가 없으며, Skillshare는 rexd가 필요하�
 - plugin 사본은 Skillshare의 state 디렉터리에 보관됩니다. Skillshare는 `init.lua`(`REX_CONFIG`, 없으면 `$XDG_CONFIG_HOME/rex/init.lua` 또는 `~/.config/rex/init.lua`, Windows에서는 `%AppData%\rex\init.lua`) 에서 불러올 로더 `skillshare_rex.lua`를 state 디렉터리에 쓰고, 한 줄을 `init.lua` 맨 위에 추가하며, 파일의 나머지는 건드리지 않습니다. 마지막 Rex plugin을 제거하면 로더가 삭제되고 이 기기에서 추가한 줄도 삭제됩니다.
 - plugin은 `rexd.plugin` 테이블(`id`, `version`, `dir`, `options`)을 받고 `rex/lua` 또는 `lua` 폴더의 모듈을 `require`할 수 있으므로, rexd용으로 작성된 설정 코드 전용 plugin은 그대로 동작합니다. 모든 Rex plugin은 Lua 모듈 이름을 공유하므로, `require("my-plugin.helpers")`처럼 plugin의 모듈 앞에 plugin 이름을 붙이세요. 로더는 plugin의 런타임 오류를 로그에 기록하고 다른 plugin을 계속 불러옵니다.
 - 변경 후 `rex config reload`를 실행해 실행 중인 Rex 서버가 다시 읽도록 하세요.
-- `rex`가 없는 머신에서는 Skillshare가 변경을 저장하고 Rex를 건너뛰며, Rex가 있는 머신에서 적용합니다. Rex plugin은 import할 수 없으니 source에서 add하세요.
+- `rex`가 없으면 `--target rex`를 명시하지 않는 한 sync는 Rex를 건너뜁니다. Rex plugin은 import할 수 없으니 source에서 add하세요.
 
 ```bash
 skillshare plugin add owner/my-rex-plugin --target rex --no-tui -g

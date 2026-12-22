@@ -242,9 +242,6 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		}
 		if c.Action == "selection" || c.Target == "" || c.ID == "" && c.Action == "forget" {
 			outcome.Status = "saved"
-			if s.agentOf(c.Target) == "rex" {
-				outcome.Message, outcome.MessageKey, outcome.MessageArgs = c.Message, c.MessageKey, c.MessageArgs
-			}
 
 			if c.Action == "forget" {
 				outcome.Status = "removed"

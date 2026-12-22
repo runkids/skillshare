@@ -3221,7 +3221,6 @@
   "plugins.recordHelp": "Conservé dans Skillshare sans être installé dans un Agent. Choisissez les Agents plus tard depuis sa ligne.",
   "plugins.targetsBlocked": "Indisponible pour ce plugin",
   "plugins.note.rex": "Code de configuration uniquement ; exécutez rex config reload après les modifications.",
-  "plugins.note.rexMissing": "Rex n'est pas installé ici ; la modification sera appliquée sur une machine qui l'a.",
   "plugins.outcome.rexReload": "Exécutez rex config reload pour appliquer cette modification à un serveur Rex en cours d'exécution.",
   "plugins.problem.rexScripts": "Les scripts d'événements et les étapes de build nécessitent le daemon rexd ; Skillshare installe uniquement le code de configuration.",
   "plugins.problem.rexNoConfig": "Les plugins Rex nécessitent un fichier de configuration.",

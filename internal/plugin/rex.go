@@ -77,12 +77,6 @@ func (s *Service) rexHost(ctx context.Context, target string) Host {
 		return h
 	}
 	data, err := s.run(ctx, target, "version", "--json")
-	if errors.Is(err, ErrCLIMissing) {
-		h.Status = HostMissing
-		h.NoteKey = "plugins.note.rexMissing"
-		h.Note = "Rex is not installed here; this will be applied on a machine that has it."
-		return h
-	}
 	if err != nil {
 		h.fail(err)
 		return h

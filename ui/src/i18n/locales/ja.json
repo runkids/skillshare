@@ -3221,7 +3221,6 @@
   "plugins.recordHelp": "どの Agent にもインストールせず Skillshare で管理します。Agent は後で一覧から選べます。",
   "plugins.targetsBlocked": "この plugin は非対応",
   "plugins.note.rex": "設定コードのみ対応します。変更後に rex config reload を実行してください。",
-  "plugins.note.rexMissing": "このマシンには Rex がインストールされていません。Rex があるマシンで適用されます。",
   "plugins.outcome.rexReload": "実行中の Rex サーバーにこの変更を反映するには rex config reload を実行してください。",
   "plugins.problem.rexScripts": "イベントスクリプトとビルド手順には rexd のデーモンが必要です。Skillshare は設定コードのみインストールします。",
   "plugins.problem.rexNoConfig": "Rex の plugin には設定ファイルが必要です。",

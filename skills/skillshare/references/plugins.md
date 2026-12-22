@@ -190,7 +190,7 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `[[scripts]]`/`[[build]]` are refused because rexd runs them. Each plugin passes
   `rex config check` alone before install. Skillshare adds one line to `init.lua` and
   leaves the rest; removing the last plugin restores it. Run `rex config reload` after.
-  Without `rex`, the change is saved and Rex is skipped. Not importable.
+  Without `rex`, sync skips Rex unless explicitly targeted. Not importable.
 - Antigravity: `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root
   `plugin.json` with explicit `name` (in that precedence order); native
   `.antigravity-plugin/marketplace.json` catalogs take precedence over

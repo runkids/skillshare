@@ -3221,7 +3221,6 @@
   "plugins.recordHelp": "در Skillshare نگه داشته می‌شود بدون نصب در هیچ Agent. Agentها را بعداً از ردیف آن انتخاب کنید.",
   "plugins.targetsBlocked": "برای این plugin در دسترس نیست",
   "plugins.note.rex": "فقط کد پیکربندی؛ پس از تغییرات rex config reload را اجرا کنید.",
-  "plugins.note.rexMissing": "Rex اینجا نصب نیست؛ این تغییر روی دستگاهی که Rex دارد اعمال می‌شود.",
   "plugins.outcome.rexReload": "برای اعمال این تغییر روی سرور Rex در حال اجرا، rex config reload را اجرا کنید.",
   "plugins.problem.rexScripts": "اسکریپت‌های رویداد و مراحل build به daemon ‏rexd نیاز دارند؛ Skillshare فقط کد پیکربندی را نصب می‌کند.",
   "plugins.problem.rexNoConfig": "plugin‌های Rex به یک فایل پیکربندی نیاز دارند.",

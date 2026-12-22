@@ -3221,7 +3221,6 @@
   "plugins.recordHelp": "由 Skillshare 管理，暫不安裝到任何 Agent。之後可在列表中選擇 Agent。",
   "plugins.targetsBlocked": "這個 plugin 不支援",
   "plugins.note.rex": "僅支援設定程式碼；變更後請執行 rex config reload。",
-  "plugins.note.rexMissing": "此處未安裝 Rex；變更會在裝有 Rex 的電腦上套用。",
   "plugins.outcome.rexReload": "執行 rex config reload，讓正在執行的 Rex 伺服器套用此變更。",
   "plugins.problem.rexScripts": "事件指令碼和建置步驟需要 rexd 常駐程式；Skillshare 只安裝設定程式碼。",
   "plugins.problem.rexNoConfig": "Rex plugin 需要一個設定檔。",

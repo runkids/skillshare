@@ -294,7 +294,7 @@ Rex 沒有自己的 plugin 管理器，Skillshare 也不需要 rexd。它只在�
 - plugin 複本保存在 Skillshare 的狀態目錄中。Skillshare 會在 `init.lua`（`REX_CONFIG`，否則為 `$XDG_CONFIG_HOME/rex/init.lua` 或 `~/.config/rex/init.lua`；Windows 上為 `%AppData%\rex\init.lua`）載入狀態目錄中的載入器 `skillshare_rex.lua`，並在 `init.lua` 頂端加入一行，檔案其餘部分保持不變。移除最後一個 Rex plugin 時會刪除載入器，並移除這台機器加入的那一行。
 - plugin 會取得 `rexd.plugin` 表（`id`、`version`、`dir`、`options`），並可 `require` 其 `rex/lua` 或 `lua` 資料夾中的模組，因此為 rexd 撰寫的純設定 plugin 不需修改即可載入。所有 Rex plugin 共用 Lua 的模組名稱，所以請用 plugin 自己的名稱作為其模組的前綴，例如 `require("my-plugin.helpers")`。載入器會記錄 plugin 的執行時錯誤，並繼續載入其他 plugin。
 - 變更後執行 `rex config reload`，讓正在執行的 Rex 伺服器重新讀取。
-- 在沒有 `rex` 的電腦上，Skillshare 會儲存變更並略過 Rex，到有 Rex 的電腦上再套用。Rex plugin 無法匯入，請從其 source 新增。
+- 沒有 `rex` 時，除非明確指定 `--target rex`，否則 sync 會略過 Rex。Rex plugin 無法匯入，請從其 source 新增。
 
 ```bash
 skillshare plugin add owner/my-rex-plugin --target rex --no-tui -g

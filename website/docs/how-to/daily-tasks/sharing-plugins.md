@@ -32,12 +32,12 @@ The same guided flow is available in a terminal:
 skillshare plugin add
 ```
 
-Claude Code, Codex, Copilot, Antigravity CLI, Grok, Muse Code, Pi, or OpenCode CLI must be installed **where the Skillshare backend runs**.
+Claude Code, Codex, Copilot, Antigravity CLI, Grok, Muse Code, Rex, Pi, or OpenCode CLI must be installed **where the Skillshare backend runs**.
 An Oh My Pi plugin whose `package.json` lists dependencies also needs bun there.
 For Codex, the CLI inside the Codex desktop app counts; on a machine where Codex is elsewhere, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli).
 Cursor and Antigravity desktop instead receive complete files in their local plugin directories.
 Rex receives a plugin's config code through one line Skillshare adds to its `init.lua`;
-run `rex config reload` afterward. A machine without `rex` saves the choice and skips Rex.
+run `rex config reload` afterward. Without `rex`, sync skips Rex unless you explicitly select it with `--target rex`.
 A dashboard running inside a container cannot manage plugins installed only on
 the host machine. Use the local CLI, or run Skillshare beside the native clients.
 

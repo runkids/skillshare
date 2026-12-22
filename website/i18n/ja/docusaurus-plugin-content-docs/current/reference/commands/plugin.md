@@ -275,7 +275,7 @@ Rex には独自の plugin マネージャーがなく、skillshare は rexd を
 - plugin のコピーは skillshare の state ディレクトリに置かれます。skillshare は `init.lua`（`REX_CONFIG`、なければ `$XDG_CONFIG_HOME/rex/init.lua` または `~/.config/rex/init.lua`、Windows では `%AppData%\rex\init.lua`）を読み込むため、state ディレクトリにローダー `skillshare_rex.lua` を書き込み、1 行を `init.lua` の先頭に追加し、ファイルの残りには手を加えません。最後の Rex plugin を削除するとローダーが削除され、このマシンが追加した行も削除されます。
 - plugin は `rexd.plugin` テーブル（`id`、`version`、`dir`、`options`）を受け取り、`rex/lua` または `lua` フォルダのモジュールを `require` できるため、rexd 向けに書かれた設定コードのみの plugin はそのまま動作します。Rex の plugin はすべて Lua のモジュール名を共有するため、plugin のモジュールには `require("my-plugin.helpers")` のように plugin 名を前に付けてください。ローダーは plugin の実行時エラーをログに記録し、他の plugin の読み込みを続けます。
 - 変更後は `rex config reload` を実行して、実行中の Rex サーバーに読み込ませてください。
-- `rex` のないマシンでは、skillshare は変更を保存して Rex をスキップし、Rex のあるマシンで適用します。Rex の plugin は Import できません。Source から add してください。
+- `rex` がない場合、`--target rex` を明示しない限り、sync は Rex をスキップします。Rex の plugin は Import できません。Source から add してください。
 
 ```bash
 skillshare plugin add owner/my-rex-plugin --target rex --no-tui -g

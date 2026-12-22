@@ -30,14 +30,14 @@ sidebar_position: 9
 skillshare plugin add
 ```
 
-Claude Code、Codex、Copilot、Antigravity CLI、Grok、Muse Code、Pi、または OpenCode CLI は、**skillshare の
+Claude Code、Codex、Copilot、Antigravity CLI、Grok、Muse Code、Rex、Pi、または OpenCode CLI は、**skillshare の
 バックエンドが動作している場所**にインストールされている必要があります。
 `package.json` に依存関係がある Oh My Pi プラグインには、そこに bun も必要です。
 Codex の場合、Codex デスクトップ app に同梱の CLI も対象です。Codex が別の場所にあるマシンでは [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) を設定してください。
 Cursor と Antigravity
 デスクトップは代わりに、それぞれのローカルプラグインディレクトリに完全なファイルを受け取ります。
 Rex は、skillshare が `init.lua` に追加する 1 行を通じて plugin の設定コードを受け取ります。
-その後 `rex config reload` を実行してください。`rex` のないマシンでは選択が保存され、Rex はスキップされます。
+その後 `rex config reload` を実行してください。`rex` がない場合、`--target rex` を明示しない限り、sync は Rex をスキップします。
 コンテナ内で動作しているダッシュボードは、ホストマシンにのみインストールされているプラグインを
 管理できません。ローカルの CLI を使うか、ネイティブクライアントと並べて skillshare を実行してください。
 
@@ -126,8 +126,7 @@ skillshare の Source にコピーされることはありません。
 
 ダッシュボードを開いたまま 1 日以内に Plugins に戻ったときは、再度問い合わせずに前回の確認結果を表示します。ページを再読み込みしたとき、確認できなかった plugin があるとき、ここで plugin を追加、同期、更新、削除したとき、**Check updates** を押したときは、改めて確認します。古い結果は再確認中も表示されます。ツール欄の更新ボタンで Agent に再度問い合わせ、ヘッダーの **Check updates** で更新をすぐに確認できます。plugin はすべて同時に確認され、各行は自分の確認が終わった時点で結果を表示し、ヘッダーには確認対象の Agent（応答するまでグレー）と確認済みの数が表示されます。ページを開いたときのように確認とツール欄が同時に動くときは、各 Agent の CLI への問い合わせを共有します。確認できなかった plugin（Agent の CLI が 3 分以内に応答しない場合を含む）には **Check failed** が表示され、マウスを重ねると理由がわかります。source に新しいバージョンがある行には `old → new` が表示され、ヘッダーのボタンは **Update N** になります。これを押すと、更新のある plugin をすべて一覧にした 1 つのダイアログが開きます。初期状態ではすべてチェック済みで、各 plugin がインストールされている Agent も表示されます。plugin や Agent のチェックを外すと、その分は更新されません。**Update N plugins** は選んだものを 1 つずつ実行し、各行を待機中、更新中、更新済み、失敗、スキップのいずれかで表示します。**Stop after this one** は実行中の plugin を終えたところで止め、残りは更新しません。失敗した行には、更新できた Agent と失敗した Agent がエラーとともに表示され、**Retry** は失敗した Agent だけに再送します。結果はページに反映されるため、再度チェックする必要はありません。チェック後に source が変わっていた場合は何もインストールされないので、もう一度チェックして新しいバージョンを確認してください。ただし Pi の npm パッケージは例外で、Pi は npm が latest とするバージョンをインストールします。自分で始めた確認ですべて最新だった場合は、ダイアログを開かずに、ヘッダーのボタンにしばらく **All up to date** と表示されます。残りがインポートした plugin（それぞれの Agent が確認するもの）だけの場合は、代わりに **No updates; imports not checked** と表示され、マウスを重ねると理由がわかります。
 
-Claude はネイティブな CLI 経由で更新できます。Codex はレビュー済みのスナップショットからプラグインを再度 add します。ただし Codex で無効化されている場合は、add で再び有効になってしまうため更新しません。Import した Codex プラグインは marketplace のアップグレードで更新されます。Cursor と Antigravity は、ローカルの編集がないか確認した後、管理対象のローカルコピーを置き換えます。Pi と OpenCode はレビュー済みのスナップショットを更新します。Oh My Pi は自身のインストールを削除してからレビュー済みの commit を再度インストールし、OMP のネイティブ upgrade は実行しません。Copilot と Antigravity CLI は既知の有効状態を保持しながらレビュー済みの Source を更新できます。Muse Code は更新後のスナップショットを再度インストールし、Muse で無効にしたプラグインは無効のままにします。その後、hooks と MCP サーバーをもう一度承認してください。Grok の更新はネイティブツール側にとどまり、ダイアログではそうしたインストールを **Update inside the Agent** の下に分けて表示します。インポートされたパッケージの制限についてはコマンドリファレンスを参照してください。互換性のある plugin を提供しなくなった source は **Cannot update** に表示されます。update が接続できない Target は理由とともに失敗として報告され、その plugin のほかの Agent は通常どおり更新されます。
-Rex も同様に置き換えますが、新しいバージョンが `rex config check` を通過した後です。
+Claude はネイティブな CLI 経由で更新できます。Codex はレビュー済みのスナップショットからプラグインを再度 add します。ただし Codex で無効化されている場合は、add で再び有効になってしまうため更新しません。Import した Codex プラグインは marketplace のアップグレードで更新されます。Cursor と Antigravity は、ローカルの編集がないか確認した後、管理対象のローカルコピーを置き換えます。Rex も同様に置き換えますが、新しいバージョンが `rex config check` を通過した後です。Pi と OpenCode はレビュー済みのスナップショットを更新します。Oh My Pi は自身のインストールを削除してからレビュー済みの commit を再度インストールし、OMP のネイティブ upgrade は実行しません。Copilot と Antigravity CLI は既知の有効状態を保持しながらレビュー済みの Source を更新できます。Muse Code は更新後のスナップショットを再度インストールし、Muse で無効にしたプラグインは無効のままにします。その後、hooks と MCP サーバーをもう一度承認してください。Grok の更新はネイティブツール側にとどまり、ダイアログではそうしたインストールを **Update inside the Agent** の下に分けて表示します。インポートされたパッケージの制限についてはコマンドリファレンスを参照してください。互換性のある plugin を提供しなくなった source は **Cannot update** に表示されます。update が接続できない Target は理由とともに失敗として報告され、その plugin のほかの Agent は通常どおり更新されます。
 
 Pi の npm パッケージには比較できる source がないため、チェックではインストール済みバージョンを npm の最新バージョンと比べます。Oh My Pi の npm パッケージも同様に、Skillshare がインストールしたバージョンと比べ、更新では他のソースと同じように新しいバージョンをインストールします。
 

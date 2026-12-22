@@ -3221,7 +3221,6 @@
   "plugins.recordHelp": "Disimpan di Skillshare tanpa dipasang di Agent mana pun. Pilih Agent nanti dari barisnya.",
   "plugins.targetsBlocked": "Tidak tersedia untuk plugin ini",
   "plugins.note.rex": "Hanya kode konfigurasi; jalankan rex config reload setelah perubahan.",
-  "plugins.note.rexMissing": "Rex tidak terpasang di sini; perubahan ini akan diterapkan di mesin yang memilikinya.",
   "plugins.outcome.rexReload": "Jalankan rex config reload untuk menerapkan perubahan ini ke server Rex yang sedang berjalan.",
   "plugins.problem.rexScripts": "Skrip event dan langkah build memerlukan daemon rexd; Skillshare hanya memasang kode konfigurasi.",
   "plugins.problem.rexNoConfig": "Plugin Rex memerlukan berkas konfigurasi.",

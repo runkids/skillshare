@@ -138,46 +138,6 @@ func TestRexRefusesOtherConfiguration(t *testing.T) {
 	}
 }
 
-func TestRexMissingSavesIntentThenSyncs(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("REX_CONFIG", filepath.Join(home, "rex", "init.lua"))
-	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
-	missing := true
-	s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
-		if missing {
-			return nil, ErrCLIMissing
-		}
-		if args[0] == "version" {
-			return []byte(`{"rex_version":"1"}`), nil
-		}
-		return nil, nil
-	}
-	r := Request{Action: "add", Source: rexFixture(t), Targets: []string{"rex"}}
-	p, err := s.Preview(context.Background(), r)
-	if err != nil || p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "selection" {
-		t.Fatalf("preview = %+v %v", p, err)
-	}
-	result, err := s.Apply(context.Background(), r, p.Revision)
-	if err != nil || result.Results[0].Status != "saved" || !strings.Contains(result.Results[0].Message, "not installed") {
-		t.Fatalf("result = %+v %v", result, err)
-	}
-	if _, err := os.Stat(os.Getenv("REX_CONFIG")); !os.IsNotExist(err) {
-		t.Fatal("wrote init while missing", err)
-	}
-	if err := os.Rename(r.Source, r.Source+"-unavailable"); err != nil {
-		t.Fatal(err)
-	}
-	for _, req := range []Request{{Action: "sync"}, {Action: "update", Name: "acme.test"}, {Action: "check"}, {Action: "update", Name: "acme.test", SourceRef: "next"}} {
-		t.Run(req.Action+req.SourceRef, func(t *testing.T) {
-			p, err := s.Preview(context.Background(), req)
-			if err != nil || p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "skip" || p.Changes[0].MessageKey != "plugins.note.rexMissing" {
-				t.Fatalf("missing host preview = %+v %v", p, err)
-			}
-		})
-	}
-}
-
 func TestRexLoaderQuotesNonASCIIBytes(t *testing.T) {
 	entry := rexEntry{rexManifest: rexManifest{ID: "acme.test", Config: "config.lua"}, Dir: "/tmp/café"}
 	loader := rexLoader([]rexEntry{entry}, false)
@@ -431,31 +391,6 @@ func TestRexAmberLocalSourceName(t *testing.T) {
 	m, err := rexAdopt(root, location, "")
 	if err != nil || m.ID != "local.bell" || m.Main != "bell" {
 		t.Fatalf("adopt = %+v, %v", m, err)
-	}
-}
-
-func TestRexMissingHostSavesSelection(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("REX_CONFIG", filepath.Join(home, "init.lua"))
-	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
-	s.Run = func(_ context.Context, _ string, _ []string, _ string, _ ...string) ([]byte, error) {
-		return nil, ErrCLIMissing
-	}
-	applyPluginRequest(t, s, Request{Action: "add", Source: rexFixture(t), Targets: []string{"rex"}})
-	for _, action := range []string{"disable", "enable"} {
-		req := Request{Action: action, Name: "acme.test", Targets: []string{"rex"}}
-		p, err := s.Preview(context.Background(), req)
-		if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "selection" {
-			t.Fatalf("%s preview = %+v, %v", action, p, err)
-		}
-		if _, err := s.Apply(context.Background(), req, p.Revision); err != nil {
-			t.Fatal(err)
-		}
-		d, err := s.load()
-		if err != nil || d.intent["acme.test"].Bindings["rex"].runtime().Selected() != (action == "enable") {
-			t.Fatalf("%s selection not saved: %+v, %v", action, d, err)
-		}
 	}
 }
 

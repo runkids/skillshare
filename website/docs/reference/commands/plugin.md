@@ -400,8 +400,7 @@ installs a plugin's config code (actions and key bindings), in global scope only
   prefix a plugin's modules with its name, for example
   `require("my-plugin.helpers")`. The loader logs a plugin’s runtime error and continues loading the others.
 - Run `rex config reload` after a change so a running Rex server reads it.
-- On a machine without `rex`, Skillshare saves the change and skips Rex; it is
-  applied on a machine that has Rex. Rex plugins cannot be imported; add them from
+- Without `rex`, sync skips Rex unless you explicitly select it with `--target rex`. Rex plugins cannot be imported; add them from
   their source.
 
 ```bash

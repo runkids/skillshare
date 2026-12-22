@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,8 @@ import (
 func TestPluginRexLifecycle(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	sb.WriteConfig("targets: {}\n")
+	sb.CreateSkill("demo", map[string]string{"SKILL.md": "---\nname: demo\n---\n# Demo"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + sb.CreateTarget("claude") + "\n")
 	root := filepath.Join(sb.Home, "fixture")
 	bin := filepath.Join(sb.Home, "bin")
 	for path, content := range map[string]string{
@@ -37,6 +39,16 @@ func TestPluginRexLifecycle(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), "skillshare_rex") {
 		t.Fatalf("init = %q, %v", data, err)
 	}
+	run("plugin", "disable", "acme.test", "--target", "rex", "--machine-local", "--no-tui", "--json", "-g")
+	run("sync", "--all", "--plugins", "--json", "-g")
+	if _, err := os.Stat(init); !os.IsNotExist(err) {
+		t.Fatalf("sync restored locally disabled Rex plugin: %v", err)
+	}
+	run("plugin", "enable", "acme.test", "--target", "rex", "--machine-local", "--no-tui", "--json", "-g")
+	run("sync", "--all", "--plugins", "--json", "-g")
+	if data, err := os.ReadFile(init); err != nil || !strings.Contains(string(data), "skillshare_rex") {
+		t.Fatalf("enable did not restore Rex loader: %q, %v", data, err)
+	}
 	run("plugin", "check", "acme.test", "--json", "-g")
 	if err := os.WriteFile(filepath.Join(root, "rex/config.lua"), []byte("-- updated"), 0644); err != nil {
 		t.Fatal(err)
@@ -53,6 +65,25 @@ func TestPluginRexLifecycle(t *testing.T) {
 		t.Fatalf("updated bundle = %q, %v", content, err)
 	}
 
+	if err := os.Rename(bin, bin+"-offline"); err != nil {
+		t.Fatal(err)
+	}
+	sync := sb.RunCLIEnv(env, "sync", "--all", "--plugins", "--json", "-g")
+	sync.AssertSuccess(t)
+	var out struct {
+		Targets int `json:"targets"`
+		Plugins struct {
+			Plan struct {
+				SkippedTargets []string `json:"skippedTargets"`
+			} `json:"plan"`
+		} `json:"plugins"`
+	}
+	if err := json.Unmarshal([]byte(sync.Stdout), &out); err != nil || out.Targets != 1 || strings.Join(out.Plugins.Plan.SkippedTargets, ",") != "rex" {
+		t.Fatalf("expected skill sync and skipped Rex: %v, %s", err, sync.Stdout)
+	}
+	if err := os.Rename(bin+"-offline", bin); err != nil {
+		t.Fatal(err)
+	}
 	run("plugin", "remove", "acme.test", "--no-tui", "--json", "-g")
 	if _, err := os.Stat(init); !os.IsNotExist(err) {
 		t.Fatalf("init remains: %v", err)
