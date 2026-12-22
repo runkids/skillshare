@@ -19,7 +19,7 @@ func TestCollectExtrasDiff_SymlinkModeChecksTheFolderLink(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}}
 
-	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, t.TempDir(), func(config.ExtraConfig) string { return src })
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a folder linked to the source: expected in sync, got %+v", got)
 	}
@@ -51,8 +51,38 @@ func TestCollectExtrasDiff_MergeRelativeLinkInSync(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}}
 
-	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, t.TempDir(), func(config.ExtraConfig) string { return src })
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a synced relative link: expected in sync, got %+v", got)
+	}
+}
+
+func TestCollectExtrasDiff_FlattenedExtension(t *testing.T) {
+	src, dst, extensions := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "nested/a.md", "source")
+	writeTestFile(t, extensions, "convert/extension.yaml", "run: [cat]\noutput_ext: toml\n")
+	writeTestFile(t, dst, "a.toml", "generated")
+	writeTestFile(t, extensions, "plain/extension.yaml", "run: [cat]\n")
+	writeTestFile(t, dst, "a.md", "changed")
+	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{
+		{Path: dst, Flatten: true, Extension: "convert"},
+		{Path: dst, Flatten: true, Extension: "plain"},
+	}}}
+
+	got := collectExtrasDiff(extras, extensions, func(config.ExtraConfig) string { return src })
+	if len(got) != 2 || got[0].mode != "copy" || !got[0].synced ||
+		got[1].synced || len(got[1].items) != 1 || got[1].items[0].reason != "content differs (use --force)" {
+		t.Fatalf("unexpected extension diff: %+v", got)
+	}
+}
+
+func TestExtraTargetFindings_FlattenedCopy(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "nested/a.md", "source")
+	writeTestFile(t, dst, "a.md", "changed")
+	target := config.ExtraTargetConfig{Path: dst, Flatten: true, Mode: "copy"}
+	errs, warnings := extraTargetFindings(config.ExtraConfig{Name: "rules"}, target, src, dst)
+	if len(errs) != 0 || len(warnings) != 1 {
+		t.Fatalf("expected one drift warning, got errors %v and warnings %v", errs, warnings)
 	}
 }

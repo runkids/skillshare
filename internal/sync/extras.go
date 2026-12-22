@@ -879,7 +879,7 @@ func ExtraCopyDiffReason(source, target string, info os.FileInfo, generated bool
 		return "not a regular file"
 	}
 	if !generated && !contentEqual(source, target) {
-		return "content differs"
+		return "content differs (use --force)"
 	}
 	return ""
 }

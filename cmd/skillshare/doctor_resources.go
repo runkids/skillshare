@@ -225,8 +225,8 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 			errors = append(errors, label+": broken symlink "+name)
 		}
 	}
-	// diff does not model flattened or transformed targets, so it cannot judge them.
-	if target.Flatten || target.Extension != "" {
+	// Doctor does not resolve extensions for transformed targets.
+	if target.Extension != "" {
 		return errors, warnings
 	}
 	if _, err := os.Stat(sourceDir); err != nil {
@@ -234,7 +234,7 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	}
 	resolved := target
 	resolved.Path = targetPath
-	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, func(config.ExtraConfig) string { return sourceDir }) {
+	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, "", func(config.ExtraConfig) string { return sourceDir }) {
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
 			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync (%s %s)", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}

@@ -535,7 +535,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
-		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(extras, globalExtensionsDir(), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}

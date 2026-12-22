@@ -44,7 +44,7 @@ type extraDiffJSONItem struct {
 }
 
 // collectExtrasDiff computes diff for all configured extras.
-func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
+func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
 	var results []extraDiffResult
 
 	for _, extra := range extras {
@@ -56,7 +56,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 		}
 
 		for _, t := range extra.Targets {
-			mode := sync.ExtraTargetMode(t.Mode, extra.File != "")
+			mode := sync.ExtraTargetMode(t.EffectiveMode(), false)
 			files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t)
 			if err != nil {
 				// Source doesn't exist
@@ -82,20 +82,42 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
-			_, dirErr := os.Stat(t.Path)
-			missingDir := os.IsNotExist(dirErr)
+			outputExt := ""
+			if t.Extension != "" {
+				spec, err := resolveExtension(t.Extension, extensionsDir)
+				if err != nil {
+					r.errMsg = err.Error()
+					results = append(results, r)
+					continue
+				}
+				outputExt = spec.OutputExt
+			}
 			seen := make(map[string]bool)
+			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
+				// Target doesn't exist — all files need to be added
+				for _, f := range files {
+					if _, ok := sync.FlattenRel(f, t.Flatten, seen); !ok {
+						continue
+					}
+					r.items = append(r.items, extraDiffItem{
+						action: "add",
+						file:   f,
+						reason: "target directory missing",
+					})
+				}
+				results = append(results, r)
+				continue
+			}
+
+			// Compare source files with target
+			allSynced := true
 			for _, rel := range files {
 				targetRel, ok := sync.FlattenRel(rel, t.Flatten, seen)
 				if !ok {
 					continue
 				}
-				if missingDir {
-					r.items = append(r.items, extraDiffItem{action: "add", file: rel, reason: "target directory missing"})
-					continue
-				}
 				sourceFile := filepath.Join(sourceDir, rel)
-				targetFile := filepath.Join(t.Path, targetRel)
+				targetFile := filepath.Join(t.Path, sync.ApplyOutputExt(targetRel, outputExt))
 
 				tInfo, statErr := os.Lstat(targetFile)
 				if statErr != nil {
@@ -104,6 +126,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 						file:   rel,
 						reason: "missing in target",
 					})
+					allSynced = false
 					continue
 				}
 
@@ -117,6 +140,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 								file:   rel,
 								reason: fmt.Sprintf("symlink points to %s", link),
 							})
+							allSynced = false
 						}
 					} else {
 						r.items = append(r.items, extraDiffItem{
@@ -124,19 +148,21 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 							file:   rel,
 							reason: "not a symlink (local file)",
 						})
+						allSynced = false
 					}
 				case "copy":
-					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, t.Extension != ""); reason != "" {
+					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, outputExt != ""); reason != "" {
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   rel,
 							reason: reason,
 						})
+						allSynced = false
 					}
 				}
 			}
 
-			r.synced = !missingDir && len(r.items) == 0
+			r.synced = allSynced
 			results = append(results, r)
 		}
 	}

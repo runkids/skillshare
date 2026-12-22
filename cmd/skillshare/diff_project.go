@@ -120,7 +120,7 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if len(runtime.config.Extras) > 0 {
-		extrasResults = collectExtrasDiff(runtime.config.Extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(runtime.config.Extras, projectExtensionsDir(root), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDirProject(extra, runtime.config.EffectiveExtrasSource(root), root)
 		})
 	}
