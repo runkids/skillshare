@@ -27,6 +27,11 @@ func explicitRootName(input string) (string, bool) {
 	return name, ok && name != "" && !strings.Contains(name, "/")
 }
 
+// An explicit root directory takes precedence over the _repo shorthand.
+func matchesRootRepo(sourceDir, name, repo string) bool {
+	return repo == name || (repo == "_"+name && !isDir(filepath.Join(sourceDir, name)))
+}
+
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
@@ -37,7 +42,7 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 	// Search tracked repos
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
 	for _, r := range install.MatchTrackedRepos(repos, name) {
-		if rootOnly && strings.Contains(r, "/") {
+		if rootOnly && !matchesRootRepo(sourceDir, name, r) {
 			continue
 		}
 		matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})

@@ -115,8 +115,11 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 				return sb.RunCLIInDir(dir, append(args, scope)...)
 			}
 			for _, group := range []string{"root", "team"} {
-				sb.WriteFile(filepath.Join(dir, group, "notes", "SKILL.md"), "---\nname: notes\n---\n# Notes")
+				writeSkill(t, dir, filepath.Join(group, "notes"), "notes", "Notes")
 			}
+			repo := addPendingTrackedRepo(t, sb, source, "_notes")
+			runCLI("check", "./notes", "--json").AssertSuccess(t)
+			runCLI("update", "./notes", "--dry-run").AssertSuccess(t)
 			runCLI("install", "./root/notes").AssertSuccess(t)
 			runCLI("install", "./team/notes", "--into", "team").AssertSuccess(t)
 			for _, name := range []string{"notes", "notes/"} {
@@ -125,12 +128,24 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 				result.AssertAnyOutputContains(t, "matches multiple items")
 				result.AssertAnyOutputContains(t, "  - ./notes")
 			}
-			runCLI("check", "./notes", "--json").AssertSuccess(t)
-			sb.WriteFile(filepath.Join(dir, "root", "notes", "news"), "changed")
-			runCLI("update", "./notes").AssertSuccess(t)
-			if got := sb.ReadFile(filepath.Join(source, "notes", "news")); got != "changed" {
-				t.Errorf("root news = %q", got)
-			}
+			t.Run("check", func(t *testing.T) {
+				runCLI("check", "./notes", "--json").AssertSuccess(t)
+				runCLI("check", "./_notes", "--json").AssertSuccess(t)
+			})
+			t.Run("update", func(t *testing.T) {
+				sb.WriteFile(filepath.Join(dir, "root", "notes", "news"), "changed")
+				runCLI("update", "./notes").AssertSuccess(t)
+				if got := sb.ReadFile(filepath.Join(repo, "my-skill", "SKILL.md")); strings.Contains(got, "Updated clean") {
+					t.Error("./notes updated _notes")
+				}
+				news := filepath.Join(source, "notes", "news")
+				if !sb.FileExists(news) {
+					t.Fatal("./notes did not update the root skill")
+				}
+				if got := sb.ReadFile(news); got != "changed" {
+					t.Errorf("root news = %q", got)
+				}
+			})
 		})
 	}
 }

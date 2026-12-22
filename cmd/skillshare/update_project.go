@@ -72,7 +72,8 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
-		if root, ok := explicitRootName(name); ok {
+		root, rootOnly := explicitRootName(name)
+		if rootOnly {
 			name = root
 		}
 		// Check group directory first (before repo/skill lookup,
@@ -98,7 +99,8 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 			continue
 		}
 
-		if repoName, repoPath := install.FindTrackedCheckoutUnlessSkill(sourcePath, name); repoPath != "" {
+		repoName, repoPath := install.FindTrackedCheckoutUnlessSkill(sourcePath, name)
+		if repoPath != "" && (!rootOnly || matchesRootRepo(sourcePath, name, repoName)) {
 			if !seen[repoPath] {
 				seen[repoPath] = true
 				targets = append(targets, updateTarget{name: repoName, path: repoPath, isRepo: true})
