@@ -220,7 +220,7 @@ skillshare diff agents claude      # 特定 target
 skillshare diff agents --json      # JSON 輸出
 ```
 
-Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
+Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本，以及本機獨有的 agent 檔案。在 symlink 模式下，整個 agents 資料夾會視為一個連結來比較。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
 
 ---
 
@@ -261,6 +261,8 @@ skillshare diff --json
   "duration": "0.045s"
 }
 ```
+
+使用 `diff agents` 時，`mode` 為該 target 的 agents 模式。一般的 `diff --json` 會為同時 sync skills 與 agents 的 target 加上 `agentMode` 來表示它。
 
 當 `sync` 對該 target 無事可做時，`synced` 為 `true`。`"is_sync": false` 的項目（例如只存在於 target 的資料夾）仍會列出，但不會讓它變成 `false`。文字輸出同樣把只有 local-only 資料夾的 target 視為已同步。
 

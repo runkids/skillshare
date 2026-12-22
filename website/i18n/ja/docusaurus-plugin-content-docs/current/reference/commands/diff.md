@@ -220,7 +220,7 @@ skillshare diff agents claude      # 特定の Target
 skillshare diff agents --json      # JSON 出力
 ```
 
-Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
+Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイルを表示します。symlink mode では、agents フォルダー全体を 1 つのリンクとして比較します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
 
 ---
 
@@ -261,6 +261,8 @@ skillshare diff --json
   "duration": "0.045s"
 }
 ```
+
+`diff agents` の `mode` は、その target の agents の mode です。通常の `diff --json` では、Skill と agent の両方を sync する target に `agentMode` として追加されます。
 
 `sync` がその target に対して行うことがない場合、`synced` は `true` です。`"is_sync": false` の項目（target にだけ存在するフォルダーなど）は引き続き一覧に表示されますが、`false` にはしません。テキスト出力でも、local-only フォルダーだけの target は同期済みとして扱われます。
 

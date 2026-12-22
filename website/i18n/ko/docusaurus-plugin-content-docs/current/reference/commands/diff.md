@@ -220,7 +220,7 @@ skillshare diff agents claude      # 특정 target
 skillshare diff agents --json      # JSON 출력
 ```
 
-Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan 링크와 agent 사본, local-only agent file을 표시합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
+Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan 링크와 agent 사본, local-only agent file을 표시합니다. symlink mode에서는 agents 폴더 전체를 하나의 링크로 비교합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
 
 ---
 
@@ -261,6 +261,8 @@ skillshare diff --json
   "duration": "0.045s"
 }
 ```
+
+`diff agents`에서 `mode`는 해당 target의 agents mode입니다. 일반 `diff --json`은 skill과 agent를 모두 sync하는 target에 이를 `agentMode`로 추가합니다.
 
 `sync`가 해당 target에서 할 일이 없으면 `synced`는 `true`입니다. `"is_sync": false` 항목(target에만 있는 폴더 등)은 계속 목록에 표시되지만 `false`로 만들지 않습니다. 텍스트 출력에서도 local-only 폴더만 있는 target은 동기화된 것으로 취급합니다.
 
