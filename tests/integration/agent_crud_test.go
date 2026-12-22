@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -414,6 +415,34 @@ func TestUninstall_Agents_NameAndGroupReachIgnoredFolders(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(agentsDir, removed)); !os.IsNotExist(err) {
 			t.Errorf("%s was named explicitly and should be removed", removed)
 		}
+	}
+}
+
+func TestUninstall_Agents_DeduplicatesAliases(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsDir := createAgentSource(t, sb, map[string]string{
+		"team/reviewer.md": "# Reviewer",
+	})
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--force", "--json"}
+	for _, flags := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLI(flags...)
+		result.AssertSuccess(t)
+		var output struct {
+			Removed []string
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+			t.Fatal(err)
+		}
+		if len(output.Removed) != 1 || output.Removed[0] != "team/reviewer" {
+			t.Fatalf("%v: expected team/reviewer once, got %v", flags, output.Removed)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentsDir, "team", "reviewer.md")); !os.IsNotExist(err) {
+		t.Error("team/reviewer.md should be removed")
 	}
 }
 
