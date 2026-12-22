@@ -519,6 +519,10 @@ describe('PluginsPage', () => {
       expect(dialog.getByText('demo')).toBeInTheDocument();
       expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
       expect(dialog.queryByText(/plugins\.outcome\.unchanged/)).not.toBeInTheDocument();
+      // A tracked source is never blocked.
+      expect(
+        dialog.queryByText(/plugins\.(blocked|updateDialog\.blockedTitle)/),
+      ).not.toBeInTheDocument();
       expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
     },
   );

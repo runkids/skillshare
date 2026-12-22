@@ -71,15 +71,17 @@ export default function PluginUpdateDialog({
   );
   const names = pending.map((p) => p.name);
   const unverified = changes.filter(isUnverified);
-  // A source that no longer offers a compatible plugin for an Agent, or a frontend T3 has outgrown:
-  // nothing can be updated there until that changes.
-  const blocked = changes.filter((c) => c.action === 'blocked' || outgrown(c));
+  // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there
+  // until that changes.
+  const blocked = changes.filter((c) => c.action === 'blocked');
   const others = [
     {
       title: t('plugins.updateDialog.blockedTitle'),
       rows: blocked,
       tag: <span className="ss-tag bad">{t('plugins.blocked')}</span>,
     },
+    // A frontend T3 has outgrown is only tracked, so nothing blocks it; its details give the status.
+    { title: t('plugins.hostBlocked'), rows: changes.filter(outgrown), tag: null },
     {
       title: t('plugins.updateDialog.unverifiedTitle'),
       rows: unverified,
@@ -148,15 +150,14 @@ export default function PluginUpdateDialog({
                       ? inventory.packages[c.name]?.source
                       : undefined;
                   return (
-                    <div key={`${c.name}:${c.target}`} className="ss-r">
+                    <div key={`${c.name}:${c.target}`} className="ss-r flex-wrap">
                       <AgentTile target={c.target} />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-x-2">
                           <span className="font-mono font-semibold">{c.name}</span>
                           <span className="text-[13px] text-ink-2">{label(c.target)}</span>
                           <VersionChange from={installedVersion(inventory, c.name, c.target)} />
                         </span>
-                        {c.frontend && <T3Details frontend={c.frontend} />}
                         {source ? (
                           <span className="text-xs text-ink-3">
                             {t('plugins.manageHint', {
@@ -183,6 +184,11 @@ export default function PluginUpdateDialog({
                         </Button>
                       ) : (
                         g.tag
+                      )}
+                      {c.frontend && (
+                        <span className="basis-full">
+                          <T3Details frontend={c.frontend} />
+                        </span>
                       )}
                     </div>
                   );
@@ -345,7 +351,7 @@ function Picking({
               const { moves, shared } = versionMoves(inventory, name, rows);
               const note = rows.find((c) => c.note)?.note;
               return (
-                <div key={name} className="ss-r items-start py-3">
+                <div key={name} className="ss-r flex-wrap items-start py-3">
                   <Checkbox
                     size="sm"
                     hideLabel
@@ -363,7 +369,7 @@ function Picking({
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     {/* As tall as the icon with its margin, so the first line centers on it. */}
-                    <span className="flex min-h-[34px] items-center gap-2">
+                    <span className="flex min-h-[34px] flex-wrap items-center gap-x-2">
                       <span className="font-mono font-semibold">{name}</span>
                       {rows.length === 1 && (
                         <span className="text-[13px] text-ink-2">{label(rows[0].target)}</span>
@@ -401,11 +407,16 @@ function Picking({
                           <VersionChange {...m} />
                         </span>
                       ))}
-                    {rows.map(
-                      (c) => c.frontend && <T3Details key={c.target} frontend={c.frontend} />,
-                    )}
                     {note && <span className="text-xs text-ink-3">{note}</span>}
                   </span>
+                  {rows.map(
+                    (c) =>
+                      c.frontend && (
+                        <span key={c.target} className="basis-full">
+                          <T3Details frontend={c.frontend} />
+                        </span>
+                      ),
+                  )}
                 </div>
               );
             })}
@@ -563,7 +574,7 @@ function Running({
             return (
               <div
                 key={item.name}
-                className={`ss-r items-start ${{ failed: 'bg-bad-bg', running: 'updating', waiting: 'dim', done: 'flash', skipped: '' }[item.status]}`}
+                className={`ss-r flex-wrap items-start ${{ failed: 'bg-bad-bg', running: 'updating', waiting: 'dim', done: 'flash', skipped: '' }[item.status]}`}
               >
                 <span className="mt-0.5 inline-flex">
                   <PluginTile
@@ -603,7 +614,6 @@ function Running({
                       )}
                     </span>
                   )}
-                  {item.frontend && <T3Details frontend={item.frontend} />}
                   {item.note && (
                     <span
                       className={
@@ -629,6 +639,11 @@ function Running({
                       {t('plugins.updateDialog.retry')}
                     </Button>
                   )}
+                {item.frontend && (
+                  <span className="basis-full">
+                    <T3Details frontend={item.frontend} />
+                  </span>
+                )}
               </div>
             );
           })}
