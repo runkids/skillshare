@@ -111,7 +111,7 @@ Git 冲突比较使用完整文件版本。可以逐个文件选择本机或远�
 
 旧链接如 `/collect`、`/install`、`/search`、`/trash`、`/backup`、`/log` 和 `/doctor` 会重定向到新位置，`/analyze` 和 `/skills?tab=analyze` 会重定向到位于 `/context` 的 **Context** 页面，并保留 `target`。
 
-**Files** 标签页在编辑器旁边放了一个面板。对于 `config.yaml`，它会显示光标所在字段的作用、文件结构以及尚未保存的变更；对于 ignore 文件，它会列出当前这些 pattern 隐藏了什么。`Cmd+S` / `Ctrl+S` 保存。**Audit -> Rules -> Edit YAML** 下的规则编辑器有同样的面板，外加一个 **Test** 标签页，可以用你粘贴的行来测试某条规则的正则表达式。
+**Files** 标签页在编辑器旁边放了一个面板，窗口较窄时则放在编辑器下方。对于 `config.yaml`，它会显示光标所在字段的作用、文件结构以及尚未保存的变更；对于 ignore 文件，它会列出当前这些 pattern 隐藏了什么。`Cmd+S` / `Ctrl+S` 保存。**Audit -> Rules -> Edit YAML** 下的规则编辑器有同样的面板，外加一个 **Test** 标签页，可以用你粘贴的行来测试某条规则的正则表达式。
 
 ### 主题系统
 

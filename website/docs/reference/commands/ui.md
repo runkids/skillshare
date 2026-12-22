@@ -112,7 +112,7 @@ On the **Updates** tab, a progress bar tracks the update run and each row is mar
 
 Old links such as `/collect`, `/install`, `/search`, `/trash`, `/backup`, `/log`, and `/doctor` redirect to their new place, and `/analyze` and `/skills?tab=analyze` redirect to the **Context** page at `/context`, keeping `target`.
 
-The **Files** tab puts a panel beside the editor. For `config.yaml` it shows what the field under the cursor does, the file's structure, and the unsaved changes; for the ignore files it lists what the patterns currently hide. `Cmd+S` / `Ctrl+S` saves. The rules editor under **Audit -> Rules -> Edit YAML** has the same panel plus a **Test** tab that runs a rule's regex against lines you paste.
+The **Files** tab puts a panel beside the editor, or below it in a narrow window. For `config.yaml` it shows what the field under the cursor does, the file's structure, and the unsaved changes; for the ignore files it lists what the patterns currently hide. `Cmd+S` / `Ctrl+S` saves. The rules editor under **Audit -> Rules -> Edit YAML** has the same panel plus a **Test** tab that runs a rule's regex against lines you paste.
 
 ### Theme System
 

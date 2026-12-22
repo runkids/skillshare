@@ -125,7 +125,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				os.Remove(sc.Path)
 			}
 		}
-		res.Err = SyncTarget(t.Name, t.Target, opts.Source, opts.DryRun, opts.ProjectRoot)
+		res.Err = SyncTarget(t.Target, opts)
 	}
 	if len(res.KeptLocal) > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, keptLocalWarning(res.KeptLocal)))
