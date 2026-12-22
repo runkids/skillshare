@@ -970,7 +970,8 @@ func (s *Service) publishBundleSkills(
 	// Save the records of the skills written above even when the move to
 	// trash fails, so the next update does not take them for local edits.
 	trashErr := s.trashSkills(root, store, removed)
-	if err := s.saveBundleSkills(store, owned, skillsToRemove, trashErr); err != nil {
+	warnings, err = s.saveBundleSkills(store, owned, skillsToRemove, trashErr, warnings)
+	if err != nil {
 		return nil, items, warnings, err
 	}
 	return owned, items, warnings, nil
@@ -1319,12 +1320,6 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 			if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
 				res.Status = "up_to_date"
 				res.LatestCommit = head
-				if !opts.DryRun {
-					if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, prev.Skills, nil); err != nil {
-						res.Status = "failed"
-						res.Error = err.Error()
-					}
-				}
 				results = append(results, res)
 				continue
 			}
@@ -1525,7 +1520,8 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		trashErr = s.trashSkills(root, store, removed)
 		root.Close()
 	}
-	if err := s.saveBundleSkills(store, nil, paths, trashErr); err != nil {
+	res.Warnings, err = s.saveBundleSkills(store, nil, paths, trashErr, res.Warnings)
+	if err != nil {
 		return res, err
 	}
 	if len(mutations) > 0 {
@@ -1751,16 +1747,16 @@ func mcpServerFields(s mcp.Server) map[string]json.RawMessage {
 func (s *Service) releaseEditedSkill(store *install.MetadataStore, rel string, entry *install.MetadataEntry) {
 	if s.ProjectRoot != "" {
 		// A source record would make project reconciliation ignore the local copy again.
-		store.ForgetEntry(rel)
+		delete(store.Entries, rel)
 		return
 	}
 	entry.Bundle = ""
 	store.Set(rel, entry)
 }
 
-func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, trashErr error) error {
+func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, trashErr error, warnings []string) ([]string, error) {
 	if err := store.Save(s.SkillsSource); err != nil {
-		return errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
+		return warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
 	}
 	var released []string
 	for _, rel := range removed {
@@ -1769,5 +1765,12 @@ func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[strin
 			released = append(released, rel)
 		}
 	}
-	return errors.Join(trashErr, config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released))
+	if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released); err != nil {
+		warning := err.Error()
+		if len(owned) > 0 {
+			warning += ". Fix .gitignore and rerun plugin unpack with the same selection to restore missing rules."
+		}
+		warnings = append(warnings, warning)
+	}
+	return warnings, trashErr
 }

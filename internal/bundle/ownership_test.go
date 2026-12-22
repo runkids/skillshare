@@ -509,7 +509,7 @@ func TestUnpack_ProjectSkillIgnores(t *testing.T) {
 	}
 }
 
-func TestUpdate_UpToDateRepairsProjectIgnores(t *testing.T) {
+func TestUpdate_ReleasedSkillStaysVisible(t *testing.T) {
 	svc, tmp := newTestService(t)
 	svc.ProjectRoot = tmp
 	repo := makeAWSCoreFixture(t, "2.0.0")
@@ -520,12 +520,16 @@ func TestUpdate_UpToDateRepairsProjectIgnores(t *testing.T) {
 
 	ctx := context.Background()
 	if _, err := svc.Unpack(ctx, UnpackRequest{Source: url, Plugin: "aws-core",
-		Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate a project unpacked before plugin writes added ignore rules.
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
+	svc.TrashDir = filepath.Join(tmp, "blocked")
+	writeFile(t, svc.TrashDir, "x")
+	if _, err := svc.Remove("aws-core", false, false); err == nil {
+		t.Fatal("expected trash failure")
+	}
 	ignore := filepath.Join(tmp, ".gitignore")
-	writeFile(t, ignore, "")
 	results, err := svc.Update(ctx, UpdateOptions{All: true})
 	if err != nil || len(results) != 1 || results[0].Status != "up_to_date" {
 		t.Fatalf("Update = %+v, %v", results, err)
@@ -534,9 +538,87 @@ func TestUpdate_UpToDateRepairsProjectIgnores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, rule := range []string{"skills/aws-cdk/", "skills/.metadata.json"} {
-		if !strings.Contains(string(data), rule) {
-			t.Errorf("missing %q in .gitignore:\n%s", rule, data)
-		}
+	if strings.Contains(string(data), "skills/aws-cdk/") {
+		t.Errorf("released skill ignored: %s", data)
+	}
+}
+
+func TestRemove_NestedSkillOwnership(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	req.Name, req.Into = "nested", "aws-cdk"
+	req.Skills.Include = StringList{"amazon-bedrock"}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child := store.GetExact("aws-cdk/amazon-bedrock"); child == nil || child.Bundle != "nested" {
+		t.Errorf("nested owner lost: %+v", child)
+	}
+}
+
+func TestUnpack_IgnoreWarning(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	ignore := filepath.Join(tmp, ".gitignore")
+	if err := os.Mkdir(ignore, 0755); err != nil {
+		t.Fatal(err)
+	}
+	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	ctx := context.Background()
+	res, err := svc.Unpack(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := strings.Join(res.Warnings, " "); !strings.Contains(w, ignore) || !strings.Contains(w, "plugin unpack") {
+		t.Errorf("warnings: %s", w)
+	}
+	if st, err := svc.loadState(); err != nil || len(st.Bundles) != 1 {
+		t.Fatalf("unpack state: %+v %v", st, err)
+	}
+	if err := os.Remove(ignore); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Unpack(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(ignore)
+	if err != nil || !strings.Contains(string(data), "skills/aws-cdk/") || !strings.Contains(string(data), "skills/.metadata.json") {
+		t.Fatalf("rules: %s, %v", data, err)
+	}
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
+	if err := os.Remove(ignore); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(ignore, 0755); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := svc.Remove("aws-core", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := strings.Join(removed.Warnings, " "); !strings.Contains(w, ignore) || !strings.Contains(w, "skills/aws-cdk/") {
+		t.Errorf("warnings: %s", w)
+	}
+	if data, err := os.ReadFile(filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md")); err != nil || string(data) != "edited" {
+		t.Fatalf("kept skill: %s %v", data, err)
+	}
+	doc, err := svc.loadConfig()
+	if err != nil || len(doc.bundles) != 0 {
+		t.Fatalf("config: %+v %v", doc, err)
+	}
+	st, err := svc.loadState()
+	if err != nil || len(st.Bundles) != 0 {
+		t.Fatalf("state: %+v %v", st, err)
 	}
 }

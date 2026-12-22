@@ -162,8 +162,12 @@ func ReconcileProjectBundleIgnores(projectRoot, sourcePath string, owned, releas
 		}
 		return rules
 	}
-	if _, err := install.RemoveFromGitIgnoreBatch(dir, entries(released)); err != nil {
-		return fmt.Errorf("remove plugin rules from .gitignore: %w", err)
+	rules := entries(released)
+	if _, err := install.RemoveFromGitIgnoreBatch(dir, rules); err != nil {
+		if len(rules) == 0 {
+			return err
+		}
+		return fmt.Errorf("%w. Remove these rules from %s if present: %s/", err, filepath.Join(dir, ".gitignore"), strings.Join(rules, "/, "))
 	}
 	if err := install.UpdateGitIgnoreBatch(dir, entries(owned)); err != nil {
 		return fmt.Errorf("add plugin rules to .gitignore: %w", err)
