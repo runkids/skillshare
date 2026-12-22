@@ -152,7 +152,7 @@ func nextTrashPath(name, trashBase string) (string, error) {
 
 	now := time.Now()
 	for {
-		trashPath := filepath.Join(trashBase, name+"_"+now.Format(trashTimeLayout+".999999999"))
+		trashPath := filepath.Join(trashBase, name+"_"+now.Format(trashTimeLayout))
 		if err := ensureUnderBase(trashBase, trashPath); err != nil {
 			return "", fmt.Errorf("trash path unsafe: %w", err)
 		}
@@ -164,8 +164,7 @@ func nextTrashPath(name, trashBase string) (string, error) {
 		} else if err != nil {
 			return "", fmt.Errorf("failed to check trash destination: %w", err)
 		}
-		// A coarse clock can repeat even with fractional seconds.
-		now = now.Add(time.Nanosecond)
+		now = now.Add(time.Second)
 	}
 }
 
@@ -582,13 +581,18 @@ func RestoreAgent(entry *TrashEntry, destDir string) error {
 	return nil
 }
 
-// parseTrashName accepts both whole seconds and fractional seconds.
+// parseTrashName splits "skillname_YYYY-MM-DD_HH-MM-SS" into name and timestamp.
 func parseTrashName(dirName string) (string, string) {
-	// The last underscore separates the date and time, even for names
-	// containing underscores. time.Parse accepts optional fractional seconds.
-	last := strings.LastIndexByte(dirName, '_')
-	sep := last - len("2006-01-02_")
-	if sep < 1 || dirName[sep] != '_' {
+	// Timestamp format: YYYY-MM-DD_HH-MM-SS (19 chars)
+	const tsLen = 19 // "2006-01-02_15-04-05"
+	// Need at least "x_" + timestamp
+	if len(dirName) < tsLen+2 {
+		return "", ""
+	}
+
+	// The timestamp is always the last 19 characters, preceded by "_"
+	sep := len(dirName) - tsLen - 1
+	if dirName[sep] != '_' {
 		return "", ""
 	}
 

@@ -39,6 +39,25 @@ func TestMoveToTrash(t *testing.T) {
 	}
 }
 
+func TestMoveToTrashLongNameMetadata(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(123456789 * time.Nanosecond)
+		name := strings.Repeat("a", 220)
+		root := t.TempDir()
+		src := filepath.Join(root, name)
+		if err := os.Mkdir(src, 0755); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := MoveToTrash(src, name, filepath.Join(root, "trash"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(MetadataFile(entry), []byte("{}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestMoveToTrashSameSecond(t *testing.T) {
 	// Freeze the clock so both removals see exactly the same timestamp.
 	synctest.Test(t, func(t *testing.T) {

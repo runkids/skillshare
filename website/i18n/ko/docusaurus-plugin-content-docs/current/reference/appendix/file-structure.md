@@ -47,9 +47,9 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
 └── trash/                   # 삭제된 Skill/Agent (7일간 보관)
-    ├── my-skill_2026-01-20_15-30-00.123456/
+    ├── my-skill_2026-01-20_15-30-00/
     │   └── SKILL.md
-    └── old-skill_2026-01-19_10-00-00.654321/
+    └── old-skill_2026-01-19_10-00-00/
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
@@ -379,7 +379,7 @@ backups/
 
 ```
 trash/
-└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS[.fraction]
+└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS
     ├── SKILL.md
     └── ...                      # 원본 파일이 모두 보존됨
 ```
