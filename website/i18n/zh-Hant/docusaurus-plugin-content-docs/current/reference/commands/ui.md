@@ -111,7 +111,7 @@ Git 衝突比較使用完整檔案版本。可以逐個檔案選擇本機或遠�
 
 舊連結如 `/collect`、`/install`、`/search`、`/trash`、`/backup`、`/log` 與 `/doctor` 會重新導向至新的位置，`/analyze` 與 `/skills?tab=analyze` 會重新導向至 `/context` 的 **Context** 頁面，並保留 `target`。
 
-**Files** 分頁會在編輯器旁顯示一個面板，視窗較窄時則顯示在編輯器下方。對於 `config.yaml`，它會顯示游標所在欄位的作用、檔案結構與尚未儲存的變更；對於 ignore 檔案，它會列出目前 patterns 隱藏了哪些內容。`Cmd+S` / `Ctrl+S` 可儲存。**Audit -> Rules -> Edit YAML** 下的 rules 編輯器有相同的面板，外加一個 **Test** 分頁，可用你貼上的行來測試規則的正規表示式。
+**Files** 分頁會在編輯器旁顯示一個面板，視窗較窄時則顯示在編輯器下方。對於 `config.yaml`，它會顯示游標所在欄位的作用、檔案結構與尚未儲存的變更；對於 ignore 檔案，它會列出目前 patterns 隱藏了哪些內容。`Cmd+S` / `Ctrl+S` 可儲存。如果 `config.yaml` 在你開啟之後有變更（例如終端機新增了一個 target），儲存時不會寫入任何內容，會保留你的文字，並讓你選擇重新載入目前的檔案。儲存成功後，被取代的版本會保留在[檔案歷史](./backup.md#file-history)中。**Audit -> Rules -> Edit YAML** 下的 rules 編輯器有相同的面板，外加一個 **Test** 分頁，可用你貼上的行來測試規則的正規表示式。
 
 ### 主題系統
 

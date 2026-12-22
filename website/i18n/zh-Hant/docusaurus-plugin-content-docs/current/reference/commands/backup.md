@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # From the project's .
 
 ### 檔案歷史 {#file-history}
 
-skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。
+skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，在 dashboard 編輯器中儲存的 `config.yaml`，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。
 
 ```bash
 skillshare backup files                                   # Files with saved versions

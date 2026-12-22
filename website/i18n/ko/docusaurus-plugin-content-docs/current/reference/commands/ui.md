@@ -111,7 +111,7 @@ Git 충돌 비교에서는 파일 전체 버전을 선택합니다. 파일마다
 
 `/collect`, `/install`, `/search`, `/trash`, `/backup`, `/log`, `/doctor`와 같은 이전 링크는 새 위치로 리디렉션되며, `/analyze`와 `/skills?tab=analyze`는 `target`을 유지한 채 `/context`의 **Context** 페이지로 리디렉션됩니다.
 
-**Files** 탭은 편집기 옆에, 좁은 창에서는 아래에 패널을 배치합니다. `config.yaml`의 경우 커서 아래 필드가 하는 역할, 파일 구조, 저장되지 않은 변경 사항을 보여줍니다. ignore 파일의 경우 패턴이 현재 무엇을 숨기고 있는지 나열합니다. `Cmd+S` / `Ctrl+S`로 저장합니다. **Audit -> Rules -> Edit YAML** 아래의 rules 편집기에는 동일한 패널과 함께, 붙여넣은 줄에 대해 rule의 regex를 실행하는 **Test** 탭이 있습니다.
+**Files** 탭은 편집기 옆에, 좁은 창에서는 아래에 패널을 배치합니다. `config.yaml`의 경우 커서 아래 필드가 하는 역할, 파일 구조, 저장되지 않은 변경 사항을 보여줍니다. ignore 파일의 경우 패턴이 현재 무엇을 숨기고 있는지 나열합니다. `Cmd+S` / `Ctrl+S`로 저장합니다. 파일을 연 뒤 `config.yaml`이 변경되었다면(예: 터미널에서 target을 추가한 경우) 저장해도 아무것도 기록되지 않고, 입력한 텍스트는 유지되며, 현재 파일을 다시 불러올 수 있습니다. 저장에 성공하면 교체된 버전이 [파일 이력](./backup.md#file-history)에 남습니다. **Audit -> Rules -> Edit YAML** 아래의 rules 편집기에는 동일한 패널과 함께, 붙여넣은 줄에 대해 rule의 regex를 실행하는 **Test** 탭이 있습니다.
 
 ### 테마 시스템
 

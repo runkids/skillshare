@@ -101,7 +101,7 @@ timestamp 就是 `--list` 显示的文件夹名称。整个快照都会被删除
 
 ### 文件历史 {#file-history}
 
-skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。
+skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，在 dashboard 编辑器中保存的 `config.yaml`，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。
 
 ```bash
 skillshare backup files                                   # 有已保存版本的文件
