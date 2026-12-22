@@ -86,16 +86,13 @@ func countVariantRoutes(skills []DiscoveredSkill, agent string, targets map[stri
 	counts := make(map[string]int)
 	exact := make(map[string]bool)
 	for _, skill := range skills {
-		if skill.variantRouting && skill.VariantAgent == agent {
+		if skill.VariantAgent == agent {
 			exact[skill.LogicalID] = true
-			counts[skill.LogicalID]++
 		}
 	}
-	if agent == "universal" {
-		for _, skill := range skills {
-			if skill.variantRouting && !exact[skill.LogicalID] && skill.routesTo(agent, targets, false) {
-				counts[skill.LogicalID]++
-			}
+	for _, skill := range skills {
+		if skill.variantRouting && skill.routesTo(agent, targets, exact[skill.LogicalID]) {
+			counts[skill.LogicalID]++
 		}
 	}
 	return counts, exact

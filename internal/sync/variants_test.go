@@ -557,6 +557,8 @@ func TestTrackedHostExplicitTargetsAndOverrides(t *testing.T) {
 		}
 		writeSkillMD(t, filepath.Join(src, "_repo/codex/skills", name), content)
 	}
+	writeSkillMD(t, filepath.Join(src, "_repo/agents/skills/demo"), "---\nmetadata:\n  targets: [universal]\n---\n# Universal")
+	writeSkillMD(t, filepath.Join(src, "_repo/codex/skills/demo"), "# Codex")
 	store := install.NewMetadataStore()
 	store.SetTargetOverride("_repo/codex/skills/override", []string{"codex"})
 	if err := store.Save(src); err != nil {
@@ -566,14 +568,19 @@ func TestTrackedHostExplicitTargetsAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	universal, err := SelectTargetSkills(skills, "universal", config.ResourceTargetConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, universal, []string{"_repo__agents__skills__demo", "_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
 	got, err := SelectTargetSkills(skills, "codex-work", config.ResourceTargetConfig{Agent: "codex"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertFlatNames(t, got, []string{"_repo__codex__skills__inferred"})
+	assertFlatNames(t, got, []string{"_repo__codex__skills__demo", "_repo__codex__skills__inferred"})
 	got, err = SelectTargetSkills(skills, "codex", config.ResourceTargetConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertFlatNames(t, got, []string{"_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
+	assertFlatNames(t, got, []string{"_repo__agents__skills__demo", "_repo__codex__skills__demo", "_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
 }
