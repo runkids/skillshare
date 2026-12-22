@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,12 @@ func TestAnalyzeBySkill(t *testing.T) {
 	rows := groupBySkill(entries, make([]*usage.Target, len(entries)), nil, "/src", opts)
 	if len(rows) != 2 || rows[0].UnusedTokens != 45 || len(rows[0].Targets) != 2 || rows[0].Loads == nil || *rows[0].Loads != 0 || rows[1].Source != "cursor:review (claude.ai)" || rows[1].Loads != nil || rows[1].UnusedTokens != 0 {
 		t.Fatalf("rows: %+v", rows)
+	}
+	entries[0].Skills[0].description = strings.Repeat("a", 2048)
+	entries[0].Skills[0].DescriptionTokens = 513
+	row := groupBySkill(entries[:1], nil, map[string]config.TargetConfig{"claude": {}}, "/src", opts)[0]
+	if row.UnusedTokens != 385 || row.Targets[0].ListingTokens != 385 {
+		t.Errorf("Claude listing = %d, unused = %d, want 385", row.Targets[0].ListingTokens, row.UnusedTokens)
 	}
 }
 

@@ -47,8 +47,8 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 	byPath := map[string]*skillRow{}
 	resolver := listing.NewResolver(targets)
 	type listingKey struct {
-		row *skillRow
-		id  string
+		row           *skillRow
+		id, configDir string
 	}
 	type listingUsage struct {
 		cost   int
@@ -86,7 +86,8 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				byPath[s.path] = r
 				rows = append(rows, r)
 			}
-			cell := skillCell{Target: e.Name, ListingTokens: s.DescriptionTokens, BodyTokens: s.BodyTokens, Usage: s.Usage}
+			cost := listing.Measure([]listing.Skill{{Tokens: s.DescriptionTokens, Description: s.description}}, config.ListingUnitTokens, spec.DescriptionCapChars)
+			cell := skillCell{Target: e.Name, ListingTokens: cost, BodyTokens: s.BodyTokens, Usage: s.Usage}
 			if spec.HidesManualOnly && s.manualOnly {
 				cell.ListingTokens = 0
 			}
@@ -97,15 +98,13 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				if e.Usage != nil {
 					cell.Who, cell.From = e.Usage.Who, e.Usage.From
 				}
-				key := listingKey{r, id}
-				loaded := u.Count > 0
-				// Universal also reads Pi's logs. When Codex has sessions,
-				// only its loads clear the listing universal represents.
-				if loaded && spec.Via != "" && slices.Contains(cell.From, spec.Agent) {
-					loaded = used[i].LoadedBy(j, spec.Agent)
+				// Universal can report Pi loads, but represents only Codex's listing.
+				if spec.Via == "" || slices.Contains(cell.From, spec.Agent) {
+					key := listingKey{r, id, target.ConfigDir}
+					prev := listings[key]
+					loaded := u.Count > 0 && (spec.Via == "" || used[i].LoadedBy(j, spec.Agent))
+					listings[key] = listingUsage{max(prev.cost, cell.ListingTokens), prev.loaded || loaded}
 				}
-				prev := listings[key]
-				listings[key] = listingUsage{max(prev.cost, cell.ListingTokens), prev.loaded || loaded}
 				if u.Count > 0 {
 					if r.seen == nil {
 						r.seen = make(usage.LoadSet)

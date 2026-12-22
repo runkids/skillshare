@@ -165,15 +165,15 @@ type TargetUsage struct {
 
 // index answers how often the skill in a folder was loaded.
 type index struct {
-	agent   string
+	source  Source
 	events  []Event
 	byDir   map[string][]int
 	real    map[string]string // a folder's parent to its real path, "" when it has none
 	counted map[int][]string  // an event to the targets that counted it
 }
 
-func newIndex(agent string, events []Event) *index {
-	ix := &index{agent: agent, events: events, byDir: map[string][]int{}, real: map[string]string{}, counted: map[int][]string{}}
+func newIndex(src Source, events []Event) *index {
+	ix := &index{source: src, events: events, byDir: map[string][]int{}, real: map[string]string{}, counted: map[int][]string{}}
 	for i, e := range events {
 		for _, key := range ix.dirKeys(e.Dir) {
 			ix.byDir[key] = append(ix.byDir[key], i)
@@ -312,13 +312,13 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 		if !done {
 			report := r.scan(src)
 			if report.Sessions > 0 {
-				ix = newIndex(src.Agent, report.Events)
+				ix = newIndex(src, report.Events)
 			}
 			r.indexes[src] = ix
 		}
 		if ix != nil {
 			ixs = append(ixs, ix)
-			who = who && ix.agent == "claude"
+			who = who && src.Agent == "claude"
 			if agent == "" && !slices.Contains(from, src.Agent) {
 				from = append(from, src.Agent)
 			}
@@ -404,11 +404,12 @@ func (t *Target) Skill(skillPath, folder string, alwaysLoadedTokens int) *SkillU
 	return u
 }
 
-// LoadedBy reports whether the named agent loaded the i-th skill passed to
+// LoadedBy reports whether the named agent’s default account loaded the i-th skill passed to
 // Skill. A target such as universal can count events from several agents.
 func (t *Target) LoadedBy(i int, agent string) bool {
+	want := Source{Agent: agent, ConfigDir: configDir(agent, "")}
 	for _, l := range t.skills[i].loads {
-		if l.ix.agent == agent {
+		if l.ix.source == want {
 			return true
 		}
 	}

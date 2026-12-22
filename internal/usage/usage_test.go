@@ -284,7 +284,7 @@ func TestIndexLookup_KeepsTargetsSharingOneSourceApart(t *testing.T) {
 			t.Skip("symlinks unavailable:", err)
 		}
 	}
-	ix := newIndex("claude", []Event{
+	ix := newIndex(Source{Agent: "claude"}, []Event{
 		{Dir: global, At: now, Who: ByAgent},
 		{Dir: global, At: now.Add(time.Hour), Who: ByUser},
 		{Dir: project, At: now},
@@ -306,7 +306,7 @@ func TestIndexLookup_MatchesAFolderReachedThroughALinkedParent(t *testing.T) {
 	if err := os.Symlink(filepath.Join(root, "real"), filepath.Join(root, "alias")); err != nil {
 		t.Skip("symlinks unavailable:", err)
 	}
-	ix := newIndex("pi", []Event{{Dir: filepath.Join(root, "alias", "skills", "review"), At: now}})
+	ix := newIndex(Source{Agent: "pi"}, []Event{{Dir: filepath.Join(root, "alias", "skills", "review"), At: now}})
 
 	if got, _ := ix.lookup([]string{filepath.Join(root, "real", "skills", "review")}, "t"); got.Count != 1 {
 		t.Fatalf("count = %d, want 1", got.Count)
@@ -389,7 +389,7 @@ func TestTargetSkill_CountsALoadFromTheLinkedSkillsRealFolder(t *testing.T) {
 	if err := os.Symlink(external, source); err != nil {
 		t.Skip("symlinks unavailable:", err)
 	}
-	target := &Target{ixs: []*index{newIndex("codex", []Event{{Dir: external, At: now}})}, roots: []string{filepath.Join(root, "target")}}
+	target := &Target{ixs: []*index{newIndex(Source{Agent: "codex"}, []Event{{Dir: external, At: now}})}, roots: []string{filepath.Join(root, "target")}}
 
 	if got := target.Skill(source, "review", 10).Count; got != 1 {
 		t.Fatalf("count = %d, want 1", got)

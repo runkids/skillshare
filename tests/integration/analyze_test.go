@@ -740,8 +740,7 @@ targets:
   universal:
     path: ` + shared + `
 `)
-	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
-		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
+	writeAnalyzeLog(sb, "codex", ".codex", shared+"/review")
 
 	grouped := sb.RunCLI("analyze", "--by-skill", "--json")
 	grouped.AssertSuccess(t)
@@ -953,8 +952,7 @@ func TestAnalyze_BySkillCountsSharedUnusedListingOnce(t *testing.T) {
 	sb.CreateSkill("idle", map[string]string{"SKILL.md": analyzeCleanSkill})
 	shared := filepath.Join(sb.Home, ".agents", "skills")
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  codex:\n    path: " + shared + "\n  universal:\n    path: " + shared + "\n")
-	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
-		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/other/SKILL.md\"]}"}}`+"\n")
+	writeAnalyzeLog(sb, "codex", ".codex", shared+"/other")
 
 	result := sb.RunCLI("analyze", "--by-skill=unused", "--json")
 	result.AssertSuccess(t)
@@ -975,26 +973,53 @@ func TestAnalyze_BySkillCountsSharedUnusedListingOnce(t *testing.T) {
 	}
 }
 
+func writeAnalyzeLog(sb *testutil.Sandbox, agent, dir, skill string) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	if agent == "codex" {
+		sb.WriteFile(filepath.Join(sb.Home, dir, "sessions", "2026", "12", "01", "rollout-a.jsonl"),
+			`{"timestamp":"`+now+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+skill+`/SKILL.md\"]}"}}`+"\n")
+	} else {
+		sb.WriteFile(filepath.Join(sb.Home, dir, "sessions", "p", "a.jsonl"),
+			`{"type":"message","timestamp":"`+now+`","message":{"role":"assistant","content":[{"type":"toolCall","name":"read","arguments":{"path":"`+skill+`/SKILL.md"}}]}}`+"\n")
+	}
+}
+
 func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
-	for _, names := range [][]string{{"codex", "pi"}, {"codex", "pi", "universal"}} {
-		t.Run(strings.Join(names, "-"), func(t *testing.T) {
+	type session struct{ agent, dir, skill string }
+	codex := session{"codex", ".codex", "codex-only"}
+	pi := session{"pi", ".pi/agent", "pi-only"}
+	for _, tc := range []struct {
+		name  string
+		names []string
+		logs  []session
+		idle  int
+	}{
+		{"both", []string{"codex", "pi"}, []session{codex, pi}, 2},
+		{"universal", []string{"codex", "pi", "universal"}, []session{codex, pi}, 2},
+		{"pi sessions only", []string{"codex", "pi", "universal"}, []session{pi}, 1},
+		{"pi accounts", []string{"pi", "pi-work"}, []session{pi, {"pi", ".pi-work", "codex-only"}}, 2},
+		{"codex accounts", []string{"universal", "codex-work"}, []session{codex, {"codex", ".codex-work", "pi-only"}}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			names := tc.names
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 			shared := filepath.Join(sb.Home, ".agents", "skills")
 			cfg := "source: " + sb.SourcePath + "\ntargets:\n"
 			for _, name := range names {
-				cfg += "  " + name + ":\n    path: " + shared + "\n"
+				cfg += "  " + name + ":\n    skills:\n      path: " + shared + "\n"
+				if agent, ok := strings.CutSuffix(name, "-work"); ok {
+					cfg += "    agent: " + agent + "\n    config_dir: ~/." + name + "\n"
+				}
 			}
 			sb.WriteConfig(cfg)
 			for _, skill := range []string{"idle", "codex-only", "pi-only"} {
 				sb.CreateSkill(skill, map[string]string{"SKILL.md": analyzeCleanSkill})
 			}
-			now := time.Now().UTC().Format(time.RFC3339)
-			sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
-				`{"timestamp":"`+now+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/codex-only/SKILL.md\"]}"}}`+"\n")
-			sb.WriteFile(filepath.Join(sb.Home, ".pi", "agent", "sessions", "p", "a.jsonl"),
-				`{"type":"message","timestamp":"`+now+`","message":{"role":"assistant","content":[{"type":"toolCall","name":"read","arguments":{"path":"`+shared+`/pi-only/SKILL.md"}}]}}`+"\n")
-
+			for _, log := range tc.logs {
+				writeAnalyzeLog(sb, log.agent, log.dir, filepath.Join(shared, log.skill))
+			}
 			result := sb.RunCLI("analyze", "--by-skill=unused", "--json")
 			result.AssertSuccess(t)
 			var report struct {
@@ -1013,9 +1038,11 @@ func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
 				if len(row.Targets) != len(names) || row.Targets[0].Listing == 0 {
 					t.Fatalf("unexpected listings: %+v", row)
 				}
-				want := row.Targets[0].Listing
-				if row.Name == "idle" {
-					want *= 2
+				want := tc.idle * row.Targets[0].Listing
+				for _, log := range tc.logs {
+					if row.Name == log.skill {
+						want -= row.Targets[0].Listing
+					}
 				}
 				if row.Unused != want {
 					t.Errorf("%s unused tokens = %d, want %d", row.Name, row.Unused, want)
@@ -1028,13 +1055,15 @@ func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
 func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	sb.CreateSkill("team/review/child", map[string]string{"SKILL.md": analyzeCleanSkill})
 	sb.CreateSkill("team/review", map[string]string{"SKILL.md": analyzeCleanSkill})
 	claude, cursor := sb.CreateTarget("claude"), sb.CreateTarget("cursor")
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n    mode: copy\n  cursor:\n    path: " + cursor + "\n    mode: copy\n")
 	sb.RunCLI("sync").AssertSuccess(t)
 	sb.RunCLI("target", "claude", "--skills=false").AssertSuccess(t)
 	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "demo", "session.jsonl"),
-		claudeSkillLoad("review", filepath.Join(claude, "team__review"), "toolu_1"))
+		claudeSkillLoad("review", filepath.Join(claude, "team__review"), "toolu_1")+
+			claudeSkillLoad("child", filepath.Join(claude, "team__review", "child"), "toolu_2"))
 
 	result := sb.RunCLI("analyze", "--by-skill", "--json")
 	result.AssertSuccess(t)
@@ -1045,7 +1074,14 @@ func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
 			Targets []json.RawMessage `json:"targets"`
 		} `json:"skills"`
 	}
-	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil || len(report.Skills) != 1 || report.Skills[0].Source != "team/review" || report.Skills[0].Loads != 1 || len(report.Skills[0].Targets) != 2 {
-		t.Fatalf("expected one source with the retained copy's load: %s (%v)", result.Stdout, err)
+	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil || len(report.Skills) != 2 {
+		t.Fatalf("expected two sources with their retained copies: %s (%v)", result.Stdout, err)
+	}
+	// Claude retains both the nested child and its flattened copy.
+	for i, source := range []string{"team/review", "team/review/child"} {
+		row := report.Skills[i]
+		if row.Source != source || row.Loads != 1 || len(row.Targets) != []int{2, 3}[i] {
+			t.Errorf("unexpected retained copies for %s: %+v", source, row)
+		}
 	}
 }
