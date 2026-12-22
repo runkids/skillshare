@@ -361,12 +361,8 @@ func TestCopiesLeftWarning_FolderLinkToEmptySourceLeavesNothing(t *testing.T) {
 
 func TestSkillsUnlinkKind_InspectionError(t *testing.T) {
 	root := t.TempDir()
-	// A looping parent makes Lstat fail even when running as root.
-	parent := filepath.Join(root, "loop")
-	if err := os.Symlink(parent, parent); err != nil {
-		t.Fatal(err)
-	}
-	if got := skillsUnlinkKind(filepath.Join(parent, "skills"), root); got != unlinkSkillLinks {
+	// An embedded NUL makes Lstat return EINVAL on Unix and Windows, even as root.
+	if got := skillsUnlinkKind(filepath.Join(root, "skills\x00"), root); got != unlinkSkillLinks {
 		t.Fatalf("expected inspection error to reach DetachSkillsTarget, got kind %v", got)
 	}
 }
