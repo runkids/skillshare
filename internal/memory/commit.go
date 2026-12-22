@@ -14,7 +14,7 @@ import (
 // Lock outside the synced notes because renaming a draft replaces the note inode.
 // The first write may precede any backup that would create the state directory.
 func lockWrites() (*flock.Flock, error) {
-	state := config.StateDir()
+	state := config.ProjectStateDir()
 	if err := os.MkdirAll(state, 0700); err != nil {
 		return nil, err
 	}

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	syncpkg "skillshare/internal/sync"
 )
@@ -149,19 +151,82 @@ func TestNoteMutationsTimeOutOnHeldLock(t *testing.T) {
 	}
 	defer lock.Close()
 
-	results := make(chan error, 3)
-	go func() {
-		_, err := Write(root, note.Path, "edited", note.Version)
-		results <- err
-	}()
-	go func() { results <- Delete(root, note.Path, note.Version) }()
-	go func() {
-		_, err := Move(root, note.Path, "moved.md", note.Version)
-		results <- err
-	}()
-	for range 3 {
-		if err := <-results; !errors.Is(err, context.DeadlineExceeded) {
-			t.Errorf("expected lock timeout, got %v", err)
+	synctest.Test(t, func(t *testing.T) {
+		_, writeErr := Write(root, note.Path, "edited", note.Version)
+		deleteErr := Delete(root, note.Path, note.Version)
+		_, moveErr := Move(root, note.Path, "moved.md", note.Version)
+		for op, err := range map[string]error{"write": writeErr, "delete": deleteErr, "move": moveErr} {
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("%s: expected lock timeout, got %v", op, err)
+			}
 		}
+	})
+}
+
+func TestWriteLockUsesLocalWindowsState(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows default state location")
+	}
+	local := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", local)
+	lock, err := lockWrites()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if _, err := os.Stat(filepath.Join(local, "skillshare", "state", "memory-write.lock")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWriteConcurrentRemoval(t *testing.T) {
+	for _, op := range []string{"delete", "move"} {
+		t.Run(op, func(t *testing.T) {
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
+			root := t.TempDir()
+			note, err := Write(root, "note.md", "original", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := make(chan struct{})
+			saved := make(chan error, 1)
+			go func() {
+				<-start
+				_, err := Write(root, note.Path, "edited", note.Version)
+				saved <- err
+			}()
+			close(start)
+			if op == "move" {
+				_, err = Move(root, note.Path, "moved.md", note.Version)
+			} else {
+				err = Delete(root, note.Path, note.Version)
+			}
+			saveErr := <-saved
+			switch {
+			case saveErr == nil && errors.Is(err, ErrConflict):
+				got, err := Read(root, note.Path)
+				if err != nil || got.Content != "edited" {
+					t.Fatalf("saved edit lost: %q, %v", got.Content, err)
+				}
+			case err == nil && errors.Is(saveErr, ErrConflict):
+				if _, err := Read(root, note.Path); !os.IsNotExist(err) {
+					t.Fatalf("expected missing source, got %v", err)
+				}
+			default:
+				t.Fatalf("write = %v, %s = %v", saveErr, op, err)
+			}
+			if op == "delete" {
+				return
+			}
+			moved, readErr := Read(root, "moved.md")
+			if saveErr == nil && !os.IsNotExist(readErr) {
+				t.Fatalf("expected missing destination, got %v", readErr)
+			}
+			if err == nil && (readErr != nil || moved.Content != note.Content) {
+				t.Fatalf("moved note = %q, %v", moved.Content, readErr)
+			}
+		})
 	}
 }
