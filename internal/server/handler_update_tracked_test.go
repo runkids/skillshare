@@ -335,6 +335,31 @@ func TestUpdateSingle_MissingTrackedCheckoutIsError(t *testing.T) {
 	}
 }
 
+// The Updates page updates by name through the stream, which must not reinstall
+// over a tracked repo synced without its .git (#1534).
+func TestHandleUpdateStream_TrackedRepoWithoutGitKeepsEdits(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.s.skillsStore.Set("_team", &install.MetadataEntry{Source: "file://" + f.remote, Tracked: true})
+	if err := f.s.skillsStore.Save(filepath.Dir(f.repo)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(f.repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(local, []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := runFollowUpdate(t, f.s, true, "_team")
+	if data, _ := os.ReadFile(local); string(data) != "local edit\n" {
+		t.Errorf("local edit was lost: %q", data)
+	}
+	if len(got) != 1 || got[0].Action != "error" || !strings.Contains(got[0].Message, install.MissingGitReason) {
+		t.Errorf("got %+v, want the missing Git data refusal", got)
+	}
+}
+
 // A standalone skill installed as a full checkout is not a tracked repo; its
 // regular update records the new version (Codex review on #474).
 func TestUpdateSingle_UntrackedCheckoutUpdatesAsSkill(t *testing.T) {

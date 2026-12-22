@@ -227,12 +227,6 @@ func (s *Server) updateSingleByKind(name, kind string, force, skipAudit, merge b
 	// tracked state, so checkouts go to the tracked-repo update. A tracked repo
 	// whose checkout is gone is not reinstalled, nor matched by basename.
 	if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != "" && !install.IsTrackedCheckout(skillPath) {
-		if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) {
-			if install.CanRestoreGit(skillPath) {
-				return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install' to restore it", name, install.MissingGitReason)}
-			}
-			return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name)}
-		}
 		return s.updateRegularSkill(name, skillPath, force, skipAudit, merge, walk.Follow)
 	}
 
@@ -512,6 +506,26 @@ func (s *Server) updateRegularSkill(name, skillPath string, force, skipAudit, me
 	return s.reinstallRegularSkill(name, skillPath, "", force, skipAudit, merge, follow...)
 }
 
+// reinstallRefusal says why name must not be reinstalled from its record, or
+// returns nil when it may be.
+func reinstallRefusal(name, skillPath string, entry *install.MetadataEntry) *updateResultItem {
+	refuse := func(message string) *updateResultItem {
+		return &updateResultItem{Name: name, Action: "error", Message: message}
+	}
+	// A reinstall would replace a tracked repo's folder, local edits included.
+	if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) && !install.IsTrackedCheckout(skillPath) {
+		if install.CanRestoreGit(skillPath) {
+			return refuse(fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install' to restore it", name, install.MissingGitReason))
+		}
+		return refuse(fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name))
+	}
+	// A reinstall would drop the bundle ownership; the bundle updates its skills.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return refuse(bErr.Error())
+	}
+	return nil
+}
+
 // reinstallRegularSkill reinstalls a skill from its recorded source, from
 // branch when set and from the recorded branch otherwise.
 func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, skipAudit, merge bool, follow ...*sourcewalk.Follow) updateResultItem {
@@ -522,9 +536,8 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
 	}
-	// A reinstall would drop the bundle ownership; the bundle updates its skills.
-	if bErr := install.BundleSkillError(name, entry); bErr != nil {
-		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
+	if refusal := reinstallRefusal(name, skillPath, entry); refusal != nil {
+		return *refusal
 	}
 	modified := !force && entry.LocallyModified(skillPath, follow...)
 	if modified && !merge {
