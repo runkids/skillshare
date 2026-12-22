@@ -477,3 +477,13 @@ func TestRestore_RefusesFolderReplacedByInit(t *testing.T) {
 		t.Errorf("restore wrote into the source: %v", left)
 	}
 }
+
+func TestMoveToTrash_MissingSource(t *testing.T) {
+	base := t.TempDir()
+	if _, err := MoveToTrash(filepath.Join(base, "missing"), "missing", base); err == nil {
+		t.Fatal("expected missing source error")
+	}
+	if entries := List(base); len(entries) != 0 {
+		t.Fatalf("unexpected trash: %v", entries)
+	}
+}

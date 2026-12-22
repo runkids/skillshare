@@ -177,6 +177,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # 只移除一次 frontend，包含其中的 hooks
 ```
 
 ## 插件 bundle 的 Skill

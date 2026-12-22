@@ -3,13 +3,18 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
+	"skillshare/internal/trash"
 )
 
 func TestUninstallProject_RemovesSkill(t *testing.T) {
@@ -250,4 +255,115 @@ func TestUninstallProject_GroupDirWithTrailingSlash_RemovesConfigEntries(t *test
 	if !store.Has("keep") {
 		t.Error("metadata should still contain keep from other group")
 	}
+}
+
+func TestUninstall_Overlap(t *testing.T) {
+	for _, name := range []string{"team/../other", ".//team"} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			for _, skill := range []string{"team", "other"} {
+				sb.CreateProjectSkill(root, skill, map[string]string{"SKILL.md": "# skill"})
+			}
+			sb.RunCLIInDir(root, "uninstall", "-p", "-f", name).AssertFailure(t)
+			if entries := trash.List(trash.ProjectTrashDir(root)); len(entries) != 0 {
+				t.Fatalf("unexpected trash: %v", entries)
+			}
+		})
+	}
+	for _, tc := range []struct{ args, want []string }{
+		{[]string{"org/team/alpha", "org//team"}, []string{"org//team"}},
+		{[]string{"Team/alpha", "team"}, []string{"team"}},
+		{[]string{"team", "--group", "team"}, []string{"team"}},
+		{[]string{"team", "team-b"}, []string{"team", "team-b"}},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			folder := filepath.ToSlash(filepath.Clean(tc.want[0]))
+			children := []string{folder + "/alpha", folder + "/beta"}
+			for _, name := range append(children, "team-b") {
+				sb.CreateProjectSkill(root, name, map[string]string{"SKILL.md": "# " + name})
+			}
+			if tc.args[0] == "Team/alpha" && !sb.FileExists(filepath.Join(root, ".skillshare", "skills", "Team", "alpha", "SKILL.md")) {
+				t.Skip("case-sensitive volume")
+			}
+			for _, dry := range []bool{true, false} {
+				args := append([]string{"uninstall", "-p", "-f", "--json"}, tc.args...)
+				if dry {
+					args = append(args, "--dry-run")
+				}
+				result := sb.RunCLIInDir(root, args...)
+				result.AssertSuccess(t)
+				var body struct{ Removed, Failed []string }
+				if err := json.Unmarshal([]byte(result.Stdout), &body); err != nil || !slices.Equal(body.Removed, tc.want) || len(body.Failed) != 0 {
+					t.Fatalf("unexpected uninstall result: %s", result.Stdout)
+				}
+			}
+			logs, err := oplog.Read(config.ProjectConfigPath(root), oplog.OpsFile, 1)
+			if err != nil || len(logs) != 1 || logs[0].Status != "ok" {
+				t.Fatalf("uninstall log: %v %v", logs, err)
+			}
+			if entries := trash.List(trash.ProjectTrashDir(root)); len(entries) != len(tc.want) {
+				t.Fatalf("unexpected trash: %v", entries)
+			}
+			if strings.Contains(folder, "/") {
+				sb.RunCLIInDir(root, "trash", "restore", folder, "-p").AssertSuccess(t)
+				for _, name := range children {
+					data, err := os.ReadFile(filepath.Join(root, ".skillshare", "skills", name, "SKILL.md"))
+					if err != nil || string(data) != "# "+name {
+						t.Errorf("restored %s: %q %v", name, data, err)
+					}
+				}
+			}
+		})
+	}
+
+	t.Run("FollowedLink", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		checkout := filepath.Join(sb.Root, "code", "dev-skills")
+		sb.WriteFile(filepath.Join(checkout, "alpha", "SKILL.md"), "# alpha")
+		sb.CreateSymlink(checkout, filepath.Join(sb.SourcePath, "dev"))
+		sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
+		sb.RunCLI("uninstall", "dev/alpha", "dev", "--force").AssertSuccess(t)
+		if entries := trash.List(filepath.Join(sb.Home, ".local/share/skillshare/trash")); len(entries) != 2 {
+			t.Fatalf("expected both child and link in trash: %v", entries)
+		}
+	})
+
+	t.Run("DeclarationChild", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		sb.CreateSkill("_team/child", map[string]string{"SKILL.md": "# child"})
+		store := install.NewMetadataStore()
+		store.Set("_team", &install.MetadataEntry{Source: "https://example.invalid/unreachable.git", Tracked: true})
+		if err := store.Save(sb.SourcePath); err != nil {
+			t.Fatal(err)
+		}
+		sb.RunCLI("uninstall", "_team", "_team/child", "-g", "-f").AssertSuccess(t)
+		entries := trash.List(filepath.Join(sb.Home, ".local/share/skillshare/trash"))
+		if len(entries) != 1 || entries[0].Name != "_team/child" {
+			t.Fatalf("unexpected trash: %v", entries)
+		}
+	})
+
+	t.Run("SymlinkedSource", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		sb.CreateSkill("team/alpha", map[string]string{"SKILL.md": "# alpha"})
+		source := filepath.Join(sb.Root, "linked-source")
+		sb.CreateSymlink(sb.SourcePath, source)
+		sb.WriteConfig("source: " + source + "\ntargets: {}\n")
+		result := sb.RunCLI("uninstall", "team", "--group", "team", "-g", "-f")
+		result.AssertSuccess(t)
+		result.AssertOutputNotContains(t, "team/alpha")
+		entries := trash.List(filepath.Join(sb.Home, ".local/share/skillshare/trash"))
+		if len(entries) != 1 || entries[0].Name != "team" {
+			t.Fatalf("unexpected trash: %v", entries)
+		}
+	})
 }

@@ -589,9 +589,9 @@ func uninstallOpNames(args []string) []string {
 	return names
 }
 
-func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun bool, start time.Time, cmdErr error) {
+func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun, incomplete bool, start time.Time, cmdErr error) {
 	status := statusFromErr(cmdErr)
-	if succeeded > 0 && succeeded < len(names) {
+	if succeeded > 0 && incomplete {
 		status = "partial"
 	}
 	e := oplog.NewEntry("uninstall", status, time.Since(start))

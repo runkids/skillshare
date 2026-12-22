@@ -46,7 +46,7 @@ func TestUninstall_ResultOutput(t *testing.T) {
 		if dryRun {
 			count = 0
 		}
-		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, time.Now(), nil)
+		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, false, time.Now(), nil)
 		entries, err := oplog.Read(cfgPath, oplog.OpsFile, 1)
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("read uninstall log: %v %v", entries, err)

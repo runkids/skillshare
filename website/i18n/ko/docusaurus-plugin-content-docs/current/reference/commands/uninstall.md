@@ -172,6 +172,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # hooks를 포함한 frontend를 한 번만 삭제
 ```
 
 ## 플러그인 번들 skill

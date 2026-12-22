@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
+	"skillshare/internal/utils"
 )
 
 // uninstallMode holds what differs between global and project skill uninstall.
@@ -213,6 +216,24 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 	}
 }
 
+// A declaration moves no folder, and moving a link leaves its contents behind.
+func collapseTargets(targets []*uninstallTarget) []*uninstallTarget {
+	var folders []os.FileInfo
+	for _, target := range targets {
+		if info, err := os.Lstat(target.path); err == nil && !target.declaration && !utils.IsSymlinkOrJunction(target.path) {
+			folders = append(folders, info)
+		}
+	}
+	return slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
+		for dir := filepath.Dir(child.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 // runUninstallSkills resolves, checks, confirms and removes skills for either
 // mode. rawArgs feed the oplog entry.
 func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []string, start time.Time) error {
@@ -365,6 +386,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 
+	targets = collapseTargets(targets)
+
 	// --- Phase 2: VALIDATE ---
 	if len(targets) == 0 {
 		var noTargetsErr error
@@ -495,7 +518,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if opts.dryRun {
 		if opts.jsonOutput {
 			dryRunNames, records := uninstallNames(targets)
-			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, start, nil)
+			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, false, start, nil)
 			return jsonResult(dryRunNames, records, resolveWarnings, preflightSkipped, true, nil)
 		}
 		names := make([]string, len(targets))
@@ -622,7 +645,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
-	logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), len(succeeded), records, false, start, finalErr)
+	incomplete := len(failed) > 0 || preflightSkipped > 0 || len(resolveWarnings) > 0
+	logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), len(succeeded), records, false, incomplete, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
