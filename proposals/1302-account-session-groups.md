@@ -42,11 +42,13 @@ The lists would live in `internal/config/targets.yaml`. `sync` links only shared
 
 Claude Code sources: [directory reference](https://code.claude.com/docs/en/claude-directory), [credential storage](https://code.claude.com/docs/en/authentication#credential-management). Codex sources, at 0.179.0: [`auth.json`](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/login/src/auth/storage.rs#L178), [`.credentials.json`](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/config/src/types.rs#L176), [`secrets`](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/secrets/src/local.rs#L207).
 
-**Codex write locks.** Codex keeps a lock per session in [`thread-writer-locks`](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/rollout/src/writer_lock.rs#L40) in each account's directory. Sharing `sessions` without it would let two accounts write one session at once, so `sync` links it first and removes that link last. Other accounts cannot see a lock taken before the link was made, so `sync` never replaces a member's own non-empty lock folder.
+**Codex write locks.** Codex keeps a lock per session in [`thread-writer-locks`](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/rollout/src/writer_lock.rs#L40) in each account's directory. Sharing `sessions` without it would let two accounts write one session at once, so `sync` links it first and removes that link last. Other accounts cannot see a lock taken before the link was made, so `sync` never replaces a member's own lock folder that holds a session's lock.
 
 **Codex memory cannot be shared this way**, though the issue asks for it. Codex [refuses a `memories` folder that is a link](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/memories/write/src/lib.rs#L138), and [deletes session summaries](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/memories/write/src/storage.rs#L80) missing from the account's own database, so two accounts would delete each other's. Skillshare never links `memories` or `memories_v2`. They are not credentials, so a link there neither refuses a group nor shows in `doctor`.
 
-Also left out:
+**Codex may not list shared sessions.** For an account that already has a database, `codex resume` [scans the shared folder only when the database has no matching session](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/resume_picker.rs#L1959), by default for the current folder. `codex resume <id>` still finds them.
+
+Left out besides Codex memory:
 
 - **Claude Code `sessions` and `session-env`.** They track running processes and save hook variables, which can include secrets.
 - **Single files.** Linking a file on Windows needs Developer Mode or administrator rights, so Skillshare does not share prompt recall (`history.jsonl`), Codex session names or Codex databases.
@@ -67,13 +69,13 @@ Global `sync` and `sync --all` act on groups. `sync agents`, `sync extras`, the 
 |---|---|
 | Two members with history, or history outside the home | Refuses the group and names each folder with history. The user picks whose to keep and moves the other named folders out of their config directories. If the group already has a home, the kept folders must be in it |
 | Claude Code members whose user `settings.json` files differ in `cleanupPeriodDays` (missing means 30) | Refuses the group and names each value |
-| A member's private entry that is a link, a shared folder in the home that is a link, a missing home, or recorded links into two members | Refuses the group |
+| A member's private entry that is a link, a shared folder in the home that is a link, a missing home, recorded links into two members, or a Codex member whose `sessions` or `archived_sessions` links anywhere but the home's | Refuses the group |
 | Two members that are the same directory, or a member whose directory is or lies inside another's shared folder (links resolved) | Refuses the group |
-| A `thread-writer-locks` outside the home that is not empty, or links anywhere but the home's | Refuses the group and asks the user to quit Codex in that account, then delete the folder (it holds only lock files) or link |
+| A `thread-writer-locks` outside the home that holds any file but `.coordination.lock` (which Codex never removes), or links anywhere but the home's | Refuses the group and asks the user to quit Codex in that account, then delete the folder (it holds only lock files) or link |
 | Another member's directory is missing | Skips that member and names it |
-| A shared folder that is missing or empty in a member | Creates it in the home if needed, then links to it |
+| A shared folder that is missing or empty in a member (`.coordination.lock` does not count) | Creates it in the home if needed, then links to it |
 | A hand-made link that already points at the home's folder | Adopts it, so leaving the group removes it |
-| Any other member link that points elsewhere | Reports it and leaves it, unrecorded. The other folders are still linked |
+| Any other Claude Code member link that points elsewhere | Reports it and leaves it, unrecorded. The other folders are still linked |
 
 A refused group is left unchanged and makes `sync` fail, but skills and other groups still sync. `--dry-run` shows the plan, and `--force` does not override a refusal. The dashboard's sync does the same. The existing `createLink` makes the links, as junctions on Windows.
 
@@ -84,7 +86,7 @@ A refused group is left unchanged and makes `sync` fail, but skills and other gr
 - If the home leaves, it keeps the data and the group dissolves. Skillshare names the accounts that lose access, removes its recorded links and moves nothing. Members that keep the key form a new group at the `sync` after that.
 - Renaming the group on every member keeps the links and home.
 - `doctor` reports a private entry that is a link in every Claude Code and Codex target, grouped or not.
-- Usage counts must count a shared folder once. `sourcesFor` and `SharingLogs` in `internal/usage/usage.go` both compare paths as written, so both must resolve links. The split between accounts is lost.
+- Usage counts must count a shared folder once. Sources are compared by config directory, above the links, so `internal/usage` must count each resolved log folder once across sources. The split between accounts is lost.
 
 ### What users should know
 
@@ -97,6 +99,7 @@ A refused group is left unchanged and makes `sync` fail, but skills and other gr
 ## Alternatives Considered
 
 - **One config directory, a different credential per run.** This needs no Skillshare change, but gives up separate settings and saved logins.
+- **A symlink-mode extra per folder.** `extras` can already link `~/.claude/projects` into another account, but it does not check private entries, detect two histories or order the Codex lock link.
 - **A neutral folder in Skillshare's data directory.** Deleting an account would keep the history, but users would first move folders by hand.
 - **Copying sessions both ways.** Copies can differ, so this needs merging.
 
@@ -109,7 +112,7 @@ A refused group is left unchanged and makes `sync` fail, but skills and other gr
 ## Open Questions
 
 1. Should the history live in a member's directory, as proposed, or in a neutral folder?
-2. Is sharing sessions without memory enough for Codex?
+2. Is sharing sessions enough for Codex without memory, and when `codex resume` may not list them?
 3. Should prompt recall follow the group?
 4. Should there be a CLI flag as well as the YAML key?
 
@@ -117,5 +120,4 @@ To test with throwaway accounts before implementation:
 
 - A session started under one login resumes under the other, in both Agents.
 - Opening one Codex session from both accounts at once is refused through the shared locks, on Windows too, where the link is a junction.
-- Codex lists sessions another account wrote. Its picker [scans the folder only when the account's own database returns nothing](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/resume_picker.rs#L1959).
 - Claude Code still writes memory and plans through a linked folder (it [refuses some writes into linked directories](https://code.claude.com/docs/en/errors#refusing-after-a-symlink-changed)).
