@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectScanRow } from '../../api/client';
-import { scanCounts, scanNote } from './scanView';
+import { opensProject, scanCounts, scanNote } from './scanView';
 
 const row = (path: string, name: string, result: ProjectScanRow['result'], skip?: string) => ({
   root: `/w/suite/${path}`,
@@ -31,6 +31,10 @@ describe('scan review', () => {
     expect(scanNote(row('app-c', 'app-c', 'skipped', 'different'))?.key).toBe(
       'projects.scan.skip.different',
     );
+  });
+
+  it('opens the project of a checkout that got its own config', () => {
+    expect(opensProject(row('app-c', 'app-c', 'skipped', 'own-config'))).toBe(true);
   });
 
   it('leaves an unknown skip code to the server reason', () => {
