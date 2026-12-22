@@ -187,6 +187,19 @@ func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
 	})
 }
 
+func TestCountAgentLinksAndBroken_SharedFlatName(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	nested := writeAgentFile(t, filepath.Join(source, "a"), "b.md")
+	linkAgentFile(t, target, "a__b.md", nested)
+	expected := []resource.DiscoveredResource{
+		{FlatName: "a__b.md", AbsPath: nested},
+		{FlatName: "a__b.md", AbsPath: writeAgentFile(t, source, "a__b.md")},
+	}
+	if linked, broken := targetsummary.CountAgentLinksAndBroken(target, expected); linked != 1 || broken != 0 {
+		t.Errorf("linked = %d, broken = %d, want 1, 0", linked, broken)
+	}
+}
+
 func TestCountAgentLinksAndBroken_ParentAfterSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		// Windows collapses current/.. before following current, so the link opens the expected source.

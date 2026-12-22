@@ -170,9 +170,9 @@ func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 	}
 	// Only links to expected agents' sources count as linked; a leftover link, or
 	// the user's own link with an agent's name, must not stand in for a missing one.
-	want := make(map[string]string, len(expected))
+	want := make(map[string][]string, len(expected))
 	for _, a := range expected {
-		want[a.FlatName] = a.AbsPath
+		want[a.FlatName] = append(want[a.FlatName], a.AbsPath)
 	}
 	for _, e := range entries {
 		if e.IsDir() {
@@ -186,11 +186,15 @@ func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 			continue
 		}
 		// It's a symlink — check if target exists (os.Stat follows symlinks)
-		if info, statErr := os.Stat(path); statErr != nil {
+		info, statErr := os.Stat(path)
+		if statErr != nil {
 			broken++
-		} else if source, ok := want[e.Name()]; ok {
+			continue
+		}
+		for _, source := range want[e.Name()] {
 			if expectedInfo, err := os.Stat(source); err == nil && os.SameFile(info, expectedInfo) {
 				linked++
+				break
 			}
 		}
 	}
