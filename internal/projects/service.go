@@ -323,7 +323,7 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 // clearExtraDelivery takes out what one target of an extra put in its folder
 // and adds it to report, returning each failure. A dry run only lists the
 // targets that exist.
-func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, after []config.ExtraConfig, dryRun bool, report *DetachReport) []string {
+func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, dryRun bool, report *DetachReport) []string {
 	if dryRun {
 		path := target.Path
 		if extra.File != "" {
@@ -351,7 +351,7 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 		}
 		managed = files
 	}
-	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed, after...)
+	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
 	switch {
 	case retained:
 		report.Retained = append(report.Retained, target.Path)
