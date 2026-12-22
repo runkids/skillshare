@@ -64,7 +64,7 @@ func TestPreviewRestoreExtraTarget_PreservesUnmanagedFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := readFile(t, f.Target); p.Kind != RestoreKindContent || p.Content != tc.content || p.Drift || changed || got != tc.content {
+			if got := readFile(t, f.Target); p.Kind != RestoreKindContent || p.Content != tc.content || p.Drift || changed != tc.syncFirst || got != tc.content {
 				t.Fatalf("preview=%+v, restore changed=%v, actual=%q", p, changed, got)
 			}
 		})

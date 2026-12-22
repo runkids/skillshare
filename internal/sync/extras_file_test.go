@@ -180,10 +180,23 @@ func TestRestoreExtraTarget_AfterResolvingIdenticalCopyEdit(t *testing.T) {
 			if _, err := RestoreExtraTarget(f); err != nil {
 				t.Fatal(err)
 			}
-			if got := readFile(t, f.Target); got != "edited" {
-				t.Fatalf("after detach = %q, want edited", got)
+			if got := readFile(t, f.Target); got != "shared" {
+				t.Fatalf("after detach = %q, want shared", got)
 			}
 		})
+	}
+}
+
+func TestExtraFileStatus_SourceEditAfterCollectingUnattachedCopy(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "shared")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+	writeFile(t, f.Target, "local")
+	if err := CollectBackExtraFile(f, ""); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, f.Source, "updated")
+	if got := ExtraFileStatus(f); got != "drift" {
+		t.Fatalf("status = %q, want drift", got)
 	}
 }
 

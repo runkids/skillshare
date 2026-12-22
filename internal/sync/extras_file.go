@@ -195,7 +195,14 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
-			if !dryRun && attached && !isOurExtraCopy(f.Target) {
+			if !dryRun && !attached {
+				if err := recordExtraRestorePoint(f); err != nil {
+					return nil, err
+				}
+				if err := recordExtraWritten(f.Target); err != nil {
+					return nil, fmt.Errorf("failed to record copied file: %w", err)
+				}
+			} else if !dryRun && !isOurExtraCopy(f.Target) {
 				_ = recordExtraWritten(f.Target) // best effort: only saves a later drift backup
 			}
 			result.Synced = 1
