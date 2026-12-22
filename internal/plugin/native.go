@@ -303,11 +303,11 @@ func (s *Service) host(ctx context.Context, target string) Host {
 	return h
 }
 
-// Inventory shows shared policy alongside the locally installed tag and commit.
+// Disabled bindings show saved policy until it can be applied on enable.
 func (d *document) inventoryPackages() map[string]Package {
 	for name, pack := range d.packages {
 		for target, b := range pack.Bindings {
-			if decl, ok := d.intent[name].Bindings[target]; ok {
+			if decl, ok := d.intent[name].Bindings[target]; ok && !b.Selected() {
 				b.Track, b.TagPrefix, b.SourceRef = decl.Track, decl.TagPrefix, decl.SourceRef
 				pack.Bindings[target] = b
 			}

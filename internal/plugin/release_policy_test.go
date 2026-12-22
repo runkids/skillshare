@@ -390,7 +390,7 @@ func TestReleasePolicyManagedDiscovery(t *testing.T) {
 	}
 }
 
-func TestReleasePolicyDisabledIntent(t *testing.T) {
+func TestReleasePolicyInventoryIntent(t *testing.T) {
 	f := newReleaseFlow(t)
 	h, _ := releaseHost(t)
 	r := releaseAddRequest()
@@ -401,14 +401,30 @@ func TestReleasePolicyDisabledIntent(t *testing.T) {
 		t.Errorf("policy preview: %+v", c)
 	}
 	h.apply(req)
-	for _, load := range []func() (*Inventory, error){h.service.Packages, func() (*Inventory, error) { return h.service.Inventory(t.Context()) }} {
-		inv, err := load()
-		if err != nil {
-			t.Fatal(err)
+	other, _ := releaseHost(t)
+	branch := r
+	branch.Track, branch.TagPrefix, branch.SourceRef = "", nil, "main"
+	other.apply(branch)
+	for _, enabled := range []bool{false, true} {
+		if enabled {
+			h.receive(other)
 		}
-		b := inv.Packages["demo"].Bindings["claude"]
-		if b.Track != "" || b.TagPrefix != nil || b.SourceRef != "main" || b.ReleaseTag != f.tag || b.Commit != f.first {
-			t.Errorf("saved policy and installed release: %+v", b)
+		for _, load := range []func() (*Inventory, error){h.service.Packages, func() (*Inventory, error) { return h.service.Inventory(t.Context()) }} {
+			inv, err := load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := inv.Packages["demo"].Bindings["claude"]
+			if b.Selected() != enabled || b.RefChanged != enabled || b.ReleaseTag != f.tag || b.Commit != f.first {
+				t.Errorf("enabled=%t: installed release and drift: %+v", enabled, b)
+			}
+			if enabled {
+				if b.Track != r.Track || b.TagPrefix == nil || *b.TagPrefix != *r.TagPrefix || b.SourceRef != "" {
+					t.Errorf("applied policy: %+v", b)
+				}
+			} else if b.Track != "" || b.TagPrefix != nil || b.SourceRef != "main" {
+				t.Errorf("saved policy: %+v", b)
+			}
 		}
 	}
 }
