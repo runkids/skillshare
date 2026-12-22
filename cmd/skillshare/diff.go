@@ -875,16 +875,24 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		// A link no skill maps to is listed when sync would prune it.
-		if targetSymlinks[skill] && !r.keepOrphans && sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != "" {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
-		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
-			r.items = append(r.items, item)
-			if !item.foreign {
-				r.localCount++
+		prune := targetSymlinks[skill] && !r.keepOrphans && sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != ""
+		if !prune {
+			if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+				r.items = append(r.items, item)
+				if !item.foreign {
+					r.localCount++
+				}
+				continue
+			}
+			if r.keepOrphans || targetSymlinks[skill] || !manifest.Records(skill) {
+				continue
+			}
+			if info, err := os.Lstat(dstDir); err != nil || !info.IsDir() {
+				continue
 			}
 		}
+		r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+		r.syncCount++
 	}
 
 	r.synced = len(r.items) == 0

@@ -355,3 +355,66 @@ func TestCollectProject_UnreadableTargetIsInJSON(t *testing.T) {
 	result.AssertExitCode(t, 1)
 	result.AssertOutputContains(t, `"scan_errors"`)
 }
+
+func TestCollect_PendingCopyToMerge(t *testing.T) {
+	for _, scope := range []string{"-p", "-g"} {
+		for _, force := range []bool{false, true} {
+			name := scope
+			if force {
+				name += "/force"
+			}
+			t.Run(name, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				configPath := sb.ConfigPath
+				dir, source := sb.Home, sb.SourcePath
+				if scope == "-p" {
+					dir = sb.SetupProjectDir("claude")
+					configPath = filepath.Join(dir, ".skillshare", "config.yaml")
+					source = filepath.Join(dir, ".skillshare", "skills")
+				} else {
+					target := sb.CreateTarget("claude")
+					sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + target + "\n")
+				}
+				sb.RunCLIInDir(dir, "target", "claude", "--mode", "copy", scope).AssertSuccess(t)
+				notes := filepath.Join(source, "notes", "SKILL.md")
+				sb.WriteFile(notes, "# old")
+				config := sb.ReadFile(configPath)
+				sb.WriteFile(configPath, config+"\nignore: ['!.DS_Store']\n")
+				sb.WriteFile(filepath.Join(source, "notes", ".DS_Store"), "included")
+				sb.WriteFile(filepath.Join(source, "team", "diary", "SKILL.md"), "# diary")
+				sb.RunCLIInDir(dir, "sync", scope).AssertSuccess(t)
+				target := filepath.Join(dir, ".claude", "skills")
+				sb.ReadFile(filepath.Join(target, "notes", ".DS_Store"))
+				for _, skill := range []string{"notes", "team__diary"} {
+					sb.ReadFile(filepath.Join(target, skill, "SKILL.md"))
+				}
+				sb.WriteFile(configPath, config)
+				sb.WriteFile(notes, "# newer")
+				sb.WriteFile(filepath.Join(target, "own", "SKILL.md"), "# own")
+				sb.RunCLIInDir(dir, "target", "claude", "--mode", "merge", scope).AssertSuccess(t)
+				args := []string{"collect", "claude", scope, "--json"}
+				if force {
+					args = append(args, "--force")
+				}
+				result := sb.RunCLIInDir(dir, args...)
+				result.AssertSuccess(t)
+				var out struct {
+					Pulled []string `json:"pulled"`
+				}
+				if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+					t.Fatal(err)
+				}
+				if len(out.Pulled) != 1 || out.Pulled[0] != "own" {
+					t.Errorf("want only own, got %s", result.Stdout)
+				}
+				if _, err := os.Stat(filepath.Join(source, "team__diary")); !os.IsNotExist(err) {
+					t.Errorf("expected no flattened duplicate, stat error = %v", err)
+				}
+				if got := sb.ReadFile(notes); got != "# newer" {
+					t.Errorf("notes = %q", got)
+				}
+			})
+		}
+	}
+}

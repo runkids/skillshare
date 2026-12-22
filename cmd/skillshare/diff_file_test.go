@@ -114,10 +114,8 @@ func TestDiffListsLinkFromAnotherToolAsOverride(t *testing.T) {
 	}
 }
 
-// A copy made under ignore: ["!.DS_Store"] holds .DS_Store; merge sync still
-// recognizes it as copy mode's copy and replaces it, so diff says so.
-func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) {
-	source, target := t.TempDir(), t.TempDir()
+func recordedAlphaCopy(t *testing.T, source, target string) (string, []string, string) {
+	t.Helper()
 	skill, copyDir := filepath.Join(source, "alpha"), filepath.Join(target, "alpha")
 	for _, dir := range []string{skill, copyDir} {
 		writeTestFile(t, dir, "SKILL.md", "# alpha")
@@ -128,6 +126,32 @@ func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	return skill, patterns, checksum
+}
+
+func TestDiffMergePrunesUnselectedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	skill, _, checksum := recordedAlphaCopy(t, source, target)
+	if err := os.RemoveAll(skill); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, target, "beta", "regular file")
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": checksum, "beta": checksum}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var r targetDiffResult
+	collectMergeDiff(&r, target, source, nil, nil, nil, nil)
+	if len(r.items) != 1 || r.items[0].name != "alpha" || r.items[0].reason != "orphan (will be pruned)" || r.syncCount != 1 {
+		t.Fatalf("items = %+v syncCount = %d, want one prune", r.items, r.syncCount)
+	}
+}
+
+// A copy made under ignore: ["!.DS_Store"] holds .DS_Store; merge sync still
+// recognizes it as copy mode's copy and replaces it, so diff says so.
+func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	skill, patterns, checksum := recordedAlphaCopy(t, source, target)
 	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": checksum}}); err != nil {
 		t.Fatal(err)
 	}
