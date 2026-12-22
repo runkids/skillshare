@@ -337,7 +337,7 @@ JSON 모드에서는 출력에 집계된 토큰 수를 포함하는 `filtered_su
 }
 ```
 
-target 인수가 없으면 `skills`는 모든 target의 skill을 중복 없이 한 번씩 나열하며, 어떤 target에도 도달하지 않는 활성화된 source skill도 포함합니다. `filtered_summary`는 하나 이상의 target이 로드하는 skill만 한 번씩 집계합니다.
+target 인수가 없으면 `skills`는 target이 로드하는 각 skill 폴더를 한 번씩 나열하며, 어떤 target도 로드하지 않는 활성화된 source skill도 포함합니다. [`target <name> --skills=false`](/docs/reference/commands/target#skills-off)로 남은 복사본은 source skill과 별도의 행으로 표시됩니다. `filtered_summary`는 target이 로드하는 것만 집계합니다.
 
 출력이 [사용 데이터](#skill-usage)가 있는 target 하나만 다루는 경우 `usage`도 포함되며, 일치한 skill만 집계합니다.
 

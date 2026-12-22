@@ -337,7 +337,7 @@ JSON モードでは、出力に集計済みのトークン数を含む `filtere
 }
 ```
 
-Target 引数がない場合、`skills` には全 Target の Skill が重複なく 1 回ずつ並び、どの Target にも届かない有効な source の Skill も含まれます。`filtered_summary` は、いずれかの Target がロードする Skill だけを 1 回ずつ集計します。
+Target 引数がない場合、`skills` には Target がロードする各 Skill フォルダが 1 回ずつ並び、どの Target もロードしない有効な source の Skill も含まれます。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) で残ったコピーは、source の Skill とは別の行になります。`filtered_summary` は Target がロードするものだけを集計します。
 
 出力の対象が[使用状況データ](#skill-usage)のある 1 つの Target だけの場合は、`usage` も含まれ、一致した Skill だけを集計します。
 

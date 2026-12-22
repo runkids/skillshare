@@ -337,7 +337,7 @@ skillshare analyze -p --json           # JSON 輸出
 }
 ```
 
-沒有 target 參數時，`skills` 會列出所有 target 的 skill，每個只列一次，並包含不會同步到任何 target 的已啟用 source skill。`filtered_summary` 只統計至少一個 target 載入的 skill，每個只計一次。
+沒有 target 參數時，`skills` 會列出 target 載入的每個 skill 資料夾，每個只列一次，並包含沒有 target 載入的已啟用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本單獨佔一列，與其 source skill 分開。`filtered_summary` 只統計 target 載入的內容。
 
 當輸出只涉及一個 target 且它有[使用資料](#skill-usage)時，還會有 `usage`，只統計符合篩選的 skill。
 
