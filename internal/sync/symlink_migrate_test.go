@@ -416,7 +416,10 @@ func TestSymlinkSwitch_SkipsSocketInGitFolder(t *testing.T) {
 	}
 	l.(*net.UnixListener).SetUnlinkOnClose(false) // leave the file behind
 	l.Close()
-	t.Chdir(source)
+	// A second t.Chdir would hold .git open until cleanup, and Windows then cannot delete it.
+	if err := os.Chdir(source); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := switchSync(source, target, false); err != nil {
 		t.Fatal(err)
