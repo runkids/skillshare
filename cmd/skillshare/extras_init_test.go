@@ -48,9 +48,8 @@ func TestExtrasGooseTargetModes(t *testing.T) {
 	if err := cmdExtrasInit([]string{"-p", "team", "--file", ".goosehints", "--target", "first"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cmdExtrasAddTarget([]string{"-p", "team", "--add-target", "second", "--as", ".goosehints"}); err != nil {
-		t.Fatal(err)
-	}
+	addGooseTarget(t, "second", "--as", ".goosehints")
+	addGooseTarget(t, "third")
 	cfg, err := config.LoadProject(root)
 	if err != nil {
 		t.Fatal(err)
@@ -59,5 +58,12 @@ func TestExtrasGooseTargetModes(t *testing.T) {
 		if target.Mode != "copy" {
 			t.Errorf("%s mode = %q, want copy", target.Path, target.Mode)
 		}
+	}
+}
+
+func addGooseTarget(t *testing.T, path string, flags ...string) {
+	t.Helper()
+	if err := cmdExtrasAddTarget(append([]string{"-p", "team", "--add-target", path}, flags...)); err != nil {
+		t.Fatal(err)
 	}
 }

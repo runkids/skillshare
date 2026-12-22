@@ -467,3 +467,15 @@ func TestEditExtras_FailedEditLeavesMemoryUntouched(t *testing.T) {
 		t.Fatalf("live config mutated: mode = %q", got)
 	}
 }
+
+func TestAddTargetGooseSource(t *testing.T) {
+	extras := []config.ExtraConfig{{Name: "team", File: ".goosehints"}}
+	add := AddTarget("team", config.ExtraTargetConfig{Path: "goose"})
+	got, err := add(ExtrasContext{Folder: t.TempDir()}, extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := got[0].Targets[1].Mode; mode != "copy" {
+		t.Errorf("mode = %q, want copy", mode)
+	}
+}

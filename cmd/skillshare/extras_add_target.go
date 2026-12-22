@@ -78,9 +78,6 @@ func cmdExtrasAddTarget(args []string) error {
 	if err := config.ValidateExtraFlatten(flatten, syncMode); err != nil {
 		return err
 	}
-	if syncMode == "" && sync.NeedsCopy(as) {
-		syncMode = "copy"
-	}
 	if isProjectExtra {
 		return extrasAddTargetProjectExtra(project, projectExtra, addPath, syncMode, as, flatten, start)
 	}
@@ -126,9 +123,9 @@ func cmdExtrasAddTarget(args []string) error {
 	}
 
 	storedPath := storedExtraTargetPath(mode, cwd, addPath)
-	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as}
-	if syncMode != "" {
-		et.Mode = syncMode
+	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as, Mode: syncMode}
+	if extras[idx].File != "" && et.Mode == "" && sync.NeedsCopy(singleFileTargetPath(extras[idx], et)) {
+		et.Mode = "copy"
 	}
 	if err := config.ValidateExtraConfig(config.ExtraConfig{Name: name, File: extras[idx].File, Targets: []config.ExtraTargetConfig{et}}); err != nil {
 		return err
@@ -150,7 +147,7 @@ func cmdExtrasAddTarget(args []string) error {
 	ui.Next("skillshare sync extras"+projectSuffix(mode), "sync the new target")
 
 	e := oplog.NewEntry("extras-target", "ok", time.Since(start))
-	e.Args = map[string]any{"name": name, "target": addPath, "action": "add", "mode": syncMode}
+	e.Args = map[string]any{"name": name, "target": addPath, "action": "add", "mode": et.Mode}
 	oplog.WriteWithLimit(configPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return nil
