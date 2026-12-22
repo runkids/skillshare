@@ -385,6 +385,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "listedEntry",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Tell skills from agents in an older snapshot entry"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "removeDirIfEmpty",
     "callee": "os.ReadDir",
     "root": "path",
