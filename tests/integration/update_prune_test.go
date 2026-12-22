@@ -295,7 +295,7 @@ func TestUpdate_PruneFailure(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
-	_, work := setupGroupedSkills(t, sb, "stale")
+	_, work := setupGroupedSkills(t, sb, "stale", "kept")
 	if err := os.RemoveAll(filepath.Join(work, "skills", "stale")); err != nil {
 		t.Fatal(err)
 	}

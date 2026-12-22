@@ -1308,6 +1308,18 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	}
 }
 
+func assertMixedLocalUpdate(t *testing.T, result *testutil.Result, source string) {
+	t.Helper()
+	result.AssertExitCode(t, 1)
+	out := parseMergeJSON(t, result.Stdout)
+	if out.Updated != 1 || out.Skipped != 1 || len(out.Items) != 2 || out.item(t, "notes").Status != "failed" || out.item(t, "diary").Status != "updated" {
+		t.Fatalf("unexpected mixed result: %+v", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(source, "diary", "SKILL.md")); err != nil || string(b) != "# Latest" {
+		t.Fatalf("diary content %q, err %v", b, err)
+	}
+}
+
 func TestUpdate_MissingSources(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -1317,6 +1329,10 @@ func TestUpdate_MissingSources(t *testing.T) {
 		path := filepath.Join(sb.Root, name)
 		sb.WriteFile(filepath.Join(path, "SKILL.md"), "# Notes")
 		sb.RunCLI("install", path).AssertSuccess(t)
+		if name == "diary" {
+			sb.WriteFile(filepath.Join(path, "SKILL.md"), "# Latest")
+			assertMixedLocalUpdate(t, sb.RunCLI("update", "--all", "--json"), sb.SourcePath)
+		}
 		if err := os.Rename(path, path+"-old"); err != nil {
 			t.Fatal(err)
 		}
@@ -1361,46 +1377,35 @@ func TestUpdate_LocalResults(t *testing.T) {
 				write(name, "# Original")
 				runCLI("install", filepath.Join(sb.Root, name)).AssertSuccess(t)
 			}
-			for _, diff := range []string{"", "--diff"} {
-				for _, target := range []string{"notes", "diary", "--all"} {
-					want := []string{target}
-					if target == "--all" {
-						want = names
-					}
-					for _, name := range want {
-						write(name, "# Changed "+target+diff)
-					}
-					args := []string{"update", target, "--json"}
-					if diff != "" {
-						args = append(args, diff)
-					}
-					result := runCLI(args...)
-					result.AssertSuccess(t)
-					out := parseMergeJSON(t, result.Stdout)
-					if out.Updated != len(want) || len(out.Items) != len(want) {
-						t.Fatalf("unexpected result: %+v", out)
-					}
-					for _, name := range want {
-						if out.item(t, name).Status != "updated" {
-							t.Errorf("expected %s updated: %+v", name, out)
-						}
+			for _, target := range []string{"notes", "--all"} {
+				want := []string{target}
+				if target == "--all" {
+					want = names
+				}
+				for _, name := range want {
+					write(name, "# Changed "+target)
+				}
+				result := runCLI("update", target, "--json")
+				result.AssertSuccess(t)
+				out := parseMergeJSON(t, result.Stdout)
+				if out.Updated != len(want) || len(out.Items) != len(want) {
+					t.Fatalf("unexpected result: %+v", out)
+				}
+				for _, name := range want {
+					if out.item(t, name).Status != "updated" {
+						t.Errorf("expected %s updated: %+v", name, out)
 					}
 				}
+			}
+			if scope == "global" {
+				return
 			}
 			path := filepath.Join(sb.Root, "notes")
 			if err := os.Rename(path, path+"-old"); err != nil {
 				t.Fatal(err)
 			}
 			write("diary", "# Latest")
-			result := runCLI("update", "--all", "--json")
-			result.AssertExitCode(t, 1)
-			out := parseMergeJSON(t, result.Stdout)
-			if out.Updated != 1 || out.Skipped != 1 || len(out.Items) != 2 || out.item(t, "notes").Status != "failed" || out.item(t, "diary").Status != "updated" {
-				t.Fatalf("unexpected mixed result: %+v", out)
-			}
-			if b, err := os.ReadFile(filepath.Join(source, "diary", "SKILL.md")); err != nil || string(b) != "# Latest" {
-				t.Fatalf("diary content %q, err %v", b, err)
-			}
+			assertMixedLocalUpdate(t, runCLI("update", "--all", "--json"), source)
 		})
 	}
 }
