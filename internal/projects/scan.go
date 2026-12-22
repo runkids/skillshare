@@ -180,10 +180,13 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 			return nil, nil, err
 		}
 		if (row == nil || row.Result == ScanKept) && ownsConfig(config.ExpandPath(key)) {
+			reason := "has its own .skillshare/ project config"
 			if row == nil {
 				row = &ScanRow{Root: key, Name: path.Base(rel)}
+			} else {
+				reason += " but is still registered; remove it with: skillshare project remove " + row.Name
 			}
-			row.Result, row.Skip, row.Reason = ScanSkipped, SkipOwnConfig, "has its own .skillshare/ project config"
+			row.Result, row.Skip, row.Reason = ScanSkipped, SkipOwnConfig, reason
 		}
 		if row != nil {
 			row.Path = rel
