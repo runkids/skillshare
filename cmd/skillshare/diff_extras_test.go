@@ -70,8 +70,7 @@ func TestCollectExtrasDiff_FlattenedExtension(t *testing.T) {
 	}}}
 
 	got := collectExtrasDiff(extras, extensions, func(config.ExtraConfig) string { return src })
-	if len(got) != 2 || got[0].mode != "copy" || !got[0].synced ||
-		got[1].synced || len(got[1].items) != 1 || got[1].items[0].reason != "content differs (use --force)" {
+	if len(got) != 2 || got[0].mode != "copy" || !got[0].synced || !got[1].synced || len(got[1].items) != 0 {
 		t.Fatalf("unexpected extension diff: %+v", got)
 	}
 }

@@ -93,27 +93,20 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				outputExt = spec.OutputExt
 			}
 			seen := make(map[string]bool)
-			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
-				// Target doesn't exist — all files need to be added
-				for _, f := range files {
-					if _, ok := sync.FlattenRel(f, t.Flatten, seen); !ok {
-						continue
-					}
-					r.items = append(r.items, extraDiffItem{
-						action: "add",
-						file:   f,
-						reason: "target directory missing",
-					})
-				}
-				results = append(results, r)
-				continue
-			}
-
-			// Compare source files with target
-			allSynced := true
+			_, statErr := os.Stat(t.Path)
+			targetMissing := os.IsNotExist(statErr)
+			allSynced := !targetMissing
 			for _, rel := range files {
 				targetRel, ok := sync.FlattenRel(rel, t.Flatten, seen)
 				if !ok {
+					continue
+				}
+				if targetMissing {
+					r.items = append(r.items, extraDiffItem{
+						action: "add",
+						file:   rel,
+						reason: "target directory missing",
+					})
 					continue
 				}
 				sourceFile := filepath.Join(sourceDir, rel)
@@ -151,10 +144,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 						allSynced = false
 					}
 				case "copy":
-					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, outputExt != ""); reason != "" {
-						if reason == sync.ExtraCopyContentDiffers {
-							reason += " (use --force)"
-						}
+					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, t.Extension != ""); reason != "" {
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   rel,

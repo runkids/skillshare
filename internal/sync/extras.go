@@ -873,8 +873,6 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 	return 1, nil
 }
 
-const ExtraCopyContentDiffers = "content differs"
-
 // ExtraCopyDiffReason compares a copy with its source. Generated output may differ by design.
 func ExtraCopyDiffReason(source, target string, info os.FileInfo, generated bool) string {
 	if !info.Mode().IsRegular() {
@@ -888,7 +886,7 @@ func ExtraCopyDiffReason(source, target string, info os.FileInfo, generated bool
 		return "cannot compare contents"
 	}
 	if !equal {
-		return ExtraCopyContentDiffers
+		return "content differs"
 	}
 	return ""
 }

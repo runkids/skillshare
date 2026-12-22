@@ -20,20 +20,15 @@ func TestExtras_DiffExtrasFlattenAndCopy(t *testing.T) {
 	rule := filepath.Join(source, "rules", "a.md")
 	sb.WriteFile(filepath.Join(source, "prompts", "writing", "short.md"), "prompt")
 	sb.WriteFile(rule, "first")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  claude:
-    path: ` + sb.CreateTarget("claude") + `
-extras:
-  - name: prompts
+	sb.WriteConfig(singleFileConfig(sb, `  - name: prompts
     targets:
-      - path: ` + filepath.Join(sb.Home, ".claude", "prompts") + `
+      - path: `+filepath.Join(sb.Home, ".claude", "prompts")+`
         flatten: true
   - name: rules
     targets:
-      - path: ` + filepath.Join(sb.Home, ".claude", "rules") + `
+      - path: `+filepath.Join(sb.Home, ".claude", "rules")+`
         mode: copy
-`)
+`))
 	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
 	sb.WriteFile(rule, "other")
 
@@ -58,13 +53,13 @@ extras:
 	}
 	if rules.Name != "rules" || rules.Synced || len(rules.Items) != 1 ||
 		rules.Items[0].Action != "modify" || rules.Items[0].File != "a.md" ||
-		rules.Items[0].Reason != "content differs (use --force)" {
+		rules.Items[0].Reason != "content differs" {
 		t.Errorf("expected modified copy: %+v", rules)
 	}
 
 	plain := sb.RunCLI("diff", "--no-tui", "-g")
 	plain.AssertSuccess(t)
-	plain.AssertAnyOutputContains(t, "a.md  content differs (use --force)")
+	plain.AssertAnyOutputContains(t, "a.md  content differs")
 
 	sb.WriteFile(rule, "first")
 	for name, path := range map[string]string{
