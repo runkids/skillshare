@@ -1,11 +1,13 @@
 package sync
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -25,10 +27,7 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 		// Nothing is synced, but the tool still loads whatever the folder holds.
 		return folderSkills(sc.Path, sourcePath, discovered), nil
 	}
-	mode := sc.Mode
-	if mode == "" {
-		mode = defaultMode
-	}
+	mode := cmp.Or(sc.Mode, defaultMode, "merge")
 	if mode == "symlink" {
 		return discovered, nil
 	}
@@ -37,22 +36,21 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	if err != nil {
 		return nil, err
 	}
-	if mode == "" {
-		mode = "merge"
-	}
+	var held map[string]string
 	var manifest *Manifest
 	var local []DiscoveredSkill
 	if sc.Path != "" && sourcePath != "" && utils.ResolveSymlink(sc.Path) != utils.ResolveSymlink(sourcePath) {
 		manifest, _ = ReadManifest(sc.Path)
 		if manifest != nil {
-			local = localTargetSkills(sc.Path, manifest)
+			held = RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
+			local = localTargetSkills(sc.Path, sourcePath, manifest)
 		}
 	}
 	skills := make([]DiscoveredSkill, 0, len(resolved.Skills)+len(local))
 	for _, entry := range resolved.Skills {
 		// A blocked rename can leave the skill delivered under its old name.
 		if manifest != nil && blockedTargetEntry(sc.Path, entry.TargetName, sourcePath, manifest) &&
-			!SkillSyncedToTarget(resolved, mode, sc.Path, sourcePath, entry.Skill.RelPath) {
+			held[entry.TargetName] == "" {
 			continue
 		}
 		skills = append(skills, entry.Skill)
@@ -122,16 +120,16 @@ func recordedCopy(manifest *Manifest, name string) bool {
 }
 
 // A real folder replacing a merge link is local even if the link is still recorded.
-func localTargetSkills(targetPath string, manifest *Manifest) []DiscoveredSkill {
-	// filepath.Walk does not follow symlinks, so merge-mode links never yield a SKILL.md.
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(manifest)})
+func localTargetSkills(targetPath, sourcePath string, manifest *Manifest) []DiscoveredSkill {
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(targetPath, nil)}
+	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{walk: walk, collectContext: true, pruneDir: hiddenTargetDir(manifest)})
 	if err != nil {
 		return nil
 	}
 	var local []DiscoveredSkill
 	for _, s := range found {
 		top, _, _ := strings.Cut(s.RelPath, "/")
-		if recordedCopy(manifest, s.RelPath) || recordedCopy(manifest, top) {
+		if recordedCopy(manifest, s.RelPath) || !blockedTargetEntry(targetPath, top, sourcePath, manifest) {
 			continue
 		}
 		s.Local = true

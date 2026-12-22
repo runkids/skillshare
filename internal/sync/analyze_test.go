@@ -282,7 +282,7 @@ func TestTargetSkills_ResolvedLocalOverride(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]bool{"base": false, "group__legacy": false, "notes": true, "legacy": true, "replaced": true}
+			want := map[string]bool{"base": false, "group__legacy": false, "notes": true, "legacy": true, "replaced": true, "foreign": true}
 			byName := namesOf(got)
 			if len(got) != len(want) {
 				t.Errorf("want %d skills, got %+v", len(want), got)
