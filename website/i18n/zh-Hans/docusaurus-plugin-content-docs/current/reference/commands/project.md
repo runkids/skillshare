@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 已用相同设置注册的文件夹会保留。
 - 已用不同设置注册的文件夹（包括根路径）会跳过并保持原样；请用 `project edit` 修改。
-- 有自己 `.skillshare/` 项目配置的 checkout 会跳过。
+- 有自己 `.skillshare/` 项目配置的 checkout 会跳过。如果它已经注册，也会跳过而不是按保留处理，但注册仍然存在，在执行 `project remove` 之前，`skillshare sync` 仍会写入它。
 - 新的 checkout 会在同一次执行中一次写入注册，因此可以放心从脚本重复执行。
 
 checkout 以文件夹名称命名。如果其他项目或同一次找到的另一个 checkout 已使用该名称，就改用它在根路径下的路径命名：`.worktrees/app-a` 会变成 `worktrees-app-a`，并保存为 `name`，之后的扫描会沿用。直接位于根路径下的 checkout 保留文件夹名称。如果推导出的名称也已被使用，该 checkout 会跳过并说明原因；请用 `--name` 单独添加。`--sync` 会同步根路径以及每个添加或保留的 checkout。

@@ -84,7 +84,7 @@ Each checkout becomes an ordinary project entry. No scan setting is saved, and `
 
 - A folder already registered with the same settings is kept.
 - A folder registered with different settings, the root included, is skipped and left as it is; change it with `project edit`.
-- A checkout with its own `.skillshare/` project config is skipped.
+- A checkout with its own `.skillshare/` project config is skipped. If it was already registered, it is skipped rather than kept but stays registered, and `skillshare sync` still writes to it until you run `project remove`.
 - New checkouts are registered in the same run, in one write, so the command is safe to rerun from a script.
 
 A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.

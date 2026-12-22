@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 같은 설정으로 등록된 폴더는 그대로 유지됩니다.
 - 다른 설정으로 등록된 폴더(루트 포함)는 건너뛰고 그대로 둡니다. 바꾸려면 `project edit`을 쓰세요.
-- 자체 `.skillshare/` 프로젝트 설정이 있는 checkout은 건너뜁니다.
+- 자체 `.skillshare/` 프로젝트 설정이 있는 checkout은 건너뜁니다. 이미 등록된 checkout도 유지로 처리하지 않고 건너뛰지만 등록은 남아 있으며, `project remove`를 실행할 때까지 `skillshare sync`가 계속 그곳에 씁니다.
 - 새 checkout은 같은 실행에서 한 번의 쓰기로 등록되므로, 스크립트에서 안전하게 다시 실행할 수 있습니다.
 
 checkout의 이름은 폴더 이름입니다. 다른 프로젝트나 같은 실행에서 찾은 다른 checkout이 그 이름을 쓰고 있으면, 루트 아래 경로로 이름을 짓습니다: `.worktrees/app-a`는 `worktrees-app-a`가 되고 `name`으로 저장되므로 이후 스캔에서도 유지됩니다. 루트 바로 아래의 checkout은 폴더 이름을 유지합니다. 만든 이름도 이미 쓰이고 있으면 그 checkout은 이유와 함께 건너뜁니다. `--name`으로 따로 추가하세요. `--sync`는 루트와 추가되거나 유지된 모든 checkout을 sync합니다.

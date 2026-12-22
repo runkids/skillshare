@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 同じ設定で登録済みのフォルダーはそのまま残ります。
 - 異なる設定で登録済みのフォルダー（ルートを含む）はスキップされ、変更されません。変更するには `project edit` を使います。
-- 独自の `.skillshare/` project 設定を持つ checkout はスキップされます。
+- 独自の `.skillshare/` project 設定を持つ checkout はスキップされます。登録済みの場合も維持の扱いにはならずスキップされますが、登録は残り、`project remove` を実行するまで `skillshare sync` は引き続きそこに書き込みます。
 - 新しい checkout は同じ実行の中で 1 回の書き込みで登録されるため、スクリプトから安全に再実行できます。
 
 checkout にはフォルダー名が付きます。ほかの project、または同じ実行で見つかった別の checkout がその名前を使っている場合は、ルートからのパスで名前を付けます: `.worktrees/app-a` は `worktrees-app-a` になり、`name` として保存されるので、以降のスキャンでも変わりません。ルート直下の checkout はフォルダー名を使います。導き出した名前も使われている場合、その checkout は理由とともにスキップされます。`--name` を付けて個別に追加してください。`--sync` はルートと、追加または維持されたすべての checkout を sync します。

@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 已用相同設定註冊的資料夾會保留。
 - 已用不同設定註冊的資料夾（包含根路徑）會略過並維持原狀；請用 `project edit` 修改。
-- 有自己 `.skillshare/` 專案設定的 checkout 會略過。
+- 有自己 `.skillshare/` 專案設定的 checkout 會略過。如果它已經註冊，也會略過而不是按保留處理，但註冊仍然存在，在執行 `project remove` 之前，`skillshare sync` 仍會寫入它。
 - 新的 checkout 會在同一次執行中一次寫入註冊，因此可以放心從 script 重複執行。
 
 checkout 以資料夾名稱命名。若其他專案或同一次找到的另一個 checkout 已使用該名稱，就改用它在根路徑下的路徑命名：`.worktrees/app-a` 會變成 `worktrees-app-a`，並存為 `name`，之後的掃描會沿用。直接位於根路徑下的 checkout 保留資料夾名稱。若推導出的名稱也已被使用，該 checkout 會略過並說明原因；請用 `--name` 單獨新增。`--sync` 會同步根路徑以及每個新增或保留的 checkout。
