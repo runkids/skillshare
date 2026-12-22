@@ -92,17 +92,20 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 }
 
 func TestUpdate_LocalCollectionRoot_KeepsSkillFileOnly(t *testing.T) {
-	testUpdateLocalCollectionRoot(t, false)
+	testUpdateLocalCollectionRoot(t, false, false)
 }
 
 func TestUpdate_LegacyLocalCollectionRoot_KeepsSkillFileOnly(t *testing.T) {
-	testUpdateLocalCollectionRoot(t, true)
+	testUpdateLocalCollectionRoot(t, true, false)
+	t.Run("symlink", func(t *testing.T) {
+		testUpdateLocalCollectionRoot(t, true, true)
+	})
 }
 
 // testUpdateLocalCollectionRoot updates the root of a local collection that
 // was installed as its SKILL.md alone. legacy drops the recorded layout, as in
 // metadata written before the layout was recorded.
-func testUpdateLocalCollectionRoot(t *testing.T, legacy bool) {
+func testUpdateLocalCollectionRoot(t *testing.T, legacy, linked bool) {
 	t.Helper()
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "repo")
@@ -114,6 +117,14 @@ func testUpdateLocalCollectionRoot(t *testing.T, legacy bool) {
 	write("SKILL.md", "---\nname: root\n---\n# v1")
 	write("README.md", "readme")
 	write("skills/child/SKILL.md", "---\nname: child\n---\n# Child")
+
+	if linked {
+		alias := filepath.Join(tmp, "alias")
+		if err := os.Symlink(repo, alias); err != nil {
+			t.Skipf("cannot create directory symlink: %v", err)
+		}
+		repo = alias
+	}
 
 	// The dashboard installs the root of a collection as its SKILL.md alone.
 	discovery, err := DiscoverLocal(&Source{Type: SourceTypeLocalPath, Raw: repo, Path: repo, Name: "repo"})
