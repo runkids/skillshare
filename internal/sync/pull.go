@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/install"
@@ -212,6 +213,7 @@ func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
 }
 
 // Preserve groups and any children missing from a replacement skill.
+// Source discovery excludes a skill's bundled target dot folders.
 func wouldDropSkills(dest, incoming string) (bool, error) {
 	if _, err := os.Stat(dest); os.IsNotExist(err) || utils.IsSymlinkOrJunction(dest) {
 		return false, nil
@@ -225,7 +227,8 @@ func wouldDropSkills(dest, incoming string) (bool, error) {
 	}
 	rootSkill := HasSkillFile(dest)
 	for _, child := range skills {
-		if !rootSkill || !HasSkillFile(filepath.Join(incoming, child.RelPath)) {
+		top, _, _ := strings.Cut(child.RelPath, "/")
+		if !(rootSkill && (sourcewalk.TargetDotDirs[top] || HasSkillFile(filepath.Join(incoming, child.RelPath)))) {
 			return true, nil
 		}
 	}
