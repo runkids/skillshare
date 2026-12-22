@@ -607,7 +607,7 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 
 func TestPullSkills_KeepsChildren(t *testing.T) {
 	orig := sourcewalk.TargetDotDirs
-	sourcewalk.TargetDotDirs = map[string]bool{".claude": true}
+	sourcewalk.TargetDotDirs = map[string]bool{".agents": true}
 	defer func() { sourcewalk.TargetDotDirs = orig }()
 
 	for _, tc := range []struct {
@@ -620,7 +620,7 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 		{"matching child of group with force", "alpha", false, true, true, true},
 		{"missing child of root skill", "group/writer", true, false, true, true},
 		{"matching child of root skill", "group/writer", true, true, true, false},
-		{"bundled target", ".claude/skills/writer", true, false, true, false},
+		{"tracked repo child", ".agents/skills/alpha", false, false, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, local := t.TempDir(), t.TempDir()

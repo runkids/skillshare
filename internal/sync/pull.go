@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"skillshare/internal/install"
@@ -226,8 +225,7 @@ func wouldDropSkills(dest, incoming string) (bool, error) {
 	}
 	rootSkill := HasSkillFile(dest)
 	for _, child := range skills {
-		top, _, _ := strings.Cut(child.RelPath, "/")
-		if !sourcewalk.TargetDotDirs[top] && !(rootSkill && HasSkillFile(filepath.Join(incoming, child.RelPath))) {
+		if !rootSkill || !HasSkillFile(filepath.Join(incoming, child.RelPath)) {
 			return true, nil
 		}
 	}
