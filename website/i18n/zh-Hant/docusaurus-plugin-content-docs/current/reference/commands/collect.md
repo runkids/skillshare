@@ -26,7 +26,7 @@ skillshare collect agents claude    # Collect agents instead of skills
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。將目標從 copy mode 切換到 merge mode 後，即使尚未執行下一次 `sync`，或對應的技能已不在 source 中，skillshare 建立的未編輯副本也不會被 collect。因 `target_naming: prefixed` 而被改寫 `name:` 的副本視為已編輯：如果不想把它收集到 source，請先執行 `sync`，這會移除該副本以及你對它的修改。
+技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。將目標從 copy mode 切換到 merge mode 後，即使尚未執行下一次 `sync`，或對應的技能已不在 source 中，skillshare 建立的未編輯副本也不會被 collect。因 `target_naming: prefixed` 而被改寫 `name:` 的副本視為已編輯：先執行 `sync` 會移除它及其修改，除非 source 有同名技能或連結失效。
 
 ## 執行流程
 
