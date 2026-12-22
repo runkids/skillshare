@@ -1336,3 +1336,38 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
 	}
 }
+
+func TestUpdate_LegacyGroupedInstall(t *testing.T) {
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, source, flag := sb.Root, sb.SourcePath, "-g"
+			if scope == "project" {
+				dir = sb.SetupProjectDir("claude")
+				source, flag = filepath.Join(dir, ".skillshare", "skills"), "-p"
+			} else {
+				setupGlobalConfig(sb)
+			}
+
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			root := filepath.Join(source, "guide", "SKILL.md")
+			nested := filepath.Join(source, "team", "guide", "SKILL.md")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+			sb.WriteFile(root, header+"Authored\n")
+			sb.WriteFile(nested, header+"Old\n")
+			sb.WriteFile(filepath.Join(source, "registry.yaml"),
+				"skills:\n  - name: guide\n    source: "+vendor+"\n    group: team\n")
+
+			sb.RunCLIInDir(dir, "list", flag, "--json").AssertSuccess(t)
+			sb.RunCLIInDir(dir, "update", "--all", flag).AssertSuccess(t)
+			if got := sb.ReadFile(root); got != header+"Authored\n" {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+			if got := sb.ReadFile(nested); got != header+"Revised\n" {
+				t.Errorf("team/guide did not update: %q", got)
+			}
+		})
+	}
+}

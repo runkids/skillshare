@@ -115,18 +115,10 @@ func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 	}
 	// Keys are slash-form; a path from the filesystem is OS-native.
 	relPath = filepath.ToSlash(relPath)
-	// Direct lookup (works for top-level skills where key == relPath)
-	if e := s.Entries[relPath]; e != nil {
-		return e
-	}
-	// Basename + group lookup (for nested skills stored with basename key)
-	base := filepath.Base(relPath)
-	group := ""
-	if dir := filepath.Dir(relPath); dir != "." {
-		group = filepath.ToSlash(dir)
-	}
-	if e := s.Entries[base]; e != nil && e.Group == group {
-		return e
+	for _, key := range []string{relPath, filepath.Base(relPath)} {
+		if e := s.Entries[key]; e != nil && KeyToRelPath(key, e) == relPath {
+			return e
+		}
 	}
 	return nil
 }
