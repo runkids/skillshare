@@ -1119,16 +1119,16 @@ func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
 		resolved := config.ExpandPath(t.Path)
 		result, err := sync.CollectExtraFiles(sourceDir, resolved, t, sync.ExtraSyncOptions{ProjectRoot: m.projectRoot()})
 		if err != nil {
-			problems = append(problems, fmt.Sprintf("collect from %s: %v", t.Path, err))
+			problems = append(problems, fmt.Sprintf("%v (from %s)", err, t.Path))
 			break
 		}
 		collected += result.Collected
 		for _, problem := range result.Errors {
-			problems = append(problems, fmt.Sprintf("%s: %s", t.Path, problem))
+			problems = append(problems, fmt.Sprintf("%s (from %s)", problem, t.Path))
 		}
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("collected %d file(s) into %q, with problems: %s", collected, name, strings.Join(problems, "; "))
+		return "", fmt.Errorf("%s; collected %d file(s) into %q", strings.Join(problems, "; "), collected, name)
 	}
 
 	return fmt.Sprintf("✓ Collected %d file(s) into %q", collected, name), nil

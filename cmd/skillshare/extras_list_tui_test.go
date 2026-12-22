@@ -192,7 +192,7 @@ func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
 		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: dst, Mode: "copy", Flatten: true}}}}},
 		sourceFunc: func(config.ExtraConfig) string { return src },
 	}
-	if _, err := m.doCollect("docs", dst); err == nil || !strings.Contains(err.Error(), "guide.md") {
+	if _, err := m.doCollect("docs", dst); err == nil || !strings.HasPrefix(err.Error(), "skipped guide.md: name conflicts with source") {
 		t.Fatalf("expected ambiguous guide.md error, got %v", err)
 	}
 
@@ -201,7 +201,7 @@ func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
 	extra := &m.projCfg.Extras[0]
 	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: missing, Mode: "copy"})
 	_, err := m.doCollect("docs", "")
-	for _, want := range []string{"collected 1 file(s)", "guide.md", "collect from " + missing} {
+	for _, want := range []string{"collected 1 file(s)", "skipped guide.md", "from " + dst, "from " + missing} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("expected collect error containing %q, got %v", want, err)
 		}
