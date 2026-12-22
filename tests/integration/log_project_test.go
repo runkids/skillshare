@@ -3,6 +3,9 @@
 package integration
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -38,4 +41,48 @@ func TestLogProject_AfterSync(t *testing.T) {
 	result := sb.RunCLIInDir(projectRoot, "log", "-p")
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "sync")
+}
+
+func TestLogProject_InitDiscover(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := t.TempDir()
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	run("init", "-p", "--targets", "claude").AssertSuccess(t)
+	if err := os.Mkdir(filepath.Join(root, ".windsurf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	run("init", "-p", "--discover", "--select", "windsurf", "--dry-run").AssertSuccess(t)
+	run("init", "-p", "--discover", "--select", "windsurf").AssertSuccess(t)
+	run("init", "-p", "--discover", "--select", "windsurf").AssertSuccess(t)
+
+	result := run("log", "-p", "--json")
+	result.AssertSuccess(t)
+	if strings.Count(result.Stdout, `"cmd":"init"`) != 2 || strings.Count(result.Stdout, `"targets_added":1`) != 2 {
+		t.Fatalf("expected one init and one discovery adding a target each, got %s", result.Stdout)
+	}
+}
+
+func TestLogProject_NewScopes(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig("source: " + sb.SourcePath + "\n")
+	root := sb.SetupProjectDir("claude")
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	run("new", "preview", "-p", "--pattern", "none", "--dry-run").AssertSuccess(t)
+	run("new", "plain", "-p", "--pattern", "none").AssertSuccess(t)
+	run("new", "plain", "-p", "--pattern", "none").AssertFailure(t)
+	run("new", "shared", "-g", "--pattern", "reviewer").AssertSuccess(t)
+
+	for flag, name := range map[string]string{"-p": "plain", "-g": "shared"} {
+		result := run("log", flag, "--json")
+		result.AssertSuccess(t)
+		if strings.Count(result.Stdout, `"cmd":"new"`) != 1 {
+			t.Fatalf("expected one new entry for %s, got %s", flag, result.Stdout)
+		}
+		result.AssertOutputContains(t, `"name":"`+name+`"`)
+		result.AssertOutputContains(t, `"status":"ok"`)
+	}
 }

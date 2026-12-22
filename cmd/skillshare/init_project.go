@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -130,6 +131,7 @@ func cmdInitProject(args []string) error {
 }
 
 func performProjectInit(root string, opts projectInitOptions) error {
+	start := time.Now()
 	// An already-initialized or partially-initialized project keeps its own
 	// directory; only a brand new project honours --visible.
 	projectDir, existing := projectdir.Find(root)
@@ -256,6 +258,8 @@ func performProjectInit(root string, opts projectInitOptions) error {
 	if err := createProjectTargetDirs(root, selected); err != nil {
 		return err
 	}
+
+	logInitOp(configPath, len(selected), !partialInitRepair, false, false, start, nil)
 
 	fmt.Println()
 	cfgLine := dirName + "/" + projectdir.ConfigFileName
@@ -419,6 +423,7 @@ func createProjectTargetDirs(root string, targets []config.ProjectTargetEntry) e
 // Uses path-based dedup so that e.g. an existing "amp" entry (which maps to .agents/skills)
 // correctly prevents the "agents" group from appearing as "new".
 func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
+	start := time.Now()
 	cfg, err := config.LoadProject(root)
 	if err != nil {
 		return err
@@ -527,6 +532,7 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 	}
 
 	cfgPath := projectdir.ConfigPath(root)
+	logInitOp(cfgPath, len(selected), false, false, false, start, nil)
 	printDiscoverResult(filepath.Base(filepath.Dir(cfgPath))+"/"+projectdir.ConfigFileName, entryNames(selected), asked, false, "skillshare sync -p")
 
 	return nil

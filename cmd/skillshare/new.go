@@ -5,14 +5,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/skill"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
 
 func cmdNew(args []string) error {
+	start := time.Now()
 	mode, rest, err := parseModeArgs(args, "--pattern", "-P")
 	if err != nil {
 		return err
@@ -76,18 +79,20 @@ func cmdNew(args []string) error {
 	applyModeLabel(mode)
 
 	// Resolve source directory
-	var sourceDir string
+	var sourceDir, cfgPath string
 	if mode == modeProject {
 		projectCfg, loadErr := config.LoadProject(cwd)
 		if loadErr != nil {
 			return fmt.Errorf("failed to load project config: %w", loadErr)
 		}
+		cfgPath = config.ProjectConfigPath(cwd)
 		sourceDir = projectCfg.EffectiveSkillsSource(cwd)
 	} else {
 		cfg, err := config.Load()
 		if err != nil {
 			return fmt.Errorf("failed to load config: %w (run 'skillshare init' first)", err)
 		}
+		cfgPath = config.ConfigPath()
 		sourceDir = cfg.EffectiveSkillsSource()
 	}
 
@@ -169,6 +174,10 @@ func cmdNew(args []string) error {
 			}
 		}
 	}
+
+	entry := oplog.NewEntry("new", "ok", time.Since(start))
+	entry.Args = map[string]any{"name": skillName, "pattern": selectedPattern}
+	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, entry, logMaxEntries()) //nolint:errcheck
 
 	ui.Row(ui.MarkOK, "Created", utils.FoldHomePath(skillFile), ui.RowWidth("Created"))
 	printScaffoldDirs(scaffold)
