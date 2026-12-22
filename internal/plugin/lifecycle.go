@@ -452,7 +452,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				outcome.Message = "Tracking frontend source. T3 settings are unchanged."
 				if c.Action == "remove" || c.Action == "uninstall" {
 					local.Applied = nil
-					outcome.Message = "Stopped tracking. Use View → Restore Bundled Frontend in T3."
+					outcome.Message = "Stopped tracking. To go back to T3's own interface, use View → Restore Bundled Frontend in T3."
 					outcome.Frontend = nil
 				}
 			}

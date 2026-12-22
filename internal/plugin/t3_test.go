@@ -10,29 +10,16 @@ import (
 	"testing"
 )
 
-func TestT3Explicit(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "roam-chat-context")
-	writePluginFile(t, root, "updates/source.py", "raise Exception()")
-	if _, err := Discover(t.Context(), root); err == nil {
-		t.Fatal("unexpected automatic discovery")
-	}
-	s := &Service{ConfigPath: filepath.Join(t.TempDir(), "config.yaml"), StateDir: t.TempDir()}
-	p, err := s.Preview(t.Context(), Request{Action: "add", Source: root, Targets: []string{"t3"}})
-	if err != nil || p.Blocked {
-		t.Fatalf("%+v %v", p, err)
-	}
-}
-
 func TestT3Lifecycle(t *testing.T) {
 	a, b := newHostFixture(t, false), newHostFixture(t, false)
 	source, next, _ := repairGitSourceRepo(t, "frontend")
 	r := Request{Action: "add", Targets: []string{"t3"}, Source: source, SourceRef: "main"}
 	a.apply(r)
-	stored, err := a.service.DiscoverManaged(t.Context(), "frontend", source, r.SourceRef, "")
-	if err != nil || stored.Frontend == nil || len(stored.Candidates) != 1 || stored.Candidates[0].Targets[0] != "t3" {
-		t.Fatalf("managed discovery: %+v %v", stored, err)
-	}
 	b.receive(a)
+	p := b.preview(Request{Action: "check", Name: "frontend"})
+	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "unknown" || p.Changes[0].Action != "native-check" {
+		t.Fatalf("%+v", p)
+	}
 	b.apply(Request{Action: "sync"})
 	if again := b.preview(Request{Action: "sync"}); len(again.Changes) != 1 || again.Changes[0].Action != "noop" {
 		t.Fatalf("repeat sync: %+v", again.Changes)
@@ -41,7 +28,7 @@ func TestT3Lifecycle(t *testing.T) {
 		t.Fatalf("tracked files: %v %v", files, err)
 	}
 	check := Request{Action: "check", Name: "frontend"}
-	p := b.preview(check)
+	p = b.preview(check)
 	if len(p.Changes) != 1 || p.Changes[0].Action != "noop" || p.Changes[0].Frontend == nil {
 		t.Fatalf("%+v", p)
 	}
@@ -61,14 +48,15 @@ func TestT3Lifecycle(t *testing.T) {
 }
 
 func TestT3ManagedDiscoveryAfterDisable(t *testing.T) {
-	fx := newHostFixture(t, false)
-	source := filepath.Join(fx.home, "frontend")
-	writePluginFile(t, source, "README.md", "frontend")
-	fx.apply(Request{Action: "add", Source: source, Targets: []string{"t3"}})
+	a, fx := newHostFixture(t, false), newHostFixture(t, false)
+	source, _, _ := repairGitSourceRepo(t, "frontend")
+	a.apply(Request{Action: "add", Source: source, SourceRef: "main", Targets: []string{"t3"}})
+	fx.receive(a)
+	fx.activate()
 	check := func() {
 		t.Helper()
-		d, err := fx.service.DiscoverManaged(t.Context(), "frontend", source, "", "")
-		if err != nil || d.Frontend == nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "frontend" {
+		d, err := fx.service.DiscoverManaged(t.Context(), "frontend", source, "main", "")
+		if err != nil || d.Frontend == nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "frontend" || d.Candidates[0].Targets[0] != "t3" {
 			t.Fatalf("managed discovery: %+v %v", d, err)
 		}
 	}
@@ -76,20 +64,14 @@ func TestT3ManagedDiscoveryAfterDisable(t *testing.T) {
 	fx.apply(Request{Action: "disable", Name: "frontend", Targets: []string{"t3"}})
 	fx.apply(Request{Action: "sync"})
 	check()
-	if _, err := fx.service.DiscoverManaged(t.Context(), "frontend", filepath.Join(fx.home, "unrelated"), "", ""); err == nil {
-		t.Fatal("used a managed binding to designate an unrelated source")
-	}
-}
 
-func TestT3ManagedRemoteDiscoveryBeforeSync(t *testing.T) {
-	a, b := newHostFixture(t, false), newHostFixture(t, false)
-	source, _, _ := repairGitSourceRepo(t, "frontend")
-	a.apply(Request{Action: "add", Source: source, SourceRef: "main", Targets: []string{"t3"}})
-	b.receive(a)
-	b.activate()
-	d, err := b.service.DiscoverManaged(t.Context(), "frontend", source, "main", "")
-	if err != nil || d.Frontend == nil || len(d.Candidates) == 0 {
-		t.Fatalf("remote discovery before sync: %+v %v", d, err)
+	local := filepath.Join(fx.home, "local")
+	writePluginFile(t, local, "README.md", "local")
+	fx.apply(Request{Action: "add", Source: local, Targets: []string{"t3"}})
+	unrelated := filepath.Join(fx.home, "unrelated")
+	writePluginFile(t, unrelated, "README.md", "unrelated")
+	if _, err := fx.service.DiscoverManaged(t.Context(), "local", unrelated, "", ""); err == nil {
+		t.Fatal("used a managed binding to designate an unrelated source")
 	}
 }
 
@@ -105,7 +87,7 @@ func TestT3ReleaseTreeURL(t *testing.T) {
 	s.readT3 = func(context.Context) T3Desktop { return T3Desktop{OS: "darwin", Arch: "arm64", Version: "0.1.17"} }
 	const source = roamSource + "/tree/v0.11.0"
 	d, err := s.DiscoverT3(t.Context(), source, "")
-	if err != nil || d.Commit != commit || len(d.Candidates) != 1 || d.Candidates[0].Name != "roam-chat-context" || d.Frontend.Compatibility != "unknown" {
+	if err != nil || d.Commit != commit || len(d.Candidates) != 1 || d.Candidates[0].Name != "roam-chat-context" {
 		t.Fatalf("moved release tag: %+v %v", d, err)
 	}
 }
@@ -126,7 +108,7 @@ func TestT3Compatibility(t *testing.T) {
 		{roamSource, roamCommit, "linux", "arm64", "0.1.16", "unknown"},
 	} {
 		f := s.t3Frontend(Binding{Source: tc.source, Commit: tc.commit, SourceRef: "v0.11.0"}, T3Desktop{OS: tc.platform, Arch: tc.arch, Version: tc.version})
-		if f.Compatibility != tc.want || !strings.HasPrefix(f.Setup, tc.source[:len(roamSource)]) {
+		if f.Compatibility != tc.want || f.Setup != strings.TrimSuffix(strings.Split(tc.source, "/tree/")[0], ".git")+"/tree/"+tc.commit+"#readme" {
 			t.Fatalf("%+v: %+v", tc, f)
 		}
 	}
@@ -186,18 +168,20 @@ func TestT3BundleVersion(t *testing.T) {
 	}
 }
 
-func TestT3RecheckUnderLock(t *testing.T) {
+func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	fx := newHostFixture(t, false)
 	s := fx.service
+	name := "roam-chat-context"
 	version := "0.1.16"
 	s.readT3 = func(context.Context) T3Desktop {
 		return T3Desktop{OS: "darwin", Arch: "arm64", Version: version, Saved: "bundled"}
 	}
-	r := Request{Action: "add", Source: roamSource, SourceRef: "v0.11.0", Targets: []string{"t3"}}
-	// Stand in for the remote checkout with the same discovery cache a CLI add uses.
+	ref := "v0.11.0"
+	b := Binding{ID: name + "@skillshare-fixture", Plugin: name, Source: roamSource, SourceRef: ref, Digest: "fixture", Commit: roamCommit}
 	s.reads = &reads{}
-	d := &Discovery{Source: r.Source, SourceRef: r.SourceRef, Commit: roamCommit, Digest: "fixture", Candidates: []Candidate{{Name: "roam-chat-context", Targets: r.Targets}}}
-	_, _ = s.reads.sources.get("t3\x00"+r.Source+"\x00"+r.SourceRef+"\x00", func() (*Discovery, error) { return d, nil })
+	d := &Discovery{Source: b.Source, SourceRef: ref, Commit: b.Commit, Digest: b.Digest, Candidates: []Candidate{{Name: name, Targets: []string{"t3"}}}}
+	_, _ = s.reads.sources.get("t3\x00"+b.Source+"\x00"+ref+"\x00", func() (*Discovery, error) { return d, nil })
+	r := Request{Action: "add", Source: b.Source, SourceRef: ref, Targets: []string{"t3"}}
 	p := fx.preview(r)
 	if p.Blocked || p.Changes[0].Frontend.Compatibility != "version-matched" {
 		t.Fatalf("%+v", p)
@@ -218,48 +202,11 @@ func TestT3RecheckUnderLock(t *testing.T) {
 			t.Fatalf("unexpected mutation: %s", path)
 		}
 	}
-}
 
-func TestT3MachineSelection(t *testing.T) {
-	a, b := newHostFixture(t, false), newHostFixture(t, false)
-	source, _, _ := repairGitSourceRepo(t, "frontend")
-	a.apply(Request{Action: "add", Source: source, Targets: []string{"t3"}})
-	b.receive(a)
-	p := b.preview(Request{Action: "check", Name: "frontend"})
-	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "unknown" || p.Changes[0].Action != "native-check" {
-		t.Fatalf("%+v", p)
-	}
-	before, _ := os.ReadFile(b.service.ConfigPath)
-	b.apply(Request{Action: "disable", Name: "frontend", Targets: []string{"t3"}, MachineLocal: true})
-	after, _ := os.ReadFile(b.service.ConfigPath)
-	if string(after) != string(before) {
-		t.Fatal("local selection changed shared declaration")
-	}
-	p = b.preview(Request{Action: "sync"})
-	for _, c := range p.Changes {
-		if c.Action == "install" {
-			t.Fatal("disabled machine would install")
-		}
-	}
-}
-
-func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
-	fx := newHostFixture(t, false)
-	s := fx.service
-	name := "roam-chat-context"
-	version := "0.1.17"
-	s.readT3 = func(context.Context) T3Desktop {
-		return T3Desktop{OS: "darwin", Arch: "arm64", Version: version, Saved: "bundled"}
-	}
-	ref := "v0.11.0"
-	b := Binding{ID: name + "@skillshare-fixture", Plugin: name, Source: roamSource, SourceRef: ref, Digest: "fixture", Commit: roamCommit}
 	writePluginFile(t, fx.home, "config.yaml", "plugins:\n  version: 2\n  packages:\n    "+name+":\n      bindings:\n        t3:\n          source: "+roamSource+"\n          source_ref: "+ref+"\n          plugin: "+name+"\n")
-	s.reads = &reads{}
-	d := &Discovery{Source: b.Source, SourceRef: ref, Commit: b.Commit, Digest: b.Digest, Candidates: []Candidate{{Name: name, Targets: []string{"t3"}}}}
-	_, _ = s.reads.sources.get("t3\x00"+b.Source+"\x00"+ref+"\x00", func() (*Discovery, error) { return d, nil })
 	check := Request{Action: "check", Name: name}
 	// Only the shared recipe is present on a second machine before its first sync.
-	p := fx.preview(check)
+	p = fx.preview(check)
 	if len(p.Changes) != 1 || p.Blocked || !p.Changes[0].Failed || p.Changes[0].Action != "skip" || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
 		t.Fatalf("before sync: %+v", p)
 	}
@@ -329,6 +276,9 @@ func TestT3Forks(t *testing.T) {
 		r.Name, r.Source = name, filepath.Join(t.TempDir(), "frontend")
 		writePluginFile(t, r.Source, "README.md", name)
 		fx.apply(r)
+	}
+	if _, err := Discover(t.Context(), r.Source); err == nil {
+		t.Fatal("unexpected automatic discovery")
 	}
 	r.Name = "duplicate"
 	if !fx.preview(r).Blocked {

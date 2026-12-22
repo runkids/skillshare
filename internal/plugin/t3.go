@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-
 	"runtime"
 	"strings"
 	"time"
@@ -132,8 +131,12 @@ func t3SourceIdentity(source string) string {
 func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
 	identity := t3SourceIdentity(b.Source)
 	setup := identity
-	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
-		setup += "/tree/" + b.Commit + "#readme"
+	const github = "https://github.com/"
+	if path, ok := strings.CutPrefix(identity, github); ok && b.Commit != "" {
+		parts := strings.SplitN(path, "/", 3)
+		if len(parts) >= 2 {
+			setup = github + parts[0] + "/" + parts[1] + "/tree/" + b.Commit + "#readme"
+		}
 	}
 	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup, Guidance: t3Guidance}
 	if identity == roamSource && b.Commit == roamCommit && d.OS == "darwin" && d.Arch == "arm64" {

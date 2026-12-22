@@ -344,7 +344,7 @@ func TestT3PluginOutput(t *testing.T) {
 			})
 		}
 		output := run()
-		for _, part := range []string{"roam-chat-context", "unknown", "saved frontend", "Trust and Use", "Restore Bundled Frontend", root} {
+		for _, part := range []string{"roam-chat-context", "unknown · No verified desktop requirement", "saved frontend", "Trust and Use", "Restore Bundled Frontend", root} {
 			if !strings.Contains(output, part) {
 				t.Fatalf("missing %s in %s", part, output)
 			}
