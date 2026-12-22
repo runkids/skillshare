@@ -15,7 +15,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 function renderFile(
   data: Data,
-  save: (value: string) => Promise<string | void> = async () => {},
+  save: (value: string) => Promise<void> = async () => {},
   skipEmpty = false,
 ) {
   return renderHook(({ data }: { data: Data }) => useEditableFile(data, { save, skipEmpty }), {

@@ -124,10 +124,13 @@ export default function ConfigPage() {
         toast(t('config.toast.savedSuccess'), 'success');
       }
       setShowSyncBanner(true);
-      // Invalidate all data that depends on config. Wait for the re-read: the next save must
-      // send the revision of the file just written.
-      await invalidate(queryClient, 'configSaved');
-      return formatted;
+      void invalidate(queryClient, 'configSaved');
+      // Wait for the config re-read alone: it puts the file's text in the editor together with
+      // the revision the next save must send.
+      await queryClient.refetchQueries(
+        { queryKey: queryKeys.config, exact: true },
+        { cancelRefetch: false },
+      );
     },
   });
   const raw = configFile.value;
@@ -432,6 +435,7 @@ export default function ConfigPage() {
           key={tab}
           value={editor.value}
           onChange={editor.onChange}
+          readOnly={activeSaving}
           extensions={editor.extensions}
           theme="none"
           height={expanded ? 'calc(100vh - 13rem)' : '500px'}

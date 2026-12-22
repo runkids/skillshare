@@ -30,15 +30,22 @@ vi.mock('@uiw/react-codemirror', () => ({
     value,
     onChange,
     onCreateEditor,
+    readOnly,
   }: {
     value: string;
     onChange: (v: string) => void;
+    readOnly?: boolean;
     onCreateEditor?: (v: unknown) => void;
   }) => {
     view.text = value;
     onCreateEditor?.(view);
     return (
-      <textarea aria-label="editor" value={value} onChange={(e) => onChange(e.target.value)} />
+      <textarea
+        aria-label="editor"
+        value={value}
+        readOnly={readOnly}
+        onChange={(e) => onChange(e.target.value)}
+      />
     );
   },
 }));
@@ -150,5 +157,64 @@ describe('ConfigPage', () => {
         'source: ~/theirs\n',
       ),
     );
+  });
+
+  it('takes no typing while a save is running', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    vi.mocked(api.putConfig).mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ success: true, warnings: [] });
+      }),
+    );
+    renderPage('tab=config');
+
+    const editor = await screen.findByDisplayValue('source: ~/skills');
+    fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.type(editor, 'x');
+    expect((editor as HTMLTextAreaElement).value).toBe('source: ~/mine\n');
+
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: {},
+      raw: 'source: ~/mine\n',
+      revision: 'saved',
+    });
+    finish();
+    await screen.findByRole('button', { name: 'Save' });
+    await user.type(editor, 'x');
+
+    expect((editor as HTMLTextAreaElement).value).toBe('source: ~/mine\nx');
+  });
+
+  it('finishes a save on the re-read config, without waiting for other views', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.putConfig).mockResolvedValue({ success: true, warnings: [] });
+    renderPage('tab=config');
+
+    const editor = await screen.findByDisplayValue('source: ~/skills');
+    let finishOverview = () => {};
+    vi.mocked(api.getOverview).mockReturnValue(
+      new Promise((resolve) => {
+        finishOverview = () => resolve({} as Overview);
+      }),
+    );
+    // Another writer changes the file between the save and the re-read.
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: {},
+      raw: 'source: ~/theirs\n',
+      revision: 'theirs',
+    });
+    fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByDisplayValue('source: ~/theirs');
+    await user.type(editor, 'mode: copy');
+    finishOverview();
+    // Let a save that was waiting on the overview finish before reading the editor.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect((editor as HTMLTextAreaElement).value).toBe('source: ~/theirs\nmode: copy');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.putConfig).toHaveBeenLastCalledWith('source: ~/theirs\n\nmode: copy\n', 'theirs');
   });
 });
