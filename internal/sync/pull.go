@@ -212,8 +212,9 @@ func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
 	return install.SwapStagedIntoSource(sourcePath, stagedPath, destPath, nil)
 }
 
-// Collect replaces the entire destination, including any skills nested
-// under a root skill. Discover from the source so bundled target copies stay out.
+// Collect must preserve groups. A root skill can be replaced only if the
+// incoming copy includes all its children. Discover from the source to
+// exclude bundled target copies.
 func wouldDropSkills(source, dest, incoming string) (bool, error) {
 	if utils.IsSymlinkOrJunction(dest) {
 		return false, nil
@@ -238,7 +239,7 @@ func wouldDropSkills(source, dest, incoming string) (bool, error) {
 	}
 	for _, child := range skills {
 		_, rel, nested := strings.Cut(child.RelPath, "/")
-		if nested && !HasSkillFile(filepath.Join(incoming, rel)) {
+		if nested && !(HasSkillFile(dest) && HasSkillFile(filepath.Join(incoming, rel))) {
 			return true, nil
 		}
 	}

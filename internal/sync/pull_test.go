@@ -615,6 +615,8 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 	}{
 		{"disabled child", "alpha", false, false, false, true},
 		{"disabled child with force", "alpha", false, false, true, true},
+		{"matching child of group", "alpha", false, true, false, true},
+		{"matching child of group with force", "alpha", false, true, true, true},
 		{"missing child of root skill", "group/writer", true, false, true, true},
 		{"matching child of root skill", "group/writer", true, true, true, false},
 		{"bundled target", ".claude/skills/writer", true, false, true, false},
@@ -625,7 +627,7 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 			dest := filepath.Join(source, "team")
 			if tc.root {
 				writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
-			} else {
+			} else if !tc.matching {
 				writeFile(t, filepath.Join(source, ".skillignore"), "team/alpha\n")
 			}
 			child := filepath.Join(dest, tc.child, "SKILL.md")
@@ -641,6 +643,11 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 			if tc.skip {
 				if !slices.Contains(result.Skipped, "team") || result.Warnings["team"] != ErrHoldsSkills.Error() {
 					t.Errorf("expected group warning: %+v", result)
+				}
+				if !tc.root {
+					if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); !os.IsNotExist(err) {
+						t.Errorf("expected group without SKILL.md, got %v", err)
+					}
 				}
 				if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
 					t.Errorf("child: %q, %v", got, err)
