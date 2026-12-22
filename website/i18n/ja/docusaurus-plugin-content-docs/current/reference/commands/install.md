@@ -304,6 +304,8 @@ skillshare install ./my-skill -p
 
 別の source やブランチから同じ Skill を再インストールすると（アンインストール後、または `--force` で既存のコピーを上書き）、`.skillshare/config.yaml` のエントリと `skills.lock.json` の pin が置き換えられ、チームメンバーは新しい source からインストールします。それ以外のエントリが、このマシンのインストール記録から書き換えられることはありません。
 
+同じプロジェクトを同時に変更できる `install -p` は 1 つだけです。ただし、すべての実行が同じ状態ディレクトリ（`XDG_STATE_HOME`）を使っている場合に限ります。別の install がすでに同じプロジェクトへインストールしている場合、後から実行した側は完了を最大 1 分待ち、それでも終わらなければ何もインストールせずに `another skillshare process is still installing into this project; retry when it finishes` と表示して停止します。選択やセットアップのプロンプトで入力を待っている install もプロジェクトを占有するため、もう一方を進めるにはプロンプトに回答するかキャンセルしてください。`--dry-run` が待つのは、プロジェクトにまだ `.skillshare/config.yaml` がない場合だけです。その場合はセットアップがこのファイルを書き込むためです。
+
 **プロジェクトモードでのトラック対象リポジトリ** はグローバルと同様に動作します — リポジトリは `.git` を保持したままクローンされ、`.skillshare/.gitignore`（デフォルトで `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/`、`.metadata.json` ファイルも無視）に追加されます。`tracked: true` フラグは `.skillshare/config.yaml` に自動的に記録されます。
 
 ```bash
