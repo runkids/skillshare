@@ -686,35 +686,33 @@ func CheckMovedSources(dir string, folders map[string]bool) error {
 }
 
 func checkSourceDeletions(dir string, folders map[string]bool) error {
-	cmd := gitenv.Command("status", "--porcelain", "-z", "--no-renames", "--untracked-files=no")
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	changes, err := LocalChanges(dir)
 	if err != nil {
 		return fmt.Errorf("check moved sources: %w", err)
 	}
-	count, first := 0, ""
-	for entry := range strings.SplitSeq(string(out), "\x00") {
-		if len(entry) < 4 || (entry[0] != 'D' && entry[1] != 'D') {
+	untracked := make(map[string]bool)
+	for _, change := range changes {
+		if change.Code == "??" {
+			untracked[change.Path] = true
+		}
+	}
+	var deleted []string
+	for _, change := range changes {
+		if !strings.Contains(change.Code, "D") || untracked[change.Path] {
 			continue
 		}
 		// The most specific configured source owns the file.
-		for p := entry[3:]; ; p = path.Dir(p) {
-			if active, ok := folders[p]; ok {
-				if !active {
-					if count == 0 {
-						first = entry[3:]
-					}
-					count++
+		for p := change.Path; ; p = path.Dir(p) {
+			if active, ok := folders[p]; ok || p == "." {
+				if ok && !active {
+					deleted = append(deleted, change.Path)
 				}
-				break
-			}
-			if p == "." {
 				break
 			}
 		}
 	}
-	if count == 0 {
+	if len(deleted) == 0 {
 		return nil
 	}
-	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source folder is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the folder back and restore its path in config.yaml.\nTo stop backing them up here and delete them from the repository, run these commands (the first also commits every other pending change to tracked files):\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", count, first, shellQuoteLink(dir))
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source folder is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the folder back and restore its path in config.yaml.\nTo stop backing them up here and delete them from the repository, run these commands (the first also commits every other pending change to tracked files):\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir))
 }

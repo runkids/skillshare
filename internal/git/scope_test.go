@@ -1029,4 +1029,14 @@ func TestCheckMovedSources(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	gitExec(t, dir, "restore", "--source=HEAD", "--worktree", "extras/rules")
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("restored file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/extras/rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Fatal("expected refusal for ignored restored file")
+	}
 }

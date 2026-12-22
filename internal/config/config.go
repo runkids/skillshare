@@ -1210,20 +1210,20 @@ func normalizeAuditBlockThreshold(v string) (string, error) {
 // GitRootSources maps Git paths to active (true) or moved (false) sources.
 // Only warn for sources whose conventional location belongs to this scope.
 func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
-	root := sourcewalk.Canonical(c.EffectiveGitRoot())
-	base, extras := BaseDir(), c.EffectiveExtrasSource()
+	root, base, extras := c.EffectiveGitRoot(), BaseDir(), c.EffectiveExtrasSource()
+	canonicalRoot := sourcewalk.Canonical(root)
 	folders = make(map[string]bool)
-	relative := func(dir string) (string, bool) {
-		rel, err := filepath.Rel(root, sourcewalk.Canonical(dir))
+	relative := func(root, dir string) (string, bool) {
+		rel, err := filepath.Rel(root, dir)
 		return filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
 	}
 	check := func(name, source string, defaults ...string) {
-		if rel, ok := relative(source); ok {
+		if rel, ok := relative(canonicalRoot, sourcewalk.Canonical(source)); ok {
 			folders[rel] = true
 			return
 		}
 		for _, dir := range defaults {
-			if rel, ok := relative(dir); ok {
+			if rel, ok := relative(root, dir); ok {
 				if !folders[rel] {
 					folders[rel] = false
 				}

@@ -795,6 +795,21 @@ func TestGitRoot_FirstPull_RemoteTracksConfig_Refused(t *testing.T) {
 }
 
 func TestGitRoot_Outside(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		link, configure bool
+	}{
+		{"moved", false, true},
+		{"link-default", true, false},
+		{"link-configured", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testGitRootOutside(t, tc.link, tc.configure)
+		})
+	}
+}
+
+func testGitRootOutside(t *testing.T, link, configure bool) {
 	requireWorkingGit(t)
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -817,7 +832,14 @@ func TestGitRoot_Outside(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sb.WriteConfig(strings.Replace(string(cfg), skills, outside, 1))
+	if link {
+		if err := os.Symlink(outside, skills); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if configure {
+		sb.WriteConfig(strings.Replace(string(cfg), skills, outside, 1))
+	}
 	sb.RunCLI("sync").AssertSuccess(t)
 	for _, args := range [][]string{{"push", "--dry-run"}, {"push"}, {"commit", "-m", "oops"}} {
 		r := sb.RunCLI(args...)
@@ -827,6 +849,9 @@ func TestGitRoot_Outside(t *testing.T) {
 		if git("rev-parse", "HEAD") != head || testutil.RunGit(t, remote, "rev-parse", "main") != head || strings.TrimSpace(git("diff", "--cached", "--name-only")) != "" {
 			t.Fatal("HEAD, remote or index changed")
 		}
+	}
+	if link {
+		return
 	}
 	git("commit", "-a", "-m", "Stop tracking moved sources")
 	r := sb.RunCLI("push")
