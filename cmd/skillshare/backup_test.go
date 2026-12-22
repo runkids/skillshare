@@ -53,22 +53,32 @@ func TestCreateAgentBackup_WaitsOnlyForRealRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Time is frozen in the bubble, so it moves only if the backup sleeps.
+	writeTestFile(t, root, ".claude/agents/review.md", "# Review")
+	dir := backup.ProjectBackupDir(root)
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		if err := os.MkdirAll(backup.SnapshotDir(backup.ProjectBackupDir(root), start), 0755); err != nil {
+		seed := backup.SnapshotDir(dir, start)
+		if err := os.MkdirAll(seed, 0755); err != nil {
 			t.Fatal(err)
 		}
-		for _, run := range []struct {
-			dryRun bool
-			waited time.Duration
-		}{{true, 0}, {false, time.Second}} {
-			if err := createAgentBackup(modeProject, root, "", run.dryRun); err != nil {
-				t.Fatal(err)
-			}
-			if got := time.Since(start); got != run.waited {
-				t.Errorf("dryRun=%v: waited %v, want %v", run.dryRun, got, run.waited)
-			}
+		if err := createAgentBackup(modeProject, root, "", true); err != nil {
+			t.Fatal(err)
+		}
+		// An agents-only preview prints no snapshot path, so it should never wait.
+		if waited := time.Since(start); waited != 0 {
+			t.Fatalf("dry run waited %v", waited)
+		}
+
+		if err := createAgentBackup(modeProject, root, "", false); err != nil {
+			t.Fatal(err)
+		}
+		agent := filepath.Join("claude-agents", "review.md")
+		if _, err := os.Stat(filepath.Join(seed, agent)); !os.IsNotExist(err) {
+			t.Fatalf("expected no agent in seeded snapshot, stat error: %v", err)
+		}
+		next := backup.SnapshotDir(dir, start.Add(time.Second))
+		if got, err := os.ReadFile(filepath.Join(next, agent)); err != nil || string(got) != "# Review" {
+			t.Fatalf("backed-up agent = %q, want # Review (err: %v)", got, err)
 		}
 	})
 }

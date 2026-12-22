@@ -20,25 +20,30 @@ func TestHandleCreateBackup_SameSecond(t *testing.T) {
 	skills := t.TempDir()
 	s, _ := newTestServerWithTargets(t, map[string]string{"claude": skills})
 
-	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
-	versions := []string{"first", "second"}
-	for _, version := range versions {
-		if err := os.WriteFile(filepath.Join(skills, "SKILL.md"), []byte(version), 0644); err != nil {
+	writeFiles(t, skills, map[string]string{"notes/SKILL.md": "# Notes"})
+
+	root := s.backupDir()
+	now := time.Now()
+	current, next := backup.SnapshotDir(root, now), backup.SnapshotDir(root, now.Add(time.Second))
+	for _, dir := range []string{current, next} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
 			t.Fatal(err)
 		}
-		if rr := serveJSON(t, s, http.MethodPost, "/api/backup", "{}"); rr.Code != http.StatusOK {
-			t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
-		}
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/backup", "{}"); rr.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
 	}
 
-	files, err := filepath.Glob(filepath.Join(s.backupDir(), "*", "claude", "SKILL.md"))
-	if err != nil || len(files) != 2 {
-		t.Fatalf("expected two snapshots, got %v (err: %v)", files, err)
+	skill := filepath.Join("claude", "notes", "SKILL.md")
+	files, err := filepath.Glob(filepath.Join(root, "*", skill))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("expected one backed-up skill, got %v (err: %v)", files, err)
 	}
-	for i, want := range versions {
-		if got, err := os.ReadFile(files[i]); err != nil || string(got) != want {
-			t.Errorf("%s: got %q, want %q (err: %v)", files[i], got, want, err)
-		}
+	if files[0] == filepath.Join(current, skill) || files[0] == filepath.Join(next, skill) {
+		t.Fatalf("backup reused a seeded snapshot: %s", files[0])
+	}
+	if got, err := os.ReadFile(files[0]); err != nil || string(got) != "# Notes" {
+		t.Fatalf("backed-up skill = %q, want # Notes (err: %v)", got, err)
 	}
 }
 
