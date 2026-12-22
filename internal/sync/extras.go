@@ -980,7 +980,8 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 				return "drift"
 			}
 			if copies != nil {
-				if !copies.owns(tgtRel) || !copies.sourceMatches(tgtRel, sourceFile) {
+				_, hasSource := copies.m.Sources[filepath.ToSlash(tgtRel)]
+				if !hasSource || !copies.owns(tgtRel) || !copies.sourceMatches(tgtRel, sourceFile) {
 					return "drift"
 				}
 			} else if !contentEqual(sourceFile, targetFile) {

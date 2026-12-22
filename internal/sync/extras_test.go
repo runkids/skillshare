@@ -1075,18 +1075,30 @@ func TestCheckSyncStatus_ConvertedCopy(t *testing.T) {
 			check("synced")
 			for _, dir := range []string{tgt, src} {
 				path := filepath.Join(dir, "notes.md")
-				original, err := os.ReadFile(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte("edited"), 0644); err != nil {
-					t.Fatal(err)
-				}
+				original := readFile(t, path)
+				mustWrite(t, path, "edited")
 				check("drift")
-				if err := os.WriteFile(path, original, 0644); err != nil {
-					t.Fatal(err)
-				}
+				mustWrite(t, path, original)
 			}
 		})
+	}
+}
+
+func TestCheckSyncStatus_FallbackCopyThenExtension(t *testing.T) {
+	t.Cleanup(SetFileLinksForTest(false))
+	src, tgt := setupExtrasTest(t, map[string]string{"notes.md": "one"})
+	result, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+	if err != nil || result.Synced != 1 {
+		t.Fatalf("merge: %+v, %v", result, err)
+	}
+
+	mustWrite(t, filepath.Join(src, "notes.md"), "two")
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	result, err = syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
+	if err != nil || result.Skipped != 1 {
+		t.Fatalf("conversion: %+v, %v", result, err)
+	}
+	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
+		t.Errorf("status = %s, want drift", got)
 	}
 }

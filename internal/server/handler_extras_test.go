@@ -686,14 +686,10 @@ func TestHandleExtrasSync_AppliesExtension(t *testing.T) {
 
 	checkStatus := func(want string) {
 		t.Helper()
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras", nil))
-		var resp struct {
+		rr := serveExtras(s, http.MethodGet, "/api/extras", "")
+		resp := decodeBody[struct {
 			Extras []extrasListEntry `json:"extras"`
-		}
-		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-			t.Fatal(err)
-		}
+		}](t, rr)
 		if len(resp.Extras) != 1 || len(resp.Extras[0].Targets) != 1 || resp.Extras[0].Targets[0].Status != want {
 			t.Errorf("expected status %q, got %s", want, rr.Body.String())
 		}
