@@ -8,20 +8,19 @@ T3 Code is a desktop app for coding agents. A custom frontend replaces its inter
 
 ## Proposed Solution
 
-Add a global `t3` target to the plugin commands and dashboard. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
+Add a `t3` target to the plugin commands. It tracks and reports, and saves no frontend files. [#1402](https://github.com/runkids/skillshare/pull/1402) is a prototype awaiting approval.
 
-- **Track** a repository and ref, and save a reviewed copy.
-- **Check** the tracked ref for changes. A tag such as `v0.11.0` won't report newer tags. Also show the T3 version and its saved frontend, which may not be the one running.
-- **Compare** versions during `check` and `--dry-run`. A known mismatch is `incompatible` and blocks installs and updates, leaving the managed copy and T3's saved selection as they were. It doesn't control builds made elsewhere, such as by Roam's installer. Today only the Roam v0.11.0 commit on Apple silicon gets a verdict. Others show `unknown` and go ahead. Both link to setup instructions.
-- **Share** the repository and ref through the config. Each machine saves its own copy. In the prototype, a known mismatch that sync would install or update blocks that machine's whole plugin sync, other plugins included, until it opts out with `plugin disable NAME --target t3 --machine-local`.
-- **Leave builds and trust to the user.** Skillshare never runs build scripts or installs helpers. Users choose **Trust and Use** in T3.
-- **Undo** with **View → Restore Bundled Frontend** in T3, then `plugin remove`. This deletes only the managed copy, never helpers or credentials.
+- **Track** a frontend's repository, ref, and commit.
+- **Report** available updates and the frontend saved in T3. That may not be the one running, because T3 opens its bundled frontend when the saved one is missing.
+- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. A known mismatch is reported as incompatible. A project without compatibility metadata shows `unknown`. Skillshare links to the setup instructions.
+- **Sync** skips an incompatible T3 frontend, reports it as failed with the reason, and still applies the other plugins.
+- **Remove** with `plugin remove`, which only stops tracking.
 
-Skillshare won't delete the `index.html` of a selected build in the managed copy. Files added or edited in that copy block updates and removal. To recover, move added files out and undo edits. Roam's helper runs from the checkout that installed it, so the docs should say to build and install from a separate copy.
+Users install, update, and remove builds and helpers themselves, and choose **Trust and Use** in T3. To go back to the bundled frontend, they choose **View → Restore Bundled Frontend** in T3. Skillshare never touches helpers or graph credentials.
 
 ## Alternatives Considered
 
-- **Report only, as a first version.** Track the repository and show versions, compatibility and updates, but save no copy and install nothing. The issue calls tracking, showing updates and reporting incompatible builds a useful first step. It is smaller and avoids the selected-build questions. Install, update and removal would come later.
+- **Save and install a copy.** Skillshare would keep its own copy of each frontend and update it. T3 reloads when a selected build changes, so Skillshare would need rules for replacing a build in use. Tracking and reporting are useful without that.
 - **Roam's own check.** `./install.sh --check` checks the T3 version on a Mac, but only by hand.
 - **Documentation only.** Skillshare couldn't report updates or mismatches.
 - **Automatic builds.** These would run third-party scripts.
@@ -34,6 +33,4 @@ Skillshare won't delete the `index.html` of a selected build in the managed copy
 
 ## Open Questions
 
-- Where should version requirements live? Each now needs a Skillshare change. A field declared by the frontend avoids that but adds a format.
-- Should `unknown` need confirmation? The T3 version is also unknown off macOS, or with more than one T3 app installed.
-- Should every update to a selected build be refused? The prototype allows one that keeps `index.html`. T3 may then load new code without asking again.
+- Where should a frontend's supported T3 versions be declared? A list in Skillshare needs a change for each new version. A field declared by the frontend avoids that but adds a format.
