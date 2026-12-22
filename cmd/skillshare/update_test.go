@@ -430,4 +430,12 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	if !strings.Contains(output, "notes") || strings.Contains(output, filepath.Join("tools", "notes")) {
 		t.Errorf("expected only top-level notes: %s", output)
 	}
+	output = captureStdoutStderr(t, func() {
+		if err := cmdUpdate([]string{"-g", "tools/notes", "--force", "--dry-run"}); err == nil {
+			t.Error("named update accepted an unowned skill")
+		}
+	})
+	if !strings.Contains(output, "'tools/notes' not found as tracked repo or skill with metadata") {
+		t.Errorf("unexpected named update response: %s", output)
+	}
 }

@@ -962,7 +962,7 @@ func (s *Service) publishBundleSkills(
 		action := s.skillRemoval(store, rel, opts.force)
 		items = append(items, action)
 		if action.Action == "modified" {
-			store.ForgetEntry(rel)
+			delete(store.Entries, rel)
 			warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
 		} else {
 			removed = append(removed, rel)
@@ -1472,9 +1472,9 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		action := s.skillRemoval(store, rel, force)
 		res.Items = append(res.Items, action)
 		if action.Action == "modified" {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
+			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits. Removing the plugin keeps it as your own. You can then run skillshare uninstall %s", rel, rel))
 			if !dryRun {
-				store.ForgetEntry(rel)
+				delete(store.Entries, rel)
 			}
 			continue
 		}

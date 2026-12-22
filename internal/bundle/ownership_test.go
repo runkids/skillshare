@@ -147,18 +147,18 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	svc, _ := newTestService(t)
 	repo := makeAWSCoreFixture(t, "2.0.0")
 	ctx := context.Background()
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 		t.Fatalf("Unpack: %v", err)
 	}
-	acceptSkillFinding(t, svc, "aws-investigation")
-	edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
+	acceptSkillFinding(t, svc, "tools/aws-investigation")
+	edited := filepath.Join(svc.SkillsSource, "tools/aws-investigation", "SKILL.md")
 	writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
-	req := UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, DryRun: true}
+	req := UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, DryRun: true}
 	preview, err := svc.Unpack(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := itemAction(preview.Items, "skill", "aws-investigation"); got != "modified" {
+	if got := itemAction(preview.Items, "skill", "tools/aws-investigation"); got != "modified" {
 		t.Fatalf("preview action = %q, want modified", got)
 	}
 	if strings.Contains(strings.Join(preview.Warnings, " "), "was kept as your own") {
@@ -172,24 +172,24 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if !strings.Contains(strings.Join(res.Warnings, " "), "was kept as your own") {
 		t.Fatalf("missing release warning: %v", res.Warnings)
 	}
-	if got := itemAction(res.Items, "skill", "aws-investigation"); got != "modified" {
+	if got := itemAction(res.Items, "skill", "tools/aws-investigation"); got != "modified" {
 		t.Fatalf("aws-investigation action = %q, want modified", got)
 	}
 	store, err := install.LoadMetadata(svc.SkillsSource)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := store.AuditAccepted["aws-investigation"]; !slices.Equal(got, []string{"accepted"}) {
+	if got := store.AuditAccepted["tools/aws-investigation"]; !slices.Equal(got, []string{"accepted"}) {
 		t.Errorf("accepted findings after release = %v", got)
 	}
-	if e := store.GetByPath("aws-investigation"); e != nil {
+	if e := store.GetByPath("tools/aws-investigation"); e != nil {
 		t.Fatalf("unexpected metadata for released skill: %+v", e)
 	}
 	item, err := svc.Inspect("aws-core")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(item.State.Skills, "aws-investigation") {
+	if slices.Contains(item.State.Skills, "tools/aws-investigation") {
 		t.Fatalf("bundle state still owns the kept skill: %v", item.State.Skills)
 	}
 	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: v2\n---\nnew body\n")
@@ -198,6 +198,48 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(edited); !strings.Contains(string(b), "MY EDITS") {
 		t.Fatalf("a forced update touched the user's kept skill:\n%s", b)
+	}
+
+	const rel = "tools/aws-cdk"
+	const child = rel + "/independent"
+	writeFile(t, filepath.Join(svc.SkillsSource, child, "SKILL.md"), "# Independent")
+	store, err = install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set(child, &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
+	if err := store.Save(svc.SkillsSource); err != nil {
+		t.Fatal(err)
+	}
+	acceptSkillFinding(t, svc, rel)
+	writeFile(t, filepath.Join(svc.SkillsSource, rel, "SKILL.md"), "MY EDITS")
+	for _, dryRun := range []bool{true, false} {
+		res, err := svc.Remove("aws-core", dryRun, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dryRun && strings.Contains(strings.Join(res.Warnings, " "), "was kept as your own") {
+			t.Errorf("remove preview reported a release: %v", res.Warnings)
+		}
+		if !strings.Contains(strings.Join(res.Warnings, " "), "skillshare uninstall "+rel) {
+			t.Errorf("missing uninstall advice: %v", res.Warnings)
+		}
+		if got := itemAction(res.Items, "skill", rel); got != "modified" {
+			t.Fatalf("dryRun=%v: action = %q, want modified", dryRun, got)
+		}
+	}
+	store, err = install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.GetExact(child) == nil {
+		t.Error("removal lost independent descendant")
+	}
+	if got := store.AuditAccepted[rel]; !slices.Equal(got, []string{"accepted"}) {
+		t.Errorf("accepted findings after release = %v", got)
+	}
+	if e := store.GetByPath(rel); e != nil {
+		t.Fatalf("unexpected metadata for released skill: %+v", e)
 	}
 }
 
@@ -229,40 +271,6 @@ func acceptSkillFinding(t *testing.T, svc *Service, rel string) {
 	store.AcceptFindings(rel, []string{"accepted"})
 	if err := store.Save(svc.SkillsSource); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestRemove_ReleasesEditedSkill(t *testing.T) {
-	svc, _ := newTestService(t)
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	req := UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	const rel = "tools/aws-cdk"
-	acceptSkillFinding(t, svc, rel)
-	writeFile(t, filepath.Join(svc.SkillsSource, rel, "SKILL.md"), "MY EDITS")
-	for _, dryRun := range []bool{true, false} {
-		res, err := svc.Remove("aws-core", dryRun, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(strings.Join(res.Warnings, " "), "skillshare uninstall "+rel) {
-			t.Errorf("missing uninstall advice: %v", res.Warnings)
-		}
-		if got := itemAction(res.Items, "skill", rel); got != "modified" {
-			t.Fatalf("dryRun=%v: action = %q, want modified", dryRun, got)
-		}
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := store.AuditAccepted[rel]; !slices.Equal(got, []string{"accepted"}) {
-		t.Errorf("accepted findings after release = %v", got)
-	}
-	if e := store.GetByPath(rel); e != nil {
-		t.Fatalf("unexpected metadata for released skill: %+v", e)
 	}
 }
 
@@ -553,5 +561,26 @@ func TestPublishBundleSkills_KeepsEditMadeAfterPlanning(t *testing.T) {
 	}
 	if data, err := os.ReadFile(file); err != nil || string(data) != "MY EDITS" {
 		t.Fatalf("edited file = %q, err = %v", data, err)
+	}
+}
+
+func TestUnpack_ReleasePreservesDescendant(t *testing.T) {
+	svc, _ := newTestService(t)
+	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md"), "MY EDITS")
+	req.Into = "aws-cdk"
+	req.Skills.Include = StringList{"aws-investigation"}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.GetExact("aws-cdk/aws-investigation"); e == nil || e.Bundle != "aws-core" {
+		t.Fatalf("lost descendant ownership: %+v", e)
 	}
 }

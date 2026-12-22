@@ -454,4 +454,11 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	if got.Action != "error" || !strings.Contains(got.Message, "not found as tracked repo or updatable skill") {
 		t.Errorf("expected unowned skill to be rejected, got %+v", got)
 	}
+	if got := s.switchSkillBranch("tools/notes", "dev", true, true); got.Action != "error" || !strings.Contains(got.Message, "only a skill installed") {
+		t.Errorf("branch switch borrowed top-level metadata: %+v", got)
+	}
+	batch := s.newSkillBatch([]string{"tools/notes"}, true, true, false, s.skillsWalk().Follow)
+	if got := batch.update("tools/notes"); got.Action != "error" || got.Message != "no metadata found" {
+		t.Errorf("stream update borrowed top-level metadata: %+v", got)
+	}
 }
