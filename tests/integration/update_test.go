@@ -184,6 +184,38 @@ func TestUpdate_Group_SkipsLocal(t *testing.T) {
 	result.AssertOutputNotContains(t, "local-only")
 }
 
+func TestUpdate_PreservesAuthoredSkillWithRootInstall(t *testing.T) {
+	for _, scope := range []string{"project-group", "global-all"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Vendor\n")
+			files := map[string]string{"SKILL.md": header + "Authored\n"}
+			var authored string
+			if scope == "project-group" {
+				project := sb.SetupProjectDir("claude")
+				authored = sb.CreateProjectSkill(project, "team/guide", files)
+				sb.RunCLIInDir(project, "install", vendor, "-p").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+				result := sb.RunCLIInDir(project, "update", "--group", "team", "-p", "--json")
+				result.AssertExitCode(t, 1)
+				result.AssertOutputContains(t, "no valid skills to update")
+			} else {
+				setupGlobalConfig(sb)
+				authored = sb.CreateNestedSkill("team/guide", files)
+				sb.RunCLI("install", vendor, "-g").AssertSuccess(t)
+				sb.RunCLI("update", "--all", "-g").AssertSuccess(t)
+			}
+			if got := sb.ReadFile(filepath.Join(authored, "SKILL.md")); got != files["SKILL.md"] {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+		})
+	}
+}
+
 func TestUpdateAll_SymlinkedSourcePreservesMetadataKeys(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

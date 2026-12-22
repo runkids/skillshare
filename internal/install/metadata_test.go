@@ -83,6 +83,22 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 	}
 }
 
+func TestMetadataStore_GetByPath_TrackedFallback(t *testing.T) {
+	s := NewMetadataStore()
+	guide := &MetadataEntry{Source: "vendor/guide"}
+	s.Set("guide", guide)
+	s.Set("team/_repo", &MetadataEntry{Tracked: true, Source: "org/repo"})
+
+	for _, rel := range []string{"team/guide", "_other/guide"} {
+		if got := s.GetByPath(rel); got != nil {
+			t.Errorf("GetByPath(%q) borrowed the root entry: %v", rel, got)
+		}
+	}
+	if got := s.GetByPath("team/_repo/docs/guide"); got != guide {
+		t.Errorf("tracked member lost its short key: %v", got)
+	}
+}
+
 func TestMetadataStore_GetByPath_NilStore(t *testing.T) {
 	var s *MetadataStore // load failure can leave a nil store
 	if got := s.GetByPath("any/skill"); got != nil {

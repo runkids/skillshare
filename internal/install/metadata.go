@@ -104,8 +104,7 @@ func (s *MetadataStore) Has(name string) bool {
 }
 
 // GetByPath looks up an entry by its full relative path (e.g. "mygroup/keep-nested").
-// It first tries a direct key lookup, then falls back to matching group+basename.
-// This handles the case where entries are stored with basename keys but have a Group field.
+// Only members of a tracked repository may fall back to an ungrouped short key.
 func (s *MetadataStore) GetByPath(relPath string) *MetadataEntry {
 	if e := s.GetExact(relPath); e != nil {
 		return e
@@ -113,11 +112,12 @@ func (s *MetadataStore) GetByPath(relPath string) *MetadataEntry {
 	if s == nil {
 		return nil
 	}
-	base := filepath.Base(filepath.ToSlash(relPath))
+	relPath = filepath.ToSlash(relPath)
+	base := path.Base(relPath)
 	// Basename-only fallback: tracked repos store metadata with short keys
 	// (e.g. "agent-browser") but discovery produces full relPaths including
 	// the repo prefix (e.g. "_repo/agent-browser/agent-browser").
-	if e := s.Entries[base]; e != nil && e.Group == "" {
+	if e := s.Entries[base]; e != nil && e.Group == "" && s.hasTrackedParent(relPath) {
 		return e
 	}
 	return nil
@@ -459,20 +459,22 @@ func (s *MetadataStore) TrackedDeclarations() []string {
 		if !utils.IsTrackedRepoDir(path.Base(rel)) {
 			continue
 		}
-		member := false
-		for parent := path.Dir(rel); parent != "."; parent = path.Dir(parent) {
-			owner := s.GetExact(parent)
-			if owner != nil && owner.Tracked && owner.Source != "" && utils.IsTrackedRepoDir(path.Base(parent)) &&
-				filepath.ToSlash(KeyToRelPath(parent, owner)) == parent {
-				member = true
-				break
-			}
-		}
-		if !member {
+		if !s.hasTrackedParent(rel) {
 			keys = append(keys, key)
 		}
 	}
 	return keys
+}
+
+func (s *MetadataStore) hasTrackedParent(rel string) bool {
+	for parent := path.Dir(rel); parent != "." && parent != "/"; parent = path.Dir(parent) {
+		owner := s.GetExact(parent)
+		if owner != nil && owner.Tracked && owner.Source != "" && utils.IsTrackedRepoDir(path.Base(parent)) &&
+			filepath.ToSlash(KeyToRelPath(parent, owner)) == parent {
+			return true
+		}
+	}
+	return false
 }
 
 // EffectiveKind returns "skill" if Kind is empty.
