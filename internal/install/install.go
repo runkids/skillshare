@@ -14,6 +14,7 @@ import (
 
 // InstallOptions configures the install behavior
 type InstallOptions struct {
+	restoreGit       bool
 	Name             string // Override skill name
 	Kind             string // "skill", "agent", or "" (auto-detect)
 	Force            bool   // Overwrite existing

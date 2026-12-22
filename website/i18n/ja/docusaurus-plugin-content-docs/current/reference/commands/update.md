@@ -116,11 +116,11 @@ skillshare update --all --json
 
 取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。自分のコミットが upstream と競合した tracked repo も、`--force` の有無にかかわらず `conflict` 項目になります。
 
-バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
+バッチ更新でリモート skill や tracked repo がすでに upstream の commit にある場合、そのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
 `new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
-tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
+tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent` または `files are here, Git data (.git) is missing`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
 
 ```json
 {
@@ -238,7 +238,7 @@ skillshare update --all
 1. すべての tracked repositories（git pull）
 2. source metadata を持つすべての skill（upstream が変わったときに再インストール）
 
-`update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。プロジェクトモード（`-p`）で複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときと、グローバルモードで名前を指定したときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
+`update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。プロジェクトモード（`-p`）で複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときと、グローバルモードで名前を指定したときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。未コミットの変更や pull の失敗でスキップした tracked repo も、名前と理由を表示します。
 
 skillshare は 1 つの git checkout を同時に 1 つのプロセスだけで更新します。同じ tracked repo や git でインストールした skill を別の `update` やダッシュボードが更新中の場合、その完了を待ちます。1 分経っても終わらなければ `another skillshare process is still updating <path>` で中止します。
 
@@ -273,12 +273,14 @@ Next
 `.metadata.json` が tracked repo（`tracked: true`）を宣言しているが、そのクローンディレクトリがディスク上に存在しない場合 — クローンディレクトリは管理された `.gitignore` ブロック内にあるため、新しいマシンでよく発生します — `update --all` はもはや黙ってスキップしません。欠落している各リポジトリを報告し、再水和（rehydrate）の方法を案内します。
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
+
+フォルダはあるが `.git` がない tracked repo も、`files are here, Git data (.git) is missing` という理由とともに同じように報告されます。引数なしの `install` で [Git データを追加](/docs/understand/tracked-repositories#files-without-git)できます。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
 

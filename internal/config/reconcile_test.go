@@ -29,6 +29,7 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 	testutil.RunGit(t, "", "clone", remote, filepath.Join(sourceDir, "org", "_team"))
 	store := install.NewMetadataStore()
 	want := map[string]*install.MetadataEntry{
+		"_synced":       {Source: remote, Tracked: true},
 		"_team":         {Source: remote, Tracked: true, Branch: "other", FileHashes: map[string]string{"SKILL.md": "hash"}},
 		"frontend/_web": {Source: "https://example.com/web.git", Tracked: true, Group: "frontend"},
 		"_api":          {Source: "https://example.com/api.git", Tracked: true, Group: "backend"},
@@ -42,6 +43,9 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 			}
 		}
 		store.Set(key, &copy)
+	}
+	if err := os.Mkdir(filepath.Join(sourceDir, "_synced"), 0755); err != nil {
+		t.Fatal(err)
 	}
 	store.Set("_nosrc", &install.MetadataEntry{Tracked: true})
 	store.Set("team-legacy", &install.MetadataEntry{Source: "https://example.com/legacy.git", Tracked: true, Group: "team"})

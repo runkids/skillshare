@@ -24,6 +24,10 @@ func runCheckDiff(sourceDir string, targets []updateTarget, parseOpts install.Pa
 	failed := 0
 	for _, t := range targets {
 		if t.isRepo {
+			if !install.IsTrackedCheckout(t.path) {
+				ui.Row(ui.MarkWarn, t.name, missingTrackedRepoReason(t.path), width)
+				continue
+			}
 			ui.Row(ui.MarkNone, t.name, ui.DimText("tracked repo · run git diff in "+t.path), width)
 			continue
 		}

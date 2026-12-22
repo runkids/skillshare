@@ -293,15 +293,23 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all` 和 `doctor` 都會回報這個狀態，並建議執行 `skillshare install`。
+`status --json`、`check`、`update` 和 `doctor --json` 都會回報這個狀態，並建議執行 `skillshare install`。
 
-手動刪除 global checkout 會保留宣告和稽核接受紀錄。只有需要還原且來源可存取、目的路徑空閒時才進行還原。若要直接移除宣告，即使來源無法存取也可以執行：
+手動刪除 global checkout 會保留宣告和稽核接受紀錄。只有需要還原且來源可存取，目的路徑空閒或存有[缺少 `.git` 的 repo 檔案](#tracked-files-without-git)時才進行還原。若要直接移除宣告，即使來源無法存取也可以執行：
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-當一般資料夾或非 checkout 連結佔用路徑時，請使用含 `_` 的完整標準紀錄名稱（如 `devops/_team-skills`）。只要追蹤宣告仍存在，就只移除中繼資料，佔用路徑的內容和 `.gitignore` 不變，也沒有可還原的垃圾桶項目。`install` 或其他 reconcile 走訪該資料夾或有跟隨的非 checkout 連結後，它會成為一般紀錄，一般解除安裝會把佔用路徑的內容移到垃圾桶。請參閱 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+當一般資料夾或非 checkout 連結佔用路徑時，請使用含 `_` 的完整標準紀錄名稱（如 `devops/_team-skills`）。只要追蹤宣告仍存在，就只移除中繼資料，佔用路徑的內容和 `.gitignore` 不變，也沒有可還原的垃圾桶項目。`install` 或其他 reconcile 走訪該有跟隨的非 checkout 連結後，它會成為一般紀錄，一般解除安裝會把佔用路徑的內容移到垃圾桶。請參閱 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**原因：** 某個 Tracked repo 的檔案在這台機器上，但沒有 `.git`，通常是因為 Syncthing 之類的檔案同步工具只複製了檔案。
+
+**解決方法：** 執行 `skillshare install -g`，在專案中執行 `skillshare install -p`。如果檔案與 upstream 一致，就會加入 `.git`，不重寫任何檔案。
+
+如果因 `files differ from upstream: ...` 而停止，則沒有任何內容被變更。讓列出的檔案與 upstream 一致後再次執行。請參閱[同步後缺少 `.git` 的檔案](../understand/tracked-repositories.md#files-without-git)。
 
 ### `nested git repositories must be disabled first`
 

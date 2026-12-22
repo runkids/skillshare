@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all` 與 `doctor` 會回報缺少的 tracked repo clone，並建議使用 `skillshare install`，而非靜默忽略。
+`status --json`、`check`、`update` 與 `doctor --json` 會回報缺少 clone 或 `.git` 的 tracked repo，並建議使用 `skillshare install`，而非靜默忽略。
+
+### 同步後缺少 `.git` 的檔案 {#files-without-git}
+
+Syncthing 之類的檔案同步工具可能只把 tracked repo 的檔案帶到另一台機器，而沒有帶上 `.git`。此時同一個 `install` 指令會補上 Git 資料。它會將資料夾與 upstream（使用 `-p` 時為鎖定檔中的 commit）比對並進行稽核；除被忽略的檔案、`.DS_Store` 等未追蹤的作業系統檔案以及 repo 根目錄下未追蹤的 `.skillignore.local`（皆原樣保留）外，如果所有檔案都一致，就會加入 `.git`，不重寫 repo 的任何檔案。否則資料夾維持原狀，並列出最多 20 個不一致的路徑。`--force` 只能略過稽核的阻擋，不能略過這項比對。
+
+如果檔案不一致是因為它們同步自較舊的 commit，請在有 `.git` 的機器上執行 `skillshare update`，等同步完成後再次執行 `install`。如果 repo 是從子目錄安裝的，不要讓其檔案與整個 repo 一致，而應使用 `skillshare install <url>//<subdir> --track --name <name> --force` 重新安裝。
 
 ---
 
@@ -185,7 +191,7 @@ skillshare uninstall _team-skills
 
 在 global mode 中，可以明確指定名稱來移除沒有 checkout 的追蹤宣告（路徑不存在、一般資料夾或非 checkout 連結）。不會連線至來源，因此來源無法存取時也適用。只移除紀錄及其稽核接受紀錄，佔用路徑的內容和 `.gitignore` 不變，不檢查 Git，也不移到垃圾桶，無法透過 `trash restore` 復原。請使用含 `_` 的標準名稱或記錄的完整路徑，如 `skillshare uninstall devops/_team-skills -g`；簡寫可能選中既有 skill 或資料夾。glob、`--all` 和 `--group` 不會選中沒有 checkout 的宣告。
 
-手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
+手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取，且目的路徑空閒或存有[缺少 `.git` 的 repo 檔案](/docs/understand/tracked-repositories#files-without-git)時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑上有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。一般資料夾、不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
 在 global mode 中，`unlink` 也會移除為該連結名稱保留的追蹤儲存庫紀錄及其稽核接受紀錄；連結目標不受影響。
 

@@ -316,16 +316,24 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all`、`doctor` はこの状態を報告し、`skillshare install` を
+`status --json`、`check`、`update`、`doctor --json` はこの状態を報告し、`skillshare install` を
 提案します。
 
-Global の checkout を手動で削除しても、宣言と監査の承認記録は残ります。再び使いたい場合だけ、ソースにアクセスでき、復元先が空いている状態で復元してください。ソースにアクセスできなくても、宣言を削除できます。
+Global の checkout を手動で削除しても、宣言と監査の承認記録は残ります。再び使いたい場合だけ、ソースにアクセスでき、復元先が空いているか、[`.git` のないリポジトリのファイル](#tracked-files-without-git)がある状態で復元してください。ソースにアクセスできなくても、宣言を削除できます。
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-通常のフォルダや Git checkout ではないリンクがパスを占めている場合は、`devops/_team-skills` など `_` を含む記録された完全な正式名を指定してください。tracked 宣言のままであればメタデータのみが削除され、その場所のフォルダやリンクと `.gitignore` は変更されず、復元できる trash エントリも作られません。`install` などの reconcile がそのフォルダや追跡対象の非 checkout リンクを走査した後は通常の記録となり、通常の uninstall はその内容を trash に移動します。[uninstall](../reference/commands/uninstall.md) を参照してください。
+通常のフォルダや Git checkout ではないリンクがパスを占めている場合は、`devops/_team-skills` など `_` を含む記録された完全な正式名を指定してください。tracked 宣言のままであればメタデータのみが削除され、その場所のフォルダやリンクと `.gitignore` は変更されず、復元できる trash エントリも作られません。`install` などの reconcile がその追跡対象の非 checkout リンクを走査した後は通常の記録となり、通常の uninstall はその内容を trash に移動します。[uninstall](../reference/commands/uninstall.md) を参照してください。
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**原因:** Tracked リポジトリのファイルはこのマシンにあるが、`.git` がない。多くの場合、Syncthing などのファイル同期がファイルだけをコピーしたことが原因です。
+
+**解決策:** `skillshare install -g`、プロジェクトでは `skillshare install -p` を実行してください。ファイルが upstream と一致すれば、ファイルを書き換えずに `.git` を追加します。
+
+`files differ from upstream: ...` で止まった場合、何も変更されていません。表示されたファイルを upstream と一致させてから、もう一度実行してください。[`.git` なしで同期されたファイル](../understand/tracked-repositories.md#files-without-git)を参照してください。
 
 ### `nested git repositories must be disabled first`
 

@@ -134,7 +134,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, and `doctor` report missing tracked repo clones and suggest `skillshare install` instead of silently ignoring them.
+`status --json`, `check`, `update`, and `doctor --json` report tracked repos whose clone or `.git` is missing and suggest `skillshare install` instead of silently ignoring them.
+
+### Files synced without `.git` {#files-without-git}
+
+A file sync such as Syncthing can bring a tracked repo's files to another machine without its `.git`. The same `install` command then adds the Git data. It compares the folder with upstream (with `-p`, with the commit in the lockfile) and audits it; if every file matches, apart from ignored files, untracked OS files such as `.DS_Store` and an untracked `.skillignore.local` at the repo root, which stay in place, it adds `.git` and rewrites none of the repo's files. Otherwise it leaves the folder as it is and lists up to 20 paths that differ. `--force` overrides the audit, not this comparison.
+
+If the files differ because they were synced from an older commit, run `skillshare update` on the machine that has `.git`, let the sync finish, then run `install` again. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`.
 
 ---
 
@@ -186,7 +192,7 @@ For existing checkouts (including links to Git checkouts):
 
 In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts.
 
-Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
+Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources. Each destination must be free or hold [the repo's files without `.git`](/docs/understand/tracked-repositories#files-without-git). If a later `install` or reconcile walks a followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Plain folders, absent paths and unfollowed or unavailable links are not normalized this way.
 
 In global mode, `unlink` also forgets the tracked-repository record and audit acceptances kept for that link name; its target remains untouched.
 

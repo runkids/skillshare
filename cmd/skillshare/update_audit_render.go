@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"skillshare/internal/audit"
@@ -282,15 +283,15 @@ func displayNotMergedSection(entries []batchBlockedEntry) {
 
 // displayMissingTrackedReposWarning warns about tracked repos declared in
 // metadata whose clone directories are absent on disk (issue #212).
-func displayMissingTrackedReposWarning(missing []string, isProject bool) {
+func displayMissingTrackedReposWarning(source string, missing []string, isProject bool) {
 	if len(missing) == 0 {
 		return
 	}
 	fmt.Println()
-	ui.Warning("%s declared in metadata but missing on disk", plural(len(missing), "tracked repo"))
+	ui.Warning("%s with Git data missing on disk", plural(len(missing), "tracked repo"))
 	width := ui.RowWidth(missing...)
 	for _, name := range missing {
-		ui.Row(ui.MarkWarn, name, missingTrackedRepoShortReason, width)
+		ui.Row(ui.MarkWarn, name, missingTrackedRepoReason(filepath.Join(source, name)), width)
 	}
 	ui.Note(missingTrackedRepoHint(isProject))
 }

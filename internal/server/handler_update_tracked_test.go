@@ -326,6 +326,13 @@ func TestUpdateSingle_MissingTrackedCheckoutIsError(t *testing.T) {
 	if got.Action != "error" || got.Name != "_team" || !strings.Contains(got.Message, "missing on disk") {
 		t.Fatalf("got %+v, want a missing-checkout error for _team", got)
 	}
+	if err := os.Mkdir(filepath.Join(src, "_team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	got = s.updateSingleByKind("_team", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "Git data (.git) is missing") {
+		t.Fatalf("got %+v", got)
+	}
 }
 
 // A standalone skill installed as a full checkout is not a tracked repo; its

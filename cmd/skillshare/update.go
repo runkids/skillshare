@@ -257,8 +257,8 @@ func cmdUpdate(args []string) error {
 			}
 
 			// Tracked repo
-			if info.IsDir() && install.IsTrackedCheckout(path) {
-				rel, _ := filepath.Rel(walkRoot, path)
+			rel, _ := filepath.Rel(walkRoot, path)
+			if info.IsDir() && (install.IsTrackedCheckout(path) || recordedRepo(metaStore, rel, path)) {
 				if !seen[rel] {
 					seen[rel] = true
 					targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
@@ -415,7 +415,7 @@ func cmdUpdate(args []string) error {
 		var r updateResult
 		var updateErr error
 		if t.isRepo {
-			if mr, missing := missingTrackedRepoResult(t); opts.all && missing {
+			if mr, missing := missingTrackedRepoResult(t); missing {
 				r = mr
 			} else {
 				r, updateErr = updateTrackedRepo(uc, t.name)
@@ -434,7 +434,7 @@ func cmdUpdate(args []string) error {
 		if opts.jsonOutput {
 			return jsonWriteResult(&r, updateErr)
 		}
-		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
+		displayMissingTrackedReposWarning(sourcePath, r.missingTrackedRepos, false)
 		return updateErr
 	}
 

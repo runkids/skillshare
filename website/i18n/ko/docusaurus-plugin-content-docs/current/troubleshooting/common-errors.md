@@ -293,15 +293,23 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, `doctor`는 이 상태를 보고하고 `skillshare install`을 제안합니다.
+`status --json`, `check`, `update`, `doctor --json`은 이 상태를 보고하고 `skillshare install`을 제안합니다.
 
-Global checkout을 수동으로 삭제해도 선언과 감사 승인 기록은 남습니다. 다시 사용하고 싶을 때만, 소스에 접근할 수 있고 대상 경로가 비어 있는 상태에서 복원하세요. 소스에 접근할 수 없어도 선언을 제거할 수 있습니다.
+Global checkout을 수동으로 삭제해도 선언과 감사 승인 기록은 남습니다. 다시 사용하고 싶을 때만, 소스에 접근할 수 있고 대상 경로가 비어 있거나 [`.git` 없는 repo 파일](#tracked-files-without-git)이 있는 상태에서 복원하세요. 소스에 접근할 수 없어도 선언을 제거할 수 있습니다.
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-일반 폴더나 비 checkout 링크가 경로를 차지한다면 `devops/_team-skills`처럼 `_`가 포함된 기록된 전체 정식 이름을 쓰세요. tracked 선언인 동안에는 메타데이터만 제거하며 해당 항목과 `.gitignore`는 유지되고 복원할 휴지통 항목도 생기지 않습니다. `install` 등 reconcile이 해당 폴더나 따라가는 비 checkout 링크를 탐색한 후에는 일반 기록이 되어 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. [uninstall](../reference/commands/uninstall.md)을 참고하세요.
+일반 폴더나 비 checkout 링크가 경로를 차지한다면 `devops/_team-skills`처럼 `_`가 포함된 기록된 전체 정식 이름을 쓰세요. tracked 선언인 동안에는 메타데이터만 제거하며 해당 항목과 `.gitignore`는 유지되고 복원할 휴지통 항목도 생기지 않습니다. `install` 등 reconcile이 따라가는 비 checkout 링크를 탐색한 후에는 일반 기록이 되어 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. [uninstall](../reference/commands/uninstall.md)을 참고하세요.
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**Cause:** tracked repo의 파일은 이 머신에 있지만 `.git`이 없습니다. 보통 Syncthing 같은 파일 동기화 도구가 파일만 복사했을 때 발생합니다.
+
+**Solution:** `skillshare install -g`를, 프로젝트에서는 `skillshare install -p`를 실행하세요. 파일이 upstream과 일치하면 파일을 다시 쓰지 않고 `.git`을 추가합니다.
+
+`files differ from upstream: ...`로 중단되면 아무것도 바뀌지 않은 상태입니다. 표시된 파일을 upstream과 일치시킨 뒤 다시 실행하세요. [`.git` 없이 동기화된 파일](../understand/tracked-repositories.md#files-without-git)을 참고하세요.
 
 ### `nested git repositories must be disabled first`
 

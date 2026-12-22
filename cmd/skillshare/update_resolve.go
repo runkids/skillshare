@@ -20,11 +20,21 @@ type updateTarget struct {
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 }
 
+func recordedRepo(store *install.MetadataStore, rel, dir string) bool {
+	entry := store.GetExact(filepath.ToSlash(rel))
+	return entry != nil && entry.Source != "" && entry.Tracked && install.CanRestoreGit(dir)
+}
+
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	var matches []updateTarget
+
+	missing, exact, missingErr := install.FindTrackedDeclaration(sourceDir, install.LoadMetadataOrNew(sourceDir), name)
+	if exact {
+		return updateTarget{name: missing, path: filepath.Join(sourceDir, missing), isRepo: true}, nil
+	}
 
 	// Search tracked repos
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
@@ -41,6 +51,12 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 	}
 
 	if len(matches) == 0 {
+		if missingErr != nil {
+			return updateTarget{}, missingErr
+		}
+		if missing != "" {
+			return updateTarget{name: missing, path: filepath.Join(sourceDir, missing), isRepo: true}, nil
+		}
 		return updateTarget{}, fmt.Errorf("'%s' not found as tracked repo or skill with metadata", name)
 	}
 	if len(matches) == 1 {
@@ -63,6 +79,10 @@ func resolveByGlob(sourceDir, pattern string, walks ...sourcewalk.Options) ([]up
 	var matches []updateTarget
 
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
+	missing, _ := install.GetMissingTrackedRepos(sourceDir, walks...)
+	for _, repo := range missing {
+		repos = append(repos, repo.Name)
+	}
 	for _, r := range repos {
 		if matchGlob(pattern, filepath.Base(r)) {
 			matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})
@@ -124,7 +144,7 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		}
 
 		// Tracked repo (_-prefixed checkout)
-		if install.IsTrackedCheckout(path) {
+		if install.IsTrackedCheckout(path) || recordedRepo(store, rel, logicalPath) {
 			matches = append(matches, updateTarget{name: rel, path: logicalPath, isRepo: true})
 			return filepath.SkipDir
 		}
@@ -154,7 +174,7 @@ func isGroupDir(name, sourceDir string, store *install.MetadataStore) bool {
 		return false
 	}
 	// Not a tracked repo
-	if install.IsTrackedCheckout(path) {
+	if install.IsTrackedCheckout(path) || recordedRepo(store, filepath.Clean(name), path) {
 		return false
 	}
 	// Not a skill with metadata

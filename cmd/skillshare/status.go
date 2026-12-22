@@ -308,7 +308,7 @@ func buildTrackedRepoJSON(sourcePath string, isProject bool, trackedRepos []stri
 		results = append(results, statusJSONRepo{
 			Name:    repo.Name,
 			Status:  "missing",
-			Message: missingTrackedRepoMessage(repo.Name, isProject),
+			Message: missingTrackedRepoMessage(sourcePath, repo.Name, isProject),
 		})
 	}
 	return results

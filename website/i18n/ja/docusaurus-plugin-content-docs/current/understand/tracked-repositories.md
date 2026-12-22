@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all`、`doctor` は、不足している追跡リポジトリのクローンを黙って無視するのではなく報告し、`skillshare install` の実行を提案します。
+`status --json`、`check`、`update`、`doctor --json` は、クローンまたは `.git` が不足している追跡リポジトリを黙って無視するのではなく報告し、`skillshare install` の実行を提案します。
+
+### `.git` なしで同期されたファイル {#files-without-git}
+
+Syncthing などのファイル同期は、追跡リポジトリのファイルだけを別のマシンに運び、`.git` を運ばないことがあります。その場合は、同じ `install` コマンドで Git データを追加できます。フォルダを upstream（`-p` ではロックファイルの commit）と比較して監査し、無視対象のファイル、`.DS_Store` などの未追跡の OS ファイル、リポジトリ直下の未追跡の `.skillignore.local`（いずれもそのまま残ります）を除くすべてのファイルが一致すれば、リポジトリのファイルを書き換えずに `.git` を追加します。一致しなければフォルダには手を加えず、異なるパスを最大 20 件表示します。`--force` で上書きできるのは監査だけで、この比較は上書きできません。
+
+古い commit から同期されたためにファイルが異なる場合は、`.git` のあるマシンで `skillshare update` を実行し、同期が終わってから、もう一度 `install` を実行してください。サブディレクトリからインストールしたリポジトリの場合は、ファイルをリポジトリ全体に一致させるのではなく、`skillshare install <url>//<subdir> --track --name <name> --force` で再インストールしてください。
 
 ---
 
@@ -185,7 +191,7 @@ skillshare uninstall _team-skills
 
 Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。
 
-checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
+checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いているか、[`.git` のないリポジトリのファイル](/docs/understand/tracked-repositories#files-without-git)がある状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスにある追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。通常フォルダ、存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
 Global mode では、`unlink` はそのリンク名に対応する tracked リポジトリの記録と監査の承認記録も削除します。リンク先の内容は変更しません。
 

@@ -6,23 +6,36 @@ import (
 	"strings"
 
 	"skillshare/internal/gitenv"
+	"skillshare/internal/utils"
 )
 
 // gitStatusPaths returns every path git status reports, tracked or not.
 func gitStatusPaths(dir string) map[string]bool {
-	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	paths, _ := readStatusPaths(dir, "")
+	return paths
+}
+
+func readStatusPaths(dir, workTree string) (map[string]bool, error) {
+	var args []string
+	if workTree != "" {
+		args = append(args, "--git-dir="+filepath.Join(dir, ".git"), "--work-tree="+workTree)
+	}
+	args = append(args, "status", "--porcelain", "-z", "-uall", "--no-renames")
+	out, err := gitBytesOutput(dir, nil, args...)
 	paths := map[string]bool{}
 	if err != nil {
-		return paths
+		return paths, err
 	}
 	for entry := range strings.SplitSeq(string(out), "\x00") {
 		if len(entry) > 3 {
-			paths[entry[3:]] = true
+			p := entry[3:]
+			if workTree != "" && entry[:2] == "??" && (utils.IsOSMetadataFile(filepath.Base(p)) || p == ".skillignore.local") {
+				continue
+			}
+			paths[p] = true
 		}
 	}
-	return paths
+	return paths, nil
 }
 
 // GitCheckoutRecovery snapshots dirty paths and returns best-effort cleanup for a

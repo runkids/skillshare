@@ -150,6 +150,17 @@ func TestFindTrackedDeclaration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	store.Set("_ordinary", &MetadataEntry{Source: "https://example.invalid/team.git"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(src, "_ordinary")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	store = LoadMetadataOrNew(src)
+	if store.Get("_ordinary").Tracked {
+		t.Fatal("inferred tracking for a link")
+	}
 	if got := DeclarationsWithoutCheckout(src, store); !reflect.DeepEqual(got, []string{"_absent", "_folder", "_link", "org/_team"}) {
 		t.Fatalf("without checkout = %v", got)
 	}

@@ -79,6 +79,12 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 				existing = e
 			}
 		}
+		if existing != nil && existing.Tracked && install.CanRestoreGit(path) {
+			if _, followed := walk.Follow.Resolve(path); !followed {
+				result.live[fullPath] = true
+				return filepath.SkipDir
+			}
+		}
 		// A skill moved with mv takes its record along once the walk shows a
 		// single destination.
 		if existing == nil && !tracked {

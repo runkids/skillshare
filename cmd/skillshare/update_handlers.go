@@ -409,7 +409,7 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
 		// A failed discard or pull counts as skipped in a batch; a refused link
 		// and a conflict are reported, since the repository will not update until fixed.
-		return false, nil, nil
+		return false, nil, &dirtyRepoError{failure: opErr.Error()}
 	}
 	if err != nil {
 		return false, res.Audit, err
@@ -427,15 +427,18 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 // Only an installed skill or agent has a recorded base to merge from (#1350).
 var errMergeTrackedRepo = errors.New("uncommitted changes in repository; --merge does not apply to tracked repositories, commit the changes and update again")
 
-// dirtyRepoError is a tracked repo that a batch update skipped because of its
-// uncommitted changes. merge marks a run with --merge.
+// dirtyRepoError reports a skipped repo. A failed pull or discard carries
+// its own reason even when the user requested --merge.
 type dirtyRepoError struct {
-	detail string
-	merge  bool
+	failure string
+	detail  string
+	merge   bool
 }
 
 func (e *dirtyRepoError) Error() string {
 	switch {
+	case e.failure != "":
+		return e.failure
 	case e.merge:
 		return errMergeTrackedRepo.Error()
 	case e.detail != "":

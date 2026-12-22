@@ -987,7 +987,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 
 	details := make([]string, 0, len(missingRepos))
 	for _, repo := range missingRepos {
-		detail := repo.Name
+		detail := repo.Name + " (" + missingTrackedRepoReason(filepath.Join(source, repo.Name)) + ")"
 		if repo.Source != "" {
 			detail += " ← " + repo.Source
 		}
@@ -1000,7 +1000,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	result.addCheckWithSuggestions(
 		"tracked_repos",
 		checkWarning,
-		fmt.Sprintf("%d tracked repository clone(s) are missing", len(missingRepos)),
+		fmt.Sprintf("%d tracked repository clone(s) are missing or have no Git data (.git)", len(missingRepos)),
 		details,
 		[]string{suggestion},
 	)

@@ -672,6 +672,12 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		store.Entries = make(map[string]*MetadataEntry)
 	}
 	store.dropOSMetadataHashes()
+	// Older reconciles cleared Tracked when file sync omitted .git.
+	for key, entry := range store.Entries {
+		if entry != nil && !entry.Tracked && entry.Source != "" && CanRestoreGit(filepath.Join(dir, KeyToRelPath(key, entry))) {
+			entry.Tracked = true
+		}
+	}
 	return &store, nil
 }
 

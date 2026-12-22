@@ -3,7 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"slices"
 	"strings"
@@ -173,17 +173,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		// Tracked repo declared in metadata but clone dir is absent (issue #212):
 		// surface it instead of silently skipping (mirrors the single-target path).
-		if _, statErr := os.Stat(t.path); os.IsNotExist(statErr) {
+		if mr, missing := missingTrackedRepoResult(t); missing {
 			result.skipped++
 			missingRepoNames = append(missingRepoNames, t.name)
-			result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: missingTrackedRepoShortReason})
+			result.items = append(result.items, mr.items[0])
 			progressBar.Increment()
 			continue
 		}
 		updated, auditResult, err := updateTrackedRepoQuick(uc, t.path)
 		var statusErr *gitStatusError
 		var offBranch *offBranchError
-		var dirtyRepo *dirtyRepoError
 		var repoConflict *update.CommitsConflictError
 		if err != nil {
 			if isSecurityError(err) {
@@ -205,16 +204,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else {
-				if errors.As(err, &dirtyRepo) {
-					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				}
+				dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.skipped++
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: updateTrackedRepoErrorMessage(t, err, uc.isProject())})
+				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: err.Error()})
 			}
 		} else if updated {
 			result.updated++
-		} else {
-			result.skipped++
+		} else if !uc.opts.dryRun {
+			result.upToDate++
 		}
 		if auditResult != nil {
 			auditEntries = append(auditEntries, batchAuditEntryFromAuditResult(t.name, auditResult, uc.opts.skipAudit))
@@ -449,7 +446,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		displayStaleWarning(staleNames)
 		displayModifiedWarning(modifiedNames)
 		displayNotMergedSection(notMergedEntries)
-		displayMissingTrackedReposWarning(missingRepoNames, uc.isProject())
+		displayMissingTrackedReposWarning(uc.sourcePath, missingRepoNames, uc.isProject())
 		displayUpdateAuditResults(auditEntries, uc.opts.auditVerbose)
 		installedNew, upstreamErr = uc.reportUpstream(&result)
 		ui.UpdateSummary(ui.UpdateStats{
@@ -470,6 +467,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range dirtyEntries {
 			dirty[e.name] = e.errMsg
 		}
+		for _, name := range missingRepoNames {
+			dirty[name] = missingTrackedRepoReason(filepath.Join(uc.sourcePath, name))
+		}
 		repos := 0
 		for _, t := range targets {
 			if reason, ok := dirty[t.name]; ok && t.isRepo {
@@ -487,7 +487,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
+		if skills := total - repos - len(offBranchEntries) - len(dirty); skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -133,7 +134,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Check if already exists
 	replacing := false
-	if _, err := os.Stat(destPath); err == nil {
+	if _, err := os.Stat(destPath); err == nil && !opts.restoreGit {
 		// Tracked repos store a git remote; read it for comparison.
 		existingURL := getRemoteURL(destPath)
 		// A sparse checkout of the same repo holds only the subdirectories
@@ -226,6 +227,23 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 	}
 
+	if opts.restoreGit {
+		paths, err := readStatusPaths(clonePath, destPath)
+		if err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
+		if len(paths) > 0 {
+			names := make([]string, 0, len(paths))
+			for p := range paths {
+				names = append(names, strconv.Quote(p))
+			}
+			sort.Strings(names)
+			if len(names) > 20 {
+				names = append(names[:20], fmt.Sprintf("and %d more", len(names)-20))
+			}
+			return nil, fmt.Errorf("files differ from upstream: %s; make them match upstream and run install again", strings.Join(names, ", "))
+		}
+	}
 	if err := checkoutLinksWithin(clonePath); err != nil {
 		return nil, err
 	}
@@ -266,7 +284,14 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, err
 	}
 
-	if replacing {
+	if opts.restoreGit {
+		if !CanRestoreGit(destPath) {
+			return nil, fmt.Errorf("the folder changed while install was adding its Git data (.git); run install again")
+		}
+		if err := src.Rename(filepath.Join(cloneRel, ".git"), filepath.Join(destRel, ".git")); err != nil {
+			return nil, fmt.Errorf("cannot add Git data (.git): %w", err)
+		}
+	} else if replacing {
 		// Keep the old repo until the new one is in place, as SwapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)
 		if err := src.Rename(destRel, backup); err != nil {
@@ -284,7 +309,10 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	} else if err := src.Rename(cloneRel, destRel); err != nil {
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
-	installed = true
+	if !opts.restoreGit {
+		installed = true
+		result.Action = "cloned"
+	}
 
 	// Auto-add to .gitignore to prevent committing tracked repo contents
 	gitignoreEntry := trackedName
@@ -295,7 +323,6 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to update .gitignore: %v", err))
 	}
 
-	result.Action = "cloned"
 	return result, nil
 }
 

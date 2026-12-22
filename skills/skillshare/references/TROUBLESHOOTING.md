@@ -25,6 +25,7 @@ make the default `~/.config/skillshare/skills` path incorrect.
 | Accidentally uninstalled | Find the item in skill/agent trash, restore it, then sync the same resource. |
 | Ambiguous short name | Use the full source-relative name shown by `list`. |
 | Git push/pull fails | Inspect the configured `git_root`, repository status, remote, and exact error. See [sync.md](sync.md). |
+| `files are here, Git data (.git) is missing` | Run `skillshare install -g` (or `-p`). If it reports `files differ from upstream`, make the listed files match upstream and run it again; `--force` does not help. See [install.md](install.md). |
 | MCP conflict | Inspect `mcp --json`; use the import/replacement workflow in [mcp.md](mcp.md). Ordinary `sync --force` is not an MCP override. |
 | Custom rules missing | Check global/project `audit-rules.yaml` and `audit rules --no-tui`; do not overwrite existing rules with a starter file. |
 | CLI waits for input | Provide names/selections and the command's supported noninteractive flags. Do not use `--force` as a universal prompt bypass. |

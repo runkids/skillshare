@@ -293,15 +293,23 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all` 和 `doctor` 都会报告这种状态，并建议执行 `skillshare install`。
+`status --json`、`check`、`update` 和 `doctor --json` 都会报告这种状态，并建议执行 `skillshare install`。
 
-手动删除 global checkout 会保留声明和审计接受记录。只有需要恢复且源可访问、目标路径空闲时才进行恢复。若要直接移除声明，即使源不可访问也可以运行：
+手动删除 global checkout 会保留声明和审计接受记录。只有需要恢复且源可访问，目标路径空闲或存有[缺少 `.git` 的仓库文件](#tracked-files-without-git)时才进行恢复。若要直接移除声明，即使源不可访问也可以运行：
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-当普通文件夹或非 checkout 链接占用路径时，请使用带 `_` 的完整规范记录名称（如 `devops/_team-skills`）。只要追踪声明仍然存在，就只移除元数据，占用路径的内容和 `.gitignore` 不变，也没有可恢复的回收站条目。`install` 或其他 reconcile 遍历该文件夹或被跟随的非 checkout 链接后，它会成为普通记录，普通卸载会把占用路径的内容移到回收站。参见 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+当普通文件夹或非 checkout 链接占用路径时，请使用带 `_` 的完整规范记录名称（如 `devops/_team-skills`）。只要追踪声明仍然存在，就只移除元数据，占用路径的内容和 `.gitignore` 不变，也没有可恢复的回收站条目。`install` 或其他 reconcile 遍历该被跟随的非 checkout 链接后，它会成为普通记录，普通卸载会把占用路径的内容移到回收站。参见 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**原因：** 某个 tracked repo 的文件在这台机器上，但没有 `.git`，通常是因为 Syncthing 之类的文件同步工具只复制了文件。
+
+**解决方式：** 运行 `skillshare install -g`，在项目中运行 `skillshare install -p`。如果文件与 upstream 一致，就会添加 `.git`，不重写任何文件。
+
+如果因 `files differ from upstream: ...` 而停止，则没有任何内容被更改。让列出的文件与 upstream 一致后再次运行。参见[同步后缺少 `.git` 的文件](../understand/tracked-repositories.md#files-without-git)。
 
 ### `nested git repositories must be disabled first`
 

@@ -398,7 +398,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		repoResults = append(repoResults, checkRepoResult{
 			Name:    repo.Name,
 			Status:  "missing",
-			Message: missingTrackedRepoMessage(repo.Name, projectRoot != ""),
+			Message: missingTrackedRepoMessage(sourceDir, repo.Name, projectRoot != ""),
 		})
 	}
 
@@ -747,10 +747,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	// --- Partition targets for parallel check ---
+	var missing []checkRepoResult
 	var repoNames []string
 	var skillNames []string
 	for _, t := range targets {
 		if t.isRepo {
+			if !install.IsTrackedCheckout(t.path) {
+				missing = append(missing, checkRepoResult{Name: t.name, Status: "missing", Message: missingTrackedRepoMessage(sourceDir, t.name, projectRoot != "")})
+				continue
+			}
 			repoNames = append(repoNames, t.name)
 		} else {
 			skillNames = append(skillNames, t.name)
@@ -789,7 +794,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		spinner.Stop()
 	}
 
-	repoResults := toRepoResults(repoOutputs)
+	repoResults := append(toRepoResults(repoOutputs), missing...)
 
 	if opts.json {
 		output := checkOutput{

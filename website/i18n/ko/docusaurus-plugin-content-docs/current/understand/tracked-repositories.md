@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, `doctor`는 누락된 tracked repo clone을 보고하며, 조용히 무시하는 대신 `skillshare install`을 제안합니다.
+`status --json`, `check`, `update`, `doctor --json`은 clone이나 `.git`이 누락된 tracked repo를 보고하며, 조용히 무시하는 대신 `skillshare install`을 제안합니다.
+
+### `.git` 없이 동기화된 파일 {#files-without-git}
+
+Syncthing 같은 파일 동기화 도구는 tracked repo의 파일만 다른 머신으로 옮기고 `.git`은 옮기지 않을 수 있습니다. 이때 같은 `install` 명령이 Git 데이터를 추가합니다. 폴더를 upstream(`-p`에서는 잠금 파일의 commit)과 비교하고 감사한 뒤, 무시되는 파일, `.DS_Store` 같은 추적되지 않는 OS 파일, repo 루트의 추적되지 않는 `.skillignore.local`(모두 그대로 남습니다)을 제외한 모든 파일이 일치하면 repo의 파일을 다시 쓰지 않고 `.git`을 추가합니다. 일치하지 않으면 폴더를 그대로 두고 다른 경로를 최대 20개까지 표시합니다. `--force`는 감사만 무시하며 이 비교는 무시하지 않습니다.
+
+이전 commit에서 동기화되어 파일이 다르다면 `.git`이 있는 머신에서 `skillshare update`를 실행하고, 동기화가 끝난 뒤 `install`을 다시 실행하세요. 하위 디렉터리에서 설치한 repo라면 파일을 repo 전체와 일치시키지 말고 `skillshare install <url>//<subdir> --track --name <name> --force`로 다시 설치하세요.
 
 ---
 
@@ -185,7 +191,7 @@ skillshare uninstall _team-skills
 
 Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다.
 
-checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
+checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있거나 [`.git` 없는 repo 파일](/docs/understand/tracked-repositories#files-without-git)이 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로에서 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 일반 폴더, 없는 경로, 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
 
 Global mode에서 `unlink`는 해당 링크 이름의 tracked repository 기록과 감사 승인 기록도 제거합니다. 링크 대상은 그대로 유지됩니다.
 

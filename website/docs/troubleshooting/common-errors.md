@@ -324,15 +324,23 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, and `doctor` report this state and suggest `skillshare install`.
+`status --json`, `check`, `update`, and `doctor --json` report this state and suggest `skillshare install`.
 
-Deleting a global checkout by hand leaves its declaration and audit acceptances. Restore it only if you want it back and its source is reachable and destination free. To drop the declaration instead, even when the source is unreachable:
+Deleting a global checkout by hand leaves its declaration and audit acceptances. Restore it only if you want it back and its source is reachable and its destination is free or holds [the repo's files without `.git`](#tracked-files-without-git). To drop the declaration instead, even when the source is unreachable:
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-Use the full canonical recorded name with `_` (for example `devops/_team-skills`) when a plain folder or link to a non-checkout occupies the path. While the tracked declaration remains, this removes only metadata; the occupant and `.gitignore` stay untouched, and there is no trash entry to restore. After `install` or another reconcile walks that folder or followed non-checkout link, it becomes an ordinary record and ordinary uninstall moves the occupant to trash. See [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+Use the full canonical recorded name with `_` (for example `devops/_team-skills`) when a plain folder or link to a non-checkout occupies the path. While the tracked declaration remains, this removes only metadata; the occupant and `.gitignore` stay untouched, and there is no trash entry to restore. After `install` or another reconcile walks that followed non-checkout link, it becomes an ordinary record and ordinary uninstall moves the occupant to trash. See [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**Cause:** A tracked repo's files are on this machine but its `.git` is not, usually because a file sync such as Syncthing copied one without the other.
+
+**Solution:** Run `skillshare install -g`, or `skillshare install -p` in a project. If the files match upstream, it adds `.git` and rewrites none of them.
+
+If it stops with `files differ from upstream: ...`, nothing was changed. Make the listed files match upstream, then run it again. See [Files synced without `.git`](../understand/tracked-repositories.md#files-without-git).
 
 ### `nested git repositories must be disabled first`
 

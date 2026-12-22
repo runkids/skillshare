@@ -228,6 +228,9 @@ func (s *Server) updateSingleByKind(name, kind string, force, skipAudit, merge b
 	// whose checkout is gone is not reinstalled, nor matched by basename.
 	if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != "" && !install.IsTrackedCheckout(skillPath) {
 		if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) {
+			if install.CanRestoreGit(skillPath) {
+				return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install' to restore it", name, install.MissingGitReason)}
+			}
 			return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name)}
 		}
 		return s.updateRegularSkill(name, skillPath, force, skipAudit, merge, walk.Follow)

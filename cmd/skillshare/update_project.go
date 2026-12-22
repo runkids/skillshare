@@ -105,7 +105,23 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 		// Regular skill with metadata
 		skillPath := filepath.Join(sourcePath, name)
-		if info, err := os.Stat(skillPath); err == nil && info.IsDir() {
+		info, statErr := os.Stat(skillPath)
+		exists := statErr == nil && info.IsDir()
+		if rel, exact, err := install.FindTrackedDeclaration(sourcePath, metaStore, name); exact || !exists {
+			if err != nil {
+				resolveWarnings = append(resolveWarnings, err.Error())
+				continue
+			}
+			if rel != "" {
+				repoPath := filepath.Join(sourcePath, rel)
+				if !seen[repoPath] {
+					seen[repoPath] = true
+					targets = append(targets, updateTarget{name: rel, path: repoPath, isRepo: true})
+				}
+				continue
+			}
+		}
+		if exists {
 			entry := metaStore.Get(name)
 			if bErr := install.BundleSkillError(name, entry); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
@@ -162,7 +178,12 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		var r updateResult
 		var updateErr error
 		if t.isRepo {
-			r, updateErr = updateTrackedRepo(uc, t.name)
+			if mr, missing := missingTrackedRepoResult(t); missing {
+				r = mr
+				displayMissingTrackedReposWarning(sourcePath, r.missingTrackedRepos, true)
+			} else {
+				r, updateErr = updateTrackedRepo(uc, t.name)
+			}
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
@@ -206,8 +227,8 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		}
 
 		// Tracked repo (_-prefixed)
-		if info.IsDir() && install.IsTrackedCheckout(path) {
-			rel, _ := filepath.Rel(walkRoot, path)
+		rel, _ := filepath.Rel(walkRoot, path)
+		if info.IsDir() && (install.IsTrackedCheckout(path) || recordedRepo(metaStore, rel, path)) {
 			targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
 			return filepath.SkipDir
 		}
@@ -260,7 +281,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		if t.isRepo {
 			if mr, missing := missingTrackedRepoResult(t); missing {
 				r = mr
-				displayMissingTrackedReposWarning(r.missingTrackedRepos, true)
+				displayMissingTrackedReposWarning(uc.sourcePath, r.missingTrackedRepos, true)
 			} else {
 				r, updateErr = updateTrackedRepo(uc, t.name)
 			}

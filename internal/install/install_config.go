@@ -183,8 +183,23 @@ func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	return dtos
 }
 
+const MissingGitReason = "files are here, Git data (.git) is missing"
+
+// CanRestoreGit excludes links and any existing .git, including dangling links.
+func CanRestoreGit(dir string) bool {
+	if !utils.IsTrackedRepoDir(filepath.Base(dir)) {
+		return false
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(dir, ".git"))
+	return os.IsNotExist(err)
+}
+
 // MissingFromConfig returns the config skills InstallFromConfig would install:
-// entries with a name whose directory does not exist on disk.
+// absent directories and tracked directories missing Git data.
 func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 	sourcePath := ctx.SourcePath()
 	var missing []SkillEntryDTO
@@ -192,7 +207,8 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 		if _, bareName := skill.EffectiveParts(); strings.TrimSpace(bareName) == "" {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(skill.FullName()))); err != nil {
+		dir := filepath.Join(sourcePath, filepath.FromSlash(skill.FullName()))
+		if _, err := os.Stat(dir); err != nil || skill.Source != "" && CanRestoreGit(dir) {
 			missing = append(missing, skill)
 		}
 	}
@@ -253,6 +269,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		// Skip existing skills unless replacement is requested and the lockfile
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock := false
+		if skill.Source != "" && CanRestoreGit(destPath) {
+			tracked = append(tracked, skill)
+			continue
+		}
 		if _, err := os.Stat(destPath); err == nil {
 			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
 				result.Skipped++
@@ -330,7 +350,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Branch = skill.Branch
 		source.Commit = opts.Lock.CommitFor(displayName, skill.Source)
 
-		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, opts)
+		trackOpts := opts
+		trackOpts.restoreGit = CanRestoreGit(filepath.Join(sourcePath, displayName))
+		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, trackOpts)
 		if installed.err != nil {
 			fail(displayName, installed.err)
 			continue

@@ -154,6 +154,15 @@ func setupUpdatableSkill(t *testing.T, sourceDir, name string) {
 	store.Save(sourceDir)
 }
 
+func TestResolveByGlob_RepoWithoutTrackedFlag(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "_team")
+	matches, err := resolveByGlob(src, "_t*")
+	if err != nil || len(matches) != 1 || !matches[0].isRepo || matches[0].name != "_team" {
+		t.Fatalf("expected only the missing repo, got %+v, %v", matches, err)
+	}
+}
+
 func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
 	src := t.TempDir()
 	setupTrackedRepo(t, src, "_team-auth")
