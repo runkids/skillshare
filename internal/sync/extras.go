@@ -772,7 +772,12 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetP
 			continue
 		}
 		out := ApplyOutputExt(tgtRel, outputExt)
-		if copies.owns(out) || (target.Extension == "" && contentEqual(filepath.Join(sourceDir, rel), filepath.Join(targetPath, out))) {
+		path := filepath.Join(targetPath, out)
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if copies.owns(out) || (target.Extension == "" && contentEqual(filepath.Join(sourceDir, rel), path)) {
 			managed[out] = true
 		}
 	}

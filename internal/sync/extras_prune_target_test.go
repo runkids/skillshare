@@ -176,15 +176,16 @@ func TestManagedExtraTargetFiles(t *testing.T) {
 	writeFile(t, filepath.Join(exts, "upper", "extension.yaml"), "run: [tr, a-z, A-Z]\noutput_ext: toml\n")
 
 	for _, tc := range []struct {
-		name, content            string
-		flatten, transform, want bool
+		name, content                  string
+		flatten, transform, link, want bool
 	}{
-		{"matching copy", "shared", false, false, true},
-		{"different copy", "mine", false, false, false},
-		{"wrong source", "nested", false, false, false},
-		{"flattened copy", "nested", true, false, true},
-		{"recorded output", "SHARED", false, true, true},
-		{"edited output", "shared", false, true, false},
+		{"matching copy", "shared", false, false, false, true},
+		{"matching symlink", "shared", false, false, true, false},
+		{"different copy", "mine", false, false, false, false},
+		{"wrong source", "nested", false, false, false, false},
+		{"flattened copy", "nested", true, false, false, true},
+		{"recorded output", "SHARED", false, true, false, true},
+		{"edited output", "shared", false, true, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dst := t.TempDir()
@@ -203,7 +204,11 @@ func TestManagedExtraTargetFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			writeFile(t, filepath.Join(dst, out), tc.content)
+			if tc.link {
+				symlink(t, filepath.Join(src, out), filepath.Join(dst, out))
+			} else {
+				writeFile(t, filepath.Join(dst, out), tc.content)
+			}
 
 			got, err := ManagedExtraTargetFiles(target, src, dst, exts)
 			if err != nil {

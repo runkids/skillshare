@@ -598,12 +598,18 @@ func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
 	}
 }
 
-func TestProjectExtras_RemovePreservesLocalCopies(t *testing.T) {
+func projectExtrasLocalCopy(t *testing.T) (*testutil.Sandbox, string, string) {
+	t.Helper()
 	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: .claude/rules\n            mode: copy\n")
-	defer sb.Cleanup()
+	t.Cleanup(sb.Cleanup)
 	dst := filepath.Join(root, ".claude", "rules")
 	sb.WriteFile(filepath.Join(extras, "rules", "guide.md"), "shared")
 	sb.WriteFile(filepath.Join(dst, "guide.md"), "my-original")
+	return sb, extras, dst
+}
+
+func TestProjectExtras_RemovePreservesLocalCopies(t *testing.T) {
+	sb, _, dst := projectExtrasLocalCopy(t)
 	sb.WriteFile(filepath.Join(dst, "misc.md"), "unrelated")
 
 	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
@@ -616,11 +622,7 @@ func TestProjectExtras_RemovePreservesLocalCopies(t *testing.T) {
 }
 
 func TestProjectExtras_RemovePruneKeepsSkippedCopy(t *testing.T) {
-	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: .claude/rules\n            mode: copy\n")
-	defer sb.Cleanup()
-	dst := filepath.Join(root, ".claude", "rules")
-	sb.WriteFile(filepath.Join(extras, "rules", "guide.md"), "shared")
-	sb.WriteFile(filepath.Join(dst, "guide.md"), "my-original")
+	sb, extras, dst := projectExtrasLocalCopy(t)
 	sb.WriteFile(filepath.Join(extras, "rules", "style.md"), "delivered")
 	sb.RunCLI("sync", "extras").AssertSuccess(t)
 	style := filepath.Join(dst, "style.md")
