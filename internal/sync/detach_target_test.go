@@ -340,7 +340,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 			}
 			assertDetachContent(t, manifest, `{"managed":{"alpha":"checksum"}}`)
 			if tc.keep {
-				if got, err := os.Readlink(link); err != nil || got != tc.dest {
+				if got, err := os.Readlink(link); err != nil || got != filepath.FromSlash(tc.dest) {
 					t.Fatalf("user link: %q, %v", got, err)
 				}
 			} else if tc.name == "gone.md" {
