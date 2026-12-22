@@ -219,21 +219,6 @@ describe('MoveDialog', () => {
     );
   });
 
-  it('explains a project declaration conflict in the preview', async () => {
-    vi.mocked(api.moveResources).mockResolvedValue(
-      result(
-        [{ name: 'frontend__pdf', success: false, error: 'x', error_code: 'dest_declared' }],
-        true,
-      ),
-    );
-    const user = userEvent.setup();
-    mount({ skills: [ALL[0]] });
-    await pick(user, /^archive/);
-    const refusal = await screen.findByText(/config\.yaml already declares a skill/);
-    // The row is the only place this shows, so it wraps instead of being cut off.
-    expect(refusal).not.toHaveClass('truncate');
-  });
-
   it('shows what the preview refuses and leaves those items out of the move', async () => {
     vi.mocked(api.moveResources).mockImplementation(async (opts) =>
       result(
@@ -245,16 +230,20 @@ describe('MoveDialog', () => {
             error: 'dest exists',
             error_code: 'dest_exists',
           },
+          { name: 'solo', success: false, error: 'declared', error_code: 'dest_declared' },
         ],
         !!opts.dryRun,
       ),
     );
     const user = userEvent.setup();
-    mount();
+    mount({ skills: [ALL[0], ALL[1], ALL[3]] });
 
     await pick(user, /^archive/);
 
     expect(await screen.findByText(/already has an item with this name/)).toBeInTheDocument();
+    const refusal = await screen.findByText(/config\.yaml already declares a skill/);
+    // The row is the only place this shows, so it wraps instead of being cut off.
+    expect(refusal).not.toHaveClass('truncate');
     await user.click(screen.getByRole('button', { name: /^Move 1 skill$/ }));
     await waitFor(() =>
       expect(api.moveResources).toHaveBeenLastCalledWith({
