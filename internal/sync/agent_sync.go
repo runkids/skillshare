@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"skillshare/internal/resource"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -712,11 +713,10 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 		}
 	}
 
+	// The folder exists by now. On Windows a file in its place also matches
+	// os.IsNotExist, so that check here would hide it.
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return agents, nil
-		}
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
 	}
 
@@ -759,20 +759,27 @@ func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 		return ErrSelfCollect
 	}
 
-	if _, err := os.Stat(destPath); err == nil {
-		if !force {
-			return ErrAlreadyExists
-		}
-		if err := os.RemoveAll(destPath); err != nil {
-			return fmt.Errorf("failed to remove existing: %w", err)
-		}
+	if _, err := os.Stat(destPath); err == nil && !force {
+		return ErrAlreadyExists
 	}
 
+	// Read first and write atomically, so a failure leaves the source as it was.
 	data, err := os.ReadFile(agent.Path)
 	if err != nil {
 		return fmt.Errorf("failed to read %s: %w", agent.Name, err)
 	}
-	if err := os.WriteFile(destPath, data, 0644); err != nil {
+	source, err := sourcefs.Create(sourcePath)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	// --force replaces a link itself, never what it points at.
+	if force && utils.IsSymlinkOrJunction(destPath) {
+		if err := source.Unlink(agent.Name); err != nil {
+			return fmt.Errorf("failed to remove existing: %w", err)
+		}
+	}
+	if err := source.WriteFileAtomic(agent.Name, data, 0644); err != nil {
 		return fmt.Errorf("failed to write %s: %w", agent.Name, err)
 	}
 

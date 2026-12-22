@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -464,4 +465,139 @@ func TestPullAgent_ForceRefusesSelfCopy(t *testing.T) {
 	if string(data) != "original" {
 		t.Errorf("expected original content preserved, got %q", string(data))
 	}
+}
+
+// brokenSkill is a local skill whose copy fails partway: SKILL.md is copied
+// before the walk reaches the dangling link.
+func brokenSkill(t *testing.T) LocalSkillInfo {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "notes")
+	os.MkdirAll(dir, 0755)
+	os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("new"), 0644)
+	if err := os.Symlink("missing.md", filepath.Join(dir, "reference.md")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	return LocalSkillInfo{Name: "notes", Path: dir}
+}
+
+func assertOnlyEntries(t *testing.T, dir string, want ...string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("entries of %s = %v, want %v", dir, got, want)
+	}
+}
+
+// A partial copy left in the source would make every retry skip the skill as
+// already there (#1487).
+func TestPullSkill_FailedCopyLeavesSourceFree(t *testing.T) {
+	src := t.TempDir()
+	if err := PullSkill(brokenSkill(t), src, false); err == nil {
+		t.Fatal("expected the copy to fail")
+	}
+	assertOnlyEntries(t, src)
+}
+
+func TestPullSkill_FailedForceKeepsExisting(t *testing.T) {
+	src := t.TempDir()
+	os.MkdirAll(filepath.Join(src, "notes"), 0755)
+	os.WriteFile(filepath.Join(src, "notes", "SKILL.md"), []byte("old"), 0644)
+
+	if err := PullSkill(brokenSkill(t), src, true); err == nil {
+		t.Fatal("expected the copy to fail")
+	}
+	if data, _ := os.ReadFile(filepath.Join(src, "notes", "SKILL.md")); string(data) != "old" {
+		t.Errorf("existing skill = %q, want it untouched", data)
+	}
+	assertOnlyEntries(t, src, "notes")
+}
+
+// --force replaces a link the source does not follow, never what it points at.
+func TestPullSkill_ForceReplacesLinkNotItsTarget(t *testing.T) {
+	src, linked, local := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "notes")
+	os.WriteFile(filepath.Join(linked, "SKILL.md"), []byte("linked"), 0644)
+	if err := os.Symlink(linked, filepath.Join(src, "notes")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	os.MkdirAll(local, 0755)
+	os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("new"), 0644)
+
+	if err := PullSkill(LocalSkillInfo{Name: "notes", Path: local}, src, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(src, "notes", "SKILL.md")); string(data) != "new" {
+		t.Errorf("collected skill = %q, want new", data)
+	}
+	if data, _ := os.ReadFile(filepath.Join(linked, "SKILL.md")); string(data) != "linked" {
+		t.Errorf("link target = %q, want it untouched", data)
+	}
+	assertOnlyEntries(t, src, "notes")
+}
+
+func TestPullAgent_FailedForceKeepsExisting(t *testing.T) {
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "tutor.md"), []byte("old"), 0644)
+
+	gone := LocalAgentInfo{Name: "tutor.md", Path: filepath.Join(t.TempDir(), "tutor.md")}
+	if err := PullAgent(gone, src, true); err == nil {
+		t.Fatal("expected an unreadable agent to fail")
+	}
+	if data, _ := os.ReadFile(filepath.Join(src, "tutor.md")); string(data) != "old" {
+		t.Errorf("existing agent = %q, want it untouched", data)
+	}
+}
+
+func TestFindLocal_FileInPlaceOfTargetIsAnError(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "target")
+	os.WriteFile(file, nil, 0644)
+	if _, err := FindLocalSkills(file, t.TempDir(), "merge"); err == nil {
+		t.Error("FindLocalSkills: expected an error")
+	}
+	if _, err := FindLocalAgents(file, t.TempDir()); err == nil {
+		t.Error("FindLocalAgents: expected an error")
+	}
+}
+
+func TestPullAgent_ForceReplacesDanglingLink(t *testing.T) {
+	src, outside := t.TempDir(), filepath.Join(t.TempDir(), "gone.md")
+	if err := os.Symlink(outside, filepath.Join(src, "tutor.md")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	local := filepath.Join(t.TempDir(), "tutor.md")
+	os.WriteFile(local, []byte("new"), 0644)
+
+	if err := PullAgent(LocalAgentInfo{Name: "tutor.md", Path: local}, src, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(src, "tutor.md")); string(data) != "new" {
+		t.Errorf("collected agent = %q, want new", data)
+	}
+	if _, err := os.Lstat(outside); err == nil {
+		t.Error("the agent was written through the link, outside the source")
+	}
+}
+
+func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
+	src := t.TempDir()
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), filepath.Join(src, "notes")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	local := filepath.Join(t.TempDir(), "notes")
+	os.MkdirAll(local, 0755)
+	os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("new"), 0644)
+
+	if err := PullSkill(LocalSkillInfo{Name: "notes", Path: local}, src, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(src, "notes", "SKILL.md")); string(data) != "new" {
+		t.Errorf("collected skill = %q, want new", data)
+	}
+	assertOnlyEntries(t, src, "notes")
 }
