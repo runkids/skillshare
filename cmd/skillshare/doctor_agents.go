@@ -3,14 +3,13 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
+	"skillshare/internal/targetsummary"
 	"skillshare/internal/ui"
-	"skillshare/internal/utils"
 )
 
 // checkAgentTargetInline validates the agent target for a single target,
@@ -83,7 +82,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 
 	preserved := 0
-	linked, broken := countAgentLinksAndBroken(agentPath, expected)
+	linked, broken := targetsummary.CountAgentLinksAndBroken(agentPath, expected)
 	if ac.Extension != "" {
 		// Outputs are converted copies; a leftover link still counts as broken.
 		linked = sync.SyncedExtensionOutputs(agentPath, expected)
@@ -112,38 +111,6 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	row(ui.MarkOK, "agents", "synced"+ui.DimText(" · "+mode+" · "+countLabel))
 	result.addCheck("agent_target_"+name, checkPass,
 		fmt.Sprintf("Agent target %s: %d agents synced", name, linked), details)
-}
-
-// countAgentLinksAndBroken counts .md symlinks and broken symlinks in a directory.
-func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource) (linked, broken int) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return 0, 0
-	}
-	// Only links for expected agents count as linked; a leftover link for an
-	// agent the target no longer syncs must not stand in for a missing one.
-	want := make(map[string]bool, len(expected))
-	for _, a := range expected {
-		want[a.FlatName] = true
-	}
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		if !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			continue
-		}
-		if !utils.IsLinkMode(filepath.Join(dir, e.Name()), e.Type()) {
-			continue
-		}
-		// It's a symlink — check if target exists (os.Stat follows symlinks)
-		if _, statErr := os.Stat(filepath.Join(dir, e.Name())); statErr != nil {
-			broken++
-		} else if want[e.Name()] {
-			linked++
-		}
-	}
-	return linked, broken
 }
 
 // addFilterWarnings prints each filter warning under the target and records

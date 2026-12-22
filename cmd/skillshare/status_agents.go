@@ -5,6 +5,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
+	"skillshare/internal/targetsummary"
 )
 
 // statusJSONAgents is the agent section of status --json output.
@@ -90,7 +91,7 @@ func countLinkedAgents(ac config.ResourceTargetConfig, targetDir string, agents 
 	if ac.Extension != "" {
 		return sync.SyncedExtensionOutputs(targetDir, agents)
 	}
-	linked, _ := countAgentLinksAndBroken(targetDir, agents)
+	linked, _ := targetsummary.CountAgentLinksAndBroken(targetDir, agents)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
 }
 

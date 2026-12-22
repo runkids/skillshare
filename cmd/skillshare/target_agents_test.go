@@ -30,6 +30,7 @@ func TestShowTargetInfo_ShowsAgentsSectionForBuiltinTarget(t *testing.T) {
 	agentSource := cfg.EffectiveAgentsSource()
 	agentFile := writeAgentFile(t, agentSource, "reviewer.md")
 	agentTarget := filepath.Join(sb.Home, ".claude", "agents")
+	linkAgentFile(t, agentTarget, "local.md", writeAgentFile(t, t.TempDir(), "local.md"))
 	linkAgentFile(t, agentTarget, "reviewer.md", agentFile)
 
 	output := stripANSIWarnings(captureStdout(t, func() {
@@ -90,6 +91,7 @@ func TestTargetListJSON_IncludesAgentMetadata(t *testing.T) {
 	agentSource := cfg.EffectiveAgentsSource()
 	agentFile := writeAgentFile(t, agentSource, "reviewer.md")
 	agentTarget := filepath.Join(sb.Home, ".claude", "agents")
+	linkAgentFile(t, agentTarget, "local.md", writeAgentFile(t, t.TempDir(), "local.md"))
 	linkAgentFile(t, agentTarget, "reviewer.md", agentFile)
 
 	output := captureStdout(t, func() {
