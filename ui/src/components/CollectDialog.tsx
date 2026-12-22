@@ -171,18 +171,19 @@ export default function CollectDialog({
                   <CircleX size={16} className="shrink-0 text-bad" />
                 )}
                 <KindMark kind={item.kind} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">
-                  {displayName(item)}
-                </span>
-                <span
-                  className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why ?? collectSkipReason(reason, t)}
-                >
-                  {outcome === 'pulled'
-                    ? t('collectDialog.pulled')
-                    : outcome === 'skipped'
-                      ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
-                      : t('collectDialog.failed', { error: why ?? '' })}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
+                  <span className="min-w-0 flex-auto break-words font-mono text-[13px] font-semibold">
+                    {displayName(item)}
+                  </span>
+                  <span
+                    className={`min-w-0 break-words text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
+                  >
+                    {outcome === 'pulled'
+                      ? t('collectDialog.pulled')
+                      : outcome === 'skipped'
+                        ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
+                        : t('collectDialog.failed', { error: why ?? '' })}
+                  </span>
                 </span>
               </div>
             ))}
