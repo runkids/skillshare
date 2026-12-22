@@ -10,9 +10,13 @@ Add an optional `argsByAgent` mapping to a stdio server. Each entry replaces the
 
 For example, a server with shared arguments ending in `--agent codex` could set `argsByAgent: {kiro: [server.mjs, --agent, kiro]}`. Sync would retain the same server name and give Kiro its replacement list while leaving Codex's shared list unchanged. A second sync should make no changes. Removing the Kiro override should restore its shared arguments without changing Codex.
 
-Validate every override using the existing literal argument rules. Reject unknown agent keys, null or non-list values, and overrides on HTTP or disabled servers. Apply the selected list before rendering each agent's native format. Existing configurations need no migration.
+Validate every override using the existing literal argument rules. Reject unknown agent keys, null or non-list values, and overrides on HTTP or disabled servers. Apply the selected list before rendering each agent's native format. Existing configurations need no migration, but MCP commands and the config editor in older releases refuse the new key, so upgrade every machine sharing the config first.
 
-Update the configuration schema and MCP documentation. Pin checks should cover effective per-agent argument lists. Live checks without an agent should continue using shared arguments. CLI and dashboard edits should preserve overrides on unrelated stdio edits and clear them when switching to HTTP, alongside shared arguments. No new dashboard editor or dependency is proposed.
+An override is a full copy. A later change to the shared `args`, such as a new executable path, does not reach it, and no list or dialog shows overrides under this proposal. Overrides of a shared server under `mcp.projects` do not accept `argsByAgent`, because the connection stays the shared server's.
+
+Update the configuration schema and MCP documentation. Pin checks should cover effective per-agent argument lists. `mcp check --live` has no agent selector, so it would run only the shared arguments and never start an override list.
+
+CLI and dashboard edits should preserve overrides on unrelated stdio edits and clear them when switching to HTTP, alongside shared arguments. Import or add with `--replace` still replaces the whole server, so it removes `argsByAgent`. Importing one agent's entry this way makes that agent's list the shared one. No new dashboard editor or dependency is proposed.
 
 ## Alternatives Considered
 
