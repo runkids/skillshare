@@ -47,7 +47,10 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if err := checkName(name); err != nil {
 		return Result{}, err
 	}
-	r, err := sourcefs.Open(source)
+	if err := sourcewalk.NewFollow(source, targets).Allow(abs); err != nil {
+		return Result{}, err
+	}
+	r, err := sourcefs.Create(source)
 	if err != nil {
 		return Result{}, err
 	}
@@ -55,9 +58,6 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if _, err := r.Lstat(name); err == nil {
 		return Result{}, fmt.Errorf("%s already exists", name)
 	} else if !os.IsNotExist(err) {
-		return Result{}, err
-	}
-	if err := sourcewalk.NewFollow(source, targets).Allow(abs); err != nil {
 		return Result{}, err
 	}
 	link := filepath.Join(source, name)

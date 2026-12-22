@@ -117,3 +117,21 @@ func TestRemoveRefusesDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCreateMissingSource(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "skills")
+	checkout := t.TempDir()
+	if _, err := Create(source, []string{checkout}, checkout, "library"); err == nil || !strings.Contains(err.Error(), "target overlaps sync target") {
+		t.Fatalf("expected sync target refusal, got %v", err)
+	}
+	if _, err := os.Stat(source); !os.IsNotExist(err) {
+		t.Fatalf("expected source to stay absent after refusal, got %v", err)
+	}
+
+	if _, err := Create(source, nil, checkout, "library"); err != nil {
+		t.Fatal(err)
+	}
+	if !utils.IsSymlinkOrJunction(filepath.Join(source, "library")) {
+		t.Fatal("missing library link")
+	}
+}
