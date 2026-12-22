@@ -114,8 +114,11 @@ func TestTargetSkills_SkillsOffMatchesStandardLinkByDestination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].FlatName != "team__notes" || got[0].Local || got[0].SourcePath != link {
+	if len(got) != 1 || got[0].FlatName != "team__notes" || got[0].Local || got[0].SourcePath != skill.SourcePath {
 		t.Errorf("want only the linked team/notes source skill, got %+v", got)
+	}
+	if len(got) == 1 && TargetEntryName(nil, got[0]) != "notes" {
+		t.Errorf("entry name = %q, want notes", TargetEntryName(nil, got[0]))
 	}
 }
 

@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,10 +63,7 @@ func TargetEntryNames(name string, target config.TargetConfig, discovered []Disc
 // TargetEntryName is the name of a skill's folder in a target, given the target's
 // TargetEntryNames.
 func TargetEntryName(names map[string]string, s DiscoveredSkill) string {
-	if name, ok := names[s.SourcePath]; ok {
-		return name
-	}
-	return s.FlatName
+	return cmp.Or(s.entryName, names[s.SourcePath], s.FlatName)
 }
 
 // SkillLabel is the name to show for a skill a target loads. Claude Code syncs
@@ -168,7 +166,7 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 				break
 			}
 		}
-		skill.SourcePath = path // usage logs can record the target link
+		skill.entryName = e.Name()
 		skills = append(skills, skill)
 	}
 	// Real folders: copies and local skills alike (filepath.Walk skips the links above).
