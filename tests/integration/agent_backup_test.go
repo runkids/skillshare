@@ -439,3 +439,61 @@ func TestBackup_FailsAndLogsErrorWhenBackupDirObstructed(t *testing.T) {
 		res.AssertAnyOutputContains(t, "1 failed")
 	})
 }
+
+func TestRestore_All_Scope(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	project := setupProjectWithAgents(t, sb)
+	skills := sb.CreateTarget("claude")
+	agents := createAgentTarget(t, sb, "claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + skills + `
+    agents:
+      path: ` + agents + `
+`)
+	skill := filepath.Join(skills, "local", "SKILL.md")
+	agent := filepath.Join(agents, "helper.md")
+	local := filepath.Join(project, ".claude", "agents", "helper.md")
+	sb.WriteFile(skill, "# Skill")
+	sb.WriteFile(agent, "# Global")
+	sb.WriteFile(local, "# Project")
+	sb.RunCLI("backup", "--all", "claude", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(project, "backup", "--all", "claude", "-p").AssertSuccess(t)
+	for _, path := range []string{skill, agent, local} {
+		sb.WriteFile(path, "# Changed")
+	}
+
+	sb.RunCLIInDir(project, "restore", "--all", "claude", "-p", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(local); got != "# Project" {
+		t.Errorf("project agent after project restore = %q", got)
+	}
+	if sb.ReadFile(skill) != "# Changed" || sb.ReadFile(agent) != "# Changed" {
+		t.Error("project restore changed global files")
+	}
+
+	preview := sb.RunCLIInDir(project, "restore", "--all", "claude", "-g", "--dry-run", "--force")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "Would restore claude ")
+	preview.AssertAnyOutputContains(t, "Would restore claude-agents")
+	if sb.ReadFile(skill) != "# Changed" || sb.ReadFile(agent) != "# Changed" {
+		t.Error("dry run changed global files")
+	}
+
+	sb.RunCLIInDir(project, "restore", "--all", "claude", "-g", "--force").AssertSuccess(t)
+	if sb.ReadFile(skill) != "# Skill" || sb.ReadFile(agent) != "# Global" {
+		t.Error("global restore did not restore both skills and agents")
+	}
+
+	const timestamp = "2024-01-01_12-00-00"
+	snapshot := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups", timestamp)
+	sb.WriteFile(filepath.Join(snapshot, "claude", "local", "SKILL.md"), "# Earlier skill")
+	sb.WriteFile(filepath.Join(snapshot, "claude-agents", "helper.md"), "# Earlier agent")
+	sb.RunCLIInDir(project, "restore", "--all", "claude", "-g", "--from", timestamp, "--force").AssertSuccess(t)
+	if sb.ReadFile(skill) != "# Earlier skill" || sb.ReadFile(agent) != "# Earlier agent" {
+		t.Error("global restore did not use the requested snapshot for both resources")
+	}
+}

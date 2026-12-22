@@ -430,9 +430,6 @@ func cmdRestore(args []string) error {
 	}
 	applyModeLabel(mode)
 
-	start := time.Now()
-	_ = start // used below
-
 	var targetName string
 	var fromTimestamp string
 	force := false
@@ -463,7 +460,7 @@ func cmdRestore(args []string) error {
 	}
 
 	// Agent restore uses agent-specific backup entries (name suffixed with "-agents")
-	if kind == kindAgents {
+	if mode == modeProject || kind == kindAgents {
 		return restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
 	}
 
@@ -477,6 +474,15 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
+	skillsErr := restoreSkillBackup(targetName, fromTimestamp, force, dryRun)
+	if kind == kindAll {
+		return errors.Join(skillsErr, restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun))
+	}
+	return skillsErr
+}
+
+func restoreSkillBackup(targetName, fromTimestamp string, force, dryRun bool) error {
+	start := time.Now()
 	cfg, err := config.Load()
 	if err != nil {
 		return err

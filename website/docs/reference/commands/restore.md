@@ -133,11 +133,12 @@ Agent restore mirrors skill restore but operates on the parallel `<target>-agent
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-In project mode, restore — like backup — only operates on agents. Without the `agents` argument it errors:
+In project mode, restore — like backup — only operates on agents. Use `agents` or `--all`. Omitting both gives this error:
 
 ```
 restore is not supported in project mode (except for agents)
