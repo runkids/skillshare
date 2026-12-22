@@ -32,19 +32,26 @@ func TestComputeAgentTargetDiff_MissingInTarget(t *testing.T) {
 }
 
 func TestComputeAgentTargetDiff_OrphanSymlink(t *testing.T) {
-	targetDir := t.TempDir()
-	os.Symlink("/nonexistent/old.md", filepath.Join(targetDir, "orphan.md"))
+	for _, name := range []string{"orphan.md", "README.md"} {
+		targetDir := t.TempDir()
+		if err := os.Symlink("/nonexistent/old.md", filepath.Join(targetDir, name)); err != nil {
+			t.Fatal(err)
+		}
 
-	for _, mode := range []string{"", "copy"} {
-		items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: mode}, nil)
-		if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "orphan.md" {
-			t.Errorf("mode %q: expected orphan.md to be pruned, got %+v", mode, items)
+		for _, mode := range []string{"", "copy"} {
+			items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: mode}, nil)
+			if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != name {
+				t.Errorf("mode %q: expected %s to be pruned, got %+v", mode, name, items)
+			}
 		}
 	}
 }
 
 func TestComputeAgentTargetDiff_LocalFile(t *testing.T) {
 	targetDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(targetDir, "README.md"), []byte("# Readme"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	os.WriteFile(filepath.Join(targetDir, "local.md"), []byte("# Local"), 0644)
 
 	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)

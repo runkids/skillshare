@@ -63,7 +63,8 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 				continue
 			}
-			if resource.ConventionalExcludes[e.Name()] {
+			if resource.ConventionalExcludes[e.Name()] && e.Type()&os.ModeSymlink == 0 &&
+				!utils.IsSymlinkOrJunction(filepath.Join(targetDir, e.Name())) {
 				continue
 			}
 			existing[e.Name()] = e.Type()
