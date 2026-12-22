@@ -388,16 +388,14 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
-	for i, err := range checks {
+	refused, dirtySkips := uninstallRefusals(opts, targets, checks)
+	for _, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
 		if opts.jsonOutput {
-			if errors.Is(err, uninstall.ErrInsideRepo) {
-				err = fmt.Errorf("%s: %w", targets[i].name, err)
-			}
-			return jsonError(err)
+			return jsonError(errors.New(strings.Join(refused, "; ")))
 		}
 		return err
 	}
@@ -489,7 +487,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				preflightErr = fmt.Errorf("%s", strings.Join(preflightFailed, "; "))
 			}
 			if opts.jsonOutput {
-				return jsonError(preflightErr)
+				return jsonError(errors.New(strings.Join(refused, "; ")))
 			}
 			return preflightErr
 		}
@@ -621,7 +619,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	var finalErr error
 	if len(failed) > 0 && len(succeeded) == 0 {
-		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
+		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(append(dirtySkips, failed...), "; "))
 	}
 	// Partial failure: report but exit success (skip & continue)
 
@@ -632,6 +630,35 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
 	}
 	return finalErr
+}
+
+// uninstallRefusals gives "name: reason" for every target pre-flight refuses,
+// for the JSON error of a run that removes nothing; text mode gets none. dirty
+// repeats the repos skipped for uncommitted changes, which the failed list
+// leaves out. --force waives git state, never the other refusals.
+func uninstallRefusals(opts *uninstallOptions, targets []*uninstallTarget, checks []error) (all, dirty []string) {
+	if !opts.jsonOutput {
+		return nil, nil
+	}
+	for i, err := range checks {
+		var gitErr *uninstall.StatusError
+		isDirty := errors.Is(err, uninstall.ErrDirty)
+		if err == nil || opts.force && (isDirty || errors.As(err, &gitErr)) {
+			continue
+		}
+		if isDirty {
+			err = fmt.Errorf("%w detected, use --force to override", err)
+		}
+		reason := err.Error()
+		if !errors.Is(err, sourcefs.ErrLinkedSkillRoot) { // that one names itself
+			reason = targets[i].name + ": " + reason
+		}
+		all = append(all, reason)
+		if isDirty {
+			dirty = append(dirty, reason)
+		}
+	}
+	return all, dirty
 }
 
 // displayUninstallBatch lists the targets with what each holds. A long list

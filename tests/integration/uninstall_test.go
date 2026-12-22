@@ -959,3 +959,50 @@ func TestUninstall_DeclarationWithUnreachableSource(t *testing.T) {
 		})
 	}
 }
+
+func TestUninstall_JSONBatchFailureReasons(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	for _, name := range []string{"_a", "_b", "_broken"} {
+		makeDirtyRepo(t, filepath.Join(sb.SourcePath, name))
+	}
+	sb.WriteFile(filepath.Join(sb.SourcePath, "_broken", ".git", "index"), "corrupt")
+	for _, name := range []string{"_repo/x", "_repo/y"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "# Child"})
+	}
+	initGitRepo(t, filepath.Join(sb.SourcePath, "_repo"))
+
+	check := func(t *testing.T, args []string, reasons ...string) {
+		t.Helper()
+		result := sb.RunCLIEnv(sb.MachineEnv(), append([]string{"uninstall", "-g", "--json", "gone"}, args...)...)
+		result.AssertFailure(t)
+		msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+		for _, reason := range append(reasons, "gone: skill 'gone' not found") {
+			if !strings.Contains(msg, reason) {
+				t.Errorf("missing %q in error %q", reason, msg)
+			}
+		}
+	}
+
+	t.Run("dirty", func(t *testing.T) {
+		check(t, []string{"_a", "_b"}, "_a: uncommitted changes", "_b: uncommitted changes")
+	})
+	t.Run("nested dry run", func(t *testing.T) {
+		check(t, []string{"_repo/x", "_repo/y", "--dry-run"},
+			"_repo/x: inside a tracked repo", "_repo/y: inside a tracked repo")
+	})
+	t.Run("mixed preflight", func(t *testing.T) {
+		check(t, []string{"_repo/x", "_a", "_broken"},
+			"_repo/x: inside a tracked repo", "_a: uncommitted changes", "_broken: failed to check git status")
+	})
+	t.Run("move failure", func(t *testing.T) {
+		sb.CreateSkill("plain", map[string]string{"SKILL.md": "# Plain"})
+		trashDir := filepath.Join(sb.Home, ".local/share/skillshare/trash")
+		if err := os.Remove(trashDir); err != nil {
+			t.Fatal(err)
+		}
+		sb.WriteFile(trashDir, "blocked")
+		check(t, []string{"_a", "plain"}, "_a: uncommitted changes", "plain: failed to move to trash")
+	})
+}
