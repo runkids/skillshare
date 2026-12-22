@@ -61,9 +61,6 @@ func NewExtraFile(sourceDir, file, targetDir, as, mode string) ExtraFile {
 // WithSiblings records targets that maintain instructions in place.
 // Replacing a link to one of them must leave those instructions intact.
 func (f ExtraFile) WithSiblings(extra config.ExtraConfig, resolve func(string) string) ExtraFile {
-	if resolve == nil || isContentBlockMode(f.Mode) || f.Mode == "import" {
-		return f
-	}
 	for _, t := range extra.Targets {
 		if isContentBlockMode(t.Mode) || t.Mode == "import" {
 			f.others = append(f.others, NewExtraFile(filepath.Dir(f.Source), extra.File, resolve(t.Path), t.As, t.Mode))
@@ -735,26 +732,7 @@ func RestoreExtraTarget(f ExtraFile) (bool, error) {
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
 	}
-	return restoreExtraReplacement(f)
-}
 
-func (f ExtraFile) checkLinkedBlock() error {
-	info, err := os.Stat(f.Target)
-	if err != nil || !info.Mode().IsRegular() || !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
-		return nil
-	}
-	data, err := os.ReadFile(f.Target)
-	if err != nil {
-		return nil
-	}
-	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
-	if block != nil && block.edited() {
-		return f.editedBlockError()
-	}
-	return err
-}
-
-func restoreExtraReplacement(f ExtraFile) (bool, error) {
 	info, err := os.Lstat(f.Target)
 	owned, drift := extraRestoreOwnership(f, info)
 	switch {
@@ -779,6 +757,22 @@ func restoreExtraReplacement(f ExtraFile) (bool, error) {
 	}
 
 	return true, putBackExtraRestorePoint(f.Target)
+}
+
+func (f ExtraFile) checkLinkedBlock() error {
+	info, err := os.Stat(f.Target)
+	if err != nil || !info.Mode().IsRegular() || !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
+		return nil
+	}
+	data, err := os.ReadFile(f.Target)
+	if err != nil {
+		return nil
+	}
+	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	if block != nil && block.edited() {
+		return f.editedBlockError()
+	}
+	return err
 }
 
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.

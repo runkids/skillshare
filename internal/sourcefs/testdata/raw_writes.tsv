@@ -460,8 +460,8 @@ internal/sync/extras_block.go	restoreExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	restoreExtraBlock	os.WriteFile	f.Target	target
 internal/sync/extras_file.go	CollectBackExtraFile	os.MkdirAll	filepath.Dir(f.Source)	extras
 internal/sync/extras_file.go	CollectBackExtraFile	os.WriteFile	f.Source	extras
-internal/sync/extras_file.go	restoreExtraReplacement	os.Remove	f.Target	target
-internal/sync/extras_file.go	restoreExtraReplacement	os.Remove	f.Target	target
+internal/sync/extras_file.go	RestoreExtraTarget	os.Remove	f.Target	target
+internal/sync/extras_file.go	RestoreExtraTarget	os.Remove	f.Target	target
 internal/sync/extras_file.go	replaceDriftedTarget	os.Remove	f.Target	target
 internal/sync/extras_file.go	restoreExtraImport	os.Remove	f.Target	target
 internal/sync/extras_file.go	restoreExtraImport	os.Remove	f.Target	target
