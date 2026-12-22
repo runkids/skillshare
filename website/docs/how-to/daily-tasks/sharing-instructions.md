@@ -208,6 +208,12 @@ Click one to show it on the right: its path, its content (a rendered **Preview**
 target with a switch. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
+Each file in the list shows its estimated size in tokens, such as `~412 tokens`, and each
+target that uses shared files shows their total, such as `~792 tokens from shared files`.
+The total leaves out the target's own text and anything a shared file imports.
+[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files)
+prints the same numbers.
+
 - Turn a target's switch on to connect it. An import target gets one more import line
   and keeps its other shared files. A target that already uses another shared file
   asks first, because it can use only one.
@@ -488,8 +494,8 @@ and `./docs/ai/instructions.md`, use **Shared files** at the bottom of the tab. 
 shared file is a single-file extra: its one copy lives in
 `.skillshare/extras/<name>/` and is committed with the project. **New shared file**
 creates it, and each card lists its locations with the same **Add location**, mode
-picker, status and **Remove** as [Other locations](#other-locations). Differences in a
-project:
+picker, status and **Remove** as [Other locations](#other-locations). The card also shows
+the file's estimated size in tokens. Differences in a project:
 
 - **Folder** is relative to the project root; use `.` for the root itself. A path
   outside the project, such as `../notes` or `~/notes`, is refused.

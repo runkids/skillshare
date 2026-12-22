@@ -37,5 +37,5 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 		return runAnalyzeTUI(loadFn, "project", opts.filter)
 	}
 
-	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
+	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.targets, "", runtime.config.ContextBudget, "-p", nil, opts)
 }

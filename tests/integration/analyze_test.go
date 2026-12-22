@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -905,4 +906,86 @@ targets:
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, `"unused_skills": 0`)
 	result.AssertOutputContains(t, `"count": 1`)
+}
+
+func TestAnalyze_SharedInstructions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	env := sb.MachineEnv()
+	env["CODEX_HOME"] = filepath.Join(sb.Home, ".codex")
+	env["CLAUDE_CONFIG_DIR"] = filepath.Join(sb.Home, ".claude")
+	sb.WriteFile(filepath.Join(sb.Home, ".codex", "AGENTS.md"), "local instructions")
+	setupSingleFileExtra(t, sb, "house", "AGENTS.md", "abcdefgh")
+	setupSingleFileExtra(t, sb, "team", "AGENTS.md", "中文語")
+	base := `source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + sb.CreateTarget("claude") + `
+  gemini:
+    path: ` + sb.CreateTarget("gemini") + `
+  universal:
+    path: ~/.agents/skills
+`
+	run := func(args ...string) *testutil.Result {
+		t.Helper()
+		result := sb.RunCLIEnv(env, append([]string{"analyze", "-g"}, args...)...)
+		result.AssertSuccess(t)
+		return result
+	}
+	sb.WriteConfig(base)
+	run("--json").AssertOutputNotContains(t, `"instructions"`)
+	sb.WriteConfig(base + `extras:
+  - name: house
+    file: AGENTS.md
+    targets:
+      - path: ~/.claude
+        as: CLAUDE.md
+        mode: import
+      - path: ~/.gemini
+        as: GEMINI.md
+        mode: copy
+      - path: ~/.codex
+        mode: copy
+  - name: team
+    file: AGENTS.md
+    targets:
+      - path: ~/.claude
+        as: CLAUDE.md
+        mode: import
+`)
+
+	check := func(want string, args ...string) {
+		t.Helper()
+		var report struct {
+			Instructions any `json:"instructions"`
+		}
+		result := run(append(args, "--json")...)
+		if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
+			t.Fatal(err)
+		}
+		var expected any
+		if err := json.Unmarshal([]byte(want), &expected); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(report.Instructions, expected) {
+			t.Errorf("instructions = %v, want %s", report.Instructions, want)
+		}
+	}
+	const house = `{"name":"house","estimated_tokens":2}`
+	const claude = `{"name":"claude","estimated_tokens":5,"files":[` + house + `,{"name":"team","estimated_tokens":3}]}`
+	const all = `[` + claude + `,{"name":"codex","estimated_tokens":2,"files":[` + house + `]},
+		{"name":"gemini","estimated_tokens":2,"files":[` + house + `]}]`
+	check(all)
+	run("--no-tui").AssertOutputContains(t, "Shared instruction files")
+
+	sb.CreateSkill("sample", map[string]string{"SKILL.md": "---\nname: sample\ndescription: Example\n---\nBody"})
+	check(all)
+	check("["+claude+"]", "claude")
+	result := run("--no-tui")
+	for _, part := range []string{"Shared instruction files", "house", "team", "~5 tokens", "~2 tokens", "~3 tokens"} {
+		result.AssertOutputContains(t, part)
+	}
+	run("--filter", "sample", "--json").AssertOutputNotContains(t, `"instructions"`)
+	run("--filter", "sample", "--no-tui").AssertOutputNotContains(t, "Shared instruction files")
 }

@@ -135,7 +135,7 @@ claude · 16 skills
 
 ## Interactive TUI
 
-在 TTY 中，`analyze` 會開啟互動式畫面，一次看一個 target：左側是依 token 用量排序的 skills，右側是選取 skill 的 token 明細、lint 問題與描述。打開 skill 會顯示檔案原文（含 front matter），可以直接對照 lint 問題。按鍵列在畫面底部。使用 `--no-tui` 改印純文字。TUI 不會顯示 MCP 工具定義；要看請用 `--no-tui` 或 `--json`。
+在 TTY 中，`analyze` 會開啟互動式畫面，一次看一個 target：左側是依 token 用量排序的 skills，右側是選取 skill 的 token 明細、lint 問題與描述。打開 skill 會顯示檔案原文（含 front matter），可以直接對照 lint 問題。按鍵列在畫面底部。使用 `--no-tui` 改印純文字。TUI 不會顯示共用指令檔與 MCP 工具定義；要看請用 `--no-tui` 或 `--json`。
 
 ### Color Coding
 
@@ -173,6 +173,21 @@ claude · 7 skills
     another-skill  ~120 tokens
     …
 ```
+
+### 共用指令檔 {#shared-instruction-files}
+
+在 global mode 中，不加 `--filter` 執行時，還會列出每個使用[共用 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 的 target，並顯示每份共用檔案的估計 token 數與合計：
+
+```
+Shared instruction files
+  claude    ~792 tokens
+    house   ~412 tokens
+    go      ~380 tokens
+  codex     ~412 tokens
+    house   ~412 tokens
+```
+
+只計算共用檔案：不含 target 自己的指令內容、共用檔案匯入的檔案，以及 rules 資料夾。沒有自己的 target、而是透過 `universal` 讀取 skills 的工具（例如 Codex），只要接上共用檔案也會列出。加上 target 參數時，只列出該 target；沒有可分析 skill 的名稱仍會報錯，請不帶參數執行來查看它的共用檔案。沒有 target 使用共用檔案時，以及在 project mode 中（共用檔案放到資料夾而不是 target），不會顯示這一段。
 
 ### MCP 工具定義 {#mcp-tool-definitions}
 
@@ -283,6 +298,21 @@ skillshare analyze --json
 沒有 lint 問題的 skill 會省略 `lint_issues` 欄位。
 
 只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。對於工具本身不保留記錄的 target（例如 `universal`），`from` 會列出讀了哪些工具的記錄。target 與每個 skill 上的 `shared` 會列出也計入了其中部分相同載入的其他 target。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
+
+在 global mode 中，不加 `--filter` 執行時還會加入 `instructions`，也就是每個 target 的[共用指令檔](#shared-instruction-files)；沒有 target 使用共用檔案時會省略：
+
+```json
+"instructions": [
+  {
+    "name": "claude",
+    "estimated_tokens": 792,
+    "files": [
+      { "name": "house", "estimated_tokens": 412 },
+      { "name": "go", "estimated_tokens": 380 }
+    ]
+  }
+]
+```
 
 整個 source 的執行還會加入一個 `mcp` 物件；沒有任何 MCP target 收到 server 時會省略：
 

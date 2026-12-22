@@ -135,7 +135,7 @@ TUI では、選択した Skill の詳細に **Used** 行が追加されます�
 
 ## インタラクティブ TUI
 
-TTY 上では、`analyze` はターゲットごとにインタラクティブな画面を開きます。左側にトークン量順の Skill、右側に選択した Skill のトークン内訳、lint の問題、説明が表示されます。Skill を開くと、front matter を含むファイルの原文が表示され、lint の問題と照らし合わせられます。キーは画面下部に表示されます。プレーンテキストにするには `--no-tui` を使用します。TUI には MCP のツール定義は表示されません。表示するには `--no-tui` または `--json` を使用します。
+TTY 上では、`analyze` はターゲットごとにインタラクティブな画面を開きます。左側にトークン量順の Skill、右側に選択した Skill のトークン内訳、lint の問題、説明が表示されます。Skill を開くと、front matter を含むファイルの原文が表示され、lint の問題と照らし合わせられます。キーは画面下部に表示されます。プレーンテキストにするには `--no-tui` を使用します。TUI には共有の指示ファイルと MCP のツール定義は表示されません。表示するには `--no-tui` または `--json` を使用します。
 
 ### 色分け
 
@@ -173,6 +173,21 @@ claude · 7 skills
     another-skill  ~120 tokens
     …
 ```
+
+### 共有の指示ファイル {#shared-instruction-files}
+
+global モードで `--filter` を付けずに実行すると、[共有 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) を使う Target も一覧表示され、各共有ファイルの推定トークン数とその合計が示されます:
+
+```
+Shared instruction files
+  claude    ~792 tokens
+    house   ~412 tokens
+    go      ~380 tokens
+  codex     ~412 tokens
+    house   ~412 tokens
+```
+
+数えるのは共有ファイルだけです。Target 自身の指示の内容、共有ファイルが import するファイル、rules フォルダーは含みません。自身の Target がなく `universal` 経由で Skill を読むツール（Codex など）も、共有ファイルが接続されていれば表示されます。Target 引数を付けると、その Target だけが表示されます。分析する Skill がない名前はこれまでどおりエラーになるため、その共有ファイルは引数なしで確認してください。共有ファイルを使う Target がない場合と、共有ファイルが Target ではなくフォルダーに置かれる project モードでは、このセクションは表示されません。
 
 ### MCP ツール定義 {#mcp-tool-definitions}
 
@@ -283,6 +298,21 @@ skillshare analyze --json
 Lint の問題がない Skill では `lint_issues` フィールドは省略されます。
 
 `usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。Target と各 Skill の `shared` は、同じロードの一部を数えた他の Target を示します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
+
+global モードで `--filter` を付けずに実行すると、各 Target の[共有の指示ファイル](#shared-instruction-files)を示す `instructions` も追加されます。共有ファイルを使う Target がない場合は省略されます:
+
+```json
+"instructions": [
+  {
+    "name": "claude",
+    "estimated_tokens": 792,
+    "files": [
+      { "name": "house", "estimated_tokens": 412 },
+      { "name": "go", "estimated_tokens": 380 }
+    ]
+  }
+]
+```
 
 source 全体を対象にした実行では `mcp` オブジェクトも追加されます。どの MCP Target にもサーバーが渡されない場合は省略されます:
 

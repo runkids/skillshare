@@ -12,6 +12,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/tokens"
 )
 
 // newInstructionsServer creates a global-mode server whose HOME is a temp dir
@@ -233,6 +234,18 @@ func TestSharedInstructions_AssignAndRestore(t *testing.T) {
 	for _, name := range []string{"personal", "work"} {
 		if rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"`+name+`","content":"`+name+`\n"}`); rr.Code != http.StatusOK {
 			t.Fatalf("create %s: %d %s", name, rr.Code, rr.Body.String())
+		}
+	}
+
+	list := decodeBody[struct {
+		Files []sharedInstructionsFile `json:"files"`
+	}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions", ""))
+	if len(list.Files) != 2 {
+		t.Fatalf("files = %+v", list.Files)
+	}
+	for _, file := range list.Files {
+		if want := tokens.Estimate(file.Name + "\n"); file.Tokens != want {
+			t.Errorf("%s tokens = %d, want %d", file.Name, file.Tokens, want)
 		}
 	}
 

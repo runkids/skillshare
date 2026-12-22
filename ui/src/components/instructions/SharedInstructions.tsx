@@ -33,7 +33,7 @@ import { Select } from '../Select';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
-import { useT, plural } from '../../i18n';
+import { useI18n, useT, plural } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import { fileName, shortenHome } from '../../lib/paths';
 import AddLocationDialog from './AddLocationDialog';
@@ -57,8 +57,10 @@ import {
   restorePlan,
   rowHint,
   saveCopiesSummary,
+  sharedTokens,
   staleLocations,
   statusTone,
+  tokenEstimate,
   usesOf,
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
@@ -83,6 +85,7 @@ export default function SharedInstructions({
   setCreating: (open: boolean) => void;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -198,6 +201,14 @@ export default function SharedInstructions({
                         {t(plural('instructions.shared.count', using.length), {
                           count: using.length,
                         })}
+                        {!!f.tokens && (
+                          <>
+                            {' · '}
+                            <span className="whitespace-nowrap">
+                              {tokenEstimate(f.tokens, t, locale)}
+                            </span>
+                          </>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -207,6 +218,7 @@ export default function SharedInstructions({
           </div>
           <FilePanel
             key={current.name}
+            files={files}
             file={current}
             targets={targets}
             fileLinks={fileLinks}
@@ -233,17 +245,20 @@ export default function SharedInstructions({
 }
 
 function FilePanel({
+  files,
   file,
   targets,
   fileLinks,
   onDeleted,
 }: {
+  files: SharedInstructionsFile[];
   file: SharedInstructionsFile;
   targets: SharedInstructionsTarget[];
   fileLinks: boolean;
   onDeleted: () => void;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const name = file.name;
@@ -693,11 +708,35 @@ function FilePanel({
         )}
       </div>
 
-      <div className="ss-list">
+      <div className="ss-list @container">
         {targets.map((tg) => {
           const on = isOn(tg);
           const a = tg.assigned.find((x) => x.name === name);
           const hint = rowHint(tg, file);
+          const tokens = sharedTokens(tg, files);
+          const note = (tokens > 0 || hint) && (
+            <>
+              {tokens > 0 &&
+                t('instructions.shared.fromShared', {
+                  amount: tokenEstimate(tokens, t, locale),
+                })}
+              {tokens > 0 && hint && ' · '}
+              {hint && (
+                <span
+                  className={
+                    hint.kind === 'tooLong' ||
+                    hint.kind === 'noSource' ||
+                    hint.kind === 'folderLink' ||
+                    hint.kind === 'directory'
+                      ? 'text-warn'
+                      : undefined
+                  }
+                >
+                  {hintText(hint)}
+                </span>
+              )}
+            </>
+          );
           const label = t('instructions.shared.switch', { target: tg.name, name });
           return (
             <div key={tg.name} className={`ss-r !block !p-0 ${selected.has(tg.name) ? 'sel' : ''}`}>
@@ -751,13 +790,7 @@ function FilePanel({
                       {shortenHome(tg.path)}
                     </button>
                   )}
-                  {hint && (
-                    <span
-                      className={`text-[12px] ${hint.kind === 'tooLong' || hint.kind === 'noSource' || hint.kind === 'folderLink' || hint.kind === 'directory' ? 'text-warn' : 'text-ink-3'}`}
-                    >
-                      {hintText(hint)}
-                    </span>
-                  )}
+                  {note && <span className="text-[12px] text-ink-3 @max-2xl:hidden">{note}</span>}
                 </span>
                 {on && a && (
                   <Select
@@ -790,6 +823,12 @@ function FilePanel({
                   onChange={() => toggle(tg)}
                 />
               </div>
+              {/* A narrow list leaves the path column only a few characters, so the line goes under the row. */}
+              {note && (
+                <p className="-mt-2 pr-4 pb-2.5 pl-4 text-[12px] text-ink-3 @md:pl-[86px] @2xl:hidden">
+                  {note}
+                </p>
+              )}
               {held[tg.name] && (
                 <div className="ss-note bad mr-4 mb-3 ml-[82px]" role="alert">
                   <TriangleAlert size={16} />

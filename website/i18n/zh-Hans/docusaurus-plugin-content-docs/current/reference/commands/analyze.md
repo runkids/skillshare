@@ -135,7 +135,7 @@ claude · 16 skills
 
 ## 交互式 TUI
 
-在 TTY 上，`analyze` 会打开交互式界面，一次查看一个 target：左侧是按 token 用量排序的 skills，右侧是所选 skill 的 token 明细、lint 问题和描述。打开 skill 会显示文件原文（含 front matter），可以直接对照 lint 问题。按键列在界面底部。使用 `--no-tui` 改为输出纯文本。TUI 不显示 MCP 工具定义；请用 `--no-tui` 或 `--json` 查看。
+在 TTY 上，`analyze` 会打开交互式界面，一次查看一个 target：左侧是按 token 用量排序的 skills，右侧是所选 skill 的 token 明细、lint 问题和描述。打开 skill 会显示文件原文（含 front matter），可以直接对照 lint 问题。按键列在界面底部。使用 `--no-tui` 改为输出纯文本。TUI 不显示共享指令文件和 MCP 工具定义；请用 `--no-tui` 或 `--json` 查看。
 
 ### 颜色编码
 
@@ -158,6 +158,21 @@ claude · 7 skills
 
   Add -v for the 10 largest descriptions
 ```
+
+### 共享指令文件 {#shared-instruction-files}
+
+在 global 模式下，不带 `--filter` 运行时，还会列出每个使用[共享 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 的 target，并显示每份共享文件的估算 token 数和合计：
+
+```
+Shared instruction files
+  claude    ~792 tokens
+    house   ~412 tokens
+    go      ~380 tokens
+  codex     ~412 tokens
+    house   ~412 tokens
+```
+
+只统计共享文件：不含 target 自己的指令内容、共享文件所导入的文件，以及 rules 文件夹。没有自己的 target、而是通过 `universal` 读取 skills 的工具（例如 Codex），只要连接了共享文件也会列出。带 target 参数时，只列出该 target；没有可分析 skill 的名称仍会报错，请不带参数运行来查看它的共享文件。没有 target 使用共享文件时，以及在 project 模式下（共享文件放到文件夹而不是 target），不会显示这一部分。
 
 ### MCP 工具定义 {#mcp-tool-definitions}
 
@@ -283,6 +298,21 @@ skillshare analyze --json
 没有 lint 问题的 skills 会省略 `lint_issues` 字段。
 
 只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。target 和每个 skill 上的 `shared` 列出也计入了其中部分相同加载的其他 target。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
+
+在 global 模式下，不带 `--filter` 运行时还会加上 `instructions`，即每个 target 的[共享指令文件](#shared-instruction-files)；没有 target 使用共享文件时省略：
+
+```json
+"instructions": [
+  {
+    "name": "claude",
+    "estimated_tokens": 792,
+    "files": [
+      { "name": "house", "estimated_tokens": 412 },
+      { "name": "go", "estimated_tokens": 380 }
+    ]
+  }
+]
+```
 
 对整个 source 运行时还会加上一个 `mcp` 对象；没有任何 MCP target 接收 server 时省略：
 

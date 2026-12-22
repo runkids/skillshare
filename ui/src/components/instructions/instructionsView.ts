@@ -1,6 +1,8 @@
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
+import { formatNumber } from '../../i18n';
 import type { useT } from '../../i18n';
+import type { Locale } from '../../i18n/locales';
 import type {
   InstructionLocation,
   InstructionsAssignment,
@@ -231,6 +233,16 @@ export function overLimit(
 
 /** Names of the shared files a target uses. */
 export const usesOf = (target: SharedInstructionsTarget) => target.assigned.map((a) => a.name);
+
+/** Estimated tokens the shared files attached to a target add to each request; 0 when none can be counted. */
+export const sharedTokens = (target: SharedInstructionsTarget, files: SharedInstructionsFile[]) => {
+  const used = usesOf(target);
+  return files.reduce((sum, f) => (used.includes(f.name) ? sum + (f.tokens ?? 0) : sum), 0);
+};
+
+/** A token estimate as shown, such as "~1,412 tokens". */
+export const tokenEstimate = (n: number, t: ReturnType<typeof useT>, locale: Locale) =>
+  t('targetDetail.listing.amount.tokens', { count: `~${formatNumber(n, locale)}` });
 
 /** Targets connected to a shared file, leaving out ones that only read another target's file. */
 export const connectedTo = (targets: SharedInstructionsTarget[], name: string) =>

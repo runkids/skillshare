@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "Nenhum dos destinos selecionados usa {name} ainda",
   "instructions.shared.switch": "{target} usa {name}",
   "instructions.shared.detached": "{targets} não usam mais {name}.",
+  "instructions.shared.fromShared": "{amount} de arquivos compartilhados",
   "instructions.switchFrom.title": "Trocar {target} para {name}?",
   "instructions.switchFrom.message": "{target} só pode usar um arquivo por vez e agora usa {other}. Depois da troca, {other} deixa de valer para {target}.",
   "instructions.switchFrom.confirm": "Trocar para {name}",

@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "選到的目標都還沒接上 {name}",
   "instructions.shared.switch": "{target} 使用 {name}",
   "instructions.shared.detached": "{targets} 不再用 {name}。",
+  "instructions.shared.fromShared": "共用檔占 {amount}",
   "instructions.switchFrom.title": "{target} 改用 {name}？",
   "instructions.switchFrom.message": "{target} 一次只能接一份，現在接的是 {other}。換過去之後 {other} 就不再給 {target} 用。",
   "instructions.switchFrom.confirm": "改用 {name}",

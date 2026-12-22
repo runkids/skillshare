@@ -4,6 +4,7 @@
 package instructions
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +16,19 @@ import (
 
 // AgentsFile is the cross-tool instruction file name.
 const AgentsFile = "AGENTS.md"
+
+// MaxBytes bounds the instruction text shown by the dashboard and analyze.
+const MaxBytes = 1 << 20
+
+// ReadLimited reads up to MaxBytes of an instruction file.
+func ReadLimited(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, MaxBytes))
+}
 
 // Read-order entry kinds.
 const (

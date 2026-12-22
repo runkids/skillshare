@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "None of the selected targets uses {name} yet",
   "instructions.shared.switch": "{target} uses {name}",
   "instructions.shared.detached": "{targets} no longer use {name}.",
+  "instructions.shared.fromShared": "{amount} from shared files",
   "instructions.switchFrom.title": "Switch {target} to {name}?",
   "instructions.switchFrom.message": "{target} can use only one file at a time and uses {other} now. After switching, {other} no longer applies to {target}.",
   "instructions.switchFrom.confirm": "Switch to {name}",

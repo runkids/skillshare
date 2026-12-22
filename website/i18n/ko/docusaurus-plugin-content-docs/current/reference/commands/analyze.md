@@ -135,7 +135,7 @@ TUI에서는 선택한 skill의 세부 정보에 **Used** 줄이 추가됩니다
 
 ## Interactive TUI
 
-TTY에서 `analyze`는 한 번에 하나의 target을 보는 대화형 화면을 엽니다. 왼쪽에는 토큰 사용량 순으로 정렬된 skill, 오른쪽에는 선택한 skill의 토큰 내역, lint 문제, 설명이 표시됩니다. skill을 열면 front matter를 포함한 파일 원문이 표시되어 lint 문제와 바로 대조할 수 있습니다. 키는 화면 아래쪽에 표시됩니다. 일반 텍스트로 보려면 `--no-tui`를 사용하세요. TUI는 MCP 도구 정의를 표시하지 않으므로, 이를 보려면 `--no-tui` 또는 `--json`을 사용하세요.
+TTY에서 `analyze`는 한 번에 하나의 target을 보는 대화형 화면을 엽니다. 왼쪽에는 토큰 사용량 순으로 정렬된 skill, 오른쪽에는 선택한 skill의 토큰 내역, lint 문제, 설명이 표시됩니다. skill을 열면 front matter를 포함한 파일 원문이 표시되어 lint 문제와 바로 대조할 수 있습니다. 키는 화면 아래쪽에 표시됩니다. 일반 텍스트로 보려면 `--no-tui`를 사용하세요. TUI는 공유 지침 파일과 MCP 도구 정의를 표시하지 않으므로, 이를 보려면 `--no-tui` 또는 `--json`을 사용하세요.
 
 ### Color Coding
 
@@ -158,6 +158,21 @@ claude · 7 skills
 
   Add -v for the 10 largest descriptions
 ```
+
+### 공유 지침 파일 {#shared-instruction-files}
+
+global 모드에서 `--filter` 없이 실행하면 [공유 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions)를 쓰는 target도 나열하며, 각 공유 파일의 추정 토큰 수와 합계를 표시합니다:
+
+```
+Shared instruction files
+  claude    ~792 tokens
+    house   ~412 tokens
+    go      ~380 tokens
+  codex     ~412 tokens
+    house   ~412 tokens
+```
+
+공유 파일만 집계합니다. target 자체의 지침 내용, 공유 파일이 import하는 파일, rules 폴더는 포함하지 않습니다. 자체 target 없이 `universal`을 통해 skill을 읽는 도구(예: Codex)도 공유 파일이 연결되어 있으면 나열됩니다. target 인수를 주면 그 target만 나열합니다. 분석할 skill이 없는 이름은 여전히 오류가 나므로, 그 공유 파일은 인수 없이 실행해 확인하세요. 공유 파일을 쓰는 target이 없을 때와, 공유 파일이 target이 아닌 폴더에 놓이는 project 모드에서는 이 섹션이 표시되지 않습니다.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 
@@ -283,6 +298,21 @@ skillshare analyze --json
 lint 문제가 없는 skill은 `lint_issues` 필드를 생략합니다.
 
 `usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `from`은 `universal`처럼 도구 자체가 로그를 보관하지 않는 target에 대해 로그를 읽은 도구를 나열합니다. target과 각 skill의 `shared`는 같은 로드 중 일부를 집계한 다른 target을 나타냅니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
+
+global 모드에서 `--filter` 없이 실행하면 각 target의 [공유 지침 파일](#shared-instruction-files)을 담은 `instructions`도 추가됩니다. 공유 파일을 쓰는 target이 없으면 생략됩니다:
+
+```json
+"instructions": [
+  {
+    "name": "claude",
+    "estimated_tokens": 792,
+    "files": [
+      { "name": "house", "estimated_tokens": 412 },
+      { "name": "go", "estimated_tokens": 380 }
+    ]
+  }
+]
+```
 
 전체 source 실행은 `mcp` 객체도 추가하며, MCP target이 서버를 받지 않으면 생략됩니다:
 

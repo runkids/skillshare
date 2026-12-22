@@ -96,6 +96,7 @@ export interface SharedInstructionsFile {
   size: number;
   chars: number;
   targets: number;
+  tokens?: number; // estimate of what the file adds to a request; an older server leaves it out
   locations?: InstructionLocation[]; // other folders the file is put in; an older server leaves it out
 }
 

@@ -8,7 +8,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
-import { useT, plural } from '../../i18n';
+import { useI18n, useT, plural } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import AddLocationDialog from './AddLocationDialog';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
@@ -21,6 +21,7 @@ import {
   projectSourcePath,
   saveCopiesSummary,
   staleLocations,
+  tokenEstimate,
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 import EmptyState from '../EmptyState';
@@ -100,6 +101,7 @@ export default function ProjectSharedFiles({
 
 function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fileLinks: boolean }) {
   const t = useT();
+  const { locale } = useI18n();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const name = file.name;
@@ -200,6 +202,7 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
               {t(plural('instructions.locations.count', locations.length), {
                 count: locations.length,
               })}
+              {!!file.tokens && ` · ${tokenEstimate(file.tokens, t, locale)}`}
             </span>
           </span>
           <span className="truncate font-mono text-[12px] text-ink-3" title={file.path}>

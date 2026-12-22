@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "선택한 대상 중 {name}에 연결된 것이 없습니다",
   "instructions.shared.switch": "{target}에서 {name} 사용",
   "instructions.shared.detached": "{targets}이(가) 더 이상 {name}을(를) 사용하지 않습니다.",
+  "instructions.shared.fromShared": "공유 파일에서 {amount}",
   "instructions.switchFrom.title": "{target}을(를) {name}(으)로 바꿀까요?",
   "instructions.switchFrom.message": "{target}은(는) 한 번에 하나만 연결할 수 있고 지금은 {other}에 연결되어 있습니다. 바꾸면 {other}은(는) 더 이상 {target}에서 쓰이지 않습니다.",
   "instructions.switchFrom.confirm": "{name}(으)로 변경",

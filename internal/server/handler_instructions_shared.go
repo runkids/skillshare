@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
 	syncpkg "skillshare/internal/sync"
+	"skillshare/internal/tokens"
 )
 
 // Shared instruction files are single-file extras whose file is AGENTS.md (see
@@ -58,6 +59,7 @@ type sharedInstructionsFile struct {
 	Exists  bool   `json:"exists"`
 	Size    int64  `json:"size"`
 	Chars   int    `json:"chars"`
+	Tokens  int    `json:"tokens"`
 	Targets int    `json:"targets"`
 	// Locations are targets outside the tools listed in targets.
 	Locations []sharedInstructionsLocation `json:"locations"`
@@ -130,6 +132,7 @@ func (s *Server) handleListSharedInstructions(w http.ResponseWriter, r *http.Req
 		f := sharedInstructionsFile{Name: extra.Name, File: extra.File, Path: filepath.Join(s.extrasSourceDir(extra), extra.File), Targets: len(extra.Targets), Locations: s.sharedLocations(extra, tools)}
 		if data, err := readLimited(f.Path); err == nil {
 			f.Exists, f.Size, f.Chars = true, int64(len(data)), utf8.RuneCount(data)
+			f.Tokens = tokens.Estimate(string(data))
 		}
 		files = append(files, f)
 	}

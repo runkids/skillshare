@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "选中的目标都还没连接 {name}",
   "instructions.shared.switch": "{target} 使用 {name}",
   "instructions.shared.detached": "{targets} 不再使用 {name}。",
+  "instructions.shared.fromShared": "共享文件占 {amount}",
   "instructions.switchFrom.title": "{target} 改用 {name}？",
   "instructions.switchFrom.message": "{target} 一次只能连接一份，现在连接的是 {other}。换过去之后 {other} 就不再给 {target} 用。",
   "instructions.switchFrom.confirm": "改用 {name}",

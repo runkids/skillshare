@@ -111,3 +111,31 @@ describe('Other locations', () => {
     );
   });
 });
+
+describe('Shared file sizes', () => {
+  it("shows a file's count, and on a target's row the total of every shared file it uses", async () => {
+    const target = (name: string, ...uses: string[]) => ({
+      name,
+      path: `/h/.${name}/AGENTS.md`,
+      import: true,
+      exists: true,
+      assigned: uses.map((used) => ({ name: used, mode: 'import', status: 'synced' })),
+    });
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: [
+        { ...shared('house'), tokens: 412 },
+        { ...shared('go'), tokens: 380 },
+      ],
+      targets: [target('claude', 'house', 'go'), target('codex')],
+      file_links: true,
+    });
+    renderAt('/extras?tab=instructions&file=house');
+
+    expect(await screen.findByRole('button', { name: /house.*~412 tokens/ })).toBeTruthy();
+    // go is not the selected file, and still counts. The line is in the row twice, one per width.
+    const lines = screen.getAllByText(/from shared files/).map((el) => el.textContent);
+    expect(new Set(lines)).toEqual(
+      new Set([expect.stringContaining('~792 tokens from shared files')]),
+    );
+  });
+});

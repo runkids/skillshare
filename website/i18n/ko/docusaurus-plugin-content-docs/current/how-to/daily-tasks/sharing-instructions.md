@@ -193,6 +193,11 @@ flowchart LR
 선택한 파일은 URL(`/extras?tab=instructions&file=<name>`)에 포함되므로, 링크로 그 파일을
 바로 열 수 있습니다.
 
+목록의 각 파일에는 추정 토큰 수(예: `~412 토큰`)가, 공유 파일을 쓰는 각 target에는 그 합계(예:
+`공유 파일에서 ~792 토큰`)가 표시됩니다. 합계에는 target 자체의 내용과 공유 파일이 import하는 파일이
+포함되지 않습니다. 같은 수치를
+[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files)로도 볼 수 있습니다.
+
 - target의 스위치를 켜면 연결됩니다. import target은 import 줄이 하나 더 추가되고 다른
   공유 파일은 그대로 유지됩니다. 이미 다른 공유 파일을 쓰는 target은 하나만 쓸 수 있으므로
   먼저 확인을 요청합니다.
@@ -422,7 +427,7 @@ project mode의 import는 target 파일 기준 상대 경로를 사용하므로 
 탭 아래쪽의 **공유 파일**을 사용하세요. 공유 파일은 단일 파일 extra로, 하나뿐인 사본이
 `.skillshare/extras/<name>/`에 있고 프로젝트와 함께 commit됩니다. **새 공유 파일**로 만들며, 각 카드에는
 그 위치가 [다른 위치](#other-locations)와 같은 **위치 추가**, 모드 선택, 상태, **제거**와 함께 표시됩니다.
-프로젝트에서 다른 점:
+카드에는 파일의 추정 토큰 수도 표시됩니다. 프로젝트에서 다른 점:
 
 - **폴더**는 프로젝트 루트 기준 상대 경로입니다. 루트 자체는 `.`을 쓰세요. `../notes`나 `~/notes`처럼
   프로젝트 밖의 경로는 거부됩니다.

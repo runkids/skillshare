@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "هیچ‌کدام از هدف‌های انتخاب‌شده هنوز از {name} استفاده نمی‌کنند",
   "instructions.shared.switch": "{target} از {name} استفاده کند",
   "instructions.shared.detached": "{targets} دیگر از {name} استفاده نمی‌کنند.",
+  "instructions.shared.fromShared": "{amount} از فایل‌های مشترک",
   "instructions.switchFrom.title": "{target} به {name} تغییر کند؟",
   "instructions.switchFrom.message": "{target} هر بار فقط می‌تواند یک فایل داشته باشد و اکنون از {other} استفاده می‌کند. پس از تغییر، {other} دیگر برای {target} به کار نمی‌رود.",
   "instructions.switchFrom.confirm": "تغییر به {name}",

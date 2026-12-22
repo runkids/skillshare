@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "Keines der ausgewählten Ziele verwendet {name}",
   "instructions.shared.switch": "{target} verwendet {name}",
   "instructions.shared.detached": "{targets} verwenden {name} nicht mehr.",
+  "instructions.shared.fromShared": "{amount} aus gemeinsamen Dateien",
   "instructions.switchFrom.title": "{target} auf {name} umstellen?",
   "instructions.switchFrom.message": "{target} kann nur eine Datei gleichzeitig verwenden und nutzt gerade {other}. Nach dem Wechsel gilt {other} nicht mehr für {target}.",
   "instructions.switchFrom.confirm": "Zu {name} wechseln",

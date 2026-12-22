@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "選択したターゲットはまだどれも {name} に接続していません",
   "instructions.shared.switch": "{target} で {name} を使う",
   "instructions.shared.detached": "{targets} は {name} を使わなくなりました。",
+  "instructions.shared.fromShared": "共有ファイルから {amount}",
   "instructions.switchFrom.title": "{target} を {name} に切り替えますか？",
   "instructions.switchFrom.message": "{target} は一度に 1 つしか接続できず、今は {other} に接続しています。切り替えると {other} は {target} で使われなくなります。",
   "instructions.switchFrom.confirm": "{name} に切り替え",

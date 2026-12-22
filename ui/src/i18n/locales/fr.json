@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "Aucune des cibles sélectionnées n'utilise encore {name}",
   "instructions.shared.switch": "{target} utilise {name}",
   "instructions.shared.detached": "{targets} n'utilisent plus {name}.",
+  "instructions.shared.fromShared": "{amount} des fichiers partagés",
   "instructions.switchFrom.title": "Passer {target} sur {name} ?",
   "instructions.switchFrom.message": "{target} ne peut utiliser qu'un fichier à la fois et utilise {other} en ce moment. Après le changement, {other} ne s'applique plus à {target}.",
   "instructions.switchFrom.confirm": "Passer à {name}",

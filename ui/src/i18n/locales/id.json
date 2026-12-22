@@ -1825,6 +1825,7 @@
   "instructions.shared.noneOn": "Belum ada target terpilih yang memakai {name}",
   "instructions.shared.switch": "{target} memakai {name}",
   "instructions.shared.detached": "{targets} tidak lagi memakai {name}.",
+  "instructions.shared.fromShared": "{amount} dari file bersama",
   "instructions.switchFrom.title": "Ganti {target} ke {name}?",
   "instructions.switchFrom.message": "{target} hanya bisa memakai satu file sekaligus dan sekarang memakai {other}. Setelah diganti, {other} tidak lagi dipakai {target}.",
   "instructions.switchFrom.confirm": "Ganti ke {name}",

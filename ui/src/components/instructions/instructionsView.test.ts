@@ -26,6 +26,8 @@ import {
   setupPathProblem,
   sharedNameProblem,
   sharedOfImport,
+  sharedTokens,
+  tokenEstimate,
   worstStatus,
 } from './instructionsView';
 
@@ -90,6 +92,30 @@ describe('overLimit', () => {
     expect(
       overLimit(windsurf, [file('work', 7000), file('personal', 9000)]).map((f) => f.name),
     ).toEqual(['work']);
+  });
+});
+
+describe('shared file sizes', () => {
+  const file = (name: string, tokens?: number) => ({ name, tokens }) as SharedInstructionsFile;
+  const using = (...names: string[]) =>
+    ({
+      assigned: names.map((name) => ({ name, mode: 'import', status: 'synced' })),
+    }) as SharedInstructionsTarget;
+  const files = [file('house', 1412), file('go', 380), file('empty', 0), file('old')];
+
+  it("writes a file's count as an estimate", () => {
+    expect(tokenEstimate(1412, (key, params) => translate('en', key, params), 'en')).toBe(
+      '~1,412 tokens',
+    );
+  });
+
+  it('totals the shared files a target uses', () => {
+    expect(sharedTokens(using('house', 'go'), files)).toBe(1792);
+  });
+
+  it('counts nothing without a shared file that has a size', () => {
+    expect(sharedTokens(using(), files)).toBe(0);
+    expect(sharedTokens(using('empty', 'old'), files)).toBe(0);
   });
 });
 
