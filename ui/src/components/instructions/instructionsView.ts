@@ -422,9 +422,9 @@ export const blockOwner = (block: ManagedBlock, names: string[]) =>
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));
 
-/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work. */
-export function locationModeOptions(fileLinks: boolean): ModeOption[] {
-  const def: SharedMode = fileLinks ? 'symlink' : 'copy';
+/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
+export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
+  const def: SharedMode = fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }
