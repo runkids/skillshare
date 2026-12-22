@@ -85,12 +85,24 @@ func TestPrepareProjects_EffectiveAffected(t *testing.T) {
 }
 
 func TestPrepareProjects_RejectsSharedDuplicateHiddenByLocalRename(t *testing.T) {
+	checkHiddenSharedDuplicate(t, "local-app")
+}
+
+func TestPrepareProjects_RejectsSharedDuplicateWithMissingLocalizedProject(t *testing.T) {
+	checkHiddenSharedDuplicate(t, "shared-app")
+}
+
+func checkHiddenSharedDuplicate(t *testing.T, localName string) {
+	t.Helper()
 	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
 	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	if err := os.Mkdir(b, 0755); err != nil {
+		t.Fatal(err)
+	}
 	shared := cfg.Projects[a]
 	local, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
 		p := shared
-		p.Name = "local-app"
+		p.Name = localName
 		l.SetLocal(a, p)
 		return nil
 	})
@@ -108,7 +120,8 @@ func TestPrepareProjects_RejectsSharedDuplicateHiddenByLocalRename(t *testing.T)
 		l.SetShared(b, shared)
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "both named") || layers.Write() == nil {
+	const prefix = "config.yaml without this machine's local projects: "
+	if err == nil || !strings.HasPrefix(err.Error(), prefix) || !strings.Contains(err.Error(), "both named") || layers.Write() == nil {
 		t.Errorf("layer edit did not reject shared duplicate: %v", err)
 	}
 	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {

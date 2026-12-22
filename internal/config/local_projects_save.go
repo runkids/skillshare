@@ -78,13 +78,16 @@ func (c *Config) ValidateProjectsForSave(writeShared bool) error {
 	if err := c.ValidateProjects(c.Projects); err != nil {
 		return err
 	}
-	if !writeShared || c.projectOverlay == nil || sameDeclarations(c.Projects, c.projectOverlay.shared) {
+	if !writeShared || c.projectOverlay == nil {
 		return nil
 	}
 	shared := *c
 	shared.Projects = c.projectOverlay.shared
 	shared.projectOverlay = nil
-	return shared.ValidateProjects(shared.Projects)
+	if err := shared.ValidateProjects(shared.Projects); err != nil {
+		return fmt.Errorf("config.yaml without this machine's local projects: %w", err)
+	}
+	return nil
 }
 
 // PrepareProjectLayers snapshots an edit of both project layers without writing.
