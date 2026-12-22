@@ -1,6 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import { mcpApi } from '../../api/mcp';
@@ -34,22 +33,20 @@ const storagePaths = {
 
 const onScanned = vi.fn();
 
-const open = (defaultStorage?: 'shared' | 'local', existing: string[] = []) =>
+const open = (defaultStorage?: 'shared' | 'local') =>
   render(
-    <MemoryRouter>
-      <I18nProvider>
-        <AddProjectDialog
-          tools={tools}
-          common={['claude']}
-          defaultStorage={defaultStorage}
-          storagePaths={storagePaths}
-          existing={existing}
-          onClose={() => {}}
-          onAdded={() => {}}
-          onScanned={onScanned}
-        />
-      </I18nProvider>
-    </MemoryRouter>,
+    <I18nProvider>
+      <AddProjectDialog
+        tools={tools}
+        common={['claude']}
+        defaultStorage={defaultStorage}
+        storagePaths={storagePaths}
+        existing={[]}
+        onClose={() => {}}
+        onAdded={() => {}}
+        onScanned={onScanned}
+      />
+    </I18nProvider>,
   );
 
 const submit = async () => {
@@ -148,31 +145,6 @@ describe('Add project dialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add 1 project' }));
     await screen.findByText('Nothing new to add.');
     expect(onScanned).not.toHaveBeenCalled();
-  });
-
-  it('links an own-config checkout only when it is registered', async () => {
-    const row = (path: string) => ({
-      root: `~/work/docs/${path}`,
-      path,
-      name: path,
-      result: 'skipped' as const,
-      skip: 'own-config',
-    });
-    vi.mocked(api.scanProjects).mockResolvedValue({
-      applied: false,
-      rows: [row('late'), row('early')],
-      warnings: [],
-    });
-    open(undefined, ['/home/me/work/docs/late']);
-    await userEvent.click(screen.getByRole('checkbox', { name: /Also add each checkout/ }));
-    await userEvent.type(screen.getByLabelText('Project folder'), '~/work/docs');
-    await userEvent.click(screen.getByRole('button', { name: 'pick claude' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(await screen.findByRole('link', { name: 'Open late' })).toHaveAttribute(
-      'href',
-      '/projects/%2Fhome%2Fme%2Fwork%2Fdocs%2Flate',
-    );
-    expect(screen.queryByRole('link', { name: 'Open early' })).not.toBeInTheDocument();
   });
 
   it('returns to the form with the error when MCP fails after the write', async () => {

@@ -22,12 +22,9 @@ const SKIP: Record<string, string> = {
   'bad-name': 'projects.scan.skip.badName',
 };
 
-/**
- * Skipped rows that may stay registered, changed or removed on the project's own
- * page. An own-config folder that was never registered has no page to link.
- */
+/** Skipped rows whose settings are changed on the project's own page. */
 export const opensProject = (row: ProjectScanRow) =>
-  row.skip === 'different' || row.skip === 'storage' || row.skip === 'own-config';
+  row.skip === 'different' || row.skip === 'storage';
 
 /** A checkout named from its path because its folder name is taken. */
 export const renamed = (row: ProjectScanRow) =>
