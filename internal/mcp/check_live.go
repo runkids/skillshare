@@ -203,9 +203,14 @@ func newLiveProbe(server Server, root string, timeout time.Duration, opts CheckO
 	return p
 }
 
-// invalidToolFields reports a control character in a tool's name or field names, which could
-// rewrite the review lines a terminal shows.
+// Check the fields used for tool costs and reject controls in names.
 func invalidToolFields(name string, fields map[string]json.RawMessage) bool {
+	if raw, ok := fields["description"]; ok && raw[0] != '"' {
+		return true
+	}
+	if raw, ok := fields["inputSchema"]; ok && raw[0] != '{' {
+		return true
+	}
 	for key := range fields {
 		if strings.IndexFunc(key, unicode.IsControl) >= 0 {
 			return true
@@ -265,10 +270,17 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 	tools := map[string]probedTool{}
 	for i, name := range live.ToolNames {
 		live.ToolNames[i] = p.redact(name)
+		if _, exists := tools[live.ToolNames[i]]; exists {
+			return nil, badReply("tools/list returned tool names that collide once configured values are masked")
+		}
 		tool := p.tools[name]
 		fields := map[string]string{}
 		for key, h := range tool.fields {
-			fields[p.redact(key)] = h
+			masked := p.redact(key)
+			if _, exists := fields[masked]; exists {
+				return nil, badReply("tools/list returned field names that collide once configured values are masked")
+			}
+			fields[masked] = h
 		}
 		tool.fields = fields
 		tools[live.ToolNames[i]] = tool
@@ -538,24 +550,30 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 	var cursor *string
 	seen := map[[sha256.Size]byte]bool{} // a digest, so a server's long cursors are not all kept
 	for {
-		var page struct {
-			Tools      []json.RawMessage `json:"tools"`
-			NextCursor *string           `json:"nextCursor"`
-		}
+		var page json.RawMessage
 		if err := callResult(ctx, conn, "tools/list", params(cursor), &page); err != nil {
 			if cursor != nil && ctx.Err() != nil {
 				return nil, nil, 0, toolListIncompleteError{fmt.Sprintf("the time limit ran out after %d pages", len(seen))}
 			}
 			return nil, nil, 0, fmt.Errorf("tools/list: %w", err)
 		}
-		if page.Tools == nil {
+		value, err := hujson.Parse(page)
+		var result map[string]json.RawMessage
+		if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(page, &result) != nil {
+			return nil, nil, 0, badReply("tools/list returned an invalid page")
+		}
+		var next *string
+		if raw, ok := result["nextCursor"]; ok && json.Unmarshal(raw, &next) != nil {
+			return nil, nil, 0, badReply("tools/list returned an invalid cursor")
+		}
+		var entries []json.RawMessage
+		if json.Unmarshal(result["tools"], &entries) != nil || entries == nil {
 			return nil, nil, 0, badReply("tools/list returned no tools array")
 		}
-		for _, raw := range page.Tools {
+		for _, raw := range entries {
 			var fields map[string]json.RawMessage
 			var tool liveTool
-			value, err := hujson.Parse(raw)
-			if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(fields["name"], &tool.Name) != nil || tool.Name == "" || invalidToolFields(tool.Name, fields) {
+			if json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(fields["name"], &tool.Name) != nil || tool.Name == "" || invalidToolFields(tool.Name, fields) {
 				return nil, nil, 0, badReply("tools/list returned an invalid tool")
 			}
 			if _, ok := tools[tool.Name]; ok {
@@ -563,10 +581,7 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 			}
 			fieldHashes := map[string]string{}
 			for key, val := range fields {
-				if key != "name" {
-					data, _ := json.Marshal(canonicalJSON(val))
-					fieldHashes[key] = digest(data)
-				}
+				fieldHashes[key] = piFieldHash(canonicalJSON(val))
 			}
 			tool.Description, tool.InputSchema = fields["description"], fields["inputSchema"]
 			hash := tool.hash()
@@ -574,7 +589,7 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 			tools[tool.Name] = probedTool{v1: hash, fields: fieldHashes, raw: raw}
 			tokens += tool.tokens()
 		}
-		next := page.NextCursor
+
 		if next == nil || emptyEnds && *next == "" {
 			return names, tools, tokens, nil
 		}

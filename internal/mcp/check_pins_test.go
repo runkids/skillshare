@@ -206,3 +206,11 @@ func TestToolPinSeparatesProjectModeFromGlobal(t *testing.T) {
 		t.Fatalf("global findings after a project pin = %+v", again)
 	}
 }
+
+func TestToolPinMaskedRename(t *testing.T) {
+	s := checkService(t, liveConfig("pinned", nil))
+	probePinned(t, s, `[{"name":"`+liveSecret+`"}]`, true)
+	if got := probePinned(t, s, `[{"name":"[redacted]"}]`, false); len(got) != 1 {
+		t.Fatalf("rename missed: %+v", got)
+	}
+}

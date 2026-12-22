@@ -17,7 +17,7 @@ import (
 
 func TestToolReviewRevisionAndFieldChanges(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	tools := `[{"name":"echo","description":"before","inputSchema":[],"outputSchema":[1]},{"name":"other"}]`
+	tools := `[{"name":"echo","description":"before","inputSchema":{},"outputSchema":[1]},{"name":"other"}]`
 	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			ID     json.RawMessage `json:"id"`
@@ -58,11 +58,11 @@ func TestToolReviewRevisionAndFieldChanges(t *testing.T) {
 	check()
 	opts.AcceptTools = false
 	opts.AcceptRevision = ""
-	tools = `[{"name":"other"},{"outputSchema":[1],"inputSchema":[],"description":"before","name":"echo"}]`
+	tools = `[{"name":"other"},{"outputSchema":[1],"inputSchema":{},"description":"before","name":"echo"}]`
 	if got := check().Servers[0].Live.Review; got != nil {
 		t.Fatalf("accepted review: %+v", got)
 	}
-	tools = `[{"name":"echo","description":"after","inputSchema":[],"outputSchema":[2],"annotations":{"readOnlyHint":true}},{"name":"other"}]`
+	tools = `[{"name":"echo","description":"after","inputSchema":{},"outputSchema":[2],"annotations":{"readOnlyHint":true}},{"name":"other"}]`
 	review = check().Servers[0].Live.Review
 	if review == nil || review.Status != "changed" || len(review.Changes) != 1 || !slices.Equal(review.Changes[0].Fields, []string{"annotations", "description", "outputSchema"}) {
 		t.Fatalf("changed review: %+v", review)
