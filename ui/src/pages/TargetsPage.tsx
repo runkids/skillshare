@@ -40,7 +40,7 @@ const PROBLEM_TEXT: Record<string, string> = {
 interface Door {
   key: string;
   label: string;
-  count?: number;
+  count?: number | string;
   to: string;
   title?: string;
 }
@@ -111,11 +111,14 @@ export default function TargetsPage() {
       out.push({
         key: 'agents',
         label: 'Agents',
-        count: tg.agentLinkedCount ?? 0,
+        // Shown in the door itself, not on hover: touch screens have no hover.
+        count: [
+          tg.agentLinkedCount,
+          tg.agentLocalCount && t('targets.syncing.local', { count: tg.agentLocalCount }),
+        ]
+          .filter(Boolean)
+          .join(' · '),
         to: `${base}?tab=agents`,
-        title: tg.agentLocalCount
-          ? t('targets.syncing.local', { count: tg.agentLocalCount })
-          : undefined,
       });
     if (servers > 0) out.push({ key: 'mcp', label: 'MCP', count: servers, to: `${base}?tab=mcp` });
     if (hookN > 0)

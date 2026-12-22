@@ -45,6 +45,8 @@ describe('Targets list agents', () => {
       targets: [
         target('claude', { agentLinkedCount: 0, agentLocalCount: 2 }),
         target('codex', { agentLinkedCount: 1, agentLocalCount: 1 }),
+        target('cursor', { agentLinkedCount: 1, agentLocalCount: 0 }),
+        target('gemini', { agentLinkedCount: 0, agentLocalCount: 0 }),
       ],
       sourceSkillCount: 3,
     });
@@ -63,9 +65,10 @@ describe('Targets list agents', () => {
     );
 
     const links = await screen.findAllByRole('link', { name: /^Agents/ });
-    expect(links.map((a) => [a.getAttribute('href'), a.textContent, a.title])).toEqual([
-      ['/targets/claude?tab=agents', 'Agents0', '2 local'],
-      ['/targets/codex?tab=agents', 'Agents1', '1 local'],
+    expect(links.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+      ['/targets/claude?tab=agents', 'Agents2 local'],
+      ['/targets/codex?tab=agents', 'Agents1 · 1 local'],
+      ['/targets/cursor?tab=agents', 'Agents1'],
     ]);
   });
 });
