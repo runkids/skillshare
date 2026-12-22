@@ -234,10 +234,10 @@ export function overLimit(
 /** Names of the shared files a target uses. */
 export const usesOf = (target: SharedInstructionsTarget) => target.assigned.map((a) => a.name);
 
-/** Estimated tokens the shared files attached to a target add to each request; 0 when none can be counted. */
+/** Estimated tokens a target's synced shared files add to each request; 0 when none can be counted. */
 export const sharedTokens = (target: SharedInstructionsTarget, files: SharedInstructionsFile[]) => {
-  const used = usesOf(target);
-  return files.reduce((sum, f) => (used.includes(f.name) ? sum + (f.tokens ?? 0) : sum), 0);
+  const synced = target.assigned.filter((a) => a.status === 'synced').map((a) => a.name);
+  return files.reduce((sum, f) => (synced.includes(f.name) ? sum + (f.tokens ?? 0) : sum), 0);
 };
 
 /** A token estimate as shown, such as "~1,412 tokens". */

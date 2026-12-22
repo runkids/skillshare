@@ -113,6 +113,14 @@ describe('shared file sizes', () => {
     expect(sharedTokens(using('house', 'go'), files)).toBe(1792);
   });
 
+  it('leaves out a shared file that is not synced', () => {
+    for (const status of ['not synced', 'drift', 'modified', 'no source']) {
+      const target = using('house', 'go');
+      target.assigned[0].status = status;
+      expect(sharedTokens(target, files), status).toBe(380);
+    }
+  });
+
   it('counts nothing without a shared file that has a size', () => {
     expect(sharedTokens(using(), files)).toBe(0);
     expect(sharedTokens(using('empty', 'old'), files)).toBe(0);
