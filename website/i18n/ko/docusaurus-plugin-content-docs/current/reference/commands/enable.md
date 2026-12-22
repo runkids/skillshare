@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # Re-enable an agent
 skillshare disable --kind agent "experimental-*"   # Disable by pattern
 ```
 
-`.agentignore`의 각 줄은 `.md`를 포함한 파일 이름과 매칭됩니다. `.md` 없는 이름이 같은 파일 이름의 agent를 가리키면 `.md`를 붙여 쓰므로, `draft-reviewer`는 `draft-reviewer.md`로 기록됩니다. agent의 frontmatter `name`을 쓰면 대신 그 경로를 쓰므로, `rev.md`에 대한 `disable --kind agent critic`은 `rev.md`를 기록합니다.
+`.agentignore`의 각 줄은 `.md`를 포함한 파일 이름과 매칭됩니다. `.md` 없는 이름이 같은 파일 이름의 agent를 가리키면 `.md`를 붙여 쓰므로, `draft-reviewer`는 `draft-reviewer.md`로 기록됩니다. agent의 frontmatter `name`을 쓰면 대신 그 경로를 쓰므로, `rev.md`에 대한 `disable --kind agent critic`은 `rev.md`를 기록합니다. 여러 agent가 그 이름을 가지면 `enable`과 `disable`은 아무것도 변경하지 않고 각 경로를 나열한 뒤 상태 코드 1로 종료하므로, 그중 한 경로를 대신 사용하세요.
 
 | Mode | `.agentignore` path |
 |------|---------------------|

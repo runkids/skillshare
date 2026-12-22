@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # 再有効化
 skillshare disable --kind agent "experimental-*"   # パターンで無効化
 ```
 
-`.agentignore` の各行は `.md` を含むファイル名にマッチします。`.md` なしの名前が同じファイル名の Agent を指す場合は `.md` を付けて書き込むため、`draft-reviewer` は `draft-reviewer.md` として書き込まれます。Agent の frontmatter `name` を指定した場合はそのパスを書き込むため、`rev.md` に対する `disable --kind agent critic` は `rev.md` を書き込みます。
+`.agentignore` の各行は `.md` を含むファイル名にマッチします。`.md` なしの名前が同じファイル名の Agent を指す場合は `.md` を付けて書き込むため、`draft-reviewer` は `draft-reviewer.md` として書き込まれます。Agent の frontmatter `name` を指定した場合はそのパスを書き込むため、`rev.md` に対する `disable --kind agent critic` は `rev.md` を書き込みます。複数の Agent がその名前を持つ場合、`enable` と `disable` は何も変更せずにそれぞれのパスを一覧表示し、ステータス 1 で終了します。代わりにそのいずれかのパスを指定してください。
 
 | モード | `.agentignore` のパス |
 |------|---------------------|

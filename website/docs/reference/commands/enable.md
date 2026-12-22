@@ -266,7 +266,7 @@ skillshare enable --kind agent draft-reviewer      # Re-enable an agent
 skillshare disable --kind agent "experimental-*"   # Disable by pattern
 ```
 
-`.agentignore` lines match the file name, `.md` included. A name without `.md` that resolves to an agent with that file name is written with `.md` added, so `draft-reviewer` writes `draft-reviewer.md`. An agent's frontmatter `name` writes its path instead, so `disable --kind agent critic` for `rev.md` writes `rev.md`.
+`.agentignore` lines match the file name, `.md` included. A name without `.md` that resolves to an agent with that file name is written with `.md` added, so `draft-reviewer` writes `draft-reviewer.md`. An agent's frontmatter `name` writes its path instead, so `disable --kind agent critic` for `rev.md` writes `rev.md`. If several agents have that name, `enable` and `disable` exit with status 1, change nothing and list their paths; use one of those paths instead.
 
 | Mode | `.agentignore` path |
 |------|---------------------|
