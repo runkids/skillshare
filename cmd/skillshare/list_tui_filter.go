@@ -169,7 +169,7 @@ func skillTypeCategory(e skillEntry) string {
 	switch {
 	case e.RepoName != "":
 		return "tracked"
-	case e.Source != "":
+	case e.Source != "" && e.Type != "local":
 		return "remote"
 	default:
 		return "local"

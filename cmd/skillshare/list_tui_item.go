@@ -189,7 +189,7 @@ func baseSkillPath(e skillEntry) string {
 
 func skillTypeBadge(e skillEntry) string {
 	var badge string
-	if e.RepoName == "" && e.Source == "" {
+	if skillTypeCategory(e) == "local" {
 		badge = theme.Badge().Render("local")
 	}
 	if e.Disabled {

@@ -769,9 +769,10 @@ func printSkillList(l skillList) {
 	}
 	tracked, remote := 0, 0
 	for _, e := range l.entries {
-		if e.RepoName != "" {
+		switch skillTypeCategory(e) {
+		case "tracked":
 			tracked++
-		} else if e.Source != "" {
+		case "remote":
 			remote++
 		}
 	}
