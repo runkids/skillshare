@@ -320,3 +320,23 @@ func TestSelectActiveTargetNameForSync_DryRunRenamesASharedCopyOnce(t *testing.T
 		t.Fatalf("active names = %v, want dev for a/dev (renamed later) and b__dev", got)
 	}
 }
+
+func TestSyncedSkillCount_PrefixedToFlat(t *testing.T) {
+	target := t.TempDir()
+	skill := createTempSkill(t, t.TempDir(), "red/notes", "notes")
+	skill.FlatName = "red__notes"
+	if err := os.Mkdir(filepath.Join(target, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := &Manifest{Managed: map[string]string{"notes": "sum"}, Naming: map[string]string{"notes": "prefixed"}}
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "flat"}, []DiscoveredSkill{skill})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolution.SyncedSkillCount("copy", target); got != 1 {
+		t.Fatalf("synced count = %d, want 1", got)
+	}
+}

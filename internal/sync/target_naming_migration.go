@@ -61,12 +61,10 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 // when the skill already has its current name, or the old name is one another
 // skill syncs to (taken), there is nothing to migrate.
 func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest) (namedTarget, error) {
-	prev := ""
 	for _, c := range targetNameCandidates(skill.Skill) {
-		if c.name == "" || c.name == prev || c.name == skill.TargetName || taken[c.name] {
+		if c.name == "" || c.name == skill.TargetName || taken[c.name] {
 			continue
 		}
-		prev = c.name
 		legacyPath := filepath.Join(targetPath, c.name)
 		info, err := os.Lstat(legacyPath)
 		if os.IsNotExist(err) {
