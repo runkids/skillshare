@@ -49,14 +49,6 @@
   },
   {
     "file": "cmd/skillshare/doctor.go",
-    "function": "checkAgentsSource",
-    "callee": "os.ReadDir",
-    "root": "agentsSource",
-    "reason": "agents",
-    "note": "Count agent source entries"
-  },
-  {
-    "file": "cmd/skillshare/doctor.go",
     "function": "checkBackupStatus",
     "callee": "os.ReadDir",
     "root": "backupDir",
