@@ -738,3 +738,17 @@ func TestList_UnderscoreLocal(t *testing.T) {
 	result.AssertOutputContains(t, "_draft")
 	result.AssertOutputNotContains(t, "repoName")
 }
+
+func TestInstall_PreservesTrackedFolderWithoutGit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.CreateSkill("_team/child", map[string]string{"SKILL.md": "# child"})
+	writeListMeta(t, sb.SourcePath, "_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true})
+	local := filepath.Join(sb.Home, "unrelated")
+	sb.WriteFile(filepath.Join(local, "SKILL.md"), "---\nname: unrelated\ndescription: Local skill\n---\n# Local")
+	sb.RunCLI("install", local, "--yes").AssertSuccess(t)
+	result := sb.RunCLI("list", "--type", "tracked", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "_team")
+}

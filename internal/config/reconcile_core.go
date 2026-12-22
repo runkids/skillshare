@@ -42,10 +42,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 			walkFailed = true
 			return nil
 		}
-		if path == walkRoot {
-			return nil
-		}
-		if !d.IsDir() {
+		if path == walkRoot || !d.IsDir() {
 			return nil
 		}
 		if utils.IsHidden(d.Name()) {
@@ -117,7 +114,10 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 				existing.Source = source
 				result.changed = true
 			}
-			if existing.Tracked != tracked {
+			// Keep a recorded top-level repository when only its Git data is missing.
+			keepTracked := existing.Tracked && !tracked && group == "" && utils.IsTrackedRepoDir(d.Name()) &&
+				!utils.IsSymlinkOrJunction(path)
+			if existing.Tracked != tracked && !keepTracked {
 				existing.Tracked = tracked
 				result.changed = true
 			}

@@ -892,3 +892,17 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 		t.Errorf("branches = %q; want %q", got, want)
 	}
 }
+
+func TestReconcileGlobalSkills_KeepsTrackedFolderWithoutGit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("_team/child", map[string]string{"SKILL.md": "# child"})
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true})
+	if err := ReconcileGlobalSkills(&Config{Source: sb.SourcePath}, store); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Get("_team"); got == nil || !got.Tracked {
+		t.Fatalf("expected tracked _team, got %+v", got)
+	}
+}
