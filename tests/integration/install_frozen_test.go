@@ -169,14 +169,14 @@ skills:
 	}
 	want := "gone: source path does not exist: " + filepath.Join(sb.Root, "does-not-exist")
 	msg := parseJSON(t, result.Stdout)["error"].(string)
-	if !strings.Contains(msg, want) || strings.Contains(msg, "lock") {
+	if !strings.Contains(msg, want) || strings.Contains(strings.ToLower(strings.ReplaceAll(msg, sb.Root, "")), "lock") {
 		t.Fatalf("unexpected local failure: %s", msg)
 	}
 
 	text := sb.RunCLIInDir(project, "install", "-p", "--frozen")
 	text.AssertExitCode(t, 1)
 	out := text.Stdout + text.Stderr
-	if !strings.Contains(out, want) || strings.Contains(strings.ToLower(out), "lock") {
+	if !strings.Contains(out, want) || strings.Contains(strings.ToLower(strings.ReplaceAll(out, sb.Root, "")), "lock") {
 		t.Fatalf("unexpected local failure output: %s", out)
 	}
 }
@@ -202,6 +202,13 @@ skills:
 	msg := parseJSON(t, result.Stdout)["error"].(string)
 	if !strings.Contains(msg, "gone: source path does not exist") || !strings.Contains(msg, "1 of 1 skill differ from .skillshare/skills.lock.json") {
 		t.Fatalf("unexpected mixed failure: %s", msg)
+	}
+
+	text := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	text.AssertExitCode(t, 1)
+	out := text.Stdout + text.Stderr
+	if !strings.Contains(out, "Local install failed: gone: source path does not exist") || !strings.Contains(out, "Lock mismatch · 1 of 1 skill") {
+		t.Fatalf("unexpected mixed failure output: %s", out)
 	}
 }
 
