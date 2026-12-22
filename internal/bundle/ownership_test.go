@@ -508,3 +508,35 @@ func TestUnpack_ProjectSkillIgnores(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdate_UpToDateRepairsProjectIgnores(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	const url = "https://github.com/acme/toolkit.git"
+	gitconfig := filepath.Join(tmp, "gitconfig")
+	writeFile(t, gitconfig, "[url \"file://"+filepath.ToSlash(repo)+"\"]\n  insteadOf = "+url+"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", gitconfig)
+
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: url, Plugin: "aws-core",
+		Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a project unpacked before plugin writes added ignore rules.
+	ignore := filepath.Join(tmp, ".gitignore")
+	writeFile(t, ignore, "")
+	results, err := svc.Update(ctx, UpdateOptions{All: true})
+	if err != nil || len(results) != 1 || results[0].Status != "up_to_date" {
+		t.Fatalf("Update = %+v, %v", results, err)
+	}
+	data, err := os.ReadFile(ignore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{"skills/aws-cdk/", "skills/.metadata.json"} {
+		if !strings.Contains(string(data), rule) {
+			t.Errorf("missing %q in .gitignore:\n%s", rule, data)
+		}
+	}
+}

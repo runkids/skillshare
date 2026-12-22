@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
@@ -127,8 +128,14 @@ func TestGitignoreProject_PluginInstallOrder(t *testing.T) {
 			check("?? " + notes)
 			run("install", "./diary", "--force")
 			check("?? " + notes)
-			if cfg := sb.ReadFile(filepath.Join(root, ".skillshare/config.yaml")); strings.Contains(cfg, "tools/notes") {
-				t.Errorf("released skill still declared:\n%s", cfg)
+			cfg, err := config.LoadProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, skill := range cfg.Skills {
+				if skill.FullName() == "tools/notes" {
+					t.Errorf("released skill still declared: %+v", skill)
+				}
 			}
 		})
 	}

@@ -1319,6 +1319,12 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 			if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
 				res.Status = "up_to_date"
 				res.LatestCommit = head
+				if !opts.DryRun {
+					if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, prev.Skills, nil); err != nil {
+						res.Status = "failed"
+						res.Error = err.Error()
+					}
+				}
 				results = append(results, res)
 				continue
 			}
