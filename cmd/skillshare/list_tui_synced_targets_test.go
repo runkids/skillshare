@@ -349,7 +349,7 @@ func TestFindSyncedTargets_AgentExtensionOutput(t *testing.T) {
 	if _, err := sync.SyncAgentsTransform(agents, agentsSrc, dst, "copy", spec, false, false); err != nil {
 		t.Fatal(err)
 	}
-	tc := config.TargetConfig{Agents: &config.ResourceTargetConfig{Path: dst, Extension: "id"}}
+	tc := config.TargetConfig{Agents: &config.ResourceTargetConfig{Path: dst, Extension: filepath.Join(agentTestExtensions(t), "x")}}
 	m := newListTUIModel(nil, nil, 0, "global", t.TempDir(), agentsSrc, map[string]config.TargetConfig{"claude": tc}, kindAll)
 
 	assertSyncedTo(t, m.findSyncedTargets(skillEntry{Name: "helper", Kind: "agent", RelPath: "helper.md"}), "claude")

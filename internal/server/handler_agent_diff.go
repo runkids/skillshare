@@ -18,7 +18,7 @@ import (
 // Like sync, it applies the target's include/exclude and the agents' frontmatter
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
-func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
+func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
 
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
@@ -28,13 +28,18 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	agents = sync.FilterAgentsByTarget(filtered, targetName)
 
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		spec, _ := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, agents)
 		for i, a := range agents {
 			if !synced[i] {
+				reason := "extension unavailable"
+				if spec != nil {
+					reason = "output missing or outdated"
+				}
 				items = append(items, diffItem{
 					Skill:  a.FlatName,
 					Action: "link",
-					Reason: "output missing or outdated",
+					Reason: reason,
 					Kind:   kindAgent,
 				})
 			}

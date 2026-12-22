@@ -18,7 +18,7 @@ func TestComputeAgentTargetDiff_MissingInTarget(t *testing.T) {
 		{FlatName: "helper.md", AbsPath: "/src/helper.md", RelPath: "helper.md"},
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
@@ -35,7 +35,7 @@ func TestComputeAgentTargetDiff_OrphanSymlink(t *testing.T) {
 	targetDir := t.TempDir()
 	os.Symlink("/nonexistent/old.md", filepath.Join(targetDir, "orphan.md"))
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
@@ -49,7 +49,7 @@ func TestComputeAgentTargetDiff_LocalFile(t *testing.T) {
 	targetDir := t.TempDir()
 	os.WriteFile(filepath.Join(targetDir, "local.md"), []byte("# Local"), 0644)
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
@@ -76,7 +76,7 @@ func TestComputeAgentTargetDiff_SymlinkPointsElsewhere(t *testing.T) {
 		{FlatName: "agent.md", AbsPath: srcFile, RelPath: "agent.md"},
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
@@ -100,7 +100,7 @@ func TestComputeAgentTargetDiff_InSync(t *testing.T) {
 		{FlatName: "agent.md", AbsPath: srcFile, RelPath: "agent.md"},
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("expected 0 items (in sync), got %d", len(items))
@@ -134,7 +134,7 @@ func TestComputeAgentTargetDiff_InSyncThroughTargetAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("synced link reported by diff: %+v", items)
@@ -157,7 +157,9 @@ func extensionTargetFixture(t *testing.T) (targetDir string, agents []resource.D
 func TestComputeAgentTargetDiff_ExtensionOutputInSync(t *testing.T) {
 	targetDir, agents := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("expected 0 items (converted output in sync), got %+v", items)
@@ -168,7 +170,9 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 	targetDir, agents := extensionTargetFixture(t)
 	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if len(items) != 1 || items[0].Action != "link" {
 		t.Fatalf("expected 1 link item, got %+v", items)
@@ -178,7 +182,9 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 func TestComputeAgentTargetDiff_ExtensionOrphanOutput(t *testing.T) {
 	targetDir, _ := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, nil)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "reviewer.toml" {
 		t.Fatalf("expected prune of reviewer.toml, got %+v", items)
@@ -190,7 +196,7 @@ func TestComputeAgentTargetDiff_ExcludedAgentIsNotPending(t *testing.T) {
 		{FlatName: "helper.md", AbsPath: "/src/helper.md", RelPath: "helper.md"},
 	}
 
-	items := computeAgentTargetDiff("claude", t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
+	items := computeAgentTargetDiff("claude", t.TempDir(), t.TempDir(), "", config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("expected 0 items for an excluded agent, got %+v", items)
@@ -212,7 +218,7 @@ func TestComputeAgentTargetDiff_KeepsLiveLinkToAnotherLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 || items[0].Skill != "broken.md" || items[0].Action != "prune" {
 		t.Fatalf("items = %+v, want only the broken link pruned", items)
@@ -235,7 +241,7 @@ func copiedAgentFixture(t *testing.T, mode string) (targetDir string, agents []r
 func TestComputeAgentTargetDiff_CopyInSync(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "copy")
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("expected an unchanged copy to be in sync, got %+v", items)
@@ -246,7 +252,7 @@ func TestComputeAgentTargetDiff_CopyContentChanged(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "copy")
 	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
 		t.Fatalf("expected the copy to be updated for changed content, got %+v", items)
@@ -256,7 +262,7 @@ func TestComputeAgentTargetDiff_CopyContentChanged(t *testing.T) {
 func TestComputeAgentTargetDiff_CopyReplacesLink(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "merge")
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
 		t.Fatalf("expected the merge link to be replaced by a copy, got %+v", items)
@@ -268,7 +274,7 @@ func TestComputeAgentTargetDiff_MergeCopyFallback(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "merge")
 	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
 		t.Fatalf("expected the tracked fallback copy to be updated, got %+v", items)
@@ -280,7 +286,7 @@ func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "merge")
 	restore()
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, agents)
 
 	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != sync.CopyToLinkReason {
 		t.Fatalf("expected the tracked copy to be relinked, got %+v", items)
@@ -290,7 +296,7 @@ func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
 func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	targetDir, _ := copiedAgentFixture(t, "copy")
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
@@ -302,7 +308,7 @@ func TestComputeAgentTargetDiff_FallbackCopyOfRemovedAgentIsPruned(t *testing.T)
 	targetDir, _ := copiedAgentFixture(t, "merge")
 	restore()
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected merge sync's prune of the removed agent's copy, got %+v", items)
@@ -313,7 +319,7 @@ func TestComputeAgentTargetDiff_EditedCopyOfRemovedAgentStaysLocal(t *testing.T)
 	targetDir, agents := copiedAgentFixture(t, "copy")
 	os.WriteFile(filepath.Join(targetDir, agents[0].FlatName), []byte("# my edits"), 0644)
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(items) != 1 || items[0].Action != "local" {
 		t.Fatalf("expected the edited copy kept as local, got %+v", items)
@@ -330,7 +336,7 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := computeAgentTargetDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+	items := computeAgentTargetDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	pruned := slices.ContainsFunc(items, func(i diffItem) bool { return i.Skill == "reviewer.toml" && i.Action == "prune" })
 	if !pruned {

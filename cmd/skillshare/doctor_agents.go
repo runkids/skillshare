@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name, extensionsDir string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -86,7 +86,8 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	linked, broken := countAgentLinksAndBroken(agentPath, expected)
 	if ac.Extension != "" {
 		// Outputs are converted copies; a leftover link still counts as broken.
-		linked = sync.SyncedExtensionOutputs(agentPath, expected)
+		spec, _ := resolveExtension(ac.Extension, extensionsDir)
+		linked = sync.SyncedExtensionOutputs(agentPath, spec, expected)
 	} else {
 		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
 	}

@@ -21,7 +21,8 @@ func TestComputeAgentDiff_ExtensionOutputInSync(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("codex", targetDir, srcDir, config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := agentTestExtensions(t)
+	r := computeAgentDiff("codex", targetDir, srcDir, extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("expected converted output in sync, got %+v", r.items)
@@ -55,7 +56,7 @@ func TestComputeAgentDiff_InSyncThroughTargetAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+	r := computeAgentDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("synced link reported by diff: %+v", r.items)
@@ -65,7 +66,7 @@ func TestComputeAgentDiff_InSyncThroughTargetAlias(t *testing.T) {
 func TestComputeAgentDiff_ExcludedAgentIsNotPending(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "helper.md", AbsPath: "/src/helper.md", RelPath: "helper.md"}}
 
-	r := computeAgentDiff("claude", t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
+	r := computeAgentDiff("claude", t.TempDir(), t.TempDir(), "", config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("expected excluded agent to be skipped, got %+v", r.items)
@@ -99,8 +100,8 @@ func TestComputeAgentDiff_ListsOnlyOrphanLinksSyncPrunes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merge := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{}, nil)
-	copyMode := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+	merge := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{}, nil)
+	copyMode := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	var listed []string
 	for _, item := range merge.items {
@@ -125,11 +126,11 @@ func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
 	}
 	copyMode := config.ResourceTargetConfig{Mode: "copy"}
 
-	if r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents); !r.synced {
+	if r := computeAgentDiff("claude", targetDir, srcDir, "", copyMode, agents); !r.synced {
 		t.Fatalf("an unchanged copy should be in sync, got %+v", r.items)
 	}
 	os.WriteFile(srcFile, []byte("# Reviewer v2"), 0644)
-	r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", copyMode, agents)
 	if len(r.items) != 1 || r.items[0].reason != "content changed" {
 		t.Fatalf("expected the changed copy to be updated, got %+v", r.items)
 	}
@@ -144,7 +145,7 @@ func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(r.items) != 1 || r.items[0].action != "remove" || !r.items[0].isSync {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", r.items)
@@ -161,9 +162,21 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	if !slices.ContainsFunc(r.items, func(e copyDiffEntry) bool { return e.name == "reviewer.toml" && e.action == "remove" }) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
 	}
+}
+
+func agentTestExtensions(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "x", "extension.yaml"), []byte("run: [never-run]\noutput_ext: toml\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

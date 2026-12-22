@@ -134,7 +134,7 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 	if b.sourceExists {
 		summary.ExpectedCount = len(expectedAgents)
 	}
-	summary.ManagedCount = countManagedAgents(path, mode, ac.Extension, b.sourcePath, summary.ExpectedCount, expectedAgents)
+	summary.ManagedCount = b.countManagedAgents(path, mode, ac.Extension, summary.ExpectedCount, expectedAgents)
 	// Extension output is managed, not local, even when it keeps the .md name.
 	if ac.Extension == "" {
 		summary.LocalCount = countLocalAgents(path, b.sourcePath)
@@ -143,16 +143,21 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 	return summary, nil
 }
 
-func countManagedAgents(targetPath, mode, extension, sourcePath string, expectedCount int, agents []resource.DiscoveredResource) int {
+func (b *Builder) countManagedAgents(targetPath, mode, extension string, expectedCount int, agents []resource.DiscoveredResource) int {
 	if extension != "" {
-		return ssync.SyncedExtensionOutputs(targetPath, agents)
+		cfgPath := config.ConfigPath()
+		if b.projectRoot != "" {
+			cfgPath = config.ProjectConfigPath(b.projectRoot)
+		}
+		spec, _ := ssync.ResolveExtensionSpec(extension, filepath.Join(filepath.Dir(cfgPath), "extensions"))
+		return ssync.SyncedExtensionOutputs(targetPath, spec, agents)
 	}
 	switch mode {
 	case "copy":
-		_, managed, _ := ssync.CheckStatusCopy(targetPath, sourcePath)
+		_, managed, _ := ssync.CheckStatusCopy(targetPath, b.sourcePath)
 		return managed + ssync.SyncedAgentCopies(targetPath, agents)
 	case "symlink":
-		if ssync.CheckStatus(targetPath, sourcePath) == ssync.StatusLinked {
+		if ssync.CheckStatus(targetPath, b.sourcePath) == ssync.StatusLinked {
 			return expectedCount
 		}
 		return 0

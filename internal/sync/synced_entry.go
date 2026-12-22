@@ -43,10 +43,11 @@ func SkillSyncedToTarget(resolution *TargetSkillResolution, mode, targetPath, so
 // AgentSyncedToTarget reports whether sync has placed agent in targetDir.
 // mode is the target's agents mode (empty is merge); extension is its
 // agents extension, whose outputs are tracked in the manifest.
-func AgentSyncedToTarget(mode, extension, targetDir, sourceDir string, agent resource.DiscoveredResource) bool {
+func AgentSyncedToTarget(mode, extension, extensionsDir, targetDir, sourceDir string, agent resource.DiscoveredResource) bool {
 	one := []resource.DiscoveredResource{agent}
 	if extension != "" {
-		synced, _ := ExtensionOutputStatus(targetDir, one)
+		spec, _ := ResolveExtensionSpec(extension, extensionsDir)
+		synced, _ := ExtensionOutputStatus(targetDir, spec, one)
 		return synced[0]
 	}
 	switch EffectiveAgentMode(mode) {

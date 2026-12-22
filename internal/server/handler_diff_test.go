@@ -137,6 +137,7 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 		t.Fatalf("seed converted output: %v", err)
 	}
 
+	writeExtension(t, s.extensionsDir(), "id")
 	s.cfg.AgentsSource = agentSource
 	s.cfg.Targets["codex"] = config.TargetConfig{
 		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "codex-skills")},

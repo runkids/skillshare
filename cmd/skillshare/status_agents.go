@@ -56,7 +56,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, expected)
+		linked := countLinkedAgents(ac, agentPath, globalExtensionsDir(), expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     name,
 			Path:     agentPath,
@@ -86,9 +86,10 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,
 // plus up-to-date copies made where file links are unavailable. With an
 // extension, it counts the tracked converted outputs instead.
-func countLinkedAgents(ac config.ResourceTargetConfig, targetDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
+func countLinkedAgents(ac config.ResourceTargetConfig, targetDir, extensionsDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
 	if ac.Extension != "" {
-		return sync.SyncedExtensionOutputs(targetDir, agents)
+		spec, _ := resolveExtension(ac.Extension, extensionsDir)
+		return sync.SyncedExtensionOutputs(targetDir, spec, agents)
 	}
 	linked, _ := countAgentLinksAndBroken(targetDir, agents)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)

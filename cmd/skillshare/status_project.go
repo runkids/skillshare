@@ -159,7 +159,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, expected)
+		linked := countLinkedAgents(ac, agentPath, projectExtensionsDir(rt.root), expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     entry.Name,
 			Path:     agentPath,
@@ -251,7 +251,7 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, projectExtensionsDir(runtime.root), expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, entry.Name+": agents "+w)

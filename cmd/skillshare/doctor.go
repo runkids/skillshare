@@ -353,7 +353,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
 	// A failed or partial discovery would call every include filter unmatched.
 	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
-	targetCache := checkTargets(cfg, result, isProject, discovered, sourceComplete)
+	targetCache := checkTargets(cfg, result, isProject, projectRoot, discovered, sourceComplete)
 	printSymlinkCompatHint(cfg.Targets, cfg.Mode, isProject)
 	checkSharedTargetPaths(cfg, result, isProject)
 	checkCrossTargetDiscovery(cfg, result, projectRoot, discovered)
@@ -646,7 +646,7 @@ type cachedTargetStatus struct {
 
 // checkTargets checks each target. With sourceComplete, skills is the whole
 // source, and include/exclude filters that select nothing from it are reported.
-func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skills []sync.DiscoveredSkill, sourceComplete bool) map[string]cachedTargetStatus {
+func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, projectRoot string, skills []sync.DiscoveredSkill, sourceComplete bool) map[string]cachedTargetStatus {
 	ui.Section("Targets")
 	cache := make(map[string]cachedTargetStatus)
 
@@ -658,8 +658,10 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 		all, _ := resource.AgentKind{}.Discover(agentsSource)
 		discoveredAgents = resource.ActiveAgents(all)
 	}
+	extensionsDir := globalExtensionsDir()
 	builtinAgents := config.DefaultAgentTargets()
 	if isProject {
+		extensionsDir = projectExtensionsDir(projectRoot)
 		builtinAgents = config.ProjectAgentTargets()
 	}
 
@@ -689,7 +691,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 		if !sc.IsEnabled() {
 			row(ui.MarkNone, "skills", ui.DimText(skillsOffSummary))
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, extensionsDir, target, builtinAgents, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -706,7 +708,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, extensionsDir, target, builtinAgents, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -716,7 +718,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, extensionsDir, target, builtinAgents, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -744,7 +746,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 
 		// Agent sub-check for this target
 		if agentsExist {
-			checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			checkAgentTargetInline(name, extensionsDir, target, builtinAgents, discoveredAgents, result, row)
 		}
 	}
 

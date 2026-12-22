@@ -1052,7 +1052,7 @@ func (m listTUIModel) syncedTo(name string, tc config.TargetConfig, e skillEntry
 			return false
 		}
 		agent := resource.DiscoveredResource{FlatName: resource.AgentFlatName(e.RelPath), AbsPath: filepath.Join(m.agentsSourcePath, e.RelPath)}
-		return sync.AgentSyncedToTarget(ac.Mode, ac.Extension, dir, m.agentsSourcePath, agent)
+		return sync.AgentSyncedToTarget(ac.Mode, ac.Extension, filepath.Join(filepath.Dir(m.cfgPath), "extensions"), dir, m.agentsSourcePath, agent)
 	}
 	sc := tc.SkillsConfig()
 	if !sc.IsEnabled() {
