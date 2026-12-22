@@ -1161,6 +1161,23 @@ func TestSyncExtra_MergeFileBecomesFolder(t *testing.T) {
 }
 
 func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
+	t.Run("broken link under local folder link", func(t *testing.T) {
+		src, tgt := setupExtrasTest(t, map[string]string{"a/guide/chapter.md": "chapter"})
+		local := t.TempDir()
+		symlink(t, local, filepath.Join(tgt, "a"))
+		guide := filepath.Join(local, "guide")
+		missing := filepath.Join(local, "missing")
+		symlink(t, missing, guide)
+
+		r, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "failed to create parent dir") {
+			t.Errorf("want parent directory error, got %+v, %v", r, err)
+		}
+		if got, err := os.Readlink(guide); err != nil || got != missing {
+			t.Fatalf("local guide link = %q, %v, want %q", got, err, missing)
+		}
+	})
+
 	t.Run("extension output", func(t *testing.T) {
 		ext, tgt := setupExtrasTest(t, map[string]string{"guide": "extension"})
 		spec := &ExtensionSpec{Run: []string{"cat"}}

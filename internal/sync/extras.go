@@ -569,7 +569,7 @@ func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (stri
 		if !info.IsDir() {
 			link := utils.IsLinkMode(path, info.Mode())
 			dir := cmp.Or(copies.m.SourceDirs[filepath.ToSlash(parent)], sourcePath)
-			if (link && PrunableLink(path, sourcePath)) || (dir == sourcePath && copies.owns(parent)) {
+			if (link && linkPointsIntoSource(path, sourcePath)) || (dir == sourcePath && copies.owns(parent)) {
 				return path, nil
 			}
 			if !link {
