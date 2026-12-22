@@ -326,7 +326,7 @@ skillshare extras remove app@rules --prune
 
 - **保存先。** 編集は project を宣言している場所に保存されます。`config.yaml`、またはこのマシンだけに置いた project ではこのマシンのレジストリです。結果は通常の project 編集と同様に検証され、他の extras と同じファイル所有権のチェックも行われます。
 - **Target のパス** は project フォルダーからの相対パスで、`.` はフォルダー自体を指します。フォルダー内の絶対パスは相対パスに変換して保存されます。`../x` のようにフォルダーの外へ出るパスは、フォルダー名を示して拒否されます。既存の Target はどちらの形式でも指定できます。
-- **Source。** `--source` なしで作成したディレクトリの extra には、extras source 配下の `source: projects/<project>/<extra>` が設定されるため、2 つのディレクトリの extra が project のフォルダー全体を共有することはありません。単一ファイルの extra は project の既定のフォルダー `projects/<project>` を使い続けます。相対パスの `--source` は extras source を基準に解決されます。別の project のディレクトリの extra がそのフォルダー、またはそれを含むフォルダーをすでに読み込んでいる場合（その project の名前を変更した後など）、`--source` のない extra は拒否されます。
+- **Source。** `--source` なしで作成したディレクトリの extra には、extras source 配下の `source: projects/<project>/<extra>` が設定されるため、2 つのディレクトリの extra が project のフォルダー全体を共有することはありません。単一ファイルの extra は project の既定のフォルダー `projects/<project>` を使い続けます。相対パスの `--source` は extras source を基準に解決されます。
 - **最後の Target は残ります。** `targets` のない extra はフォルダーに配置されるため、`--remove-target` は最後の 1 つを拒否します。その場合は extra を削除してください。ディレクトリの extra は、フォルダー自体に `symlink` モードを使えません。
 - **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
 - ダッシュボードでは、project の extras はその project のページの **Extras** タブで編集します。**Add extra**、**Edit target**、**Edit extra**（名前の変更のみ。ディスク上では何も移動しません）、**Remove**（配置したファイルを project フォルダーから取り除くか確認します）が使えます。**Extras** ページには一覧が表示され、そのタブへのリンクがあります。

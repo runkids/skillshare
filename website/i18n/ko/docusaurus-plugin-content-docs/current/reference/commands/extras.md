@@ -326,7 +326,7 @@ skillshare extras remove app@rules --prune
 
 - **저장 위치.** 편집 내용은 그 프로젝트를 선언한 곳에 저장됩니다. `config.yaml`이거나, 이 기기에만 둔 프로젝트라면 이 기기의 registry입니다. 결과는 일반적인 프로젝트 편집처럼 검증되며, 다른 extra에 적용되는 파일 소유권 검사도 거칩니다.
 - **Target 경로**는 프로젝트 폴더 기준 상대 경로이고, `.`은 폴더 자체입니다. 폴더 안의 절대 경로는 상대 경로로 저장됩니다. `../x`처럼 폴더 밖으로 나가는 경로는 폴더를 알려 주며 거부됩니다. 기존 target은 두 형식 중 어느 쪽으로든 지정할 수 있습니다.
-- **Source.** `--source` 없이 만든 디렉터리 extra는 extras source 아래 `source: projects/<project>/<extra>`를 받으므로, 디렉터리 extra 두 개가 프로젝트 폴더 전체를 공유하는 일은 없습니다. single-file extra는 프로젝트의 기본 폴더 `projects/<project>`를 그대로 씁니다. 상대 경로 `--source`는 extras source 기준으로 해석됩니다. 다른 프로젝트의 디렉터리 extra가 이미 그 폴더나 상위 폴더를 읽고 있으면(예: 그 프로젝트의 이름을 바꾼 뒤) `--source` 없이는 extra가 거부됩니다.
+- **Source.** `--source` 없이 만든 디렉터리 extra는 extras source 아래 `source: projects/<project>/<extra>`를 받으므로, 디렉터리 extra 두 개가 프로젝트 폴더 전체를 공유하는 일은 없습니다. single-file extra는 프로젝트의 기본 폴더 `projects/<project>`를 그대로 씁니다. 상대 경로 `--source`는 extras source 기준으로 해석됩니다.
 - **마지막 target은 남습니다.** `targets`가 없는 extra는 폴더에 배치되므로 `--remove-target`은 마지막 target을 거부합니다. 대신 extra를 제거하세요. 디렉터리 extra는 폴더 자체에 `symlink` 모드를 쓸 수 없습니다.
 - `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 파일을 지웁니다. 이 옵션이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
 - 대시보드에서는 프로젝트의 extra를 그 프로젝트 페이지의 **Extras** 탭에서 편집합니다. **Add extra**, **Edit target**, **Edit extra**(이름 변경만 하며 디스크에서는 아무것도 옮기지 않음), **Remove**를 쓸 수 있고, Remove는 배치된 파일을 프로젝트 폴더에서 꺼낼지 묻습니다. **Extras** 페이지는 이들을 나열하고 그 탭으로 연결합니다.

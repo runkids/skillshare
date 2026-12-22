@@ -123,37 +123,6 @@ func TestProjectExtras_RemoveAfterRenameRestoresTheirTargets(t *testing.T) {
 	}
 }
 
-func TestProjectExtras_InitAfterNameReuseRequiresSource(t *testing.T) {
-	sb, extras, journal := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: docs\n        targets:\n          - path: docs\n")
-	defer sb.Cleanup()
-
-	sb.RunCLI("project", "edit", "app", "--name", "journal").AssertSuccess(t)
-	app := filepath.Join(sb.Home, "other", "app")
-	if err := os.MkdirAll(app, 0755); err != nil {
-		t.Fatal(err)
-	}
-	sb.RunCLI("project", "add", app, "--target", "claude").AssertSuccess(t)
-
-	r := sb.RunCLI("extras", "init", "app@rules")
-	source := "new-app-rules"
-	if r.ExitCode == 0 {
-		t.Error("extras init app@rules accepted a default source inside journal's source")
-		source = filepath.Join("projects", "app", "rules")
-	} else {
-		r.AssertAnyOutputContains(t, "--source")
-		sb.RunCLI("extras", "init", "app@rules", "--source", source).AssertSuccess(t)
-	}
-
-	sb.WriteFile(filepath.Join(extras, source, "secret.md"), "new app only")
-	sb.RunCLI("sync", "extras").AssertSuccess(t)
-	if got := sb.ReadFile(filepath.Join(app, "secret.md")); got != "new app only" {
-		t.Errorf("app received %q", got)
-	}
-	if _, err := os.Lstat(filepath.Join(journal, "docs", "rules", "secret.md")); !os.IsNotExist(err) {
-		t.Errorf("expected no new app file at journal/docs/rules/secret.md, got %v", err)
-	}
-}
-
 // A directory extra with an extension and no mode syncs as copy, so removing
 // the project clears the generated files and their manifest the same way.
 func TestProjectExtras_RemoveClearsExtensionOutputWithoutMode(t *testing.T) {

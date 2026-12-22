@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -44,7 +43,6 @@ func (e *OutsideFolderError) Error() string {
 type ExtrasContext struct {
 	Project string // effective name
 	Folder  string // absolute
-	cfg     *config.Config
 }
 
 // ExtrasEdit changes the extras declared in one project. It receives a copy of
@@ -193,8 +191,8 @@ func AddExtra(extra config.ExtraConfig) ExtrasEdit {
 		if err := config.ValidateExtraNameUnique(extra.Name, extras); err != nil {
 			return nil, &kindError{err.Error(), ErrExtraExists}
 		}
-		if err := c.defaultSource(&extra); err != nil {
-			return nil, err
+		if extra.File == "" && extra.Source == "" {
+			extra.Source = filepath.ToSlash(filepath.Join(config.DefaultProjectExtraSource(c.Project), extra.Name))
 		}
 		extra.Targets = slices.Clone(extra.Targets)
 		for i := range extra.Targets {
@@ -215,32 +213,6 @@ func AddExtra(extra config.ExtraConfig) ExtrasEdit {
 		}
 		return append(extras, extra), nil
 	}
-}
-
-// defaultSource gives a new directory extra with no source its folder under
-// projects/<project>. It refuses when another project's directory extra already
-// reads that folder or one holding it, as a renamed project may.
-func (c ExtrasContext) defaultSource(extra *config.ExtraConfig) error {
-	if extra.File != "" || extra.Source != "" {
-		return nil
-	}
-	extra.Source = filepath.ToSlash(filepath.Join(config.DefaultProjectExtraSource(c.Project), extra.Name))
-	dir := filepath.Join(c.cfg.EffectiveExtrasSource(), extra.Source)
-	for _, root := range slices.Sorted(maps.Keys(c.cfg.Projects)) {
-		p := c.cfg.Projects[root]
-		if p.ProjectName(root) == c.Project {
-			continue
-		}
-		// A project that does not resolve fails the load on its own.
-		others, _ := c.cfg.ProjectExtras(root, p)
-		for _, other := range others {
-			if other.File == "" && ssync.PathInside(other.Source, dir) {
-				full := config.ProjectTargetName(c.Project, extra.Name)
-				return fmt.Errorf("extra %q: its default source %s overlaps %s, the source of %s; choose another with: skillshare extras init %s --source <folder>", full, dir, other.Source, other.Name, full)
-			}
-		}
-	}
-	return nil
 }
 
 // RemoveExtra drops the declaration of the named extra.
@@ -417,7 +389,7 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 	if out.Before, err = cfg.ProjectExtras(root, entry); err != nil {
 		return out, err
 	}
-	extras, err := edit(ExtrasContext{Project: out.Project, Folder: out.Folder, cfg: cfg}, cloneExtras(entry.Extras))
+	extras, err := edit(ExtrasContext{Project: out.Project, Folder: out.Folder}, cloneExtras(entry.Extras))
 	if err != nil {
 		return out, err
 	}
