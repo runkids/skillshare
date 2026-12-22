@@ -374,11 +374,10 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	seen := make(map[string]bool)
 
 	for _, rel := range sourceFiles {
-		tgtRel, ok := syncpkg.FlattenRel(rel, flatten, seen)
+		tgtRel, ok := syncpkg.FlattenRel(rel, flatten, seen, outputExt)
 		if !ok {
 			continue
 		}
-		tgtRel = syncpkg.ApplyOutputExt(tgtRel, outputExt)
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
 

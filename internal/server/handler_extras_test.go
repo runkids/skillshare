@@ -1048,6 +1048,24 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	}
 }
 
+func TestBuildExtrasDiffItems_TransformCollision(t *testing.T) {
+	for _, tc := range []struct {
+		name, second string
+		flatten      bool
+	}{
+		{"flat", "b/intro.rst", true},
+		{"nested", "a/intro.rst", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []string{"a/intro.md", tc.second}
+			items := buildExtrasDiffItems(files, t.TempDir(), t.TempDir(), "copy", tc.flatten, "txt")
+			if len(items) != 1 || items[0].Action != "create" || items[0].File != files[0] {
+				t.Fatalf("expected only %s to be created, got %+v", files[0], items)
+			}
+		})
+	}
+}
+
 // TestHandleExtrasAddTarget adds a target to an existing extra via POST.
 func TestHandleExtrasAddTarget(t *testing.T) {
 	tgt1 := t.TempDir()

@@ -467,7 +467,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			if prev, exists := seen[base]; exists {
 				result.Skipped++
 				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("flatten conflict: %s skipped (%s is taken by %s)", rel, base, prev))
+					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
 				continue
 			}
 			seen[base] = rel
@@ -915,19 +915,23 @@ func EffectiveMode(mode string) string {
 	return mode
 }
 
-// FlattenRel returns the target-relative path for a source file under flatten mode.
-// When flatten is true, it uses only the basename and tracks seen basenames to skip
-// collisions (first-wins, matching sync behavior). Returns ("", false) for collisions.
-func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, ok bool) {
-	if !flatten {
+// FlattenRel keeps the first source for each target path after flattening
+// and applying the optional output extension.
+func FlattenRel(rel string, flatten bool, seen map[string]bool, outputExt ...string) (string, bool) {
+	if !flatten && len(outputExt) == 0 {
 		return rel, true
 	}
-	base := filepath.Base(rel)
-	if seen[base] {
+	if flatten {
+		rel = filepath.Base(rel)
+	}
+	if len(outputExt) > 0 {
+		rel = ApplyOutputExt(rel, outputExt[0])
+	}
+	if seen[rel] {
 		return "", false
 	}
-	seen[base] = true
-	return base, true
+	seen[rel] = true
+	return rel, true
 }
 
 // CheckSyncStatus compares source files against the target directory and
