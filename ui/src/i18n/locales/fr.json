@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "{pulled} récupérés · {skipped} ignorés · {failed} en échec",
   "collectDialog.pulled": "Récupéré",
   "collectDialog.skipped": "Ignoré · déjà dans la source",
+  "collectDialog.skipReason.selfCopy": "Ignoré · déjà dans la source ; impossible de copier l’élément sur lui-même",
+  "collectDialog.skipReason.sourceLink": "Ignoré · lien suivi dans la source conservé ; la collecte ne peut pas le remplacer",
   "collectDialog.failed": "Échec · {error}",
   "collectDialog.pulledHint": "Les éléments récupérés sont maintenant dans votre source. Lancez Sync pour les envoyer aux autres cibles.",
   "sync.run.one": "Synchroniser {count} changement",

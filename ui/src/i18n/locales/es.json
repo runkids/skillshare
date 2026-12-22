@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "{pulled} importados · {skipped} omitidos · {failed} fallidos",
   "collectDialog.pulled": "Importado",
   "collectDialog.skipped": "Omitido · ya está en el origen",
+  "collectDialog.skipReason.selfCopy": "Omitido · ya está en el origen; no se puede copiar sobre sí mismo",
+  "collectDialog.skipReason.sourceLink": "Omitido · se conservó el enlace seguido en el origen; no se puede reemplazar al importar",
   "collectDialog.failed": "Falló · {error}",
   "collectDialog.pulledHint": "Los elementos importados ya están en tu origen. Ejecuta Sync para enviarlos a los demás destinos.",
   "sync.run.one": "Sincronizar {count} cambio",

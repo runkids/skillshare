@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "{pulled} دریافت‌شده · {skipped} ردشده · {failed} ناموفق",
   "collectDialog.pulled": "دریافت شد",
   "collectDialog.skipped": "رد شد · از قبل در منبع هست",
+  "collectDialog.skipReason.selfCopy": "رد شد · مورد از قبل در منبع است و نمی‌توان آن را روی خودش کپی کرد",
+  "collectDialog.skipReason.sourceLink": "رد شد · پیوند دنبال‌شدهٔ منبع حفظ شد و هنگام جمع‌آوری جایگزین نمی‌شود",
   "collectDialog.failed": "ناموفق · {error}",
   "collectDialog.pulledHint": "موارد دریافت‌شده اکنون در منبع شما هستند. برای ارسال به هدف‌های دیگر Sync را اجرا کنید.",
   "sync.run.one": "همگام‌سازی {count} تغییر",

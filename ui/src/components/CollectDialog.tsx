@@ -33,6 +33,17 @@ type Outcome = {
   reason?: string;
 };
 
+function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT>) {
+  switch (reason) {
+    case 'already in source; collect cannot copy it onto itself':
+      return t('collectDialog.skipReason.selfCopy');
+    case 'followed source link preserved; collect cannot replace it':
+      return t('collectDialog.skipReason.sourceLink');
+    default:
+      return reason;
+  }
+}
+
 const keyOf = (i: LocalSkillInfo) => `${i.targetName}/${i.kind ?? 'skill'}/${i.name}`;
 const displayName = (i: LocalSkillInfo) =>
   i.kind === 'agent' ? formatAgentDisplayName(i.name) : i.name;
@@ -163,12 +174,12 @@ export default function CollectDialog({
                 </span>
                 <span
                   className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why ?? reason}
+                  title={why ?? collectSkipReason(reason, t)}
                 >
                   {outcome === 'pulled'
                     ? t('collectDialog.pulled')
                     : outcome === 'skipped'
-                      ? (reason ?? t('collectDialog.skipped'))
+                      ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
                       : t('collectDialog.failed', { error: why ?? '' })}
                 </span>
               </div>
