@@ -185,7 +185,7 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 			entry.Extras = slices.Clone(entry.Extras)
 			for i := range entry.Extras {
 				if entry.Extras[i].Source == "" {
-					entry.Extras[i].Source = filepath.ToSlash(filepath.Join("projects", oldName))
+					entry.Extras[i].Source = config.DefaultProjectExtraSource(oldName)
 				}
 			}
 		}

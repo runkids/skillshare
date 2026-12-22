@@ -118,9 +118,24 @@ func TestProjectExtras_RemoveAfterRenameRestoresTheirTargets(t *testing.T) {
 	if !info.Mode().IsRegular() {
 		t.Fatalf("expected a restored regular file, got %v", info.Mode())
 	}
-	if data, err := os.ReadFile(path); err != nil || string(data) != "personal" {
-		t.Fatalf("restored AGENTS.md = %q, want personal (err %v)", data, err)
+	if data := sb.ReadFile(path); data != "personal" {
+		t.Fatalf("restored AGENTS.md = %q, want personal", data)
 	}
+}
+
+func TestProjectExtras_ReuseNameAfterRenameRejectsSharedDefault(t *testing.T) {
+	sb, _, _ := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	sb.RunCLI("project", "edit", "app", "--name", "journal").AssertSuccess(t)
+	other := filepath.Join(sb.Home, "other", "app")
+	if err := os.MkdirAll(other, 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("project", "add", other, "--target", "claude").AssertSuccess(t)
+
+	result := sb.RunCLI("extras", "init", "app@instructions", "--file", "AGENTS.md")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "already used by journal@instructions")
 }
 
 // A directory extra with an extension and no mode syncs as copy, so removing

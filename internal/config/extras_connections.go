@@ -123,16 +123,34 @@ func (c *Config) ValidateExtras(focus ...string) error {
 // that project's files too. Every declared project counts, its folder present
 // or not, so the check agrees across machines.
 func (c *Config) validateProjectExtraSources(source func(ExtraConfig) string, focus ...string) error {
-	for _, root := range slices.Sorted(maps.Keys(c.Projects)) {
+	roots := slices.Sorted(maps.Keys(c.Projects))
+	resolved := make(map[string][]ExtraConfig, len(roots))
+	for _, root := range roots {
 		// A project that does not resolve fails the load on its own.
-		inner, _ := c.ProjectExtras(root, c.Projects[root])
-		for _, pe := range inner {
+		resolved[root], _ = c.ProjectExtras(root, c.Projects[root])
+	}
+	for _, root := range roots {
+		for i, pe := range resolved[root] {
+			dir := filepath.Clean(source(pe))
+			// A rename can leave another project using this name's default folder.
+			if c.Projects[root].Extras[i].Source == "" && (len(focus) == 0 || slices.Contains(focus, pe.Name)) {
+				for _, other := range roots {
+					if other == root {
+						continue
+					}
+					for _, extra := range resolved[other] {
+						if utils.PathsEqual(dir, filepath.Clean(extra.Source)) {
+							return fmt.Errorf("extra %q: default source %s is already used by %s; set its source to a different folder", pe.Name, dir, extra.Name)
+						}
+					}
+				}
+			}
 			for _, top := range c.Extras {
 				if top.File != "" || len(focus) > 0 && !slices.Contains(focus, top.Name) && !slices.Contains(focus, pe.Name) {
 					continue
 				}
 				outer := filepath.Clean(source(top))
-				if dir := filepath.Clean(source(pe)); utils.PathsEqual(dir, outer) || utils.PathHasPrefix(dir, outer+string(filepath.Separator)) {
+				if utils.PathsEqual(dir, outer) || utils.PathHasPrefix(dir, outer+string(filepath.Separator)) {
 					return fmt.Errorf("extra %q: its source %s holds %s, the source of %s; rename the extra or set its source", top.Name, outer, dir, pe.Name)
 				}
 			}
