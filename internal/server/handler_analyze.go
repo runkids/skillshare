@@ -67,7 +67,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	var used []*usage.Target // by entry
 	reader := usage.NewReader(false, targets)
 	for name, target := range targets {
-		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
+		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered, s.cfg.Ignore...)
 		if ferr != nil || len(filtered) == 0 {
 			continue
 		}

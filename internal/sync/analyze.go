@@ -20,7 +20,7 @@ import (
 // skills its filters and naming policy accept, except one that a local entry
 // blocks and no earlier name still delivers. It adds the target folder's local
 // skills (Local), which the tool loads just the same.
-func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
+func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill, ignorePatterns ...string) ([]DiscoveredSkill, error) {
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		// Nothing is synced, but the tool still loads whatever the folder holds.
@@ -39,7 +39,7 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	var manifest *Manifest
 	var local []DiscoveredSkill
 	if sc.Path != "" && sourcePath != "" && utils.ResolveSymlink(sc.Path) != utils.ResolveSymlink(sourcePath) {
-		manifest = readAnalyzeManifest(sc.Path, mode, resolved.Skills)
+		manifest = readAnalyzeManifest(sc.Path, mode, resolved.Skills, ignorePatterns)
 		if manifest != nil {
 			held = RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
 			local = localTargetSkills(sc.Path, sourcePath, manifest)
@@ -104,7 +104,7 @@ func SkillLabel(targetName string, target config.TargetConfig, s DiscoveredSkill
 // readAnalyzeManifest returns nil for an unreadable manifest. Merge sync keeps
 // an edited copy as the user's but leaves its record, so in merge mode that
 // record reads as a replaced link. Nothing is written.
-func readAnalyzeManifest(targetPath, mode string, skills []ResolvedTargetSkill) *Manifest {
+func readAnalyzeManifest(targetPath, mode string, skills []ResolvedTargetSkill, ignorePatterns []string) *Manifest {
 	manifest, err := ReadManifest(targetPath)
 	if err != nil || mode != "merge" {
 		return manifest
@@ -112,7 +112,7 @@ func readAnalyzeManifest(targetPath, mode string, skills []ResolvedTargetSkill) 
 	for _, entry := range skills {
 		path := filepath.Join(targetPath, entry.TargetName)
 		if recordedCopy(manifest, entry.TargetName) && !utils.IsSymlinkOrJunction(path) &&
-			!manifest.OwnsCopy(entry.TargetName, path, nil) {
+			!manifest.OwnsCopy(entry.TargetName, path, ignorePatterns) {
 			manifest.Managed[entry.TargetName] = manifestSymlink
 		}
 	}

@@ -906,3 +906,22 @@ targets:
 	result.AssertOutputContains(t, `"unused_skills": 0`)
 	result.AssertOutputContains(t, `"count": 1`)
 }
+
+func TestAnalyze_KeptCopyWithConfiguredIgnore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Write notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	for _, mode := range []string{"copy", "merge"} {
+		sb.WriteConfig(fmt.Sprintf("source: %s\nignore: ['!.DS_Store']\ntargets:\n  claude:\n    path: %s\n    mode: %s\n", sb.SourcePath, target, mode))
+		sb.RunCLI("sync").AssertSuccess(t)
+		if mode == "copy" {
+			if err := os.WriteFile(filepath.Join(target, "notes", ".DS_Store"), []byte("local"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	result := sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"local": true`)
+}

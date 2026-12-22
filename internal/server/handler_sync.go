@@ -339,7 +339,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 	}
 
 	for name, target := range s.cfg.Targets {
-		filtered, fErr := ssync.TargetSkills(name, target, cfgMode, s.cfg.EffectiveSkillsSource(), skills)
+		filtered, fErr := ssync.TargetSkills(name, target, cfgMode, s.cfg.EffectiveSkillsSource(), skills, s.cfg.Ignore...)
 		if fErr != nil {
 			filtered = skills
 		}

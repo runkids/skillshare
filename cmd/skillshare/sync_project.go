@@ -141,7 +141,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 	}
 
 	// Compute context cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, runtime.targets, "", runtime.sourcePath, "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, runtime.targets, "", runtime.sourcePath, "", runtime.config.Ignore)
 
 	var ctxCost *contextCostJSON
 	if analyzeErr == nil && len(analyzeEntries) > 0 {

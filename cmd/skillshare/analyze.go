@@ -341,7 +341,7 @@ func runAnalyze(opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
-			entries, err := buildAnalyzeEntries(discovered, cfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+			entries, err := buildAnalyzeEntries(discovered, cfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "", cfg.Ignore)
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -382,7 +382,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	}
 	// A target folder can hold skills of its own, so an empty source does not
 	// mean there is nothing to report or lint.
-	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
+	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName, ignorePatterns)
 	if sp != nil {
 		sp.Stop()
 	}
@@ -415,7 +415,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 			if other == opts.targetName {
 				continue
 			}
-			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil {
+			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other, ignorePatterns); err == nil {
 				counted = append(counted, more...)
 			}
 		}
@@ -513,8 +513,8 @@ func buildAnalyzeEntries(
 	discovered []ssync.DiscoveredSkill,
 	targets map[string]config.TargetConfig,
 	defaultMode string,
-	sourcePath string,
-	filterTarget string,
+	sourcePath, filterTarget string,
+	ignorePatterns []string,
 ) ([]analyzeTargetEntry, error) {
 	var entries []analyzeTargetEntry
 
@@ -523,7 +523,7 @@ func buildAnalyzeEntries(
 			continue
 		}
 
-		filtered, err := ssync.TargetSkills(name, target, getTargetMode("", defaultMode), sourcePath, discovered)
+		filtered, err := ssync.TargetSkills(name, target, getTargetMode("", defaultMode), sourcePath, discovered, ignorePatterns...)
 		if err != nil {
 			return nil, fmt.Errorf("target %s: %w", name, err)
 		}

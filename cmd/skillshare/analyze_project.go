@@ -27,7 +27,7 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
-			entries, err := buildAnalyzeEntries(discovered, runtime.targets, "", runtime.sourcePath, "")
+			entries, err := buildAnalyzeEntries(discovered, runtime.targets, "", runtime.sourcePath, "", runtime.config.Ignore)
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
