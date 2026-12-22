@@ -184,7 +184,7 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 			const reason = "has its own .skillshare/ project config"
 			if row == nil {
 				row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: reason}
-			} else if row.Result == ScanKept {
+			} else if row.Skip != SkipRemoved {
 				row.Result, row.Skip, row.Reason = ScanSkipped, SkipStillRegistered, reason+" but is still registered; skillshare sync still writes to it"
 			}
 		}

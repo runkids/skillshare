@@ -286,6 +286,11 @@ func TestProjectScan_RescanOwnConfig(t *testing.T) {
 			t.Errorf("unexpected global delivery in %s: %v", dir, err)
 		}
 	}
+	r = sb.RunCLI(append(args, "--skills-include", "team-*", "--json")...)
+	r.AssertSuccess(t)
+	if row := scanRows(t, projectJSON(t, r))[late]; row["skip"] != "still-registered" {
+		t.Errorf("rescan with different settings: %v", row)
+	}
 	if _, ok := loadProjects(t, sb)[late]; !ok {
 		t.Fatal("rescan lost late's registration")
 	}
