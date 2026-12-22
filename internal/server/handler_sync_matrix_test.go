@@ -40,6 +40,7 @@ func TestSyncMatrixUsesSharedVariantSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, agent := range []string{"claude", "claude-code", "codex"} {
+		addSkill(t, src, "_repo/"+agent+"/skills/demo")
 		for _, suffix := range []string{"fix", "review/fix"} {
 			addSkill(t, src, "_repo/skills/"+agent+"/"+suffix)
 		}
@@ -47,7 +48,7 @@ func TestSyncMatrixUsesSharedVariantSelection(t *testing.T) {
 	for _, tc := range []struct {
 		target string
 		want   int
-	}{{"claude", 0}, {"codex-work", 2}, {"universal", 0}} {
+	}{{"claude", 0}, {"codex-work", 3}, {"universal", 1}} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {
 			t.Run(tc.target+"/"+method, func(t *testing.T) {
 				req := httptest.NewRequest(http.MethodGet, "/api/sync-matrix?target="+tc.target, nil)
@@ -77,7 +78,7 @@ func TestSyncMatrixUsesSharedVariantSelection(t *testing.T) {
 						skipped++
 					}
 				}
-				if synced != tc.want || (tc.target == "claude" && skipped != 4) {
+				if synced != tc.want || (tc.target == "claude" && skipped != 6) {
 					t.Fatalf("matrix selected %d, skipped %d; want %d selected: %s", synced, skipped, tc.want, rr.Body.String())
 				}
 			})

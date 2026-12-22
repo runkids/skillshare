@@ -410,47 +410,6 @@ func TestDiscoverSourceSkills_InfersTargetsFromHostPaths(t *testing.T) {
 	}
 }
 
-func TestDiscoverSourceSkills_TrackedHostPaths(t *testing.T) {
-	src := t.TempDir()
-	for _, path := range []string{"_repo/claude/skills/demo", "_repo/codex/skills/demo", "org/_nested/claude/skills/demo", "_repo/skills/claude/shared", "folder/claude/skills/shared"} {
-		writeSkillMD(t, filepath.Join(src, filepath.FromSlash(path)), "---\nname: demo\n---\n")
-	}
-	if err := os.MkdirAll(filepath.Join(src, "org", "_nested", ".git"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	skills, err := DiscoverSourceSkills(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := make(map[string][]string)
-	for _, skill := range skills {
-		got[skill.RelPath] = skill.Targets
-	}
-	for path, want := range map[string]string{
-		"_repo/claude/skills/demo":       "claude",
-		"_repo/codex/skills/demo":        "codex",
-		"org/_nested/claude/skills/demo": "claude",
-		"_repo/skills/claude/shared":     "",
-		"folder/claude/skills/shared":    "",
-	} {
-		targets, ok := got[path]
-		if !ok || (want == "" && len(targets) != 0) || (want != "" && (len(targets) != 1 || targets[0] != want)) {
-			t.Errorf("%s: targets = %v (present %v), want %q", path, targets, ok, want)
-		}
-	}
-}
-
-func TestInferHostSkillTargets_TrackedSharedAndProjectPaths(t *testing.T) {
-	for _, path := range []string{"_repo/.agents/skills/demo", "_repo/.github/skills/demo"} {
-		if targets, routed := inferHostSkillTargets(path, "_repo", true); len(targets) != 0 || routed {
-			t.Errorf("%s: targets = %v, host routing = %v; want unrestricted", path, targets, routed)
-		}
-	}
-	if targets, _ := inferHostSkillTargets(".github/skills/demo", "", false); len(targets) == 0 {
-		t.Error("direct project path lost its target inference")
-	}
-}
-
 func TestDiscoverSourceSkills_EmptyDir(t *testing.T) {
 	src := t.TempDir()
 

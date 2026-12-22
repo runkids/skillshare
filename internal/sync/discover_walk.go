@@ -86,10 +86,7 @@ func inferSkillTargetsFromRelPath(relPath string) []string {
 	if len(targets) > 0 {
 		return targets
 	}
-	return inferKnownHostTargets(relPath)
-}
 
-func inferKnownHostTargets(relPath string) []string {
 	parts := strings.Split(relPath, "/")
 	if len(parts) < 3 || parts[1] != "skills" {
 		return nil
@@ -106,20 +103,6 @@ func inferKnownHostTargets(relPath string) []string {
 	}
 
 	return nil
-}
-
-func inferHostSkillTargets(relPath, repoRelPath string, isInRepo bool) ([]string, bool) {
-	if isInRepo {
-		relPath = strings.TrimPrefix(relPath, repoRelPath+"/")
-		// This shared repository fallback is not an agent-specific host folder.
-		if strings.HasPrefix(relPath, ".agents/skills/") {
-			return nil, false
-		}
-		targets := inferKnownHostTargets(relPath)
-		return targets, len(targets) > 0
-	}
-	targets := inferSkillTargetsFromRelPath(relPath)
-	return targets, false
 }
 
 func inferTargetsFromProjectPaths(relPath string) []string {
@@ -363,13 +346,12 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 			}
 
 			variantRouting := false
-			hostRouting := false
 			if len(targets) == 0 && (opts.parseFrontmatter || opts.collectContext) {
 				if variantAgent != "" {
 					targets = []string{variantAgent}
 					variantRouting = true
 				} else {
-					targets, hostRouting = inferHostSkillTargets(relPath, repoRelPath, isInRepo)
+					targets = inferSkillTargetsFromRelPath(relPath)
 				}
 			}
 
@@ -384,7 +366,6 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 				LogicalID:      logicalID,
 				VariantAgent:   variantAgent,
 				variantRouting: variantRouting,
-				hostRouting:    hostRouting,
 				Targets:        targets,
 				DescChars:      ctx.DescChars,
 				BodyChars:      ctx.BodyChars,
@@ -501,7 +482,6 @@ func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
 			continue
 		}
 		skills[i].variantRouting = false
-		skills[i].hostRouting = false
 		if len(targets) == 0 {
 			skills[i].Targets = nil
 		} else {

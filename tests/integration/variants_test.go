@@ -13,6 +13,15 @@ import (
 )
 
 func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
+	testSharedFolderVariants(t, "_repo/internal/skills/", "/fix", "_repo__internal__skills__codex__fix")
+}
+
+func TestVariants_HostSharedFolder(t *testing.T) {
+	testSharedFolderVariants(t, "_repo/", "/skills/fix", "_repo__codex__skills__fix")
+}
+
+func testSharedFolderVariants(t *testing.T, prefix, suffix, flat string) {
+	t.Helper()
 	for _, project := range []bool{false, true} {
 		for _, mode := range []string{"merge", "copy"} {
 			scope := "global"
@@ -35,7 +44,7 @@ func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
 					sb.WriteConfig("source: " + source + "\nmode: " + mode + "\ntargets:\n  codex: {}\n  universal: {}\n")
 				}
 				for _, agent := range []string{"claude", "codex"} {
-					dir := filepath.Join(source, "_repo/internal/skills", agent, "fix")
+					dir := filepath.Join(source, prefix, agent, suffix)
 					if err := os.MkdirAll(dir, 0755); err != nil {
 						t.Fatal(err)
 					}
@@ -46,7 +55,7 @@ func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
 				initGitRepo(t, filepath.Join(source, "_repo"))
 				for i := 0; i < 2; i++ {
 					sb.RunCLIInDir(root, "sync", flag, "--json").AssertSuccess(t)
-					got, err := os.ReadFile(filepath.Join(dest, "_repo__internal__skills__codex__fix", "SKILL.md"))
+					got, err := os.ReadFile(filepath.Join(dest, flat, "SKILL.md"))
 					if err != nil || string(got) != "# Instructions for codex" {
 						t.Fatalf("variant lost after sync %d: %q, %v", i, got, err)
 					}
@@ -83,7 +92,7 @@ func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
 				}
 				// A target-only run still respects its configured co-writer.
 				sb.RunCLIInDir(root, "sync", flag, "--json", "universal").AssertSuccess(t)
-				if _, err := os.Stat(filepath.Join(dest, "_repo__internal__skills__codex__fix", "SKILL.md")); err != nil {
+				if _, err := os.Stat(filepath.Join(dest, flat, "SKILL.md")); err != nil {
 					t.Fatal(err)
 				}
 			})

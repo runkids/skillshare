@@ -345,14 +345,14 @@ func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.R
 func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) targetSkillSelection {
 	variants := make(map[string]int)
 	for _, skill := range skills {
-		if skill.variantRouting && skill.VariantAgent == agent {
+		if skill.variantRouting && skill.routesTo(agent) {
 			variants[skill.LogicalID]++
 		}
 	}
 	selection := targetSkillSelection{Skills: make([]DiscoveredSkill, 0, len(skills))}
 	for _, skill := range skills {
 		if skill.variantRouting {
-			if skill.VariantAgent == agent {
+			if skill.routesTo(agent) {
 				if variants[skill.LogicalID] > 1 {
 					warning := fmt.Sprintf("Target %q: skipped ambiguous %s variant %s; use include/exclude or a target override to select one", targetName, agent, skill.RelPath)
 					selection.Warnings = append(selection.Warnings, warning)
@@ -371,13 +371,7 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) ta
 			continue
 		}
 		for _, t := range skill.Targets {
-			var matches bool
-			if skill.hostRouting {
-				matches = config.CanonicalTargetName(t) == agent
-			} else {
-				matches = config.MatchesTargetName(t, targetName)
-			}
-			if matches {
+			if config.MatchesTargetName(t, targetName) {
 				selection.Skills = append(selection.Skills, skill)
 				break
 			}

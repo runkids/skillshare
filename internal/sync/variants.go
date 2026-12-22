@@ -45,7 +45,7 @@ func confirmSkillVariants(skills []DiscoveredSkill, source string) {
 		if parentIsSkill || !confirmed[sk.LogicalID] {
 			sk.LogicalID, sk.VariantAgent = "", ""
 			if sk.variantRouting {
-				sk.Targets, sk.hostRouting = inferHostSkillTargets(sk.RelPath, sk.RepoRelPath, sk.IsInRepo)
+				sk.Targets = inferSkillTargetsFromRelPath(sk.RelPath)
 				sk.variantRouting = false
 			}
 		}
@@ -58,7 +58,7 @@ func hasVariantParentSkill(dir string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// skillVariant recognizes only repository-relative skills/<known agent>/<suffix>.
+// skillVariant prefers skills/<agent>/<suffix> over repo-root <agent>/skills/<suffix>.
 // The outer recognized component owns the complete suffix, including nested skills,
 // unless the agent directory is itself a skill (checked by confirmSkillVariants).
 func skillVariant(relPath, repo string) (id, agent string) {
@@ -74,12 +74,30 @@ func skillVariant(relPath, repo string) (id, agent string) {
 			return repo + "\x00" + strings.Join(parts[:i+1], "/") + "\x00" + strings.Join(parts[i+2:], "/"), agent
 		}
 	}
+	if len(parts) >= 3 && parts[1] == "skills" {
+		if agent = config.CanonicalTargetName(parts[0]); agent != "" {
+			return repo + "\x00\x00" + strings.Join(parts[1:], "/"), agent
+		}
+	}
 	return "", ""
 }
 
-// UsesInferredRouting reports routing inferred from a tracked variant or host path.
+func (s DiscoveredSkill) routesTo(agent string) bool {
+	if s.VariantAgent == agent {
+		return true
+	}
+	// Only repo-root <agent>/skills copies have an empty prefix.
+	if agent != "universal" || !strings.Contains(s.LogicalID, "\x00\x00") {
+		return false
+	}
+	target, ok := config.LookupGlobalTarget(s.VariantAgent)
+	universal, found := config.LookupGlobalTarget("universal")
+	return ok && found && filepath.Clean(target.SkillsConfig().Path) == filepath.Clean(universal.SkillsConfig().Path)
+}
+
+// UsesVariantRouting reports whether agent routing was inferred from the layout.
 // Explicit frontmatter targets and source-local overrides retain their own policy.
-func (s DiscoveredSkill) UsesInferredRouting() bool { return s.variantRouting || s.hostRouting }
+func (s DiscoveredSkill) UsesVariantRouting() bool { return s.variantRouting }
 
 // SkillCounts distinguishes enabled logical skills from physical source entries.
 type SkillCounts struct {
@@ -146,7 +164,7 @@ func variantRemovalWarning(name string, sc config.ResourceTargetConfig, skills [
 		selected[skill.RelPath] = true
 	}
 	for _, skill := range skills {
-		if !skill.UsesInferredRouting() || selected[skill.RelPath] || skill.Disabled {
+		if !skill.variantRouting || selected[skill.RelPath] || skill.Disabled {
 			continue
 		}
 		if allowed, _ := ShouldSyncFlatName(skill.FlatName, sc.Include, sc.Exclude); !allowed {

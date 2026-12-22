@@ -71,14 +71,25 @@ func TestConsumerVariantInventorySummaries(t *testing.T) {
 }
 
 func TestConsumerVariantSymlinkDiagnostics(t *testing.T) {
-	testConsumerSymlinkDiagnostics(t, consumerVariantSource, 1)
+	testConsumerSymlinkDiagnostics(t, consumerVariantSource)
 }
 
 func TestConsumerHostSymlinkDiagnostics(t *testing.T) {
-	testConsumerSymlinkDiagnostics(t, consumerHostSource, 2)
+	testConsumerSymlinkDiagnostics(t, consumerHostSource)
+	source := consumerHostSource(t)
+	if err := os.Rename(filepath.Join(source, "_repo/codex/skills/fix"), filepath.Join(source, "_repo/codex/skills/other")); err != nil {
+		t.Fatal(err)
+	}
+	skills, err := sync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warning := variantSymlinkWarning(config.TargetConfig{Path: t.TempDir()}, "symlink", skills); warning != "" {
+		t.Fatal(warning)
+	}
 }
 
-func testConsumerSymlinkDiagnostics(t *testing.T, fixture func(*testing.T) string, wantSkills int) {
+func testConsumerSymlinkDiagnostics(t *testing.T, fixture func(*testing.T) string) {
 	t.Helper()
 	for _, project := range []bool{false, true} {
 		t.Run(map[bool]string{false: "global", true: "project"}[project], func(t *testing.T) {
@@ -126,8 +137,8 @@ func testConsumerSymlinkDiagnostics(t *testing.T, fixture func(*testing.T) strin
 			if err := json.Unmarshal([]byte(output), &status); err != nil {
 				t.Fatal(err)
 			}
-			if status.SkillCount != wantSkills || status.VariantCount != 2 {
-				t.Errorf("JSON inventory = %d/%d, want %d/2", status.SkillCount, status.VariantCount, wantSkills)
+			if status.SkillCount != 1 || status.VariantCount != 2 {
+				t.Errorf("JSON inventory = %d/%d, want 1/2", status.SkillCount, status.VariantCount)
 			}
 			if len(status.Targets) != 1 || !strings.Contains(status.Targets[0].Warning, want) {
 				t.Errorf("JSON diagnostic: %s", output)

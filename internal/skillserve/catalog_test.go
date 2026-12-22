@@ -609,3 +609,18 @@ func TestBuild_VariantParentRespectsExplicitChildTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestBuild_ServesParentWithHostVariants(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "_repo/claude/skills/SKILL.md"), skillMD("skills"))
+	for _, agent := range []string{"claude", "codex"} {
+		writeFile(t, filepath.Join(src, "_repo", agent, "skills/fix/SKILL.md"), skillMD("fix"))
+	}
+	c, err := (&Builder{Source: src, Target: "universal", Skills: &config.ResourceTargetConfig{}}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Skills) != 2 || find(c, "skill://_repo/claude/skills/SKILL.md") == nil || find(c, "skill://_repo/codex/skills/fix/SKILL.md") == nil {
+		t.Fatalf("skills=%v skips=%v", c.Skills, c.Skipped)
+	}
+}

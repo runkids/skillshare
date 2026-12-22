@@ -30,7 +30,6 @@ type DiscoveredSkill struct {
 	LogicalID      string      // Repository + full prefix/suffix identity for recognized agent variants
 	VariantAgent   string      // Canonical agent from a tracked skills/<agent>/<suffix> layout
 	variantRouting bool        // Targets were inferred from VariantAgent rather than explicitly declared
-	hostRouting    bool        // Targets were inferred from a tracked host path
 	Targets        []string    // From SKILL.md frontmatter; nil = all targets
 	DescChars      int         // Rune count of name + description (populated when collectContext)
 	BodyChars      int         // Rune count of body after frontmatter (populated when collectContext)

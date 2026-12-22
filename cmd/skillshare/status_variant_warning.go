@@ -13,7 +13,7 @@ import (
 // Keep this diagnostic inventory separate from counts and merge/copy selection.
 func variantWarningSkills(source string, targets map[string]config.TargetConfig, mode string, walk sourcewalk.Options, discovered []sync.DiscoveredSkill) []sync.DiscoveredSkill {
 	for _, skill := range discovered {
-		if skill.VariantAgent != "" || skill.UsesInferredRouting() {
+		if skill.VariantAgent != "" {
 			return discovered
 		}
 	}
@@ -33,7 +33,7 @@ func variantSymlinkWarning(target config.TargetConfig, mode string, discovered [
 		return ""
 	}
 	for _, skill := range discovered {
-		if skill.VariantAgent != "" || skill.UsesInferredRouting() {
+		if skill.VariantAgent != "" {
 			return "symlink mode exposes all agent variants; automatic agent routing requires merge or copy mode"
 		}
 	}
