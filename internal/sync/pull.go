@@ -231,7 +231,11 @@ func wouldDropSkills(source, dest, incoming string) (bool, error) {
 	skills, _, _, err := discoverSourceSkillsInternal(source, discoverOptions{
 		includeIgnored: true,
 		pruneDir: func(path string) bool {
-			return filepath.Dir(path) == root && !utils.SameDir(path, dest)
+			if filepath.Dir(path) != root {
+				return false
+			}
+			st, err := os.Stat(path)
+			return err != nil || !os.SameFile(st, info)
 		},
 	})
 	if err != nil {
