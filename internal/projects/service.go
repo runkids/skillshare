@@ -320,17 +320,6 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
-// Compare every delivery because a local override can add targets to a shared extra.
-func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
-	var projectExtras []config.ExtraConfig
-	for _, extra := range before.EffectiveExtras() {
-		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) {
-			projectExtras = append(projectExtras, extra)
-		}
-	}
-	return clearDepartingDeliveries(projectExtras, after.EffectiveExtras(), dryRun, report)
-}
-
 // clearExtraDelivery takes out what one target of an extra put in its folder
 // and adds it to report, returning each failure. A dry run only lists the
 // targets that exist.
@@ -420,7 +409,8 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if err := clearDepartingExtras(cfg, c.Save.Expanded, v.Name, opts.DryRun, &report); err != nil {
+	// Clear deliveries before saving so a cleanup failure leaves the project declared.
+	if err := clearDepartingDeliveries(cfg.EffectiveExtras(), c.Save.Expanded.EffectiveExtras(), opts.DryRun, &report); err != nil {
 		return result, err
 	}
 	if !opts.DryRun {
