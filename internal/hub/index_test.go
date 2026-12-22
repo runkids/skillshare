@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"skillshare/internal/install"
 )
 
 func createSkill(t *testing.T, dir, name, content string) {
@@ -391,5 +393,69 @@ func TestBuildIndex_WithoutAudit(t *testing.T) {
 func TestWriteIndex_NilIndex(t *testing.T) {
 	if err := WriteIndex("/tmp/should-not-exist.json", nil); err == nil {
 		t.Fatal("expected error for nil index")
+	}
+}
+
+func TestBuildIndex_YAMLBlockDescriptionsAndComments(t *testing.T) {
+	source := t.TempDir()
+	createSkill(t, source, "inline", "---\nname: inline\ndescription: Paint watercolors\n---\n# Body")
+	createSkill(t, source, "literal-strip", "---\nname: literal-strip\ndescription: |-\n  Paint watercolors\n---\n# Body")
+	createSkill(t, source, "folded-strip", "---\nname: folded-strip\ndescription: >-\n  Paint\n  watercolors\n---\n# Body")
+	createSkill(t, source, "commented", "---\nname: commented\ndescription: Paint watercolors # backstage\ntags: art, paint # backstage\n---\n# Body")
+
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatalf("BuildIndex: %v", err)
+	}
+	if len(idx.Skills) != 4 {
+		t.Fatalf("got %d skills, want 4", len(idx.Skills))
+	}
+
+	byName := make(map[string]SkillEntry, len(idx.Skills))
+	for _, s := range idx.Skills {
+		byName[s.Name] = s
+	}
+	for _, name := range []string{"inline", "literal-strip", "folded-strip", "commented"} {
+		if got := byName[name].Description; got != "Paint watercolors" {
+			t.Errorf("%s description = %q, want %q", name, got, "Paint watercolors")
+		}
+	}
+	if !slices.Equal(byName["commented"].Tags, []string{"art", "paint"}) {
+		t.Errorf("commented tags = %v, want [art paint]", byName["commented"].Tags)
+	}
+}
+
+func TestBuildIndex_RelativeLocalSourceFallsBackToRelPath(t *testing.T) {
+	source := t.TempDir()
+	absOrigin := filepath.Join(t.TempDir(), "abs-guide")
+	createSkill(t, source, "rel-guide", "---\nname: rel-guide\ndescription: Relative install\n---\n# Rel")
+	createSkill(t, source, "abs-guide", "---\nname: abs-guide\ndescription: Absolute install\n---\n# Abs")
+	createSkill(t, source, "remote-guide", "---\nname: remote-guide\ndescription: Remote install\n---\n# Remote")
+
+	store := install.NewMetadataStore()
+	store.Set("rel-guide", &install.MetadataEntry{Source: "./vendor/guide", Type: "local"})
+	store.Set("abs-guide", &install.MetadataEntry{Source: absOrigin, Type: "local"})
+	store.Set("remote-guide", &install.MetadataEntry{Source: "github.com/org/repo/remote-guide", Type: "github-subdir"})
+	if err := store.Save(source); err != nil {
+		t.Fatalf("save metadata: %v", err)
+	}
+
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatalf("BuildIndex: %v", err)
+	}
+	byName := make(map[string]SkillEntry, len(idx.Skills))
+	for _, s := range idx.Skills {
+		byName[s.Name] = s
+	}
+
+	if got := byName["rel-guide"].Source; got != "rel-guide" {
+		t.Errorf("rel-guide source = %q, want %q", got, "rel-guide")
+	}
+	if got := byName["abs-guide"].Source; got != absOrigin {
+		t.Errorf("abs-guide source = %q, want %q", got, absOrigin)
+	}
+	if got := byName["remote-guide"].Source; got != "github.com/org/repo/remote-guide" {
+		t.Errorf("remote-guide source = %q, want %q", got, "github.com/org/repo/remote-guide")
 	}
 }

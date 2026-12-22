@@ -648,3 +648,45 @@ func TestBuildHubRequest_ConfiguredHostAuthorization(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchFromIndexURL_DottedAndRelativeLocalSources(t *testing.T) {
+	publisherSource := t.TempDir()
+	nestedDotted := filepath.Join(publisherSource, "team.one", "sub", "nested")
+	if err := os.MkdirAll(nestedDotted, 0o755); err != nil {
+		t.Fatalf("mkdir nested dotted: %v", err)
+	}
+
+	dir := t.TempDir()
+	indexPath := writeTestIndex(t, dir, "catalog.json", `{
+		"schemaVersion": 1,
+		"sourcePath": "`+filepath.ToSlash(publisherSource)+`",
+		"skills": [
+			{"name": "authored", "description": "Dotted team skill", "source": "team.one/authored"},
+			{"name": "nested", "description": "Deep dotted local skill", "source": "team.one/sub/nested"},
+			{"name": "relative", "description": "Dot-slash local skill", "source": "./guide"},
+			{"name": "remote", "description": "Remote gitlab skill", "source": "gitlab.com/team/repo/remote"}
+		]
+	}`)
+
+	results, err := SearchFromIndexURL("", 20, indexPath, install.ParseOptions{})
+	if err != nil {
+		t.Fatalf("SearchFromIndexURL: %v", err)
+	}
+	gotByName := make(map[string]string, len(results))
+	for _, r := range results {
+		gotByName[r.Name] = r.Source
+	}
+
+	if want := filepath.Join(publisherSource, "team.one/authored"); gotByName["authored"] != want {
+		t.Errorf("authored source = %q, want %q", gotByName["authored"], want)
+	}
+	if want := filepath.Join(publisherSource, "team.one/sub/nested"); gotByName["nested"] != want {
+		t.Errorf("nested source = %q, want %q", gotByName["nested"], want)
+	}
+	if want := filepath.Join(publisherSource, "./guide"); gotByName["relative"] != want {
+		t.Errorf("relative source = %q, want %q", gotByName["relative"], want)
+	}
+	if want := "gitlab.com/team/repo/remote"; gotByName["remote"] != want {
+		t.Errorf("remote source = %q, want %q", gotByName["remote"], want)
+	}
+}
