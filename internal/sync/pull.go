@@ -215,7 +215,12 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 		Warnings: make(map[string]string),
 	}
 
+	claimed := make(map[string]string)
 	for _, skill := range skills {
+		if target, ok := claimed[skill.Name]; ok {
+			result.skipDuplicate(skill.Name, target)
+			continue
+		}
 		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = ErrSelfCollect.Error()
@@ -238,6 +243,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 					continue
 				}
 			}
+			claimed[skill.Name] = skill.TargetName
 			result.Pulled = append(result.Pulled, skill.Name)
 			continue
 		}
@@ -250,11 +256,13 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			} else if errors.Is(err, ErrAlreadyExists) {
 				result.Skipped = append(result.Skipped, skill.Name)
 			} else {
+				claimed[skill.Name] = skill.TargetName
 				result.Failed[skill.Name] = err
 			}
 			continue
 		}
 
+		claimed[skill.Name] = skill.TargetName
 		result.Pulled = append(result.Pulled, skill.Name)
 	}
 
@@ -274,4 +282,9 @@ func CalculateDirSize(path string) int64 {
 		return nil
 	})
 	return size
+}
+
+func (r *PullResult) skipDuplicate(name, target string) {
+	r.Skipped = append(r.Skipped, name)
+	r.Warnings[name] = fmt.Sprintf("in more than one target; selected the one from %s", target)
 }

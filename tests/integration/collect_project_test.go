@@ -3,8 +3,10 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -168,4 +170,67 @@ func TestCollectProject_PreviewSkipsAlreadyInSource(t *testing.T) {
 	preview.AssertOutputContains(t, "dup-skill")
 	// Pulled must be empty/null in preview, dup-skill only under skipped.
 	preview.AssertOutputNotContains(t, "\"pulled\": [\n    \"dup-skill\"")
+}
+
+func TestCollectProject_SharedName(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, second string
+		args               []string
+	}{
+		{"notes", "skills/notes/SKILL.md", ".agents", []string{"collect"}},
+		{"tutor.md", "agents/tutor.md", ".cursor", []string{"collect", "agents"}},
+	} {
+		for _, mode := range []string{"default", "force"} {
+			t.Run(tc.name+"/"+mode, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				root := sb.SetupProjectDir("cursor", "claude")
+				sb.WriteFile(filepath.Join(root, ".claude", tc.path), "claude")
+				sb.WriteFile(filepath.Join(root, tc.second, tc.path), "cursor")
+				dest := filepath.Join(root, ".skillshare", tc.path)
+
+				type report struct {
+					Pulled, Skipped []string
+					Warnings        map[string]string
+				}
+				check := func(want report, flags ...string) {
+					t.Helper()
+					args := append(tc.args, "--all", "-p", "--json")
+					result := sb.RunCLIInDir(root, append(args, flags...)...)
+					result.AssertSuccess(t)
+					var got report
+					if err := json.Unmarshal([]byte(result.Stdout), &got); err != nil {
+						t.Fatalf("%v: %s", err, result.Stdout)
+					}
+					if !reflect.DeepEqual(got, want) {
+						t.Errorf("flags %v: got %+v, want %+v", flags, got, want)
+					}
+				}
+				var flags []string
+				if mode == "force" {
+					flags = append(flags, "--force")
+				}
+				want := report{
+					Pulled: []string{tc.name}, Skipped: []string{tc.name},
+					Warnings: map[string]string{tc.name: "in more than one target; selected the one from claude"},
+				}
+				check(want, append(flags, "--dry-run")...)
+				if sb.FileExists(dest) {
+					t.Fatal("preview wrote to source")
+				}
+				check(want, flags...)
+				if data, err := os.ReadFile(dest); err != nil || string(data) != "claude" {
+					t.Fatalf("collected %q, err %v", data, err)
+				}
+
+				sb.WriteFile(dest, "existing")
+				existing := report{Pulled: []string{}, Skipped: []string{tc.name, tc.name}}
+				check(existing, "--dry-run")
+				check(existing)
+				if data, err := os.ReadFile(dest); err != nil || string(data) != "existing" {
+					t.Fatalf("existing source changed to %q, err %v", data, err)
+				}
+			})
+		}
+	}
 }

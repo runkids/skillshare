@@ -601,3 +601,21 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 	}
 	assertOnlyEntries(t, src, "notes")
 }
+
+func TestPullSkills_FailedCopyClaimsName(t *testing.T) {
+	src := t.TempDir()
+	first := brokenSkill(t)
+	first.TargetName = "claude"
+	second := LocalSkillInfo{Name: "notes", TargetName: "cursor", Path: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(second.Path, "SKILL.md"), []byte("cursor"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := PullSkills([]LocalSkillInfo{first, second}, src, PullOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Failed["notes"] == nil || !slices.Equal(got.Skipped, []string{"notes"}) || len(got.Pulled) != 0 {
+		t.Errorf("unexpected result: %+v", got)
+	}
+	assertOnlyEntries(t, src)
+}

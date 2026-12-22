@@ -831,7 +831,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 	}
 
+	claimed := make(map[string]string)
 	for _, agent := range agents {
+		if target, ok := claimed[agent.Name]; ok {
+			result.skipDuplicate(agent.Name, target)
+			continue
+		}
 		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			result.Warnings[agent.Name] = ErrSelfCollect.Error()
@@ -844,6 +849,7 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 					continue
 				}
 			}
+			claimed[agent.Name] = agent.TargetName
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -856,11 +862,13 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 				result.Skipped = append(result.Skipped, agent.Name)
 				result.Warnings[agent.Name] = err.Error()
 			} else {
+				claimed[agent.Name] = agent.TargetName
 				result.Failed[agent.Name] = err
 			}
 			continue
 		}
 
+		claimed[agent.Name] = agent.TargetName
 		result.Pulled = append(result.Pulled, agent.Name)
 	}
 
