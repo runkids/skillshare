@@ -93,6 +93,10 @@ func TestInstall_Into_RefusesPathThroughLink(t *testing.T) {
 	sb.CreateSymlink(external, filepath.Join(sb.SourcePath, "alias"))
 	before := treeSnapshot(t, external)
 
+	preview := sb.RunCLI("install", localSkill, "--into", "alias/new", "--dry-run")
+	preview.AssertFailure(t)
+	preview.AssertAnyOutputContains(t, "is a link; edit its target directly")
+
 	result := sb.RunCLI("install", localSkill, "--into", "alias/new")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "is a link; edit its target directly")

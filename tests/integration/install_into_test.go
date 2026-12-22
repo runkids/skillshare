@@ -154,3 +154,36 @@ func containsSubstring(s, sub string) bool {
 	}
 	return false
 }
+
+func TestInstall_Into_DryRun(t *testing.T) {
+	for _, scope := range []string{"-p", "-g"} {
+		for _, format := range []string{"text", "json"} {
+			t.Run(scope+"/"+format, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				setupGlobalConfig(sb)
+				project := sb.SetupProjectDir("claude")
+				source := sb.SourcePath
+				if scope == "-p" {
+					source = filepath.Join(project, ".skillshare", "skills")
+				}
+				for _, name := range []string{"notes", "draft"} {
+					sb.WriteFile(filepath.Join(project, name, "SKILL.md"), "# "+name)
+				}
+				args := []string{"install", "./notes", "--into", "draft/group", scope, "--dry-run"}
+				if format == "json" {
+					args = append(args, "--json")
+				}
+				sb.RunCLIInDir(project, args...).AssertSuccess(t)
+				if _, err := os.Stat(filepath.Join(source, "draft")); !os.IsNotExist(err) {
+					t.Errorf("expected draft to remain absent after preview, stat error = %v", err)
+				}
+				sb.RunCLIInDir(project, "install", "./draft", scope).AssertSuccess(t)
+
+				refused := sb.RunCLIInDir(project, args...)
+				refused.AssertFailure(t)
+				refused.AssertAnyOutputContains(t, "dest_is_skill")
+			})
+		}
+	}
+}
