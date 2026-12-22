@@ -48,6 +48,29 @@ func TestReplaceIdenticalCopiesMovesCopiesToTrash(t *testing.T) {
 	}
 }
 
+func TestReplaceIdenticalCopiesKeepsLocalRepository(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	gitDir := filepath.Join(tgt, "alpha", ".git")
+	if err := os.Mkdir(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Stat(gitDir); err != nil {
+		t.Fatalf("local Git directory must stay in the target: %v", err)
+	}
+}
+
+func TestReplaceIdenticalCopiesKeepsSkillRoutedElsewhere(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	skills[0].Targets = []string{"codex"}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Stat(filepath.Join(tgt, "alpha", "SKILL.md")); err != nil {
+		t.Fatalf("skill excluded from claude must stay in the target: %v", err)
+	}
+}
+
 // A folder the trash cannot take stays where it is, and is reported with the
 // error instead of as a copy that differs from the source.
 func TestReplaceIdenticalCopiesReportsFailedMove(t *testing.T) {

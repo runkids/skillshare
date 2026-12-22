@@ -323,19 +323,23 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 		if getTargetMode(sc.Mode, cfg.Mode) != "merge" {
 			continue
 		}
-		for _, s := range skills {
-			dst := filepath.Join(sc.Path, s.FlatName)
+		resolved, err := ssync.ResolveTargetSkillsForTarget(name, sc, skills)
+		if err != nil {
+			continue // sync will report the resolution failure
+		}
+		for _, s := range resolved.Skills {
+			dst := filepath.Join(sc.Path, s.TargetName)
 			info, err := os.Lstat(dst)
 			if err != nil || !info.IsDir() {
 				continue // missing, or already a link
 			}
-			if !sameTree(s.SourcePath, dst) {
+			if !sameTree(s.Skill.SourcePath, dst) {
 				continue
 			}
 			// Move the copy to the trash rather than deleting it, so it can be
 			// copied back by hand.
-			if _, err := trash.MoveToTrash(dst, s.FlatName, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
-				notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, s.FlatName, err))
+			if _, err := trash.MoveToTrash(dst, s.TargetName, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
+				notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, s.TargetName, err))
 			}
 		}
 	}
@@ -343,7 +347,7 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 }
 
 // sameTree reports whether two folders hold the same files with the same
-// bytes.
+// bytes. Never treat a Git checkout as a replaceable copy.
 func sameTree(a, b string) bool {
 	files := func(root string) (map[string]string, error) {
 		out := map[string]string{}
@@ -351,10 +355,10 @@ func sameTree(a, b string) bool {
 			if err != nil {
 				return err
 			}
+			if d.Name() == ".git" {
+				return fmt.Errorf("preserve Git metadata at %s", path)
+			}
 			if d.IsDir() {
-				if d.Name() == ".git" {
-					return filepath.SkipDir
-				}
 				return nil
 			}
 			rel, _ := filepath.Rel(root, path)
