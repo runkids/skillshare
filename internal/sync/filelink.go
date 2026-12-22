@@ -72,14 +72,15 @@ func loadCopyTracker(dir string) *copyTracker {
 	return &copyTracker{dir: dir, m: m}
 }
 
-// owns reports whether rel is a tracked copy the user has not edited.
+// owns reports whether rel is a tracked copy the user has not edited or
+// replaced with a link.
 func (t *copyTracker) owns(rel string) bool {
 	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
-	if !ok {
-		return false
+	if path := filepath.Join(t.dir, rel); ok && !utils.IsSymlinkOrJunction(path) {
+		h, err := utils.FileHash(path)
+		return err == nil && h == sum
 	}
-	h, err := utils.FileHash(filepath.Join(t.dir, rel))
-	return err == nil && h == sum
+	return false
 }
 
 func (t *copyTracker) record(rel string) {

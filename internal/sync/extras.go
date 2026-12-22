@@ -2,6 +2,7 @@ package sync
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -551,16 +552,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// extraManagedParent stops at the first non-directory without following
-// links to inspect deeper components. Only return paths we can prune.
+// extraManagedParent returns the first parent of rel that we can prune. It
+// stops at a user's file, but looks for our old links under a user's folder link.
 func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (string, error) {
-	var parent string
-	for {
-		part, rest, ok := strings.Cut(rel, string(filepath.Separator))
-		if !ok {
-			return "", nil
-		}
-		parent = filepath.Join(parent, part)
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i := range parts[:len(parts)-1] {
+		parent := filepath.Join(parts[:i+1]...)
 		path := filepath.Join(root, parent)
 		info, err := os.Lstat(path)
 		if os.IsNotExist(err) {
@@ -570,13 +567,17 @@ func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (stri
 			return "", err
 		}
 		if !info.IsDir() {
-			if copies.owns(parent) || (utils.IsSymlinkOrJunction(path) && PrunableLink(path, sourcePath)) {
+			link := utils.IsLinkMode(path, info.Mode())
+			dir := cmp.Or(copies.m.SourceDirs[filepath.ToSlash(parent)], sourcePath)
+			if (link && PrunableLink(path, sourcePath)) || (dir == sourcePath && copies.owns(parent)) {
 				return path, nil
 			}
-			return "", nil
+			if !link {
+				return "", nil
+			}
 		}
-		rel = rest
 	}
+	return "", nil
 }
 
 // syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
