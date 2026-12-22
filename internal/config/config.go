@@ -408,11 +408,10 @@ type GlobalSources struct {
 	Extras string `yaml:"extras,omitempty"`
 }
 
-// TrackedSetup records the selections and ownership of generated definitions.
+// TrackedSetup records the hook selections and reviewed checkout digest.
 type TrackedSetup struct {
-	Parts       []string `yaml:"parts"`
-	Digest      string   `yaml:"digest"`
-	Definitions string   `yaml:"definitions"`
+	Parts  []string `yaml:"parts"`
+	Digest string   `yaml:"digest"`
 }
 
 // SetupName is the namespace for a tracked checkout's generated resources.

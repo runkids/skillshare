@@ -40,9 +40,6 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 		return nil, fmt.Errorf("invalid tracked setup destination")
 	}
 	p := &Plan{Repo: filepath.ToSlash(rel)}
-	if err := CheckOwner(cfg, p.Repo); err != nil {
-		return nil, err
-	}
 	if err := p.captureConfig(); err != nil {
 		return nil, err
 	}

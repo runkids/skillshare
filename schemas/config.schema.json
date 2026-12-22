@@ -323,14 +323,13 @@
     },
     "tracked_setups": {
       "type": "object",
-      "description": "Selections and ownership fingerprints for tracked skill setup. Managed by install --with-setup.",
+      "description": "Hook selections and checkout digests for tracked skill setup. Managed by install --with-setup.",
       "additionalProperties": {
         "type": "object",
-        "required": ["parts", "digest", "definitions"],
+        "required": ["parts", "digest"],
         "properties": {
           "parts": { "type": "array", "items": { "type": "string" } },
-          "digest": { "type": "string" },
-          "definitions": { "type": "string" }
+          "digest": { "type": "string" }
         }
       }
     },

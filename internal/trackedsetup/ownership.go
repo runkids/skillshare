@@ -10,41 +10,9 @@ import (
 	"skillshare/internal/hooks"
 )
 
-func definitions(cfg *config.Config, repo string) (string, error) {
-	name := config.SetupName(repo)
-	var section struct {
-		Entries map[string]any `yaml:"entries"`
-	}
-	if cfg.Hooks.Kind != 0 {
-		if err := cfg.Hooks.Decode(&section); err != nil {
-			return "", err
-		}
-	}
-	entry, ok := section.Entries[name]
-	if !ok {
-		return "", nil
-	}
-	return fingerprint(entry), nil
-}
-
-// CheckOwner refuses to replace or detach locally modified definitions.
-func CheckOwner(cfg *config.Config, repo string) error {
-	digest, err := definitions(cfg, repo)
-	if err != nil {
-		return err
-	}
-	if digest != cfg.TrackedSetups[repo].Definitions {
-		return fmt.Errorf("setup for %s conflicts with local changes; leaving existing definitions intact", repo)
-	}
-	return nil
-}
-
 func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	if revision != p.Revision || revision == "" {
 		return fmt.Errorf("setup revision differs from preview; review again")
-	}
-	if err := CheckOwner(cfg, p.Repo); err != nil {
-		return err
 	}
 	reviewed := p.configRevision
 	if err := p.captureConfig(); err != nil {
@@ -70,18 +38,14 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	} else if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
 		return err
 	}
-	digest, err := definitions(cfg, p.Repo)
-	if err != nil {
-		return err
-	}
 	if cfg.TrackedSetups == nil {
 		cfg.TrackedSetups = make(map[string]config.TrackedSetup)
 	}
-	cfg.TrackedSetups[p.Repo] = config.TrackedSetup{Parts: p.Parts, Digest: p.digest, Definitions: digest}
+	cfg.TrackedSetups[p.Repo] = config.TrackedSetup{Parts: p.Parts, Digest: p.digest}
 	return cfg.Save()
 }
 
-// Detach removes only unchanged declarations.
+// Detach removes generated hook declarations.
 // Leave snapshots available until native hook sync processes the removal.
 func Detach(cfg *config.Config, removed map[string]bool) error {
 	changed := false
@@ -89,9 +53,6 @@ func Detach(cfg *config.Config, removed map[string]bool) error {
 		repo := filepath.ToSlash(key)
 		if _, ok := cfg.TrackedSetups[repo]; !ok {
 			continue
-		}
-		if err := CheckOwner(cfg, repo); err != nil {
-			return err
 		}
 		name := config.SetupName(repo)
 		if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
@@ -114,9 +75,6 @@ func Pending(cfg *config.Config, repo string) error {
 	}
 	if !filepath.IsLocal(repo) {
 		return fmt.Errorf("invalid setup path %q", repo)
-	}
-	if err := CheckOwner(cfg, repo); err != nil {
-		return err
 	}
 	checkout := filepath.Join(cfg.EffectiveSkillsSource(), repo)
 	if _, err := os.Stat(checkout); err != nil {

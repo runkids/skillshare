@@ -227,3 +227,23 @@ func TestReviewRemovedParts(t *testing.T) {
 		t.Fatal("empty setup retained")
 	}
 }
+
+func TestReviewEditedHook(t *testing.T) {
+	cfg, root := fixture(t)
+	p, err := Discover(cfg, root, root, "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = p.Apply(cfg, root, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if err = hooks.SetManagedEntry(&cfg.Hooks, config.SetupName(p.Repo), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Discover(cfg, root, root, "*"); err != nil {
+		t.Error(err)
+	}
+	if err = Detach(cfg, map[string]bool{p.Repo: true}); err != nil {
+		t.Error(err)
+	}
+}

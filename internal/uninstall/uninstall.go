@@ -44,9 +44,6 @@ type Options struct {
 	// skips the ownership check, which the bundle service itself relies on to
 	// trash the skills it owns.
 	BundleDeclared func(bundle string) bool
-	// BeforeRemove runs after resolution and immediately before an item leaves
-	// the source. It can refuse the removal without changing the item.
-	BeforeRemove func(Item) error
 	// AfterRemove runs after moving a checkout or forgetting its record. An error
 	// is returned as that item's result so callers can surface cleanup failures.
 	AfterRemove func(Item) error
@@ -57,13 +54,6 @@ type Options struct {
 func (o *Options) WithTrackedSetups(cfg *config.Config) {
 	if cfg == nil || len(cfg.TrackedSetups) == 0 {
 		return
-	}
-	o.BeforeRemove = func(item Item) error {
-		repo := filepath.ToSlash(item.Name)
-		if _, ok := cfg.TrackedSetups[repo]; !ok {
-			return nil
-		}
-		return trackedsetup.CheckOwner(cfg, repo)
 	}
 	o.AfterRemove = func(item Item) error {
 		if !item.Repo && !item.MetadataOnly {
@@ -137,11 +127,6 @@ func Preflight(items []Item, o Options) []error {
 	sem := make(chan struct{}, maxDirtyWorkers)
 	var wg gosync.WaitGroup
 	for i, item := range items {
-		if o.BeforeRemove != nil {
-			if errs[i] = o.BeforeRemove(item); errs[i] != nil {
-				continue
-			}
-		}
 		if item.MetadataOnly {
 			continue
 		}
@@ -181,12 +166,6 @@ func Run(items []Item, o Options) Outcome {
 	forgot := false
 	for i, item := range items {
 		out.Results[i] = Result{Item: item}
-		if o.BeforeRemove != nil {
-			if err := o.BeforeRemove(item); err != nil {
-				out.Results[i].Err = err
-				continue
-			}
-		}
 		if item.MetadataOnly {
 			// Recheck the resolved name after confirmation, never the caller's Path.
 			if err := CheckRecordOnly(o.SourceDir, item.Name); err != nil {
