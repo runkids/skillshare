@@ -146,7 +146,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 		missing := len(held) > 0 && !sparseHolds(held, source.Subdir)
 		if missing && (opts.Update || !opts.Force) {
-			return nil, otherSubdirError(source, opts.Into, trackedName, held)
+			return nil, otherSubdirError(source, opts, trackedName, held)
 		}
 		if missing {
 			if dropped := droppedSparsePaths(held, source.Subdir); len(dropped) > 0 {
@@ -157,7 +157,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
-			hint := trackForceHint(source.Raw, opts.Into)
+			hint := opts.trackForceHint(source.Raw)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
@@ -389,20 +389,20 @@ func (e *TrackedPartMissingError) Error() string {
 	return msg
 }
 
-func otherSubdirError(source *Source, into, trackedName string, held []string) error {
+func otherSubdirError(source *Source, opts InstallOptions, trackedName string, held []string) error {
 	return &TrackedPartMissingError{
 		Repo:    trackedName,
 		Held:    held,
 		Want:    sparseRel(source.Subdir),
 		Dropped: droppedSparsePaths(held, source.Subdir),
-		plain:   strings.TrimSuffix(buildForceHint(source.Raw, into), " --force"),
-		force:   trackForceHint(source.Raw, into),
+		plain:   strings.TrimSuffix(opts.skillForceHint(source.Raw), " --force"),
+		force:   opts.trackForceHint(source.Raw),
 	}
 }
 
 // trackForceHint is the command that replaces a tracked repo.
-func trackForceHint(rawSource, into string) string {
-	return strings.Replace(buildForceHint(rawSource, into), " --force", " --track --force", 1)
+func (opts InstallOptions) trackForceHint(rawSource string) string {
+	return strings.TrimSuffix(opts.skillForceHint(rawSource), " --force") + " --track --force"
 }
 
 func errTrackedNeedsBranch(ref string) error {

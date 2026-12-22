@@ -650,7 +650,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		if !opts.Force && !opts.DryRun {
 			// Use the original repo URL for force hints, not the per-skill
 			// fullSource URL (which isn't a valid install target).
-			hint := opts.skillForceHint(discovery.Source.Raw)
+			hint := opts.skillForceHint(discovery.Source.Raw + " --skill " + skill.Name)
 			store := LoadMetadataOrNew(opts.SourceDir)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)

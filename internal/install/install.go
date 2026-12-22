@@ -307,6 +307,9 @@ func (opts InstallOptions) skillForceHint(rawSource string) string {
 	if opts.Name != "" {
 		cmd += " --name " + opts.Name
 	}
+	if opts.Branch != "" {
+		cmd += " --branch " + opts.Branch
+	}
 	return appendForceFlags(cmd, opts.Into)
 }
 

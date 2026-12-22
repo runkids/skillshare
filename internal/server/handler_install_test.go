@@ -628,3 +628,24 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleInstall_ForceHint(t *testing.T) {
+	s, _ := newTestServer(t)
+	addSkill(t, filepath.Join(s.cfg.EffectiveSkillsSource(), "team"), "drafts")
+	repo := t.TempDir()
+	addSkill(t, repo, "notes")
+	initGitRepo(t, repo)
+	for _, endpoint := range []string{"/api/install", "/api/install/batch"} {
+		body := map[string]any{"source": filepath.Join(repo, "notes"), "name": "drafts", "into": "team"}
+		if endpoint == "/api/install/batch" {
+			body["source"] = "file:///" + strings.TrimPrefix(filepath.ToSlash(repo), "/")
+			body["skills"] = []map[string]string{{"name": "notes", "path": "notes"}}
+		}
+		payload, _ := json.Marshal(body)
+		rr := httptest.NewRecorder()
+		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload)))
+		if !strings.Contains(rr.Body.String(), "-g --name drafts --into team --force") {
+			t.Errorf("%s: %d %s", endpoint, rr.Code, rr.Body.String())
+		}
+	}
+}

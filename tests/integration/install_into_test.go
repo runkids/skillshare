@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -170,9 +171,10 @@ func TestInstall_Into_ForceHint(t *testing.T) {
 				} else {
 					sb.WriteConfig("source: " + src + "\n")
 				}
-				for _, dir := range []string{filepath.Join(root, "notes"), filepath.Join(src, "team", "notes"), filepath.Join(src, "team", "drafts")} {
-					sb.WriteFile(filepath.Join(dir, "SKILL.md"), "---\nname: "+filepath.Base(dir)+"\ndescription: Notes\n---\n"+dir)
-				}
+				writeSkill(t, root, "notes", "notes", "incoming")
+				team := filepath.Join(src, "team")
+				writeSkill(t, team, "notes", "notes", "sibling")
+				writeSkill(t, team, "drafts", "drafts", "old")
 				args := []string{"install", "./notes", scope, "--name", "drafts", "--into", "team"}
 				if format != "" {
 					args = append(args, format)
@@ -183,8 +185,40 @@ func TestInstall_Into_ForceHint(t *testing.T) {
 				if scope == "-g" {
 					source = filepath.Join(root, "notes")
 				}
-				result.AssertAnyOutputContains(t, "skillshare install "+source+" "+scope+" --name drafts --into team --force")
+				hint := "skillshare install " + source + " " + scope + " --name drafts --into team --force"
+				result.AssertAnyOutputContains(t, hint)
+				if scope == "-p" && format == "--json" {
+					message, _ := parseJSON(t, result.Stdout)["error"].(string)
+					_, retry, ok := strings.Cut(message, "To overwrite: skillshare ")
+					if !ok {
+						t.Fatalf("missing retry in %q", message)
+					}
+					notes := filepath.Join(team, "notes", "SKILL.md")
+					sibling := sb.ReadFile(notes)
+					incoming := sb.ReadFile(filepath.Join(root, "notes", "SKILL.md"))
+					sb.RunCLIInDir(root, strings.Fields(retry)...).AssertSuccess(t)
+					if sb.ReadFile(filepath.Join(team, "drafts", "SKILL.md")) != incoming || sb.ReadFile(notes) != sibling {
+						t.Error("retry should replace only team/drafts")
+					}
+				}
 			})
 		}
 	}
+
+	t.Run("repository", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\n")
+		setupWebRefRemote(t, sb)
+		team := filepath.Join(sb.SourcePath, "team")
+		writeSkill(t, team, "bar", "bar", "old")
+		writeSkill(t, team, "_drafts", "drafts", "old")
+		args := []string{"install", "acme/skills", "-g", "--branch", "feature/x", "--into", "team", "--json"}
+		result := sb.RunCLI(append(args, "--skill", "bar")...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "skillshare install github.com/acme/skills --skill bar -g --branch feature/x --into team --force")
+		result = sb.RunCLI(append(args, "--track", "--name", "drafts")...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "skillshare install github.com/acme/skills -g --name drafts --branch feature/x --into team --track --force")
+	})
 }
