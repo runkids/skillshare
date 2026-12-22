@@ -1190,6 +1190,17 @@ func TestPruneOrphanAgents_KeepsConvertedExtra(t *testing.T) {
 	if !loadCopyTracker(target).owns("guide.md") {
 		t.Error("converted extra should remain present and tracked")
 	}
+
+	path := filepath.Join(agentsDir, "guide.md")
+	if err := os.WriteFile(path, []byte("FOLLOW WORKFLOW."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "guide.md", AbsPath: path}}
+	for _, dryRun := range []bool{true, false} {
+		if removed, err := PruneOrphanAgentCopies(target, agents, "toml", dryRun); err != nil || len(removed) != 0 {
+			t.Errorf("identical source (dryRun=%t): removed %v, err %v", dryRun, removed, err)
+		}
+	}
 }
 
 func TestPruneOrphanAgents_AfterExtraTakeover(t *testing.T) {

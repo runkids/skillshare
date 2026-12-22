@@ -132,7 +132,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		}
 	}
 
-	// Orphan/local detection
+	locals, _ := sync.FindLocalAgents(targetDir, sourceDir)
 	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
@@ -152,7 +152,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			})
 		} else if pruned[name] {
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
-		} else {
+		} else if slices.ContainsFunc(locals, func(a sync.LocalAgentInfo) bool { return a.Name == name }) {
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "local",

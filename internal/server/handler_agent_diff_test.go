@@ -295,6 +295,19 @@ func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
 	}
+
+	// The same tracked file belongs to a converted extra when it has a source directory.
+	m, err := sync.ReadManifest(targetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SourceDirs = map[string]string{"reviewer.md": t.TempDir()}
+	if err := sync.WriteManifest(targetDir, m); err != nil {
+		t.Fatal(err)
+	}
+	if got := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil); len(got) != 0 {
+		t.Fatalf("converted extra appeared in agent diff: %+v", got)
+	}
 }
 
 func TestComputeAgentTargetDiff_FallbackCopyOfRemovedAgentIsPruned(t *testing.T) {

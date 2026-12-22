@@ -672,7 +672,7 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 	// A copy made before tracking under the pre-transform name is still
 	// identical to its agent; adopt it so the renamed output replaces it.
 	for _, a := range agents {
-		if ApplyOutputExt(a.FlatName, outputExt) == a.FlatName {
+		if copies.m.SourceDirs[a.FlatName] != "" || ApplyOutputExt(a.FlatName, outputExt) == a.FlatName {
 			continue
 		}
 		stale := filepath.Join(targetDir, a.FlatName)
