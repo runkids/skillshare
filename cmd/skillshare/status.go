@@ -218,7 +218,7 @@ func dirExists(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// countSourceAgents returns -1 when the agents folder is missing or unreadable.
+// countSourceAgents returns -1 when the agents folder is missing.
 func countSourceAgents(agentsSource string) int {
 	if !dirExists(agentsSource) {
 		return -1
