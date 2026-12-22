@@ -80,7 +80,8 @@ type syncAgentsJSONOutput struct {
 	Duration string                 `json:"duration"`
 	// Error is the error the run ended with, such as an unreadable agents source.
 	Error string `json:"error,omitempty"`
-	// Warnings lists targets that could not be backed up before the run.
+	// Warnings lists targets that could not be backed up before the run, and a
+	// failed cleanup of old backups.
 	Warnings []string `json:"warnings,omitempty"`
 }
 

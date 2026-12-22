@@ -80,8 +80,8 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		}
 	}
 
-	// Backup agent targets before sync (non-dry-run only). A quiet run, --json or
-	// init's first sync, leaves this to its caller.
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller; init's first sync, quiet too, makes no backup.
 	if !dryRun && !jsonOutput {
 		backupDir, agentTargets, backupErr := resolveGlobalAgentBackupContextFromCfg(cfg)
 		if backupErr != nil {
