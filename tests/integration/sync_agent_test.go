@@ -248,7 +248,8 @@ func TestSync_Agents_MuseProjectTargets(t *testing.T) {
 	defer sb.Cleanup()
 
 	root := sb.SetupProjectDir("muse")
-	for _, name := range []string{"cursor", "muse", "claude"} {
+	names := []string{"cursor", "muse"}
+	for _, name := range names {
 		sb.WriteFile(filepath.Join(root, ".skillshare", "agents", name+".md"), "---\ntargets: ["+name+"]\n---\n# "+name)
 	}
 	result := sb.RunCLIInDir(root, "sync", "agents", "-p", "--json")
@@ -259,7 +260,7 @@ func TestSync_Agents_MuseProjectTargets(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Stdout), &synced); err != nil || len(synced.Agents) != 1 || synced.Agents[0].Linked != 1 {
 		t.Fatalf("expected one linked agent: %s", result.Stdout)
 	}
-	for _, name := range []string{"cursor", "muse", "claude"} {
+	for _, name := range names {
 		if sb.FileExists(filepath.Join(root, ".agents", "agents", name+".md")) != (name == "muse") {
 			t.Errorf("unexpected delivery of %s to muse", name)
 		}

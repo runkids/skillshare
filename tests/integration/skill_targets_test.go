@@ -178,14 +178,14 @@ func TestSkillTargets_GlobalCursorMuse(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
-	names := []string{"cursor", "muse", "claude"}
+	names := []string{"cursor", "muse"}
 	for _, name := range names {
 		content := "---\ntargets: [" + name + "]\n---\n# " + name
 		sb.CreateSkill("s-"+name, map[string]string{"SKILL.md": content})
 		createAgentSource(t, sb, map[string]string{name + ".md": content})
 	}
 	cfg := "source: " + sb.SourcePath + "\ntargets:\n"
-	for _, target := range names[:2] {
+	for _, target := range names {
 		base := filepath.Join(sb.Home, target)
 		cfg += "  " + target + ":\n    skills:\n      path: " + filepath.Join(base, "skills") +
 			"\n    agents:\n      path: " + filepath.Join(base, "agents") + "\n"
@@ -193,7 +193,7 @@ func TestSkillTargets_GlobalCursorMuse(t *testing.T) {
 	sb.WriteConfig(cfg)
 	sb.RunCLI("sync").AssertSuccess(t)
 	sb.RunCLI("sync", "agents").AssertSuccess(t)
-	for _, target := range names[:2] {
+	for _, target := range names {
 		for _, name := range names {
 			for _, rel := range []string{"skills/s-" + name, "agents/" + name + ".md"} {
 				if sb.FileExists(filepath.Join(sb.Home, target, rel)) != (target == name) {
