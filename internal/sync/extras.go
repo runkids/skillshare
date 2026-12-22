@@ -158,22 +158,25 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}()
 	}
 
-	seen := make(map[string]string) // flatten: basename → original rel
+	seen := make(map[string]string) // final output path → first source
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
 		tgtRel := rel
 		if target.Flatten {
-			base := filepath.Base(rel)
-			if prev, ok := seen[base]; ok {
-				result.Skipped++
-				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
-				continue
-			}
-			seen[base] = rel
-			tgtRel = base
+			tgtRel = filepath.Base(rel)
 		}
 		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
+		if prev, ok := seen[tgtRel]; ok {
+			kind := "transform"
+			if target.Flatten {
+				kind = "flatten"
+			}
+			result.Skipped++
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("%s conflict: %s skipped (%s already synced from %s)", kind, rel, tgtRel, prev))
+			continue
+		}
+		seen[tgtRel] = rel
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
 		// Dry-run reports the outcome without spawning the extension and without

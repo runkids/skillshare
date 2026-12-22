@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -1054,5 +1055,47 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 	}
 	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
+	}
+}
+
+func TestSyncExtra_TransformCollision(t *testing.T) {
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "txt"}
+	for _, tc := range []struct {
+		name, first, second string
+		flatten             bool
+	}{
+		{"flat", "a/intro.md", "b/intro.rst", true},
+		{"nested", "a/intro.md", "a/intro.rst", false},
+	} {
+		for name, opts := range map[string]ExtraSyncOptions{
+			"preview": {DryRun: true}, "sync": {}, "force": {Force: true},
+		} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				src, tgt := setupExtrasTest(t, map[string]string{tc.first: "first", tc.second: "second"})
+				result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: tc.flatten}, spec, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 1 || len(result.Warnings) != 1 || len(result.Errors) != 0 {
+					t.Fatalf("expected one sync, one skip and one warning, got %+v", result)
+				}
+				out := "intro.txt"
+				if !tc.flatten {
+					out = filepath.Join("a", out)
+				}
+				want := filepath.FromSlash(tc.second) + " skipped (" + out + " already synced from " + filepath.FromSlash(tc.first) + ")"
+				if !strings.Contains(result.Warnings[0], want) {
+					t.Errorf("warning %q missing %q", result.Warnings[0], want)
+				}
+				data, err := os.ReadFile(filepath.Join(tgt, out))
+				if opts.DryRun {
+					if !os.IsNotExist(err) {
+						t.Errorf("expected no preview output, got %v", err)
+					}
+				} else if err != nil || string(data) != "FIRST" {
+					t.Errorf("expected FIRST, got %q, %v", data, err)
+				}
+			})
+		}
 	}
 }
