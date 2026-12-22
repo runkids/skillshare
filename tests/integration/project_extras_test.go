@@ -100,6 +100,29 @@ func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
 	}
 }
 
+func TestProjectExtras_RemoveAfterRenameRestoresTheirTargets(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	path := filepath.Join(root, "AGENTS.md")
+	sb.WriteFile(path, "personal")
+	sb.RunCLI("sync", "extras", "--force").AssertSuccess(t)
+	assertLinkInto(t, path, filepath.Dir(sb.SourcePath))
+
+	sb.RunCLI("project", "edit", "app", "--name", "journal").AssertSuccess(t)
+	sb.RunCLI("project", "remove", "journal", "--yes").AssertSuccess(t)
+
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Fatalf("expected a restored regular file, got %v", info.Mode())
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "personal" {
+		t.Fatalf("restored AGENTS.md = %q, want personal (err %v)", data, err)
+	}
+}
+
 // A directory extra with an extension and no mode syncs as copy, so removing
 // the project clears the generated files and their manifest the same way.
 func TestProjectExtras_RemoveClearsExtensionOutputWithoutMode(t *testing.T) {

@@ -180,6 +180,15 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	storage := opts.Storage
 	if !opts.Create {
 		storage, _ = cfg.ProjectOrigin(root)
+		// Keep implicit extras sources pointing at the same folder after a rename.
+		if oldName := cfg.Projects[root].ProjectName(root); oldName != entry.ProjectName(root) {
+			entry.Extras = slices.Clone(entry.Extras)
+			for i := range entry.Extras {
+				if entry.Extras[i].Source == "" {
+					entry.Extras[i].Source = filepath.ToSlash(filepath.Join("projects", oldName))
+				}
+			}
+		}
 	} else if storage == "" {
 		storage = cfg.NewProjectOrigin()
 	}
