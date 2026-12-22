@@ -122,7 +122,7 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 	defer s.mu.Unlock()
 	name := r.PathValue("name")
 	args := map[string]any{"name": name, "scope": "ui"}
-	res, err := uninstall.Unlink(s.skillsSource(), s.trashBase(), name, !s.IsProjectMode())
+	res, err := uninstall.Unlink(s.skillsSource(), s.trashBase(), name)
 	if err != nil {
 		s.writeOpsLog("unlink", "error", start, args, err.Error())
 		writeError(w, http.StatusBadRequest, err.Error())

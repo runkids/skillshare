@@ -19,7 +19,6 @@ import (
 
 // linkScope is what link and unlink need from the global or project config.
 type linkScope struct {
-	global     bool
 	source     string
 	targets    []string // skills paths of the active sync targets
 	trashDir   string
@@ -90,7 +89,6 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 	return &linkScope{
-		global:     true,
 		source:     cfg.EffectiveSkillsSource(),
 		targets:    config.SkillsTargetPaths(cfg.Targets),
 		trashDir:   trash.TrashDir(),
@@ -222,7 +220,7 @@ func cmdUnlink(args []string) error {
 	}
 
 	opArgs := map[string]any{"name": name}
-	res, err := uninstall.Unlink(scope.source, scope.trashDir, name, scope.global)
+	res, err := uninstall.Unlink(scope.source, scope.trashDir, name)
 	if err != nil {
 		logLinkOp(scope.configPath, "unlink", opArgs, start, statusFromErr(err), err)
 		return fmt.Errorf("cannot unlink %s: %w", name, err)
@@ -271,7 +269,7 @@ func printLinkHelp() {
 }
 
 func printUnlinkHelp() {
-	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIn global mode it also removes the tracked-repository record kept for that name.",
+	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIt also forgets the install records and audit acceptances kept under that name.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},

@@ -8,7 +8,7 @@ import (
 )
 
 // UnlinkResult separates a completed link removal from metadata cleanup faults.
-// Store is the fresh global store, reloaded after a cleanup failure when possible.
+// Store is the fresh store, reloaded after a cleanup failure when possible.
 // A nil Store means metadata was not loaded; callers retain their current cache.
 type UnlinkResult struct {
 	Store       *install.MetadataStore
@@ -16,19 +16,16 @@ type UnlinkResult struct {
 	ReloadErr   error
 }
 
-// Unlink moves only the source link to trash. Global cleanup loads metadata
+// Unlink moves only the source link to trash. Cleanup loads metadata
 // after the move, saves its undo copy before pruning, and reloads on failure.
-// Project mode leaves metadata alone. A returned error means the link did not
-// move; MetadataErr is a warning after a successful move.
-func Unlink(sourceDir, trashDir, name string, global bool) (UnlinkResult, error) {
+// A returned error means the link did not move. MetadataErr is a warning
+// after a successful move.
+func Unlink(sourceDir, trashDir, name string) (UnlinkResult, error) {
 	trashPath, err := sourcelink.Remove(sourceDir, trashDir, name)
 	if err != nil {
 		return UnlinkResult{}, err
 	}
 	var result UnlinkResult
-	if !global {
-		return result, nil
-	}
 	store, err := install.LoadMetadataWithMigration(sourceDir, "")
 	if err != nil {
 		result.MetadataErr = err

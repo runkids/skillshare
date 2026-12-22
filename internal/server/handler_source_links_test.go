@@ -222,7 +222,7 @@ func TestHandleRemoveSourceLink_NonLink(t *testing.T) {
 	}
 }
 
-func TestHandleRemoveSourceLink_ProjectKeepsRecord(t *testing.T) {
+func TestHandleRemoveSourceLink_ProjectForgetsRecord(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	for key, value := range (&testutil.Sandbox{Home: home}).MachineEnv() {
@@ -233,7 +233,7 @@ func TestHandleRemoveSourceLink_ProjectKeepsRecord(t *testing.T) {
 	if rr := postSourceLink(t, s, sourceLinkRequest{Path: target, Name: "_team"}); rr.Code != http.StatusOK {
 		t.Fatal(rr.Body.String())
 	}
-	s.skillsStore.Set("_team", &install.MetadataEntry{Source: "keep", Tracked: true})
+	s.skillsStore.Set("_team", &install.MetadataEntry{Source: "vendor", Tracked: true})
 	source := s.projectCfg.EffectiveSkillsSource(root)
 	if err := s.skillsStore.Save(source); err != nil {
 		t.Fatal(err)
@@ -241,13 +241,13 @@ func TestHandleRemoveSourceLink_ProjectKeepsRecord(t *testing.T) {
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/_team", nil))
 	loaded, err := install.LoadMetadata(source)
-	if rr.Code != http.StatusOK || err != nil || !s.skillsStore.Has("_team") || !loaded.Has("_team") {
-		t.Fatalf("project record removed: %d %s %v", rr.Code, rr.Body.String(), err)
+	if rr.Code != http.StatusOK || err != nil || s.skillsStore.Has("_team") || loaded.Has("_team") {
+		t.Fatalf("project record retained: %d %s %v", rr.Code, rr.Body.String(), err)
 	}
 	if entry := trash.FindByName(s.trashBase(), "_team"); entry == nil {
 		t.Fatal("project link not trashed")
-	} else if _, err := os.Stat(trash.MetadataFile(entry.Path)); !os.IsNotExist(err) {
-		t.Fatalf("project unlink created metadata sidecar: %v", err)
+	} else if _, err := os.Stat(trash.MetadataFile(entry.Path)); err != nil {
+		t.Fatalf("project unlink missing metadata sidecar: %v", err)
 	}
 }
 

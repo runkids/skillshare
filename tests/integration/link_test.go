@@ -343,3 +343,49 @@ func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	if err := os.Mkdir(filepath.Join(root, "box"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	const header = "---\nname: notes\ndescription: Write notes\n---\n"
+	vendor := filepath.Join(root, "notes", "SKILL.md")
+	sb.WriteFile(vendor, header+"Vendor\n")
+	run("link", "./box", "--name", "box", "--enable", "-p").AssertSuccess(t)
+	run("install", filepath.Dir(vendor), "--into", "box", "-p").AssertSuccess(t)
+	source := filepath.Join(root, ".skillshare", "skills")
+	configPath := filepath.Join(root, ".skillshare", "config.yaml")
+	configBefore := sb.ReadFile(configPath)
+	before, err := install.LoadMetadata(source)
+	if err != nil || !before.Has("box/notes") {
+		t.Fatalf("missing install record: %v", err)
+	}
+	run("unlink", "box", "-p").AssertSuccess(t)
+	run("sync", "-p").AssertSuccess(t)
+	run("trash", "restore", "box", "-p").AssertSuccess(t)
+	restored, err := install.LoadMetadata(source)
+	if err != nil || !reflect.DeepEqual(restored.Get("box/notes"), before.Get("box/notes")) {
+		t.Fatalf("record round trip: %+v %v", restored, err)
+	}
+	run("unlink", "box", "-p").AssertSuccess(t)
+	run("sync", "-p").AssertSuccess(t)
+
+	personal := filepath.Join(root, "other", "notes", "SKILL.md")
+	sb.WriteFile(personal, header+"Personal\n")
+	sb.WriteFile(vendor, header+"Vendor\nRevision\n")
+	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+	run("update", "box/notes", "-p", "--json").AssertFailure(t)
+	if got := sb.ReadFile(personal); got != header+"Personal\n" {
+		t.Fatalf("replacement skill changed: %s", got)
+	}
+	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); got != header+"Vendor\n" {
+		t.Fatalf("original skill changed: %s", got)
+	}
+	if got := sb.ReadFile(configPath); got != configBefore || !strings.Contains(got, "name: notes") || !strings.Contains(got, "group: box") {
+		t.Fatalf("missing project skill: %s", got)
+	}
+}
