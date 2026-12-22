@@ -302,17 +302,7 @@ func cmdUpdate(args []string) error {
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
-				globMatches, globErr := resolveByGlob(sourcePath, name, walk)
-				if globErr != nil {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, globErr))
-					continue
-				}
-				if len(globMatches) == 0 {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
-					continue
-				}
-				ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(globMatches), "item")))
-				for _, m := range globMatches {
+				for _, m := range expandUpdateGlob(sourcePath, name, walk, &resolveWarnings) {
 					if !seen[m.name] {
 						seen[m.name] = true
 						targets = append(targets, m)
@@ -604,4 +594,16 @@ func printUpdateHelp() {
 			helpRow{"skillshare update agents -G demo", "Update all agents in demo/"},
 		),
 	)
+}
+
+func expandUpdateGlob(sourcePath, pattern string, walk sourcewalk.Options, warnings *[]string) []updateTarget {
+	matches, err := resolveByGlob(sourcePath, pattern, walk)
+	if err != nil {
+		*warnings = append(*warnings, fmt.Sprintf("%s: %v", pattern, err))
+	} else if len(matches) == 0 {
+		*warnings = append(*warnings, fmt.Sprintf("%s: no skills match pattern", pattern))
+	} else {
+		ui.Note(fmt.Sprintf("Pattern '%s' matched %s", pattern, plural(len(matches), "item")))
+	}
+	return matches
 }

@@ -72,6 +72,16 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
+		if isGlobPattern(name) {
+			for _, m := range expandUpdateGlob(sourcePath, name, sourcewalk.Options{Follow: follow}, &resolveWarnings) {
+				if !seen[m.path] {
+					seen[m.path] = true
+					targets = append(targets, m)
+				}
+			}
+			continue
+		}
+
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
