@@ -232,11 +232,6 @@ func editedDetail(dir, marker string, ignore func(string) bool) string {
 // hashTree is treeDigest plus the links it left out, relative to root. ignore, when set, names
 // slash-separated relative paths to leave out; an ignored directory is not descended.
 func hashTree(root string, ignore func(string) bool) (string, map[string]bool, error) {
-	return hashTreeFiles(root, ignore, nil)
-}
-
-// visit sees regular files included in the digest, relative to root.
-func hashTreeFiles(root string, ignore func(string) bool, visit func(string)) (string, map[string]bool, error) {
 	skipped, err := validateSourceLinks(root, ignore)
 	if err != nil {
 		return "", nil, err
@@ -278,9 +273,6 @@ func hashTreeFiles(root string, ignore func(string) bool, visit func(string)) (s
 		}
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("unsupported special file: %s", rel)
-		}
-		if visit != nil {
-			visit(rel)
 		}
 		count++
 		size += info.Size()
@@ -376,17 +368,7 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 }
 
 func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Discovery, error) {
-	var indexes map[string]bool
-	var visit func(string)
-	if t3 {
-		indexes = make(map[string]bool)
-		visit = func(rel string) {
-			if filepath.Base(rel) == "index.html" {
-				indexes[rel] = true
-			}
-		}
-	}
-	digest, skipped, err := hashTreeFiles(root, nil, visit)
+	digest, skipped, err := hashTree(root, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -399,7 +381,6 @@ func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Disc
 		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
 	}
 	if t3 {
-		result.t3Indexes = indexes
 		name := filepath.Base(t3SourceIdentity(source))
 		if !namePattern.MatchString(name) {
 			return nil, fmt.Errorf("invalid T3 frontend folder name %q", name)

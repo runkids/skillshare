@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -431,11 +430,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
-				case "t3", "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
+				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
 				case "herdr-app":
 					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
-				case "omp":
+				case "omp", "t3":
 					// omp caps marketplace names at 64 characters, so the plugin name is left out.
 					b.ID = c.Name + "@skillshare-" + digest
 				case "pi":
@@ -499,10 +498,6 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					change.Action = "blocked"
 					change.Message = "A native installation already uses this identity; import it explicitly instead of replacing it."
 					change.MessageKey = "plugins.note.identityInUse"
-					if agent == "t3" {
-						change.Message = "T3 files already exist for " + change.ID + "; remove the previous binding before adding another."
-						change.MessageKey = ""
-					}
 					if agent == "herdr-app" {
 						change.Message = "A Herdr mod or launcher named " + change.ID + " already exists and is not managed by Skillshare; move it aside before adding"
 						change.MessageKey, change.MessageArgs = "plugins.note.herdrIdentityInUse", map[string]string{"id": change.ID}
@@ -750,10 +745,6 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					old := b
 					old.Cleanup = false
 					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: old.ID, Binding: old, Action: action, Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
-					if s.agentOf(target) == "t3" && (removal.Action == "blocked" || removal.Failed) {
-						appendPrepared(removal)
-						continue
-					}
 					if removal.MessageKey == SkipCLIMissingKey {
 						appendPrepared(removal)
 						continue
@@ -781,7 +772,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						}
 						if c.Action == "install" {
 							c.Action = "native-check"
-							c.Message = "Sync to prepare this frontend on this machine."
+							c.Message = "Sync to track this frontend on this machine."
 						}
 						appendPrepared(c)
 						continue
@@ -1075,26 +1066,10 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		}
 		c.Message, c.MessageKey, c.MessageArgs = message, key, args
 	}
-	if agent == "t3" && r.Action == "check" && c.Binding.ID != "" && c.Binding.Digest != "" && c.Action != "blocked" && c.Action != "skip" {
-		root := s.snapshotPath(c.Binding, c.Target)
-		if _, err := os.Lstat(root); !os.IsNotExist(err) {
-			if err := s.validateT3Layout(root); err != nil {
-				failChange(err.Error(), "", nil)
-			}
-		}
-	}
 	if agent == "t3" && c.Action != "blocked" && c.Action != "skip" && h.Desktop != nil && c.Frontend == nil {
 		c.Frontend = s.t3Frontend(c.Binding, *h.Desktop)
 		if c.Frontend.Compatibility == "incompatible" && (c.Action == "install" || c.Action == "update") {
-			failChange(c.Frontend.Evidence, "", nil)
-		} else if c.Action == "update" || c.Action == "remove" || c.Action == "uninstall" {
-			if err := s.validateT3Snapshot(s.snapshotPath(c.Binding, c.Target)); err != nil {
-				failChange(err.Error(), "", nil)
-			} else if c.Action == "remove" || c.Action == "uninstall" {
-				if err := h.Desktop.checkReplacement(s.snapshotPath(c.Binding, c.Target), nil); err != nil {
-					failChange(err.Error(), "", nil)
-				}
-			}
+			c.Action, c.Failed, c.Message = "skip", true, c.Frontend.Evidence
 		}
 	}
 	if agent == "pi" && c.Binding.PiRegistration != "" && len(c.piRecord) == 0 && (c.Action == "install" || c.Action == "uninstall" || c.Action == "remove" || c.Action == "update") {
@@ -1376,15 +1351,6 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Binding.Components = candidate.TargetInfo[agent].Components
 		if !exists {
 			c.Action = "install"
-		}
-	}
-	if agent == "t3" && host.Desktop != nil && (c.Action == "update" || c.Action == "update-available") {
-		if err := host.Desktop.checkReplacement(s.snapshotPath(b, target), disc.t3Indexes); err != nil {
-			c.Action, c.Message, c.MessageKey = "blocked", err.Error(), ""
-			if r.Action == "update" && r.isolatesTargets() {
-				c.Action, c.Failed = "skip", true
-			}
-			c.Frontend = s.t3Frontend(c.Binding, *host.Desktop)
 		}
 	}
 	return c, nil

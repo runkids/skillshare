@@ -58,11 +58,11 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 	return s.applyPlan(ctx, r, p)
 }
 
-// replacementInstall is the install from a source that follows c when c removes an OMP or T3
+// ompReplacementInstall is the install from a source that follows c when c removes an OMP
 // registration to replace it: an update's refresh, or a changed source. It is nil when
 // that install would use the snapshot of the installation c removes.
-func (s *Service) replacementInstall(changes []Change, c Change) *Change {
-	if c.ompRemoval == nil && (c.Target != "t3" || c.Action != "remove") {
+func (s *Service) ompReplacementInstall(changes []Change, c Change) *Change {
+	if c.ompRemoval == nil {
 		return nil
 	}
 	for i := range changes {
@@ -332,10 +332,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
-		// Replacing an OMP or T3 plugin removes this scope's registration before it installs
+		// Replacing an OMP plugin removes this scope's registration before it installs
 		// the new source, so download and check that source first: one that can't be
 		// read must leave the old install as it is (#1167).
-		if replacement := s.replacementInstall(p.Changes, c); replacement != nil {
+		if replacement := s.ompReplacementInstall(p.Changes, c); replacement != nil {
 			if _, err := s.materialize(ctx, replacement.Binding, c.Target); err != nil {
 				outcome.Status, outcome.Message = "failed", err.Error()
 				outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
@@ -448,14 +448,12 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					outcome.Message = "Existing installation adopted without changing its enabled state."
 				}
 			}
-			if c.Target == "t3" && c.Frontend != nil {
+			if c.Target == "t3" {
+				outcome.Message = "Tracking frontend source. T3 settings are unchanged."
 				if c.Action == "remove" || c.Action == "uninstall" {
-					outcome.Message = "Removed managed files only. Use View → Restore Bundled Frontend in T3."
+					local.Applied = nil
+					outcome.Message = "Stopped tracking. Use View → Restore Bundled Frontend in T3."
 					outcome.Frontend = nil
-				} else {
-					outcome.Message = "Prepared frontend files. T3 settings are unchanged."
-					outcome.MessageKey = "plugins.t3.prepared"
-					outcome.Frontend = s.t3Frontend(b, c.Frontend.Desktop)
 				}
 			}
 			if s.agentOf(c.Target) == "herdr-app" {

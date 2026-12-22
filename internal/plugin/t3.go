@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
+
 	"runtime"
 	"strings"
 	"time"
@@ -28,12 +28,10 @@ type T3Frontend struct {
 	Compatibility string    `json:"compatibility"`
 	Evidence      string    `json:"evidence"`
 	Setup         string    `json:"setup"`
-	Snapshot      string    `json:"snapshot,omitempty"`
-	Build         string    `json:"build,omitempty"`
 	Guidance      string    `json:"guidance"`
 }
 
-const t3Guidance = "Updating managed source does not rebuild a separately selected frontend. Follow the source setup instructions to build it, then select the build in T3 with View → Use Custom Frontend… → Trust and Use. A selected managed build may reload when replaced."
+const t3Guidance = "Tracking a frontend does not build it. Follow the source setup instructions to build it, then select the build in T3 with View → Use Custom Frontend… → Trust and Use."
 
 func (s *Service) t3Desktop(ctx context.Context) T3Desktop {
 	if s.readT3 != nil {
@@ -132,28 +130,12 @@ func t3SourceIdentity(source string) string {
 }
 
 func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
-	return s.t3FrontendWithOwnership(b, d, b.ID != "" && namePattern.MatchString(b.Plugin) && b.Digest != "" && s.ownedSnapshot(b, "t3"))
-}
-
-func (s *Service) t3FrontendWithOwnership(b Binding, d T3Desktop, owned bool) *T3Frontend {
 	identity := t3SourceIdentity(b.Source)
 	setup := identity
 	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
 		setup += "/tree/" + b.Commit + "#readme"
 	}
 	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup, Guidance: t3Guidance}
-	if b.ID != "" && namePattern.MatchString(b.Plugin) {
-		f.Snapshot = filepath.Join(s.snapshotPath(b, "t3"), "content")
-		if owned {
-			for _, dir := range []string{f.Snapshot, filepath.Join(f.Snapshot, "dist")} {
-				index := filepath.Join(dir, "index.html")
-				if noSymlink(f.Snapshot, index) == nil && isRegularFile(index) {
-					f.Build = dir
-					break
-				}
-			}
-		}
-	}
 	if identity == roamSource && b.Commit == roamCommit && d.OS == "darwin" && d.Arch == "arm64" {
 		f.Evidence = "Roam Chat Context v0.11.0 requires T3 0.1.16 on macOS arm64. The installer still checks the app and helper."
 		switch d.Version {
@@ -177,155 +159,4 @@ func (s *Service) DiscoverT3(ctx context.Context, source, ref string) (*Discover
 	}
 	d.Frontend = s.t3Frontend(Binding{Source: d.Source, Commit: d.Commit}, s.t3Desktop(ctx))
 	return d, nil
-}
-
-// T3 watches the selected directory. A build elsewhere in the new tree
-// cannot replace the index that the saved selection actually loads.
-func (d T3Desktop) checkReplacement(snapshot string, indexes map[string]bool) error {
-	if d.Saved != "directory" {
-		return nil
-	}
-	content := filepath.Join(snapshot, "content")
-	rel, err := filepath.Rel(content, d.Directory)
-	if err != nil || !filepath.IsLocal(rel) {
-		// macOS may spell the same state directory under /var and /private/var.
-		content, err = filepath.EvalSymlinks(content)
-		if os.IsNotExist(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		selected, err := filepath.EvalSymlinks(d.Directory)
-		if err != nil {
-			return err
-		}
-		rel, err = filepath.Rel(content, selected)
-		if err != nil || !filepath.IsLocal(rel) {
-			return nil
-		}
-	}
-	index := filepath.Join(rel, "index.html")
-	if !indexes[index] {
-		return fmt.Errorf("this change would remove %s from the selected T3 frontend. Choose View → Restore Bundled Frontend in T3 before continuing", index)
-	}
-	return nil
-}
-
-// Both receipts must be regular files under the managed directory, even when
-// an interrupted removal has already removed the content.
-func (s *Service) validateT3Receipts(path string) error {
-	if err := noSymlink(s.StateDir, path); err != nil {
-		return err
-	}
-	info, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("invalid T3 snapshot at %s", path)
-	}
-	for _, name := range []string{".skillshare-owner", ".skillshare-digest"} {
-		p := filepath.Join(path, name)
-		if err := noSymlink(path, p); err != nil {
-			return err
-		}
-		if !isRegularFile(p) {
-			return fmt.Errorf("invalid T3 snapshot at %s", p)
-		}
-	}
-	return nil
-}
-
-// The snapshot is the entire installation. Both ownership records are
-// published with the staged copy, before any previous version is discarded.
-func (s *Service) validateT3Layout(path string) error {
-	if err := s.validateT3Receipts(path); err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(path)
-	if err != nil {
-		return err
-	}
-	if len(entries) != 3 {
-		return fmt.Errorf("unexpected files in T3 snapshot at %s", path)
-	}
-	content := filepath.Join(path, "content")
-	if err := noSymlink(path, content); err != nil {
-		return err
-	}
-	if !isDirectory(content) {
-		return fmt.Errorf("invalid T3 snapshot at %s", content)
-	}
-	return nil
-}
-
-// An edited build only prevents replacing or removing that frontend.
-// Inventory reads the ownership records without hashing every source.
-func (s *Service) t3SnapshotDigest(path string) (string, error) {
-	if err := s.validateT3Layout(path); err != nil {
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		return "", err
-	}
-	recorded, err := os.ReadFile(filepath.Join(path, ".skillshare-digest"))
-	if err != nil {
-		return "", err
-	}
-	digest, skipped, err := hashTree(filepath.Join(path, "content"), nil)
-	if err != nil {
-		return "", err
-	}
-	if string(recorded) != digest || len(skipped) > 0 {
-		return "", fmt.Errorf("edited or unsafe T3 snapshot at %s", path)
-	}
-	return digest, nil
-}
-
-func (s *Service) validateT3Snapshot(path string) error {
-	_, err := s.t3SnapshotDigest(path)
-	return err
-}
-
-// Match snapshotPath's installation names only. An interrupted replacement
-// can leave a .previous sibling that must stay available for recovery.
-var t3SnapshotName = regexp.MustCompile(`^skillshare-[0-9a-f]{16}$`)
-
-func (s *Service) t3Inventory() ([]Installed, string, error) {
-	root := filepath.Join(s.managedRoot(), "t3")
-	result := []Installed{}
-	if err := noSymlink(s.StateDir, root); err != nil {
-		return nil, "", err
-	}
-	entries, err := os.ReadDir(root)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, "", err
-	}
-	var fingerprint strings.Builder
-	for _, e := range entries {
-		if !t3SnapshotName.MatchString(e.Name()) {
-			continue
-		}
-		dir := filepath.Join(root, e.Name())
-		if err := s.validateT3Receipts(dir); err != nil {
-			return nil, "", err
-		}
-		owner, err := os.ReadFile(filepath.Join(dir, ".skillshare-owner"))
-		if err != nil {
-			return nil, "", err
-		}
-		digest, err := os.ReadFile(filepath.Join(dir, ".skillshare-digest"))
-		if err != nil {
-			return nil, "", err
-		}
-		source, name, ok := strings.Cut(string(owner), "\n")
-		if !ok || !namePattern.MatchString(name) || s.snapshotPath(Binding{Source: source, Plugin: name}, "t3") != dir {
-			return nil, "", fmt.Errorf("invalid T3 ownership at %s", dir)
-		}
-		fingerprint.Write(owner)
-		fingerprint.Write(digest)
-		result = append(result, Installed{ID: name, Name: name, Installed: true, Scope: "user"})
-	}
-	return result, hash([]byte(fingerprint.String())), nil
 }

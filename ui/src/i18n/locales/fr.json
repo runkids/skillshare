@@ -3389,7 +3389,6 @@
   "plugins.t3.saved.missing": "Compilation introuvable",
   "plugins.t3.setup": "Instructions de configuration",
   "plugins.t3.buildGuidance": "La mise à jour des sources gérées ne reconstruit pas un frontend sélectionné séparément. Suivez les instructions du projet pour le construire, puis sélectionnez-le dans T3 avec View → Use Custom Frontend… → Trust and Use. Un build géré sélectionné peut se recharger lors de son remplacement.",
-  "plugins.t3.prepared": "Fichiers du frontend préparés. Les réglages T3 sont inchangés.",
   "plugins.launcherEntry": "Exécutable du lanceur Herdr",
   "plugins.launcherHelp": "Renseignez-le pour installer un lanceur Herdr.",
   "plugins.optional": "(facultatif)",

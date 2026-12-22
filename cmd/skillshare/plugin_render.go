@@ -79,12 +79,6 @@ func printT3(f *plugin.T3Frontend, source, ref, commit string) {
 	}
 	ui.Note(t3DesktopLabel(f.Desktop))
 	ui.Note(f.Compatibility + " · " + f.Evidence)
-	if f.Snapshot != "" {
-		ui.Note("Managed source: " + f.Snapshot)
-	}
-	if f.Build != "" {
-		ui.Note("Frontend directory: " + f.Build)
-	}
 	ui.Note("Review optional build and helper steps: " + f.Setup)
 	ui.Note(f.Guidance)
 	ui.Note("To undo: View → Restore Bundled Frontend.")

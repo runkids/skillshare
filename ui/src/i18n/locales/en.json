@@ -3389,7 +3389,6 @@
   "plugins.t3.saved.missing": "Missing build",
   "plugins.t3.setup": "Setup instructions",
   "plugins.t3.buildGuidance": "Updating managed source does not rebuild a separately selected frontend. Follow the source setup instructions to build it, then select the build in T3 with View → Use Custom Frontend… → Trust and Use. A selected managed build may reload when replaced.",
-  "plugins.t3.prepared": "Prepared frontend files. T3 settings are unchanged.",
   "plugins.launcherEntry": "Herdr launcher executable",
   "plugins.launcherHelp": "Fill this in to install a Herdr launcher.",
   "plugins.optional": "(optional)",

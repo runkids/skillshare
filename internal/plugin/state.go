@@ -439,24 +439,16 @@ func (s *Service) ownedSnapshot(b Binding, target string) bool {
 	if err := noSymlink(s.managedRoot(), root); err != nil {
 		return false
 	}
-	if target == "t3" {
-		digest, err := s.t3SnapshotDigest(root)
-		if err != nil || digest != b.Digest {
-			return false
-		}
-	}
 	owner, err := os.ReadFile(filepath.Join(root, ".skillshare-owner"))
 	if err != nil || string(owner) != b.Source+"\n"+b.Plugin {
 		return false
 	}
-	if target != "t3" {
-		recorded, err := os.ReadFile(filepath.Join(root, ".skillshare-digest"))
-		if err != nil || string(recorded) != b.Digest {
-			return false
-		}
-		if unchanged, err := folderUnchanged(filepath.Join(root, "content"), b.Digest, isPycache); err != nil || !unchanged {
-			return false
-		}
+	recorded, err := os.ReadFile(filepath.Join(root, ".skillshare-digest"))
+	if err != nil || string(recorded) != b.Digest {
+		return false
+	}
+	if unchanged, err := folderUnchanged(filepath.Join(root, "content"), b.Digest, isPycache); err != nil || !unchanged {
+		return false
 	}
 	agent := s.agentOf(target)
 	if agent == "pi" || agent == "opencode" {

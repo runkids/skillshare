@@ -3,7 +3,7 @@ import { useT } from '../../i18n';
 
 export default function T3Details({ frontend }: { frontend: T3Frontend }) {
   const t = useT();
-  const { desktop, compatibility, evidence, setup, build } = frontend;
+  const { desktop, compatibility, evidence, setup } = frontend;
   return (
     <span className="flex min-w-0 flex-col items-start gap-1 text-[13px] leading-normal text-ink-2 [overflow-wrap:anywhere]">
       <span className="flex flex-wrap items-center gap-2">
@@ -21,7 +21,6 @@ export default function T3Details({ frontend }: { frontend: T3Frontend }) {
       </span>
       <span>{evidence}</span>
       <span>{t('plugins.t3.buildGuidance')}</span>
-      {build && <code>{build}</code>}
       {setup.startsWith('https://') ? (
         <a className="text-accent underline" href={setup} target="_blank" rel="noopener noreferrer">
           {t('plugins.t3.setup')}

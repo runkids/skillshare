@@ -36,17 +36,6 @@ func (s *Service) acquireSnapshotSource(ctx context.Context, source, ref string)
 
 func (s *Service) materialize(ctx context.Context, b Binding, target string) (string, error) {
 	expected := s.snapshotPath(b, target)
-	var strictDigest string
-	if target == "t3" {
-		if !namePattern.MatchString(b.Plugin) || b.ID != b.Plugin {
-			return "", fmt.Errorf("invalid T3 frontend name")
-		}
-		var err error
-		strictDigest, err = s.t3SnapshotDigest(expected)
-		if err != nil {
-			return "", err
-		}
-	}
 	market := filepath.Base(expected)
 	if !strings.HasPrefix(market, "skillshare-") {
 		return "", fmt.Errorf("invalid managed snapshot location; re-add the source")
@@ -57,10 +46,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 			return "", fmt.Errorf("snapshot ownership conflict")
 		}
 		content := filepath.Join(expected, "content")
-		unchanged := strictDigest != "" && strictDigest == string(recorded)
-		if target != "t3" {
-			unchanged, err = folderUnchanged(content, string(recorded), isPycache)
-		}
+		unchanged, err := folderUnchanged(content, string(recorded), isPycache)
 		if err != nil {
 			return "", fmt.Errorf("check managed plugin snapshot %s: %w", content, err)
 		}
@@ -80,7 +66,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 		return "", err
 	}
 	defer cleanup()
-	d, err := inspectRoot(root, target == "t3", normalized, b.Entry)
+	d, err := discoverRoot(root, normalized, b.Entry)
 	if err != nil {
 		return "", err
 	}
@@ -117,25 +103,23 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if copied != d.Digest {
 		return "", fmt.Errorf("source changed while copying; preview again")
 	}
-	if target != "t3" {
-		agent := s.agentOf(target)
-		rel := "./content"
-		if p := candidate.pathFor(agent); p != "." {
-			rel += "/" + p
-		}
-		catalog := map[string]any{"name": market, "owner": map[string]string{"name": "skillshare"}, "plugins": []any{pluginEntry(*candidate, rel, agent)}}
-		data, err := json.MarshalIndent(catalog, "", "  ")
-		if err != nil {
+	agent := s.agentOf(target)
+	rel := "./content"
+	if p := candidate.pathFor(agent); p != "." {
+		rel += "/" + p
+	}
+	catalog := map[string]any{"name": market, "owner": map[string]string{"name": "skillshare"}, "plugins": []any{pluginEntry(*candidate, rel, agent)}}
+	data, err := json.MarshalIndent(catalog, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	for _, path := range []string{".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"} {
+		p := filepath.Join(temp, path)
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
 			return "", err
 		}
-		for _, path := range []string{".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"} {
-			p := filepath.Join(temp, path)
-			if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
-				return "", err
-			}
-			if err := os.WriteFile(p, data, 0644); err != nil {
-				return "", err
-			}
+		if err := os.WriteFile(p, data, 0644); err != nil {
+			return "", err
 		}
 	}
 	// Only replace directories owned by this source. Never delete unknown content.
@@ -161,11 +145,6 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	}
 	hadOld := false
 	if _, err := os.Stat(expected); err == nil {
-		if target == "t3" {
-			if err := s.t3Desktop(ctx).checkReplacement(expected, d.t3Indexes); err != nil {
-				return "", err
-			}
-		}
 		if err := os.Rename(expected, backup); err != nil {
 			return "", err
 		}

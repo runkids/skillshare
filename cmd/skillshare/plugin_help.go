@@ -54,7 +54,7 @@ func printPluginHelp() {
 			{"-p, --project", "Project configuration (supported targets only)"},
 		}},
 		helpGroup{title: "Targets", rows: []helpRow{
-			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app, t3 (global custom frontend files only)"},
+			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app, t3 (global custom frontend tracking only)"},
 			{"Discovery only", "kimi, hermes, devin (native automation not yet verified)"},
 			{"Project", "claude, antigravity, pi, opencode, omp"},
 		}},

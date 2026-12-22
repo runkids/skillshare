@@ -3389,7 +3389,6 @@
   "plugins.t3.saved.missing": "Falta la compilación",
   "plugins.t3.setup": "Instrucciones de configuración",
   "plugins.t3.buildGuidance": "Actualizar el código fuente gestionado no recompila un frontend seleccionado por separado. Sigue las instrucciones del proyecto para compilarlo y selecciónalo en T3 mediante View → Use Custom Frontend… → Trust and Use. Una compilación gestionada seleccionada puede recargarse al reemplazarla.",
-  "plugins.t3.prepared": "Archivos del frontend preparados. La configuración de T3 no ha cambiado.",
   "plugins.launcherEntry": "Ejecutable del lanzador de Herdr",
   "plugins.launcherHelp": "Si lo rellenas, se instala un lanzador de Herdr.",
   "plugins.optional": "(opcional)",

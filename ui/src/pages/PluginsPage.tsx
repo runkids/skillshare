@@ -285,7 +285,9 @@ export default function PluginsPage() {
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, name: string) => {
     const r = e.currentTarget.getBoundingClientRect();
     const bindings = data?.packages[name]?.bindings ?? {};
-    const source = Object.values(bindings).find((b) => b?.source)?.source;
+    const source = Object.entries(bindings).find(
+      ([target, binding]) => target !== 't3' && binding?.source,
+    )?.[1]?.source;
     const updatable = updatableTargets(name);
     const manageable = data ? manageableTargets(data, name) : [];
     const herdr = bindings['herdr-app'];
@@ -343,7 +345,7 @@ export default function PluginsPage() {
               },
             ]
           : []),
-        // Only a plugin added from a source has a local copy to read; an imported one lives in its Agent.
+        // Imports and tracked T3 frontends have no local copy to browse.
         ...(source
           ? [
               {

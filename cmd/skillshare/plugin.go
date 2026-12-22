@@ -357,7 +357,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 							if i.ID == b.ID {
 								mark, state = ui.MarkOK, "registered (loading unverified)"
 								if target == "t3" {
-									state = "files prepared"
+									state = "source tracked"
 								}
 								if i.EnabledKnown && !i.Enabled {
 									mark, state = ui.MarkNone, "disabled"

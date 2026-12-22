@@ -3389,7 +3389,6 @@
   "plugins.t3.saved.missing": "Build fehlt",
   "plugins.t3.setup": "Einrichtungsanleitung",
   "plugins.t3.buildGuidance": "Das Aktualisieren des verwalteten Quellcodes erstellt ein separat ausgewähltes Frontend nicht neu. Folgen Sie der Projektanleitung zum Erstellen und wählen Sie das Ergebnis in T3 über View → Use Custom Frontend… → Trust and Use. Ein ausgewählter verwalteter Build kann beim Ersetzen neu geladen werden.",
-  "plugins.t3.prepared": "Frontend-Dateien vorbereitet. Die T3-Einstellungen bleiben unverändert.",
   "plugins.launcherEntry": "Ausführbare Datei des Herdr-Launchers",
   "plugins.launcherHelp": "Wenn ausgefüllt, wird ein Herdr-Launcher installiert.",
   "plugins.optional": "(optional)",

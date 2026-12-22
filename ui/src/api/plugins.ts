@@ -291,7 +291,6 @@ export interface T3Frontend {
   compatibility: 'unknown' | 'version-matched' | 'incompatible';
   evidence: string;
   setup: string;
-  build?: string;
   guidance?: string;
 }
 export interface PluginDiscovery {

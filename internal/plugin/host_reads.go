@@ -69,7 +69,7 @@ func (r *HostReads) read(ctx context.Context, key string, read func(context.Cont
 
 // readHost reads an Agent, joining a read of it that another request has running.
 func (s *Service) readHost(ctx context.Context, target string) Host {
-	if s.HostReads == nil || target == "t3" {
+	if s.HostReads == nil {
 		return s.host(ctx, target)
 	}
 	// An account edited since a read started is another Agent to ask, though its name is the same.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,11 +38,11 @@ func validTargetID(target, id string) bool {
 	switch target {
 	case "":
 		return validID(id)
-	case "claude", "codex", "omp":
+	case "claude", "codex", "omp", "t3":
 		return validID(id)
 	case "muse":
 		return museID.MatchString(id)
-	case "t3", "herdr-app", "cursor", "antigravity", "antigravity-cli", "grok", "kimi", "hermes", "devin":
+	case "herdr-app", "cursor", "antigravity", "antigravity-cli", "grok", "kimi", "hermes", "devin":
 		return namePattern.MatchString(id)
 	case "copilot":
 		return namePattern.MatchString(id) || validID(id)
@@ -53,9 +54,6 @@ func validTargetID(target, id string) bool {
 
 func (s *Service) snapshotPath(b Binding, target string) string {
 	market := "skillshare-" + hash([]byte(s.ConfigPath + "\x00" + b.Source + "\x00" + b.Plugin + "\x00" + target))[:16]
-	if target == "t3" {
-		return filepath.Join(s.managedRoot(), "t3", market)
-	}
 	if marketplaceAgent(s.agentOf(target)) {
 		_, market, _ = strings.Cut(b.ID, "@")
 	}
@@ -127,7 +125,18 @@ func (s *Service) additionalHost(ctx context.Context, target string) Host {
 		desktop := s.t3Desktop(ctx)
 		h.Desktop = &desktop
 		h.Version = desktop.Version
-		h.Installed, h.Fingerprint, err = s.t3Inventory()
+		d, loadErr := s.load()
+		if loadErr != nil {
+			h.fail(loadErr)
+			return h
+		}
+		for _, name := range slices.Sorted(maps.Keys(d.state.Bindings)) {
+			applied := d.state.Bindings[name][target].Applied
+			if applied != nil && applied.Store == s.storeIdentity(target) {
+				b := applied.Binding
+				h.Installed = append(h.Installed, Installed{ID: b.ID, Name: b.Plugin, Installed: true, Scope: "user"})
+			}
+		}
 	case "cursor":
 		h.NoteKey = "plugins.note.cursor"
 		h.Note = "Local plugin files only. Reload Cursor and allow local plugin imports; marketplace installations take precedence."
@@ -201,18 +210,8 @@ func (s *Service) verifyAdditional(ctx context.Context, target, action, id strin
 
 func (s *Service) applyAdditional(ctx context.Context, c Change, b Binding) error {
 	if c.Target == "t3" {
-		if c.Action == "remove" || c.Action == "uninstall" {
-			path := s.snapshotPath(b, c.Target)
-			if !s.ownedSnapshot(b, c.Target) {
-				return fmt.Errorf("refusing to remove unowned or edited T3 files at %s", path)
-			}
-			if err := s.t3Desktop(ctx).checkReplacement(path, nil); err != nil {
-				return err
-			}
-			return os.RemoveAll(path)
-		}
-		_, err := s.materialize(ctx, b, c.Target)
-		return err
+		// Only the local binding changes. T3 owns the selected frontend.
+		return nil
 	}
 	var root string
 	if (c.Action == "install" || c.Action == "update") && b.Source != "" {
