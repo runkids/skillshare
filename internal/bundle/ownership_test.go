@@ -160,10 +160,16 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if got := itemAction(preview.Items, "skill", "aws-investigation"); got != "modified" {
 		t.Fatalf("preview action = %q, want modified", got)
 	}
+	if strings.Contains(strings.Join(preview.Warnings, " "), "was kept as your own") {
+		t.Fatalf("preview reported a release: %v", preview.Warnings)
+	}
 	req.DryRun = false
 	res, err := svc.Unpack(ctx, req)
 	if err != nil {
 		t.Fatalf("re-unpack: %v", err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "was kept as your own") {
+		t.Fatalf("missing release warning: %v", res.Warnings)
 	}
 	if got := itemAction(res.Items, "skill", "aws-investigation"); got != "modified" {
 		t.Fatalf("aws-investigation action = %q, want modified", got)
@@ -172,8 +178,8 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" || e.Source != "" || e.RepoURL != "" {
-		t.Fatalf("want a local record without an upstream: %+v", e)
+	if e := store.GetByPath("aws-investigation"); e != nil {
+		t.Fatalf("unexpected metadata for released skill: %+v", e)
 	}
 	item, err := svc.Inspect("aws-core")
 	if err != nil {
@@ -232,8 +238,8 @@ func TestRemove_ReleasesEditedSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := store.GetByPath(rel); e == nil || e.Bundle != "" || e.Source != "" || e.RepoURL != "" {
-		t.Fatalf("want a local record without an upstream: %+v", e)
+	if e := store.GetByPath(rel); e != nil {
+		t.Fatalf("unexpected metadata for released skill: %+v", e)
 	}
 }
 
@@ -493,5 +499,36 @@ func TestMCPRunChanges_ArgumentBoundaries(t *testing.T) {
 	got := mcpRunChanges(mcp.Server{Args: []string{"--label=a b"}}, mcp.Server{Args: []string{"--label=a", "b"}}, true)
 	if len(got) != 1 || !strings.HasPrefix(got[0], "args: ") {
 		t.Fatalf("expected one args change, got %q", got)
+	}
+}
+
+func TestPublishBundleSkills_KeepsEditMadeAfterPlanning(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	req := UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := Bundle{Plugin: req.Plugin}
+	pi := PluginInfo{} // The new version drops aws-cdk.
+	planned, removed, _, _, err := svc.planBundleSkills(b, pi, store, applyBundleOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md")
+	writeFile(t, file, "MY EDITS")
+	_, items, _, err := svc.publishBundleSkills(b, pi, nil, store, planned, nil, removed, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemAction(items, "skill", "aws-cdk"); got != "modified" {
+		t.Fatalf("action = %q, want modified", got)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "MY EDITS" {
+		t.Fatalf("edited file = %q, err = %v", data, err)
 	}
 }
