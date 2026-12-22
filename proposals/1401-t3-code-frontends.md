@@ -12,15 +12,15 @@ Add a `t3` target to the plugin commands and dashboard, in global mode only. It 
 
 - **Track** a frontend with `plugin add SOURCE --target t3 --source-ref REF -g`. The shared config holds the source and ref. For a Git source, each machine records its own commit, so machines that follow a branch can differ. That commit is what Skillshare tracks, not proof of what the user built or T3 runs. Skillshare doesn't check that the source is a T3 frontend.
 - **Report** updates to the tracked ref, and the frontend saved in T3. A tag such as `v0.11.0` won't report newer tags.
-- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. For now, only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown`, including newer Roam commits on the right T3 version. Both commands give the source's link, or a local directory's path, for setup instructions.
+- **Compare** the frontend with the installed T3 version during `check` and `--dry-run`. `check` judges the new commit if there's an update, otherwise the tracked one. For now, only the Roam v0.11.0 commit on Apple silicon can show `version-matched` or `incompatible`. Everything else shows `unknown`, including newer Roam commits on the right T3 version. Both commands give the source's link, or a local directory's path, for setup instructions.
 - **Never block.** A mismatch is only a report. `add`, `update`, and `sync` still track an incompatible frontend and report the mismatch, and `sync` doesn't fail for it. The user decides whether to build it or switch.
-- **Remove** with `plugin remove`, which only stops tracking. Skillshare saves no frontend files, so there are none to delete. The frontend's own instructions cover its files, helper, and credentials, as [Roam's do](https://github.com/harpreetchima/roam-chat-context/blob/v0.11.0/SETUP.md#data-and-removal).
+- **Remove** with `plugin remove`, which only stops tracking. Skillshare saves no frontend files. The frontend's own instructions cover its files, helper, and credentials, as [Roam's do](https://github.com/harpreetchima/roam-chat-context/blob/v0.11.0/SETUP.md#data-and-removal).
 
 Users build and install frontends themselves, and choose **Trust and Use** in T3. To go back, they choose **View → Restore Bundled Frontend** in T3. Skillshare never touches helpers or graph credentials.
 
 ## Alternatives Considered
 
-- **Save and install a copy.** Skillshare would keep its own copy of each frontend and update it. T3 reloads when a selected build changes, so Skillshare would need rules for replacing a build in use. Tracking and reporting are useful without that.
+- **Save and install a copy.** Skillshare would keep and update each frontend. T3 reloads when a selected build changes, so Skillshare would need rules for replacing a build in use. Tracking and reporting are useful without that.
 - **Roam's own check.** Its installer checks the T3 version, and its build checks again on loading and falls back to the bundled frontend. Skillshare would show the mismatch before the user switches, and for a frontend in the shared setup.
 - **Documentation only.** Skillshare couldn't report updates or mismatches.
 - **Automatic builds.** These would run third-party scripts.
