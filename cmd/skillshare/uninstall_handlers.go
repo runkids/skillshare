@@ -369,6 +369,9 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if len(targets) == 0 {
 		var noTargetsErr error
 		if len(resolveWarnings) > 0 {
+			if opts.jsonOutput {
+				return jsonError(allUninstallsFailed(resolveWarnings))
+			}
 			noTargetsErr = fmt.Errorf("no valid skills to uninstall")
 		} else {
 			noTargetsErr = fmt.Errorf("no skills found")
@@ -617,7 +620,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	var finalErr error
 	if len(failed) > 0 && len(succeeded) == 0 {
-		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
+		finalErr = allUninstallsFailed(failed)
 	}
 	// Partial failure: report but exit success (skip & continue)
 
@@ -628,6 +631,10 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
 	}
 	return finalErr
+}
+
+func allUninstallsFailed(failed []string) error {
+	return fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
 }
 
 // displayUninstallBatch lists the targets with what each holds. A long list

@@ -672,7 +672,7 @@ func TestUninstall_JSON_NoSkillsFound_ReturnsJSONError(t *testing.T) {
 
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
-	result := sb.RunCLI("uninstall", "nonexistent-skill", "--json")
+	result := sb.RunCLI("uninstall", "red", "blue", "--json")
 	result.AssertFailure(t)
 
 	// stdout must be a valid JSON error envelope, not plain text
@@ -683,8 +683,11 @@ func TestUninstall_JSON_NoSkillsFound_ReturnsJSONError(t *testing.T) {
 	assertPureJSON(t, stdout)
 
 	output := parseJSON(t, result.Stdout)
-	if _, ok := output["error"]; !ok {
-		t.Error("expected 'error' field in JSON output")
+	msg, _ := output["error"].(string)
+	for _, name := range []string{"red", "blue"} {
+		if !strings.Contains(msg, name+": skill '"+name+"' not found") {
+			t.Errorf("expected error to include the reason for %s, got %q", name, msg)
+		}
 	}
 }
 
