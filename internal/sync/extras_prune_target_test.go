@@ -147,7 +147,7 @@ func TestClearExtraTarget_SymlinkTargetThatCannotBeInspectedReportsError(t *test
 	notDir := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(notDir, []byte("x"), 0644)
 
-	_, kept, errs := ClearExtraTarget("", t.TempDir(), filepath.Join(notDir, "docs"), "", "symlink", nil)
+	_, kept, errs := ClearExtraTarget(config.ExtraConfig{}, t.TempDir(), filepath.Join(notDir, "docs"), "", "symlink", nil, nil)
 
 	if kept || len(errs) == 0 {
 		t.Errorf("kept = %v, errs = %v; want an error", kept, errs)
@@ -163,7 +163,7 @@ func TestClearExtraTarget_KeepsRealDirectoryThatResolvesToSource(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, kept, errs := ClearExtraTarget("", src, filepath.Join(alias, "docs"), "", "symlink", nil)
+	_, kept, errs := ClearExtraTarget(config.ExtraConfig{}, src, filepath.Join(alias, "docs"), "", "symlink", nil, nil)
 
 	if !kept || len(errs) > 0 {
 		t.Errorf("kept = %v, errs = %v; want the real directory kept", kept, errs)

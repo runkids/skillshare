@@ -721,13 +721,10 @@ func ExtraFileStatus(f ExtraFile) string {
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
 func RestoreExtraTarget(f ExtraFile) (bool, error) {
-	if isContentBlockMode(f.Mode) {
-		return restoreExtraBlock(f)
-	}
-	// A refused mode switch leaves the edited block behind the user's link.
-	// Forgetting the attachment would leave those instructions unmanaged.
-	if err := f.checkLinkedBlock(); err != nil {
+	if block, err := f.checkLinkedBlock(); err != nil {
 		return false, err
+	} else if block {
+		return restoreExtraBlock(f)
 	}
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
@@ -759,20 +756,28 @@ func RestoreExtraTarget(f ExtraFile) (bool, error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
-func (f ExtraFile) checkLinkedBlock() error {
+// checkLinkedBlock includes blocks left behind a user's link after a mode
+// switch. Only the sibling still managing a shared block may remove it.
+func (f ExtraFile) checkLinkedBlock() (bool, error) {
+	if isContentBlockMode(f.Mode) {
+		return true, nil
+	}
 	info, err := os.Stat(f.Target)
 	if err != nil || !info.Mode().IsRegular() || !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
-		return nil
+		return false, nil
 	}
 	data, err := os.ReadFile(f.Target)
 	if err != nil {
-		return nil
+		return false, nil
 	}
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
-	if block != nil && block.edited() {
-		return f.editedBlockError()
+	if err != nil || block == nil || f.siblingKeepsBlock(*block) {
+		return false, err
 	}
-	return err
+	if block.edited() {
+		return false, f.editedBlockError()
+	}
+	return true, nil
 }
 
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.
@@ -911,7 +916,7 @@ func RestoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, resolve
 	restored := 0
 	var errs []string
 	for _, t := range extra.Targets {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode))
+		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve))
 		if err != nil {
 			errs = append(errs, err.Error())
 		}

@@ -722,9 +722,9 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 // managedFiles go in copy mode, and in symlink mode the target goes only when
 // it is a link to sourceDir. kept reports a symlink-mode target left in place
 // because it is something else.
-func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles map[string]bool) (pruned int, kept bool, errors []string) {
-	if file != "" {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, file, targetPath, as, mode))
+func ClearExtraTarget(extra config.ExtraConfig, sourceDir, targetPath, as, mode string, managedFiles map[string]bool, resolve func(string) string) (pruned int, kept bool, errors []string) {
+	if extra.File != "" {
+		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, targetPath, as, mode).WithSiblings(extra, resolve))
 		if err != nil {
 			return 0, false, []string{err.Error()}
 		}

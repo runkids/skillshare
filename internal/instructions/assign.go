@@ -54,8 +54,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 		if j == -1 {
 			continue
 		}
-		tc := extras[i].Targets[j]
-		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+		f := ExtraFile(extras[i], j, r)
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			errs = append(errs, err.Error())
 			continue

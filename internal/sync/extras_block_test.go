@@ -556,8 +556,37 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 	}
 }
 
+func TestRestoreExtraTarget_NeverSyncedLinkedSibling(t *testing.T) {
+	owner, dot := setupLinkedExtraBlock(t, "append")
+	edited := strings.Replace(readFile(t, dot), "\nrule\n", "\nedited\n", 1)
+	if err := os.WriteFile(dot, []byte(edited), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(filepath.Dir(owner.Source), "AGENTS.md", filepath.Dir(dot), "OTHER.md", "copy")
+	if err := os.Symlink("guide.md", f.Target); err != nil {
+		t.Fatal(err)
+	}
+	f.others = []ExtraFile{owner}
+	if changed, err := RestoreExtraTarget(f); changed || err != nil {
+		t.Fatalf("restore changed=%v err=%v", changed, err)
+	}
+	if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" || readFile(t, dot) != edited {
+		t.Fatal("restore changed the link or sibling block")
+	}
+}
+
 func TestRestoreExtraTarget_RefusedLinkedBlockSwitch(t *testing.T) {
 	for _, mode := range []string{"copy", "merge", "import"} {
+		t.Run(mode+"/unedited", func(t *testing.T) {
+			f, dot := setupLinkedExtraBlock(t, "prepend")
+			f.Mode = mode
+			if changed, err := RestoreExtraTarget(f); !changed || err != nil {
+				t.Errorf("restore changed=%v err=%v", changed, err)
+			}
+			if dest, err := os.Readlink(f.Target); err != nil || dest != "guide.md" || readFile(t, dot) != "personal\n" {
+				t.Fatalf("link=%q err=%v content=%q", dest, err, readFile(t, dot))
+			}
+		})
 		for _, kind := range []string{"edited", "damaged", "duplicate"} {
 			t.Run(mode+"/"+kind, func(t *testing.T) {
 				f, dot := setupLinkedExtraBlock(t, "prepend")

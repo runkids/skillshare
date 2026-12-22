@@ -152,7 +152,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 		}
 
 		var errs []string
-		pruned, kept, errs = sync.ClearExtraTarget(extras[idx].File, sourceDir, resolved, target.As, targetMode, managedFiles)
+		pruned, kept, errs = sync.ClearExtraTarget(extras[idx], sourceDir, resolved, target.As, targetMode, managedFiles, func(p string) string { return canonicalExtraTargetPath(mode, cwd, p) })
 		if len(errs) > 0 {
 			for _, msg := range errs {
 				ui.Warning("%s", msg)
