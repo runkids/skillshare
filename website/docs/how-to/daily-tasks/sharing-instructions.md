@@ -180,6 +180,7 @@ How a target uses a shared file depends on whether it follows `@` imports:
 - **Other targets** (codex, gemini and the rest) get one shared file by default. Their file is
   backed up, then replaced by a link (symlink) to the shared file. On Windows without
   Developer Mode, file links aren't available, so it is replaced by a copy instead.
+  Goose gets a copy on every system, because it ignores a link to a file outside its folder.
   To keep the target's own content, switch the target to `prepend` or `append` in the
   mode picker: the shared file's content is then written into a managed block at the
   top or end of the target's file, and the file can hold several shared files, each in
@@ -248,7 +249,7 @@ the target gets the shared file:
 When file links are unavailable, an info tooltip beside **Targets** explains Windows Developer Mode. Instruction warnings and errors use the dashboard language, with the original English message as a fallback for unknown codes.
 
 The picker marks the default: `import` for targets that follow `@` imports, otherwise
-`symlink`, or `copy` on Windows without Developer Mode; `prepend` once the target's file
+`symlink`, or `copy` for goose and on Windows without Developer Mode; `prepend` once the target's file
 already holds a shared file in a managed block. A target that uses more than
 one shared file can only use `import`, `prepend` or `append`; `import` is listed but
 blocked for targets that do not follow `@` imports. Changing the mode syncs the target right away.
@@ -259,6 +260,10 @@ A mode change also removes what the previous mode wrote: switching from `import`
 block, and switching from `copy` to a block mode rebuilds your own file instead of
 keeping the copy. The file never holds the same shared file twice. Switching between
 `prepend` and `append` moves the block.
+
+Goose ignores a link to a file outside its folder, so a goose file in `symlink` mode,
+including one linked by an earlier version, shows a warning. Switch it to `copy` in the
+mode picker.
 
 On Windows, a target whose file is a link that was created as a folder shows a
 warning: tools can't read it. Switching it to `copy` (or running

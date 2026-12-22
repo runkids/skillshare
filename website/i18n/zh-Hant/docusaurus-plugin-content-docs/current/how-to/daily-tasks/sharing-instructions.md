@@ -154,7 +154,7 @@ Target 使用共用檔案的方式，取決於它是否會展開 `@` import：
 
 - **其他 target**（codex、gemini 及其餘工具）只使用一份共用檔案。它們的檔案會先備份，再換成
   指向共用檔案的連結（symlink）。在沒有開啟開發人員模式的 Windows 上無法建立檔案連結，
-  所以會改換成一份複本。
+  所以會改換成一份複本。Goose 會忽略指向自身資料夾之外的連結，所以在任何系統上都使用複本。
 
 在全域模式下，一份共用檔案會這樣送到各個 target：
 
@@ -208,9 +208,12 @@ flowchart LR
 
 無法使用檔案連結時，**Targets** 旁的資訊提示會說明 Windows Developer Mode。指令檔的警告與錯誤會使用儀表板語言；未知代碼則顯示原始英文訊息。
 
-選單會標出預設值：會展開 `@` import 的 target 是 `import`，其他是 `symlink`，在沒有開啟
+選單會標出預設值：會展開 `@` import 的 target 是 `import`，其他是 `symlink`；goose 以及沒有開啟
 開發人員模式的 Windows 上則是 `copy`。使用多份共用檔案的 target 只能用 `import`。變更模式會
 立即同步該 target。切回 `import` 時，會放回上次在 `import` mode 的自有內容（若未用過則使用連接前的內容），再加上 import 區塊。
+
+Goose 會忽略指向自身資料夾之外的連結，所以使用 `symlink` 的 goose 檔案（包括舊版本建立的連結）
+會顯示警告。請在模式選單中把它切換成 `copy`。
 
 在 Windows 上，如果 target 的檔案是一個被建成資料夾的連結，會顯示警告：工具讀不到它。把它切換成
 `copy`（或執行 `skillshare sync extras`）就能修正；請參閱

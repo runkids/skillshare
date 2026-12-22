@@ -156,7 +156,7 @@ target 如何使用共享文件，取决于它是否会展开 `@` import：
 
 - **其他 target**（codex、gemini 等）使用一份共享文件。它们的文件会先备份，然后被替换为
   指向共享文件的链接（symlink）。在未开启 Developer Mode 的 Windows 上无法使用文件链接，
-  因此会改为替换成一份副本。
+  因此会改为替换成一份副本。Goose 会忽略指向自身文件夹之外的链接，所以在任何系统上都使用副本。
 
 在全局模式下，一份共享文件会这样送到各个 target：
 
@@ -212,9 +212,12 @@ flowchart LR
 
 无法使用文件链接时，**Targets** 旁的信息提示会说明 Windows Developer Mode。指令文件的警告和错误会使用控制台语言；未知代码则显示原始英文消息。
 
-选择器会标出默认值：会展开 `@` import 的 target 为 `import`，其他为 `symlink`，在未开启
+选择器会标出默认值：会展开 `@` import 的 target 为 `import`，其他为 `symlink`；goose 以及未开启
 Developer Mode 的 Windows 上则为 `copy`。使用多份共享文件的 target 只能使用 `import`。
 更改 mode 会立即 sync 该 target。切回 `import` 时，会放回上次在 `import` mode 的自有内容（若未用过则使用连接前的内容），再加上 import 区块。
+
+Goose 会忽略指向自身文件夹之外的链接，所以使用 `symlink` 的 goose 文件（包括旧版本建立的链接）
+会显示警告。请在 mode 选择器中把它切换为 `copy`。
 
 在 Windows 上，如果 target 的文件是一个被建成文件夹的链接，就会显示警告：工具读不到它。
 把它切换为 `copy`（或运行 `skillshare sync extras`）即可修复；参见
