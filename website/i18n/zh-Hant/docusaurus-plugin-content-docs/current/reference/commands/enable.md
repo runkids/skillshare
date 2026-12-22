@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # 重新啟用一個 agent
 skillshare disable --kind agent "experimental-*"   # 依 pattern 停用
 ```
 
-`.agentignore` 的每一行比對的是檔名（包含 `.md`）。不帶 `.md` 的名稱若對應到同名檔案的 agent，寫入時會自動補上 `.md`，因此 `draft-reviewer` 會寫入 `draft-reviewer.md`。使用 agent 的 frontmatter `name` 時則改寫入其路徑，因此對 `rev.md` 執行 `disable --kind agent critic` 會寫入 `rev.md`。如果有多個 agent 使用該名稱，`enable` 和 `disable` 會以狀態碼 1 結束，不做任何變更，並列出它們的路徑；請改用其中一個路徑。
+`.agentignore` 的每一行比對的是檔名（包含 `.md`）。不帶 `.md` 的名稱若對應到同名檔案的 agent，寫入時會自動補上 `.md`，因此 `draft-reviewer` 會寫入 `draft-reviewer.md`。使用 agent 的 frontmatter `name` 時則改寫入其路徑，因此對 `rev.md` 執行 `disable --kind agent critic` 會寫入 `rev.md`。如果頂層有 `critic.md`，`critic` 就指該 agent；否則，如果另一個 agent 也宣告了 `critic`，或是子資料夾中的 `critic.md`，`enable` 和 `disable` 會以狀態碼 1 結束，不做任何變更，並列出這些路徑；請改用其中一個路徑，或用 `critic.md` 指定所有使用該檔名的 agent。
 
 | 模式 | `.agentignore` 路徑 |
 |------|---------------------|
