@@ -241,7 +241,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			if len(names) > 20 {
 				names = append(names[:20], fmt.Sprintf("and %d more", len(names)-20))
 			}
-			return nil, fmt.Errorf("files differ from upstream: %s; make them match upstream and run install again", strings.Join(names, ", "))
+			return nil, fmt.Errorf("files differ from upstream: %s; nothing was changed", strings.Join(names, ", "))
 		}
 	}
 	if err := checkoutLinksWithin(clonePath); err != nil {

@@ -196,7 +196,6 @@ func TestRestoreGitProjectGroup(t *testing.T) {
 	}
 	file := filepath.Join(repo, "SKILL.md")
 	sb.WriteFile(file, "mine")
-
 	for _, args := range [][]string{{"team/_copy"}, {"team/_copy", "--json"}, {"--group", "team"}, {"--all"}} {
 		r := sb.RunCLIInDir(root, append([]string{"update", "-p"}, args...)...)
 		r.AssertAnyOutputContains(t, "Git data (.git) is missing")
@@ -204,6 +203,7 @@ func TestRestoreGitProjectGroup(t *testing.T) {
 			t.Fatal("reinstalled root skill")
 		}
 	}
+	assertGroupedUpdate(t, sb.RunCLIInDir(root, "update", "-p", "--all", "--json"), "team/_copy")
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +232,12 @@ func TestRestoreGitNameOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	sb.RunCLI("install", "file://"+remote+"//my-skill", "--name", "copy", "--into", "team", "-g").AssertSuccess(t)
+	assertNameOrder(t, sb)
+	assertGroupedUpdate(t, sb.RunCLI("update", "--all", "--json"), "team/_up")
+}
+
+func assertNameOrder(t *testing.T, sb *testutil.Sandbox) {
+	t.Helper()
 	for _, name := range []string{"up", "copy"} {
 		r := sb.RunCLI("update", name, "--json")
 		r.AssertSuccess(t)
@@ -253,8 +259,74 @@ func TestRestoreGitSubdir(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(repo, ".git")); err != nil {
 		t.Fatal(err)
 	}
-	sb.RunCLI("install", "-g").AssertAnyOutputContains(t, "two/SKILL.md")
+	assertPartialRefusal(t, sb)
 	if _, err := os.Stat(filepath.Join(repo, ".git")); !os.IsNotExist(err) || sb.ReadFile(filepath.Join(repo, "one", "SKILL.md")) != "# One" {
 		t.Fatal("changed partial checkout")
+	}
+}
+
+func TestRegularUnderscore(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			root, source := sb.Root, sb.SourcePath
+			if scope == "-p" {
+				root = sb.SetupProjectDir("claude")
+				source = filepath.Join(root, ".skillshare", "skills")
+			}
+			remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+			testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"_shared/SKILL.md": "# Shared"})
+			sb.RunCLIInDir(root, "install", "file://"+remote+"//_shared", scope).AssertSuccess(t)
+			for _, args := range [][]string{{"update", "_shared", "--json"}, {"install"}, {"uninstall", "_shared", "-f"}} {
+				t.Run(args[0], func(t *testing.T) {
+					r := sb.RunCLIInDir(root, append(args, scope)...)
+					r.AssertSuccess(t)
+					if args[0] == "update" {
+						var result struct{ Updated int }
+						if json.Unmarshal([]byte(r.Stdout), &result) != nil || result.Updated != 1 {
+							t.Fatalf("update: %s", r.Stdout)
+						}
+					}
+				})
+			}
+			if _, err := os.Stat(filepath.Join(source, "_shared")); !os.IsNotExist(err) {
+				t.Fatal("_shared still present")
+			}
+		})
+	}
+}
+
+func TestRestoreGitDryRun(t *testing.T) {
+	sb, _, _ := withoutGit(t)
+	sb.WriteFile(filepath.Join(sb.SourcePath, setupCleanTrackedRepo(t, sb, "dirty"), "notes"), "mine")
+	sb.RunCLI("update", "--all", "--dry-run").AssertAnyOutputContains(t, "Would update 0 tracked repos")
+}
+
+func assertPartialRefusal(t *testing.T, sb *testutil.Sandbox) {
+	t.Helper()
+	r := sb.RunCLI("install", "-g")
+	r.AssertAnyOutputContains(t, "two/SKILL.md")
+	r.AssertOutputNotContains(t, "run install again")
+	r.AssertAnyOutputContains(t, "nothing was changed")
+}
+
+func assertGroupedUpdate(t *testing.T, r *testutil.Result, name string) {
+	t.Helper()
+	var result struct {
+		Items []struct{ Name, Status string }
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &result); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, item := range result.Items {
+		if filepath.ToSlash(item.Name) == name && item.Status == "skipped" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("expected %s to be skipped once: %s", name, r.Stdout)
 	}
 }

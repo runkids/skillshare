@@ -208,7 +208,7 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 			continue
 		}
 		dir := filepath.Join(sourcePath, filepath.FromSlash(skill.FullName()))
-		if _, err := os.Stat(dir); err != nil || skill.Source != "" && CanRestoreGit(dir) {
+		if _, err := os.Stat(dir); err != nil || skill.Tracked && skill.Source != "" && CanRestoreGit(dir) {
 			missing = append(missing, skill)
 		}
 	}
@@ -269,7 +269,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		// Skip existing skills unless replacement is requested and the lockfile
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock := false
-		if skill.Source != "" && CanRestoreGit(destPath) {
+		if skill.Tracked && skill.Source != "" && CanRestoreGit(destPath) {
 			tracked = append(tracked, skill)
 			continue
 		}

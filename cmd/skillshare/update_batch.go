@@ -484,7 +484,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			}
 		}
 		var parts []string
-		if repos > 0 {
+		if len(trackedRepos) > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
 		if skills := total - repos - len(offBranchEntries) - len(dirty); skills > 0 {

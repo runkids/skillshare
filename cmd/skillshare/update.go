@@ -256,8 +256,8 @@ func cmdUpdate(args []string) error {
 				}
 			}
 
-			// Tracked repo
 			rel, _ := filepath.Rel(walkRoot, path)
+			rel = filepath.ToSlash(rel)
 			if info.IsDir() && (install.IsTrackedCheckout(path) || recordedRepo(metaStore, rel, path)) {
 				if !seen[rel] {
 					seen[rel] = true
