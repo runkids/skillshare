@@ -845,6 +845,10 @@ func handleDirectInstall(source *install.Source, cfg *config.Config, opts instal
 		AuditThreshold: opts.AuditThreshold,
 	}
 
+	if opts.IsAgentMode() || opts.HasAgentFilter() {
+		return logSummary, fmt.Errorf("direct installs do not support --kind agent or --agent")
+	}
+
 	// Warn about inapplicable flags
 	if len(opts.Exclude) > 0 {
 		ui.Warning("--exclude is only supported for multi-skill repos; ignored for direct install")

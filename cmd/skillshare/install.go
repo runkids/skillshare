@@ -446,6 +446,9 @@ func dispatchInstall(source *install.Source, cfg *config.Config, opts install.In
 	}
 
 	if source.Type == install.SourceTypeLocalPath {
+		if opts.IsAgentMode() || opts.HasAgentFilter() {
+			return installLogSummary{}, fmt.Errorf("direct local installs do not support --kind agent or --agent")
+		}
 		skill := install.SkillInfo{Name: install.DefaultSkillName(source.Path, source.Name), Path: "."}
 		name, err := install.ExistingSkillInstallName(cfg.EffectiveSkillsSource(), source, skill, opts)
 		if err != nil {
