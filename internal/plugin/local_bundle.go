@@ -121,6 +121,47 @@ func (s *Service) localInventory(target string) ([]Installed, string, error) {
 	return result, hash(fingerprint), nil
 }
 
+func (s *Service) previewLocalCopy(target, id string) error {
+	root, base, err := s.localRoot(target)
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(root, id)
+	marker := filepath.Join(root, ".skillshare-"+id+".json")
+	if err := noSymlink(base, dest); err != nil {
+		return err
+	}
+	if err := noSymlink(base, marker); err != nil {
+		return err
+	}
+	config, err := filepath.Abs(s.ConfigPath)
+	if err != nil {
+		return err
+	}
+	return checkLocalCopy(dest, marker, config, isPycache)
+}
+
+func checkLocalCopy(dest, marker, config string, ignore func(string) bool) error {
+	data, readErr := os.ReadFile(marker)
+	var owner cursorOwner
+	switch {
+	case readErr != nil:
+		return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, no ownership record at %s)", dest, marker)
+	case json.Unmarshal(data, &owner) != nil:
+		return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, unreadable ownership record at %s)", dest, marker)
+	case owner.Config != config:
+		return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, installed by %s, not %s)", dest, owner.Config, config)
+	}
+	unchanged, err := folderUnchanged(dest, owner.Digest, ignore)
+	if err != nil {
+		return fmt.Errorf("check local plugin folder %s: %w", dest, err)
+	}
+	if !unchanged {
+		return fmt.Errorf("Local plugin files were edited locally (%s); preserve those changes before syncing", editedDetail(dest, marker, ignore))
+	}
+	return nil
+}
+
 func (s *Service) applyLocal(c Change, b Binding, source string) error {
 	target := c.Target
 	root, base, err := s.localRoot(target)
@@ -156,22 +197,8 @@ func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, so
 	existed := false
 	if _, err = os.Lstat(dest); err == nil {
 		existed = true
-		data, readErr := os.ReadFile(marker)
-		var owner cursorOwner
-		switch {
-		case readErr != nil:
-			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, no ownership record at %s)", dest, marker)
-		case json.Unmarshal(data, &owner) != nil:
-			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, unreadable ownership record at %s)", dest, marker)
-		case owner.Config != config:
-			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, installed by %s, not %s)", dest, owner.Config, config)
-		}
-		unchanged, err := folderUnchanged(dest, owner.Digest, layout.ignore)
-		if err != nil {
-			return fmt.Errorf("check local plugin folder %s: %w", dest, err)
-		}
-		if !unchanged {
-			return fmt.Errorf("Local plugin files were edited locally (%s); preserve those changes before syncing", editedDetail(dest, marker, layout.ignore))
+		if err := checkLocalCopy(dest, marker, config, layout.ignore); err != nil {
+			return err
 		}
 	} else if !os.IsNotExist(err) {
 		return err

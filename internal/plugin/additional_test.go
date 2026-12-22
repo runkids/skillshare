@@ -105,16 +105,19 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 			if data, _ := os.ReadFile(installed); string(data) != "updated" {
 				t.Fatal("source update not applied")
 			}
-			writePluginFile(t, root, "demo/skills/demo/SKILL.md", "user edit")
-			p, err := s.Preview(context.Background(), Request{Action: "remove", Name: "demo"})
-			if err != nil {
-				t.Fatal(err)
+			editLater(t, installed)
+			writePluginFile(t, source, "skills/demo/SKILL.md", "next")
+			for _, action := range []string{"update", "remove"} {
+				r := Request{Action: action, Name: "demo", Targets: []string{target}}
+				p, err := s.Preview(context.Background(), r)
+				if err != nil || !p.Blocked || len(p.Changes) != 1 || !strings.Contains(p.Changes[0].Message, "skills/demo/SKILL.md") {
+					t.Fatalf("%s preview: %+v, %v", action, p, err)
+				}
+				if _, err := s.Apply(context.Background(), r, p.Revision); err == nil {
+					t.Fatalf("%s allowed local edits to be lost", action)
+				}
 			}
-			_, err = s.Apply(context.Background(), Request{Action: "remove", Name: "demo"}, p.Revision)
-			if err == nil {
-				t.Fatal("removed locally edited files")
-			}
-			if data, _ := os.ReadFile(installed); string(data) != "user edit" {
+			if data, _ := os.ReadFile(installed); string(data) != "edited" {
 				t.Fatal("user changes lost")
 			}
 		})

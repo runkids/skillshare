@@ -1061,6 +1061,11 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
 		failChange(h.Error, h.ErrorKey, h.ErrorArgs)
 	}
+	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") && (c.Action == "update" || c.Action == "remove") {
+		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
+			failChange(err.Error(), "", nil)
+		}
+	}
 	if agent == "opencode" && openCode2(h.Version) && c.Action != "remove" && c.Action != "uninstall" && c.Action != "forget" && c.Action != "blocked" {
 		path, err := s.openCodeLocalPath(c.Target, c.ID)
 		if err != nil {
