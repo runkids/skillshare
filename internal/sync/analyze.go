@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"skillshare/internal/config"
@@ -140,12 +141,7 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	if utils.ResolveSymlink(targetPath) == utils.ResolveSymlink(absSource) {
 		return discovered
 	}
-	// The sharing target may use standard naming, so match the link destination.
-	bySource := make(map[string][]int, len(discovered))
-	for i, s := range discovered {
-		dest := sourcewalk.Canonical(s.SourcePath)
-		bySource[dest] = append(bySource[dest], i)
-	}
+	byPath := sourceSkillPaths(absSource, discovered)
 	var skills []DiscoveredSkill
 	entries, _ := os.ReadDir(targetPath)
 	for _, e := range entries {
@@ -153,15 +149,17 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		if !utils.IsLinkMode(path, e.Type()) {
 			continue
 		}
-		dest, ok := sourceLinkDestination(path, absSource)
+		dest, err := utils.ResolveLinkTarget(path)
+		if err != nil {
+			continue
+		}
+		skill, ok := byPath[skillPathKey(dest)]
+		if !ok {
+			skill, ok = byPath[skillPathKey(sourcewalk.Canonical(dest))]
+		}
 		if !ok {
 			continue
 		}
-		matches := bySource[sourcewalk.Canonical(dest)]
-		if len(matches) == 0 {
-			continue
-		}
-		skill := linkedSourceSkill(dest, sourcePath, discovered, matches)
 		skill.entryName = e.Name()
 		skills = append(skills, skill)
 	}
@@ -185,15 +183,23 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	return skills
 }
 
-// The recorded destination distinguishes aliases of the same checkout.
-func linkedSourceSkill(dest, sourcePath string, discovered []DiscoveredSkill, matches []int) DiscoveredSkill {
-	for _, i := range matches[1:] {
-		path := discovered[i].SourcePath
-		if utils.PathsEqual(dest, path) || utils.PathsEqual(dest, linkSourcePath(path, []string{sourcePath})) {
-			return discovered[i]
-		}
+// Relative links use the physical source root. Keep the logical tail so
+// two aliases of the same checkout remain distinct.
+func sourceSkillPaths(root string, skills []DiscoveredSkill) map[string]DiscoveredSkill {
+	realRoot := sourcewalk.Canonical(root)
+	paths := make(map[string]DiscoveredSkill, len(skills))
+	for _, s := range skills {
+		paths[skillPathKey(filepath.Join(root, s.RelPath))] = s
+		paths[skillPathKey(filepath.Join(realRoot, s.RelPath))] = s
 	}
-	return discovered[matches[0]]
+	return paths
+}
+
+func skillPathKey(path string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(path)
+	}
+	return path
 }
 
 // hiddenTargetDir prunes the hidden folders of a target folder: agents skip them

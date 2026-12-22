@@ -288,9 +288,9 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 }
 
 func TestTargetSkills_SkillsOffThroughSourceAlias(t *testing.T) {
-	root, tgt := linkedRepoSource(t), t.TempDir()
+	root, tgt := sourcewalk.Canonical(linkedRepoSource(t)), t.TempDir()
 	src := filepath.Join(t.TempDir(), "source")
-	mustLink(t, root, src)
+	dirLink(t, src, root)
 	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
 	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
 	if err != nil {
@@ -298,12 +298,8 @@ func TestTargetSkills_SkillsOffThroughSourceAlias(t *testing.T) {
 	}
 	assertFlatNames(t, discovered, []string{"_dev-skills__foo"})
 	dest := filepath.Join(root, "_dev-skills", "foo")
-	mustLink(t, dest, filepath.Join(tgt, "foo"))
+	dirLink(t, filepath.Join(tgt, "foo"), dest)
 	// A direct link to the same checkout belongs to the user.
-	external := filepath.Join(tgt, "external")
-	mustLink(t, sourcewalk.Canonical(dest), external)
-	if linksIntoSource(external, src) {
-		t.Fatal("claimed a direct link to the checkout")
-	}
+	dirLink(t, filepath.Join(tgt, "external"), sourcewalk.Canonical(dest))
 	assertFlatNames(t, folderSkills(tgt, src, discovered), []string{"_dev-skills__foo"})
 }

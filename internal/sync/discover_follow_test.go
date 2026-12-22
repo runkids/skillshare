@@ -24,9 +24,7 @@ func linkedRepoSource(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(checkout, "foo", "SKILL.md"), []byte("---\nname: foo\n---\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(checkout, filepath.Join(source, "_dev-skills")); err != nil {
-		t.Fatal(err)
-	}
+	dirLink(t, filepath.Join(source, "_dev-skills"), checkout)
 	return source
 }
 

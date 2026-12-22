@@ -142,23 +142,15 @@ func DetachSkills(targets map[string]config.TargetConfig, name, sourcePath strin
 // broken link is compared by where it would be: its missing tail is kept below
 // the nearest folder that exists.
 func linksIntoSource(path, absSource string) bool {
-	_, ok := sourceLinkDestination(path, absSource)
-	return ok
-}
-
-// Keep the recorded destination so aliases of one checkout remain distinct.
-func sourceLinkDestination(path, absSource string) (string, bool) {
 	dest, err := utils.ResolveLinkTarget(path)
 	if err != nil {
-		return "", false
+		return false
 	}
 	within := func(p, root string) bool {
 		return utils.PathsEqual(p, root) || utils.PathHasPrefix(p, root+string(filepath.Separator))
 	}
 	if within(dest, absSource) {
-		return dest, true
+		return true
 	}
-	// Relative links can use the real root while retaining a linked child.
-	root := sourcewalk.Canonical(absSource)
-	return dest, within(dest, root) || within(sourcewalk.Canonical(dest), root)
+	return within(sourcewalk.Canonical(dest), sourcewalk.Canonical(absSource))
 }
