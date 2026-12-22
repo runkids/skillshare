@@ -624,12 +624,11 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, local := t.TempDir(), t.TempDir()
-			writeFile(t, filepath.Join(source, "other", "beta", "SKILL.md"), "unrelated")
 			dest := filepath.Join(source, "team")
 			if tc.root {
 				writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
 			} else if !tc.matching {
-				writeFile(t, filepath.Join(source, ".skillignore"), "team/alpha\n")
+				writeFile(t, filepath.Join(dest, ".skillignore"), "alpha\n")
 			}
 			child := filepath.Join(dest, tc.child, "SKILL.md")
 			writeFile(t, child, "edited")
