@@ -401,3 +401,33 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
 	}
 }
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	root := t.TempDir()
+	testutil.SetIsolatedXDG(t, root)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	src := filepath.Join(root, "skills")
+	if err := (&config.Config{Source: src}).Save(); err != nil {
+		t.Fatal(err)
+	}
+	setupUpdatableSkill(t, src, "notes")
+	dir := filepath.Join(src, "tools", "notes")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# Mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	matches, err := resolveGroupUpdatable("tools", src)
+	if err != nil || len(matches) != 0 {
+		t.Errorf("group matches = %v, err = %v", matches, err)
+	}
+	output := captureStdoutStderr(t, func() {
+		if err := cmdUpdate([]string{"-g", "--all", "--dry-run"}); err != nil {
+			t.Errorf("update --all: %v", err)
+		}
+	})
+	if !strings.Contains(output, "notes") || strings.Contains(output, filepath.Join("tools", "notes")) {
+		t.Errorf("expected only top-level notes: %s", output)
+	}
+}

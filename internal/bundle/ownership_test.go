@@ -150,6 +150,7 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 		t.Fatalf("Unpack: %v", err)
 	}
+	acceptSkillFinding(t, svc, "aws-investigation")
 	edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
 	writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
 	req := UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, DryRun: true}
@@ -177,6 +178,9 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	store, err := install.LoadMetadata(svc.SkillsSource)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := store.AuditAccepted["aws-investigation"]; !slices.Equal(got, []string{"accepted"}) {
+		t.Errorf("accepted findings after release = %v", got)
 	}
 	if e := store.GetByPath("aws-investigation"); e != nil {
 		t.Fatalf("unexpected metadata for released skill: %+v", e)
@@ -216,6 +220,18 @@ func TestUnpack_RefusesSameNameFromAnotherSource(t *testing.T) {
 	}
 }
 
+func acceptSkillFinding(t *testing.T, svc *Service, rel string) {
+	t.Helper()
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.AcceptFindings(rel, []string{"accepted"})
+	if err := store.Save(svc.SkillsSource); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRemove_ReleasesEditedSkill(t *testing.T) {
 	svc, _ := newTestService(t)
 	repo := makeAWSCoreFixture(t, "2.0.0")
@@ -224,11 +240,15 @@ func TestRemove_ReleasesEditedSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	const rel = "tools/aws-cdk"
+	acceptSkillFinding(t, svc, rel)
 	writeFile(t, filepath.Join(svc.SkillsSource, rel, "SKILL.md"), "MY EDITS")
 	for _, dryRun := range []bool{true, false} {
 		res, err := svc.Remove("aws-core", dryRun, false)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(res.Warnings, " "), "skillshare uninstall "+rel) {
+			t.Errorf("missing uninstall advice: %v", res.Warnings)
 		}
 		if got := itemAction(res.Items, "skill", rel); got != "modified" {
 			t.Fatalf("dryRun=%v: action = %q, want modified", dryRun, got)
@@ -237,6 +257,9 @@ func TestRemove_ReleasesEditedSkill(t *testing.T) {
 	store, err := install.LoadMetadata(svc.SkillsSource)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := store.AuditAccepted[rel]; !slices.Equal(got, []string{"accepted"}) {
+		t.Errorf("accepted findings after release = %v", got)
 	}
 	if e := store.GetByPath(rel); e != nil {
 		t.Fatalf("unexpected metadata for released skill: %+v", e)
@@ -521,7 +544,7 @@ func TestPublishBundleSkills_KeepsEditMadeAfterPlanning(t *testing.T) {
 	}
 	file := filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md")
 	writeFile(t, file, "MY EDITS")
-	_, items, _, err := svc.publishBundleSkills(b, pi, nil, store, planned, nil, removed, false, nil)
+	_, items, _, err := svc.publishBundleSkills(b, pi, nil, store, planned, nil, removed, nil, applyBundleOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

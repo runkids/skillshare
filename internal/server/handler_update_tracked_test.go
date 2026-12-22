@@ -440,3 +440,18 @@ func TestUpdateAgent_TrackedRepoByFolder(t *testing.T) {
 		t.Fatalf("stream update = %+v, want %+v", got, want)
 	}
 }
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	s, src := newTestServer(t)
+	writeSizedSkill(t, src, "notes", 10)
+	writeSizedSkill(t, src, "tools/notes", 10)
+	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
+	names, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk())
+	if err != nil || len(names) != 1 || names[0] != "notes" {
+		t.Errorf("updatable skills = %v, err = %v", names, err)
+	}
+	got := s.updateSingleByKind("tools/notes", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "not found as tracked repo or updatable skill") {
+		t.Errorf("expected unowned skill to be rejected, got %+v", got)
+	}
+}

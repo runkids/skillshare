@@ -494,7 +494,7 @@ func (s *Service) applyPluginToWorkspace(
 		store.AcceptFindings(stg.plan.relPath, stg.accepted)
 	}
 
-	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, opts.force, items)
+	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
 	items = append(items, pubItems...)
 	warnings = append(warnings, pubWarnings...)
 	if err != nil {
@@ -890,8 +890,8 @@ func (s *Service) publishBundleSkills(
 	plannedSkills []plannedSkill,
 	staged []stagedSkill,
 	skillsToRemove []string,
-	force bool,
 	priorItems []ItemAction,
+	opts applyBundleOptions,
 ) (map[string]bool, []ItemAction, []string, error) {
 	root, err := sourcefs.Create(s.SkillsSource)
 	if err != nil {
@@ -959,10 +959,10 @@ func (s *Service) publishBundleSkills(
 
 	var removed []string
 	for _, rel := range skillsToRemove {
-		action := s.skillRemoval(store, rel, force)
+		action := s.skillRemoval(store, rel, opts.force)
 		items = append(items, action)
 		if action.Action == "modified" {
-			store.Remove(rel)
+			store.ForgetEntry(rel)
 			warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
 		} else {
 			removed = append(removed, rel)
@@ -1472,9 +1472,9 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		action := s.skillRemoval(store, rel, force)
 		res.Items = append(res.Items, action)
 		if action.Action == "modified" {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept (use --force to remove)", rel))
+			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
 			if !dryRun {
-				store.Remove(rel)
+				store.ForgetEntry(rel)
 			}
 			continue
 		}
