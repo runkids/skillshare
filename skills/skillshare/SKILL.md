@@ -116,8 +116,9 @@ remote dependencies with `install` without a source. For full flag details and a
 read [install.md](references/install.md) and [sync.md](references/sync.md).
 
 To use a local skills checkout in place, run `skillshare link <path> --enable`, then
-`sync`; `skillshare unlink <name>` moves only the link to trash and, in global mode,
-forgets its tracked-repository record and audit acceptances. A metadata warning means the link
+`sync`; `skillshare unlink <name>` moves only the link to trash and
+forgets the install records and audit acceptances at or below that name; in project
+mode, it leaves `config.yaml` as it is. A metadata warning means the link
 is gone but its record may remain; resolve the metadata error before installing again. Its target stays untouched. Read
 [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) for how such links are followed.
 
