@@ -309,9 +309,26 @@ func TestTargetProject_RemoveSharedSkills(t *testing.T) {
 			preview.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
 			sb.RunCLIInDir(root, "target", "remove", "cursor", "-p").AssertSuccess(t)
 
+			cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+			if strings.Contains(cfg, "cursor") || !strings.Contains(cfg, "codex") {
+				t.Fatal("expected only codex to remain in project config")
+			}
+			skills := filepath.Join(root, ".agents", "skills")
+			notes := filepath.Join(skills, "notes")
+			if mode == "merge" {
+				if !sb.IsSymlink(notes) {
+					t.Fatal("removing cursor should preserve the shared notes link")
+				}
+			} else if !sb.FileExists(filepath.Join(skills, sync.ManifestFile)) {
+				t.Fatal("removing cursor should preserve the shared copy manifest")
+			}
+			if got := sb.ReadFile(filepath.Join(notes, "SKILL.md")); got != "# Notes" {
+				t.Fatalf("shared skill after removal got %q", got)
+			}
+
 			sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "notes", "SKILL.md"), "# Revised notes")
 			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
-			if got := sb.ReadFile(filepath.Join(root, ".agents", "skills", "notes", "SKILL.md")); got != "# Revised notes" {
+			if got := sb.ReadFile(filepath.Join(notes, "SKILL.md")); got != "# Revised notes" {
 				t.Fatalf("remaining target got %q", got)
 			}
 		})
