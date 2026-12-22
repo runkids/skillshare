@@ -306,14 +306,16 @@ func TestHandlePatchConfig_ModeKeepsUnexpandedProjectPrefixedNamingValid(t *test
 
 // Raw shared edits must be valid together with registrations on this machine.
 func TestHandlePutConfig_LocalProjectConflicts(t *testing.T) {
-	for _, kind := range []string{"name", "mode"} {
+	for _, kind := range []string{"name", "hidden shared name", "mode"} {
 		t.Run(kind, func(t *testing.T) {
 			s, src := newTestServer(t)
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			root := filepath.Join(filepath.Dir(src), "app")
 			addProjectIn(t, s, root, "local")
 			raw := "source: " + src + "\nmode: merge\ntargets: {}\n"
-			if kind == "name" {
+			if kind == "hidden shared name" {
+				raw += "projects:\n  " + root + ": &shared\n    name: shared-app\n    targets: [claude]\n    skills: {}\n  " + root + "-other: *shared\n"
+			} else if kind == "name" {
 				if err := os.MkdirAll(root+"-other", 0755); err != nil {
 					t.Fatal(err)
 				}

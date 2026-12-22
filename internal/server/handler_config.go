@@ -188,7 +188,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		w2, validErr := config.ValidateConfig(testCfg)
 		if validErr == nil {
-			validErr = testCfg.ValidateProjects(testCfg.Projects)
+			validErr = testCfg.ValidateProjectsForSave(true)
 		}
 		if validErr == nil {
 			validErr = config.ValidateMCP(testCfg.MCP, config.MCPValidation{ConfigPath: s.configPath(), External: testCfg.Sources.MCP, Accounts: testCfg.AgentConfigDirTargets()})

@@ -84,6 +84,45 @@ func TestPrepareProjects_EffectiveAffected(t *testing.T) {
 	}
 }
 
+func TestPrepareProjects_RejectsSharedDuplicateHiddenByLocalRename(t *testing.T) {
+	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	shared := cfg.Projects[a]
+	local, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
+		p := shared
+		p.Name = "local-app"
+		l.SetLocal(a, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := local.Write(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
+		l.SetShared(b, shared)
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "both named") || layers.Write() == nil {
+		t.Errorf("layer edit did not reject shared duplicate: %v", err)
+	}
+	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {
+		p[b] = shared
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "both named") || c.Save.Write() == nil {
+		t.Errorf("project edit did not reject shared duplicate: %v", err)
+	}
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
+		t.Fatal("invalid candidate changed disk")
+	}
+}
+
 func TestPrepareProjects_RejectsEffectiveDuplicate(t *testing.T) {
 	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a: &shared\n    targets: [claude]\n    skills: {}\n  $ROOT/z: *shared\n")
 	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {

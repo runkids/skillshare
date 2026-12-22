@@ -72,6 +72,21 @@ func (l *ProjectLayers) SetLocal(root string, p ManagedProject) {
 	l.Local[root] = p
 }
 
+// ValidateProjectsForSave checks the effective projects and, when writing
+// config.yaml, the declarations a machine without local overrides will see.
+func (c *Config) ValidateProjectsForSave(writeShared bool) error {
+	if err := c.ValidateProjects(c.Projects); err != nil {
+		return err
+	}
+	if !writeShared || c.projectOverlay == nil || sameDeclarations(c.Projects, c.projectOverlay.shared) {
+		return nil
+	}
+	shared := *c
+	shared.Projects = c.projectOverlay.shared
+	shared.projectOverlay = nil
+	return shared.ValidateProjects(shared.Projects)
+}
+
 // PrepareProjectLayers snapshots an edit of both project layers without writing.
 // Write saves config.yaml before the local registry, so an interrupted write
 // keeps every project: one moved to config.yaml stays local until it is there.
@@ -159,7 +174,7 @@ func PrepareProjectLayers(path string, cfg *Config, edit func(*ProjectLayers) er
 	}
 	next.projectOverlay = &overlay
 	next.Targets = cfg.OwnTargets()
-	if err := next.ValidateProjects(next.Projects); err != nil {
+	if err := next.ValidateProjectsForSave(sharedChanged); err != nil {
 		c.Err = err
 		return c, err
 	}

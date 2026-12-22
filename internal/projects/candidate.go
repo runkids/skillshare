@@ -37,7 +37,7 @@ func PrepareProjects(path string, cfg *config.Config, mutate func(map[string]con
 	}
 	expanded := c.Save.Expanded
 	c.Affected = affectedProjects(cfg.Projects, expanded.Projects)
-	c.Err = expanded.ValidateProjects(expanded.Projects)
+	c.Err = expanded.ValidateProjectsForSave(true)
 	if c.Err == nil {
 		c.Err = validateProjectFilters(expanded.Projects)
 	}
