@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,8 +10,8 @@ import (
 	"skillshare/internal/utils"
 )
 
-// TargetSkills returns the skills a target actually loads, for analyze and
-// context-cost reports.
+// TargetSkillsWithNames returns selected skills and target folder names keyed
+// by source path for analyze and context-cost reports.
 //
 // A symlink-mode target exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
@@ -18,18 +19,9 @@ import (
 // skills its include/exclude and `targets:` filters let through, plus the
 // skills that already live in the target folder without coming from the
 // source (Local), which the tool loads just the same.
-func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
-	skills, _, err := TargetSkillsWithNames(name, target, defaultMode, sourcePath, discovered)
-	return skills, err
-}
-
-// TargetSkillsWithNames also returns target folder names keyed by source path.
 func TargetSkillsWithNames(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, map[string]string, error) {
 	sc := target.SkillsConfig()
-	mode := sc.Mode
-	if mode == "" {
-		mode = defaultMode
-	}
+	mode := cmp.Or(sc.Mode, defaultMode)
 	naming := config.EffectiveTargetNaming(sc.TargetNaming)
 	var resolved *TargetSkillResolution
 	var names map[string]string
@@ -54,29 +46,30 @@ func TargetSkillsWithNames(name string, target config.TargetConfig, defaultMode,
 		return nil, nil, err
 	}
 
-	local := localTargetSkills(sc.Path, sourcePath)
-	var skills []DiscoveredSkill
+	skills, err := SelectTargetSkills(discovered, name, sc)
+	if err != nil {
+		return nil, nil, err
+	}
 	if mode == "copy" && naming == "prefixed" {
-		occupied := make(map[string]bool, len(local))
-		for _, skill := range local {
-			occupied[skill.RelPath] = true
-		}
-		skills = make([]DiscoveredSkill, 0, len(resolved.Skills)+len(local))
-		for _, entry := range resolved.Skills {
-			skill := entry.Skill
-			// A local folder blocks migration, so sync keeps the legacy copy.
-			if copyName := entry.CopyName(); copyName != "" && !occupied[copyName] {
-				skill = renamedCopyContext(skill, copyName)
-			}
-			skills = append(skills, skill)
-		}
-	} else {
-		skills, err = SelectTargetSkills(discovered, name, sc)
+		manifest, err := ReadManifest(sc.Path)
 		if err != nil {
 			return nil, nil, err
 		}
+		// Pending and blocked renames still have the legacy copy on disk.
+		legacy := RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
+		copies := make(map[string]string)
+		for _, entry := range resolved.Skills {
+			if n := entry.CopyName(); n != "" && legacy[n] == "" {
+				copies[entry.Skill.SourcePath] = n
+			}
+		}
+		for i, skill := range skills {
+			if n := copies[skill.SourcePath]; n != "" {
+				skills[i] = renamedCopyContext(skill, n)
+			}
+		}
 	}
-	return append(skills, local...), names, nil
+	return append(skills, localTargetSkills(sc.Path, sourcePath)...), names, nil
 }
 
 // Reparse the rewrite because other fields can alias the name in YAML.

@@ -52,7 +52,7 @@ func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	symlinked, err := TargetSkills("claude", skillTarget(src, "symlink"), "merge", src, discovered)
+	symlinked, _, err := TargetSkillsWithNames("claude", skillTarget(src, "symlink"), "merge", src, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 		t.Errorf("symlink target: want kept + measured disabled off, got %+v", symlinked)
 	}
 
-	merged, err := TargetSkills("claude", skillTarget(t.TempDir(), "merge"), "merge", src, discovered)
+	merged, _, err := TargetSkillsWithNames("claude", skillTarget(t.TempDir(), "merge"), "merge", src, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := TargetSkills("claude", skillTarget(tgt, "merge"), "merge", src, discovered)
+	got, _, err := TargetSkillsWithNames("claude", skillTarget(tgt, "merge"), "merge", src, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 	}
 	off := false
 	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: tgt, Mode: "merge", Enabled: &off}}
-	got, err := TargetSkills("claude", target, "merge", src, discovered)
+	got, _, err := TargetSkillsWithNames("claude", target, "merge", src, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestTargetSkills_MergeSkipsHiddenFolders(t *testing.T) {
 	writeAnalyzeSkill(t, tgt, ".trash/123-abc/mine", "body")
 	writeAnalyzeSkill(t, tgt, ".system/not-codex", "body")
 
-	got, err := TargetSkills("claude", skillTarget(tgt, "merge"), "merge", src, nil)
+	got, _, err := TargetSkillsWithNames("claude", skillTarget(tgt, "merge"), "merge", src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestTargetSkills_MergeSkipsNestedHiddenFolders(t *testing.T) {
 	writeAnalyzeSkill(t, tgt, "group/kept", "body")
 	writeAnalyzeSkill(t, tgt, "group/.cache/old", "body")
 
-	got, err := TargetSkills("claude", skillTarget(tgt, "merge"), "merge", src, nil)
+	got, _, err := TargetSkillsWithNames("claude", skillTarget(tgt, "merge"), "merge", src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestTargetSkills_KeepsCodexSystemSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := TargetSkills("codex", skillTarget(tgt, "merge"), "merge", src, nil)
+	got, _, err := TargetSkillsWithNames("codex", skillTarget(tgt, "merge"), "merge", src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestTargetSkills_SkillsOffSkipsUnmanagedHiddenFolders(t *testing.T) {
 
 	off := false
 	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: tgt, Mode: "copy", Enabled: &off}}
-	got, err := TargetSkills("claude", target, "copy", src, nil)
+	got, _, err := TargetSkillsWithNames("claude", target, "copy", src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestTargetSkills_PrefixedCopyCountsRewrittenName(t *testing.T) {
 
 	target := skillTarget(t.TempDir(), "")
 	target.Skills.TargetNaming = "prefixed"
-	got, err := TargetSkills("claude", target, "copy", src, discovered)
+	got, _, err := TargetSkillsWithNames("claude", target, "copy", src, discovered)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("prefixed copy: got %+v, err %v", got, err)
 	}
@@ -253,6 +253,10 @@ func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
 	}{
 		{"alias", "name: &n notes\ndescription: *n", ""},
 		{"malformed", "name: notes\ndescription: Use when: writing notes", ""},
+		{"empty", "name: notes\ndescription: about notes", "notes"},
+		{"file", "name: notes\ndescription: about notes", "notes"},
+		{"link", "name: notes\ndescription: about notes", "notes"},
+		{"pending", "name: notes\ndescription: about notes", "notes"},
 		{"occupied", "name: notes\ndescription: about notes", "notes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -261,10 +265,7 @@ func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
 				t.Fatal(err)
 			}
-			writeAnalyzeSkill(t, repo, "notes", "body")
-			if err := os.WriteFile(filepath.Join(repo, "notes", "SKILL.md"), []byte("---\n"+tc.fields+"\n---\nbody"), 0644); err != nil {
-				t.Fatal(err)
-			}
+			writeSkillMD(t, filepath.Join(repo, "notes"), "---\n"+tc.fields+"\n---\nbody")
 			target := skillTarget(dst, "copy")
 			folder := "library-notes"
 			want := 1
@@ -273,25 +274,40 @@ func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
 				if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
 					t.Fatal(err)
 				}
-				writeAnalyzeSkill(t, dst, folder, "local")
+				path := filepath.Join(dst, folder)
+				var err error
+				switch tc.name {
+				case "occupied":
+					writeAnalyzeSkill(t, dst, folder, "local")
+					want++
+				case "empty":
+					err = os.Mkdir(path, 0755)
+				case "file":
+					err = os.WriteFile(path, nil, 0644)
+				case "link":
+					err = os.Symlink(t.TempDir(), path)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
 				folder = tc.legacy
-				want++
 			}
 			target.Skills.TargetNaming = "prefixed"
-			if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
-				t.Fatal(err)
+			if tc.name != "pending" {
+				if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+					t.Fatal(err)
+				}
 			}
 			content, err := os.ReadFile(filepath.Join(dst, folder, "SKILL.md"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			cost, _ := calcContextFromContent(content)
-			writeAnalyzeSkill(t, repo, "INVALID", "skipped")
 			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := TargetSkills("claude", target, "copy", src, discovered)
+			got, _, err := TargetSkillsWithNames("claude", target, "copy", src, discovered)
 			if err != nil || len(got) != want || got[0].Local {
 				t.Fatalf("skills: %+v, err %v", got, err)
 			}
@@ -299,5 +315,20 @@ func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
 				t.Errorf("got %d/%d, generated file %d/%d", got[0].DescChars, got[0].DescTokens, cost.DescChars, cost.DescTokens)
 			}
 		})
+	}
+}
+
+func TestTargetSkills_PrefixedCopyKeepsLintCandidates(t *testing.T) {
+	src := t.TempDir()
+	writeAnalyzeSkill(t, src, "INVALID", "body")
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := skillTarget(t.TempDir(), "copy")
+	target.Skills.TargetNaming = "prefixed"
+	got, _, err := TargetSkillsWithNames("claude", target, "copy", src, discovered)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("skills: %+v, err %v", got, err)
 	}
 }
