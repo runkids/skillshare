@@ -93,7 +93,8 @@ own config, so running `skillshare` inside that session needs `SKILLSHARE_CONFIG
 ## Alternatives Considered
 
 - Aliases or wrapper scripts: work today, with the repetition in steps 2 and 3.
-- Separate launcher files, as in livery: the account target already holds the same facts.
+- Separate launcher files, as [livery](https://github.com/bowd/livery) has: the account
+  target already holds the same facts.
 - Always removing API keys: some users log in with one, so `unset_env` is opt-in.
 
 ## Scope
