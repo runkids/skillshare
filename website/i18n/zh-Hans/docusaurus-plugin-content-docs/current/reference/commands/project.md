@@ -110,7 +110,7 @@ skillshare project remove shop-web --yes --json
 
 移除时会先分离 Skill，再删除项目。整个文件夹的链接会被删除；merge 模式的链接在 Source 内容仍存在时会变成本地副本；copy 模式的文件会保留，只删除其 manifest。仍被某个存续且启用的 Target 拥有的路径会被保留。
 
-移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。在不带 extension 的 `copy` 模式下，只会移除与 source 内容完全相同的普通文件，即使是 sync 从未复制过的你自己的文件。其他文件都会保留，包括复制之后 source 已更改的已投放副本。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
+移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。在不带 extension 的 `copy` 模式下，通常只会移除与 source 内容完全相同的普通文件，即使是 sync 从未复制过的你自己的文件。其他文件通常会保留，包括复制之后 source 已更改的已投放副本。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
 
 移除不会改动该文件夹在 `mcp.projects` 和 `hooks.projects` 下的设置，并会逐一给出警告。Dashboard 的 **Projects** 页会继续列出该文件夹；在那里再移除一次即可删除这些设置，或直接编辑 `config.yaml`。
 

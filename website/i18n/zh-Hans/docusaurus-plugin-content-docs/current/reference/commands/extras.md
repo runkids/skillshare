@@ -222,7 +222,7 @@ skillshare extras <name> --help
 | `--add-target <path>` | 为该 extra 添加一个新 target |
 | `--as <filename>` | `--add-target` 的 target 文件名（仅限单文件 extra；默认为 `file`） |
 | `--remove-target <path>` | 从该 extra 中移除一个 target（默认仅修改配置） |
-| `--prune` | 与 `--remove-target` 一起使用：同时删除该 target 下由 skillshare 管理的文件。对单文件 extra 则改为还原 target 文件。`symlink` target 仅在仍链接到该 extra 的来源时才会删除。在不带 extension 的 `copy` 模式下，只删除与来源内容完全相同的文件 |
+| `--prune` | 与 `--remove-target` 一起使用：同时删除该 target 下由 skillshare 管理的文件。对单文件 extra 则改为还原 target 文件。`symlink` target 仅在仍链接到该 extra 的来源时才会删除。在不带 extension 的 `copy` 模式下，通常只删除与来源内容完全相同的文件 |
 | `--target <path>` | Target 目录路径（对多 target 的 extra 使用 `--mode` 或筛选标志时必填；省略时 `--flatten`/`--no-flatten` 会应用于所有 target） |
 | `--project, -p` | 使用 project-mode extras（`.skillshare/`） |
 | `--global, -g` | 使用 global extras（`~/.config/skillshare/`） |
@@ -328,7 +328,7 @@ skillshare extras remove app@rules --prune
 - **Target 路径** 相对于项目文件夹，`.` 表示文件夹本身。文件夹内的绝对路径会以相对路径存储。离开文件夹的路径（如 `../x`）会被拒绝，并指出该文件夹。已有的 target 用两种写法都可以指定。
 - **Source。** 未指定 `--source` 创建的目录 extra 会得到 extras source 下的 `source: projects/<project>/<extra>`，因此两个目录 extra 不会共用项目的整个文件夹。单文件 extra 沿用项目的默认文件夹 `projects/<project>`。相对的 `--source` 以 extras source 为基准解析。
 - **最后一个 target 会保留。** 没有 `targets` 的 extra 会投放到项目文件夹，所以 `--remove-target` 会拒绝移除最后一个；请改为移除该 extra。目录 extra 不能对文件夹本身使用 `symlink` 模式。
-- `remove` 和 `--remove-target` 上的 **`--prune`** 会清除不再投放的内容：单个文件恢复原状，目录 extra 会失去 sync 放入的文件，extension target 会清除其生成且未经编辑的文件。在不带 extension 的 `copy` 模式下，只会移除与 source 内容完全相同的普通文件，即使是 sync 从未复制过的你自己的文件。其他文件都会保留，包括复制之后 source 已更改的已投放副本。不加 `--prune` 时文件会保留。文件夹缺失的项目也可以编辑。
+- `remove` 和 `--remove-target` 上的 **`--prune`** 会清除不再投放的内容：单个文件恢复原状，目录 extra 会失去 sync 放入的文件，extension target 会清除其生成且未经编辑的文件。在不带 extension 的 `copy` 模式下，通常只会移除与 source 内容完全相同的普通文件，即使是 sync 从未复制过的你自己的文件。其他文件通常会保留，包括复制之后 source 已更改的已投放副本。不加 `--prune` 时文件会保留。文件夹缺失的项目也可以编辑。
 - 在 dashboard 中，项目的 extras 在其页面的 **Extras** 标签页编辑：**Add extra**、**Edit target**、**Edit extra**（仅重命名；磁盘上不会移动任何东西）和 **Remove**（会询问是否把已投放的文件从项目文件夹中取走）。**Extras** 页面会列出它们，并链接到该标签页。
 
 ## Sync Mode

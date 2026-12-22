@@ -222,7 +222,7 @@ skillshare extras <name> --help
 | `--add-target <path>` | extra에 새 target 추가 |
 | `--as <filename>` | `--add-target`의 target 파일 이름 (single-file extra 전용, 기본값은 `file`) |
 | `--remove-target <path>` | extra에서 target 제거 (기본적으로 config 전용) |
-| `--prune` | `--remove-target`과 함께: 해당 target 아래의 skillshare 관리 파일도 삭제. single-file extra에서는 대신 target 파일을 복원. `symlink` target은 extra의 소스를 가리키는 링크일 때만 삭제. extension이 없는 `copy` mode에서는 소스와 내용이 같은 파일만 삭제 |
+| `--prune` | `--remove-target`과 함께: 해당 target 아래의 skillshare 관리 파일도 삭제. single-file extra에서는 대신 target 파일을 복원. `symlink` target은 extra의 소스를 가리키는 링크일 때만 삭제. extension이 없는 `copy` mode에서는 보통 소스와 내용이 같은 파일만 삭제 |
 | `--target <path>` | target 디렉터리 경로 (multi-target extra에서 `--mode`나 필터 플래그에 필요; 생략 시 `--flatten`/`--no-flatten`은 모든 target에 적용) |
 | `--project, -p` | 프로젝트 모드 extras 사용 (`.skillshare/`) |
 | `--global, -g` | 전역 extras 사용 (`~/.config/skillshare/`) |
@@ -328,7 +328,7 @@ skillshare extras remove app@rules --prune
 - **Target 경로**는 프로젝트 폴더 기준 상대 경로이고, `.`은 폴더 자체입니다. 폴더 안의 절대 경로는 상대 경로로 저장됩니다. `../x`처럼 폴더 밖으로 나가는 경로는 폴더를 알려 주며 거부됩니다. 기존 target은 두 형식 중 어느 쪽으로든 지정할 수 있습니다.
 - **Source.** `--source` 없이 만든 디렉터리 extra는 extras source 아래 `source: projects/<project>/<extra>`를 받으므로, 디렉터리 extra 두 개가 프로젝트 폴더 전체를 공유하는 일은 없습니다. single-file extra는 프로젝트의 기본 폴더 `projects/<project>`를 그대로 씁니다. 상대 경로 `--source`는 extras source 기준으로 해석됩니다.
 - **마지막 target은 남습니다.** `targets`가 없는 extra는 폴더에 배치되므로 `--remove-target`은 마지막 target을 거부합니다. 대신 extra를 제거하세요. 디렉터리 extra는 폴더 자체에 `symlink` 모드를 쓸 수 없습니다.
-- `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 뒤 편집되지 않은 파일을 지웁니다. extension이 없는 `copy` mode에서는 source와 내용이 같은 일반 파일만 제거되며, sync가 복사한 적 없는 사용자 파일도 내용이 같으면 제거됩니다. 그 밖의 파일은 남으며, 복사된 뒤 source가 바뀐 복사본도 남습니다. `--prune`이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
+- `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 뒤 편집되지 않은 파일을 지웁니다. extension이 없는 `copy` mode에서는 보통 source와 내용이 같은 일반 파일만 제거되며, sync가 복사한 적 없는 사용자 파일도 내용이 같으면 제거됩니다. 그 밖의 파일은 복사된 뒤 source가 바뀐 복사본을 포함해 보통 남습니다. `--prune`이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
 - 대시보드에서는 프로젝트의 extra를 그 프로젝트 페이지의 **Extras** 탭에서 편집합니다. **Add extra**, **Edit target**, **Edit extra**(이름 변경만 하며 디스크에서는 아무것도 옮기지 않음), **Remove**를 쓸 수 있고, Remove는 배치된 파일을 프로젝트 폴더에서 꺼낼지 묻습니다. **Extras** 페이지는 이들을 나열하고 그 탭으로 연결합니다.
 
 ## Sync Modes
