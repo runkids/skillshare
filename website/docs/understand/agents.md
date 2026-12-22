@@ -143,7 +143,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-If the agents source and target resolve to the same directory, orphan cleanup leaves links in that directory alone.
+Orphan cleanup works the same way — broken symlinks or copied files that no longer have a source are pruned automatically.
 
 ### Converting agents with an extension {#extensions}
 
