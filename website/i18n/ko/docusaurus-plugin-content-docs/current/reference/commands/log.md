@@ -44,7 +44,7 @@ skillshare log --no-tui | less    # 수동으로 pager에 파이프
 
 | Command | Log File |
 |---------|----------|
-| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `upgrade` | `operations.log` |
+| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `new`, `upgrade` | `operations.log` |
 | `audit` | `audit.log` |
 
 이 API들을 호출하는 Web UI 작업도 CLI 작업과 동일하게 기록됩니다.

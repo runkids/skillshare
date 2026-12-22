@@ -44,7 +44,7 @@ skillshare log --no-tui | less    # 手動でページャーにパイプする
 
 | コマンド | ログファイル |
 |---------|------|
-| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `upgrade` | `operations.log` |
+| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `new`, `upgrade` | `operations.log` |
 | `audit` | `audit.log` |
 
 これらの API を呼び出す Web UI のアクションも、CLI の操作と同じ方法で記録されます。
