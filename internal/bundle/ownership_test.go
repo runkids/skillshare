@@ -610,3 +610,27 @@ func TestRemove_FreshCloneIgnores(t *testing.T) {
 		}
 	}
 }
+
+func TestRemove_NestedSkillOwnership(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	req.Name, req.Into = "nested", "aws-cdk"
+	req.Skills.Include = StringList{"amazon-bedrock"}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child := store.GetExact("aws-cdk/amazon-bedrock"); child == nil || child.Bundle != "nested" {
+		t.Errorf("nested owner lost: %+v", child)
+	}
+}
