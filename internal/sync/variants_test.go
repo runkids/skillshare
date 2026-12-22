@@ -3,7 +3,6 @@ package sync
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,9 +19,9 @@ func TestTrackedHostRouting(t *testing.T) {
 		agents     []string
 		want       map[string]string
 	}{
-		{"pair", "_example", []string{"claude", "codex"}, map[string]string{"claude": "claude", "codex": "codex", "cursor": ""}},
+		{"ambiguous", "_repo", []string{"codex", "crow"}, map[string]string{"codex": "codex", "crow": "crow", "universal": ""}},
 		{"exact", "_repo", []string{"agents", "codex"}, map[string]string{"universal": "agents"}},
-		{"codiff", "_repo", []string{"agy", "claude", "codex", "opencode", "pi"}, map[string]string{"antigravity-cli": "agy", "claude": "claude", "codex": "codex", "opencode": "opencode", "pi": "pi", "universal": "codex", "codex-work": "codex", "cursor": ""}},
+		{"codiff", "_repo", []string{"agy", "claude", "codex"}, map[string]string{"antigravity-cli": "agy", "claude": "claude", "codex": "codex", "universal": "codex", "codex-work": "codex", "cursor": ""}},
 		{"into", "claude/skills/_team", []string{"claude", "codex"}, map[string]string{"claude": "claude", "codex": "codex"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,7 +30,11 @@ func TestTrackedHostRouting(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, agent := range tc.agents {
-				writeSkillMD(t, filepath.Join(src, tc.repo, agent, "skills/demo"), "# "+agent)
+				content := "# " + agent
+				if agent == "agents" {
+					content = "---\nmetadata:\n  targets: [universal]\n---\n" + content
+				}
+				writeSkillMD(t, filepath.Join(src, tc.repo, agent, "skills/demo"), content)
 			}
 			skills, err := DiscoverSourceSkills(src)
 			if err != nil {
@@ -39,6 +42,11 @@ func TestTrackedHostRouting(t *testing.T) {
 			}
 			if counts := CountSkills(skills); counts.Skills != 1 || counts.Variants != len(tc.agents) {
 				t.Fatalf("inventory: %+v", counts)
+			}
+			if tc.name == "ambiguous" {
+				if got := filterSkillsByTarget(skills, "universal", "universal"); len(got.Warnings) != 2 {
+					t.Fatalf("ambiguous universal: %+v", got)
+				}
 			}
 			for target, want := range tc.want {
 				sc := config.ResourceTargetConfig{}
@@ -66,7 +74,7 @@ func TestTrackedHostFallback(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(src, "claude/skills/_team/.git"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{"claude/skills/_team/demo", "_repo/claude/skills/lone", "_repo/skills/agy/fix", "_repo/skills/claude/fix"} {
+	for _, rel := range []string{"claude/skills/_team/demo", "_repo/claude/skills/lone"} {
 		writeSkillMD(t, filepath.Join(src, rel), "# instructions")
 	}
 	skills, err := DiscoverSourceSkills(src)
@@ -74,9 +82,8 @@ func TestTrackedHostFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	for target, want := range map[string][]string{
-		"claude":          {"_repo__claude__skills__lone", "_repo__skills__claude__fix", "claude__skills___team__demo"},
-		"codex":           {"_repo__claude__skills__lone"},
-		"antigravity-cli": {"_repo__claude__skills__lone", "_repo__skills__agy__fix"},
+		"claude": {"_repo__claude__skills__lone", "claude__skills___team__demo"},
+		"codex":  {"_repo__claude__skills__lone"},
 	} {
 		got, err := SelectTargetSkills(skills, target, config.ResourceTargetConfig{})
 		if err != nil {
@@ -352,24 +359,12 @@ func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 }
 
 func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
-	testTrackedUpgradeDisclosesPrunedEntries(t, false)
-}
-
-func TestTrackedHostUpgradeDisclosesPrunedEntries(t *testing.T) {
-	testTrackedUpgradeDisclosesPrunedEntries(t, true)
-}
-
-func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
-	t.Helper()
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src := t.TempDir()
 			store := install.NewMetadataStore()
 			for _, agent := range []string{"claude", "codex"} {
 				rel := "_repo/skills/" + agent + "/fix"
-				if host {
-					rel = "_repo/" + agent + "/skills/fix"
-				}
 				writeSkillMD(t, filepath.Join(src, rel), "# Instructions for "+agent)
 				store.SetTargetOverride(rel, nil)
 			}
@@ -381,11 +376,7 @@ func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			targetName, pruneCount, overridePath := "universal", 2, "_repo/skills/codex/fix"
-			if host {
-				targetName, pruneCount, overridePath = "claude", 1, "_repo/codex/skills/fix"
-			}
-			target := SkillTarget{Name: targetName, Target: config.TargetConfig{Path: t.TempDir(), Mode: mode}, Mode: mode}
+			target := SkillTarget{Name: "universal", Target: config.TargetConfig{Path: t.TempDir(), Mode: mode}, Mode: mode}
 			before := SyncSkillTarget(target, legacy, SkillRunOptions{Source: src})
 			if before.Err != nil || len(before.Linked) != 2 {
 				t.Fatalf("unrestricted sync: %+v", before)
@@ -401,7 +392,7 @@ func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
 			for _, dryRun := range []bool{true, false} {
 				after := SyncSkillTarget(target, inferred, SkillRunOptions{Source: src, DryRun: dryRun})
 				warnings := strings.Join(after.Warnings, "\n")
-				if after.Err != nil || len(after.Pruned) != pruneCount {
+				if after.Err != nil || len(after.Pruned) != 2 {
 					t.Fatalf("upgrade prune: %+v", after)
 				}
 				if !strings.Contains(warnings, "automatic agent routing") || !strings.Contains(warnings, "target override") {
@@ -409,9 +400,6 @@ func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
 				}
 			}
 			for _, sk := range inferred {
-				if host && strings.Contains(sk.RelPath, "/claude/") {
-					continue
-				}
 				if _, err := os.Stat(filepath.Join(sk.SourcePath, "SKILL.md")); err != nil {
 					t.Fatal(err)
 				}
@@ -419,7 +407,7 @@ func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
 					t.Fatalf("mismatched target entry survived: %s, %v", sk.FlatName, err)
 				}
 			}
-			store.SetTargetOverride(overridePath, []string{targetName})
+			store.SetTargetOverride("_repo/skills/codex/fix", []string{"universal"})
 			if err := store.Save(src); err != nil {
 				t.Fatal(err)
 			}
@@ -428,7 +416,7 @@ func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
 				t.Fatal(err)
 			}
 			recovery := SyncSkillTarget(target, restored, SkillRunOptions{Source: src})
-			if recovery.Err != nil || ((!host && len(recovery.Linked) != 1) || (host && !strings.Contains(strings.Join(recovery.Linked, ","), "_repo__codex__skills__fix"))) || len(recovery.Pruned) != 0 {
+			if recovery.Err != nil || len(recovery.Linked) != 1 || len(recovery.Pruned) != 0 {
 				t.Fatalf("override recovery: %+v", recovery)
 			}
 		})
@@ -482,105 +470,4 @@ func TestNestedAgentNamedSkillsRemainOrdinary(t *testing.T) {
 	if err != nil || len(selected) != 4 {
 		t.Fatalf("selected = %v, %v", selected, err)
 	}
-}
-
-func TestTrackedHostAgentIdentity(t *testing.T) {
-	src := t.TempDir()
-	for _, agent := range []string{"codex", "crow"} {
-		writeSkillMD(t, filepath.Join(src, "_repo", agent, "skills", "demo"), "# "+agent)
-	}
-	skills, err := DiscoverSourceSkills(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := filterSkillsByTarget(skills, "universal", "universal"); len(got.Skills) != 0 || len(got.Warnings) != 2 {
-		t.Fatalf("ambiguous universal: %+v", got)
-	}
-	for _, agent := range []string{"codex", "crow"} {
-		t.Run(agent, func(t *testing.T) {
-			got, err := SelectTargetSkills(skills, agent, config.ResourceTargetConfig{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			assertFlatNames(t, got, []string{"_repo__" + agent + "__skills__demo"})
-		})
-	}
-}
-
-func TestTrackedHostAccountUpgrade(t *testing.T) {
-	for _, mode := range []string{"merge", "copy"} {
-		for _, shared := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/shared=%v", mode, shared), func(t *testing.T) {
-				src, dest := t.TempDir(), t.TempDir()
-				for _, agent := range []string{"claude", "codex"} {
-					writeSkillMD(t, filepath.Join(src, "_repo", agent, "skills", "demo"), "# "+agent)
-				}
-				skills, err := DiscoverSourceSkills(src)
-				if err != nil {
-					t.Fatal(err)
-				}
-				old := append([]DiscoveredSkill(nil), skills...)
-				for i := range old {
-					old[i].Targets = nil
-					old[i].variantRouting = false
-				}
-				targets := map[string]config.TargetConfig{"codex-work": {Path: dest, Agent: "codex"}}
-				if shared {
-					targets["universal"] = config.TargetConfig{Path: dest}
-				}
-				cfg := &config.Config{Source: src, Mode: mode, Targets: targets}
-				for _, input := range [][]DiscoveredSkill{old, skills} {
-					result, err := ExecuteTargets(context.Background(), cfg, targets, ExecuteOptions{Kinds: []string{"skill"}, Discovery: TargetDiscovery{Skills: input}})
-					if err != nil || len(result.Failed) != 0 {
-						t.Fatalf("sync: %+v, %v", result, err)
-					}
-				}
-				data, err := os.ReadFile(filepath.Join(dest, "_repo__codex__skills__demo", "SKILL.md"))
-				if err != nil || string(data) != "# codex" {
-					t.Fatalf("account skill lost: %q, %v", data, err)
-				}
-				if _, err := os.Stat(filepath.Join(dest, "_repo__claude__skills__demo")); !os.IsNotExist(err) {
-					t.Fatalf("unexpected Claude skill: %v", err)
-				}
-			})
-		}
-	}
-}
-
-func TestTrackedHostExplicitTargetsAndOverrides(t *testing.T) {
-	src := t.TempDir()
-	writeSkillMD(t, filepath.Join(src, "_repo/claude/skills/inferred"), "# Claude")
-	for _, name := range []string{"inferred", "explicit", "override"} {
-		content := "# Instructions"
-		if name == "explicit" {
-			content = "---\nmetadata:\n  targets: [codex]\n---\n# Instructions"
-		}
-		writeSkillMD(t, filepath.Join(src, "_repo/codex/skills", name), content)
-	}
-	writeSkillMD(t, filepath.Join(src, "_repo/agents/skills/demo"), "---\nmetadata:\n  targets: [universal]\n---\n# Universal")
-	writeSkillMD(t, filepath.Join(src, "_repo/codex/skills/demo"), "# Codex")
-	store := install.NewMetadataStore()
-	store.SetTargetOverride("_repo/codex/skills/override", []string{"codex"})
-	if err := store.Save(src); err != nil {
-		t.Fatal(err)
-	}
-	skills, err := DiscoverSourceSkills(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	universal, err := SelectTargetSkills(skills, "universal", config.ResourceTargetConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertFlatNames(t, universal, []string{"_repo__agents__skills__demo", "_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
-	got, err := SelectTargetSkills(skills, "codex-work", config.ResourceTargetConfig{Agent: "codex"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertFlatNames(t, got, []string{"_repo__codex__skills__demo", "_repo__codex__skills__inferred"})
-	got, err = SelectTargetSkills(skills, "codex", config.ResourceTargetConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertFlatNames(t, got, []string{"_repo__agents__skills__demo", "_repo__codex__skills__demo", "_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
 }

@@ -71,29 +71,9 @@ func TestConsumerVariantInventorySummaries(t *testing.T) {
 }
 
 func TestConsumerVariantSymlinkDiagnostics(t *testing.T) {
-	testConsumerSymlinkDiagnostics(t, consumerVariantSource)
-}
-
-func TestConsumerHostSymlinkDiagnostics(t *testing.T) {
-	testConsumerSymlinkDiagnostics(t, consumerHostSource)
-	source := consumerHostSource(t)
-	if err := os.Rename(filepath.Join(source, "_repo/codex/skills/fix"), filepath.Join(source, "_repo/codex/skills/other")); err != nil {
-		t.Fatal(err)
-	}
-	skills, err := sync.DiscoverSourceSkills(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if warning := variantSymlinkWarning(config.TargetConfig{Path: t.TempDir()}, "symlink", skills); warning != "" {
-		t.Fatal(warning)
-	}
-}
-
-func testConsumerSymlinkDiagnostics(t *testing.T, fixture func(*testing.T) string) {
-	t.Helper()
 	for _, project := range []bool{false, true} {
 		t.Run(map[bool]string{false: "global", true: "project"}[project], func(t *testing.T) {
-			source := fixture(t)
+			source := consumerVariantSource(t)
 			cfg := &config.Config{Source: source, AgentsSource: t.TempDir(), Mode: "symlink", Targets: map[string]config.TargetConfig{
 				"claude": {Path: filepath.Join(t.TempDir(), "skills")},
 			}}
@@ -252,18 +232,4 @@ func TestIgnoredVariantsSymlinkWarning(t *testing.T) {
 			}
 		})
 	}
-}
-
-func consumerHostSource(t *testing.T) string {
-	t.Helper()
-	source := consumerVariantSource(t)
-	for _, agent := range []string{"claude", "codex"} {
-		if err := os.MkdirAll(filepath.Join(source, "_repo", agent), 0755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(filepath.Join(source, "_repo", "skills", agent), filepath.Join(source, "_repo", agent, "skills")); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return source
 }

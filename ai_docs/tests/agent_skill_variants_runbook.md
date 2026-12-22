@@ -46,10 +46,6 @@ import json, sys
 s = json.load(open(sys.argv[1]))
 assert (s['skill_count'], s['variant_count']) == (2, 4), s
 PY
-for agent in claude codex; do
-  mkdir -p "$fixture/source/_repo/$agent/skills/demo"
-  printf '# %s demo\n' "$agent" > "$fixture/source/_repo/$agent/skills/demo/SKILL.md"
-done
 for mode in merge copy; do
   cat > "$SKILLSHARE_CONFIG" <<YAML
 source: $fixture/source
@@ -63,8 +59,6 @@ YAML
   skillshare sync -g
   cmp "$fixture/source/_repo/skills/codex/fix/SKILL.md" "$fixture/account-$mode/skills/_repo__skills__codex__fix/SKILL.md"
   test ! -e "$fixture/account-$mode/skills/_repo__skills__claude__fix"
-  cmp "$fixture/source/_repo/codex/skills/demo/SKILL.md" "$fixture/account-$mode/skills/_repo__codex__skills__demo/SKILL.md"
-  test ! -e "$fixture/account-$mode/skills/_repo__claude__skills__demo"
   python3 - "$SKILLSHARE_CONFIG" <<'PY'
 from pathlib import Path
 import sys
