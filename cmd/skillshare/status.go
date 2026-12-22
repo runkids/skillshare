@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 	gosync "sync"
 
 	"skillshare/internal/audit"
@@ -219,20 +218,16 @@ func dirExists(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// countSourceAgents counts the agent files at the top of agentsSource, or
-// returns -1 when the folder does not exist.
+// countSourceAgents returns -1 when the agents folder is missing or unreadable.
 func countSourceAgents(agentsSource string) int {
-	entries, err := os.ReadDir(agentsSource)
+	if !dirExists(agentsSource) {
+		return -1
+	}
+	agents, err := resource.AgentKind{}.Discover(agentsSource)
 	if err != nil {
 		return -1
 	}
-	count := 0
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			count++
-		}
-	}
-	return count
+	return len(agents)
 }
 
 func buildSkillignoreJSON(stats *skillignore.IgnoreStats) *statusJSONSourceIgnore {

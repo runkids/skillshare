@@ -55,3 +55,25 @@ func TestAgentStatusPreservedFallbackCopy(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCountSourceAgents(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  int
+	}{
+		{"missing", nil, -1},
+		{"nested", []string{"team/reviewer.md", "team/writer.md"}, 2},
+		{"readme only", []string{"README.md"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "agents")
+			for _, file := range tc.files {
+				writeTestFile(t, root, file, "# Instructions")
+			}
+			if got := countSourceAgents(root); got != tc.want {
+				t.Errorf("countSourceAgents() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

@@ -232,14 +232,6 @@
     "note": "Compare current target entries against backup"
   },
   {
-    "file": "cmd/skillshare/status.go",
-    "function": "countSourceAgents",
-    "callee": "os.ReadDir",
-    "root": "agentsSource",
-    "reason": "agents",
-    "note": "Count agent source entries"
-  },
-  {
     "file": "cmd/skillshare/target.go",
     "function": "copiesLeftWarning",
     "callee": "os.ReadDir",
