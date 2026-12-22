@@ -707,7 +707,14 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
 func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
-	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	source := s.cfg.EffectiveSkillsSource()
+	if ssync.ClassifyTargetRoot(path, source) == ssync.TargetRootSourceLink {
+		if err := ssync.RestoreFolderLink(path, source); err != nil {
+			return ssync.DetachReport{}, http.StatusInternalServerError, err
+		}
+		return ssync.DetachReport{Removed: []string{path}, CopiedBack: []string{path}}, 0, nil
+	}
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: source})
 	if err != nil {
 		return report, http.StatusInternalServerError, err
 	}

@@ -442,9 +442,11 @@ func skillsUnlinkKind(path, sourcePath string) unlinkKind {
 	case sync.TargetRootExternalLink:
 		return unlinkSkillLinks
 	case sync.TargetRootPlain:
-		if info, err := os.Lstat(path); err == nil && info.IsDir() {
-			return unlinkSkillLinks
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) || (err == nil && !info.IsDir()) {
+			return unlinkNothing
 		}
+		return unlinkSkillLinks
 	}
 	return unlinkNothing
 }

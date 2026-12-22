@@ -161,6 +161,18 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 
 		links = append(links, skillPath)
 		if _, err := os.Stat(absLink); os.IsNotExist(err) {
+			// An unavailable linked checkout can hide a whole group of skills.
+			rel, relErr := filepath.Rel(absSource, absLink)
+			if relErr != nil {
+				return relErr
+			}
+			first, _, _ := strings.Cut(rel, string(filepath.Separator))
+			entryPath := filepath.Join(absSource, first)
+			if _, err := os.Lstat(entryPath); err == nil {
+				if _, err := os.Stat(entryPath); err != nil {
+					return fmt.Errorf("inspect %s: %w", entryPath, err)
+				}
+			}
 			continue
 		} else if err != nil {
 			return fmt.Errorf("inspect %s: %w", absLink, err)

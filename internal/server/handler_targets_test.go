@@ -879,3 +879,46 @@ func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
 		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleRemoveTarget_FolderLink(t *testing.T) {
+	for _, name := range []string{"success", "copy failure"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "skills")
+			s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+			addSkill(t, source, "alpha")
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
+			want := http.StatusOK
+			if name == "copy failure" {
+				want = http.StatusInternalServerError
+				if err := os.Symlink(filepath.Join(source, "missing"), filepath.Join(source, "alpha", "broken")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != want {
+				t.Fatalf("expected %d, got %d: %s", want, rr.Code, rr.Body.String())
+			}
+			if want == http.StatusOK {
+				if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+					t.Fatalf("expected restored directory, got %v, %v", info, err)
+				}
+				if _, err := os.Stat(filepath.Join(path, "alpha", "SKILL.md")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if _, err := os.Readlink(path); err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := s.cfg.Targets["claude"]; !ok {
+					t.Fatal("lost target after copy failure")
+				}
+			}
+		})
+	}
+}
