@@ -220,7 +220,7 @@ skillshare diff agents claude      # 特定の Target
 skillshare diff agents --json      # JSON 出力
 ```
 
-Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
+Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイル、[フラット名が重複している](/docs/reference/commands/sync#agent-sync)ため sync がスキップする agent を表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
 
 ---
 
@@ -262,9 +262,9 @@ skillshare diff --json
 }
 ```
 
-`sync` がその target に対して行うことがない場合、`synced` は `true` です。`"is_sync": false` の項目（target にだけ存在するフォルダーなど）は引き続き一覧に表示されますが、`false` にはしません。テキスト出力でも、local-only フォルダーだけの target は同期済みとして扱われます。
+`sync` がその target に対して行うことがない場合、`synced` は `true` です。`"is_sync": false` の項目（target にだけ存在するフォルダーなど）は引き続き一覧に表示されますが、`skip` の項目を除き、`false` にはしません。テキスト出力でも、local-only フォルダーだけの target は同期済みとして扱われます。
 
-`action` は `add`、`modify`、`remove`、`kept` のいずれかです。`kept` は、現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill が以前の名前のまま残り、sync がそのフォルダーに触れないことを示します。
+`action` は `add`、`modify`、`remove`、`kept`、`skip` のいずれかです。`skip` は、フラット名が重複する 2 つの agent など、修正するまで sync が対象から外すものを示し、理由は `reason` に表示されます。`kept` は、現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill が以前の名前のまま残り、sync がそのフォルダーに触れないことを示します。
 
 ## 関連項目
 

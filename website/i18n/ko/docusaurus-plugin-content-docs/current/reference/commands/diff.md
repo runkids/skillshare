@@ -220,7 +220,7 @@ skillshare diff agents claude      # 특정 target
 skillshare diff agents --json      # JSON 출력
 ```
 
-Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan 링크와 agent 사본, local-only agent file을 표시합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
+Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan 링크와 agent 사본, local-only agent file, 그리고 [flat 이름이 겹쳐](/docs/reference/commands/sync#agent-sync) sync가 건너뛰는 agent를 표시합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
 
 ---
 
@@ -262,9 +262,9 @@ skillshare diff --json
 }
 ```
 
-`sync`가 해당 target에서 할 일이 없으면 `synced`는 `true`입니다. `"is_sync": false` 항목(target에만 있는 폴더 등)은 계속 목록에 표시되지만 `false`로 만들지 않습니다. 텍스트 출력에서도 local-only 폴더만 있는 target은 동기화된 것으로 취급합니다.
+`sync`가 해당 target에서 할 일이 없으면 `synced`는 `true`입니다. `"is_sync": false` 항목(target에만 있는 폴더 등)은 계속 목록에 표시되지만, `skip` 항목을 제외하면 `false`로 만들지 않습니다. 텍스트 출력에서도 local-only 폴더만 있는 target은 동기화된 것으로 취급합니다.
 
-`action`은 `add`, `modify`, `remove`, `kept` 중 하나입니다. `kept`는 현재 `target_naming`이 skill에 주는 이름을 로컬 폴더가 사용 중이라 skill이 이전 이름으로 남고 sync가 그 폴더를 건드리지 않는다는 뜻입니다.
+`action`은 `add`, `modify`, `remove`, `kept`, `skip` 중 하나입니다. `skip`은 flat 이름이 겹치는 두 agent처럼 문제를 고칠 때까지 sync가 제외하는 항목을 나타내며, 이유는 `reason`에 표시됩니다. `kept`는 현재 `target_naming`이 skill에 주는 이름을 로컬 폴더가 사용 중이라 skill이 이전 이름으로 남고 sync가 그 폴더를 건드리지 않는다는 뜻입니다.
 
 ## 참고
 

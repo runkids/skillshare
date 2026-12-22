@@ -220,7 +220,7 @@ skillshare diff agents claude      # 特定 target
 skillshare diff agents --json      # JSON 輸出
 ```
 
-Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
+Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本、本機獨有的 agent 檔案，以及因[扁平名稱相同](/docs/reference/commands/sync#agent-sync)而被 sync 略過的 agents。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
 
 ---
 
@@ -262,9 +262,9 @@ skillshare diff --json
 }
 ```
 
-當 `sync` 對該 target 無事可做時，`synced` 為 `true`。`"is_sync": false` 的項目（例如只存在於 target 的資料夾）仍會列出，但不會讓它變成 `false`。文字輸出同樣把只有 local-only 資料夾的 target 視為已同步。
+當 `sync` 對該 target 無事可做時，`synced` 為 `true`。`"is_sync": false` 的項目（例如只存在於 target 的資料夾）仍會列出，但除了 `skip` 項目外，不會讓它變成 `false`。文字輸出同樣把只有 local-only 資料夾的 target 視為已同步。
 
-`action` 為 `add`、`modify`、`remove` 或 `kept`。`kept` 表示本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊名稱下，sync 不會變動該資料夾。
+`action` 為 `add`、`modify`、`remove`、`kept` 或 `skip`。`skip` 表示在你修正之前 sync 會略過的內容，例如扁平名稱相同的兩個 agents；原因見 `reason`。`kept` 表示本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊名稱下，sync 不會變動該資料夾。
 
 ## 另請參閱
 
