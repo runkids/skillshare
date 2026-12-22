@@ -413,7 +413,8 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 	case errors.As(err, &opErr) && opErr.Stage == update.StagePull:
 		item.Action = "error"
 		item.Message = opErr.Err.Error()
-		if !force && !errors.Is(err, install.ErrLinkOutside) {
+		var conflict *update.CommitsConflictError
+		if !force && !errors.Is(err, install.ErrLinkOutside) && !errors.As(err, &conflict) {
 			item.Message += " (try force update)"
 		}
 		return item

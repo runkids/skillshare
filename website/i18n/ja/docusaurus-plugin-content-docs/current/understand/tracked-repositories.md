@@ -213,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# Force update (discard local changes)
+# Force update (discard uncommitted changes)
 skillshare update team-skills -p --force
 
 # Uninstall
