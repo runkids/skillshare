@@ -26,16 +26,25 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
 ```
 
 - Let `plugin add` and named `plugin update` save the policy and literal tag
-  prefix in shared configuration. Default the prefix to `v`, allow an empty
-  prefix for bare versions, and reject conflicting ref and release options.
-  Setting an explicit `--source-ref` clears the release policy and restores
-  normal ref tracking. For example, use `--source-ref main` to follow main.
-  In the dashboard, offer the same choice and prefix field when adding
-  or editing a plugin. Preserve the policy on unrelated edits.
+  prefix as new fields in the shared plugin config. A Skillshare version
+  without this feature rejects unknown plugin fields, so it can't load that
+  config: every machine sharing it upgrades first. Default the prefix to `v`,
+  allow an empty prefix for bare versions, and refuse `--source-ref` and the
+  release options in the same command. `--track release` clears a saved
+  `source_ref`. Setting an explicit `--source-ref` clears the release policy
+  and restores normal ref tracking. For example, use `--source-ref main` to
+  follow main. In the dashboard, offer the same choice and prefix field when
+  adding or editing a plugin. Preserve the policy on unrelated edits. A
+  package added without choosing agents keeps the policy, and agents chosen
+  later use it.
 - Resolve published GitHub releases for that repository, across pages. Exclude
   drafts and prereleases. Strip the exact prefix and choose the highest stable
   SemVer, ignoring unrelated tags. For example, given `codex-v0.7.1`,
   `codex-v0.8.0-rc.1` and `claude-code-v3.12.0`, select `codex-v0.7.1`.
+- Since [#1407](https://github.com/runkids/skillshare/pull/1407), a Claude
+  marketplace `git-subdir` entry can name its own ref, which Skillshare saves
+  and follows. A release policy takes precedence over that ref: read the
+  plugin folder at the selected release tag.
 - On a new machine, `plugin sync` resolves the saved release policy before
   installing. Sync also reconciles a changed policy. Routine sync of an
   installed binding with unchanged policy does not advance the release.
@@ -44,14 +53,20 @@ skillshare plugin update kata-codex --target codex --track release --tag-prefix 
   selected tag and commit in the CLI, JSON and dashboard. Save the applied tag
   alongside the local commit and digest. Reuse the existing source review and
   install checks. Apply only the commit reviewed for that operation.
-- Skip reinstallation when the applied tag and commit still match. Refuse
+- Skip reinstallation when the applied tag and commit still match.
+  A new matching release advances the saved tag and commit even when the
+  plugin's files are identical. While the tag prefix is unchanged, refuse
   a changed commit for the same tag or a lower release version. A user who
-  wants that exact commit can pin its SHA separately.
+  wants that exact commit can pin its SHA separately. Changing the prefix
+  counts as switching to releases.
 - When switching an existing install to releases would replace a commit
-  outside the release history, show both commits and leave the switch pending
-  in sync and `update --all`. Require a named update with the reviewed
-  `--revision` token to apply it. Reject a stale preview. This also covers
-  a branch ahead of the release with the same manifest version.
+  outside the release history (not an ancestor of the selected release's
+  commit), show both commits and leave the switch pending in sync and
+  `update --all`. Require a named update with the reviewed `--revision` token
+  to apply it. Reject a stale preview. This also covers a branch ahead of the
+  release with the same manifest version. Plugin checkouts are shallow
+  (`--depth 1`), so this check fetches history; when it can't, the switch
+  waits for review.
 - On a failed lookup or no matching release, report the affected binding,
   leave it untouched and continue other updates. Never fall back to HEAD.
   A release can still require native hook approval.
@@ -69,6 +84,16 @@ Reject unsupported release policies before writing configuration.
   the updater runs, including later commits.
 - Git tags alone are portable, but a maintainer may tag a build before
   publishing it or mark the release as a prerelease.
+- Following the ref a Claude marketplace entry declares (#1407) covers only
+  Claude, and the publisher picks the ref.
+- A release branch followed with `--source-ref` works today, but the publisher
+  must keep one per plugin. Kata has one for Claude Code
+  (`release/claude-code`), but its Codex entry points at a folder on the
+  default branch.
+- A script that picks a tag from `gh release list` and runs
+  `plugin update NAME --source-ref TAG` works today, but each user rebuilds
+  prefix filtering and version ordering. It runs once per plugin because
+  `--source-ref` can't be combined with `--all`.
 
 ## Scope
 
@@ -83,7 +108,8 @@ and a failed lookup or moved tag preserves the previous installation.
 Test first sync on a second machine with a newer default branch and verify
 it installs the selected release or reports a lookup error. Check that a
 branch ahead of the release stays installed until a named update applies
-the previewed revision.
+the previewed revision. Cover a saved pin switching to releases, a prefix
+change, and a `git-subdir` entry installing from the release tag.
 
 ## Open Questions
 
