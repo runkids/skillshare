@@ -584,7 +584,7 @@ func buildAnalyzeEntries(
 	}
 
 	slices.SortFunc(entries, func(a, b analyzeTargetEntry) int {
-		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
+		return cmp.Or(cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars), cmp.Compare(a.Name, b.Name))
 	})
 
 	return entries, nil
@@ -604,42 +604,19 @@ func truncateName(name string, maxLen int) string {
 }
 
 type analyzeGroupKey struct {
-	skillCount                int
-	alwaysLoaded, onDemandMax analyzeCharTokens
-	skills, usage             string
+	skills, usage string
 }
 
 func (e analyzeTargetEntry) groupKey() analyzeGroupKey {
-	names := make([]string, len(e.Skills))
+	lines := make([]string, len(e.Skills))
 	for i, skill := range e.Skills {
-		names[i] = skill.Name
+		lines[i] = fmt.Sprintf("%q:%d:%d", skill.Name, skill.DescriptionTokens, skill.BodyTokens)
 	}
-	slices.Sort(names)
-	return analyzeGroupKey{
-		skillCount:   e.SkillCount,
-		alwaysLoaded: e.AlwaysLoaded,
-		onDemandMax:  e.OnDemandMax,
-		skills:       strings.Join(names, "\x00"),
-		usage:        usageKey(e),
-	}
+	slices.Sort(lines)
+	return analyzeGroupKey{skills: strings.Join(lines, "\n"), usage: usageKey(e)}
 }
 
-func allTargetsIdentical(entries []analyzeTargetEntry) bool {
-	if len(entries) <= 1 {
-		return false
-	}
-	first := entries[0].groupKey()
-	for _, e := range entries[1:] {
-		if e.groupKey() != first {
-			return false
-		}
-	}
-	return true
-}
-
-// printAnalyzeSection prints one target, or several with identical
-// skills, totals and usage, as a section: token rows and, when showTopN is set, the
-// largest descriptions.
+// printAnalyzeSection prints a group's token rows and optional largest descriptions.
 func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first bool) {
 	if !first {
 		fmt.Println()
@@ -685,19 +662,10 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 	}
 }
 
-// printAnalyze prints every target, folding targets with identical numbers
-// into one section.
+// printAnalyze prints one section per target group.
 func printAnalyze(entries []analyzeTargetEntry, verbose bool) {
-	if allTargetsIdentical(entries) {
-		names := make([]string, len(entries))
-		for i, e := range entries {
-			names[i] = e.Name
-		}
-		printAnalyzeSection(names, entries[0], verbose, true)
-	} else {
-		for i, e := range entries {
-			printAnalyzeSection([]string{e.Name}, e, verbose, i == 0)
-		}
+	for i, group := range groupAnalyzeTargets(entries) {
+		printAnalyzeSection(group.names, group.entry, verbose, i == 0)
 	}
 	if !verbose {
 		fmt.Println()

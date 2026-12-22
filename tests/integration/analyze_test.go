@@ -231,6 +231,29 @@ func TestAnalyze_ProjectMode(t *testing.T) {
 	result.AssertSuccess(t)
 }
 
+func TestAnalyze_ProjectTargetSections(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("codex", "claude")
+	sb.CreateProjectSkill(root, "east", map[string]string{
+		"SKILL.md": "---\nname: east\ndescription: 這是用來記錄筆記的好工具\n---\nNotes.",
+	})
+	sb.CreateProjectSkill(root, "west", map[string]string{
+		"SKILL.md": "---\nname: west\ndescription: abcdefghijkl\n---\nNotes.",
+	})
+	sb.RunCLIInDir(root, "target", "claude", "-p", "--add-include", "east").AssertSuccess(t)
+	sb.RunCLIInDir(root, "target", "codex", "-p", "--add-include", "west").AssertSuccess(t)
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "analyze", "-p", "-v", "--no-tui")
+	result.AssertSuccess(t)
+	claude, codex, found := strings.Cut(result.Stdout, "codex · 1 skill")
+	if !found || !strings.Contains(claude, "claude · 1 skill") || !strings.Contains(claude, "east") || !strings.Contains(codex, "west") {
+		t.Fatalf("expected claude with east followed by codex with west, got:\n%s", result.Stdout)
+	}
+}
+
 func TestAnalyze_HelpShowsNoTUI(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

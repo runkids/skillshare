@@ -58,31 +58,27 @@ func TestGroupAnalyzeTargets_KeepsTargetsWithDifferentCountsApart(t *testing.T) 
 }
 
 func TestGroupAnalyzeTargets_SkillsAndTokens(t *testing.T) {
-	entry := func(name, skill string, desc, body int) analyzeTargetEntry {
-		return analyzeTargetEntry{
-			Name:         name,
-			SkillCount:   1,
-			AlwaysLoaded: analyzeCharTokens{Chars: 12, EstimatedTokens: desc},
-			OnDemandMax:  analyzeCharTokens{Chars: 6, EstimatedTokens: body},
-			Skills:       []analyzeSkillEntry{{Name: skill}},
-		}
+	skill := func(name string, desc, body int) analyzeSkillEntry {
+		return analyzeSkillEntry{Name: name, DescriptionTokens: desc, BodyTokens: body}
 	}
+	east, west := skill("east", 13, 1), skill("west", 4, 2)
 	for _, tc := range []struct {
-		name  string
-		other analyzeTargetEntry
-		same  bool
+		name          string
+		first, second analyzeSkillEntry
+		wantGroups    int
 	}{
-		{"same skills", entry("codex", "east", 13, 1), true},
-		{"different skills", entry("codex", "west", 13, 1), false},
-		{"description tokens", entry("codex", "east", 4, 1), false},
-		{"body tokens", entry("codex", "east", 13, 2), false},
+		{"another order", west, east, 1},
+		{"different skills", skill("north", 13, 1), west, 2},
+		{"description tokens", skill("east", 4, 1), west, 2},
+		{"body tokens", skill("east", 13, 2), west, 2},
+		{"swapped sizes", skill("east", 4, 2), skill("west", 13, 1), 2},
 	} {
-		entries := []analyzeTargetEntry{entry("claude", "east", 13, 1), tc.other}
-		if got := allTargetsIdentical(entries); got != tc.same {
-			t.Errorf("%s: text grouped = %v, want %v", tc.name, got, tc.same)
-		}
-		if got := len(groupAnalyzeTargets(entries)) == 1; got != tc.same {
-			t.Errorf("%s: TUI grouped = %v, want %v", tc.name, got, tc.same)
+		groups := groupAnalyzeTargets([]analyzeTargetEntry{
+			{Name: "claude", Skills: []analyzeSkillEntry{east, west}},
+			{Name: "codex", Skills: []analyzeSkillEntry{tc.first, tc.second}},
+		})
+		if len(groups) != tc.wantGroups {
+			t.Errorf("%s: got %d groups, want %d", tc.name, len(groups), tc.wantGroups)
 		}
 	}
 }
