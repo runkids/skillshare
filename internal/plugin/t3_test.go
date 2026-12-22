@@ -90,6 +90,9 @@ func TestT3ReleaseTreeURL(t *testing.T) {
 	if err != nil || d.Commit != commit || len(d.Candidates) != 1 || d.Candidates[0].Name != "roam-chat-context" {
 		t.Fatalf("moved release tag: %+v %v", d, err)
 	}
+	if _, err := s.DiscoverT3(t.Context(), roamSource+"/blob/main/mods/example/main.js", ""); err == nil || !strings.Contains(err.Error(), "T3 requires a directory or Git source") {
+		t.Fatalf("GitHub file link: %v", err)
+	}
 }
 
 func TestT3Compatibility(t *testing.T) {

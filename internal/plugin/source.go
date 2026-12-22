@@ -337,7 +337,7 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 }
 
 func discoverSource(ctx context.Context, source, ref, entry string, t3 bool) (*Discovery, error) {
-	if t3 && (entry != "" || isNpmSource(source)) {
+	if _, kind := githubPluginLink(source); t3 && (entry != "" || isNpmSource(source) || kind == "blob") {
 		return nil, fmt.Errorf("T3 requires a directory or Git source without --entry")
 	}
 	root, normalized, cleanup, err := acquireRef(ctx, source, ref)
