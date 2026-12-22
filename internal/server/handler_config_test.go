@@ -120,24 +120,80 @@ func TestHandlePutConfig_InvalidYAML(t *testing.T) {
 	}
 }
 
-func TestHandlePutConfig_ValidYAML(t *testing.T) {
-	s, sourceDir := newTestServer(t)
-	body := `{"raw":"source: ` + sourceDir + `\nmode: merge\ntargets: {}\n"}`
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp struct {
-		Success  bool     `json:"success"`
-		Warnings []string `json:"warnings"`
-	}
-	json.Unmarshal(rr.Body.Bytes(), &resp)
-	if !resp.Success {
-		t.Error("expected success true")
+func TestHandlePutConfig_Revision(t *testing.T) {
+	for _, tc := range []struct {
+		name                         string
+		stale, symlink, omitRevision bool
+	}{
+		{name: "stale", stale: true},
+		{name: "regular"},
+		{name: "symlink", symlink: true},
+		{name: "without revision", omitRevision: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newTestServer(t)
+			path := s.configPath()
+			if tc.symlink {
+				path = filepath.Join(t.TempDir(), "linked.yaml")
+				if err := os.Rename(s.configPath(), path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(path, s.configPath()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := string(original) + "# edit\n"
+			payload := map[string]string{"raw": edited}
+			if tc.omitRevision {
+				payload["raw"] = string(original)
+			} else {
+				payload["revision"] = skillpkg.Digest(original)
+			}
+			newer := string(original) + "# other writer\n"
+			if tc.stale {
+				if err := os.WriteFile(path, []byte(newer), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body, err := json.Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
+			var resp struct {
+				Success bool   `json:"success"`
+				Code    string `json:"error_code"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			if tc.stale {
+				if rr.Code != http.StatusConflict || resp.Code != "config_changed" {
+					t.Fatalf("expected 409 config_changed, got %d: %s", rr.Code, rr.Body.String())
+				}
+				if got, err := os.ReadFile(path); err != nil || string(got) != newer {
+					t.Fatalf("config changed: %q, %v", got, err)
+				}
+				return
+			}
+			if rr.Code != http.StatusOK || !resp.Success {
+				t.Fatalf("expected 200 with success true, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if tc.omitRevision {
+				return
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != edited {
+				t.Fatalf("saved config: %q, %v", got, err)
+			}
+			if v := assertKeptVersion(t, path, string(original)); v.Reason != syncpkg.BackupReasonEdit {
+				t.Fatalf("unexpected backup reason: %q", v.Reason)
+			}
+		})
 	}
 }
 
@@ -401,68 +457,4 @@ func TestHandlePutConfig_RefusesAMisplacedSharedServer(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})
-}
-
-func TestHandlePutConfig_StaleRevision(t *testing.T) {
-	s, _ := newTestServer(t)
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config", nil))
-	var loaded struct{ Raw, Revision string }
-	if err := json.Unmarshal(rr.Body.Bytes(), &loaded); err != nil {
-		t.Fatal(err)
-	}
-	newer := strings.Replace(loaded.Raw, "targets: {}", "targets:\n  second:\n    path: "+t.TempDir(), 1)
-	if err := os.WriteFile(s.configPath(), []byte(newer), 0644); err != nil {
-		t.Fatal(err)
-	}
-	body, _ := json.Marshal(map[string]string{"raw": loaded.Raw + "# edit\n", "revision": loaded.Revision})
-	rr = httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d: %s", rr.Code, rr.Body.String())
-	}
-	var resp struct {
-		Code string `json:"error_code"`
-	}
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || resp.Code != "config_changed" {
-		t.Fatalf("unexpected conflict: %s", rr.Body.String())
-	}
-	if got, err := os.ReadFile(s.configPath()); err != nil || string(got) != newer {
-		t.Fatalf("config changed: %q, %v", got, err)
-	}
-}
-
-func TestHandlePutConfig_CurrentRevision(t *testing.T) {
-	for _, name := range []string{"regular", "symlink"} {
-		t.Run(name, func(t *testing.T) {
-			s, _ := newTestServer(t)
-			path := s.configPath()
-			if name == "symlink" {
-				path = filepath.Join(t.TempDir(), "linked.yaml")
-				if err := os.Rename(s.configPath(), path); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink(path, s.configPath()); err != nil {
-					t.Fatal(err)
-				}
-			}
-			original, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			edited := string(original) + "# edit\n"
-			body, _ := json.Marshal(map[string]string{"raw": edited, "revision": skillpkg.Digest(original)})
-			rr := httptest.NewRecorder()
-			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
-			if rr.Code != http.StatusOK {
-				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-			}
-			if got, err := os.ReadFile(path); err != nil || string(got) != edited {
-				t.Fatalf("saved config: %q, %v", got, err)
-			}
-			if v := assertKeptVersion(t, path, string(original)); v.Reason != syncpkg.BackupReasonEdit {
-				t.Fatalf("unexpected backup reason: %q", v.Reason)
-			}
-		})
-	}
 }
