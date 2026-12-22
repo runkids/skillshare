@@ -128,6 +128,13 @@ func TestCreateMissingSource(t *testing.T) {
 		t.Fatalf("expected source to stay absent after refusal, got %v", err)
 	}
 
+	if _, err := Create(source, nil, checkout, strings.Repeat("x", 4096)); err == nil {
+		t.Fatal("expected an overlong link name to be refused")
+	}
+	if _, err := os.Stat(source); !os.IsNotExist(err) {
+		t.Fatalf("expected source to stay absent after name refusal, got %v", err)
+	}
+
 	if _, err := Create(source, nil, checkout, "library"); err != nil {
 		t.Fatal(err)
 	}

@@ -502,7 +502,7 @@ internal/sync/symlink_windows.go	platformCanCreateFileLink	os.MkdirTemp	""	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.Symlink	target, filepath.Join(dir, "l")	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.WriteFile	target	tmp
-internal/sync/sync.go	CreateSymlink	os.MkdirAll	filepath.Dir(targetPath)	target
+internal/sync/sync.go	CreateSymlink	os.MkdirAll	filepath.Dir(targetPath)	source-root
 internal/sync/sync.go	MigrateToSource	os.MkdirAll	filepath.Dir(sourcePath)	source-unmigrated
 internal/sync/sync.go	MigrateToSource	os.RemoveAll	targetPath	target
 internal/sync/sync.go	MigrateToSource	os.RemoveAll	targetPath	target
