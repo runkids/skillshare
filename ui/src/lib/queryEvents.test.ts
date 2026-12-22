@@ -132,6 +132,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
     'instructions',
     'memory',
     'memoryOverview',
+    'fileBackups',
   ],
   updatePolicyChanged: ['version', 'doctor'],
   settingsSaved: ['policy', 'config', 'version', 'doctor'],

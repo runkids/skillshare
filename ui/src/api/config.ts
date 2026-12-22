@@ -7,7 +7,7 @@ import type {
 } from './types/config';
 
 export const configApi = {
-  getConfig: () => http.get<{ config: unknown; raw: string }>('/config'),
+  getConfig: () => http.get<{ config: unknown; raw: string; revision: string }>('/config'),
   /** Settings the Settings page owns; the rest of config.yaml stays untouched. */
   patchConfig: (body: {
     mode?: string;
@@ -16,7 +16,8 @@ export const configApi = {
     backupMaxSizeMB?: number;
     autoUpdateCheck?: boolean;
   }) => http.patch<{ mode: string; logMaxEntries: number | null }>('/config', body),
-  putConfig: (raw: string) => http.put<ConfigSaveResponse>('/config', { raw }),
+  putConfig: (raw: string, revision?: string) =>
+    http.put<ConfigSaveResponse>('/config', { raw, revision }),
   availableTargets: () => http.get<{ targets: AvailableTarget[] }>('/config/available-targets'),
   getSkillignore: () => http.get<SkillignoreResponse>('/skillignore'),
   putSkillignore: (raw: string) => http.put<{ success: boolean }>('/skillignore', { raw }),

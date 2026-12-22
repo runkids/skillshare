@@ -3,8 +3,9 @@ import { useToast } from '../components/Toast';
 
 interface EditableFileOptions {
   // Writes the edited text. Return the text actually written when it differs
-  // from the edit (config.yaml is normalized on save) so the editor shows it.
-  save: (value: string) => Promise<string | void>;
+  // from the edit (config.yaml is normalized on save) so the editor shows it,
+  // or false when nothing was written so the edit stays unsaved.
+  save: (value: string) => Promise<string | false | void>;
   // Keep the editor as it is when the fetched text is empty.
   skipEmpty?: boolean;
 }
@@ -37,9 +38,11 @@ export function useEditableFile(
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       const written = await save(value);
+      if (written === false) return;
       if (written !== undefined) setValue(written);
       setDirty(false);
     } catch (e: unknown) {

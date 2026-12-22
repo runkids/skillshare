@@ -91,6 +91,7 @@ const events = {
   configSaved: () => [
     bundleList,
     ...keys(
+      k.fileBackups.all,
       k.plugins,
       k.updatePolicy,
       k.versionCheck,

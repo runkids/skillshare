@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Overview } from '../api/client';
 import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
@@ -50,6 +50,7 @@ vi.mock('../api/client', async (load) => {
       ...actual.api,
       getOverview: vi.fn(),
       getConfig: vi.fn(),
+      putConfig: vi.fn(),
       getSkillignore: vi.fn(),
       getAgentignore: vi.fn(),
     },
@@ -75,7 +76,11 @@ describe('ConfigPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.getOverview).mockResolvedValue({} as Overview);
-    vi.mocked(api.getConfig).mockResolvedValue({ config: {}, raw: 'source: ~/skills\n' });
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: {},
+      raw: 'source: ~/skills\n',
+      revision: 'loaded',
+    });
     vi.mocked(api.getSkillignore).mockResolvedValue({ exists: true, path: '', raw: 'draft-*\n' });
     vi.mocked(api.getAgentignore).mockResolvedValue({ exists: true, path: '', raw: 'old-*\n' });
   });
@@ -92,5 +97,35 @@ describe('ConfigPage', () => {
     );
 
     expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toBe('draft-*\n');
+  });
+
+  it('keeps the text when config.yaml changed underneath, until Reload', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.putConfig).mockRejectedValue(
+      new ApiError(409, 'config changed', { code: 'config_changed' }),
+    );
+    renderPage('tab=config');
+
+    const editor = await screen.findByDisplayValue('source: ~/skills');
+    fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(api.putConfig).toHaveBeenCalledWith('source: ~/mine\n', 'loaded');
+    expect((editor as HTMLTextAreaElement).value).toBe('source: ~/mine\n');
+    expect(screen.getByRole('button', { name: 'Save', hidden: true })).toBeEnabled();
+
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: {},
+      raw: 'source: ~/theirs\n',
+      revision: 'current',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toBe(
+        'source: ~/theirs\n',
+      ),
+    );
   });
 });

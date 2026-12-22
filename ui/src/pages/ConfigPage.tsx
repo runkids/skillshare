@@ -34,7 +34,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import FilesDialog from '../components/FilesDialog';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
-import { api, isConnectionLost } from '../api/client';
+import { api, ApiError, isConnectionLost } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import { handTheme } from '../lib/codemirror-theme';
@@ -90,22 +90,33 @@ export default function ConfigPage() {
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
   const [pendingTab, setPendingTab] = useState<ConfigTab | null>(null);
   const [showRevertDialog, setShowRevertDialog] = useState(false);
+  const [showChangedDialog, setShowChangedDialog] = useState(false);
 
   // --- config.yaml state ---
   const {
     data: configData,
     isPending: configPending,
     error: configError,
+    refetch: refetchConfig,
   } = useQuery({
     queryKey: queryKeys.config,
     queryFn: () => api.getConfig(),
     staleTime: staleTimes.config,
+    // The editor saves the whole file, so it opens on the current text.
+    refetchOnMount: 'always',
   });
   const configFile = useEditableFile(configData, {
     skipEmpty: true,
     save: async (value) => {
       const formatted = formatYaml(value, { organizeConfig: true });
-      const res = await api.putConfig(formatted);
+      let res;
+      try {
+        res = await api.putConfig(formatted, configData?.revision);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'config_changed')) throw e;
+        setShowChangedDialog(true);
+        return false;
+      }
       if (res.warnings?.length) {
         toast(
           t('config.toast.savedWithWarnings', { warnings: res.warnings.join('; ') }),
@@ -117,6 +128,8 @@ export default function ConfigPage() {
       setShowSyncBanner(true);
       // Invalidate all data that depends on config
       void invalidate(queryClient, 'configSaved');
+      // The next save must send the revision of the file just written.
+      await queryClient.refetchQueries({ queryKey: queryKeys.config }, { cancelRefetch: false });
       return formatted;
     },
   });
@@ -620,6 +633,19 @@ export default function ConfigPage() {
         title={t('config.revert.title')}
         message={t('config.revert.message')}
         confirmText={t('config.revert.confirmText')}
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        open={showChangedDialog}
+        onConfirm={() => {
+          setShowChangedDialog(false);
+          void refetchConfig();
+        }}
+        onCancel={() => setShowChangedDialog(false)}
+        title={t('config.changed.title')}
+        message={t('config.changed.message')}
+        confirmText={t('config.changed.reload')}
         variant="danger"
       />
     </div>
