@@ -598,7 +598,7 @@ skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 
 Agent sync supports all three modes (merge, copy, symlink), matching the target's configured mode. On Windows without Developer Mode, merge mode copies agent files instead of linking them and prints `! <target>: agents file links need Windows Developer Mode; copying instead`; see [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Only targets with an `agents` path definition receive agent syncs. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
-Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
+Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge and copy modes, orphan cleanup removes only unedited copies skillshare wrote, broken links, and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
 ---
 
