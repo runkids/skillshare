@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -669,7 +668,7 @@ func assertSelfCollectWinner(t *testing.T, got *PullResult, err error, name stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Pulled) != 0 || len(got.Failed) != 0 || !slices.Equal(got.Skipped, []string{name, name}) || !strings.Contains(got.Warnings[name], "claude") {
+	if len(got.Pulled) != 0 || len(got.Failed) != 0 || !slices.Equal(got.Skipped, []string{name, name}) || got.Warnings[name] != ErrSelfCollect.Error() {
 		t.Errorf("dryRun=%v: unexpected result: %+v", dry, got)
 	}
 }

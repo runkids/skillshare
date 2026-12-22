@@ -268,5 +268,7 @@ func CalculateDirSize(path string) int64 {
 
 func (r *PullResult) skipDuplicate(name, target string) {
 	r.Skipped = append(r.Skipped, name)
-	r.Warnings[name] = fmt.Sprintf("in more than one target; selected the one from %s", target)
+	if _, ok := r.Warnings[name]; !ok {
+		r.Warnings[name] = fmt.Sprintf("in more than one target; selected the one from %s", target)
+	}
 }
