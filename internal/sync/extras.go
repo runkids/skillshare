@@ -456,7 +456,6 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	// Compute once for entire batch — all files share the same source/target root.
 	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 
-	protected := make(map[string]bool)
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
 		tgtRel := rel
@@ -473,27 +472,20 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
-		// Never write through an old file link now pointing into a source
-		// directory. Only its matching merge link can be replaced.
-		if mode == "merge" {
-			parent, err := extraParentConflict(targetPath, tgtRel)
+		// Remove a managed file before creating children at its former path.
+		if copies != nil {
+			parent, err := extraManagedParent(targetPath, sourcePath, tgtRel, copies)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())
 				continue
 			}
 			if parent != "" {
-				path := filepath.Join(targetPath, parent)
-				if !LinksTo(path, filepath.Join(absSrc, parent)) {
-					protected[parent] = true
-					result.Skipped++
-					continue
-				}
 				if dryRun {
 					result.Synced++
 					continue
 				}
-				if err := os.Remove(path); err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("prune %s: %v", path, err))
+				if err := os.Remove(parent); err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("prune %s: %v", parent, err))
 					continue
 				}
 				result.Pruned++
@@ -529,9 +521,6 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 		}
 		if mode == "merge" {
-			for parent := range protected {
-				sourceSet[parent] = true
-			}
 			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
 			result.Pruned += pruned
 			result.Errors = append(result.Errors, pruneErrors...)
@@ -562,9 +551,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// extraParentConflict finds the first non-directory or link below the
-// target root, without following it to inspect deeper components.
-func extraParentConflict(root, rel string) (string, error) {
+// extraManagedParent stops at the first non-directory without following
+// links to inspect deeper components. Only return paths we can prune.
+func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (string, error) {
 	var parent string
 	for {
 		part, rest, ok := strings.Cut(rel, string(filepath.Separator))
@@ -580,8 +569,11 @@ func extraParentConflict(root, rel string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if !info.IsDir() || utils.IsLinkMode(path, info.Mode()) {
-			return parent, nil
+		if !info.IsDir() {
+			if copies.owns(parent) || (utils.IsSymlinkOrJunction(path) && PrunableLink(path, sourcePath)) {
+				return path, nil
+			}
+			return "", nil
 		}
 		rel = rest
 	}
