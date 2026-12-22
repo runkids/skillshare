@@ -52,8 +52,9 @@ sensitive option is set. Reuse that, and add the status to `plugin check` and `p
 - `missing`: Claude Code lists it as unconfigured. Name `DEPLOY_TOKEN` and point to `/plugin configure ID`.
 - `unknown`: no reliable answer. Claude Code before 2.1.285 lacks the command, so ask for an update.
 
-Only a single string marked [sensitive](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) in the installed schema qualifies. While delivery is off,
-sync asks for no approval and never reads the variable.
+Only a single string marked [sensitive](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) in the installed schema qualifies. Once that schema
+is readable, `plugin sync` and `plugin check` refuse any other key by name and say why, as #1256 does for `options`.
+While delivery is off, sync asks for no approval and never reads the variable.
 
 ### Later: automatic delivery
 
@@ -65,7 +66,8 @@ That store is the macOS Keychain, or `.credentials.json` where no keychain works
    revision, full ID and account. Warn against editing settings or updating the plugin during sync.
    A pull, install approval, dry run or unattended sync is not approval.
 2. Recheck all of these, the reference, the schema and the status. Then read the variable. Stop if
-   anything changed or cannot be verified, or if the variable is absent, empty or multiline.
+   anything changed or cannot be verified, or if the variable is absent, empty or multiline. Sync then
+   sends nothing for that plugin and names the key, the variable and the reason, never the value.
 3. Pipe the approved values as in-memory JSON to `--values-stdin`, a separate call from the recheck.
    If a plugin update removes `sensitive` in between, the token can land in `settings.json` as plain
    text. If another process fills the key, Claude Code can overwrite that value.
