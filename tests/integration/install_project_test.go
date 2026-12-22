@@ -320,7 +320,7 @@ func TestInstallProject_ConcurrentRecords(t *testing.T) {
 			start := make(chan struct{})
 			results := make(chan *testutil.Result, 2)
 			for _, name := range names {
-				sb.WriteFile(filepath.Join(root, name, "SKILL.md"), "---\nname: "+name+"\ndescription: Write notes\n---\nNotes")
+				writeSkill(t, root, name, name, "Notes")
 			}
 			sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
 			for _, name := range names {
@@ -362,7 +362,7 @@ func TestInstallProject_WaitsForConfigLock(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
-	sb.WriteFile(filepath.Join(root, "alpha", "SKILL.md"), "---\nname: alpha\n---\nNotes")
+	writeSkill(t, root, "alpha", "alpha", "Notes")
 	t.Setenv("XDG_STATE_HOME", filepath.Join(sb.Home, ".local", "state"))
 	release, err := projects.LockConfig(context.Background(), config.ProjectConfigPath(root))
 	if err != nil {
