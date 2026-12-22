@@ -65,15 +65,8 @@ func Files(oldPath, newPath string) string {
 		return "(file too large for diff)"
 	}
 
-	return checkedLines(readFileString(oldPath), readFileString(newPath))
-}
-
-// FileToString keeps the full generated diff because the dashboard groups copies by patch.
-func FileToString(oldPath, newContent string) string {
-	return Lines(readFileString(oldPath), newContent)
-}
-
-func checkedLines(oldContent, newContent string) string {
+	oldContent := readFileString(oldPath)
+	newContent := readFileString(newPath)
 
 	if isBinary(oldContent) || isBinary(newContent) {
 		return "(binary file differs)"
