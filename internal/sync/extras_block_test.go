@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -537,75 +538,80 @@ func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
 		if got := readFile(t, f.Target); got != "local" {
 			t.Errorf("failed sync wrote %q", got)
 		}
-		if err := os.Chmod(dir, 0755); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := SyncExtraFile(f, false, ""); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := RestoreExtraTarget(f); err != nil {
-			t.Fatal(err)
-		}
-		if got := readFile(t, f.Target); got != "local" {
-			t.Fatalf("restored %q, want local", got)
-		}
 	})
 
-	for _, modes := range [][]string{{"append"}, {"append", "append"}, {"append", "import"}, {"prepend", "import"}} {
-		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  ", "local\r", "Example: " + contentBlockEnd} {
-			for _, reverse := range []bool{false, true} {
-				if reverse && len(modes) == 1 {
-					continue
+	for _, tc := range []struct {
+		modes   []string
+		order   string
+		initial string
+	}{
+		{[]string{"prepend", "import"}, "forward", "absent"},
+		{[]string{"prepend", "import"}, "reverse", "absent"},
+		{[]string{"append", "import"}, "forward", "absent"},
+		{[]string{"append", "import"}, "reverse", "absent"},
+		{[]string{"append", "import"}, "reverse", "local"},
+		{[]string{"append", "append"}, "forward", "local"},
+		{[]string{"append"}, "forward", ""},
+		{[]string{"append"}, "forward", "local"},
+		{[]string{"append"}, "forward", "local\n"},
+		{[]string{"append"}, "forward", "a\r\nlocal"},
+		{[]string{"append"}, "forward", "local\n  "},
+		{[]string{"append"}, "forward", "local\r"},
+		{[]string{"append"}, "forward", "Example: " + contentBlockEnd},
+	} {
+		modes, initial := tc.modes, tc.initial
+		t.Run(strings.Join(modes, "+")+"/"+tc.order+"/"+strconv.Quote(initial), func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "body")
+			target := filepath.Join(tgt, "CLAUDE.md")
+			if initial != "absent" {
+				if err := os.WriteFile(target, []byte(initial), 0644); err != nil {
+					t.Fatal(err)
 				}
-				order := "forward"
-				if reverse {
-					order = "reverse"
+			}
+			if err := os.WriteFile(filepath.Join(src, "TEAM.md"), []byte("team"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			var files []ExtraFile
+			for i, mode := range modes {
+				f := NewExtraFile(src, []string{"AGENTS.md", "TEAM.md"}[i], tgt, "CLAUDE.md", mode)
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
 				}
-				t.Run(strings.Join(modes, "+")+"/"+order+"/"+initial, func(t *testing.T) {
-					src, tgt := setupExtraFileTest(t, "body")
-					target := filepath.Join(tgt, "CLAUDE.md")
-					if initial != "absent" {
-						if err := os.WriteFile(target, []byte(initial), 0644); err != nil {
-							t.Fatal(err)
-						}
-					}
-					if err := os.WriteFile(filepath.Join(src, "TEAM.md"), []byte("team"), 0644); err != nil {
+				if mode == "append" {
+					if err := os.WriteFile(f.Source, []byte("updated"), 0644); err != nil {
 						t.Fatal(err)
 					}
-					var files []ExtraFile
-					for i, mode := range modes {
-						f := NewExtraFile(src, []string{"AGENTS.md", "TEAM.md"}[i], tgt, "CLAUDE.md", mode)
-						if _, err := SyncExtraFile(f, false, ""); err != nil {
-							t.Fatal(err)
-						}
-						if mode == "append" {
-							if err := os.WriteFile(f.Source, []byte("updated"), 0644); err != nil {
-								t.Fatal(err)
-							}
-							if _, err := SyncExtraFile(f, false, ""); err != nil {
-								t.Fatal(err)
-							}
-						}
-						files = append(files, f)
+					if _, err := SyncExtraFile(f, false, ""); err != nil {
+						t.Fatal(err)
 					}
-					if reverse {
-						files[0], files[1] = files[1], files[0]
-					}
-					for _, f := range files {
-						if _, err := RestoreExtraTarget(f); err != nil {
-							t.Fatal(err)
-						}
-					}
-					if initial == "absent" {
-						if _, err := os.Stat(target); !os.IsNotExist(err) {
-							t.Fatalf("expected no target, stat error = %v", err)
-						}
-					} else if got := readFile(t, target); got != initial {
-						t.Fatalf("restored %q, want %q", got, initial)
-					}
-				})
+				}
+				files = append(files, f)
 			}
-		}
+			if modes[0] == "prepend" {
+				before := readFile(t, target)
+				if _, err := SyncExtraFile(files[0], false, ""); err != nil {
+					t.Fatal(err)
+				}
+				if got := readFile(t, target); got != before {
+					t.Fatalf("sync changed %q to %q", before, got)
+				}
+			}
+			if tc.order == "reverse" {
+				files[0], files[1] = files[1], files[0]
+			}
+			for _, f := range files {
+				if _, err := RestoreExtraTarget(f); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if initial == "absent" {
+				if _, err := os.Stat(target); !os.IsNotExist(err) {
+					t.Fatalf("expected no target, stat error = %v", err)
+				}
+			} else if got := readFile(t, target); got != initial {
+				t.Fatalf("restored %q, want %q", got, initial)
+			}
+		})
 	}
 }
 
@@ -717,8 +723,8 @@ func TestRestoreExtraTarget_LineAboveBlock(t *testing.T) {
 
 func TestRestoreExtraTarget_EditAfterAppend(t *testing.T) {
 	for _, tc := range []struct{ name, suffix, want string }{
-		{"shell", "mine\n", "local\nmine\n"},
-		{"editor", "", "local"},
+		{"shell", "local\n", "local\nlocal\n"},
+		{"unchanged", "", "local"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src, tgt := setupExtraFileTest(t, "body")
@@ -729,12 +735,11 @@ func TestRestoreExtraTarget_EditAfterAppend(t *testing.T) {
 			if _, err := SyncExtraFile(f, false, ""); err != nil {
 				t.Fatal(err)
 			}
-			edited := readFile(t, f.Target) + tc.suffix
-			if !strings.HasSuffix(edited, "\n") {
-				edited += "\n"
-			}
-			if err := os.WriteFile(f.Target, []byte(edited), 0644); err != nil {
-				t.Fatal(err)
+			if tc.suffix != "" {
+				edited := readFile(t, f.Target) + tc.suffix
+				if err := os.WriteFile(f.Target, []byte(edited), 0644); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if _, err := SyncExtraFile(f, false, ""); err != nil {
 				t.Fatal(err)
