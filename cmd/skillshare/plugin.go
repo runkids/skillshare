@@ -250,9 +250,24 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	// check and update include the unpacked bundles. An invalid bundles: entry or
 	// an unreadable state file fails them here, instead of the bundle branches
 	// below skipping the bundles.
+	var namedBundle bool
 	if r.Action == "check" || r.Action == "update" {
-		if _, err := bundleSvc.List(); err != nil {
+		bundles, err := bundleSvc.List()
+		if err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
+		}
+		if r.Name != "" {
+			namedBundle = slices.ContainsFunc(bundles, func(item bundle.ListItem) bool {
+				return item.Bundle.EffectiveName() == r.Name
+			})
+			if namedBundle && len(r.Targets) > 0 {
+				inv, err := s.Packages()
+				if err != nil {
+					return err
+				}
+				_, native := inv.Packages[r.Name]
+				namedBundle = !native
+			}
 		}
 	}
 	switch r.Action {
@@ -400,7 +415,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return nil
 	case "check":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				results, err := bundleSvc.Check(ctx, r.Name)
 				if err != nil {
 					return err
@@ -438,7 +453,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 	case "update":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				start := time.Now()
 				results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 					Names:          []string{r.Name},

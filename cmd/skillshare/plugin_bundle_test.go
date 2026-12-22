@@ -511,3 +511,48 @@ func TestCLI_CheckPointsAtAPluginUnpackedIntoItsOwnName(t *testing.T) {
 		t.Fatalf("check demo-bundle did not point at plugin check:\n%s", out)
 	}
 }
+
+func TestPluginNamedTarget(t *testing.T) {
+	_, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	writeTestFile(t, repo, ".cursor-plugin/plugin.json", `{"name":"demo-bundle","version":"1.0.0","description":"Demo"}`)
+	run := func(args ...string) string {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() {
+			err = cmdPlugin(append(args, "-g", "--json"))
+		})
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	run("add", repo, "--target", "cursor")
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	const skill = "skills/alpha/SKILL.md"
+	original := readFileString(t, filepath.Join(repo, skill))
+	writeTestFile(t, repo, skill, original+"Updated\n")
+
+	for _, args := range [][]string{
+		{"check", "demo-bundle"},
+		{"update", "demo-bundle", "--dry-run"},
+		{"update", "demo-bundle"},
+	} {
+		out := run(append(args, "--target", "cursor")...)
+		if !strings.Contains(out, `"target":"cursor"`) {
+			t.Errorf("%v: expected Cursor, got %s", args, out)
+		}
+	}
+	if out := run("check", "demo-bundle", "--target", "cursor"); !strings.Contains(out, `"action":"noop"`) {
+		t.Errorf("expected Cursor to be current, got %s", out)
+	}
+	if out := run("check", "demo-bundle"); !strings.Contains(out, `"status":"update_available"`) {
+		t.Errorf("expected a pending bundle update, got %s", out)
+	}
+	if got := readFileString(t, filepath.Join(os.Getenv("HOME"), ".cursor/plugins/local/demo-bundle", skill)); got != original+"Updated\n" {
+		t.Errorf("Cursor skill = %q", got)
+	}
+	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != original {
+		t.Errorf("unpacked skill = %q", got)
+	}
+}
