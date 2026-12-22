@@ -76,9 +76,6 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			return res
 		}
 		printResolutionSummary(resolution)
-		if t.Mode == "copy" && opts.IgnorePatterns == nil {
-			opts.IgnorePatterns = DefaultFileIgnorePatterns()
-		}
 		for i, resolved := range resolution.Skills {
 			if t.Mode == "copy" {
 				if opts.OnProgress != nil {

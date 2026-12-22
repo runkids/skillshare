@@ -158,7 +158,7 @@ func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
 	symlink(t, source, path)
 	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
 
-	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, IgnorePatterns: EffectiveFileIgnorePatterns(nil)})
 	if preview.Err != nil || !slices.Equal(preview.Linked, []string{"alpha"}) {
 		t.Fatalf("preview = %+v, want alpha copied", preview)
 	}
