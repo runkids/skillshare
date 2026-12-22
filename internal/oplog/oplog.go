@@ -71,10 +71,27 @@ func IsProjectConfig(configPath string) bool {
 // sourceArgs are the args that hold a source as the user typed it.
 var sourceArgs = []string{"source", "oldSource", "newSource"}
 
+// MaxEntries returns the configured max log entries, defaulting to 1000.
+// nil (not set) → 1000, 0 → unlimited (passed as 0 to WriteWithLimit), >0 → use value, <0 → default.
+func MaxEntries() int {
+	cfg, err := config.LoadReadOnly()
+	if err != nil {
+		return config.DefaultLogMaxEntries
+	}
+	if cfg.Log.MaxEntries == nil || *cfg.Log.MaxEntries < 0 {
+		return config.DefaultLogMaxEntries
+	}
+	return *cfg.Log.MaxEntries
+}
+
 // Write appends a single JSONL entry to the named log file. A source keeps no
 // credentials: its userinfo and query are dropped, also where the message
 // echoes them.
 func Write(configPath, filename string, e Entry) error {
+	return WriteWithLimit(configPath, filename, e, MaxEntries())
+}
+
+func appendEntry(configPath, filename string, e Entry) error {
 	e.Args = maps.Clone(e.Args)
 	for _, key := range sourceArgs {
 		if source, ok := e.Args[key].(string); ok {
@@ -129,9 +146,9 @@ func ensureProjectLogGitignore(configPath string) {
 }
 
 // WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
-// maxEntries <= 0 means unlimited (same as Write).
+// maxEntries <= 0 means unlimited.
 func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error {
-	if err := Write(configPath, filename, e); err != nil {
+	if err := appendEntry(configPath, filename, e); err != nil {
 		return err
 	}
 
@@ -139,11 +156,9 @@ func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error 
 		return nil
 	}
 
-	// Hysteresis: only truncate when 20% over limit to avoid frequent rewrites
-	threshold := maxEntries + maxEntries/5
 	path := filepath.Join(LogDir(configPath), filename)
 	entries, err := readAllEntries(path)
-	if err != nil || len(entries) <= threshold {
+	if err != nil || len(entries) <= maxEntries {
 		return nil
 	}
 
