@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 已用相同設定註冊的資料夾會保留。
 - 已用不同設定註冊的資料夾（包含根路徑）會略過並維持原狀；請用 `project edit` 修改。
-- 有自己 `.skillshare/` 專案設定的 checkout 會略過。如果它已經註冊，也會略過而不是按保留處理，但註冊仍然存在，在執行 `project remove` 之前，`skillshare sync` 仍會寫入它。
+- 有自己 `.skillshare/` 專案設定的 checkout 會略過。如果它已經註冊，也會略過而不是按保留處理，但註冊仍然存在，`skillshare sync` 仍會寫入它。
 - 新的 checkout 會在同一次執行中一次寫入註冊，因此可以放心從 script 重複執行。
 
 checkout 以資料夾名稱命名。若其他專案或同一次找到的另一個 checkout 已使用該名稱，就改用它在根路徑下的路徑命名：`.worktrees/app-a` 會變成 `worktrees-app-a`，並存為 `name`，之後的掃描會沿用。直接位於根路徑下的 checkout 保留資料夾名稱。若推導出的名稱也已被使用，該 checkout 會略過並說明原因；請用 `--name` 單獨新增。`--sync` 會同步根路徑以及每個新增或保留的 checkout。
@@ -125,7 +125,7 @@ CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 ski
 | add, edit, remove, localize, share | `action`、`project`、`applied`、`affected`、`warnings`；可選的 `sync`、`detach` 或 `remaining`（remove） |
 | sync | `action`、`project`、`sync`；預覽另外包含 `applied: false` |
 
-使用 `--scan` 時，`project` 是根路徑，add 另外回傳 `scan` 陣列，每個資料夾一筆：`root`、`path`（相對於根路徑；根路徑本身為 `.`）、`name`、`result`（`added`、`kept` 或 `skipped`），略過的資料夾另有 `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken` 或 `bad-name`）與 `reason`。加上 `--sync` 時，每筆還會包含該專案的 `sync` 與 `error`（若有）。
+使用 `--scan` 時，`project` 是根路徑，add 另外回傳 `scan` 陣列，每個資料夾一筆：`root`、`path`（相對於根路徑；根路徑本身為 `.`）、`name`、`result`（`added`、`kept` 或 `skipped`），略過的資料夾另有 `skip`（`different`、`storage`、`removed`、`own-config`、`still-registered`、`name-taken` 或 `bad-name`）與 `reason`。加上 `--sync` 時，每筆還會包含該專案的 `sync` 與 `error`（若有）。
 
 Project 物件包含 `root`（儲存時的寫法）、`path`（展開後的路徑）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所屬檔案）、`sharedCopy`（`config.yaml` 中也宣告了的本機專案）、`gitExclude`（專案自身的 [`git_exclude`](#git-exclude)，跟隨 `projects_git_exclude` 時為 `null`）、`gitExcludeOn`（實際生效的值）與 `extras`（專案的 [extras](/docs/reference/targets/configuration#projects)，各含絕對路徑形式的 `name`、`file`、`source` 與 `targets`）。省略或停用的資源為 `null`。啟用的資源會列出其設定。文字格式的 `project list` 與 `project show` 會回報開/關狀態與 origin，`project show` 還會回報 Git exclude 設定，專案跟隨預設值時標示為 `(projects_git_exclude)`，並為每個專案 extra 回報一列 `Extra`，說明它寫入的位置。Sync 結果包含 `results`、`failed`、`warnings`、`extras`（每個專案 extra 一筆，格式與 [`sync extras --json`](/docs/reference/commands/sync#sync-extras) 相同），以及探索與 filter 的診斷資訊。source 資料夾不存在的專案 extra 會增加一則 warning。當專案啟用了 agents，但其所有 tool 都沒有[專案 agents 資料夾](/docs/understand/agents#supported-targets)時，由於它的 agents 無處可去，`add`、`edit` 與 `sync` 會發出 `No agents folder: <tools>` 警告。如果只有部分 tool 沒有，文字格式的 sync 輸出會改用一則 note 列出它們。
 

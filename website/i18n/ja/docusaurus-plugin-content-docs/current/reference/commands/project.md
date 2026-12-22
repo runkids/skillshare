@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 同じ設定で登録済みのフォルダーはそのまま残ります。
 - 異なる設定で登録済みのフォルダー（ルートを含む）はスキップされ、変更されません。変更するには `project edit` を使います。
-- 独自の `.skillshare/` project 設定を持つ checkout はスキップされます。登録済みの場合も維持の扱いにはならずスキップされますが、登録は残り、`project remove` を実行するまで `skillshare sync` は引き続きそこに書き込みます。
+- 独自の `.skillshare/` project 設定を持つ checkout はスキップされます。登録済みの場合も維持の扱いにはならずスキップされますが、登録は残り、`skillshare sync` は引き続きそこに書き込みます。
 - 新しい checkout は同じ実行の中で 1 回の書き込みで登録されるため、スクリプトから安全に再実行できます。
 
 checkout にはフォルダー名が付きます。ほかの project、または同じ実行で見つかった別の checkout がその名前を使っている場合は、ルートからのパスで名前を付けます: `.worktrees/app-a` は `worktrees-app-a` になり、`name` として保存されるので、以降のスキャンでも変わりません。ルート直下の checkout はフォルダー名を使います。導き出した名前も使われている場合、その checkout は理由とともにスキップされます。`--name` を付けて個別に追加してください。`--sync` はルートと、追加または維持されたすべての checkout を sync します。
@@ -125,7 +125,7 @@ CLI の edit は、外された Skill のパスも同じルールで切り離し
 | add, edit, remove, localize, share | `action`、`project`、`applied`、`affected`、`warnings`。必要に応じて `sync`、`detach`、または `remaining`（remove） |
 | sync | `action`、`project`、`sync`。プレビューでは `applied: false` も含みます |
 
-`--scan` を付けると、`project` はルートになり、add はフォルダーごとに 1 件の `scan` 配列も返します: `root`、`path`（ルートからの相対パス。ルート自体は `.`）、`name`、`result`（`added`、`kept`、`skipped`）、スキップしたフォルダーでは `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken`、`bad-name`）と `reason`。`--sync` を付けると、各要素にその project の `sync` と、あれば `error` も含まれます。
+`--scan` を付けると、`project` はルートになり、add はフォルダーごとに 1 件の `scan` 配列も返します: `root`、`path`（ルートからの相対パス。ルート自体は `.`）、`name`、`result`（`added`、`kept`、`skipped`）、スキップしたフォルダーでは `skip`（`different`、`storage`、`removed`、`own-config`、`still-registered`、`name-taken`、`bad-name`）と `reason`。`--sync` を付けると、各要素にその project の `sync` と、あれば `error` も含まれます。
 
 project オブジェクトには `root`（保存された表記）、`path`（展開済みのパス）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` または `local`）、`originPath`（所有ファイル）、`sharedCopy`（`config.yaml` にも宣言されているローカルの project）、`gitExclude`（その project 自身の [`git_exclude`](#git-exclude)。`projects_git_exclude` に従う場合は `null`）、`gitExcludeOn`（実際に有効な値）、`extras`（その project の [extras](/docs/reference/targets/configuration#projects)。それぞれ `name`、`file`、`source`、`targets` を絶対パスで持ちます）が含まれます。省略または無効化されたリソースは `null` です。有効なリソースはその設定を公開します。テキスト形式の `project list` と `project show` はオン/オフの状態と origin を表示し、`project show` は Git exclude の設定も表示します。project が既定値に従う場合は `(projects_git_exclude)` と付きます。また、project の extra ごとに、書き込み先を示す `Extra` 行を 1 行表示します。sync の結果には `results`、`failed`、`warnings`、`extras`（project の extra ごとに 1 件。形式は [`sync extras --json`](/docs/reference/commands/sync#sync-extras) と同じ）、および検出・フィルタの診断情報が含まれます。source のフォルダーが見つからない project の extra は warning を追加します。agents を有効にした project で、どの tool にも[project の agents フォルダー](/docs/understand/agents#supported-targets)がない場合、agents の配置先がないため、`add`、`edit`、`sync` は `No agents folder: <tools>` と warning を出します。一部の tool にだけない場合は、テキスト形式の sync 出力が代わりに note でそれらを挙げます。
 
