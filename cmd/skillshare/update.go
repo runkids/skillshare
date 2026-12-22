@@ -223,6 +223,7 @@ func cmdUpdate(args []string) error {
 
 	// --- Resolve targets ---
 	var targets []updateTarget
+	var refused refusedFolders
 	seen := map[string]bool{}
 	var resolveWarnings []string
 
@@ -242,9 +243,6 @@ func cmdUpdate(args []string) error {
 			if info.IsDir() && utils.IsHidden(info.Name()) {
 				return filepath.SkipDir
 			}
-			if info.IsDir() && info.Name() == ".git" {
-				return filepath.SkipDir
-			}
 
 			// Followed checkouts are skipped whatever their name: a root SKILL.md
 			// would otherwise schedule them as a regular update below.
@@ -255,7 +253,7 @@ func cmdUpdate(args []string) error {
 					}
 					return filepath.SkipDir
 				}
-				target, ok, warning := updateTargetForDir(walkRoot, path, metaStore, parents)
+				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents)
 				if warning != "" {
 					resolveWarnings = append(resolveWarnings, warning)
 				}
@@ -369,9 +367,9 @@ func cmdUpdate(args []string) error {
 	if len(targets) == 0 {
 		if opts.all {
 			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
+				return jsonWriteResult(&updateResult{skipped: len(refused), items: refused}, nil)
 			}
-			ui.UpdateSummary(ui.UpdateStats{})
+			ui.UpdateSummary(ui.UpdateStats{Skipped: len(refused)})
 			return nil
 		}
 		noTargetsErr := fmt.Errorf("no valid skills to update")
@@ -410,6 +408,7 @@ func cmdUpdate(args []string) error {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 
+		refused.addTo(&r)
 		var opNames []string
 		if opts.all {
 			opNames = []string{"--all"}
@@ -426,6 +425,7 @@ func cmdUpdate(args []string) error {
 
 	// Multiple targets: batch path
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	refused.addTo(&batchResult)
 
 	// Build oplog names
 	var opNames []string

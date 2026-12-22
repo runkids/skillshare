@@ -176,6 +176,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
+	var refused refusedFolders
 
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
@@ -191,9 +192,6 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		if info.IsDir() && utils.IsHidden(info.Name()) {
 			return filepath.SkipDir
 		}
-		if info.IsDir() && info.Name() == ".git" {
-			return filepath.SkipDir
-		}
 
 		// Followed checkouts are skipped whatever their name: a root SKILL.md
 		// would otherwise schedule them as a regular update below.
@@ -204,7 +202,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-			target, ok, warning := updateTargetForDir(walkRoot, path, metaStore, parents)
+			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents)
 			if warning != "" {
 				printWarningLines([]string{warning}, uc.opts.jsonOutput)
 			}
@@ -239,8 +237,8 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 
 	total := len(targets)
 	if total == 0 {
-		ui.UpdateSummary(ui.UpdateStats{})
-		return &updateResult{}, nil
+		ui.UpdateSummary(ui.UpdateStats{Skipped: len(refused)})
+		return &updateResult{skipped: len(refused), items: refused}, nil
 	}
 
 	// Single item: use verbose single-target path
@@ -258,9 +256,11 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		refused.addTo(&r)
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	refused.addTo(&batchResult)
 	return &batchResult, batchErr
 }

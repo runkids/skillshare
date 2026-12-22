@@ -1162,6 +1162,7 @@ func TestUpdate_TrackedRepo_OffRecordedBranchSkipped(t *testing.T) {
 }
 
 type updateAuditJSONOutput struct {
+	Skipped        int `json:"skipped"`
 	Updated        int `json:"updated"`
 	SecurityFailed int `json:"security_failed"`
 	Items          []struct {
@@ -1342,18 +1343,41 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			result.AssertSuccess(t)
 			const warning = "team/pack was not updated because it contains a separately installed skill"
 			result.AssertAnyOutputContains(t, warning)
-			result = sb.RunCLIInDir(root, "update", "--all", mode, "--json")
-			result.AssertSuccess(t)
-			result.AssertErrorContains(t, warning)
-			if !json.Valid([]byte(result.Stdout)) {
-				t.Errorf("invalid update JSON: %s", result.Stdout)
+			assertSkippedFolder := func(wantUpdated int) {
+				t.Helper()
+				result := sb.RunCLIInDir(root, "update", "--all", mode, "--json")
+				result.AssertSuccess(t)
+				result.AssertErrorContains(t, warning)
+				var out updateAuditJSONOutput
+				if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+					t.Fatalf("parse update JSON: %v\n%s", err, result.Stdout)
+				}
+				for _, item := range out.Items {
+					if item.Name == "team/pack" && item.Type == "skill" && item.Status == "skipped" &&
+						item.Error == "contains a separately installed skill" && out.Skipped == 1 && out.Updated == wantUpdated {
+						return
+					}
+				}
+				t.Errorf("want team/pack skipped with %d updated, got %s", wantUpdated, result.Stdout)
 			}
+			assertSkippedFolder(1)
 			if got := sb.ReadFile(installed); got != before {
 				t.Errorf("protected folder changed: %s", got)
 			}
 			if got := sb.ReadFile(filepath.Join(source, "team", "pack", "solo", "SKILL.md")); !strings.Contains(got, "Changed.") {
 				t.Errorf("nested install was not updated: %s", got)
 			}
+
+			// A directory symlink protects the folder but is not walked by default.
+			nested := filepath.Join(source, "team", "pack", "solo")
+			moved := filepath.Join(source, ".solo")
+			if err := os.Rename(nested, moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(moved, nested); err != nil {
+				t.Fatal(err)
+			}
+			assertSkippedFolder(0)
 
 			// A named update replaces the folder, leaving solo's record behind.
 			sb.RunCLIInDir(root, "update", "team/pack", mode, "--json").AssertSuccess(t)

@@ -38,7 +38,20 @@ func installParents(root string, store *install.MetadataStore) map[string]bool {
 	return parents
 }
 
-func updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool, string) {
+type refusedFolders []updateJSONItem
+
+func (folders *refusedFolders) record(name string) string {
+	const reason = "contains a separately installed skill"
+	*folders = append(*folders, updateJSONItem{Name: name, Type: "skill", Status: "skipped", Error: reason})
+	return fmt.Sprintf("%s was not updated because it %s", name, reason)
+}
+
+func (folders refusedFolders) addTo(result *updateResult) {
+	result.skipped += len(folders)
+	result.items = append(result.items, folders...)
+}
+
+func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool, string) {
 	rel, _ := filepath.Rel(root, dir)
 	if install.IsTrackedCheckout(dir) {
 		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
@@ -48,7 +61,7 @@ func updateTargetForDir(root, dir string, store *install.MetadataStore, parents 
 		return updateTarget{}, false, ""
 	}
 	if parents[filepath.ToSlash(rel)] {
-		return updateTarget{}, false, fmt.Sprintf("%s was not updated because it contains a separately installed skill", rel)
+		return updateTarget{}, false, folders.record(rel)
 	}
 	return updateTarget{name: rel, path: dir, meta: entry}, true, ""
 }
