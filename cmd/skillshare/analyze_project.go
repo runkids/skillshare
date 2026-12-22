@@ -1,8 +1,6 @@
 package main
 
 import (
-	"path/filepath"
-
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
 	ssync "skillshare/internal/sync"
@@ -31,11 +29,7 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 				return config.ResolveExtrasSourceDirProject(extra, runtime.config.EffectiveExtrasSource(root), root)
 			},
 			TargetDir: func(path string) string {
-				p := config.ExpandPath(path)
-				if filepath.IsAbs(p) {
-					return p
-				}
-				return filepath.Join(root, p)
+				return resolveProjectPath(root, path)
 			},
 		}
 		return collectInstructions(runtime.config.Extras, res, runtime.targets, root, opts)

@@ -14,7 +14,8 @@ import (
 
 type analyzeInstructionFile struct {
 	Name            string `json:"name"`
-	EstimatedTokens int    `json:"estimated_tokens"`
+	EstimatedTokens *int   `json:"estimated_tokens,omitempty"`
+	Status          string `json:"status,omitempty"`
 }
 
 type analyzeInstructionTarget struct {
@@ -67,7 +68,10 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 		extra := sources[name]
 		f := analyzeInstructionFile{Name: name}
 		if data, err := os.ReadFile(filepath.Join(res.SourceDir(extra), extra.File)); err == nil {
-			f.EstimatedTokens = tokens.Estimate(string(data))
+			size := tokens.Estimate(string(data))
+			f.EstimatedTokens = &size
+		} else {
+			f.Status = "no source"
 		}
 		sizes[name] = f
 		return f
@@ -78,18 +82,18 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 		}
 		target := analyzeInstructionTarget{Name: name}
 		for _, a := range instructions.Assignments(shared, paths[name], res) {
-			if a.Status != "synced" {
-				continue
-			}
 			f := estimate(a.Name)
+			f.Status = a.Status
 			target.Files = append(target.Files, f)
-			target.EstimatedTokens += f.EstimatedTokens
+			if f.Status == "synced" && f.EstimatedTokens != nil {
+				target.EstimatedTokens += *f.EstimatedTokens
+			}
 		}
 		if len(target.Files) > 0 {
 			out.Instructions = append(out.Instructions, target)
 		}
 	}
-	if root != "" && opts.targetName == "" {
+	if opts.targetName == "" {
 		for _, extra := range shared {
 			out.Files = append(out.Files, estimate(extra.Name))
 		}
@@ -97,16 +101,27 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 	return out
 }
 
+func (f analyzeInstructionFile) description() string {
+	if f.EstimatedTokens == nil {
+		return f.Status
+	}
+	size := formatTokensStr(*f.EstimatedTokens) + " tokens"
+	if f.Status != "" && f.Status != "synced" {
+		return size + " (" + f.Status + ", not in total)"
+	}
+	return size
+}
+
 func printAnalyzeInstructions(report analyzeInstructionReport) {
 	if len(report.Files) > 0 {
-		ui.Section("Project shared instruction files")
+		ui.Section("All shared instruction files")
 		var names []string
 		for _, f := range report.Files {
 			names = append(names, f.Name)
 		}
 		width := ui.RowWidth(names...)
 		for _, f := range report.Files {
-			ui.Row(ui.MarkNone, f.Name, formatTokensStr(f.EstimatedTokens)+" tokens", width)
+			ui.Row(ui.MarkNone, f.Name, f.description(), width)
 		}
 	}
 	targets := report.Instructions
@@ -125,7 +140,7 @@ func printAnalyzeInstructions(report analyzeInstructionReport) {
 	for _, target := range targets {
 		ui.Row(ui.MarkNone, target.Name, formatTokensStr(target.EstimatedTokens)+" tokens", width)
 		for _, file := range target.Files {
-			ui.Row(ui.MarkNone, "  "+file.Name, formatTokensStr(file.EstimatedTokens)+" tokens", width)
+			ui.Row(ui.MarkNone, "  "+file.Name, file.description(), width)
 		}
 	}
 }

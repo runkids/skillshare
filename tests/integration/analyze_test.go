@@ -957,6 +957,7 @@ func TestAnalyze_SharedInstructions(t *testing.T) {
 
 	setupSingleFileExtra(t, sb, "house", "AGENTS.md", "abcdefgh")
 	setupSingleFileExtra(t, sb, "team", "AGENTS.md", "中文語")
+	setupSingleFileExtra(t, sb, "spare", "AGENTS.md", "abcd")
 	base := `source: ` + sb.SourcePath + `
 targets:
   claude:
@@ -974,7 +975,7 @@ targets:
 	}
 	sb.WriteConfig(base)
 	run("--json").AssertOutputNotContains(t, `"instructions"`)
-	sb.WriteConfig(base + `extras:
+	sharedConfig := base + `extras:
   - name: house
     file: AGENTS.md
     targets:
@@ -992,7 +993,11 @@ targets:
       - path: ~/.claude
         as: CLAUDE.md
         mode: import
-`)
+  - name: spare
+    file: AGENTS.md
+    targets: []
+`
+	sb.WriteConfig(sharedConfig)
 
 	check := func(want string, args ...string) {
 		t.Helper()
@@ -1011,13 +1016,48 @@ targets:
 			t.Errorf("instructions = %v, want %s", report.Instructions, want)
 		}
 	}
-	const house = `{"name":"house","estimated_tokens":2}`
-	const claude = `{"name":"claude","estimated_tokens":5,"files":[` + house + `,{"name":"team","estimated_tokens":3}]}`
+	const house = `{"name":"house","estimated_tokens":2,"status":"synced"}`
+	const claude = `{"name":"claude","estimated_tokens":5,"files":[` + house + `,{"name":"team","estimated_tokens":3,"status":"synced"}]}`
 	const all = `[` + claude + `,{"name":"codex","estimated_tokens":2,"files":[` + house + `]},
 		{"name":"gemini","estimated_tokens":2,"files":[` + house + `]}]`
-	run("--json").AssertOutputNotContains(t, `"instructions"`)
+	t.Run("unattached", func(t *testing.T) {
+		result := run("--json")
+		var report struct {
+			Files []struct {
+				Name   string
+				Tokens int `json:"estimated_tokens"`
+			} `json:"instruction_files"`
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
+			t.Fatal(err)
+		}
+		if len(report.Files) != 3 || report.Files[2].Name != "spare" || report.Files[2].Tokens != 1 {
+			t.Errorf("unexpected files: %+v", report.Files)
+		}
+		run("--no-tui").AssertOutputContains(t, "All shared instruction files")
+	})
+	t.Run("unsynced", func(t *testing.T) {
+		run("--no-tui").AssertOutputContains(t, "~3 tokens (not synced, not in total)")
+		check(`[{"name":"claude","estimated_tokens":0,"files":[{"name":"house","estimated_tokens":2,"status":"not synced"},{"name":"team","estimated_tokens":3,"status":"not synced"}]}]`, "claude")
+	})
+	t.Run("missing source", func(t *testing.T) {
+		sb.WriteConfig(base + `extras:
+  - name: missing
+    file: AGENTS.md
+    targets:
+      - path: ~/.claude
+        as: CLAUDE.md
+        mode: import
+`)
+		result := run("--no-tui")
+		result.AssertOutputContains(t, "no source")
+		result.AssertOutputNotContains(t, "~0 tokens (no source")
+		check(`[{"name":"claude","estimated_tokens":0,"files":[{"name":"missing","status":"no source"}]}]`)
+	})
+	sb.WriteConfig(sharedConfig)
 	sb.RunCLIEnv(env, "sync", "extras", "-g").AssertSuccess(t)
 	check(all)
+	check("["+claude+"]", "claude")
 	run("--no-tui").AssertOutputContains(t, "Shared instruction files")
 
 	sb.CreateSkill("sample", map[string]string{"SKILL.md": "---\nname: sample\ndescription: Example\n---\nBody"})

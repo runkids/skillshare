@@ -305,7 +305,7 @@ func cmdAnalyze(args []string) error {
 }
 
 func printAnalyzeHelp() {
-	printHelp("skillshare analyze [target] [options]", "Analyze context window usage for each target's skills.\n\nShows two layers of context cost:\n  - Always loaded: frontmatter name + description (loaded every request)\n  - On-demand: skill body (loaded only when triggered)\nReports include synced shared instructions by target and all project shared files unless filtered.",
+	printHelp("skillshare analyze [target] [options]", "Analyze context window usage for each target's skills.\n\nShows two layers of context cost:\n  - Always loaded: frontmatter name + description (loaded every request)\n  - On-demand: skill body (loaded only when triggered)\nReports list all shared files unless filtered. Target totals count only synced files.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"target", "Show details for a single target (optional)"},
 		}},
@@ -587,7 +587,7 @@ func buildAnalyzeEntries(
 		})
 	}
 
-	if filterTarget != "" && len(entries) == 0 {
+	if _, ok := targets[filterTarget]; filterTarget != "" && !ok {
 		return nil, fmt.Errorf("target %q not configured", filterTarget)
 	}
 
