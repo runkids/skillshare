@@ -21,7 +21,7 @@ import (
 // checkRepoResult holds the check result for a tracked repo
 type checkRepoResult struct {
 	Name    string `json:"name"`
-	Status  string `json:"status"` // "up_to_date", "behind", "dirty", "error"
+	Status  string `json:"status"` // "up_to_date", "behind", "dirty", "local", "error"
 	Behind  int    `json:"behind"`
 	Branch  string `json:"branch,omitempty"`
 	Message string `json:"message,omitempty"`
@@ -90,6 +90,7 @@ func collectCheckItems(sourceDir, projectRoot string, repos []string, skills []s
 			Name:         repo,
 			RepoPath:     filepath.Join(sourceDir, repo),
 			SourceDir:    sourceDir,
+			Follow:       follow,
 			ParseOptions: parseOpts,
 		})
 	}
@@ -461,6 +462,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkillResult, newSkills []checkNewSkill, showDetails bool, warnings []string, start time.Time) {
 	type checkRow struct{ mark, name, value string }
 	var rows []checkRow
+	uncheckedRepos := 0
 	upToDateRepos, upToDateSkills, updatableRepos, updatableSkills, local, stale, modified, failed := 0, 0, 0, 0, 0, 0, 0, 0
 	mergeable := 0 // modified skills whose upstream also changed
 
@@ -471,6 +473,9 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		case "behind":
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
+		case "local":
+			uncheckedRepos++
+			rows = append(rows, checkRow{ui.MarkNone, r.Name, r.Message})
 		case "dirty":
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
@@ -535,11 +540,17 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		mark, text = ui.MarkOK, repoSkillCounts(upToDateRepos, upToDateSkills)+" up to date"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
+	case uncheckedRepos > 0:
+		mark, text = ui.MarkNone, plural(uncheckedRepos, "repo")+" not checked"
+		uncheckedRepos = 0
 	case local > 0:
 		mark, text = ui.MarkNone, plural(local, "local skill")+" skipped"
 		local = 0
 	default:
 		mark, text = ui.MarkNone, "Nothing checked"
+	}
+	if uncheckedRepos > 0 {
+		text += ", " + plural(uncheckedRepos, "repo") + " not checked"
 	}
 	if local > 0 {
 		text += fmt.Sprintf(", %d local skipped", local)
@@ -912,6 +923,8 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 			return singleCheckResult{mark: ui.MarkOK, text: "up to date"}
 		case "behind":
 			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
+		case "local":
+			return singleCheckResult{mark: ui.MarkNone, text: r.Message}
 		case "dirty":
 			if r.Behind > 0 {
 				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}

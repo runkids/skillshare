@@ -1,11 +1,13 @@
 package check
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 
 	"skillshare/internal/git"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 const maxWorkers = 8
@@ -15,14 +17,16 @@ type RepoCheckInput struct {
 	Name     string
 	RepoPath string
 	// SourceDir holds the repo's metadata, which records the branch it tracks.
-	SourceDir    string
+	SourceDir string
+	// Follow tells whether the repo is a linked checkout.
+	Follow       *sourcewalk.Follow
 	ParseOptions install.ParseOptions
 }
 
 // RepoCheckOutput holds the result of checking a single repo.
 type RepoCheckOutput struct {
 	Name    string
-	Status  string // "up_to_date", "behind", "dirty", "error"
+	Status  string // "up_to_date", "behind", "dirty", "local", "error"
 	Behind  int
 	Branch  string
 	Message string
@@ -80,11 +84,16 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	if branch, err := git.GetCurrentBranch(r.RepoPath); err == nil {
 		out.Branch = branch
 	}
+	_, linked := r.Follow.Resolve(r.RepoPath)
 	// Update skips such a checkout, and the behind count would compare the
 	// wrong branch.
 	if branch, tracked, off := install.OffTrackedBranch(r.SourceDir, r.RepoPath); off {
 		out.Status = "error"
 		out.Message = install.OffBranchReason(branch, tracked)
+		if linked {
+			out.Status = "local"
+			out.Message = "not checked: " + out.Message
+		}
 		return out
 	}
 
@@ -107,6 +116,11 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	}
 
 	behind, err := git.GetBehindCountWithAuth(r.RepoPath, r.ParseOptions)
+	if linked && errors.Is(err, git.ErrNoOriginBranch) {
+		out.Status = "local"
+		out.Message = "not checked: no matching origin branch for " + out.Branch
+		return out
+	}
 	if err != nil {
 		out.Status = "error"
 		out.Message = err.Error()

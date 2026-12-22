@@ -945,6 +945,9 @@ func HasLocalContent(repoPath string) (bool, error) {
 	return false, nil
 }
 
+// ErrNoOriginBranch means fetch succeeded but there is no matching origin branch.
+var ErrNoOriginBranch = errors.New("no matching origin branch")
+
 // GetBehindCount fetches from origin and returns how many commits local is behind
 func GetBehindCount(repoPath string) (int, error) {
 	return GetBehindCountWithEnv(repoPath, nil)
@@ -965,10 +968,16 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	cmd := gitenv.Command("rev-list", "--count", "HEAD..origin/"+branch)
+	ref := "refs/remotes/origin/" + branch
+	cmd := gitenv.Command("rev-list", "--count", "HEAD.."+ref)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
+		verify := gitenv.Command("show-ref", "--verify", "--quiet", ref)
+		verify.Dir = repoPath
+		if e, ok := verify.Run().(*exec.ExitError); ok && e.ExitCode() == 1 {
+			return 0, ErrNoOriginBranch
+		}
 		return 0, err
 	}
 	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))

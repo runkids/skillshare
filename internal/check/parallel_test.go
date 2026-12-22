@@ -1,8 +1,13 @@
 package check
 
 import (
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
+
+	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 func TestParallelCheckRepos_Empty(t *testing.T) {
@@ -99,5 +104,60 @@ func TestParallelCheckURLs_IndexAlignment(t *testing.T) {
 	}
 	if results[1].RepoURL != inputs[1].RepoURL {
 		t.Errorf("results[1].RepoURL = %q, want %q", results[1].RepoURL, inputs[1].RepoURL)
+	}
+}
+
+func TestCheckOneRepo_UnpushedBranch(t *testing.T) {
+	origin := setupBareRepoWithSubdir(t, "mine", "SKILL.md", "# Mine")
+	root := t.TempDir()
+	dir := filepath.Join(root, "_dev")
+	gitRun(t, "", "clone", origin, dir)
+	gitRun(t, dir, "checkout", "-b", "feature")
+	source := t.TempDir()
+	link := filepath.Join(source, "_dev")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	unlinked := RepoCheckInput{Name: "_dev", RepoPath: dir, SourceDir: root}
+	input := RepoCheckInput{Name: "_dev", RepoPath: link, SourceDir: source, Follow: sourcewalk.NewFollow(source, nil)}
+	record := func(branch string) {
+		t.Helper()
+		store := install.NewMetadataStore()
+		store.Set("_dev", &install.MetadataEntry{Source: origin, Tracked: true, Branch: branch})
+		for _, path := range []string{root, source} {
+			if err := store.Save(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	gitRun(t, dir, "commit", "--allow-empty", "-m", "advance feature")
+	gitRun(t, dir, "push", "origin", "feature")
+	gitRun(t, dir, "checkout", "-B", "feature", "HEAD~1")
+	record("main")
+	if got := checkOneRepo(input); got.Status != "local" || got.Behind != 0 || got.Message != "not checked: checked out feature, tracking main" {
+		t.Errorf("linked off branch: %+v", got)
+	}
+	if got := checkOneRepo(unlinked); got.Status != "error" || got.Message != "checked out feature, tracking main" {
+		t.Errorf("unlinked off branch: %+v", got)
+	}
+
+	record("")
+	gitRun(t, dir, "checkout", "-b", "topic")
+	if got := checkOneRepo(unlinked); got.Status != "error" {
+		t.Errorf("unlinked unpushed branch: %+v", got)
+	}
+	if got := checkOneRepo(input); got.Status != "local" || got.Message != "not checked: no matching origin branch for topic" {
+		t.Errorf("unpushed branch: %+v", got)
+	}
+
+	gitRun(t, dir, "remote", "set-url", "origin", t.TempDir())
+	if got := checkOneRepo(input); got.Status != "error" {
+		t.Errorf("unreachable remote: %+v", got)
+	}
+
+	gitRun(t, dir, "remote", "remove", "origin")
+	if got := checkOneRepo(input); got.Status != "local" {
+		t.Errorf("no remote: %+v", got)
 	}
 }
