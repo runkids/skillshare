@@ -995,3 +995,63 @@ func TestCheckProject_RelativeLocalSource_DetectsChangeUntilUpdated(t *testing.T
 		t.Fatalf("after update: status = %q, want up_to_date", got)
 	}
 }
+
+func TestAgentSelection(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		for _, command := range []string{"check", "update"} {
+			t.Run(command+mode, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+				root := sb.SetupProjectDir("claude")
+				dir := createAgentSource(t, sb, nil)
+				if mode == "-p" {
+					dir = filepath.Join(root, ".skillshare", "agents")
+				}
+				run := func(args ...string) *testutil.Result {
+					base := []string{command, "agents", mode}
+					if command == "update" {
+						base = append(base, "--dry-run")
+					} else {
+						base = append(base, "--exit-code")
+					}
+					return sb.RunCLIInDir(root, append(base, args...)...)
+				}
+				sb.WriteFile(filepath.Join(dir, ".agentignore"), "team/private/\n")
+				if command == "update" {
+					run("--all").AssertSuccess(t)
+				} else {
+					run().AssertSuccess(t)
+				}
+				for _, args := range [][]string{{"absent"}, {"-G", "absent", "--json"}} {
+					r := run(args...)
+					r.AssertExitCode(t, 1)
+					r.AssertAnyOutputContains(t, "absent")
+				}
+				for _, name := range []string{"team/editor", "team/reader", "team/private/hidden", "other/writer", "extra"} {
+					sb.WriteFile(filepath.Join(dir, name+".md"), "# Agent")
+				}
+				for _, args := range [][]string{{"editor.md", "--json", "absent"}, {"-G", "team", "-G", "team/private"}} {
+					r := run(args...)
+					r.AssertExitCode(t, 1)
+					r.AssertAnyOutputContains(t, args[len(args)-1])
+				}
+				r := run("editor.md", "--json")
+				r.AssertSuccess(t)
+				r.AssertOutputContains(t, "team/editor")
+				r.AssertOutputNotContains(t, "writer")
+				r = run("other/writer", "editor", "-G", "team/", "--json")
+				r.AssertSuccess(t)
+				for _, name := range []string{"team/editor", "team/reader", "other/writer"} {
+					if strings.Count(r.Stdout, name) != 1 {
+						t.Errorf("expected %s once in %s", name, r.Stdout)
+					}
+				}
+				if !json.Valid([]byte(r.Stdout)) || strings.Contains(r.Stdout, "extra") || strings.Contains(r.Stdout, "hidden") {
+					t.Fatalf("unexpected selection: %s", r.Stdout)
+				}
+				run("team/private/hidden").AssertSuccess(t)
+			})
+		}
+	}
+}
