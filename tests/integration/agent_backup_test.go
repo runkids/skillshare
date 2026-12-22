@@ -12,6 +12,38 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestBackup_Agents_ExplicitTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectDir := setupProjectWithAgents(t, sb)
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + createAgentTarget(t, sb, "claude") + `
+`)
+
+	for _, args := range [][]string{{"missing"}, {"--target", "missing"}, {"missing", "--dry-run"}} {
+		global := sb.RunCLI(append([]string{"backup", "agents"}, args...)...)
+		project := sb.RunCLIInDir(projectDir, append([]string{"backup", "-p", "agents"}, args...)...)
+		for _, result := range []*testutil.Result{global, project} {
+			result.AssertExitCode(t, 1)
+			result.AssertAnyOutputContains(t, "target 'missing'")
+		}
+	}
+
+	for _, result := range []*testutil.Result{
+		sb.RunCLI("backup", "agents", "claude"),
+		sb.RunCLIInDir(projectDir, "backup", "-p", "agents", "claude"),
+	} {
+		result.AssertSuccess(t)
+		result.AssertAnyOutputContains(t, "Nothing to back up")
+	}
+}
+
 func TestBackup_Agents_CreatesBackup(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

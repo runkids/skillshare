@@ -20,6 +20,11 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	if err != nil {
 		return err
 	}
+	if targetName != "" {
+		if _, err := agentBackupTargetPath(targets, targetName); err != nil {
+			return err
+		}
+	}
 	return createAgentBackups(backupDir, targets, targetName, dryRun, time.Now())
 }
 
@@ -84,16 +89,9 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 		return err
 	}
 
-	// Find the target's agent path.
-	var agentPath string
-	for _, at := range targets {
-		if at.name == targetName {
-			agentPath = at.agentPath
-			break
-		}
-	}
-	if agentPath == "" {
-		return fmt.Errorf("target '%s' has no agent path configured", targetName)
+	agentPath, err := agentBackupTargetPath(targets, targetName)
+	if err != nil {
+		return err
 	}
 
 	entryName := targetName + "-agents"
@@ -115,6 +113,15 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 type agentTarget struct {
 	name      string
 	agentPath string
+}
+
+func agentBackupTargetPath(targets []agentTarget, targetName string) (string, error) {
+	for _, at := range targets {
+		if at.name == targetName {
+			return at.agentPath, nil
+		}
+	}
+	return "", fmt.Errorf("target '%s' has no agent path configured", targetName)
 }
 
 // resolveAgentBackupContext returns the backup directory and agent-capable targets
