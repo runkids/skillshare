@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -274,4 +275,79 @@ func TestDoctor_HooksNotConfiguredRunsNoGit(t *testing.T) {
 	if strings.Contains(string(logged), "hook") {
 		t.Fatalf("doctor read Git hook settings with no hooks configured:\n%s", logged)
 	}
+}
+
+func TestDoctor_AgentCLIs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake Agent CLIs are shell scripts")
+	}
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	env := sb.MachineEnv()
+	for _, name := range []string{"alpha", "beta", "gamma"} {
+		sb.CreateTarget(name)
+	}
+	cli := filepath.Join(sb.Home, "agent")
+	sb.WriteConfig("source: " + sb.SourcePath + `
+targets:
+  alpha: {agent: claude-code, config_dir: ~/.alpha, cli: ` + cli + `}
+  beta: {agent: claude, config_dir: ~/.beta, cli: ` + cli + `}
+  gamma: {agent: claude, config_dir: ~/.gamma, cli: ` + cli + `-missing}
+  cursor: {}
+`)
+	writeCLI := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cli, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeCLI(`[ "$*" = --version ] && [ "$CLAUDE_CONFIG_DIR" = "$HOME/.alpha" ] || exit 1
+echo '2.1.3 (Claude Code)' >&2`)
+	text := sb.RunCLIEnv(env, "doctor")
+	text.AssertSuccess(t)
+	text.AssertOutputContains(t, "Agent CLIs")
+	text.AssertRowContains(t, "alpha", "2.1.3 (Claude Code)")
+	text.AssertRowContains(t, "beta", "version unknown")
+	text.AssertRowContains(t, "gamma", "not installed")
+
+	result := sb.RunCLIEnv(env, "doctor", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		Agents []map[string]any `json:"agent_clis"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatal(err)
+	}
+	want := []map[string]any{
+		{"target": "alpha", "installed": true, "version": "2.1.3 (Claude Code)"},
+		{"target": "beta", "installed": true},
+		{"target": "gamma", "installed": false},
+	}
+	if !reflect.DeepEqual(out.Agents, want) {
+		t.Fatalf("agent_clis = %v, want %v", out.Agents, want)
+	}
+	writeCLI("exit 1")
+	failed := sb.RunCLIEnv(env, "doctor", "--json")
+	failed.AssertSuccess(t)
+	if parseDoctorJSON(t, failed.Stdout).Summary != parseDoctorJSON(t, result.Stdout).Summary {
+		t.Fatalf("CLI failure changed summary: %s vs %s", failed.Stdout, result.Stdout)
+	}
+}
+
+func TestDoctor_AgentCLIProjects(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake Claude is a shell script")
+	}
+	sb, _ := projectsSandbox(t, "    targets: [claude]\n    skills: {}\n")
+	defer sb.Cleanup()
+	for key, value := range sb.MachineEnv() {
+		t.Setenv(key, value)
+	}
+	t.Setenv("PATH", sb.Home+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(sb.Home, "claude"), []byte("#!/bin/sh\necho 2.1.4\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root := sb.SetupProjectDir("claude-code")
+	sb.RunCLIInDir(root, "doctor", "-p").AssertRowContains(t, "claude-code", "2.1.4")
+	sb.RunCLI("doctor", "-g").AssertRowContains(t, "app@claude", "2.1.4")
 }

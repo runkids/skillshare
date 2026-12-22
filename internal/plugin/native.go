@@ -139,6 +139,26 @@ func runCommand(ctx context.Context, dir string, env []string, bin string, args 
 	return stdout.Bytes(), nil
 }
 
+// CLIVersion reports the first version line without checking plugin support or listing plugins.
+// An empty version for an installed CLI means the command did not return a usable version.
+func (s *Service) CLIVersion(ctx context.Context, target string) (version string, installed, known bool) {
+	if _, configured := s.Accounts[target]; configured {
+		if _, ok := s.account(target); !ok {
+			return "", false, false
+		}
+	}
+	agent := s.agentOf(target)
+	if !marketplaceAgent(agent) && !commandTarget(agent) && agent != "pi" && agent != "opencode" {
+		return "", false, false
+	}
+	out, err := s.run(ctx, target, "--version")
+	if err != nil {
+		return "", !errors.Is(err, ErrCLIMissing), true
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	return strings.TrimSpace(line), true, true
+}
+
 func (s *Service) run(ctx context.Context, target string, args ...string) ([]byte, error) {
 	run := s.Run
 	if run == nil {

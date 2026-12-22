@@ -27,6 +27,7 @@ import (
 
 // doctorResult tracks issues and warnings
 type doctorResult struct {
+	agentCLIs      []doctorAgentCLI
 	errors         int
 	warnings       int
 	checks         []doctorCheck
@@ -236,6 +237,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		return nil
 	}
 
+	agentCLIs := startDoctorAgentCLIs(cfg, "")
 	runDoctorChecks(cfg, result, false)
 	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)
@@ -245,12 +247,14 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	checkTrashStatus(result, trash.TrashDir())
 	checkSkillListingState(result, listing.StatePath())
 	checkVersionDoctor(cfg, result, false, skillCh)
+	result.agentCLIs = <-agentCLIs
 
 	if jsonMode {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
 	printUpdateAvailable(<-updateCh, result)
+	printDoctorAgentCLIs(result.agentCLIs)
 	printDoctorSummary(result)
 
 	return nil
@@ -301,6 +305,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		Audit:             rt.config.Audit,
 	}
 
+	agentCLIs := startDoctorAgentCLIs(cfg, root)
 	runDoctorChecks(cfg, result, true, root)
 	checkExtras(rt.config.Extras, result, true, "", "", root, rt.config.EffectiveExtrasSource(root), func() error { return rt.config.ValidateExtras(root) })
 	checkNativeResources(nil, root, result)
@@ -308,12 +313,14 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	checkBackupStatus(result, true, "")
 	checkTrashStatus(result, trash.ProjectTrashDir(root))
 	checkVersionDoctor(cfg, result, true, skillCh)
+	result.agentCLIs = <-agentCLIs
 
 	if jsonMode {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
 	printUpdateAvailable(<-updateCh, result)
+	printDoctorAgentCLIs(result.agentCLIs)
 	printDoctorSummary(result)
 
 	return nil

@@ -110,8 +110,18 @@ Version
 ✓ CLI          0.23.5
 ✓ Skill        0.23.5
 
+Agent CLIs
+  claude       2.1.336 (Claude Code)
+  codex        not installed
+
 ✓ All checks passed · 0.4s
 ```
+
+## Agent CLIs
+
+In global and project mode, doctor runs `--version` for configured targets with a known CLI. Accounts use their own CLI and config directory. Doctor shows the first line of output, `not installed` for a missing CLI, or `version unknown` if the command fails, prints nothing, or times out after 30 seconds. These rows do not affect check counts or exit status.
+
+Each entry in the `agent_clis` array in `doctor --json` has `target` and `installed`, plus `version` when available. Targets without a known CLI are skipped. With no rows, doctor omits both the section and the array.
 
 ## Checks Performed
 

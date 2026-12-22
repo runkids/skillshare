@@ -35,9 +35,10 @@ type doctorCheck struct {
 }
 
 type doctorOutput struct {
-	Checks  []doctorCheck  `json:"checks"`
-	Summary doctorSummary  `json:"summary"`
-	Version *doctorVersion `json:"version,omitempty"`
+	AgentCLIs []doctorAgentCLI `json:"agent_clis,omitempty"`
+	Checks    []doctorCheck    `json:"checks"`
+	Summary   doctorSummary    `json:"summary"`
+	Version   *doctorVersion   `json:"version,omitempty"`
 }
 
 type doctorSummary struct {
@@ -91,7 +92,8 @@ func buildDoctorOutput(result *doctorResult) doctorOutput {
 		}
 	}
 	return doctorOutput{
-		Checks: result.checks,
+		AgentCLIs: result.agentCLIs,
+		Checks:    result.checks,
 		Summary: doctorSummary{
 			Total:    len(result.checks),
 			Pass:     pass,

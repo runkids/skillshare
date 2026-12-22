@@ -14,7 +14,7 @@ import (
 	"skillshare/internal/ui"
 )
 
-// doctorPluginTimeout bounds the native plugin CLIs a plugin check runs.
+// doctorPluginTimeout bounds native plugin checks and Agent CLI version reads.
 const doctorPluginTimeout = 30 * time.Second
 
 // checkNativeResources runs the MCP, hooks and plugin checks against the same config

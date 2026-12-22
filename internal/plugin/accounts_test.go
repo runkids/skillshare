@@ -300,3 +300,43 @@ func TestOpenCodeImportedUpdateSkipsAPackageOpenCodeNoLongerLists(t *testing.T) 
 		t.Fatalf("changes = %+v %v, want plugins.skip.opencodeNotConfigured", p.Changes, err)
 	}
 }
+
+func TestCLIVersion(t *testing.T) {
+	var calls []string
+	s := accountPluginService(t, &calls)
+	a := s.Accounts["claude-work"]
+	a.CLI = "work-cli"
+	s.Accounts["claude-work"] = a
+	version, installed, known := s.CLIVersion(t.Context(), "claude-work")
+	if !known || !installed || version != "2.1.276" || !slices.Equal(calls, []string{"work-cli CLAUDE_CONFIG_DIR=" + a.Dir}) {
+		t.Fatalf("account: %q %t %t, calls %v", version, installed, known, calls)
+	}
+
+	s.ProjectRoot = t.TempDir()
+	for _, test := range []struct {
+		output    string
+		err       error
+		installed bool
+		want      string
+	}{
+		{" 1.2.3\r\nsecond line", nil, true, "1.2.3"},
+		{"  ", nil, true, ""},
+		{"", ErrCLIMissing, false, ""},
+		{"failed", errors.New("exit 1"), true, ""},
+		{"", context.DeadlineExceeded, true, ""},
+	} {
+		s.Run = func(_ context.Context, dir string, _ []string, bin string, args ...string) ([]byte, error) {
+			if dir != s.ProjectRoot || bin != "copilot" || !slices.Equal(args, []string{"--version"}) {
+				t.Fatalf("unexpected command in %s: %s %v", dir, bin, args)
+			}
+			return []byte(test.output), test.err
+		}
+		version, installed, known := s.CLIVersion(t.Context(), "copilot")
+		if !known || installed != test.installed || version != test.want {
+			t.Errorf("%+v: got %q %t %t", test, version, installed, known)
+		}
+	}
+	if _, _, known := s.CLIVersion(t.Context(), "cursor"); known {
+		t.Fatal("unexpected CLI for cursor")
+	}
+}
