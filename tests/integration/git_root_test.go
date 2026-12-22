@@ -79,7 +79,7 @@ func TestGitRoot_MismatchGuidance(t *testing.T) {
 	}
 }
 
-func TestGitRoot_MismatchFreshSkillsRepo(t *testing.T) {
+func TestGitRoot_MismatchInsideRootRepo(t *testing.T) {
 	requireWorkingGit(t)
 
 	sb := testutil.NewSandbox(t)
@@ -95,16 +95,37 @@ func TestGitRoot_MismatchFreshSkillsRepo(t *testing.T) {
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "Git root mismatch")
 	result.AssertAnyOutputContains(t, "git_root: root")
-	result.AssertAnyOutputContains(t, fmt.Sprintf(`1. git init "%s"`, skills))
-	result.AssertAnyOutputContains(t, "2. skillshare init --git-root skills")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") || strings.Contains(out, "init --git-root") {
+		t.Errorf("must not suggest initialization inside the existing repo, got:\n%s", out)
+	}
+}
 
-	testutil.RunGit(t, base, "init", skills)
-	sb.RunCLI("init", "--git-root", "skills").AssertSuccess(t)
+func TestGitRoot_MismatchFreshAgentsRepo(t *testing.T) {
+	requireWorkingGit(t)
 
-	testutil.ConfigureGitUser(t, skills)
-	grWrite(t, filepath.Join(skills, "README.md"), "skills\n")
-	sb.RunCLI("commit", "-m", "add readme").AssertSuccess(t)
-	testutil.RunGit(t, skills, "cat-file", "-e", "HEAD:README.md")
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	agents := filepath.Join(base, "agents")
+	grMkdir(t, skills)
+	grMkdir(t, agents)
+	sb.WriteConfig("git_root: agents\nsources:\n  skills: " + skills + "\n  agents: " + agents + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root agents")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") {
+		t.Errorf("manual git init bypasses identity setup, got:\n%s", out)
+	}
+
+	sb.RunCLI("init", "--git-root", "agents").AssertSuccess(t)
+	grWrite(t, filepath.Join(agents, "rev.md"), "# reviewer\n")
+	sb.RunCLI("commit", "-m", "add agent").AssertSuccess(t)
+	testutil.RunGit(t, agents, "cat-file", "-e", "HEAD:rev.md")
 }
 
 // init --git-root root sets up the repo at BaseDir with config.yaml ignored.
