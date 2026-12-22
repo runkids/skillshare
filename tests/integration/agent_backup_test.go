@@ -3,8 +3,10 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -240,4 +242,88 @@ func TestRestore_Agents_SkillsProjectModeRejected(t *testing.T) {
 	result := sb.RunCLI("restore", "-p", "claude")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "not supported in project mode")
+}
+
+func assertLatestBackupLogStatus(t *testing.T, sb *testutil.Sandbox, wantStatus string) {
+	t.Helper()
+	logRes := sb.RunCLI("log", "-g", "--json")
+	logRes.AssertSuccess(t)
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(logRes.Stdout), "\n", 2)[0])
+	if line == "" {
+		t.Fatal("expected at least one oplog entry")
+	}
+	var entry struct {
+		Cmd     string `json:"cmd"`
+		Status  string `json:"status"`
+		Message string `json:"msg"`
+	}
+	if err := json.Unmarshal([]byte(line), &entry); err != nil {
+		t.Fatalf("unmarshal oplog line %q: %v", line, err)
+	}
+	if entry.Cmd != "backup" || entry.Status != wantStatus {
+		t.Fatalf("oplog entry = %+v, want cmd=backup status=%s", entry, wantStatus)
+	}
+	if wantStatus == "error" && entry.Message == "" {
+		t.Fatalf("expected non-empty error message in oplog entry %+v", entry)
+	}
+}
+
+func TestBackup_FailsAndLogsErrorWhenBackupDirObstructed(t *testing.T) {
+	t.Run("global_skills", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		targetPath := sb.CreateTarget("claude")
+		sb.WriteFile(filepath.Join(targetPath, "local-skill", "SKILL.md"), "# Local")
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + targetPath + "\n")
+
+		// Obstruct the backup directory with a regular file.
+		obstruct := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+		if err := os.RemoveAll(obstruct); err != nil {
+			t.Fatalf("remove pre-created backups dir: %v", err)
+		}
+		sb.WriteFile(obstruct, "reserved")
+
+		res := sb.RunCLI("backup", "claude", "-g")
+		res.AssertFailure(t)
+		res.AssertAnyOutputContains(t, "1 failed")
+		assertLatestBackupLogStatus(t, sb, "error")
+	})
+
+	t.Run("global_agents", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		claudeAgents := createAgentTarget(t, sb, "claude")
+		sb.WriteFile(filepath.Join(claudeAgents, "notes.md"), "notes")
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + sb.CreateTarget("claude") + "\n    agents:\n      path: " + claudeAgents + "\n")
+
+		obstruct := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+		if err := os.RemoveAll(obstruct); err != nil {
+			t.Fatalf("remove pre-created backups dir: %v", err)
+		}
+		sb.WriteFile(obstruct, "reserved")
+
+		res := sb.RunCLI("backup", "agents", "claude", "-g")
+		res.AssertFailure(t)
+		res.AssertAnyOutputContains(t, "1 failed")
+		assertLatestBackupLogStatus(t, sb, "error")
+	})
+
+	t.Run("project_agents", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		projectDir := setupProjectWithAgents(t, sb)
+		sb.WriteFile(filepath.Join(projectDir, ".claude", "agents", "notes.md"), "notes")
+		obstruct := filepath.Join(projectDir, ".skillshare", "backups")
+		if err := os.RemoveAll(obstruct); err != nil {
+			t.Fatalf("remove pre-created project backups dir: %v", err)
+		}
+		sb.WriteFile(obstruct, "reserved")
+
+		res := sb.RunCLIInDir(projectDir, "backup", "agents", "claude", "-p")
+		res.AssertFailure(t)
+		res.AssertAnyOutputContains(t, "1 failed")
+	})
 }
