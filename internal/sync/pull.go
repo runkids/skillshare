@@ -214,17 +214,9 @@ func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
 
 // Preserve groups and any children missing from a replacement skill.
 func wouldDropSkills(dest, incoming string) (bool, error) {
-	if utils.IsSymlinkOrJunction(dest) {
+	if _, err := os.Stat(dest); os.IsNotExist(err) || utils.IsSymlinkOrJunction(dest) {
 		return false, nil
 	}
-	info, err := os.Stat(dest)
-	if os.IsNotExist(err) {
-		return false, nil
-	}
-	if err != nil || !info.IsDir() {
-		return false, err
-	}
-
 	skills, _, _, err := discoverSourceSkillsInternal(dest, discoverOptions{
 		includeIgnored:  true,
 		failOnWalkError: true,

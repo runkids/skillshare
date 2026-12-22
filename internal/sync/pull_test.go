@@ -699,31 +699,3 @@ func TestPullSkills_UnreadableGroup(t *testing.T) {
 		})
 	}
 }
-
-func TestPullSkills_UnreadableBundledTarget(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("requires Unix permissions and a non-root user")
-	}
-	orig := sourcewalk.TargetDotDirs
-	sourcewalk.TargetDotDirs = map[string]bool{".claude": true}
-	defer func() { sourcewalk.TargetDotDirs = orig }()
-
-	source, local := t.TempDir(), t.TempDir()
-	dest := filepath.Join(source, "team")
-	bundle := filepath.Join(dest, ".claude")
-	writeFile(t, filepath.Join(bundle, "skills", "alpha", "SKILL.md"), "copy")
-	writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
-	writeFile(t, filepath.Join(local, "SKILL.md"), "new")
-	if err := os.Chmod(bundle, 0311); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(bundle, 0755); err != nil {
-			t.Error(err)
-		}
-	})
-	result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true, DryRun: true})
-	if err != nil || !slices.Contains(result.Pulled, "team") {
-		t.Fatalf("expected replacement: %+v, %v", result, err)
-	}
-}

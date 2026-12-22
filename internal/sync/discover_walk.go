@@ -189,11 +189,10 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
-			// Walk can report a read error before we can skip a bundled target.
-			if opts.failOnWalkError && !(path != walkRoot && info != nil && info.IsDir() && sourcewalk.TargetDotDirs[info.Name()]) {
+			if opts.failOnWalkError {
 				return err
 			}
-			return nil
+			return nil // Skip inaccessible paths
 		}
 
 		if opts.collectContext && path != walkRoot {
