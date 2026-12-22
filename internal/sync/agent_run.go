@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
@@ -48,7 +49,7 @@ type AgentTargetResult struct {
 // at path when syncing individual agent files.
 func PrunesAgentLink(mode, path, sourceDir string) bool {
 	mode = EffectiveMode(mode)
-	return (mode == "merge" || mode == "copy") && PrunableLink(path, sourceDir)
+	return (mode == "merge" || mode == "copy") && !shouldReplacePerFileTarget(sourceDir, filepath.Dir(path)) && PrunableLink(path, sourceDir)
 }
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from
@@ -144,7 +145,7 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	// synced target entries, matching skills.
 	switch {
 	case mode == "copy" && spec != nil:
-		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, opts.DryRun)
+		res.Pruned, res.PruneErr = pruneAgentOutputs(t.Path, opts.Source, filtered, outputExt, opts.DryRun)
 	case mode == "merge" || mode == "copy":
 		res.Pruned, res.PruneErr = PruneOrphanAgentLinks(t.Path, opts.Source, filtered, opts.DryRun)
 	}

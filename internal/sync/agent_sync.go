@@ -321,7 +321,7 @@ func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, p
 // the target's manifest, unchanged since sync, and converted from the
 // source's current content. See ExtensionOutputStatus. Refs #391.
 func SyncedExtensionOutputs(targetDir string, agents []resource.DiscoveredResource) int {
-	synced, _ := ExtensionOutputStatus(targetDir, agents)
+	synced, _ := extensionManifestStatus(targetDir, agents)
 	n := 0
 	for _, ok := range synced {
 		if ok {
@@ -334,14 +334,22 @@ func SyncedExtensionOutputs(targetDir string, agents []resource.DiscoveredResour
 // ExtensionOutputStatus compares agents with an extension target's manifest.
 // synced[i] reports whether agents[i] has a tracked output that is unchanged
 // since sync and was converted from the source's current content. orphans are
-// unchanged tracked outputs that no agent converts to; sync prunes them.
+// unchanged tracked outputs and prunable links left by previous syncs.
 //
 // An extension renames the output per output_ext and transforms its content,
 // so neither the source name nor the source content can be compared with the
 // output; the manifest's output hash and source fingerprint are the record of
 // what sync wrote and from what. Any output_ext is matched by stem, so callers
 // need not load the extension spec.
-func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResource) (synced []bool, orphans []string) {
+func ExtensionOutputStatus(targetDir, sourceDir string, agents []resource.DiscoveredResource) (synced []bool, orphans []string) {
+	synced, orphans = extensionManifestStatus(targetDir, agents)
+	links, _ := pruneAgentSymlinks(targetDir, sourceDir, agents, true)
+	orphans = append(orphans, links...)
+	slices.Sort(orphans)
+	return synced, orphans
+}
+
+func extensionManifestStatus(targetDir string, agents []resource.DiscoveredResource) (synced []bool, orphans []string) {
 	copies := loadCopyTracker(targetDir)
 	synced = make([]bool, len(agents))
 	stems := make(map[string]bool, len(agents))
@@ -368,7 +376,6 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 			orphans = append(orphans, key)
 		}
 	}
-	slices.Sort(orphans)
 	return synced, orphans
 }
 
@@ -624,6 +631,19 @@ func SyncAgentsToTarget(agents []resource.DiscoveredResource, targetDir string, 
 // PruneOrphanAgentLinks removes orphaned tracked copies and broken or
 // source-owned orphan links in both merge and copy modes.
 func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, dryRun bool) (removed []string, _ error) {
+	return pruneAgentOutputs(targetDir, sourceDir, agents, "", dryRun)
+}
+
+func pruneAgentOutputs(targetDir, sourceDir string, agents []resource.DiscoveredResource, outputExt string, dryRun bool) ([]string, error) {
+	copies, copyErr := PruneOrphanAgentCopies(targetDir, agents, outputExt, dryRun)
+	links, linkErr := pruneAgentSymlinks(targetDir, sourceDir, agents, dryRun)
+	return append(copies, links...), errors.Join(copyErr, linkErr)
+}
+
+func pruneAgentSymlinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, dryRun bool) (removed []string, _ error) {
+	if shouldReplacePerFileTarget(sourceDir, targetDir) {
+		return nil, nil
+	}
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -637,19 +657,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 		expected[a.FlatName] = true
 	}
 
-	// Both modes can inherit tracked copies from a previous sync.
-	copies := loadCopyTracker(targetDir)
 	var errs []error
-	removed, err = copies.pruneOrphans(expected, dryRun)
-	if err != nil {
-		errs = append(errs, err)
-	}
-	if !dryRun {
-		if err := copies.save(); err != nil {
-			return removed, errors.Join(append(errs, fmt.Errorf("failed to update agent manifest: %w", err))...)
-		}
-	}
-
 	for _, entry := range entries {
 		name := entry.Name()
 

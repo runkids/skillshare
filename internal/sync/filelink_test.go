@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -410,11 +411,35 @@ func TestExtensionOutputStatus_ReportsOrphanOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	synced, orphans := ExtensionOutputStatus(tgt, nil)
+	synced, orphans := ExtensionOutputStatus(tgt, src, nil)
 
 	if len(synced) != 0 || len(orphans) != 1 || orphans[0] != "tutor.toml" {
 		t.Errorf("orphans = %v, want [tutor.toml]", orphans)
 	}
+	for _, name := range []string{"tutor.md", "paused.md", "gone.md"} {
+		if err := os.Symlink(filepath.Join(src, name), filepath.Join(tgt, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(src, "paused.md"), []byte("paused"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"gone.md", "paused.md"}
+	synced, orphans = ExtensionOutputStatus(tgt, src, agents)
+	if !synced[0] || !slices.Equal(orphans, want) {
+		t.Errorf("synced %v, orphans %v, want true and %v", synced, orphans, want)
+	}
+	target := AgentTarget{Name: "claude", Path: tgt, Config: config.ResourceTargetConfig{Mode: "copy", Extension: "id"}}
+	for _, dry := range []bool{true, false} {
+		r := RunAgentSync([]AgentTarget{target}, agents, AgentRunOptions{Source: src, DryRun: dry, ResolveExtension: func(string) (*ExtensionSpec, error) { return spec, nil }})[0]
+		if r.SyncErr != nil || r.PruneErr != nil || !slices.Equal(r.Pruned, want) {
+			t.Errorf("dry run %v: unexpected result: %+v", dry, r)
+		}
+		if _, err := os.Readlink(filepath.Join(tgt, "tutor.md")); err != nil {
+			t.Error(err)
+		}
+	}
+
 }
 
 // Refs #415: a plain copy tracked before the extension was enabled has no
@@ -425,7 +450,7 @@ func TestExtensionOutputStatus_PlainCopyIsNotConverted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	synced, _ := ExtensionOutputStatus(tgt, agents)
+	synced, _ := ExtensionOutputStatus(tgt, src, agents)
 
 	if synced[0] {
 		t.Error("tracked plain copy tutor.md counted as a converted output")

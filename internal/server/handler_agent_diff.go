@@ -28,7 +28,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	agents = sync.FilterAgentsByTarget(filtered, targetName)
 
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, sourceDir, agents)
 		for i, a := range agents {
 			if !synced[i] {
 				items = append(items, diffItem{

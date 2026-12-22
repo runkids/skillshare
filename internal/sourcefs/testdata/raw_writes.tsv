@@ -385,7 +385,7 @@ internal/skillserve/edit.go	writeCopy	os.WriteFile	path	tmp
 internal/sourcefs/sourcefs.go	(*Root).MoveIn	os.Rename	src, filepath.Join(r.dir, name)	sourcefs
 internal/sourcefs/sourcefs.go	(*Root).moveInAnchored	os.RemoveAll	src	sourcefs
 internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
-internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
+internal/sync/agent_sync.go	pruneAgentSymlinks	os.Remove	filepath.Join(targetDir, name)	target
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target

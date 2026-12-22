@@ -190,7 +190,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 	}
 
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, sourceDir, agents)
 		for i, a := range agents {
 			if !synced[i] {
 				r.items = append(r.items, copyDiffEntry{

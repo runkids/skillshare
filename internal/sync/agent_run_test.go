@@ -140,3 +140,31 @@ func TestRunAgentSync_CopyPrunesMergeLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestRunAgentSync_CopyLeavesSourceAlias(t *testing.T) {
+	src, dst := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	real := filepath.Join(src, "real.md")
+	if err := os.WriteFile(real, []byte("# Agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.md", filepath.Join(src, "alias.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	target := AgentTarget{Name: "claude", Path: dst, Config: config.ResourceTargetConfig{Mode: "copy"}}
+	agents := []resource.DiscoveredResource{{FlatName: "real.md", AbsPath: real}}
+	if PrunesAgentLink("copy", filepath.Join(dst, "alias.md"), src) {
+		t.Error("diff would prune the source alias")
+	}
+	for _, dry := range []bool{true, false} {
+		r := RunAgentSync([]AgentTarget{target}, agents, AgentRunOptions{Source: src, DryRun: dry, ResolveExtension: noExtension})[0]
+		if !r.Synced || r.SyncErr != nil || r.PruneErr != nil || len(r.Pruned) != 0 {
+			t.Fatalf("dry run %v: unexpected result: %+v", dry, r)
+		}
+		if dest, err := os.Readlink(filepath.Join(src, "alias.md")); err != nil || dest != "real.md" {
+			t.Fatalf("source alias changed: %q, %v", dest, err)
+		}
+	}
+}

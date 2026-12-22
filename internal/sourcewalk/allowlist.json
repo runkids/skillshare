@@ -937,7 +937,7 @@
   },
   {
     "file": "internal/sync/agent_sync.go",
-    "function": "PruneOrphanAgentLinks",
+    "function": "pruneAgentSymlinks",
     "callee": "os.ReadDir",
     "root": "targetDir",
     "reason": "agents",

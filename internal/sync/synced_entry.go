@@ -46,7 +46,7 @@ func SkillSyncedToTarget(resolution *TargetSkillResolution, mode, targetPath, so
 func AgentSyncedToTarget(mode, extension, targetDir, sourceDir string, agent resource.DiscoveredResource) bool {
 	one := []resource.DiscoveredResource{agent}
 	if extension != "" {
-		synced, _ := ExtensionOutputStatus(targetDir, one)
+		synced, _ := extensionManifestStatus(targetDir, one)
 		return synced[0]
 	}
 	switch EffectiveAgentMode(mode) {
