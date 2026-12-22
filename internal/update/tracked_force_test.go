@@ -98,29 +98,90 @@ func TestTrackedRepo_OwnCommitsConflict(t *testing.T) {
 	}
 }
 
-// Upstream dropped a commit. The checkout still holds it, but it is not the
-// user's, so --force follows upstream. A check fetches first, which moves
-// origin's branch away from the old commit.
-func TestTrackedRepo_ForceFollowsRewrittenUpstream(t *testing.T) {
-	for _, fetched := range []bool{false, true} {
-		f := newFixture(t, cleanSkill+"Leaked secret.\n")
-		if res, err := TrackedRepo(f.repo, f.opts()); err != nil || res.Status != StatusUpdated {
-			t.Fatalf("update = %+v, %v", res, err)
-		}
-		testutil.RunGit(t, f.seed, "reset", "--hard", "HEAD~1")
-		testutil.RunGit(t, f.seed, "push", "--force", "origin", "HEAD:main")
-		f.push(t, cleanSkill+"Rewritten.\n")
-		if fetched {
-			if err := git.Fetch(f.repo); err != nil {
-				t.Fatal(err)
-			}
-		}
+// rewrite drops upstream's last commit and pushes another one in its place.
+func (f *fixture) rewrite(t *testing.T) {
+	t.Helper()
+	testutil.RunGit(t, f.seed, "reset", "--hard", "HEAD~1")
+	testutil.RunGit(t, f.seed, "push", "--force", "origin", "HEAD:main")
+	if err := os.WriteFile(filepath.Join(f.seed, "good.txt"), []byte("ok\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.seed, "add", "-A")
+	testutil.RunGit(t, f.seed, "commit", "-m", "rewritten")
+	testutil.RunGit(t, f.seed, "push", "origin", "HEAD:main")
+}
 
-		if res, err := f.force(t); err != nil || res.Status != StatusUpdated {
-			t.Fatalf("fetched %v: forced update = %+v, %v", fetched, res, err)
+func (f *fixture) update(t *testing.T) {
+	t.Helper()
+	if res, err := TrackedRepo(f.repo, f.opts()); err != nil || res.Status != StatusUpdated {
+		t.Fatalf("update = %+v, %v", res, err)
+	}
+}
+
+// Upstream dropped a commit. The checkout still holds it, but it is not the
+// user's, so --force follows upstream. How the checkout got the commit and what
+// ran since decide what the reflog of origin's branch says about it.
+func TestTrackedRepo_ForceFollowsRewrittenUpstream(t *testing.T) {
+	fetch := func(t *testing.T, f *fixture) {
+		t.Helper()
+		if err := git.Fetch(f.repo); err != nil {
+			t.Fatal(err)
 		}
-		if want := testutil.RunGit(t, f.seed, "rev-parse", "HEAD"); f.head(t) != want {
-			t.Errorf("fetched %v: head = %s, want upstream %s", fetched, f.head(t), want)
-		}
+	}
+	merge := func(t *testing.T, f *fixture) { t.Helper(); f.update(t) }
+	for _, tc := range []struct {
+		name   string
+		cloned bool // the dropped commit came with the clone, not with an update
+		then   func(*testing.T, *fixture)
+	}{
+		{"updated to it", false, nil},
+		{"updated to it, then a check", false, fetch},
+		{"updated to it, then a plain update", false, merge},
+		{"cloned at it", true, nil},
+		{"cloned at it, then a check", true, fetch},
+		{"cloned at it, then a plain update", true, merge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, cleanSkill+"Leaked secret.\n")
+			testutil.ConfigureGitUser(t, f.repo)
+			if tc.cloned {
+				remote := testutil.RunGit(t, f.repo, "remote", "get-url", "origin")
+				if err := os.RemoveAll(f.repo); err != nil {
+					t.Fatal(err)
+				}
+				testutil.RunGit(t, "", "clone", remote, f.repo)
+				testutil.ConfigureGitUser(t, f.repo)
+			} else {
+				f.update(t)
+			}
+			f.rewrite(t)
+			if tc.then != nil {
+				tc.then(t, f)
+			}
+
+			if res, err := f.force(t); err != nil || res.Status != StatusUpdated {
+				t.Fatalf("forced update = %+v, %v", res, err)
+			}
+			if want := testutil.RunGit(t, f.seed, "rev-parse", "HEAD"); f.head(t) != want {
+				t.Errorf("head = %s, want upstream %s", f.head(t), want)
+			}
+		})
+	}
+}
+
+// A merge the user changed by hand is their work, although every other commit
+// in the checkout came from upstream.
+func TestTrackedRepo_ForceKeepsHandEditedMerge(t *testing.T) {
+	f := newFixture(t, cleanSkill+"Old line.\n")
+	testutil.ConfigureGitUser(t, f.repo)
+	f.update(t)
+	f.rewrite(t)
+	testutil.RunGit(t, f.repo, "pull", "--no-rebase", "--no-commit")
+	f.write(t, "good.txt", "ok, and mine\n")
+	testutil.RunGit(t, f.repo, "commit", "-am", "merge by hand")
+	merge := f.head(t)
+
+	if res, err := f.force(t); err != nil || res.Status != StatusUpToDate || f.head(t) != merge {
+		t.Fatalf("forced update = %+v, %v; head %s, want the merge %s", res, err, f.head(t), merge)
 	}
 }

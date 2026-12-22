@@ -199,7 +199,8 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		res.InPlace, publish = true, candidate.PublishInPlace
 	} else {
 		// Asked of the checkout: the candidate has no reflog of upstream.
-		ownCommits := git.HasOwnCommits(repoPath)
+		authEnv := git.AuthEnvForRepo(repoPath, opts.ParseOptions)
+		ownCommits := git.HasOwnCommits(repoPath, authEnv)
 		pull := git.PullWithProgress
 		switch {
 		case opts.Force && ownCommits:
@@ -207,7 +208,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		case opts.Force:
 			pull = git.ForcePullWithProgress
 		}
-		if info, err = pull(candidate.Path, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress); err != nil {
+		if info, err = pull(candidate.Path, authEnv, opts.OnProgress); err != nil {
 			var conflict *git.PullConflictError
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}

@@ -73,7 +73,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
+| `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip the security audit gate |
@@ -115,7 +115,7 @@ skillshare update --all --json
 }
 ```
 
-Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, and `installed` for a new skill that `--discover` installed. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped.
+Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, and `installed` for a new skill that `--discover` installed. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped. A tracked repo whose own commits conflict with upstream is a `conflict` item too, with or without `--force`.
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
 
@@ -442,7 +442,7 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge` does not apply here: a repo with changes of its own is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through. It keeps commits you made in the repo and merges upstream into them, as `update` does without it. If both changed the same lines, `update` changes nothing, names the files, and exits with an error, also with `--all`; merge them with git in the checkout. Without commits of your own, `--force` moves the repo to upstream even when upstream rewrote its history.
+`--merge` does not apply here: a repo with changes of its own is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through. It keeps commits you made in the repo and have not pushed, and merges upstream into them, as `update` does without it. If both changed the same lines, `update` changes nothing, names the files, and exits with an error, also with `--all`; merge them with git in the checkout. Without such commits, `--force` moves the repo to upstream even when upstream rewrote its history.
 
 Uncommitted changes that already are the upstream files do not stop the update. This happens when a file sync such as Syncthing carries the repo's files to another machine but not its `.git`. `update` fetches and compares the whole checkout with upstream. If every file matches, nothing is staged, and the checkout has no commits of its own, it audits the new commit, moves the branch to it without writing any file, and reports the repo as updated. Otherwise the refusal lists your own changes first and marks the rest `(already matches upstream)`. `--dry-run` does not fetch, so it reports such a repo as having uncommitted changes. If the audit blocks, the files stay in the checkout, because the other tool put them there.
 

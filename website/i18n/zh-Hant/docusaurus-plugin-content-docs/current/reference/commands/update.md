@@ -72,7 +72,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 更新所有 tracked 儲存庫/skills，或在 `update agents --all` 中更新所有 agents。位於[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後的 tracked repo 會被略過並顯示警告，因為那是你自己的 checkout；請以名稱更新它 |
 | `--group, -G <name>` | 更新群組中所有可更新的 skills，或某個 agent 子目錄中所有 agents |
-| `--force, -f` | 捨棄本機變更並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
+| `--force, -f` | 捨棄未 commit 的變更與 skill 的編輯內容並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
 | `--merge` | 保留從儲存庫安裝的 skill 或 agent 的本機變更，並把 upstream 變更合併進去；見[合併 upstream 變更](#merging-upstream-changes)。不能與 `--force` 併用 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
 | `--skip-audit` | 跳過安全性 audit 關卡 |
@@ -114,7 +114,7 @@ skillshare update --all --json
 }
 ```
 
-可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。
+可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。自己的 commit 與 upstream 衝突的 tracked 儲存庫也是一個 `conflict` 項目，無論是否使用 `--force`。
 
 批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
 
@@ -441,7 +441,7 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge` 在這裡不適用：有自己變更的儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。它會保留你在該儲存庫中建立的 commit，並像不加 `--force` 的 `update` 一樣合併 upstream。如果雙方修改了相同的行，`update` 不會做任何變更，會列出這些檔案並以錯誤結束，使用 `--all` 時也一樣；請在 checkout 中用 git 合併。如果沒有自己的 commit，即使 upstream 改寫了歷史，`--force` 也會讓儲存庫與 upstream 一致。
+`--merge` 在這裡不適用：有自己變更的儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。它會保留你在該儲存庫中建立且尚未推送的 commit，並像不加 `--force` 的 `update` 一樣合併 upstream。如果雙方修改了相同的行，`update` 不會做任何變更，會列出這些檔案並以錯誤結束，使用 `--all` 時也一樣；請在 checkout 中用 git 合併。如果沒有這樣的 commit，即使 upstream 改寫了歷史，`--force` 也會讓儲存庫與 upstream 一致。
 
 如果未 commit 的變更已經與 upstream 的檔案相同，就不會擋下更新。當 Syncthing 之類的檔案同步工具把儲存庫的檔案帶到另一台機器，卻沒有帶上 `.git` 時，就會出現這種情況。`update` 會先 fetch，再將整個 checkout 與 upstream 比對。如果所有檔案都一致、沒有已 stage 的變更，且 checkout 沒有自己的 commit，就會稽核新的 commit，在不寫入任何檔案的情況下將 branch 移到該 commit，並回報為已更新。否則會拒絕更新，先列出你自己的變更，其餘標示為 `(already matches upstream)`。`--dry-run` 不會 fetch，因此仍會回報這類儲存庫有未 commit 的變更。如果稽核擋下更新，檔案仍會留在 checkout 中，因為它們是由其他工具放入的。
 

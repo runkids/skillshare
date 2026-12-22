@@ -72,7 +72,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 모든 tracked 저장소/skill을 업데이트하거나, `update agents --all`로 사용 시 모든 agent를 업데이트. [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤의 tracked repo는 여러분 자신의 checkout이므로 경고와 함께 건너뜁니다. 이름을 지정해 update하세요 |
 | `--group, -G <name>` | 그룹 내 업데이트 가능한 모든 skill을 업데이트하거나, agent 하위 디렉터리의 모든 agent를 업데이트 |
-| `--force, -f` | 로컬 변경 사항을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
+| `--force, -f` | 커밋되지 않은 변경 사항과 skill 편집 내용을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
 | `--merge` | 저장소에서 설치한 skill 또는 agent의 로컬 변경 사항을 유지한 채 upstream 변경 사항을 그 위에 병합합니다. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요. `--force`와 함께 사용할 수 없습니다 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 | `--skip-audit` | 보안 audit gate를 건너뜀 |
@@ -114,7 +114,7 @@ skillshare update --all --json
 }
 ```
 
-가능한 `status` 값: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, 그리고 `--discover`가 설치한 새 skill은 `installed`입니다. 항목이 실패하면 `error` 필드가 포함됩니다. 로컬 변경 때문에 건너뛴 원격 skill은 `"error": "local changes since install"`이 있는 `skipped` 항목입니다. `--merge`를 사용하면 upstream 변경 사항이 편집 내용에 병합된 skill은 `merged` 항목이 되며 업데이트된 것으로 집계됩니다. 병합하지 못한 skill은 `conflict` 항목이 되고, 그 `error`에 충돌한 파일이 표시되며 건너뜀으로 집계됩니다.
+가능한 `status` 값: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, 그리고 `--discover`가 설치한 새 skill은 `installed`입니다. 항목이 실패하면 `error` 필드가 포함됩니다. 로컬 변경 때문에 건너뛴 원격 skill은 `"error": "local changes since install"`이 있는 `skipped` 항목입니다. `--merge`를 사용하면 upstream 변경 사항이 편집 내용에 병합된 skill은 `merged` 항목이 되며 업데이트된 것으로 집계됩니다. 병합하지 못한 skill은 `conflict` 항목이 되고, 그 `error`에 충돌한 파일이 표시되며 건너뜀으로 집계됩니다. 직접 만든 커밋이 upstream과 충돌한 tracked 저장소도 `--force` 여부와 관계없이 `conflict` 항목이 됩니다.
 
 배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
 
@@ -441,7 +441,7 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge`는 여기에 적용되지 않습니다. 직접 변경한 내용이 있는 repo는 함께 사용해도 그대로 유지되며, `--all`을 사용할 때도 그 사실을 알려 줍니다. `--force`는 repo의 커밋되지 않은 변경 사항을 모두 버리고, 감사 결과가 있어도 업데이트를 진행합니다. 저장소에 직접 만든 커밋은 유지하고, `--force` 없는 `update`처럼 upstream을 병합합니다. 양쪽이 같은 줄을 바꿨다면 `update`는 아무것도 바꾸지 않고 파일 이름을 알려 준 뒤, `--all`일 때도 오류로 종료합니다. checkout에서 git으로 직접 병합하세요. 직접 만든 커밋이 없으면 upstream이 기록을 다시 썼더라도 `--force`는 저장소를 upstream에 맞춥니다.
+`--merge`는 여기에 적용되지 않습니다. 직접 변경한 내용이 있는 repo는 함께 사용해도 그대로 유지되며, `--all`을 사용할 때도 그 사실을 알려 줍니다. `--force`는 repo의 커밋되지 않은 변경 사항을 모두 버리고, 감사 결과가 있어도 업데이트를 진행합니다. 저장소에 직접 만들고 아직 푸시하지 않은 커밋은 유지하고, `--force` 없는 `update`처럼 upstream을 병합합니다. 양쪽이 같은 줄을 바꿨다면 `update`는 아무것도 바꾸지 않고 파일 이름을 알려 준 뒤, `--all`일 때도 오류로 종료합니다. checkout에서 git으로 직접 병합하세요. 그런 커밋이 없으면 upstream이 기록을 다시 썼더라도 `--force`는 저장소를 upstream에 맞춥니다.
 
 커밋되지 않은 변경 사항이 이미 upstream 파일과 같다면 업데이트를 막지 않습니다. Syncthing 같은 파일 동기화 도구가 repo의 파일만 다른 컴퓨터로 옮기고 `.git`은 옮기지 않을 때 이런 상태가 됩니다. `update`는 fetch한 뒤 checkout 전체를 upstream과 비교합니다. 모든 파일이 일치하고, stage된 변경이 없고, checkout에만 있는 commit도 없으면 새 commit을 감사한 다음 파일을 쓰지 않고 branch만 그 commit으로 옮기고 업데이트됨으로 보고합니다. 그렇지 않으면 업데이트를 거부하고, 직접 변경한 항목을 먼저, 나머지는 `(already matches upstream)` 표시와 함께 보여 줍니다. `--dry-run`은 fetch하지 않으므로 이런 repo도 커밋되지 않은 변경 사항이 있다고 보고합니다. 감사에서 차단되더라도 파일은 다른 도구가 둔 것이므로 checkout에 남습니다.
 

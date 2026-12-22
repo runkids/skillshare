@@ -1169,30 +1169,55 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	return finishUpdateInfo(repoPath, info), nil
 }
 
-// HasOwnCommits reports whether the checked-out branch holds commits that were
-// never on origin's branch. After upstream rewrote its history the old upstream
-// commits are not on it any more either; the reflog tells them from the user's.
-// A repository that cannot say counts as having some.
-func HasOwnCommits(repoPath string) bool {
+// HasOwnCommits reports whether the checked-out branch holds work that never
+// came from origin. After upstream rewrote its history the old upstream commits
+// are not on its branch any more either; the branch's reflog and the refs a
+// locked install leaves tell them from the user's. A merge counts only when its
+// result differs from what git makes of its parents, as after a conflict the
+// user resolved. A repository that cannot say counts as having some.
+func HasOwnCommits(repoPath string, extraEnv []string) bool {
 	branch, err := GetCurrentBranch(repoPath)
 	if err != nil {
 		return true
 	}
+	var known strings.Builder // "^<commit>" lines, on stdin because a reflog can be long
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
 		cmd.Dir = repoPath
+		cmd.Stdin = strings.NewReader(known.String())
+		cmd.Env = append(cmd.Env, extraEnv...)
 		out, err := cmd.Output()
 		return strings.TrimSpace(string(out)), err
 	}
 	upstream := "refs/remotes/origin/" + branch
-	base, err := run("merge-base", "--fork-point", upstream, "HEAD")
+	out, err := run("rev-list", "--walk-reflogs", upstream)
 	if err != nil {
-		if base, err = run("merge-base", upstream, "HEAD"); err != nil {
-			return true
+		return true
+	}
+	reflog := strings.Fields(out)
+	// The walk lists what each entry moved to. What the oldest one moved from
+	// is the commit the repo was cloned at; @{n} names it.
+	if n := len(reflog); n > 0 {
+		cloned, err := run("rev-parse", "--verify", "--quiet", fmt.Sprintf("%s@{%d}", upstream, n))
+		if err == nil && strings.Trim(cloned, "0") != "" {
+			reflog = append(reflog, cloned)
 		}
 	}
-	own, err := run("rev-list", "--max-count=1", base+"..HEAD")
-	return err != nil || own != ""
+	for _, rev := range append(reflog, upstream) {
+		known.WriteString("^" + rev + "\n")
+	}
+	own := func(args ...string) (string, error) {
+		return run(append(args, "HEAD", "--stdin", "--not", "--glob="+install.LockedCommitRefs+"*")...)
+	}
+	if out, err = own("rev-list", "--max-count=1"); err != nil || out == "" {
+		return err != nil
+	}
+	if out, err = own("rev-list", "--max-count=1", "--no-merges"); err != nil || out != "" {
+		return true
+	}
+	// Only merges are left. Git before 2.35 has no --remerge-diff and fails here.
+	out, err = own("log", "--merges", "--remerge-diff", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=")
+	return err != nil || out != ""
 }
 
 // ForcePullKeepingCommits discards what is not committed, then merges upstream
