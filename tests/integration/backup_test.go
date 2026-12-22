@@ -47,6 +47,12 @@ targets:
 		}
 	}
 
+	preview := sb.RunCLI("backup", "claude", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "would back up to")
+	latest := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(files[1]))))
+	preview.AssertOutputNotContains(t, latest)
+
 	sb.WriteFile(version, "changed")
 	sb.RunCLI("restore", "claude", "--force").AssertSuccess(t)
 	if got := sb.ReadFile(version); got != "second" {

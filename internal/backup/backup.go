@@ -41,12 +41,17 @@ func CreateInDir(backupDir, targetName, targetPath string) (string, error) {
 	return CreateInDirAt(backupDir, targetName, targetPath, time.Now())
 }
 
+// SnapshotDir returns the directory shared by a batch of backups.
+func SnapshotDir(backupDir string, at time.Time) string {
+	return filepath.Join(backupDir, at.Format("2006-01-02_15-04-05"))
+}
+
 // FreshSnapshotTime waits for an unused second so a manual backup batch
 // won't reuse an earlier snapshot. CreateInDirAt handles filesystem errors.
 func FreshSnapshotTime(backupDir string) time.Time {
 	for {
 		now := time.Now()
-		if _, err := os.Stat(filepath.Join(backupDir, now.Format("2006-01-02_15-04-05"))); err != nil {
+		if _, err := os.Stat(SnapshotDir(backupDir, now)); err != nil {
 			return now
 		}
 		time.Sleep(time.Until(now.Truncate(time.Second).Add(time.Second)))
@@ -88,8 +93,7 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 
 	// Copy into a hidden staging directory so a failed copy can never be
 	// discovered or restored as a valid snapshot.
-	timestamp := at.Format("2006-01-02_15-04-05")
-	timestampDir := filepath.Join(backupDir, timestamp)
+	timestampDir := SnapshotDir(backupDir, at)
 	if err := os.MkdirAll(backupDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup directory: %w", err)
 	}

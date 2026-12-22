@@ -159,7 +159,7 @@ func createAllBackups(targetName string, dryRun bool) error {
 		}
 	}
 
-	at := manualBackupTime(backupDir, dryRun)
+	at := backup.FreshSnapshotTime(backupDir)
 	return errors.Join(createSkillBackups(cfg, targetName, dryRun, at), createAgentBackups(backupDir, agents, targetName, dryRun, at))
 }
 
@@ -168,14 +168,7 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	return createSkillBackups(cfg, targetName, dryRun, manualBackupTime(backup.BackupDir(), dryRun))
-}
-
-func manualBackupTime(backupDir string, dryRun bool) time.Time {
-	if dryRun {
-		return time.Now()
-	}
-	return backup.FreshSnapshotTime(backupDir)
+	return createSkillBackups(cfg, targetName, dryRun, backup.FreshSnapshotTime(backup.BackupDir()))
 }
 
 func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at time.Time) error {
@@ -193,7 +186,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	if dryRun {
 		for _, name := range names {
 			target := targets[name]
-			if err := previewBackup(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width); err != nil {
+			if err := previewBackup(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width, at); err != nil {
 				ui.Row(ui.MarkWarn, name, fmt.Sprintf("could not inspect: %v", err), width)
 			}
 		}
@@ -261,7 +254,7 @@ func printBackupDone(created, failed int, what string, start time.Time) {
 	}
 }
 
-func previewBackup(targetName, targetPath string, width int) error {
+func previewBackup(targetName, targetPath string, width int, at time.Time) error {
 	backupDir := backup.BackupDir()
 	if backupDir == "" {
 		return fmt.Errorf("cannot determine backup directory: home directory not found")
@@ -287,8 +280,7 @@ func previewBackup(targetName, targetPath string, width int) error {
 		return nil
 	}
 
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	backupPath := filepath.Join(backupDir, timestamp, targetName)
+	backupPath := filepath.Join(backup.SnapshotDir(backupDir, at), targetName)
 	ui.Row(ui.MarkNone, targetName, "would back up to "+utils.FoldHomePath(backupPath), width)
 
 	return nil

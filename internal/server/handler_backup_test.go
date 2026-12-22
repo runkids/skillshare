@@ -16,6 +16,32 @@ import (
 	"skillshare/internal/config"
 )
 
+func TestHandleCreateBackup_SameSecond(t *testing.T) {
+	skills := t.TempDir()
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": skills})
+
+	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
+	versions := []string{"first", "second"}
+	for _, version := range versions {
+		if err := os.WriteFile(filepath.Join(skills, "SKILL.md"), []byte(version), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if rr := serveJSON(t, s, http.MethodPost, "/api/backup", "{}"); rr.Code != http.StatusOK {
+			t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
+		}
+	}
+
+	files, err := filepath.Glob(filepath.Join(s.backupDir(), "*", "claude", "SKILL.md"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("expected two snapshots, got %v (err: %v)", files, err)
+	}
+	for i, want := range versions {
+		if got, err := os.ReadFile(files[i]); err != nil || string(got) != want {
+			t.Errorf("%s: got %q, want %q (err: %v)", files[i], got, want, err)
+		}
+	}
+}
+
 func TestHandleCleanupBackups_Busy(t *testing.T) {
 	s, _ := newTestServer(t)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
