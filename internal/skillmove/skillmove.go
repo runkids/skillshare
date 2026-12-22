@@ -443,9 +443,6 @@ func checkDeclarations(planned []Planned, o Options) {
 			continue
 		}
 		for j, entry := range o.Declared {
-			if entry.EffectiveKind() != "skill" {
-				continue
-			}
 			dest := entry.FullName()
 			if dest == p.To || strings.HasPrefix(dest, p.To+"/") {
 				old := p.From + strings.TrimPrefix(dest, p.To)
@@ -454,7 +451,7 @@ func checkDeclarations(planned []Planned, o Options) {
 					if !slices.ContainsFunc(p.Skills, func(s Skill) bool { return strings.HasPrefix(dest, s.To+"/") }) {
 						continue
 					}
-				} else if record := o.Store.GetExact(old); record != nil && record.MatchesDeclaration(declarations[j]) {
+				} else if record := o.Store.GetExact(old); record != nil && install.KeyToRelPath(old, record) == old && record.MatchesDeclaration(declarations[j]) {
 					continue
 				}
 			} else if !strings.HasPrefix(p.To, dest+"/") {

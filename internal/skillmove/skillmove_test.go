@@ -897,23 +897,22 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 func TestPlanDeclaredDestination(t *testing.T) {
 	const source = "github.com/user/repo/guide"
 	for _, tc := range []struct {
-		name, from, declared, record, branch, kind string
-		force, refuse                              bool
+		name, from, declared, record, branch string
+		force, refuse                        bool
 	}{
-		{"different source", "blue/guide", "red/guide", "other", "", "", false, true},
-		{"different branch", "blue/guide", "red/guide", source, "dev", "", false, true},
-		{"no record", "blue/guide", "red/guide", "", "", "", false, true},
-		{"top level namesake", "blue/guide", "red/guide", "top", "", "", false, true},
-		{"nested skill", "blue", "red/blue/docs/guide", "", "", "", false, true},
-		{"nested folder", "blue", "red/blue/docs", "", "", "", false, true},
-		{"ancestor", "blue/guide", "red", source, "", "", false, true},
-		{"force", "blue/guide", "red/guide", "other", "", "", true, true},
-		{"matching", "blue/guide", "red/guide", source, "", "", false, false},
-		{"unrelated", "blue/guide", "red/guides", "", "", "", false, false},
-		{"absent under skill", "blue/guide", "red/guide/sub", "", "", "", false, true},
-		{"absent under nested skill", "blue", "red/blue/docs/guide/sub", "", "", "", false, true},
-		{"absent child", "blue", "red/blue/missing", "", "", "", false, false},
-		{"agent", "blue/guide", "red/guide", "", "", "agent", false, false},
+		{"different source", "blue/guide", "red/guide", "other", "", false, true},
+		{"different branch", "blue/guide", "red/guide", source, "dev", false, true},
+		{"no record", "blue/guide", "red/guide", "", "", false, true},
+		{"top level namesake", "blue/guide", "red/guide", "top", "", false, true},
+		{"nested skill", "blue", "red/blue/docs/guide", "", "", false, true},
+		{"nested folder", "blue", "red/blue/docs", "", "", false, true},
+		{"ancestor", "blue/guide", "red", source, "", false, true},
+		{"force", "blue/guide", "red/guide", "other", "", true, true},
+		{"matching", "blue/guide", "red/guide", source, "", false, false},
+		{"unrelated", "blue/guide", "red/guides", "", "", false, false},
+		{"absent under skill", "blue/guide", "red/guide/sub", "", "", false, true},
+		{"absent under nested skill", "blue", "red/blue/docs/guide/sub", "", "", false, true},
+		{"absent child", "blue", "red/blue/missing", "", "", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -925,7 +924,7 @@ func TestPlanDeclaredDestination(t *testing.T) {
 				f.store.Set("blue/guide", &install.MetadataEntry{Source: tc.record, Group: "blue"})
 			}
 			group, name := filepath.Split(tc.declared)
-			f.opts.Declared = []config.SkillEntry{{Name: name, Group: strings.TrimSuffix(group, "/"), Source: source, Branch: tc.branch, Kind: tc.kind}}
+			f.opts.Declared = []config.SkillEntry{{Name: name, Group: strings.TrimSuffix(group, "/"), Source: source, Branch: tc.branch}}
 			f.opts.Force = tc.force
 			got := f.plan(t, "red", tc.from)[0].Err
 			if tc.refuse && (got == nil || got.Code != CodeDestDeclared) || !tc.refuse && got != nil {
@@ -933,6 +932,23 @@ func TestPlanDeclaredDestination(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("agent", func(t *testing.T) {
+		f := newFixture(t)
+		f.skill(t, "blue/guide")
+		f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: source, Kind: "agent"}}
+		wantRefusal(t, f.plan(t, "red", "blue/guide")[0], CodeDestDeclared)
+	})
+}
+
+func TestPlanDeclaredDestinationLegacyNamesake(t *testing.T) {
+	const source = "github.com/user/repo/guide"
+	f := newFixture(t)
+	f.skill(t, "guide")
+	f.skill(t, "blue/guide")
+	f.store.Set("guide", &install.MetadataEntry{Source: source, Group: "blue"})
+	f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: source}}
+	wantRefusal(t, f.plan(t, "red", "guide")[0], CodeDestDeclared)
 }
 
 func TestPlanDeclaredDestinationAtRoot(t *testing.T) {
