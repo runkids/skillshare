@@ -79,9 +79,9 @@ type auditSummary struct {
 }
 
 type skillEntry struct {
-	isInRepo bool
 	name     string
 	path     string
+	isInRepo bool
 }
 
 // discoverAuditAgents discovers agents (individual .md files) for audit scanning.
@@ -135,7 +135,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 			continue
 		}
 		seen[d.SourcePath] = true
-		skills = append(skills, skillEntry{name: d.FlatName, path: d.SourcePath, isInRepo: d.IsInRepo})
+		skills = append(skills, skillEntry{d.FlatName, d.SourcePath, d.IsInRepo})
 	}
 
 	return skills, nil
@@ -187,6 +187,7 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 		result.Threshold = threshold
 		install.ApplyAcceptedFindings(source, result.ScanTarget, result)
 		result.IsBlocked = result.HasSeverityAtOrAbove(threshold)
+
 		rawResults = append(rawResults, result)
 		resp := toAuditResponse(result)
 		resp.IsInRepo = skills[i].isInRepo

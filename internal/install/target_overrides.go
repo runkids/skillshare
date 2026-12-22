@@ -28,13 +28,3 @@ func (s *MetadataStore) RemoveTargetOverrides(relPath string) {
 		}
 	}
 }
-
-// LoadTargetOverrides reads the target overrides from dir's .metadata.json
-// without migrating or rewriting the file. Returns nil when there are none.
-func LoadTargetOverrides(dir string) map[string][]string {
-	store, err := loadMetadataFile(dir)
-	if err != nil {
-		return nil
-	}
-	return store.TargetOverrides
-}

@@ -10,7 +10,7 @@ func TestTargetOverrides_EmptyListSurvivesSave(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	targets, ok := LoadTargetOverrides(dir)["_repo/skill"]
+	targets, ok := LoadMetadataOrNew(dir).TargetOverrides["_repo/skill"]
 	if !ok || len(targets) != 0 {
 		t.Errorf("want explicit empty override, got %v (present=%v)", targets, ok)
 	}

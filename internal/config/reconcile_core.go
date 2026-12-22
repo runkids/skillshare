@@ -42,7 +42,10 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 			walkFailed = true
 			return nil
 		}
-		if path == walkRoot || !d.IsDir() {
+		if path == walkRoot {
+			return nil
+		}
+		if !d.IsDir() {
 			return nil
 		}
 		if utils.IsHidden(d.Name()) {

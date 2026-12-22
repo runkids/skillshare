@@ -304,7 +304,7 @@ func TestHandleUninstallRepo_RemovesTargetOverrides(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
 
-	overrides := install.LoadTargetOverrides(src)
+	overrides := install.LoadMetadataOrNew(src).TargetOverrides
 	if _, ok := overrides[trackedSkillRel]; ok {
 		t.Errorf("expected override for %s to be removed, got %v", trackedSkillRel, overrides)
 	}
@@ -326,7 +326,7 @@ func TestHandleBatchUninstall_RemovesTargetOverrides(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
 
-	if overrides := install.LoadTargetOverrides(src); len(overrides) != 0 {
+	if overrides := install.LoadMetadataOrNew(src).TargetOverrides; len(overrides) != 0 {
 		t.Errorf("expected no target overrides after uninstall, got %v", overrides)
 	}
 }
@@ -440,7 +440,7 @@ func TestHandleSetSkillTargets_PlainUnderscore(t *testing.T) {
 	if got := effectiveTargets(t, src, "_draft"); len(got) != 0 {
 		t.Errorf("expected all targets, got %v", got)
 	}
-	if got := install.LoadTargetOverrides(src); len(got) != 1 || len(got["_draft/nested"]) != 1 {
+	if got := install.LoadMetadataOrNew(src).TargetOverrides; len(got) != 1 || len(got["_draft/nested"]) != 1 {
 		t.Errorf("expected only nested override, got %v", got)
 	}
 }
