@@ -318,7 +318,8 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
 			return nil, err
 		}
-	} else if ourLink {
+	}
+	if ourLink {
 		if err := os.Remove(f.Target); err != nil {
 			return nil, fmt.Errorf("failed to remove leftover symlink: %w", err)
 		}
