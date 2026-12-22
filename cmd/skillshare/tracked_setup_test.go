@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 	"skillshare/internal/install"
@@ -40,6 +41,9 @@ func setupReviewRepo(t *testing.T) (*config.Config, *install.Source, string) {
 }
 
 func TestSetupReviewFileChanges(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("tracked hook commands require a POSIX shell")
+	}
 	cfg, src, repo := setupReviewRepo(t)
 	digest, err := hooks.TrackedDigest(repo)
 	if err != nil {
