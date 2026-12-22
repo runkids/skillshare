@@ -550,6 +550,19 @@ func TestPlan_BatchCollisionAfterRuleRewrite(t *testing.T) {
 		wantMoved(t, planned[0])
 		wantMoved(t, planned[1])
 	})
+	t.Run("refused moves leave stationary skill enabled", func(t *testing.T) {
+		f := newFixture(t)
+		f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+		f.skill(t, "notes/x")
+		f.skill(t, "draft/notes__x")
+		f.skill(t, "draft/foo__notes")
+		f.skill(t, "team__foo/notes")
+		f.file(t, ".skillignore", "team__foo/*\n!notes\n")
+		planned := f.plan(t, "team", "notes", "draft/notes__x", "draft/foo__notes")
+		wantRefusal(t, planned[0], CodeNameCollision)
+		wantRefusal(t, planned[1], CodeNameCollision)
+		wantRefusal(t, planned[2], CodeNameCollision)
+	})
 }
 
 func TestPlan_FlatNameCollisionIsForceable(t *testing.T) {

@@ -467,7 +467,7 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			}
 			after[i].Disabled = ignored.Match(after[i].RelPath, true) ||
 				d.IsInRepo && d.RelPath != d.RepoRelPath &&
-				skillignore.ReadMatcher(filepath.Join(o.SourceDir, d.RepoRelPath)).Match(strings.TrimPrefix(d.RelPath, d.RepoRelPath+"/"), true)
+					skillignore.ReadMatcher(filepath.Join(o.SourceDir, d.RepoRelPath)).Match(strings.TrimPrefix(d.RelPath, d.RepoRelPath+"/"), true)
 		}
 		hard, soft := map[int]*Refusal{}, map[int]*Refusal{}
 		for _, t := range o.Targets {
@@ -500,9 +500,9 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			}
 		}
 		if len(hard) == 0 {
-			for i, r := range soft {
-				planned[i].Err = r
-			}
+			hard = soft
+		}
+		if len(hard) == 0 {
 			break
 		}
 		for i, r := range hard {
