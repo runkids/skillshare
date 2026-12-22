@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,5 +44,37 @@ func TestLogMCPAcceptToolsCountsFirstPinsAndReportErrors(t *testing.T) {
 	e := entries[0]
 	if e.Status != "error" || e.Args["accepted"].([]any)[0] != "new" || e.Args["failed"].([]any)[0] != "broken" {
 		t.Fatalf("entry = %+v", e)
+	}
+}
+
+func TestMCPCheckReviewFlags(t *testing.T) {
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--revision", "x"}, "--revision requires --accept-tools"},
+		{[]string{"--revision"}, "--revision requires a value"},
+		{[]string{"--live", "--accept-tools", "--revision", "", "fake"}, "--revision requires a value"},
+	}
+	for _, tc := range cases {
+		if err := runMCPCheck(nil, tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("args %v: got %v, want %q", tc.args, err, tc.want)
+		}
+	}
+}
+
+func TestMCPCheckPrintsReview(t *testing.T) {
+	change := mcp.ToolChange{
+		Tool: "read", Change: "changed", Fields: []string{"description"},
+		Definition:    "{\n  \"name\": \"read\"\n}",
+		AuditFindings: []mcp.ToolAuditFinding{{Severity: "HIGH", Pattern: "prompt-injection", Message: "Review instructions"}},
+	}
+	live := &mcp.CheckLive{Review: &mcp.ToolReview{Status: "changed", Revision: "revision", Changes: []mcp.ToolChange{change}}}
+	report := &mcp.CheckReport{Servers: []mcp.CheckServer{{Name: "docs", OK: true, Live: live}}}
+	out := captureStdout(t, func() { printMCPCheck(report) })
+	for _, want := range []string{"read: changed", "description", "HIGH", "prompt-injection", "Review instructions", `"name": "read"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q: %s", want, out)
+		}
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"skillshare/internal/ui"
 )
 
-const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools]]"
+const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools [--revision <id>]]]"
 
 // runMCPCheck writes no config file. Only --live starts servers or sends requests to them, and
 // only --live reads or writes the tool baseline and the tool token counts in the state dir. Only --accept-tools, which
@@ -31,6 +31,12 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 			opts.Live = true
 		case arg == "--accept-tools":
 			opts.AcceptTools = true
+		case arg == "--revision":
+			if i+1 >= len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
+				return fmt.Errorf("--revision requires a value")
+			}
+			i++
+			opts.AcceptRevision = args[i]
 		case arg == "--timeout":
 			if i+1 >= len(args) {
 				return fmt.Errorf("--timeout requires a duration such as 10s")
@@ -44,6 +50,9 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 		default:
 			opts.Names = append(opts.Names, arg)
 		}
+	}
+	if opts.AcceptRevision != "" && !opts.AcceptTools {
+		return fmt.Errorf("--revision requires --accept-tools")
 	}
 	if opts.AcceptTools && !opts.Live {
 		return fmt.Errorf("--accept-tools only applies with --live")
@@ -114,6 +123,21 @@ func printMCPCheck(report *mcp.CheckReport) {
 				fmt.Println("  " + ui.StyledMark(m) + " " + message)
 			} else {
 				ui.Note("  " + message)
+			}
+		}
+		if server.Live != nil && server.Live.Review != nil {
+			for _, change := range server.Live.Review.Changes {
+				fmt.Printf("    %s: %s", change.Tool, change.Change)
+				if len(change.Fields) > 0 {
+					fmt.Printf(" (%s)", strings.Join(change.Fields, ", "))
+				}
+				fmt.Println()
+				for _, finding := range change.AuditFindings {
+					fmt.Printf("      %s %s: %s\n", finding.Severity, finding.Pattern, finding.Message)
+				}
+				if change.Definition != "" {
+					fmt.Println("      " + strings.ReplaceAll(change.Definition, "\n", "\n      "))
+				}
 			}
 		}
 	}
