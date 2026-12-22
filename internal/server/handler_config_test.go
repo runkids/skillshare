@@ -122,16 +122,21 @@ func TestHandlePutConfig_InvalidYAML(t *testing.T) {
 
 func TestHandlePutConfig_Revision(t *testing.T) {
 	for _, tc := range []struct {
-		name                         string
-		stale, symlink, omitRevision bool
+		name                                   string
+		stale, symlink, relative, omitRevision bool
 	}{
 		{name: "stale", stale: true},
 		{name: "regular"},
 		{name: "symlink", symlink: true},
+		{name: "relative SKILLSHARE_CONFIG", relative: true},
 		{name: "without revision", omitRevision: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _ := newTestServer(t)
+			if tc.relative {
+				t.Chdir(filepath.Dir(s.configPath()))
+				t.Setenv("SKILLSHARE_CONFIG", "config.yaml")
+			}
 			path := s.configPath()
 			if tc.symlink {
 				path = filepath.Join(t.TempDir(), "linked.yaml")

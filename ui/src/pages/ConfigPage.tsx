@@ -96,6 +96,7 @@ export default function ConfigPage() {
   const {
     data: configData,
     isPending: configPending,
+    isFetching: configFetching,
     error: configError,
   } = useQuery({
     queryKey: queryKeys.config,
@@ -650,6 +651,7 @@ export default function ConfigPage() {
         message={t('config.changed.message')}
         confirmText={t('config.changed.reload')}
         variant="danger"
+        loading={configFetching}
       />
     </div>
   );

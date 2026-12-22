@@ -224,11 +224,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
-		// Restore must update the linked file without replacing the link.
-		if utils.IsSymlinkOrJunction(configPath) {
-			configPath = path
-		}
-		if err := syncpkg.BackupContent(configPath, current, syncpkg.BackupReasonEdit); err != nil {
+		if err := backupConfig(configPath, path, current); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to back up config: "+err.Error())
 			return
 		}
@@ -253,6 +249,20 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		"success":  true,
 		"warnings": warnings,
 	})
+}
+
+// backupConfig adds the config a save is about to replace to the file history.
+func backupConfig(configPath, writePath string, data []byte) error {
+	// Restore must update the linked file without replacing the link.
+	if utils.IsSymlinkOrJunction(configPath) {
+		configPath = writePath
+	}
+	// History is looked up by absolute path, and SKILLSHARE_CONFIG may be relative.
+	abs, err := filepath.Abs(configPath)
+	if err != nil {
+		return err
+	}
+	return syncpkg.BackupContent(abs, data, syncpkg.BackupReasonEdit)
 }
 
 func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) {

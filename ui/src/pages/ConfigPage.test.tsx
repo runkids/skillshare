@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { api, ApiError } from '../api/client';
 import type { Overview } from '../api/client';
 import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
+import { queryKeys } from '../lib/queryKeys';
 import ConfigPage from './ConfigPage';
 
 vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ isProjectMode: false }) }));
@@ -66,7 +67,7 @@ vi.mock('../api/client', async (load) => {
 
 function renderPage(query: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <MemoryRouter initialEntries={[`/config?${query}`]}>
       <QueryClientProvider client={client}>
         <I18nProvider>
@@ -77,6 +78,7 @@ function renderPage(query: string) {
       </QueryClientProvider>
     </MemoryRouter>,
   );
+  return client;
 }
 
 describe('ConfigPage', () => {
@@ -111,7 +113,7 @@ describe('ConfigPage', () => {
     vi.mocked(api.putConfig).mockRejectedValue(
       new ApiError(409, 'config changed', { code: 'config_changed' }),
     );
-    renderPage('tab=config');
+    const client = renderPage('tab=config');
 
     const editor = await screen.findByDisplayValue('source: ~/skills');
     fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
@@ -137,12 +139,40 @@ describe('ConfigPage', () => {
 
     // Up until the file arrives, so nothing can be typed that it would then replace.
     expect(dialog).toBeInTheDocument();
+    // Nor can it be dismissed meanwhile, and a second Reload must not close it early.
+    await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
     // What else reads config.yaml is refreshed, as after a save.
     expect(api.getOverview).toHaveBeenCalled();
 
     finishReread();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect((editor as HTMLTextAreaElement).value).toBe('source: ~/theirs\n');
+
+    // A background re-read holds the dialog only while it runs: Cancel and Escape work after it.
+    for (const dismiss of [
+      () => user.click(screen.getByRole('button', { name: 'Cancel' })),
+      () => user.keyboard('{Escape}'),
+    ]) {
+      fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('dialog');
+      vi.mocked(api.getConfig).mockReturnValue(
+        new Promise((resolve) => {
+          finishReread = () =>
+            resolve({ config: {}, raw: 'source: ~/theirs\n', revision: 'current' });
+        }),
+      );
+      act(() => void client.refetchQueries({ queryKey: queryKeys.config }));
+      const cancel = screen.getByRole('button', { name: 'Cancel' });
+      await waitFor(() => expect(cancel).toBeDisabled());
+      finishReread();
+      await waitFor(() => expect(cancel).toBeEnabled());
+      await dismiss();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 
   it('finishes a save on the re-read config, without waiting for other views', async () => {
