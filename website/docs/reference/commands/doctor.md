@@ -325,7 +325,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target has fewer linked skills than source (e.g. after installing new skills):
+A skill the target should have is not in place yet (e.g. after installing new skills):
 
 ```bash
 skillshare sync
