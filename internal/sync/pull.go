@@ -160,6 +160,10 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 
 // PullSkill copies a single skill from target to source
 func PullSkill(skill LocalSkillInfo, sourcePath string, force bool, walks ...sourcewalk.Options) error {
+	return pullSkill(skill, sourcePath, force, false, walks...)
+}
+
+func pullSkill(skill LocalSkillInfo, sourcePath string, force, dryRun bool, walks ...sourcewalk.Options) error {
 	destPath := filepath.Join(sourcePath, skill.Name)
 	if utils.SameDir(skill.Path, destPath) {
 		return ErrSelfCollect
@@ -174,6 +178,10 @@ func PullSkill(skill LocalSkillInfo, sourcePath string, force bool, walks ...sou
 	if _, err := os.Stat(destPath); err == nil && !force {
 		return ErrAlreadyExists
 	}
+	if dryRun {
+		return nil
+	}
+
 	return copyIntoSource(skill.Path, sourcePath, skill.Name, force)
 }
 
@@ -221,48 +229,22 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			result.skipDuplicate(skill.Name, target)
 			continue
 		}
-		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
+		err := pullSkill(skill, sourcePath, opts.Force, opts.DryRun, opts.Walk)
+		if errors.Is(err, ErrAlreadyExists) {
 			result.Skipped = append(result.Skipped, skill.Name)
-			result.Warnings[skill.Name] = ErrSelfCollect.Error()
 			continue
 		}
-		if opts.Force {
-			dest := filepath.Join(sourcePath, skill.Name)
-			if _, ok := opts.Walk.Follow.Resolve(dest); ok && utils.IsSymlinkOrJunction(dest) {
-				result.Skipped = append(result.Skipped, skill.Name)
-				result.Warnings[skill.Name] = ErrFollowedLink.Error()
-				continue
-			}
-		}
-		if opts.DryRun {
-			// Preview must match apply: an entry already in source is
-			// skipped without --force, not predicted as pulled.
-			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, skill.Name)); err == nil {
-					result.Skipped = append(result.Skipped, skill.Name)
-					continue
-				}
-			}
-			claimed[skill.Name] = skill.TargetName
-			result.Pulled = append(result.Pulled, skill.Name)
-			continue
-		}
-
-		err := PullSkill(skill, sourcePath, opts.Force, opts.Walk)
-		if err != nil {
-			if errors.Is(err, ErrFollowedLink) || errors.Is(err, ErrSelfCollect) {
-				result.Skipped = append(result.Skipped, skill.Name)
-				result.Warnings[skill.Name] = err.Error()
-			} else if errors.Is(err, ErrAlreadyExists) {
-				result.Skipped = append(result.Skipped, skill.Name)
-			} else {
-				claimed[skill.Name] = skill.TargetName
-				result.Failed[skill.Name] = err
-			}
+		if errors.Is(err, ErrSelfCollect) || errors.Is(err, ErrFollowedLink) {
+			result.Skipped = append(result.Skipped, skill.Name)
+			result.Warnings[skill.Name] = err.Error()
 			continue
 		}
 
 		claimed[skill.Name] = skill.TargetName
+		if err != nil {
+			result.Failed[skill.Name] = err
+			continue
+		}
 		result.Pulled = append(result.Pulled, skill.Name)
 	}
 

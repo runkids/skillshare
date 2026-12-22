@@ -786,6 +786,10 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 
 // PullAgent copies a single local agent file from target to source.
 func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
+	return pullAgent(agent, sourcePath, force, false)
+}
+
+func pullAgent(agent LocalAgentInfo, sourcePath string, force, dryRun bool) error {
 	destPath := filepath.Join(sourcePath, agent.Name)
 	if utils.SameDir(agent.Path, destPath) {
 		return ErrSelfCollect
@@ -793,6 +797,9 @@ func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 
 	if _, err := os.Stat(destPath); err == nil && !force {
 		return ErrAlreadyExists
+	}
+	if dryRun {
+		return nil
 	}
 
 	// Read first and write atomically, so a failure leaves the source as it was.
@@ -837,38 +844,22 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 			result.skipDuplicate(agent.Name, target)
 			continue
 		}
-		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
+		err := pullAgent(agent, sourcePath, opts.Force, opts.DryRun)
+		if errors.Is(err, ErrAlreadyExists) {
 			result.Skipped = append(result.Skipped, agent.Name)
-			result.Warnings[agent.Name] = ErrSelfCollect.Error()
 			continue
 		}
-		if opts.DryRun {
-			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
-					result.Skipped = append(result.Skipped, agent.Name)
-					continue
-				}
-			}
-			claimed[agent.Name] = agent.TargetName
-			result.Pulled = append(result.Pulled, agent.Name)
-			continue
-		}
-
-		err := PullAgent(agent, sourcePath, opts.Force)
-		if err != nil {
-			if errors.Is(err, ErrAlreadyExists) {
-				result.Skipped = append(result.Skipped, agent.Name)
-			} else if errors.Is(err, ErrSelfCollect) {
-				result.Skipped = append(result.Skipped, agent.Name)
-				result.Warnings[agent.Name] = err.Error()
-			} else {
-				claimed[agent.Name] = agent.TargetName
-				result.Failed[agent.Name] = err
-			}
+		if errors.Is(err, ErrSelfCollect) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = err.Error()
 			continue
 		}
 
 		claimed[agent.Name] = agent.TargetName
+		if err != nil {
+			result.Failed[agent.Name] = err
+			continue
+		}
 		result.Pulled = append(result.Pulled, agent.Name)
 	}
 

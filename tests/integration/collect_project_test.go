@@ -225,10 +225,18 @@ func TestCollectProject_SharedName(t *testing.T) {
 
 				sb.WriteFile(dest, "existing")
 				existing := report{Pulled: []string{}, Skipped: []string{tc.name, tc.name}}
-				check(existing, "--dry-run")
-				check(existing)
+				content := "existing"
+				if mode == "force" {
+					existing = want
+					content = "claude"
+				}
+				check(existing, append(flags, "--dry-run")...)
 				if data, err := os.ReadFile(dest); err != nil || string(data) != "existing" {
-					t.Fatalf("existing source changed to %q, err %v", data, err)
+					t.Fatalf("preview changed source to %q, err %v", data, err)
+				}
+				check(existing, flags...)
+				if data, err := os.ReadFile(dest); err != nil || string(data) != content {
+					t.Fatalf("source = %q, want %q, err %v", data, content, err)
 				}
 			})
 		}

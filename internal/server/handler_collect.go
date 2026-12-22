@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	ssync "skillshare/internal/sync"
@@ -128,7 +129,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 
 	// Build response from merged map.
 	var scanTargets []scanTarget
-	for name := range targets {
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
 		items := targetItems[name]
 		if len(items) == 0 && kind != "" {
 			// When filtering by kind, skip targets with no items of that kind.

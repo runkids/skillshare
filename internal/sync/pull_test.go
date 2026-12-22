@@ -607,9 +607,7 @@ func TestPullSkills_FailedCopyClaimsName(t *testing.T) {
 	first := brokenSkill(t)
 	first.TargetName = "claude"
 	second := LocalSkillInfo{Name: "notes", TargetName: "cursor", Path: t.TempDir()}
-	if err := os.WriteFile(filepath.Join(second.Path, "SKILL.md"), []byte("cursor"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	writeSkillMD(t, second.Path, "cursor")
 	got, err := PullSkills([]LocalSkillInfo{first, second}, src, PullOptions{})
 	if err != nil {
 		t.Fatal(err)

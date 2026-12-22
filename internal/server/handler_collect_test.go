@@ -204,29 +204,25 @@ func TestHandleCollectScan_AgentKind(t *testing.T) {
 }
 
 func TestHandleCollectScan_BothKinds(t *testing.T) {
-	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
-	agentPath := filepath.Join(t.TempDir(), "claude-agents")
-	agentsSource := filepath.Join(t.TempDir(), "agents-source")
-	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
-
-	// Write config YAML with both skills and agents paths.
-	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
-	raw := "source: " + sourceDir + "\nagents_source: " + agentsSource +
-		"\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + tgtPath +
-		"\n    agents:\n      path: " + agentPath + "\n"
-	if err := os.WriteFile(cfgPath, []byte(raw), 0644); err != nil {
-		t.Fatalf("failed to update config: %v", err)
+	s, sourceDir := newTestServerWithTargets(t, nil)
+	raw := "source: " + sourceDir + "\nagents_source: " + t.TempDir() + "\nmode: merge\ntargets:\n"
+	for _, name := range []string{"cursor", "codex", "claude"} {
+		skills, agents := t.TempDir(), t.TempDir()
+		raw += "  " + name + ":\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n"
+		local := filepath.Join(skills, "notes")
+		if err := os.Mkdir(local, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(agents, "tutor.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	os.MkdirAll(agentsSource, 0755)
-
-	// Create a local skill in skill target.
-	localSkill := filepath.Join(tgtPath, "local-skill")
-	os.MkdirAll(localSkill, 0755)
-	os.WriteFile(filepath.Join(localSkill, "SKILL.md"), []byte("local"), 0644)
-
-	// Create a local agent in agent target.
-	os.MkdirAll(agentPath, 0755)
-	os.WriteFile(filepath.Join(agentPath, "reviewer.md"), []byte("# reviewer agent"), 0644)
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	// No kind parameter — should return both.
 	req := httptest.NewRequest(http.MethodGet, "/api/collect/scan", nil)
@@ -238,13 +234,20 @@ func TestHandleCollectScan_BothKinds(t *testing.T) {
 	}
 
 	var resp struct {
+		Targets    []scanTarget
 		TotalCount int `json:"totalCount"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if resp.TotalCount != 2 {
-		t.Fatalf("expected totalCount=2 (1 skill + 1 agent), got %d", resp.TotalCount)
+	if resp.TotalCount != 6 || len(resp.Targets) != 3 {
+		t.Fatalf("unexpected scan: %+v", resp)
+	}
+	for i, name := range []string{"claude", "codex", "cursor"} {
+		target := resp.Targets[i]
+		if target.TargetName != name || len(target.Skills) != 2 || target.Skills[0].Kind != kindSkill || target.Skills[1].Kind != kindAgent {
+			t.Errorf("target %d: want %s with skill and agent, got %+v", i, name, target)
+		}
 	}
 }
 
