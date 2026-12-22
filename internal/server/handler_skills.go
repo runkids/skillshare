@@ -121,7 +121,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if found := duplicates.Find(discovered, s.skillEntryExact); found != nil {
+		if found := duplicates.Find(discovered, s.skillEntry); found != nil {
 			duplicates.MarkDiffer(found, discovered, walk.Follow)
 			dupes = found
 		}

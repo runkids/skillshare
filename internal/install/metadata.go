@@ -840,15 +840,6 @@ func (s *MetadataStore) RefreshTrackedRootSkillHashes(relPath, repoPath string, 
 	return true, nil
 }
 
-// trackedRepoEntry returns the tracked repo's own entry at relPath.
-func trackedRepoEntry(store *MetadataStore, relPath string) *MetadataEntry {
-	entry := store.GetByPath(relPath)
-	if entry == nil || (store.Get(relPath) == nil && entry.Group != path.Dir(relPath)) {
-		return nil
-	}
-	return entry
-}
-
 // trackedRepoBranch returns the branch recorded for the tracked repo at
 // relPath under sourceDir, or "" when none is recorded. It only reads: check
 // runs it on parallel workers.
@@ -857,7 +848,7 @@ func trackedRepoBranch(sourceDir, relPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if entry := trackedRepoEntry(store, filepath.ToSlash(relPath)); entry != nil {
+	if entry := store.GetByPath(filepath.ToSlash(relPath)); entry != nil {
 		return entry.Branch, nil
 	}
 	return "", nil
@@ -910,7 +901,7 @@ func RefreshTrackedRepoMetadata(sourceDir, relPath, repoPath string, follow ...*
 	if err != nil {
 		return false, err
 	}
-	entry := trackedRepoEntry(store, relPath)
+	entry := store.GetByPath(relPath)
 	if entry == nil {
 		return false, nil
 	}
