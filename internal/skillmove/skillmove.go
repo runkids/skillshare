@@ -464,7 +464,9 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			if to, ok := moved[d.RelPath]; ok {
 				// SourcePath stays: the SKILL.md is read from where it still is.
 				after[i].RelPath, after[i].FlatName = to, utils.PathToFlatName(to)
-				after[i].Disabled = ignored.Match(to, true)
+			}
+			if !d.IsInRepo {
+				after[i].Disabled = ignored.Match(after[i].RelPath, true)
 			}
 		}
 		hard, soft := map[int]*Refusal{}, map[int]*Refusal{}

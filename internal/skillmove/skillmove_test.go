@@ -516,6 +516,27 @@ func TestPlan_CollisionAfterIgnoreRules(t *testing.T) {
 	})
 }
 
+func TestPlan_BatchCollisionAfterRuleRewrite(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "notes")
+	f.skill(t, "draft/foo__notes")
+	f.skill(t, "team__foo/notes")
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+
+	t.Run("stationary skill becomes disabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "team__foo/*\n!notes\ndraft/*\n")
+		planned := f.plan(t, "team", "notes", "draft/foo__notes")
+		wantMoved(t, planned[0])
+		wantMoved(t, planned[1])
+	})
+	t.Run("stationary skill becomes enabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "notes\ndraft/*\n")
+		planned := f.plan(t, "team", "notes", "draft/foo__notes")
+		wantMoved(t, planned[0])
+		wantRefusal(t, planned[1], CodeNameCollision)
+	})
+}
+
 func TestPlan_FlatNameCollisionIsForceable(t *testing.T) {
 	f := newFixture(t)
 	f.skill(t, "grp__demo") // a top-level skill already holds the flat name
