@@ -150,22 +150,18 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	entries, _ := os.ReadDir(targetPath)
 	for _, e := range entries {
 		path := filepath.Join(targetPath, e.Name())
-		if !utils.IsLinkMode(path, e.Type()) || !linksIntoSource(path, absSource) {
+		if !utils.IsLinkMode(path, e.Type()) {
 			continue
 		}
-		matches := bySource[sourcewalk.Canonical(path)]
+		dest, ok := sourceLinkDestination(path, absSource)
+		if !ok {
+			continue
+		}
+		matches := bySource[sourcewalk.Canonical(dest)]
 		if len(matches) == 0 {
 			continue
 		}
-		// The recorded destination distinguishes aliases of the same checkout.
-		dest, _ := utils.ResolveLinkTarget(path)
-		skill := discovered[matches[0]]
-		for _, i := range matches[1:] {
-			if utils.PathsEqual(dest, discovered[i].SourcePath) || utils.PathsEqual(dest, linkSourcePath(discovered[i].SourcePath, []string{sourcePath})) {
-				skill = discovered[i]
-				break
-			}
-		}
+		skill := linkedSourceSkill(dest, sourcePath, discovered, matches)
 		skill.entryName = e.Name()
 		skills = append(skills, skill)
 	}
@@ -187,6 +183,17 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		skills = append(skills, s)
 	}
 	return skills
+}
+
+// The recorded destination distinguishes aliases of the same checkout.
+func linkedSourceSkill(dest, sourcePath string, discovered []DiscoveredSkill, matches []int) DiscoveredSkill {
+	for _, i := range matches[1:] {
+		path := discovered[i].SourcePath
+		if utils.PathsEqual(dest, path) || utils.PathsEqual(dest, linkSourcePath(path, []string{sourcePath})) {
+			return discovered[i]
+		}
+	}
+	return discovered[matches[0]]
 }
 
 // hiddenTargetDir prunes the hidden folders of a target folder: agents skip them

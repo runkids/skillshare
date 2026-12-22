@@ -301,3 +301,24 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestTargetSkills_SkillsOffThroughSourceAlias(t *testing.T) {
+	root, tgt := linkedRepoSource(t), t.TempDir()
+	src := filepath.Join(t.TempDir(), "source")
+	mustLink(t, root, src)
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, discovered, []string{"_dev-skills__foo"})
+	dest := filepath.Join(root, "_dev-skills", "foo")
+	mustLink(t, dest, filepath.Join(tgt, "foo"))
+	// A direct link to the same checkout belongs to the user.
+	external := filepath.Join(tgt, "external")
+	mustLink(t, sourcewalk.Canonical(dest), external)
+	if linksIntoSource(external, src) {
+		t.Fatal("claimed a direct link to the checkout")
+	}
+	assertFlatNames(t, folderSkills(tgt, src, discovered), []string{"_dev-skills__foo"})
+}
