@@ -1372,6 +1372,7 @@ func createSkillsRemote(t *testing.T, root string, skills map[string]string) str
 }
 
 func TestInit_AllTargetsForgeCode(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -1396,6 +1397,7 @@ func TestInit_AllTargetsForgeCode(t *testing.T) {
 }
 
 func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 

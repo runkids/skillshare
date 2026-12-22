@@ -1081,9 +1081,9 @@ func absEnv(name string) string {
 // toolMove returns the tool's relocation of its global paths, or nil for the defaults.
 func toolMove(name string) func(string) string {
 	if name == "forgecode" {
-		// ForgeCode prefers its legacy directory even when ~/.forge also exists.
+		// Without FORGE_CONFIG, ForgeCode prefers its legacy directory.
 		// Creating it on a fresh install would hide the user's current settings.
-		if dirExists(normalizeTargetPath("~/forge")) {
+		if os.Getenv("FORGE_CONFIG") == "" && dirExists(normalizeTargetPath("~/forge")) {
 			return func(path string) string {
 				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
 			}

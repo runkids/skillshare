@@ -746,6 +746,7 @@ func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
 }
 
 func TestForgeCodeHome(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
 	for _, tc := range []struct {
 		name string
 		dirs []string
@@ -773,5 +774,19 @@ func TestForgeCodeHome(t *testing.T) {
 				t.Errorf("instructions = %q, want %q", instructions.Path, want)
 			}
 		})
+	}
+}
+
+func TestForgeCodeExplicitHome(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	for _, dir := range []string{".forge", "forge"} {
+		if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("FORGE_CONFIG", filepath.Join(home, ".forge"))
+	if moved := movedDefault("forgecode", "~/.forge/skills", true, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
+		t.Errorf("explicit ~/.forge/skills moved to %q", moved)
 	}
 }
