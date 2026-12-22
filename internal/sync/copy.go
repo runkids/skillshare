@@ -2,6 +2,7 @@ package sync
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -57,7 +58,7 @@ func SyncTargetCopyWithSkills(name string, target config.TargetConfig, allSkills
 }
 
 // SyncTargetCopyWithSkillsOptions is SyncTargetCopyWithSkills with explicit copy behavior options.
-func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (*CopyResult, error) {
+func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (out *CopyResult, err error) {
 	sc := target.SkillsConfig()
 	result := &CopyResult{}
 	if !sc.IsEnabled() {
@@ -92,6 +93,19 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	if err != nil {
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
+	// Keep completed copies managed even if a later skill fails.
+	if !dryRun {
+		defer func() {
+			if err != nil && len(result.Copied) == 0 && len(result.Updated) == 0 {
+				return
+			}
+			if saveErr := WriteManifest(sc.Path, manifest); saveErr != nil {
+				out = nil
+				err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
+			}
+		}()
+	}
+
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
@@ -270,13 +284,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 		}
 		result.Copied = append(result.Copied, activeName)
-	}
-
-	// Write updated manifest
-	if !dryRun {
-		if err := WriteManifest(sc.Path, manifest); err != nil {
-			return nil, fmt.Errorf("failed to write manifest: %w", err)
-		}
 	}
 
 	return result, nil
