@@ -497,8 +497,6 @@ targets:
 		dry.AssertOutputContains(t, preview)
 	}
 	check("nothing to back up", "Nothing to back up")
-	if err := os.WriteFile(filepath.Join(target, "local.txt"), []byte("original"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	sb.WriteFile(filepath.Join(target, "local.txt"), "original")
 	check("would back up to", "Backed up 1 target")
 }
