@@ -121,10 +121,20 @@ func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
 					}
 				}
 				args = append(args, "--replace")
-			} else if err := os.Remove(file); err != nil {
-				t.Fatal(err)
+				for _, takeover := range [][]string{append(args, "--dry-run"), args} {
+					result := sb.RunCLIInDir(root, takeover...)
+					result.AssertSuccess(t)
+					output := result.Stdout + result.Stderr
+					if strings.Contains(output, owner) || strings.Contains(output, "delete it") {
+						t.Errorf("%v warned about the removed worktree: %s", takeover, output)
+					}
+				}
+			} else {
+				if err := os.Remove(file); err != nil {
+					t.Fatal(err)
+				}
+				sb.RunCLIInDir(root, args...).AssertSuccess(t)
 			}
-			sb.RunCLIInDir(root, args...).AssertSuccess(t)
 			r := sb.RunCLIInDir(root, "hooks", "list", "-p")
 			r.AssertSuccess(t)
 			if strings.Contains(r.Stdout+r.Stderr, owner) {

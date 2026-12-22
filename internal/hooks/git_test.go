@@ -477,9 +477,10 @@ func TestGitLeftoverRequiresMissingOwner(t *testing.T) {
 	must(t, os.Remove(owner))
 	p, err := s.PreviewMutation(Mutation{Name: "guard", Entry: entry(t, gitEntry)})
 	must(t, err)
+	warnings := strings.Join(p.Warnings, "\n")
 	for _, want := range []string{owner, dest.hooksFile, "--replace"} {
-		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], want) {
-			t.Fatalf("expected one warning containing %q, got %v", want, p.Warnings)
+		if !strings.Contains(warnings, want) {
+			t.Fatalf("expected warnings containing %q, got %v", want, p.Warnings)
 		}
 	}
 }

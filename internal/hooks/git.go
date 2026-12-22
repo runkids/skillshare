@@ -43,7 +43,7 @@ func (pl *planner) warnGitLeftover() {
 		return
 	}
 	dest, err := pl.s.gitDestination("")
-	if err != nil {
+	if err != nil || slices.ContainsFunc(pl.p.files, func(f *filePlan) bool { return f.path == dest.hooksFile && f.changed() }) {
 		return
 	}
 	data, exists, _, err := safeRead(dest.hooksFile)

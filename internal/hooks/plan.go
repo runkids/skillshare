@@ -578,7 +578,6 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		return nil, err
 	}
 	pl.collectGitRetired(d, state)
-	pl.warnGitLeftover()
 	// A file the source no longer writes still needs a plan, to remove what it left there.
 	for key, r := range state.Records {
 		if r.Owner != owner {
@@ -663,6 +662,7 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		fingerprint += identity + section
 		p.files = append(p.files, files...)
 	}
+	pl.warnGitLeftover()
 	for _, path := range sortedKeys(d.targets) {
 		f, err := pl.planShared(path, d.targets[path], d.roots[path], d.elements[path], state)
 		if err != nil {
