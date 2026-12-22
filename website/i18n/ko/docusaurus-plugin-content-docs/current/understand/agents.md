@@ -251,7 +251,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 명령
 
-대부분의 명령은 agent로 범위를 좁히기 위해 `agents` 위치 인자나 `--kind agent` 플래그를 받습니다:
+agent로 범위를 좁히려면 대부분의 명령에서는 `agents` 위치 인자를, `install`, `enable`, `disable`에서는 `--kind agent`를 사용합니다:
 
 | 명령 | 예시 | 하는 일 |
 |---------|---------|--------------|
