@@ -408,7 +408,7 @@ func listedEntry(root, name string) string {
 			Mtimes                   map[string]int64
 		}
 		if json.Unmarshal(data, &manifest) == nil {
-			if len(manifest.Mtimes)+len(manifest.Naming)+len(manifest.Origins) > 0 {
+			if len(manifest.Managed) == 0 || len(manifest.Mtimes)+len(manifest.Naming)+len(manifest.Origins) > 0 {
 				return encoded
 			}
 			for key, value := range manifest.Managed {

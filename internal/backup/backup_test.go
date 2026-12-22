@@ -645,6 +645,7 @@ func TestLegacyAgentEntryKind(t *testing.T) {
 		{"mixed case", "work-AGENTS", false, []string{"local.txt"}, "", true},
 		{"system", entry, false, []string{".system/notes/SKILL.md"}, "", true},
 		{"extension agent", entry, false, []string{".system/notes/SKILL.md", "helper.toml"}, "", false},
+		{"empty merge with loose file", entry, false, []string{"notes/SKILL.md", "local.md"}, `{"managed":{}}`, true},
 		{"merge with loose file", entry, false, []string{"notes.md"}, `{"managed":{"notes":"symlink"}}`, true},
 		{"copy with loose file", entry, false, []string{"notes/SKILL.md", "todo.txt"}, `{"managed":{"notes":"checksum"}}`, true},
 		{"removed copy", entry, false, []string{"todo.txt"}, `{"managed":{"notes":"checksum"},"origins":{"notes":"notes"},"naming":{"notes":"flat"},"mtimes":{"notes":1}}`, true},
