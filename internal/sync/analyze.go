@@ -32,6 +32,22 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 		return discovered, nil
 	}
 
+	if mode == "copy" && config.EffectiveTargetNaming(sc.TargetNaming) == "prefixed" {
+		resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
+		if err != nil {
+			return nil, err
+		}
+		skills := make([]DiscoveredSkill, 0, len(resolved.Skills))
+		for _, entry := range resolved.Skills {
+			skill := entry.Skill
+			if copyName := entry.CopyName(); copyName != "" {
+				skill.DescChars, skill.DescTokens = listingCost(copyName, skill.Description)
+			}
+			skills = append(skills, skill)
+		}
+		return append(skills, localTargetSkills(sc.Path, sourcePath)...), nil
+	}
+
 	skills, err := SelectTargetSkills(discovered, name, sc)
 	if err != nil {
 		return nil, err

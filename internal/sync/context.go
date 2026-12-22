@@ -94,21 +94,22 @@ func calcContextFromContent(content []byte) (sc skillContext, yamlErr error) {
 	}
 	yamlErr = yaml.Unmarshal([]byte(fmRaw), &fm)
 
-	// Build always-loaded string
-	alwaysLoaded := fm.Name
-	if fm.Description != "" {
-		alwaysLoaded = fm.Name + " " + fm.Description
-	}
-
 	sc.Name = fm.Name
 	sc.Description = fm.Description
 	sc.ManualOnly = fm.DisableModelInvocation != nil && strings.EqualFold(strings.TrimSpace(fmt.Sprint(fm.DisableModelInvocation)), "true")
-	sc.DescChars = utf8.RuneCountInString(alwaysLoaded)
+	sc.DescChars, sc.DescTokens = listingCost(sc.Name, sc.Description)
 	sc.BodyChars = utf8.RuneCountInString(body)
 	sc.BodyLines = countLines(body)
-	sc.DescTokens = EstimateTokens(alwaysLoaded)
 	sc.BodyTokens = EstimateTokens(body)
 	return sc, yamlErr
+}
+
+func listingCost(name, description string) (chars, tokens int) {
+	listing := name
+	if description != "" {
+		listing += " " + description
+	}
+	return utf8.RuneCountInString(listing), EstimateTokens(listing)
 }
 
 // countLines is how many lines s spans; an empty s has none.

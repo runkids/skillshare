@@ -219,3 +219,30 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestTargetSkills_PrefixedCopyCountsRewrittenName(t *testing.T) {
+	src := t.TempDir()
+	repo := filepath.Join(src, "_editorial-production-library")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, repo, "notes", "body")
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	target := skillTarget(t.TempDir(), "")
+	target.Skills.TargetNaming = "prefixed"
+	got, err := TargetSkills("claude", target, "copy", src, discovered)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("prefixed copy: got %+v, err %v", got, err)
+	}
+	const listing = "editorial-production-library-notes about notes"
+	if got[0].DescChars != len(listing) || got[0].DescTokens != EstimateTokens(listing) {
+		t.Errorf("prefixed copy: got %d chars, %d tokens", got[0].DescChars, got[0].DescTokens)
+	}
+	if discovered[0].DescChars != len("notes about notes") {
+		t.Error("copy changed the source estimate for other targets")
+	}
+}
