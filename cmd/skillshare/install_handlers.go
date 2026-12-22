@@ -263,10 +263,10 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	// Pure agent repo — no skills, only agents
 	if len(discovery.Skills) == 0 && len(discovery.Agents) > 0 {
 		ui.StepEnd("Found", plural(len(discovery.Agents), "agent"))
-		agentsRoot := cfg.EffectiveAgentsSource()
-		agentsDir := agentsDirWithInto(agentsRoot, opts)
-		agentOpts := opts
-		agentOpts.SourceDir = agentsRoot
+		agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+		if err != nil {
+			return logSummary, err
+		}
 		return handleAgentInstall(discovery, agentsDir, agentOpts, logSummary)
 	}
 
@@ -343,15 +343,12 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		if opts.DryRun {
 			logSummary.planSkills(source, selected)
-			if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
+			if err := previewSkillList(cfg, opts, selected, "Would install "+plural(len(selected), "skill")); err != nil {
 				return logSummary, err
 			}
-			fmt.Println()
-			printSkillListCompact(selected)
-			fmt.Println()
-			ui.Done(ui.MarkNone, "Would install "+plural(len(selected), "skill"), 0)
+			err := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 			ui.DryRun()
-			return logSummary, nil
+			return logSummary, err
 		}
 
 		batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
@@ -367,11 +364,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 
 	if opts.DryRun {
-		// Show skill list in dry-run mode
-		fmt.Println()
-		printSkillListCompact(discovery.Skills)
-		fmt.Println()
-		ui.Done(ui.MarkNone, "Would ask which skills to install", 0)
+		if err := previewSkillList(cfg, opts, discovery.Skills, "Would ask which skills to install"); err != nil {
+			return logSummary, err
+		}
 		ui.DryRun()
 		return logSummary, nil
 	}
@@ -408,6 +403,19 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
+}
+
+// previewSkillList shows the skills a dry run found, after refusing a group
+// the install would refuse.
+func previewSkillList(cfg *config.Config, opts install.InstallOptions, skills []install.SkillInfo, verdict string) error {
+	if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
+		return err
+	}
+	fmt.Println()
+	printSkillListCompact(skills)
+	fmt.Println()
+	ui.Done(ui.MarkNone, verdict, 0)
+	return nil
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
@@ -1183,10 +1191,10 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 		return nil
 	}
 
-	agentsRoot := cfg.EffectiveAgentsSource()
-	agentsDir := agentsDirWithInto(agentsRoot, opts)
-	agentOpts := opts
-	agentOpts.SourceDir = agentsRoot
+	agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+	if err != nil {
+		return err
+	}
 	ui.Section("Agents")
 	var failures []install.SkillFailure
 	for _, agent := range selected {

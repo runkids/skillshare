@@ -194,9 +194,13 @@ func TestInstall_Into_DryRunTrackedAndConfig(t *testing.T) {
 	defer sb.Cleanup()
 	repo, _ := lockRemote(t, sb)
 	project := sb.SetupProjectDir("claude")
-	sb.WriteProjectConfig(project, "targets:\n  - claude\nskills:\n  - name: demo\n    source: "+repo+"\n    group: configured/group\n")
+	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: configured/group\n"
+	sb.WriteProjectConfig(project, config)
 
 	sb.RunCLIInDir(project, "install", repo, "--track", "--into", "tracked/group", "-p", "--dry-run").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
+	// A second skill from the same repo takes the grouped clone's path.
+	sb.WriteProjectConfig(project, config+"  - name: other\n    source: "+strings.TrimSuffix(repo, "demo")+"other\n    group: configured/group\n")
 	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
 	for _, group := range []string{"tracked", "configured"} {
 		if _, err := os.Stat(filepath.Join(project, ".skillshare", "skills", group)); !os.IsNotExist(err) {
@@ -211,9 +215,11 @@ func TestInstall_Into_DryRunLinks(t *testing.T) {
 	setupGlobalConfig(sb)
 	repo := "file://" + createMultiSkillGitRepo(t, sb, "batch", []string{"one", "two", "three"})
 	sb.CreateSymlink(t.TempDir(), filepath.Join(sb.SourcePath, "alias"))
-	refused := sb.RunCLI("install", repo, "--all", "--into", "alias/new", "-g", "--dry-run")
-	refused.AssertFailure(t)
-	refused.AssertAnyOutputContains(t, "is a link")
+	for _, all := range [][]string{{"--all"}, nil} {
+		refused := sb.RunCLI(append([]string{"install", repo, "--into", "alias/new", "-g", "--dry-run"}, all...)...)
+		refused.AssertFailure(t)
+		refused.AssertAnyOutputContains(t, "is a link")
+	}
 
 	sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
 	writeSkill(t, sb.Root, "notes", "notes", "notes")
@@ -237,13 +243,29 @@ func TestInstall_Into_DryRunRefusesConfigLink(t *testing.T) {
 	}
 }
 
-func TestInstall_Into_DryRunRefusesTrackedAgentFile(t *testing.T) {
+func TestInstall_Into_DryRunRefusesAgentFile(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
 	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "team"), "file")
-	repo := "file://" + createMultiSkillGitRepo(t, sb, "agents-repo", []string{"one"})
-	result := sb.RunCLI("install", repo, "--track", "--kind", "agent", "--into", "team", "-g", "--dry-run")
-	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "not a directory")
+	repo := func(name string, files ...string) string {
+		dir := filepath.Join(sb.Root, name)
+		for _, file := range files {
+			sb.WriteFile(filepath.Join(dir, file), "# "+name)
+		}
+		initGitRepo(t, dir)
+		return "file://" + dir
+	}
+	for name, args := range map[string][]string{
+		"tracked": {repo("tracked", "one/SKILL.md"), "--track", "--kind", "agent"},
+		"one":     {repo("one", "agents/a.md")},
+		"many":    {repo("many", "agents/a.md", "agents/b.md")},
+		"mixed":   {repo("mixed", "skills/x/SKILL.md", "skills/y/SKILL.md", "agents/a.md"), "--all"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := sb.RunCLI(append([]string{"install", "--into", "team", "-g", "--dry-run"}, args...)...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "not a directory")
+		})
+	}
 }

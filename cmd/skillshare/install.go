@@ -336,6 +336,19 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
+// agentInstallDest returns where a repo's agents land and the options that
+// install them there. A dry run returns before the install looks at the group,
+// so the group is validated here. Agents follow no source links.
+func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
+	agentOpts := opts
+	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	var err error
+	if opts.DryRun && opts.Into != "" {
+		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
+	}
+	return agentsDirWithInto(agentOpts.SourceDir, opts), agentOpts, err
+}
+
 // ensureIntoDirExists validates the group and creates it outside dry runs. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.

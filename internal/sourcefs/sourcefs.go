@@ -233,7 +233,11 @@ func (r *Root) CheckParent(name string) error {
 }
 
 func (r *Root) checkComponents(name string, includeLast bool) error {
-	parts := strings.Split(filepath.Clean(name), string(filepath.Separator))
+	name = filepath.Clean(name)
+	if name == "." {
+		return nil
+	}
+	parts := strings.Split(name, string(filepath.Separator))
 	if !includeLast {
 		parts = parts[:len(parts)-1]
 	}
