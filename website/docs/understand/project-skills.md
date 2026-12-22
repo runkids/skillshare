@@ -242,7 +242,7 @@ The file is written for you. You never edit it:
 
 Tracked repos are pinned too. They are reset to the pinned commit but stay on their branch, so `skillshare update` can still pull. A pin is ignored once the skill's `source` in `config.yaml` no longer matches it. Local-path sources have no commit and are not pinned.
 
-A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a tracked repo that has uncommitted changes; commit or discard them first. Nor does it touch an existing folder that is not a git checkout and has no install record, even when the lockfile pins another commit; `--force` replaces it.
+A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a tracked repo that has uncommitted changes; commit or discard them first. Nor does it touch a skill that is not a tracked repo and has no install record, even when the lockfile pins another commit; `--force` moves it to the pin.
 
 Skills installed with an earlier skillshare version have no recorded commit. They are pinned the next time they are updated or reinstalled.
 

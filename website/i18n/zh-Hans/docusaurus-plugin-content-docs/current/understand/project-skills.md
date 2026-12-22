@@ -241,7 +241,7 @@ skills:
 
 Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍留在原本的分支上,因此 `skillshare update` 依旧可以 pull。一旦 Skill 在 `config.yaml` 中的 `source` 与固定点不再匹配,该固定就会被忽略。本地路径来源没有 commit,因此不会被固定。
 
-固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。Tracked 仓库若有未 commit 的变更,`install -p` 不会移动它,请先 commit 或丢弃变更。对于既不是 git checkout、也没有安装记录的现有文件夹，即使锁定文件固定了另一个 commit，它也不会改动；`--force` 会将其替换。
+固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。Tracked 仓库若有未 commit 的变更,`install -p` 不会移动它,请先 commit 或丢弃变更。既不是 Tracked 仓库、也没有安装记录的 Skill，即使锁定文件固定了另一个 commit 也不会改动；`--force` 会将其移到该 commit。
 
 用较旧版本 skillshare 安装的 Skill 没有记录 commit,会在下次更新或重新安装时被固定。
 
