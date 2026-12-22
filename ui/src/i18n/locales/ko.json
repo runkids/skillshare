@@ -1444,7 +1444,7 @@
   "move.result.later": "나중에",
   "move.error.skill_not_found": "해당 skill을 찾을 수 없습니다. 목록을 새로고침하고 다시 시도하세요.",
   "move.error.ambiguous_name": "이 이름의 skill이 둘 이상 있습니다.",
-  "move.error.dest_declared": "프로젝트 설정에서 이 경로 또는 상위 폴더에 다른 스킬을 선언했습니다. 다른 폴더를 선택하세요.",
+  "move.error.dest_declared": "프로젝트의 config.yaml에 이 대상 위치와 겹치는 경로의 skill이 이미 선언되어 있습니다. 다른 폴더를 선택하거나, 프로젝트에 더 이상 필요 없는 항목이면 config.yaml에서 제거하세요.",
   "move.error.dest_exists": "대상 위치에 같은 이름의 항목이 있어 덮어쓰지 않습니다. 옮긴 뒤 다시 시도하세요.",
   "move.error.inside_tracked_repo": "이 skill은 tracked repo에 속해 이동할 수 없습니다.",
   "move.error.dest_inside_tracked_repo": "대상 위치가 tracked repo 안입니다.",

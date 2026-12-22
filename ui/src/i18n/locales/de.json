@@ -1444,7 +1444,7 @@
   "move.result.later": "Später",
   "move.error.skill_not_found": "Dieser Skill wurde nicht gefunden. Aktualisiere die Liste und versuche es erneut.",
   "move.error.ambiguous_name": "Mehr als ein Skill hat diesen Namen.",
-  "move.error.dest_declared": "Die Projektkonfiguration deklariert für diesen Pfad oder einen übergeordneten Ordner einen anderen Skill. Wähle einen anderen Ordner.",
+  "move.error.dest_declared": "Die config.yaml des Projekts deklariert bereits einen Skill an einem Pfad, der sich mit diesem Ziel überschneidet. Wähle einen anderen Ordner oder entferne den Eintrag aus config.yaml, wenn das Projekt ihn nicht mehr braucht.",
   "move.error.dest_exists": "Im Ziel gibt es bereits einen Eintrag mit diesem Namen; er wird nicht überschrieben. Verschiebe ihn und versuche es erneut.",
   "move.error.inside_tracked_repo": "Dieser Skill gehört zu einem Tracked Repo und kann nicht verschoben werden.",
   "move.error.dest_inside_tracked_repo": "Das Ziel liegt in einem Tracked Repo.",

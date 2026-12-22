@@ -119,7 +119,7 @@ Each refusal has a stable code. It appears in `--json` output (`failed[].code`) 
 |------|------|
 | `skill_not_found` | The name matches no skill, and no folder with a skill below it |
 | `ambiguous_name` | The base name matches several skills. Use the full path |
-| `dest_declared` | In project mode, the move would occupy a path reserved for another skill in `config.yaml` or place files inside it. Choose another folder or remove the stale declaration. |
+| `dest_declared` | Project mode only. The project's `config.yaml` already declares a skill at the new path, at a folder above it, or at a path the moved folder would fill, even if that skill is not installed yet. Choose another folder, or remove that entry if the project no longer needs it. `--force` does not change it. An entry at the new path is accepted when its source and branch match the moved skill's install record |
 | `dest_exists` | `<dest>/<base>` already exists, as a skill or a folder. Never overwritten or merged; `--force` does not change it |
 | `inside_tracked_repo` | The skill is under a `_`-prefixed tracked repo checkout, which `update` pulls into. A folder that is or contains a tracked checkout, even one with no skill of its own, is refused as a whole |
 | `dest_inside_tracked_repo` | The destination is inside a tracked repo |

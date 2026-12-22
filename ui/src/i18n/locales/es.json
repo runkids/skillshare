@@ -1444,7 +1444,7 @@
   "move.result.later": "Más tarde",
   "move.error.skill_not_found": "No se encontró ese skill. Actualiza la lista e inténtalo de nuevo.",
   "move.error.ambiguous_name": "Más de un skill tiene este nombre.",
-  "move.error.dest_declared": "La configuración del proyecto declara otra habilidad en esta ruta o en una carpeta superior. Elige otra carpeta.",
+  "move.error.dest_declared": "El config.yaml del proyecto ya declara un skill en una ruta que se solapa con este destino. Elige otra carpeta o quita esa entrada de config.yaml si el proyecto ya no la necesita.",
   "move.error.dest_exists": "El destino ya tiene un elemento con este nombre y no se sobrescribe. Muévelo y vuelve a intentarlo.",
   "move.error.inside_tracked_repo": "Este skill pertenece a un repo seguido y no se puede mover.",
   "move.error.dest_inside_tracked_repo": "El destino está dentro de un repo seguido.",

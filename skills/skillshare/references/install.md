@@ -352,7 +352,8 @@ unique skill base name. A skill with nested skills moves with them.
 
 Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].code`:
 `skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten),
-`dest_declared` (project config reserves the path for another skill, project mode only), `inside_tracked_repo`,
+`dest_declared` (project mode only: the project's `config.yaml` already declares a skill at an overlapping path;
+choose another folder, or remove that entry if the project no longer needs it; `--force` does not change it), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
 `name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.

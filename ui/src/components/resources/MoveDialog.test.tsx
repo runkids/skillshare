@@ -229,7 +229,7 @@ describe('MoveDialog', () => {
     const user = userEvent.setup();
     mount({ skills: [ALL[0]] });
     await pick(user, /^archive/);
-    expect(await screen.findByText(/config declares a different skill/)).toBeInTheDocument();
+    expect(await screen.findByText(/config\.yaml already declares a skill/)).toBeInTheDocument();
   });
 
   it('shows what the preview refuses and leaves those items out of the move', async () => {

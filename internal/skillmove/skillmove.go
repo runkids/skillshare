@@ -458,7 +458,7 @@ func checkDeclarations(planned []Planned, o Options) {
 			} else if !strings.HasPrefix(p.To, dest+"/") {
 				continue
 			}
-			p.Err = &Refusal{CodeDestDeclared, fmt.Sprintf("config.yaml declares %s from %s; choose another folder, or remove that entry if it is stale", dest, entry.Source)}
+			p.Err = &Refusal{CodeDestDeclared, fmt.Sprintf("the project's config.yaml already declares %s from %s; choose another folder, or remove that entry if the project no longer needs it", dest, entry.Source)}
 			break
 		}
 	}

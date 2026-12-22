@@ -1444,7 +1444,7 @@
   "move.result.later": "Plus tard",
   "move.error.skill_not_found": "Ce skill est introuvable. Actualisez la liste et réessayez.",
   "move.error.ambiguous_name": "Plusieurs skills portent ce nom.",
-  "move.error.dest_declared": "La configuration du projet déclare une autre compétence à cet emplacement ou dans un dossier parent. Choisissez un autre dossier.",
+  "move.error.dest_declared": "Le config.yaml du projet déclare déjà un skill à un chemin qui chevauche cette destination. Choisissez un autre dossier, ou retirez cette entrée de config.yaml si le projet n'en a plus besoin.",
   "move.error.dest_exists": "La destination contient déjà un élément de ce nom ; il n'est pas écrasé. Déplacez-le puis réessayez.",
   "move.error.inside_tracked_repo": "Ce skill appartient à un dépôt suivi et ne peut pas être déplacé.",
   "move.error.dest_inside_tracked_repo": "La destination est dans un dépôt suivi.",

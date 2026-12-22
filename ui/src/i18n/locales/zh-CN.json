@@ -1444,7 +1444,7 @@
   "move.result.later": "稍后再说",
   "move.error.skill_not_found": "找不到这个 skill。请刷新列表后重试。",
   "move.error.ambiguous_name": "有不止一个 skill 叫这个名字。",
-  "move.error.dest_declared": "项目配置在此路径或其上级目录声明了另一项技能。请选择其他文件夹。",
+  "move.error.dest_declared": "项目的 config.yaml 已经声明了一个 skill，它的路径与这个目的地重叠。请选择其他文件夹；如果项目不再需要那个条目，也可以把它从 config.yaml 中移除。",
   "move.error.dest_exists": "目的地已有同名项目，不会覆盖。请先把它移开再试。",
   "move.error.inside_tracked_repo": "这个 skill 属于 tracked repo，不能移动。",
   "move.error.dest_inside_tracked_repo": "目的地在 tracked repo 里面。",
