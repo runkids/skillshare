@@ -100,7 +100,7 @@ Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を�
 - `<agent>/skills/`：`universal` はリポジトリ自身の `agents/skills/` または `universal/skills/` にあるコピーを受け取ります。それがない場合に限り、グローバルの skills フォルダが `~/.agents/skills` である Agent（Codex、Warp、Zed など）のコピーを受け取ります。後者に該当するコピーが複数ある場合はどれも受け取らず、sync が警告します。
 - `skills/<agent>/`：`universal` だけでは Codex 用を受け取りません。
 
-**`--into`:** `--into claude/skills` のように Agent のフォルダ配下へインストールしたリポジトリは、その Agent 専用のままです。通常の Skill は `claude` に同期され、`codex` には同期されません。判定は Target 名で行うため、2つ目のアカウントの Target には届きませんが、その Agent と組み込みの skills フォルダを共有する Target には届きます。リポジトリ自体がバリアントを含む場合、その振り分け先はリポジトリ内の Agent フォルダで決まります。`agy` が `antigravity-cli` のエイリアスになったため、Source の `agy/skills/` にある Skill（`--into agy/skills` でインストールしたリポジトリを含む）は、全 Target ではなく、Antigravity CLI とその組み込みの skills フォルダを共有する Target にのみ同期されます。
+**`--into`:** `--into claude/skills` のように Agent のフォルダ配下へインストールしたリポジトリは、その Agent 専用のままです。通常の Skill は `claude` に同期され、`codex` には同期されません。リポジトリ自体がバリアントを含む場合、その振り分け先はリポジトリ内の Agent フォルダで決まります。`agy` が `antigravity-cli` のエイリアスになったため、Source の `agy/skills/` にある Skill（`--into agy/skills` でインストールしたリポジトリを含む）は、全 Target ではなく、Antigravity CLI とその組み込みの skills フォルダを共有する Target にのみ同期されます。ほかの Target にも再び同期するには、tracked repo 内の Skill なら `target_overrides`（後述）を設定します。それ以外の Skill なら、`SKILL.md` の `targets` に Target を列挙するか、フォルダを `agy/skills/` の外へ移動します。
 
 優先順位は Source の `.metadata.json` にある Target の上書き > 空でない frontmatter targets > バリアントの Agent 推論 > 従来のホストパス推論です。Source の空の上書きは全 Target を意味し、明示的な Target 宣言の既存の照合規則は維持されます。`.skillignore` と include/exclude は引き続き物理パスに適用されます。未知の Agent、`shared`/`default`、tracked repo 外の配置は通常の discovery のままで、代替バリアントは推論しません。
 
@@ -111,10 +111,6 @@ Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を�
 アップグレード後の最初の merge/copy sync は、以前 Target に配置したコピーのうち、自動ルーティングで選ばれなくなったものを削除します。自分の Agent 用のコピーがない Target からは、すべてのコピーが削除されます。CLI/サーバーは dry-run でも警告します。Source ファイルは残ります。
 
 コピーを復元するには、Source の [`.metadata.json`](/docs/reference/appendix/file-structure) の `target_overrides` に Source からの相対パスを追加し、もう一度 sync してください。
-
-```json
-"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
-```
 
 このリストはそのコピーの自動ルーティングを置き換えるので、受け取らせたい Target をすべて書いてください。空のリストは全 Target を意味します。Target 欄は推論を含む有効なルーティングを示し、提供元の宣言とは限りません。
 

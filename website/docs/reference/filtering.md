@@ -109,12 +109,14 @@ account, gets the Codex copy. `universal` depends on the layout:
 
 A repository installed under an agent's folder, for example with
 `--into claude/skills`, stays with that agent: its ordinary skills sync to `claude`
-but not to `codex`. This goes by target name, so a second account's target does not
-get them, while targets that share a built-in skills folder with the agent do. If the
-repository itself ships variants, its own agent folders decide where those go.
+but not to `codex`. If the repository itself ships variants, its own agent
+folders decide where those go.
 `agy` is now an alias of `antigravity-cli`, so skills in `agy/skills/` in the source,
 including repositories installed with `--into agy/skills`, now sync only to Antigravity
 CLI and targets that share its built-in skills folder, not to every target.
+To sync one to other targets again, set `target_overrides` (below) if it is inside a
+tracked repository. Otherwise, list the targets under `targets` in its `SKILL.md`, or
+move its folder out of `agy/skills/`.
 
 The repository, complete path before the agent component, and complete path after
 it identify one logical skill. Different repositories, prefixes, or suffixes
@@ -149,11 +151,7 @@ copy loses all of them. The CLI and server warn when this happens, including dur
 dry-run. The source files remain intact.
 
 To restore a copy, add its path in the source to `target_overrides` in the source's
-[`.metadata.json`](/docs/reference/appendix/file-structure), then sync again:
-
-```json
-"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
-```
+[`.metadata.json`](/docs/reference/appendix/file-structure), then sync again.
 
 The list replaces automatic routing for that copy, so name every target that should
 get it. An empty list sends it to every target. The targets column shows effective

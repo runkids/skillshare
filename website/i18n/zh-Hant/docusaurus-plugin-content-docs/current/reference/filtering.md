@@ -90,7 +90,7 @@ Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說
 - `<agent>/skills/`：`universal` 會取得倉庫本身 `agents/skills/` 或 `universal/skills/` 資料夾中的副本。只有在沒有這種副本時，它才會取得全域 skills 資料夾為 `~/.agents/skills` 的 Agent（如 Codex、Warp、Zed）的副本；如果有多份這樣的副本，`universal` 一份也不會拿到，sync 會發出警告。
 - `skills/<agent>/`：只有 `universal` 時不會取得 Codex 副本。
 
-**`--into`：** 安裝到某個 Agent 資料夾下的倉庫（例如使用 `--into claude/skills`）只歸該 Agent 使用：其中的一般 Skill 會同步到 `claude`，不會同步到 `codex`。這裡依 Target 名稱判斷，因此第二個帳號的 Target 不會取得它們，而與該 Agent 共用內建 skills 資料夾的 Target 會取得。如果倉庫本身帶有變體，則由倉庫內的 Agent 資料夾決定這些變體的去向。`agy` 現在是 `antigravity-cli` 的別名，因此 Source 中 `agy/skills/` 下的 Skill（包括以 `--into agy/skills` 安裝的倉庫）現在只會同步到 Antigravity CLI 以及與它共用內建 skills 資料夾的 Target，不再同步到所有 Target。
+**`--into`：** 安裝到某個 Agent 資料夾下的倉庫（例如使用 `--into claude/skills`）只歸該 Agent 使用：其中的一般 Skill 會同步到 `claude`，不會同步到 `codex`。如果倉庫本身帶有變體，則由倉庫內的 Agent 資料夾決定這些變體的去向。`agy` 現在是 `antigravity-cli` 的別名，因此 Source 中 `agy/skills/` 下的 Skill（包括以 `--into agy/skills` 安裝的倉庫）現在只會同步到 Antigravity CLI 以及與它共用內建 skills 資料夾的 Target，不再同步到所有 Target。要讓 Skill 重新同步到其他 Target：tracked repo 內的 Skill 請設定 `target_overrides`（見下文）；其他 Skill 請在其 `SKILL.md` 的 `targets` 中列出這些 Target，或將其資料夾移出 `agy/skills/`。
 
 路由優先順序為：Source 的 `.metadata.json` Target 覆寫 > 非空 frontmatter targets > 變體 Agent 推斷 > 原有主機路徑推斷。空的 Source 覆寫表示所有 Target；明確宣告的 Target 保留原有比對規則。`.skillignore` 與 include/exclude 仍依實體路徑生效。未知 Agent、`shared`/`default` 及 tracked repo 外的配置保留一般探索行為，不推斷備用變體。
 
@@ -100,11 +100,7 @@ Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說
 
 升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。如果 Target 的 Agent 沒有對應副本，所有副本都會被移除。CLI/伺服器會發出警告，dry-run 時也一樣。Source 檔案保持完整。
 
-要還原某份副本，請把它相對於 Source 的路徑加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然後再次 sync：
-
-```json
-"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
-```
+要還原某份副本，請把它相對於 Source 的路徑加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然後再次 sync。
 
 這份清單會取代該副本的自動路由，因此請列出所有應取得它的 Target；空清單表示所有 Target。Target 欄顯示有效路由（包含推斷），不代表提供者宣告了該欄位。
 

@@ -90,7 +90,7 @@ Tracked repo 可以用上面任一种布局为各个 Agent 提供不同的说明
 - `<agent>/skills/`：`universal` 会获得仓库自身 `agents/skills/` 或 `universal/skills/` 文件夹中的副本。只有在没有这种副本时，它才会获得全局 skills 文件夹为 `~/.agents/skills` 的 Agent（如 Codex、Warp、Zed）的副本；如果有多份这样的副本，`universal` 一份也不会得到，sync 会发出警告。
 - `skills/<agent>/`：仅有 `universal` 时不会获得 Codex 副本。
 
-**`--into`：** 安装到某个 Agent 文件夹下的仓库（例如使用 `--into claude/skills`）只归该 Agent 使用：其中的普通 Skill 会同步到 `claude`，不会同步到 `codex`。这里按 Target 名称判断，因此第二个账户的 Target 不会获得它们，而与该 Agent 共用内置 skills 文件夹的 Target 会获得。如果仓库自身带有变体，则由仓库内的 Agent 文件夹决定这些变体的去向。`agy` 现在是 `antigravity-cli` 的别名，因此 Source 中 `agy/skills/` 下的 Skill（包括用 `--into agy/skills` 安装的仓库）现在只同步到 Antigravity CLI 以及与它共用内置 skills 文件夹的 Target，不再同步到所有 Target。
+**`--into`：** 安装到某个 Agent 文件夹下的仓库（例如使用 `--into claude/skills`）只归该 Agent 使用：其中的普通 Skill 会同步到 `claude`，不会同步到 `codex`。如果仓库自身带有变体，则由仓库内的 Agent 文件夹决定这些变体的去向。`agy` 现在是 `antigravity-cli` 的别名，因此 Source 中 `agy/skills/` 下的 Skill（包括用 `--into agy/skills` 安装的仓库）现在只同步到 Antigravity CLI 以及与它共用内置 skills 文件夹的 Target，不再同步到所有 Target。要让 Skill 重新同步到其他 Target：tracked repo 内的 Skill 请设置 `target_overrides`（见下文）；其他 Skill 请在其 `SKILL.md` 的 `targets` 中列出这些 Target，或将其文件夹移出 `agy/skills/`。
 
 路由优先级为：Source 的 `.metadata.json` Target 覆盖 > 非空 frontmatter targets > 变体 Agent 推断 > 原有主机路径推断。空的 Source 覆盖表示所有 Target；显式 Target 声明保留原有匹配规则。`.skillignore` 和 include/exclude 仍按物理路径生效。未知 Agent、`shared`/`default` 及 tracked repo 外的布局保留普通发现行为，不推断回退。
 
@@ -100,11 +100,7 @@ Tracked repo 可以用上面任一种布局为各个 Agent 提供不同的说明
 
 升级后的首次 merge/copy sync 会从各 Target 中移除以前放入、但自动路由不再为其选中的副本。如果 Target 的 Agent 没有对应副本，所有副本都会被移除。CLI/服务器会发出警告，dry-run 时也一样。Source 文件保持完整。
 
-要恢复某份副本，请把它相对于 Source 的路径加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然后再次 sync：
-
-```json
-"target_overrides": { "_team/claude/skills/review": ["claude", "kiro"] }
-```
+要恢复某份副本，请把它相对于 Source 的路径加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然后再次 sync。
 
 该列表会取代这份副本的自动路由，因此请列出所有应获得它的 Target；空列表表示所有 Target。Target 栏显示有效路由（包括推断），不代表生产者声明了该字段。
 

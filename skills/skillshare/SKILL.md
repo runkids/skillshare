@@ -30,10 +30,8 @@ Check `skillshare <command> --help` if the installed version differs from these 
   per repository/prefix/suffix. Merge/copy select the exact agent variant (including
   aliases and account `agent:` identity). Recognition requires the same suffix under
   two distinct canonical agents. Compatible targets sharing a folder select the
-  union of their agent identities; a universal-only target infers no agent, except
-  that in the `<known-agent>/skills/` layout it gets the `agents/skills/` or
-  `universal/skills/` copy, else that of an agent whose global skills folder is
-  `~/.agents/skills`, such as Codex.
+  union of their agent identities; a universal-only target infers an agent only
+  in the `<known-agent>/skills/` layout.
   Status counts logical skills and physical variants; lists and sync operations retain
   physical names. Explicit targets/overrides and physical filters still apply.
   Whole-directory symlink mode exposes all variants. See [sync.md](references/sync.md).

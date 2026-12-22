@@ -82,35 +82,6 @@ func skillVariant(relPath, repo string) (id, agent string) {
 	return "", ""
 }
 
-func countVariantRoutes(skills []DiscoveredSkill, agent string, targets map[string]config.TargetConfig) (map[string]int, map[string]bool) {
-	counts := make(map[string]int)
-	exact := make(map[string]bool)
-	for _, skill := range skills {
-		if skill.VariantAgent == agent {
-			exact[skill.LogicalID] = true
-		}
-	}
-	for _, skill := range skills {
-		if skill.variantRouting && skill.routesTo(agent, targets, exact[skill.LogicalID]) {
-			counts[skill.LogicalID]++
-		}
-	}
-	return counts, exact
-}
-
-func (s DiscoveredSkill) routesTo(agent string, targets map[string]config.TargetConfig, exact bool) bool {
-	if s.VariantAgent == agent {
-		return true
-	}
-	// Only repo-root <agent>/skills copies have an empty prefix.
-	if exact || agent != "universal" || !strings.Contains(s.LogicalID, "\x00\x00") {
-		return false
-	}
-	target, ok := targets[s.VariantAgent]
-	universal, found := targets["universal"]
-	return ok && found && filepath.Clean(target.SkillsConfig().Path) == filepath.Clean(universal.SkillsConfig().Path)
-}
-
 // UsesVariantRouting reports whether agent routing was inferred from the layout.
 // Explicit frontmatter targets and source-local overrides retain their own policy.
 func (s DiscoveredSkill) UsesVariantRouting() bool { return s.variantRouting }

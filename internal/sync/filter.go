@@ -343,15 +343,31 @@ func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.R
 }
 
 func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) targetSkillSelection {
-	var targets map[string]config.TargetConfig
-	if agent == "universal" {
-		targets = config.DefaultTargets()
+	exact := make(map[string]bool)
+	for _, skill := range skills {
+		if skill.VariantAgent == agent {
+			exact[skill.LogicalID] = true
+		}
 	}
-	variants, exact := countVariantRoutes(skills, agent, targets)
+	var defaults map[string]config.TargetConfig
+	if agent == "universal" {
+		defaults = config.DefaultTargets()
+	}
+	routes := func(s DiscoveredSkill) bool {
+		// Without its own copy, universal takes a repo-root one (empty prefix) from an agent sharing its global folder.
+		return s.VariantAgent == agent || agent == "universal" && !exact[s.LogicalID] &&
+			strings.Contains(s.LogicalID, "\x00\x00") && defaults[s.VariantAgent].Path == defaults[agent].Path
+	}
+	variants := make(map[string]int)
+	for _, skill := range skills {
+		if skill.variantRouting && routes(skill) {
+			variants[skill.LogicalID]++
+		}
+	}
 	selection := targetSkillSelection{Skills: make([]DiscoveredSkill, 0, len(skills))}
 	for _, skill := range skills {
 		if skill.variantRouting {
-			if skill.routesTo(agent, targets, exact[skill.LogicalID]) {
+			if routes(skill) {
 				if variants[skill.LogicalID] > 1 {
 					warning := fmt.Sprintf("Target %q: skipped ambiguous %s variant %s; use include/exclude or a target override to select one", targetName, agent, skill.RelPath)
 					selection.Warnings = append(selection.Warnings, warning)

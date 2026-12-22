@@ -18,7 +18,7 @@ MCP 連線設定請用 `skillshare sync mcp`，或用 `skillshare sync --all`
 
 在 tracked 儲存庫中，只有當相同完整 skill 路徑出現在同一個 `skills/` 上層下至少兩個不同的標準代理目錄時，才會將 `skills/<known-agent>/<skill-path>/SKILL.md` 辨識為代理專用變體。儲存庫根目錄下的 `<known-agent>/skills/<skill-path>/SKILL.md` 適用同樣的規則：另一個代理資料夾也必須提供相同的 skill 路徑。同一代理的多個別名不符合條件；單獨的 `skills/agents/planner` 分類仍是一般 skill。
 
-在 merge/copy mode 中，變體會路由到對應代理，包含別名與帳號 target。共用 skills 資料夾且設定相容的 targets 會選取其代理身分的聯集：Codex 與 `universal` 共用 `~/.agents/skills` 時，會保留 Codex 變體。在 `<known-agent>/skills/` 配置中，只有 `universal` 時，它會取得儲存庫的 `agents/skills/` 或 `universal/skills/` 副本；沒有時才取得全域 skills 資料夾為 `~/.agents/skills` 的代理（如 Codex）的副本。每個讀取端都看得到這個聯集；不相容的設定仍會產生重疊或衝突診斷。明確的來源本機 target 覆寫與 frontmatter 路由維持優先，忽略規則與 include/exclude 篩選仍會套用。升級後第一次 sync 會移除哪些內容以及如何還原，請參閱 [Agent 專用變體](/docs/reference/filtering#agent-specific-variants-in-tracked-repositories)。
+在 merge/copy mode 中，變體會路由到對應代理，包含別名與帳號 target。共用 skills 資料夾且設定相容的 targets 會選取其代理身分的聯集：Codex 與 `universal` 共用 `~/.agents/skills` 時，會保留 Codex 變體。每個讀取端都看得到這個聯集；不相容的設定仍會產生重疊或衝突診斷。明確的來源本機 target 覆寫與 frontmatter 路由維持優先，忽略規則與 include/exclude 篩選仍會套用。`universal` 會取得哪份副本、升級後第一次 sync 會移除哪些內容以及如何還原，請參閱 [Agent 專用變體](/docs/reference/filtering#agent-specific-variants-in-tracked-repositories)。
 
 Source 與儲存庫摘要將每個邏輯 skill 計算一次，另列實體變體，例如 `2 skills, 4 variants`。每個 target 的同步操作仍以實體項目計數。整個資料夾的 symlink mode 會暴露所有變體；`status` 與 `doctor` 會說明限制，並建議使用 merge 或 copy 以自動路由。
 

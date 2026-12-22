@@ -45,9 +45,7 @@ at least two distinct canonical agents under the same `skills/` parent. Copies a
 rule; there a `universal` target gets the `agents/skills/` or `universal/skills/` copy;
 only without one does it get the copy of an agent whose global skills folder is
 `~/.agents/skills`, such as Codex, or none if several qualify. A lone
-agent-like category remains ordinary. A repository installed under an agent's folder
-(`--into claude/skills`) stays with that agent, unless its own variants route a skill.
-Canonical aliases and account `agent:` identities match. Compatible targets sharing a skills folder select the union of
+agent-like category remains ordinary. Canonical aliases and account `agent:` identities match. Compatible targets sharing a skills folder select the union of
 their agent identities, preserving each other's managed variants; incompatible
 settings retain overlap/conflict diagnostics. Source-local target overrides beat nonempty
 frontmatter targets, then variant inference, then old host-path inference. An empty
