@@ -92,7 +92,7 @@ func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 
 func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
 	if o.metadataQueue != nil {
-		if len(*o.metadataQueue) == 0 && o.beforeMetadataBatch != nil {
+		if len(*o.metadataQueue) == 0 {
 			o.beforeMetadataBatch()
 		}
 		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
