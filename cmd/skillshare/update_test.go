@@ -182,6 +182,10 @@ func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
 	for _, m := range matches {
+		named, err := resolveByBasename(src, m.name)
+		if err != nil || named.meta == nil || m.meta == nil || named.meta.Source != m.meta.Source {
+			t.Errorf("expected matching metadata for %s by name and glob, err = %v", m.name, err)
+		}
 		if m.isRepo {
 			t.Errorf("%s should not be marked as repo", m.name)
 		}
