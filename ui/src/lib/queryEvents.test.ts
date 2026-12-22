@@ -83,6 +83,7 @@ const CONFIG_READS: Label[] = [
   ...M,
   'overview',
   ...T,
+  'projects',
   ...S,
   ...X,
   'extrasDiff',

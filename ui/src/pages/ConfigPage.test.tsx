@@ -122,18 +122,27 @@ describe('ConfigPage', () => {
     expect((editor as HTMLTextAreaElement).value).toBe('source: ~/mine\n');
     expect(screen.getByRole('button', { name: 'Save', hidden: true })).toBeEnabled();
 
-    vi.mocked(api.getConfig).mockResolvedValue({
-      config: {},
-      raw: 'source: ~/theirs\n',
-      revision: 'current',
-    });
+    // The overview never answers, so a Reload that waited for it would keep the dialog up.
+    vi.mocked(api.getOverview)
+      .mockClear()
+      .mockReturnValue(new Promise(() => {}));
+    let finishReread = () => {};
+    vi.mocked(api.getConfig).mockReturnValue(
+      new Promise((resolve) => {
+        finishReread = () =>
+          resolve({ config: {}, raw: 'source: ~/theirs\n', revision: 'current' });
+      }),
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
 
-    await waitFor(() =>
-      expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toBe(
-        'source: ~/theirs\n',
-      ),
-    );
+    // Up until the file arrives, so nothing can be typed that it would then replace.
+    expect(dialog).toBeInTheDocument();
+    // What else reads config.yaml is refreshed, as after a save.
+    expect(api.getOverview).toHaveBeenCalled();
+
+    finishReread();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect((editor as HTMLTextAreaElement).value).toBe('source: ~/theirs\n');
   });
 
   it('finishes a save on the re-read config, without waiting for other views', async () => {
@@ -171,5 +180,12 @@ describe('ConfigPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(api.putConfig).toHaveBeenLastCalledWith(expect.any(String), 'theirs');
+
+    // Text the formatter turns back into the loaded file: the re-read brings the same data, which
+    // leaves the editor alone, so the save itself must show the formatted text.
+    await screen.findByRole('button', { name: 'Save' });
+    fireEvent.change(editor, { target: { value: 'source:    ~/theirs\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect((editor as HTMLTextAreaElement).value).toBe('source: ~/theirs\n'));
   });
 });

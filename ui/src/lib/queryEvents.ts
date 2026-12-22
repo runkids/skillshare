@@ -28,6 +28,7 @@ const configReads = (): InvalidateQueryFilters[] => [
     k.mcp,
     k.overview,
     k.targets.all,
+    k.projects,
     k.skills.all,
     k.extras,
     k.extrasDiff(),

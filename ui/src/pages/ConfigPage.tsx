@@ -97,12 +97,20 @@ export default function ConfigPage() {
     data: configData,
     isPending: configPending,
     error: configError,
-    refetch: refetchConfig,
   } = useQuery({
     queryKey: queryKeys.config,
     queryFn: () => api.getConfig(),
     staleTime: staleTimes.config,
   });
+  // After a save or a Reload. Wait for the config re-read alone: it puts the file's text in the
+  // editor together with the revision the next save must send.
+  const rereadConfig = () => {
+    void invalidate(queryClient, 'configSaved');
+    return queryClient.refetchQueries(
+      { queryKey: queryKeys.config, exact: true },
+      { cancelRefetch: false },
+    );
+  };
   const configFile = useEditableFile(configData, {
     skipEmpty: true,
     save: async (value) => {
@@ -115,6 +123,9 @@ export default function ConfigPage() {
         setShowChangedDialog(true);
         return false;
       }
+      // The re-read brings the same data when the formatted text equals the loaded one, which
+      // leaves the editor alone, so show what was written here.
+      configFile.change(formatted);
       if (res.warnings?.length) {
         toast(
           t('config.toast.savedWithWarnings', { warnings: res.warnings.join('; ') }),
@@ -124,13 +135,7 @@ export default function ConfigPage() {
         toast(t('config.toast.savedSuccess'), 'success');
       }
       setShowSyncBanner(true);
-      void invalidate(queryClient, 'configSaved');
-      // Wait for the config re-read alone: it puts the file's text in the editor together with
-      // the revision the next save must send.
-      await queryClient.refetchQueries(
-        { queryKey: queryKeys.config, exact: true },
-        { cancelRefetch: false },
-      );
+      await rereadConfig();
     },
   });
   const raw = configFile.value;
@@ -639,10 +644,7 @@ export default function ConfigPage() {
 
       <ConfirmDialog
         open={showChangedDialog}
-        onConfirm={() => {
-          setShowChangedDialog(false);
-          void refetchConfig();
-        }}
+        onConfirm={() => void rereadConfig().then(() => setShowChangedDialog(false))}
         onCancel={() => setShowChangedDialog(false)}
         title={t('config.changed.title')}
         message={t('config.changed.message')}
