@@ -26,7 +26,7 @@ skillshare collect agents claude    # Collect agents instead of skills
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。資料夾名稱在 source 根目錄的 `.skillignore` 或 `.skillignore.local` 中[已停用](/docs/reference/commands/enable)的技能不會被 collect，即使使用 `--force`。
+技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。資料夾名稱在 source 根目錄的 `.skillignore` 或 `.skillignore.local` 中[已停用](/docs/reference/commands/enable)的技能不會被 collect，即使使用 `--force`。[Target Naming](/docs/understand/sync-modes#target-naming) 為 `standard` 或 `prefixed` 時，無法從目標資料夾的名稱辨識出依路徑停用的巢狀技能（例如 `frontend/foo`），因此本機的 `foo` 仍會作為獨立的技能被 collect。
 
 ## 執行流程
 
