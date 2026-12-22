@@ -105,10 +105,12 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		return nil
 	}
 
-	// Sort merged list by date (newest first)
-	sort.Slice(items, func(i, j int) bool {
-		return items[i].Date.After(items[j].Date)
-	})
+	if kind == kindAll {
+		// Sort merged list by date (newest first)
+		sort.Slice(items, func(i, j int) bool {
+			return items[i].Date.After(items[j].Date)
+		})
+	}
 
 	if shouldLaunchTUI(noTUI, nil) {
 		modeLabel := "global"
@@ -147,7 +149,7 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if item.LinkTarget != "" {
 			value = "link → " + utils.FoldHomePath(item.LinkTarget) + ui.DimText(" · "+timeAgo(item.Date))
 		}
-		if item.Kind == "agent" {
+		if kind == kindAll && item.Kind == "agent" {
 			value = "agent · " + value
 		}
 		ui.Row(ui.MarkNone, item.Name, value, width)

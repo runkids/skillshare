@@ -55,6 +55,7 @@ func TestTrash_MergedList_IncludesAgents(t *testing.T) {
 	result := sb.RunCLI("trash", "agents", "list", "--no-tui")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "tutor")
+	result.AssertOutputNotContains(t, "agent · ")
 
 	result = sb.RunCLI("trash", "--all", "list", "--no-tui")
 	result.AssertSuccess(t)
