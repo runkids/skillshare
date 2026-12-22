@@ -120,13 +120,12 @@ func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
 	t.changed = true
 }
 
-// sourceMatches reports whether rel was converted from srcPath's current
-// content. An output recorded before source fingerprints existed has no
-// entry and is taken as current; the next sync records it.
-func (t *copyTracker) sourceMatches(rel, srcPath string) bool {
+// convertedMatches requires both the output and its source to match
+// their recorded fingerprints. Plain copies have no source fingerprint.
+func (t *copyTracker) convertedMatches(rel, srcPath string) bool {
 	sum, ok := t.m.Sources[filepath.ToSlash(rel)]
-	if !ok {
-		return true
+	if !ok || !t.owns(rel) {
+		return false
 	}
 	h, err := utils.FileHash(srcPath)
 	return err == nil && h == sum

@@ -97,9 +97,8 @@ func extraDeliveries(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 	if err != nil {
 		return nil
 	}
-	// A transform writes generated files under its output extension; like the
-	// extras status, one that exists counts, since its content cannot be
-	// checked without running the extension.
+	// Delivery counts a regular file at the expected output path even if
+	// its contents have drifted since conversion.
 	outputExt := ""
 	if target.Extension != "" {
 		spec, err := ResolveExtensionSpec(target.Extension, extensionsDir)

@@ -487,3 +487,13 @@ func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingSourceFingerprint(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "plain"), "body")
+	copies := loadCopyTracker(dir)
+	copies.record("plain")
+	if copies.convertedMatches("plain", filepath.Join(dir, "plain")) {
+		t.Fatal("plain copy matched without a source fingerprint")
+	}
+}

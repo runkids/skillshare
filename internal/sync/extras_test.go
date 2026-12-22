@@ -1085,7 +1085,7 @@ func TestCheckSyncStatus_ConvertedCopy(t *testing.T) {
 }
 
 func TestCheckSyncStatus_FallbackCopyThenExtension(t *testing.T) {
-	t.Cleanup(SetFileLinksForTest(false))
+	withoutFileLinks(t)
 	src, tgt := setupExtrasTest(t, map[string]string{"notes.md": "one"})
 	result, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
 	if err != nil || result.Synced != 1 {
