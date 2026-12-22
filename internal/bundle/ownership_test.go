@@ -575,42 +575,6 @@ func TestUnpack_IgnoreWarning(t *testing.T) {
 	}
 }
 
-func TestRemove_FreshCloneIgnores(t *testing.T) {
-	svc, tmp := newTestService(t)
-	svc.ProjectRoot = tmp
-	svc.SkillsSource = filepath.Join(tmp, ".skillshare", "skills")
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	_, err := svc.Unpack(context.Background(), UnpackRequest{
-		Source: repo, Plugin: "aws-core", Into: "tools",
-		Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, MCP: &MCPSelection{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(svc.SkillsSource, "tools")); err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range []string{filepath.Join(svc.SkillsSource, ".metadata.json"), svc.statePath()} {
-		if err := os.Remove(file); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, dryRun := range []bool{true, false} {
-		res, err := svc.Remove("aws-core", dryRun, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		warnings := filepath.ToSlash(strings.Join(res.Warnings, "\n"))
-		if !strings.Contains(warnings, ".skillshare/.gitignore") || !strings.Contains(warnings, "skills/tools/") {
-			t.Errorf("dryRun=%v: missing ignore cleanup warning: %s", dryRun, warnings)
-		}
-		data, err := os.ReadFile(filepath.Join(tmp, ".skillshare", ".gitignore"))
-		if err != nil || !strings.Contains(string(data), "skills/tools/aws-cdk/") {
-			t.Fatalf("expected aws-cdk rule to remain: %s, %v", data, err)
-		}
-	}
-}
-
 func TestRemove_NestedSkillOwnership(t *testing.T) {
 	svc, tmp := newTestService(t)
 	svc.ProjectRoot = tmp

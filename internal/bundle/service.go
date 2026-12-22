@@ -1427,17 +1427,6 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 	return results, nil
 }
 
-func (s *Service) warnUnrecordedSkills(res *RemoveResult, b Bundle) {
-	if b.Skills == nil || (len(b.Skills.Include) == 0 && b.Skills.Exclude == nil) {
-		return
-	}
-	if dir, prefix := config.ProjectGitignoreTarget(s.ProjectRoot, s.SkillsSource); dir != "" {
-		res.Warnings = append(res.Warnings, fmt.Sprintf(
-			"plugin %q has no skills recorded on this machine, so any ignore rules it added stay in %s. Open that file and delete the lines that start with %s/ and name this plugin's skills, or Git will ignore new skills in those folders",
-			res.Name, filepath.Join(dir, ".gitignore"), path.Join(prefix, b.Into)))
-	}
-}
-
 // Remove deletes an unpacked bundle's owned skills, owned MCP servers, config entry, and state.
 func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error) {
 	if !dryRun {
@@ -1472,9 +1461,6 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 
 	paths := sortedMapKeys(ownedSkillPaths(store, name))
 	res := &RemoveResult{Name: name, DryRun: dryRun, Items: []ItemAction{}}
-	if s.ProjectRoot != "" && len(paths) == 0 {
-		s.warnUnrecordedSkills(res, doc.bundles[idx])
-	}
 	var mutations []mcp.Mutation
 	var removed []string
 	for _, rel := range paths {
