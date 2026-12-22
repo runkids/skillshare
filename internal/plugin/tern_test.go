@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,8 +33,14 @@ func TestTernManifestValidation(t *testing.T) {
 			if err != nil || !found || info.Manifest == "" || (info.Problem == "") != tc.valid {
 				t.Fatalf("candidate %+v err %v", c, err)
 			}
-			if !tc.valid && info.ProblemKey != "plugins.problem.invalidManifest" {
-				t.Fatalf("problem key = %q", info.ProblemKey)
+			if !tc.valid {
+				want := "plugin.toml requires an id matching"
+				if tc.name == "bad toml" {
+					want = "Invalid plugin.toml: toml:"
+				}
+				if info.ProblemKey != "" || !strings.Contains(info.Problem, want) {
+					t.Fatalf("problem = %q, key = %q", info.Problem, info.ProblemKey)
+				}
 			}
 			if tc.valid && c.Name != "tern-kata" {
 				t.Fatalf("name = %q", c.Name)
@@ -42,6 +49,20 @@ func TestTernManifestValidation(t *testing.T) {
 				t.Fatalf("description = %q, version = %q", c.Description, info.Version)
 			}
 		})
+	}
+}
+
+func TestTernManifestEscapingLink(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "demo")
+	writeFile(t, root, "main.luau", "return {}")
+	writeFile(t, parent, "plugin.toml", "id='demo'")
+	if err := os.Symlink("../plugin.toml", filepath.Join(root, "plugin.toml")); err != nil {
+		t.Skip(err)
+	}
+	_, _, info, found := inspectTern(root)
+	if !found || !strings.Contains(info.Problem, "link escapes plugin source") {
+		t.Fatalf("manifest: %+v", info)
 	}
 }
 
@@ -105,7 +126,7 @@ func TestTernDiscovery(t *testing.T) {
 	writeFile(t, dir, "plugin.toml", "id='tern'")
 	_, err = discoverRoot(dir, dir)
 	key, args := ErrorKey(err)
-	if key != "plugins.problem.invalidManifest" || args["manifest"] != "plugin.toml" || !strings.Contains(err.Error(), "plugin.toml") {
+	if err == nil || key != "" || !strings.Contains(err.Error(), "other than tern") {
 		t.Fatalf("reserved id: %v (%s, %v)", err, key, args)
 	}
 }

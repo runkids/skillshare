@@ -14,7 +14,15 @@ var ternID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 func inspectTern(root string) (string, string, TargetPackage, bool) {
 	info := TargetPackage{Manifest: "plugin.toml", Components: []string{}}
-	data, err := os.ReadFile(filepath.Join(root, info.Manifest))
+	path := filepath.Join(root, info.Manifest)
+	_, err := os.Lstat(path)
+	if err == nil {
+		_, err = resolveSourcePath(root, path)
+	}
+	var data []byte
+	if err == nil {
+		data, err = os.ReadFile(path)
+	}
 	if os.IsNotExist(err) {
 		return "", "", info, false
 	}
@@ -33,7 +41,7 @@ func inspectTern(root string) (string, string, TargetPackage, bool) {
 		reason = "plugin.toml requires an id matching ^[a-z][a-z0-9-]{0,31}$ other than tern"
 	}
 	if reason != "" {
-		info.block("plugins.problem.invalidManifest", reason, map[string]string{"manifest": info.Manifest})
+		info.block("", reason, nil)
 	}
 	return id, description, info, true
 }

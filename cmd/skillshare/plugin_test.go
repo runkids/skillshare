@@ -318,3 +318,16 @@ func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginDiscoveryRenderProblems(t *testing.T) {
+	d := &plugin.Discovery{Candidates: []plugin.Candidate{{
+		Name: "demo", Targets: []string{"claude"},
+		TargetInfo: map[string]plugin.TargetPackage{
+			"tern": {Problem: "Invalid plugin.toml: bad syntax"},
+		},
+	}}}
+	out := captureStdout(t, func() { printPluginDiscovery(d) })
+	if !strings.Contains(out, "tern: Invalid plugin.toml: bad syntax") {
+		t.Fatalf("discovery: %s", out)
+	}
+}

@@ -59,5 +59,10 @@ func printPluginDiscovery(d *plugin.Discovery) {
 		if c.Problem != "" {
 			ui.Note(c.Problem)
 		}
+		for _, target := range slices.Sorted(maps.Keys(c.TargetInfo)) {
+			if problem := c.TargetInfo[target].Problem; problem != "" && problem != c.Problem {
+				ui.Note(target + ": " + problem)
+			}
+		}
 	}
 }

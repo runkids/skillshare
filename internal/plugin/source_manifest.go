@@ -251,7 +251,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	c.collectTargets()
 	if c.Name == "" {
 		if info, ok := c.TargetInfo["tern"]; ok {
-			return c, agentError{key: info.ProblemKey, args: info.ProblemArgs, message: info.Problem}
+			return c, errors.New(info.Problem)
 		}
 		return c, agentError{
 			key:     "plugins.error.noPluginSource",
