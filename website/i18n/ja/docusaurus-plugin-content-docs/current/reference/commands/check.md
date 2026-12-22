@@ -245,10 +245,13 @@ skillshare check -p --json             # Project 向けの JSON 出力
 
 ```bash
 skillshare check agents              # すべての Agent を確認
+skillshare check agents reviewer -G team  # 1 つの Agent と team/ 内のすべての Agent を確認
 skillshare check agents --json       # Agent 向けの JSON 出力
 skillshare check agents -p           # Project の Agent を確認
 skillshare check --all               # Skill と Agent をまとめて確認
 ```
+
+名前と `--group` による Agent の選択は [`update agents`](/docs/reference/commands/update) と同じです。いずれかに一致する Agent はそれぞれ 1 回だけ確認され、どの Agent にも一致しない名前またはグループが 1 つでもあると、確認を始める前に終了コード `1` で終了します。
 
 各 Agent はインストール元のブランチと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
 

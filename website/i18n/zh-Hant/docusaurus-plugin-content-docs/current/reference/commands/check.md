@@ -245,10 +245,13 @@ skillshare check -p --json             # project 的 JSON 輸出
 
 ```bash
 skillshare check agents              # 檢查所有 agents
+skillshare check agents reviewer -G team  # 檢查一個 agent 以及 team/ 中的所有 agents
 skillshare check agents --json       # agents 的 JSON 輸出
 skillshare check agents -p           # 檢查 project agents
 skillshare check --all               # 同時檢查 skills 與 agents
 ```
+
+名稱與 `--group` 選擇 agents 的方式與 [`update agents`](/docs/reference/commands/update) 相同：符合任一項的 agent 都會檢查一次；只要有一個名稱或 group 沒有符合的 agent，指令就會在檢查開始前以代碼 `1` 結束。
 
 每個 agent 都會與安裝時的分支比對。該分支有新的 commit、但 agent 檔案沒有變更時，仍算 up to date。安裝後被你編輯過的 agent 會被回報為 drifted；當 upstream 也有更新版本時，其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstreamChanged": true`，並且可用 `skillshare update agents <name> --merge` 合併。記錄的 source 被先前的 `update agents` 弄丟的 agent 會回報 `error` 並提示重新安裝，請參閱[疑難排解](/docs/troubleshooting/common-errors#agent-source-lost)。
 

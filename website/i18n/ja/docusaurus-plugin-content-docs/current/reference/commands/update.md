@@ -166,9 +166,12 @@ skillshare update agents --all --json
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # 1 つの agent と team/ 内のすべての agents を更新
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+名前とグループは併用でき、いずれかに一致する agent がそれぞれ 1 回だけ更新されます。skill 名と異なり、どの agent にも一致しない agent 名またはグループが 1 つでもあると、更新を始める前にコマンドが失敗します。
 
 Agent の更新は skills と同じ audit gate に従います:
 

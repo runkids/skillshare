@@ -167,9 +167,12 @@ Use the `agents` kind selector when you only want to update standalone `.md` age
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # Update one agent plus all agents in team/
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+Names and groups can be combined: every agent matched by either is updated once. Unlike a skill name, an agent name or group that matches no agent fails the command before anything is updated.
 
 Agent updates follow the same audit gate as skills:
 
