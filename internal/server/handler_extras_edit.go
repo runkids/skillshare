@@ -109,6 +109,9 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 
 	in := body.Target
 	next := config.ExtraTargetConfig{Path: in.Path, Mode: in.Mode, Flatten: in.Flatten, Extension: in.Extension, As: in.As, Include: in.Include, Exclude: in.Exclude}
+	if next.Path != old.Path && !s.requireAbsoluteGlobalPath(w, next.Path) {
+		return
+	}
 	next.Normalize()
 	newPath := filepath.Clean(resolveExtrasTargetPath(s.projectRoot, next.Path))
 	if !s.IsProjectMode() {
@@ -231,6 +234,9 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 
 	if body.Source != nil {
 		source := *body.Source
+		if source != extra.Source && !s.requireAbsoluteGlobalPath(w, source) {
+			return
+		}
 		if source != "" && s.IsProjectMode() {
 			if abs := config.ExpandPath(source); filepath.IsAbs(abs) {
 				if rel, err := filepath.Rel(s.projectRoot, abs); err == nil {

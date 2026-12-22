@@ -179,19 +179,14 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
-	// Expand ~
-	if utils.HasTildePrefix(path) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("cannot expand path: %w", err)
-		}
-		path = filepath.Join(home, path[1:])
+	path, err := storedExtraTargetPath(modeGlobal, path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
 	}
 
 	// Validate target path and get warnings. With skills off nothing is
 	// written there, so the folder need not exist yet.
 	var warnings []string
-	var err error
 	if noSkills {
 		err = validate.Path(path)
 	} else {
@@ -228,10 +223,6 @@ func targetAdd(args []string) error {
 		return fmt.Errorf("target '%s' already exists", name)
 	}
 
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return fmt.Errorf("resolve target path: %w", err)
-	}
 	skills := &config.ResourceTargetConfig{Path: path, Mode: config.NewTargetSkillsMode(cfg.TargetNaming, cfg.Mode)}
 	skills.SetEnabled(!noSkills)
 	cfg.Targets[name] = config.TargetConfig{Skills: skills}

@@ -553,8 +553,14 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Build ExtraConfig
+	if !s.requireAbsoluteGlobalPath(w, body.Source) {
+		return
+	}
 	extra := config.ExtraConfig{Name: body.Name, Source: body.Source, File: body.File}
 	for _, t := range body.Targets {
+		if !s.requireAbsoluteGlobalPath(w, t.Path) {
+			return
+		}
 		et := config.ExtraTargetConfig{Path: t.Path, Mode: t.Mode, Flatten: t.Flatten, Extension: t.Extension, As: t.As}
 		et.Normalize()
 		extra.Targets = append(extra.Targets, et)
@@ -1110,6 +1116,9 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	if idx == -1 {
 		writeError(w, http.StatusNotFound, "extra not found: "+name)
+		return
+	}
+	if !s.requireAbsoluteGlobalPath(w, body.Path) {
 		return
 	}
 	newPath := filepath.Clean(resolveExtrasTargetPath(s.projectRoot, body.Path))

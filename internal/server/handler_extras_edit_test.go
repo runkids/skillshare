@@ -168,3 +168,24 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 		t.Errorf("target should link to the new folder, got %q, %v", dest, err)
 	}
 }
+
+func TestGlobalRelativePathsRejected(t *testing.T) {
+	s, _, target := newDocsExtraServer(t, config.ExtraTargetConfig{})
+	old, _ := json.Marshal(target)
+	for _, tc := range []struct{ name, method, route, body string }{
+		{"skills", "POST", "/api/targets", `{"name":"my-ide","path":"skills"}`},
+		{"agents", "POST", "/api/targets", `{"name":"my-ide","path":"~/skills","agentPath":"agents"}`},
+		{"create source", "POST", "/api/extras", `{"name":"notes","source":"src","targets":[{"path":"~/notes"}]}`},
+		{"create target", "POST", "/api/extras", `{"name":"notes","targets":[{"path":"notes"}]}`},
+		{"add target", "POST", "/api/extras/docs/targets", `{"path":"notes"}`},
+		{"edit target", "PUT", "/api/extras/docs/targets", `{"path":` + string(old) + `,"target":{"path":"notes"}}`},
+		{"edit source", "PATCH", "/api/extras/docs", `{"source":"src"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rr := serveExtras(s, tc.method, tc.route, tc.body)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "absolute") {
+				t.Fatalf("got %d %s, want 400 for relative path", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}

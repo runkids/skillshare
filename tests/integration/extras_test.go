@@ -1523,19 +1523,32 @@ func TestGlobalRelativeTargetPaths(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-	if err := os.MkdirAll(filepath.Join(sb.Home, ".my-ide", "skills"), 0755); err != nil {
-		t.Fatal(err)
-	}
+	sb.CreateTarget("my-ide")
+	other := t.TempDir()
 
-	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--target", "./rules", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--source", "./source", "--target", "./rules", "-g").AssertSuccess(t)
 	sb.RunCLIInDir(sb.Home, "extras", "prompts", "--add-target", "./added", "-g").AssertSuccess(t)
 	sb.RunCLIInDir(sb.Home, "target", "add", "my-ide", ".my-ide/skills", "-g").AssertSuccess(t)
 
 	cfg := sb.ReadFile(sb.ConfigPath)
-	for _, path := range []string{"rules", "added", ".my-ide/skills"} {
+	for _, path := range []string{"source", "rules", "added", ".my-ide/skills"} {
 		if !strings.Contains(cfg, filepath.Join(sb.Home, path)) {
 			t.Errorf("missing absolute path for %s in config:\n%s", path, cfg)
 		}
 	}
-	sb.RunCLIInDir(sb.Home, "extras", "prompts", "--remove-target", "./rules", "-g").AssertSuccess(t)
+
+	sb.WriteFile(filepath.Join(sb.Home, "source", "notes.md"), "Original")
+	sb.RunCLIInDir(sb.Home, "sync", "extras", "-g").AssertSuccess(t)
+	rules := filepath.Join(sb.Home, "rules")
+	link := filepath.Join(rules, "notes.md")
+	if !sb.IsSymlink(link) {
+		t.Fatal("first sync did not link notes.md")
+	}
+	sb.RunCLIInDir(other, "sync", "extras", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(other, "extras", "prompts", "--remove-target", rules, "--prune", "-g").AssertSuccess(t)
+	for _, path := range []string{link, filepath.Join(other, "rules", "notes.md")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Errorf("expected %s to be absent after prune, got %v", path, err)
+		}
+	}
 }
