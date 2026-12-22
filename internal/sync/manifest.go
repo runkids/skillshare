@@ -78,10 +78,10 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Origins, name)
 }
 
-// ForgetReplacedCopy drops a stale copy record in memory so prune and diff
-// treat the foreign link that replaced it like any other untracked link.
+// ForgetReplacedCopy forgets a live external link in memory, even if recorded
+// in merge mode. Broken links and links into the source remain prunable.
 func (m *Manifest) ForgetReplacedCopy(name, path, sourcePath string) bool {
-	if !utils.IsSymlinkOrJunction(path) || m.OwnsLink(name, path, sourcePath) {
+	if !utils.IsSymlinkOrJunction(path) || OrphanLink(path, sourcePath, true, false).RemoveReason != "" {
 		return false
 	}
 	m.Remove(name)

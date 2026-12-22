@@ -374,6 +374,42 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	}
 }
 
+func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
+	src, tgt, other := t.TempDir(), t.TempDir(), t.TempDir()
+	dirLink(t, filepath.Join(tgt, "live"), other)
+	recordInManifest(t, tgt, "live")
+	gone := filepath.Join(other, "gone")
+	writeSkillMD(t, gone, "gone")
+	dirLink(t, filepath.Join(tgt, "broken"), gone)
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReadManifest(tgt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Managed["broken"] = "checksum"
+	if err := WriteManifest(tgt, m); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dryRun := range []bool{true, false} {
+		res, err := PruneOrphanCopies(tgt, src, nil, nil, "test", "", dryRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(res.Removed, []string{"broken"}) {
+			t.Errorf("dryRun=%v: removed %v, want only broken", dryRun, res.Removed)
+		}
+	}
+	if !utils.IsSymlinkOrJunction(filepath.Join(tgt, "live")) {
+		t.Error("removed live external link recorded in merge mode")
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "broken")); !os.IsNotExist(err) {
+		t.Errorf("expected broken link to be pruned, got %v", err)
+	}
+}
+
 // OrphanLink is the one rule prune and its previews share. Each row is a link
 // no skill maps to, with what prune does to it.
 func TestOrphanLinkVerdict(t *testing.T) {
