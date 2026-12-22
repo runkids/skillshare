@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.6 — `skillshare install` takes skills from archives over HTTPS: a URL ending in `.zip`, `.tar`, `.tar.gz` or `.tgz` goes through the usual skill selection and security audit, and `check` and `update` compare the installed files with a fresh download. A URL with a query, such as a signed download link, installs as an unmanaged copy and is never saved, since it can carry a token. A Muse account with `data_dir` is now a plugin target, and `mcp check --live` reads every page of a server's tool list. [Install reference →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.8 — Claude plugins can follow a release branch in the same GitHub repository. When a Codex plugin declares hooks, Skillshare reminds you to review them in `/hooks`. Audit findings show where a flagged metadata address is used in the same file. Crow is now a supported target. [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -448,6 +448,13 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/ajanderson1"><img src="https://github.com/ajanderson1.png" width="50" style="border-radius:50%" alt="ajanderson1"></a>
 <a href="https://github.com/horobryh22"><img src="https://github.com/horobryh22.png" width="50" style="border-radius:50%" alt="horobryh22"></a>
 <a href="https://github.com/sebb3"><img src="https://github.com/sebb3.png" width="50" style="border-radius:50%" alt="sebb3"></a>
+<a href="https://github.com/gaodes"><img src="https://github.com/gaodes.png" width="50" style="border-radius:50%" alt="gaodes"></a>
+<a href="https://github.com/franzarmas"><img src="https://github.com/franzarmas.png" width="50" style="border-radius:50%" alt="franzarmas"></a>
+<a href="https://github.com/flowersauce"><img src="https://github.com/flowersauce.png" width="50" style="border-radius:50%" alt="flowersauce"></a>
+<a href="https://github.com/arbourd"><img src="https://github.com/arbourd.png" width="50" style="border-radius:50%" alt="arbourd"></a>
+<a href="https://github.com/751836594"><img src="https://github.com/751836594.png" width="50" style="border-radius:50%" alt="751836594"></a>
+<a href="https://github.com/webdevsamran"><img src="https://github.com/webdevsamran.png" width="50" style="border-radius:50%" alt="webdevsamran"></a>
+<a href="https://github.com/zhaozhan110527-commits"><img src="https://github.com/zhaozhan110527-commits.png" width="50" style="border-radius:50%" alt="zhaozhan110527-commits"></a>
 
 ---
 

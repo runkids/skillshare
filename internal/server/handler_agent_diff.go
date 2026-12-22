@@ -72,6 +72,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
 
 	// Missing agents → link
 	for flatName, agent := range expected {
@@ -94,8 +95,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
 				continue
 			}
-			absLink, err := utils.ResolveLinkTarget(targetPath)
-			if err != nil {
+			if _, err := utils.ResolveLinkTarget(targetPath); err != nil {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",
@@ -104,8 +104,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				})
 				continue
 			}
-			absSource, _ := filepath.Abs(agent.AbsPath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !sync.IsSymlinkToSource(targetPath, agent.AbsPath) {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",
@@ -116,7 +115,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			continue
 		}
 
-		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		switch copyAction(agent) {
 		case "":
 		case "update":
 			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})

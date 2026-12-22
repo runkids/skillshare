@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"skillshare/internal/utils"
 )
 
 // Source is a single resolved declaration plus the files used to obtain it.
@@ -34,7 +36,7 @@ type Source struct {
 	// piExtensionSettings marks settings only pi-mcp-adapter or pi-mcp-extension read, so
 	// the plan warns what Pi's built-in MCP needs (PiBuiltinNotice).
 	piExtensionSettings bool
-	// projectKeys holds each root as config.yaml spells it, so saving keeps a leading ~.
+	// projectKeys holds each root as the config is saved with it, so a leading ~ stays.
 	projectKeys map[string]string
 	// What a draft changed, so save re-encodes nothing else.
 	touched                         map[string]bool
@@ -147,6 +149,7 @@ func LoadSource(configPath string) (*Source, error) {
 	}
 	mcp := field(&s.configDoc, "mcp")
 	if mcp != nil {
+		SlashProjectKeys(field(mcp, "projects"))
 		if mcp.Kind != yaml.MappingNode {
 			return nil, fmt.Errorf("mcp must be a mapping")
 		}
@@ -501,7 +504,14 @@ func CheckUse(servers map[string]Server, projects map[string]Project) error {
 			seen[name] = true
 		}
 		for _, name := range sortedKeys(project.Overrides) {
-			if !seen[name] {
+			if server, ok := servers[name]; ok && !server.Shared() {
+				if _, declared := project.Servers[name]; declared {
+					return fmt.Errorf("mcp.projects: %s has %s both under overrides and under servers; keep one", root, name)
+				}
+				if !project.Overrides[name].piExposureOnly() {
+					return fmt.Errorf("mcp.projects: %s overrides %s, which loads in every project, so only piOptions.exposure and piOptions.toolExposure can change there: Pi alone merges a project entry into its global server", root, name)
+				}
+			} else if !seen[name] {
 				return fmt.Errorf("mcp.projects: %s overrides %s, which it does not use", root, name)
 			}
 			// The server as this root loads it meets every rule the shared one does.
@@ -643,6 +653,22 @@ func ParseServers(node *yaml.Node) (map[string]Server, error) {
 		return nil, err
 	}
 	return servers, nil
+}
+
+// SlashProjectKeys respells the ~\ roots of an mcp.projects mapping on Windows with /, so
+// the next save corrects a config that macOS and Linux refuse. A root also listed with /
+// stays as written, for ParseProjects to report.
+func SlashProjectKeys(projects *yaml.Node) {
+	projects = deref(projects)
+	if projects == nil || projects.Kind != yaml.MappingNode {
+		return
+	}
+	for i := 0; i+1 < len(projects.Content); i += 2 {
+		key := projects.Content[i]
+		if slashed := utils.SlashTildePath(key.Value); slashed != key.Value && field(projects, slashed) == nil {
+			key.Value = slashed
+		}
+	}
 }
 
 // ParseProjects reads and validates mcp.projects. The config editor shares it, so it

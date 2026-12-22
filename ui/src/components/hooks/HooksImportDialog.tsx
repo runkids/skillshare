@@ -407,6 +407,7 @@ export default function HooksImportDialog({
         <HooksImportRow
           key={row.id}
           row={row}
+          agent={agentOf(row.target)}
           targetLabel={labelOf(row.target)}
           change={changeOf(row)}
           checked={checked(row)}

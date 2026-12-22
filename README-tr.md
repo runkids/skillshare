@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.6 — `skillshare install` artık HTTPS üzerinden arşivlerden skill kurabiliyor: `.zip`, `.tar`, `.tar.gz` veya `.tgz` ile biten bir URL olağan skill seçiminden ve güvenlik denetiminden geçer; `check` ve `update` kurulu dosyaları yeni bir indirmeyle karşılaştırır. İmzalı bir indirme bağlantısı gibi sorgu içeren bir URL token taşıyabileceği için yönetilmeyen bir kopya olarak kurulur ve asla kaydedilmez. `data_dir` tanımlı bir Muse hesabı artık bir plugin hedefidir ve `mcp check --live` bir sunucunun araç listesinin tüm sayfalarını okur. [Install başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.8 — Claude eklentileri artık aynı GitHub deposundaki bir sürüm dalını izleyebilir. Codex eklentisi kancalar tanımlıyorsa Skillshare bunları `/hooks` ile incelemenizi hatırlatır. Denetim, işaretlenen meta veri adresinin aynı dosyada nerede kullanıldığını gösterir. Crow desteği de eklendi. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

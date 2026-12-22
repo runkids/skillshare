@@ -82,3 +82,23 @@ func TestPrintBlockingFindings_PrintsNoHeaderWhenNothingBlocks(t *testing.T) {
 		t.Errorf("output = %q, want %q", got, want)
 	}
 }
+
+func TestPrintBlockingFindings_ShowsRelatedUsage(t *testing.T) {
+	res := &audit.Result{Findings: []audit.Finding{{
+		Severity: "CRITICAL", Message: "Cloud metadata host reference",
+		File: "guard.py", Line: 2,
+		RelatedLocations: []audit.RelatedLocation{{
+			File: "guard.py", Line: 6, Kind: "membership-check",
+			Snippet: "return host not in _BLOCKED_METADATA_HOSTS",
+		}},
+	}}}
+
+	got := xansi.Strip(captureStdout(t, func() { printBlockingFindings(res, 0, "CRITICAL", "review") }))
+
+	want := "\n! review: 1 finding at CRITICAL or above\n" +
+		"  [CRITICAL] Cloud metadata host reference (guard.py:2)\n" +
+		`    related membership-check at guard.py:6: "return host not in _BLOCKED_METADATA_HOSTS"` + "\n"
+	if got != want {
+		t.Errorf("output =\n%s\nwant\n%s", got, want)
+	}
+}

@@ -156,7 +156,7 @@ type Source struct {
 }
 
 // GitHub URL pattern: github.com/owner/repo[/path/to/subdir]
-var githubPattern = regexp.MustCompile(`^(?:https?://)?github\.com/([^/]+)/([^/]+)(?:/(.+))?$`)
+var githubPattern = regexp.MustCompile(`^(?:https?://)?github\.com/([^/]+)/([^/]+)(?:/(.*))?$`)
 
 // Git SSH pattern: user@host:owner/repo[.git][//subdir]
 var gitSSHPattern = regexp.MustCompile(`^([^@:\s]+)@([^:\s]+):([^/]+)/(.+?)(?:\.git)?(?://(.+))?$`)
@@ -408,7 +408,7 @@ func parseGitHub(matches []string, source *Source) (*Source, error) {
 	}
 	subdir := ""
 	if len(matches) > 3 {
-		subdir = matches[3]
+		subdir = strings.TrimRight(matches[3], "/")
 	}
 
 	// Handle GitHub web URL format: /tree/{ref}/path or /blob/{ref}/path.
@@ -869,6 +869,15 @@ func (s *Source) IsGit() bool {
 	return s.Type == SourceTypeGitHub ||
 		s.Type == SourceTypeGitHTTPS ||
 		s.Type == SourceTypeGitSSH
+}
+
+// recordedRepoURL is the repository URL metadata records for s: "" unless s is
+// a git source.
+func (s *Source) recordedRepoURL() string {
+	if !s.IsGit() {
+		return ""
+	}
+	return s.CloneURL
 }
 
 // GitHubOwner returns the repository owner for GitHub/GHE sources.

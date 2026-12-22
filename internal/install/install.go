@@ -245,7 +245,8 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 		return fmt.Errorf("already exists. To overwrite: %s", forceHint)
 	}
 
-	if repoURLsMatch(repoURL, incomingCloneURL) && subdir == incomingSubdir {
+	// Updating a skill installed from ".../skills/" records "skills//name".
+	if repoURLsMatch(repoURL, incomingCloneURL) && path.Clean(subdir) == path.Clean(incomingSubdir) {
 		return fmt.Errorf("%w: use 'skillshare update' or --force to overwrite", ErrSkipSameRepo)
 	}
 

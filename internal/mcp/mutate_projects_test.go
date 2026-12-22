@@ -103,3 +103,14 @@ func TestMutateProjectRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestMutateKeepsBlankLinesBetweenSections(t *testing.T) {
+	s, _ := projectsService(t, "targets:\n  - claude\n\n# servers\nmcp:\n  targets: [cursor]\n\nignore:\n  - tmp\n")
+	mutateSaved(t, s, Mutation{Name: "docs", Server: &Server{Command: "docs-server"}})
+	data, _ := os.ReadFile(s.ConfigPath)
+	for _, want := range []string{"- claude\n\n# servers\nmcp:\n", "\n\nignore:\n"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("missing %q in:\n%s", want, data)
+		}
+	}
+}

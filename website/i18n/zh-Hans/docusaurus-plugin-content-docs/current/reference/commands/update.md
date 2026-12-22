@@ -46,7 +46,7 @@ flowchart TD
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -72,7 +72,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
+| `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip the security audit gate |
@@ -114,7 +114,7 @@ skillshare update --all --json
 }
 ```
 
-可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安装的新 skill 会是 `installed`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。使用 `--merge` 时，upstream 更改已合并进其编辑内容的 skill 是一个 `merged` 项，并计入已更新；无法合并的是一个 `conflict` 项，其 `error` 会列出冲突的文件，并计入已跳过。
+可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安装的新 skill 会是 `installed`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。使用 `--merge` 时，upstream 更改已合并进其编辑内容的 skill 是一个 `merged` 项，并计入已更新；无法合并的是一个 `conflict` 项，其 `error` 会列出冲突的文件，并计入已跳过。自己的 commit 与 upstream 冲突的 tracked 仓库也是一个 `conflict` 项，无论是否使用 `--force`。
 
 批量更新时，如果远程 skill 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
 
@@ -441,6 +441,10 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` 在这里不适用：有自己更改的仓库会保持原样，`update` 会说明原因，使用 `--all` 时也一样。`--force` 会丢弃该仓库所有未提交的更改，并且即使审计有发现也会继续更新。它会保留你在该仓库中创建且尚未推送的 commit，并像不加 `--force` 的 `update` 一样合并 upstream。如果双方修改了相同的行，`update` 不做任何更改，列出这些文件并以错误退出，使用 `--all` 时也一样；请在 checkout 中用 git 合并。如果没有这样的 commit，即使 upstream 改写了历史，`--force` 也会让仓库与 upstream 一致。
+
+如果未提交的更改已经与 upstream 的文件相同，就不会阻止更新。当 Syncthing 之类的文件同步工具把仓库的文件带到另一台机器，却没有带上 `.git` 时，就会出现这种情况。`update` 会先 fetch，再将整个 checkout 与 upstream 比较。如果所有文件都一致、没有已暂存的更改，且 checkout 没有自己的 commit，就会审计新的 commit，在不写入任何文件的情况下将 branch 移到该 commit，并报告为已更新。否则会拒绝更新，先列出你自己的更改，其余的标记为 `(already matches upstream)`。`--dry-run` 不会 fetch，因此仍会报告这类仓库有未提交的更改。如果审计阻止了更新，文件仍会留在 checkout 中，因为它们是由其他工具放入的。
+
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
 
 tracked repo 会记录它克隆时所在的分支：用 `--branch` 指定的分支，未指定时则是远程的默认分支。当它的检出处于其他分支或 detached HEAD 时，`update` 不会 pull，因为 pull 会把 upstream 合并进你当前检出的分支。它会跳过该仓库并给出原因，例如 `checked out feature, tracking main`，然后以错误退出。使用 `--all` 或 `--force` 时同样如此，`--dry-run` 也会以同样方式报告该仓库。切换回原分支后再更新：
@@ -524,7 +528,7 @@ skillshare update --all -p --skip-audit  # Skip security audit gate
 
 ### 处理冲突
 
-有未提交变更的 tracked repos 默认会被阻止：
+有未提交变更的 tracked repos 默认会被阻止；但与全局模式一样，如果所有文件都已与 upstream 一致，就会更新：
 
 ```bash
 # Option 1: Commit changes first

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.6 — `skillshare install` 现在可以从 HTTPS 上的归档安装 skills：以 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 结尾的 URL 会经过平常的 skill 选择和安全审计，`check` 和 `update` 会把已安装的文件和重新下载的内容比较。带查询参数的 URL（例如签名下载链接）可能含有 token，因此会安装为不受管理的副本，且绝不会被保存。设置了 `data_dir` 的 Muse 账户现在是 plugin 目标，`mcp check --live` 也会读完 server 工具列表的每一页。 [install 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/install#https-zip-archives) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 插件现在可以跟踪同一 GitHub 仓库中的发布分支。Codex 插件声明了 hooks 时，Skillshare 会提醒你在 `/hooks` 中检查。审计结果会显示标记的元数据地址在同一文件中的使用位置。新增 Crow 支持。 [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

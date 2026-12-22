@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.6 — o `skillshare install` instala skills de arquivos compactados via HTTPS: uma URL terminada em `.zip`, `.tar`, `.tar.gz` ou `.tgz` passa pela seleção de skills e pela auditoria de segurança de sempre, e `check` e `update` comparam os arquivos instalados com um novo download. Uma URL com query, como um link de download assinado, é instalada como cópia não gerenciada e nunca é salva, pois pode conter um token. Uma conta do Muse com `data_dir` agora é um alvo de plugins, e o `mcp check --live` lê todas as páginas da lista de ferramentas de um servidor. [Referência do install →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.8 — Os plugins do Claude podem acompanhar uma branch de lançamento no mesmo repositório do GitHub. Se um plugin do Codex declarar hooks, o Skillshare lembra você de revisá-los em `/hooks`. A auditoria mostra onde um endereço de metadados sinalizado é usado no mesmo arquivo. Agora há suporte ao Crow. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

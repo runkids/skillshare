@@ -191,14 +191,14 @@ func TestAnalyzeNoteLine_NamesAListingOverTheAgentsLimit(t *testing.T) {
 			{entry: analyzeTargetEntry{Skills: nil}, names: []string{"opencode"}},
 		},
 		listing: map[string][]listing.Warning{"claude": {{
-			Target: "claude", Unit: "tokens", Listing: 3000, Limit: 2000,
-			Overflow: "lists every skill by name and drops the descriptions of the least-used skills",
+			Target: "claude", Unit: "chars", Listing: 40000, Limit: 30000,
+			Overflow: "lists every skill by name, but shortens or drops descriptions to fit",
 		}}},
 	}
 	m.switchTarget()
 
 	got := xansi.Strip(m.renderBottom())
-	for _, want := range []string{"claude: listing ~3,000 tokens", "limit of ~2,000 tokens", "drops the descriptions"} {
+	for _, want := range []string{"claude: listing 40,000 characters", "limit of 30,000 characters", "drops descriptions"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("note line %q is missing %q", got, want)
 		}

@@ -72,6 +72,8 @@ skillshare collect claude --json
 }
 ```
 
+읽을 수 없는 target(예: skill 폴더 자리에 파일이 있는 경우)은 `scan_errors`에 target 이름별로 표시됩니다. 모든 target을 읽었다면 이 필드는 출력되지 않습니다. 나머지 target은 계속 수집됩니다.
+
 변경 없이 미리보려면 `--dry-run`과 함께 사용하세요.
 
 ```bash
@@ -98,6 +100,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## 실패한 경우
+
+target을 읽지 못했거나 항목 복사에 실패하면 `collect`는 `--json` 사용 여부와 관계없이 종료 상태 1로 끝납니다. 건너뛴 항목은 실패로 치지 않습니다.
+
+복사에 실패해도 source는 그대로 유지됩니다. 새 항목은 아무것도 추가되지 않으며, `--force`를 사용해도 기존 항목이 남습니다. 원인을 해결한 뒤 `collect`를 다시 실행하세요.
 
 ## 충돌 처리
 

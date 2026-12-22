@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
 import { hookAgents, hooksApi } from '../../api/hooks';
@@ -184,10 +184,6 @@ export default function HookDialog({
     );
   const setDraft = (agent: string, d: BindingDraft) =>
     setDrafts((prev) => ({ ...prev, [agent]: d }));
-  const copyFrom = (from: string, to: string) => {
-    setDraft(to, copyDraft(catalog, agentOf(from), agentOf(to), draftOf(from)).draft);
-    setStarted((prev) => [...prev, to]);
-  };
   const startFresh = (agent: string) => {
     if (isCodeAgent(agentOf(agent)))
       setDraft(agent, { ...draftOf(agent), code: codeTemplate(agentOf(agent)) });
@@ -268,62 +264,79 @@ export default function HookDialog({
   const title = t(editing ? 'hooks.editTitle' : 'hooks.addTitle');
   const writing = shown ? new Set(shown.changes.filter(writes).map((c) => c.path)).size : 0;
 
-  // Unfilled command targets that would not get the same event names when copied: say what they get instead.
-  const copyNotes = unfilled.flatMap((to) => {
-    const from = copySource(order, to, draftOf, agentOf);
-    if (!from) return [];
-    const { notes } = copyDraft(catalog, agentOf(from), agentOf(to), draftOf(from));
-    return notes.map((n) => ({
-      agent: to,
-      source: from,
-      event: n.from,
-      closest: n.to,
-      kind: n.kind,
-    }));
-  });
+  const copyFrom =
+    current && unfilled.includes(current) && !started.includes(current)
+      ? copySource(order, current, draftOf, agentOf)
+      : undefined;
+  // Keep the empty-target panel stable while the catalog loads; only offer copy once it can be checked.
+  const copy =
+    current && copyFrom && catalog?.[agentOf(current)]
+      ? copyDraft(catalog, agentOf(copyFrom), agentOf(current), draftOf(copyFrom))
+      : undefined;
+  const copyWarningId = useId();
 
   const emptyTab = (agent: string) => {
-    const from = copySource(order, agent, draftOf, agentOf);
-    const rows = from ? (draftRows(draftOf(from)) ?? []) : [];
-    const events = [...new Set(rows.map((r) => r.event))];
-    const notes = from
-      ? copyDraft(catalog, agentOf(from), agentOf(agent), draftOf(from)).notes
-      : [];
-    const same = from !== undefined && notes.length === 0;
+    const { notes, sourceEvents, droppedMatchers } = copy ?? {
+      notes: [],
+      sourceEvents: [],
+      droppedMatchers: [],
+    };
+    const dropsFilters = droppedMatchers.length > 0;
     // Some events with no close match must be picked by hand; the line says so instead of promising the closest.
     const noClose = notes.filter((n) => n.kind === 'none').length;
-    const copyNote = same
-      ? 'hooks.emptyTarget.same'
-      : noClose === 0
-        ? 'hooks.emptyTarget.differs'
-        : noClose === notes.length
-          ? 'hooks.emptyTarget.none'
-          : 'hooks.emptyTarget.partial';
+    const copyNote =
+      notes.length === 0
+        ? 'hooks.emptyTarget.same'
+        : noClose === 0
+          ? 'hooks.emptyTarget.differs'
+          : noClose === notes.length
+            ? 'hooks.emptyTarget.none'
+            : 'hooks.emptyTarget.partial';
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-2 px-6 py-8 text-center">
         <h3 className="text-[15px] font-semibold">
           {t('hooks.emptyTarget.title', { agent: labelOf(agent) })}
         </h3>
-        <p className="text-[13px] text-ink-2">
-          {from
-            ? t(copyNote, { from: labelOf(from), agent: labelOf(agent), events: events.join(', ') })
-            : t(
-                isCodeAgent(agentOf(agent))
-                  ? 'hooks.emptyTarget.code'
-                  : 'hooks.emptyTarget.scratch',
-                { agent: labelOf(agent) },
-              )}
-        </p>
+        {copyFrom && dropsFilters ? (
+          <p id={copyWarningId} className="ss-note warn">
+            {t('hooks.emptyTarget.dropsFilters', {
+              agent: labelOf(agent),
+              events: droppedMatchers.join(', '),
+              from: labelOf(copyFrom),
+            })}
+          </p>
+        ) : (
+          <p className="text-[13px] text-ink-2">
+            {copyFrom && copy
+              ? t(copyNote, {
+                  from: labelOf(copyFrom),
+                  agent: labelOf(agent),
+                  events: sourceEvents.join(', '),
+                })
+              : t(
+                  isCodeAgent(agentOf(agent))
+                    ? 'hooks.emptyTarget.code'
+                    : 'hooks.emptyTarget.scratch',
+                  { agent: labelOf(agent) },
+                )}
+          </p>
+        )}
         <div className="flex flex-wrap justify-center gap-2">
-          {from && (
+          {copyFrom && copy && (
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => copyFrom(from, agent)}
+              onClick={() => {
+                setDraft(agent, copy.draft);
+                setStarted((prev) => [...prev, agent]);
+              }}
+              aria-describedby={dropsFilters ? copyWarningId : undefined}
               disabled={saving}
             >
               <Copy size={14} />
-              {t('hooks.copyFrom', { agent: labelOf(from) })}
+              {dropsFilters
+                ? t('hooks.copyWithoutFilters')
+                : t('hooks.copyFrom', { agent: labelOf(copyFrom) })}
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => startFresh(agent)} disabled={saving}>
@@ -468,8 +481,7 @@ export default function HookDialog({
                 <div className="flex flex-col gap-3.5">
                   {unfilled.includes(current) &&
                   !started.includes(current) &&
-                  (isCodeAgent(agentOf(current)) ||
-                    copySource(order, current, draftOf, agentOf)) ? (
+                  (isCodeAgent(agentOf(current)) || copyFrom) ? (
                     emptyTab(current)
                   ) : (
                     <HookBindingEditor
@@ -483,32 +495,31 @@ export default function HookDialog({
                       disabled={saving}
                     />
                   )}
-                  {copyNotes
-                    .filter((n) => n.agent === current)
-                    .map((n) => (
+                  {copyFrom &&
+                    copy?.notes.map((n) => (
                       <div
-                        key={`${n.agent}:${n.event}`}
+                        key={n.from}
                         className="flex items-center gap-2.5 rounded-[var(--r-inner)] bg-sunken px-3.5 py-3 text-[13px] text-ink-2"
                       >
-                        <AgentIcon target={agentOf(n.agent)} size={16} />
+                        <AgentIcon target={agentOf(current)} size={16} />
                         <span className="flex-1">
                           {n.kind === 'closest'
                             ? t('hooks.copyNote.closest', {
-                                agent: labelOf(n.agent),
-                                event: n.event,
-                                closest: n.closest,
+                                agent: labelOf(current),
+                                event: n.from,
+                                closest: n.to,
                                 description: eventDescription(
                                   t,
-                                  n.closest,
-                                  catalogEvent(catalog, agentOf(n.agent), n.closest)?.description ??
-                                    '',
+                                  agentOf(current),
+                                  n.to,
+                                  catalogEvent(catalog, agentOf(current), n.to)?.description ?? '',
                                 ),
-                                from: labelOf(n.source),
+                                from: labelOf(copyFrom),
                               })
                             : t('hooks.copyNote.none', {
-                                agent: labelOf(n.agent),
-                                event: n.event,
-                                from: labelOf(n.source),
+                                agent: labelOf(current),
+                                event: n.from,
+                                from: labelOf(copyFrom),
                               })}
                         </span>
                       </div>

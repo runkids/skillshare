@@ -49,7 +49,7 @@ func TestInstallAuditFollowedRoot(t *testing.T) {
 	}
 	for _, follow := range []*sourcewalk.Follow{nil, sourcewalk.NewFollow(source, nil)} {
 		result := &InstallResult{}
-		if err := auditInstalledSkill(link, result, InstallOptions{SourceDir: source, SourceFollow: follow, AuditOverride: true}); err != nil {
+		if err := auditInstalledSkill(link, &Source{}, result, InstallOptions{SourceDir: source, SourceFollow: follow, AuditOverride: true}); err != nil {
 			t.Fatal(err)
 		}
 		critical := false

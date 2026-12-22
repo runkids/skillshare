@@ -7,8 +7,51 @@ import (
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/sync"
 )
+
+func TestDiffMergeRelativeLinkThroughTargetAlias(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeTestFile(t, filepath.Join(source, "alpha"), "SKILL.md", "---\nname: alpha\n---\n")
+	physical := filepath.Join(root, "physical", "nested")
+	if err := os.MkdirAll(physical, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(physical, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if _, err := sync.SyncTargetMerge("test", config.TargetConfig{Path: target, Mode: "merge"}, source, false, false, root); err != nil {
+		t.Fatal(err)
+	}
+	var result targetDiffResult
+	collectMergeDiff(&result, target, source, map[string]bool{"alpha": true}, map[string]string{"alpha": filepath.Join(source, "alpha")}, nil, nil)
+	if len(result.items) != 0 {
+		t.Fatalf("synced link reported by diff: %+v", result.items)
+	}
+}
+
+func TestDiffMergeAbsoluteLinkToSourceAlias(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	skill := filepath.Join(source, "alpha")
+	writeTestFile(t, skill, "SKILL.md", "---\nname: alpha\n---\n")
+	alias := filepath.Join(t.TempDir(), "source")
+	if err := os.Symlink(source, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(alias, "alpha"), filepath.Join(target, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": "symlink"}}); err != nil {
+		t.Fatal(err)
+	}
+	var result targetDiffResult
+	collectMergeDiff(&result, target, source, map[string]bool{"alpha": true}, map[string]string{"alpha": skill}, nil, nil)
+	if len(result.items) != 0 {
+		t.Fatalf("source alias reported by diff: %+v", result.items)
+	}
+}
 
 func TestRenderFileStat(t *testing.T) {
 	files := []fileDiffEntry{

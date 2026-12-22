@@ -1,6 +1,8 @@
 package version
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -100,5 +102,58 @@ func TestCheckAcceptsCurrentVersionWithVPrefix(t *testing.T) {
 	}
 	if result.CurrentVersion != "v1.0.0" || result.LatestVersion != "1.0.1" {
 		t.Fatalf("result = %#v, want current v1.0.0 latest 1.0.1", result)
+	}
+}
+
+func TestCheckRespectsFreshCacheWhenUpToDate(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		_, _ = w.Write([]byte(`{"info": {"version": "1.2.3"}}`))
+	}))
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	if res := Check("1.2.3", InstallPip); res != nil {
+		t.Fatalf("first Check = %#v, want nil", res)
+	}
+	if res := Check("1.2.3", InstallPip); res != nil {
+		t.Fatalf("second Check = %#v, want nil", res)
+	}
+	if hits != 1 {
+		t.Fatalf("remote fetched %d times within checkInterval, want 1", hits)
+	}
+}
+
+func TestCheckClearsStaleCacheWhenCurrentIsNewer(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	if err := saveCache(&Cache{
+		LastChecked:   time.Now(),
+		LatestVersion: "1.2.0",
+	}); err != nil {
+		t.Fatalf("save cache: %v", err)
+	}
+
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		_, _ = w.Write([]byte(`{"info": {"version": "1.3.0"}}`))
+	}))
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	res := Check("1.2.3", InstallPip)
+	if hits != 1 {
+		t.Fatalf("remote fetched %d times after manual upgrade, want 1", hits)
+	}
+	if res == nil || !res.UpdateAvailable || res.LatestVersion != "1.3.0" {
+		t.Fatalf("Check = %#v, want update to 1.3.0", res)
 	}
 }

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -73,7 +74,7 @@ func TestSave_PreserveTildeOnSave_FoldsHomePaths(t *testing.T) {
 	got := string(data)
 
 	// Home-rooted paths must be folded
-	// Folding keeps the OS separator after the ~.
+	// Folded paths use / on every OS, so the file can be shared.
 	for _, want := range []string{
 		"~/dotfiles/skills",
 		"~/my-extras",
@@ -82,7 +83,6 @@ func TestSave_PreserveTildeOnSave_FoldsHomePaths(t *testing.T) {
 		"~/dotfiles/rules",
 		"~/.claude/rules",
 	} {
-		want = "~" + filepath.FromSlash(want[1:])
 		if !strings.Contains(got, want) {
 			t.Errorf("expected %q in saved yaml; got:\n%s", want, got)
 		}
@@ -139,5 +139,29 @@ func TestSave_PreserveTildeOnSave_Roundtrip(t *testing.T) {
 	second, _ := os.ReadFile(cfgPath)
 	if string(first) != string(second) {
 		t.Errorf("Save→Load→Save is not idempotent\n--- first ---\n%s\n--- second ---\n%s", first, second)
+	}
+}
+
+// Older versions saved ~\... on Windows; folding those paths to ~/... must not
+// move their comments to another entry.
+func TestSave_PreserveTildeOnSave_KeepsCommentsOfBackslashPaths(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("\\ is a path separator only on Windows")
+	}
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
+	old := "sources:\n  skills: ~\\skills\nextras:\n  - name: rules\n    targets:\n      - path: ~\\.claude\\rules # keep\npreserve_tilde_on_save: true\n"
+	if err := os.WriteFile(cfgPath, []byte(old), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(cfgPath); !strings.Contains(string(data), "- path: ~/.claude/rules # keep") {
+		t.Fatalf("saved config:\n%s", data)
 	}
 }

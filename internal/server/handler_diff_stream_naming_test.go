@@ -9,6 +9,36 @@ import (
 	ssync "skillshare/internal/sync"
 )
 
+func TestComputeTargetDiff_MergeRelativeLinkThroughTargetAlias(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	skill := filepath.Join(source, "alpha")
+	physical := filepath.Join(root, "physical", "nested")
+	for _, dir := range []string{skill, physical} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(physical, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "merge"}}
+	if _, err := ssync.SyncTargetMerge("test", cfg, source, false, false, root); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diff := (&Server{}).computeTargetDiff("test", cfg, discovered, "merge", source, nil)
+	if len(diff.Items) != 0 {
+		t.Fatalf("synced link reported by diff: %+v", diff.Items)
+	}
+}
+
 func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	for _, dir := range []string{filepath.Join(source, "_emil-design", "skills", "prototype"), filepath.Join(target, "prototype")} {

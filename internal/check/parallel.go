@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"sync"
 
 	"skillshare/internal/git"
@@ -96,6 +97,12 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	if isDirty {
 		out.Status = "dirty"
 		out.Message = "has uncommitted changes"
+		// Update accepts changes that already are upstream's files (#1350), so
+		// say when there is something to update to. Offline, the changes alone.
+		if behind, err := git.GetBehindCountWithAuth(r.RepoPath, r.ParseOptions); err == nil && behind > 0 {
+			out.Behind = behind
+			out.Message = fmt.Sprintf("has uncommitted changes; behind upstream by %d", behind)
+		}
 		return out
 	}
 

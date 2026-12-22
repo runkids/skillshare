@@ -21,12 +21,23 @@ export const catalogEvent = (catalog: HookCatalog | undefined, agent: string, ev
 export const eventHasMatcher = (catalog: HookCatalog | undefined, agent: string, event: string) =>
   catalogEvent(catalog, agent, event)?.matcher ?? true;
 
+export const usesInterruptSource = (agent: string, event: string) =>
+  agent === 'claude' && event === 'Interrupt';
+
 /** An event's description in the dashboard's language; the catalog's English one when there is no translation. */
 export const eventDescription = (
   t: (key: string, params?: undefined, fallback?: string) => string,
+  agent: string,
   name: string,
   fallback: string,
-) => t(`hooks.events.${name.toLowerCase()}`, undefined, fallback);
+) =>
+  t(
+    usesInterruptSource(agent, name)
+      ? 'hooks.events.claudeInterrupt'
+      : `hooks.events.${name.toLowerCase()}`,
+    undefined,
+    fallback,
+  );
 export const timeoutUnit = (catalog: HookCatalog | undefined, agent: string) =>
   catalog?.[agent]?.timeoutUnit ?? 'seconds';
 
@@ -182,22 +193,34 @@ export function copyDraft(
   from: string,
   to: string,
   source: BindingDraft,
-): { draft: BindingDraft; notes: CopyNote[] } {
+): { draft: BindingDraft; notes: CopyNote[]; sourceEvents: string[]; droppedMatchers: string[] } {
   const files = source.files.map((f) => ({ ...f, id: `${f.id}-${to}` }));
   const rows = draftRows(source);
   if (!rows)
     return {
       draft: { ...emptyBinding(to), mode: 'native', native: source.native, files },
       notes: [],
+      sourceEvents: [],
+      droppedMatchers: [],
     };
   const notes: CopyNote[] = [];
+  const droppedMatchers = new Set<string>();
   const copied = rows.map((r) => {
     const match = matchEvent(catalog, to, r.event);
     if (match.kind !== 'same' && !notes.some((n) => n.from === r.event))
       notes.push({ from: r.event, to: match.event, kind: match.kind });
+    const next = newRow(to, match.event);
+    const keepMatcher =
+      r.shape === 'group' &&
+      next.shape === 'group' &&
+      match.event &&
+      eventHasMatcher(catalog, to, match.event);
+    // Flat native rows keep the matcher inside the handler rather than on the row.
+    const matcher = r.shape === 'flat' ? r.handler.matcher : r.matcher;
+    if (!keepMatcher && typeof matcher === 'string' && matcher.trim()) droppedMatchers.add(r.event);
     return {
-      ...newRow(to, match.event),
-      matcher: match.event && eventHasMatcher(catalog, to, match.event) ? r.matcher : '',
+      ...next,
+      matcher: keepMatcher ? r.matcher : '',
       command: r.command,
       timeout: convertTimeout(r.timeout, timeoutUnit(catalog, from), timeoutUnit(catalog, to)),
     };
@@ -205,6 +228,8 @@ export function copyDraft(
   return {
     draft: { ...emptyBinding(to), rows: copied.length > 0 ? copied : [newRow(to)], files },
     notes,
+    sourceEvents: [...new Set(rows.map((r) => r.event))],
+    droppedMatchers: [...droppedMatchers],
   };
 }
 

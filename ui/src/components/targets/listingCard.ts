@@ -27,6 +27,10 @@ export function meterWidths(listing: number, limit: number) {
   return { fits, dropped: 100 - fits };
 }
 
+/** A context window in tokens, such as "200K" or "1M", as the CLI prints it. */
+export const windowSize = (n: number) =>
+  n >= 1_000_000 ? `${n / 1_000_000}M` : `${Math.round(n / 1000)}K`;
+
 export type BudgetHint =
   | { key: 'targetDetail.listing.hint.fractionOf'; percent: number }
   | { key: 'targetDetail.listing.hint.fraction' | 'targetDetail.listing.hint.whole' }

@@ -472,7 +472,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
 		case "dirty":
-			rows = append(rows, checkRow{ui.MarkWarn, r.Name, "uncommitted changes"})
+			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
 			rows = append(rows, checkRow{ui.MarkFail, r.Name, r.Message})
@@ -895,6 +895,14 @@ type singleCheckResult struct {
 	next, why  string
 }
 
+// dirtyRepoText is the row of a tracked repo with uncommitted changes.
+func dirtyRepoText(r checkRepoResult) string {
+	if r.Behind > 0 {
+		return "uncommitted changes · " + plural(r.Behind, "commit") + " behind"
+	}
+	return "uncommitted changes"
+}
+
 // singleCheckStatus derives the row for a single-target check.
 func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
 	// Repo results
@@ -905,7 +913,10 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 		case "behind":
 			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
 		case "dirty":
-			return singleCheckResult{mark: ui.MarkWarn, text: "uncommitted changes"}
+			if r.Behind > 0 {
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}
+			}
+			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: r.Message}
 		default:

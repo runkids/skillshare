@@ -178,7 +178,7 @@ skillshare sync --json
 
 `ignored_count` と `ignored_skills` フィールドは、`.skillignore`（および存在する場合は `.skillignore.local`）によって除外された skill を示します。これらは discovery 時にフィルタリングされ、どの target にも到達しません。`.skillignore.local` が有効な場合、テキスト出力には `.local` の source ヒントが含まれます。パターンの構文については [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) を参照してください。
 
-`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
+`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。 sync の前に backup できなかった target も `backup failed for <target>` として、古い backup の整理に失敗した場合も `backup cleanup failed` としてここに記載されますが、sync は続行されます。`sync agents --json` も、これを最上位の `warnings` で報告します。
 
 各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
 
@@ -745,12 +745,12 @@ context_budget:
 
 ### Skill 一覧の上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。Claude Code は上限を文字数の予算として文書化しています（ウィンドウが不明な場合は 8,000 文字）。skillshare はこれを 1 トークン約 4 文字の推定トークン数で比較するため、中国語や日本語など ASCII 以外のテキストは Claude Code より多く数えられることがあります。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較されます。警告には Claude Code の 1% が示され、Codex の 2% はそこから得られる 4,000 トークンとして、Codex 自身の設定の単位で比較されます。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。universal target は Codex が自分のフォルダーとして読む `~/.agents/skills` に書き込むため、Codex の上限と比較されます。codex target が同じフォルダーに書き込む場合、比較は 1 回だけです。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Claude Code と VS Code は `disable-model-invocation: true` の skill を一覧に載せないため、そうした skill は claude と copilot の target では数えません。Claude Code の skill ごとの上限 1,536 文字は `description` と `when_to_use` を合わせたもので、`skillListingMaxDescChars` で変更できます。skillshare は `description` だけをデフォルトの上限で数えます。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
+Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は Claude Code、Copilot、Qwen Code では文字数、それ以外では推定トークン数です。コンテキストウィンドウに対する割合で指定された上限は、その Agent の現在のモデルが持つウィンドウで比較されます。Claude Code では 1M で、その 1% は 30,000 文字です。200K のセッション（古いモデル、または `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）では 6,000 文字しかないため、`sync` の警告なしに Claude Code が説明を隠すことがあります。Codex の 2% は 5,440 トークンとして比較されます。これは現在のモデルで最小の 272K ウィンドウに対する割合です。Claude Code 自身の skill がその文字数のうち約 7,000 文字を使い、skillshare は自身が同期する skill だけを数えるため、上限をいくらか下回っていても Claude Code が説明を短縮することがあります。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。universal target は Codex が自分のフォルダーとして読む `~/.agents/skills` に書き込むため、Codex の上限と比較されます。codex target が同じフォルダーに書き込む場合、比較は 1 回だけです。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Claude Code と VS Code は `disable-model-invocation: true` の skill を一覧に載せないため、そうした skill は claude と copilot の target では数えません。Claude Code の skill ごとの上限 1,536 文字は `description` と `when_to_use` を合わせたもので、`skillListingMaxDescChars` で変更できます。skillshare は `description` だけをデフォルトの上限で数えます。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
-   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
-                lists every skill by name and drops the descriptions of the least-used skills
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
    Skills from other sources, such as plugins, count toward the same limit.
    Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```

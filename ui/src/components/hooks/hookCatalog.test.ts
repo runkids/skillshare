@@ -10,16 +10,21 @@ import {
   suggestName,
 } from './hookCatalog';
 import type { HookCatalog } from './hookCatalog';
-import { emptyBinding, newRow } from './hooksView';
+import { emptyBinding, newRow, rowsToEvents } from './hooksView';
 
 const catalog: HookCatalog = {
   claude: {
     timeoutUnit: 'seconds',
     events: [
       { name: 'PreToolUse', description: 'Before a tool runs', matcher: true },
+      { name: 'Interrupt', description: 'When an interrupt ends the turn', matcher: true },
       { name: 'Stop', description: 'When the main agent finishes', matcher: false },
       { name: 'Notification', description: 'When a notification is sent', matcher: true },
     ],
+  },
+  codex: {
+    timeoutUnit: 'seconds',
+    events: [{ name: 'Interrupt', description: 'When you interrupt a turn', matcher: false }],
   },
   gemini: {
     timeoutUnit: 'milliseconds',
@@ -35,7 +40,10 @@ const catalog: HookCatalog = {
   },
   cursor: {
     timeoutUnit: 'seconds',
-    events: [{ name: 'stop', description: 'When the agent stops', matcher: false }],
+    events: [
+      { name: 'stop', description: 'When the agent stops', matcher: true },
+      { name: 'preToolUse', description: 'Before a tool runs', matcher: true },
+    ],
   },
 };
 
@@ -67,6 +75,47 @@ describe('copyDraft', () => {
     ]);
   });
 
+  it('reports filter loss for a same-name event without matcher support', () => {
+    const filtered = copyDraft(
+      catalog,
+      'claude',
+      'codex',
+      claudeDraft(['Interrupt', 'system', './notify.sh', '']),
+    );
+    const unfiltered = copyDraft(
+      catalog,
+      'claude',
+      'codex',
+      claudeDraft(['Interrupt', '', './notify.sh', '']),
+    );
+    expect(filtered.droppedMatchers).toEqual(['Interrupt']);
+    expect(unfiltered.droppedMatchers).toEqual([]);
+  });
+
+  it('warns when copying a filter to a flat event format that does not carry it over', () => {
+    const { draft, droppedMatchers } = copyDraft(
+      catalog,
+      'claude',
+      'cursor',
+      claudeDraft(['PreToolUse', 'Bash', './notify.sh', '']),
+    );
+    expect(rowsToEvents(draft.rows)).toEqual({ preToolUse: [{ command: './notify.sh' }] });
+    expect(droppedMatchers).toEqual(['PreToolUse']);
+  });
+
+  it('detects a filter in a flat source when copying to an event without matcher support', () => {
+    const source = {
+      ...emptyBinding('cursor'),
+      mode: 'native' as const,
+      native: JSON.stringify({ stop: [{ command: './notify.sh', matcher: 'stop' }] }),
+    };
+    const { draft, droppedMatchers } = copyDraft(catalog, 'cursor', 'claude', source);
+    expect(rowsToEvents(draft.rows)).toEqual({
+      Stop: [{ hooks: [{ type: 'command', command: './notify.sh' }] }],
+    });
+    expect(droppedMatchers).toEqual(['stop']);
+  });
+
   it('maps the moment before a model call to Muse', () => {
     const source = {
       ...emptyBinding('gemini'),
@@ -77,15 +126,16 @@ describe('copyDraft', () => {
     expect(notes).toEqual([{ from: 'BeforeModel', to: 'PreLLMCall', kind: 'closest' }]);
   });
 
-  it('leaves an event the target has nothing close to empty and says so', () => {
-    const { draft, notes } = copyDraft(
+  it('leaves an unmatched event empty and reports its filter loss', () => {
+    const { draft, notes, droppedMatchers } = copyDraft(
       catalog,
       'claude',
-      'cursor',
-      claudeDraft(['Notification', '', './ping.sh', '']),
+      'gemini',
+      claudeDraft(['Interrupt', 'system', './ping.sh', '']),
     );
     expect(draft.rows[0]).toMatchObject({ event: '', command: './ping.sh' });
-    expect(notes).toEqual([{ from: 'Notification', to: '', kind: 'none' }]);
+    expect(notes).toEqual([{ from: 'Interrupt', to: '', kind: 'none' }]);
+    expect(droppedMatchers).toEqual(['Interrupt']);
   });
 });
 

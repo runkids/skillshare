@@ -160,8 +160,7 @@ func TestAgentConfigDir_SaveKeepsCLIUnderHome(t *testing.T) {
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}
-	// Folding keeps the OS separator, so Windows saves ~\bin\omo.
-	if data, _ := os.ReadFile(ConfigPath()); !strings.Contains(string(data), "cli: ~"+filepath.FromSlash("/bin/omo")) {
+	if data, _ := os.ReadFile(ConfigPath()); !strings.Contains(string(data), "cli: ~/bin/omo") {
 		t.Fatalf("saved config:\n%s", data)
 	}
 }

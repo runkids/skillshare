@@ -289,8 +289,42 @@ func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[st
 		if err := scoped.renderScope(desired, roots, followingSwitches(project.servers, project.defaults, source), project.defaults); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
 		}
+		if err := scoped.renderGlobalOverrides(desired, roots, source); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
+		}
 	}
 	return desired, roots, nil
+}
+
+// renderGlobalOverrides adds what the scope's root changes in global servers: Pi's project
+// entry without command, url or type, which keeps the global server's connection and
+// changes its exposure. Only where Pi loads the global server and the root uses Pi.
+func (s *Service) renderGlobalOverrides(desired map[fileKey]map[string]map[string]any, roots map[string]string, source *Source) error {
+	project := source.Projects[s.ProjectRoot]
+	for _, name := range sortedKeys(project.Overrides) {
+		server, ok := source.globalServer(name)
+		if !ok || !source.overrideReachesPi(s.ProjectRoot, name) {
+			continue
+		}
+		entry := piGlobalEntry(project.Overrides[name].apply(server))
+		if len(entry) == 0 {
+			continue
+		}
+		path, native, err := s.destination("pi", Server{})
+		if err != nil {
+			return err
+		}
+		key := fileKey{path, native}
+		if err := piNameClash(desired[key], name); err != nil {
+			return err
+		}
+		if desired[key] == nil {
+			desired[key] = map[string]map[string]any{}
+		}
+		desired[key][name] = entry
+		roots[ownershipKey(native, path, name)] = s.ProjectRoot
+	}
+	return nil
 }
 
 // RefuseShared refuses global: false in a project's own config, which has no projects to
@@ -391,10 +425,8 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 				return fmt.Errorf("Pi and OMP MCP destinations overlap at %s; use separate config directories", path)
 			}
 			if target == "pi" {
-				for other := range desired[key] {
-					if other != name && piServerKey(other) == piServerKey(name) {
-						return fmt.Errorf("pi / %s: Pi reads %s and %s as one server and skips the second; rename one of them", name, other, name)
-					}
+				if err := piNameClash(desired[key], name); err != nil {
+					return err
 				}
 			}
 			if desired[key] == nil {
@@ -407,6 +439,17 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 	if s.ProjectRoot != "" {
 		if desired[fileKey{filepath.Join(s.ProjectRoot, ".mcp.json"), "claude"}] != nil && desired[fileKey{filepath.Join(s.ProjectRoot, ".github", "mcp.json"), "copilot"}] != nil {
 			return fmt.Errorf("Claude and Copilot project MCP destinations overlap in precedence; use global mode for one client")
+		}
+	}
+	return nil
+}
+
+// piNameClash refuses name next to another entry of the same Pi file that Pi reads as the
+// same server.
+func piNameClash(entries map[string]map[string]any, name string) error {
+	for other := range entries {
+		if other != name && piServerKey(other) == piServerKey(name) {
+			return fmt.Errorf("pi / %s: Pi reads %s and %s as one server and skips the second; rename one of them", name, other, name)
 		}
 	}
 	return nil
@@ -578,7 +621,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{SourcePath: source.Path, Notices: slices.Concat(source.Notices, source.toolPolicyNotices()), Migrates: source.NeedsMigration(), Changes: []Change{}, source: source, state: state, stateBytes: stateBytes}
+	p := &Plan{SourcePath: source.Path, Notices: slices.Concat(source.Notices, source.toolPolicyNotices(), source.overrideNotices()), Migrates: source.NeedsMigration(), Changes: []Change{}, source: source, state: state, stateBytes: stateBytes}
 	for _, agent := range sortedKeys(AccountEnv) {
 		if _, account := s.configDir(agent); account != "" {
 			global := *s

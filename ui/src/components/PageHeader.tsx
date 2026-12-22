@@ -85,7 +85,7 @@ export default function PageHeader({
             className={
               actionsOnTitleRow
                 ? 'ml-auto flex min-w-min max-w-max grow-[9999] basis-0 flex-col items-end gap-2'
-                : 'flex shrink-0 items-center gap-2'
+                : 'flex max-w-full shrink-0 flex-wrap items-center gap-2'
             }
           >
             {actions}

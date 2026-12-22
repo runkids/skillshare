@@ -74,7 +74,7 @@ func ParallelScan(skills []SkillInput, projectRoot string, onDone func(), regist
 				if projectRoot != "" {
 					res, err = ScanSkillForProject(input.Path, projectRoot, follow...)
 				} else {
-					res, err = scanSkillImpl(input.Path, nil, disabledIDsGlobal(), nil, follow...)
+					res, err = scanSkillImpl(input.Path, nil, nil, disabledIDsGlobal(), nil, follow...)
 				}
 			}
 			outputs[idx] = ScanOutput{

@@ -509,7 +509,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	}
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
 	}
 
@@ -570,7 +570,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(destPath, source.authEnv())...)
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
 	}
 
@@ -698,12 +698,12 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	if auditOpts.AuditAcceptPath == "" {
 		auditOpts.AuditAcceptRoot, auditOpts.AuditAcceptPath = opts.SourceDir, destPath
 	}
-	if err := auditInstalledSkill(workDest, result, auditOpts); err != nil {
+	if err := auditInstalledSkill(workDest, discovery.Source, result, auditOpts); err != nil {
 		return nil, err
 	}
 
 	if stage {
-		if err := swapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
+		if err := SwapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
 			return nil, err
 		}
 	}
@@ -945,7 +945,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
 	}
 

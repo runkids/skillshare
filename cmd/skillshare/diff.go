@@ -853,6 +853,8 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			}
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: reason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			r.syncCount++
+		} else if raw, err := os.Readlink(dstDir); err == nil && !filepath.IsAbs(raw) && utils.SameDir(dstDir, srcDir) {
+			continue
 		} else if !manifest.OwnsLink(skill, dstDir, source) {
 			// Another tool's link on the skill's name: sync keeps it, like a local copy.
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.ForeignLinkReason, isSync: true, srcDir: srcDir, dstDir: dstDir})

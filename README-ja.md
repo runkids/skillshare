@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.6 — `skillshare install` で HTTPS 上のアーカイブから skills をインストールできるようになりました。`.zip`、`.tar`、`.tar.gz`、`.tgz` で終わる URL は通常の skill 選択とセキュリティ監査を通り、`check` と `update` はインストール済みのファイルを新しくダウンロードしたものと比較します。署名付きダウンロードリンクのようにクエリを含む URL はトークンを含むことがあるため、管理されないコピーとしてインストールされ、保存されません。`data_dir` を持つ Muse アカウントが plugin のターゲットになり、`mcp check --live` はサーバーのツール一覧をすべてのページまで読みます。 [install リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/install#https-zip-archives) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.8 — Claude プラグインは同じ GitHub リポジトリ内のリリースブランチを追跡できます。Codex プラグインがフックを宣言している場合は `/hooks` での確認を促します。監査では、検出したメタデータアドレスが同じファイル内のどこで使われているかを表示します。Crow にも対応しました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

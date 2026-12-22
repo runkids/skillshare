@@ -1,0 +1,131 @@
+//go:build !online
+
+package integration
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"skillshare/internal/testutil"
+)
+
+const (
+	backupSharedText = "---\nname: review\ndescription: Review\n---\nshared"
+	backupLocalText  = "---\nname: review\ndescription: Review\n---\nwritten by hand"
+)
+
+// setupJSONBackup makes a skill and an agent that both exist in the source and,
+// with other text, as real files in claude. It returns the project directory in
+// project mode, the backup directory, and the two local files.
+func setupJSONBackup(t *testing.T, sb *testutil.Sandbox, project bool) (dir, backups, skill, agent string) {
+	t.Helper()
+	if project {
+		dir = sb.SetupProjectDir("claude")
+		sb.CreateProjectSkill(dir, "review", map[string]string{"SKILL.md": backupSharedText})
+		sb.WriteFile(filepath.Join(dir, ".skillshare", "agents", "review.md"), backupSharedText)
+		backups = filepath.Join(dir, ".skillshare", "backups")
+		skill = filepath.Join(dir, ".claude", "skills", "review", "SKILL.md")
+		agent = filepath.Join(dir, ".claude", "agents", "review.md")
+	} else {
+		dir = sb.Home
+		sb.CreateSkill("review", map[string]string{"SKILL.md": backupSharedText})
+		createAgentSource(t, sb, map[string]string{"review.md": backupSharedText})
+		skills, agents := sb.CreateTarget("claude"), createAgentTarget(t, sb, "claude")
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n")
+		backups = filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+		skill = filepath.Join(skills, "review", "SKILL.md")
+		agent = filepath.Join(agents, "review.md")
+	}
+	sb.WriteFile(skill, backupLocalText)
+	sb.WriteFile(agent, backupLocalText)
+	return dir, backups, skill, agent
+}
+
+// A forced sync replaces local files, so --json must save them first, as text output does (#1458).
+func TestSync_JSONForceBacksUpLocalFiles(t *testing.T) {
+	tests := []struct {
+		name          string
+		project       bool
+		args          []string
+		skill, agents bool // which snapshots must hold the local text
+	}{
+		{"global skills", false, []string{"sync", "-g"}, true, true},
+		{"global agents", false, []string{"sync", "agents", "-g"}, false, true},
+		{"global all", false, []string{"sync", "--all", "-g"}, true, true},
+		{"project agents", true, []string{"sync", "agents", "-p"}, false, true},
+		{"project all", true, []string{"sync", "--all", "-p"}, false, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, backups, _, _ := setupJSONBackup(t, sb, tt.project)
+
+			preview := sb.RunCLIInDir(dir, append(tt.args, "--force", "--json", "--dry-run")...)
+			preview.AssertSuccess(t)
+			if got, _ := filepath.Glob(filepath.Join(backups, "*")); len(got) > 0 {
+				t.Fatalf("a dry run made backups: %v", got)
+			}
+
+			result := sb.RunCLIInDir(dir, append(tt.args, "--force", "--json")...)
+			result.AssertSuccess(t)
+			if !json.Valid([]byte(result.Stdout)) {
+				t.Fatalf("stdout is not JSON:\n%s", result.Stdout)
+			}
+			for entry, want := range map[string]bool{
+				filepath.Join("claude", "review", "SKILL.md"): tt.skill,
+				filepath.Join("claude-agents", "review.md"):   tt.agents,
+			} {
+				got, _ := filepath.Glob(filepath.Join(backups, "*", entry))
+				if (len(got) == 1) != want {
+					t.Errorf("snapshots of %s = %v, want one: %v", entry, got, want)
+				}
+				for _, path := range got {
+					if text := sb.ReadFile(path); text != backupLocalText {
+						t.Errorf("%s holds %q, want the local text", path, text)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A backup that fails does not stop the sync, so the JSON has to say there is none.
+func TestSync_JSONReportsFailedBackup(t *testing.T) {
+	tests := []struct {
+		name    string
+		project bool
+		args    []string
+	}{
+		{"global skills", false, []string{"sync", "-g"}},
+		{"global agents", false, []string{"sync", "agents", "-g"}},
+		{"project agents", true, []string{"sync", "agents", "-p"}},
+		{"project all", true, []string{"sync", "--all", "-p"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, backups, _, _ := setupJSONBackup(t, sb, tt.project)
+			if err := os.RemoveAll(backups); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteFile(backups, "a file where the backup folder belongs")
+
+			result := sb.RunCLIInDir(dir, append(tt.args, "--force", "--json")...)
+			result.AssertSuccess(t)
+			var out struct {
+				Warnings []string `json:"warnings"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+				t.Fatalf("parse JSON: %v\n%s", err, result.Stdout)
+			}
+			if !strings.Contains(strings.Join(out.Warnings, "\n"), "backup failed for claude-agents") {
+				t.Errorf("warnings = %q, want the failed backup of claude-agents", out.Warnings)
+			}
+		})
+	}
+}

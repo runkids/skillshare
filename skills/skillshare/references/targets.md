@@ -76,6 +76,10 @@ With an absolute `XDG_CONFIG_HOME`, skillshare moves the `~/.config` folders of 
 
 Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. An `OPENCODE_CONFIG_DIR` equal to an OpenCode account's `config_dir` leaves the plain target in OpenCode's own folder.
 
+## Crow
+
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+
 ## CUGA Agent
 
 `cuga` is a project target only: `.cuga/skills`. CUGA reads it only with
@@ -97,8 +101,9 @@ skillshare target add gemini ~/.gemini/skills --no-skills   # Add with skills of
 
 Merge mode removes the links; symlink mode removes the folder link; copy mode keeps the
 copies and lists them apart (the tool still loads them; delete them to avoid duplicates);
-a folder an enabled target also writes to is left alone. `sync`/`diff`/`status`/`doctor`
-skip the target's skills. `--skills` cannot be combined with include/exclude flags in one
+a folder an enabled target also writes to, directly or through a symlink, is left alone; a folder that is the user's own
+symlink to another directory stays, and only the links into the source go from that directory.
+`sync`/`diff`/`status`/`doctor` skip the target's skills. `--skills` cannot be combined with include/exclude flags in one
 command. Works with `-p`.
 
 When `sync` warns that two targets "sync skills to <folder> with different settings, so each
@@ -127,6 +132,8 @@ targets:
 
 The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
 Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
+Claude Code's share is compared in characters at a 1M window (30,000 by default); a session on a 200K window
+gets a fifth of that and can hide descriptions without a warning. Codex's default is compared at 272K (5,440 tokens).
 Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
 Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
 `listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is

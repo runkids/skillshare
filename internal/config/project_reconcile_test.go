@@ -423,10 +423,10 @@ func TestReconcileProjectSkills_MovedSkillKeepsGroupAndPin(t *testing.T) {
 	installed := strings.Repeat("b", 40)
 	dir := filepath.Join(root, ".skillshare")
 	lock := &install.Lock{Skills: map[string]install.LockEntry{"demo": {Source: "github.com/user/repo/demo", Commit: pinned}}}
-	if !lock.MovePin("demo", "grp/demo") {
-		t.Fatal("no pin to move")
-	}
 	if err := lock.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := install.MoveLockPins(dir, map[string]string{"demo": "grp/demo"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &ProjectConfig{
