@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -150,19 +149,25 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	repoRoots := make(map[string]bool)                      // slash rel paths of _-prefixed git repos seen so far, e.g. org/_team from --into
 
 	walkRoot := utils.ResolveSymlink(sourcePath)
-	missingRepos := sync.OnceValue(func() []string {
+	metadata := sync.OnceValue(func() *install.MetadataStore {
 		store, _, err := install.ReadMetadata(walkRoot)
 		if err != nil {
 			return nil
 		}
-		return install.DeclarationsWithoutCheckout(walkRoot, store)
+		return store
 	})
 
 	// Only top-level tracked declarations still count without a Git checkout.
 	repoOf := func(relPath string) string {
 		first, _, _ := strings.Cut(relPath, "/")
-		if repoRoots[first] || (utils.IsTrackedRepoDir(first) && slices.Contains(missingRepos(), first)) {
+		if repoRoots[first] {
 			return first
+		}
+		if utils.IsTrackedRepoDir(first) {
+			e := metadata().GetExact(first)
+			if e != nil && e.Tracked && e.Source != "" && e.Group == "" {
+				return first
+			}
 		}
 		for i := len(first) + 1; i <= len(relPath); i++ {
 			if (i == len(relPath) || relPath[i] == '/') && repoRoots[relPath[:i]] {

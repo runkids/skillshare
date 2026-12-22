@@ -1119,6 +1119,7 @@ func TestDiscoverSourceSkills_WithoutCheckout(t *testing.T) {
 	}{
 		{"no record", nil, ""},
 		{"tracked", &install.MetadataEntry{Source: "example/team", Tracked: true}, "_team"},
+		{"grouped", &install.MetadataEntry{Source: "example/team", Tracked: true, Group: "backend"}, ""},
 		{"untracked", &install.MetadataEntry{Source: "example/team"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
