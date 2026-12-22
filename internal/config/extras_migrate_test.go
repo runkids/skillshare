@@ -197,4 +197,3 @@ func TestMigrateExtras_DryRun_DoesNotMove(t *testing.T) {
 		t.Fatal("extras dir should not be created during dry run")
 	}
 }
-
