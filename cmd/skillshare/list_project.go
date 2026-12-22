@@ -11,7 +11,7 @@ import (
 )
 
 func cmdListProject(root string, opts listOptions, kind resourceKindFilter) error {
-	if err := ensureProjectConfig(root); err != nil {
+	if err := requireProjectConfig(root, opts.JSON); err != nil {
 		return err
 	}
 
@@ -57,7 +57,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 			sortSkillEntries(allEntries, sortBy)
 			return listLoadResult{skills: toSkillItems(allEntries), totalCount: total, discovered: discovered}
 		}
-		action, skillName, skillKind, err := runListTUI(loadFn, "project", skillsSource, agentsSource, targets, "", kind, opts.Status)
+		action, skillName, skillKind, err := runListTUI(loadFn, "project", config.ProjectConfigPath(root), skillsSource, agentsSource, targets, skillsWalk, "", kind, opts.Status)
 		printSkippedSourceLinkWarnings(skillsWalk, false)
 		if err != nil {
 			return err

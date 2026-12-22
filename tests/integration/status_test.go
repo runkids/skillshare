@@ -253,3 +253,41 @@ func TestStatus_JSON_TrackedRepoGitStatusError_ShowsUnknown(t *testing.T) {
 		t.Fatalf("expected one tracked repo with status unknown, got %+v", output.TrackedRepos)
 	}
 }
+
+func TestStatusProject_CountsSkillsInstalledTwice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectDir := installTDDTwiceInProject(t, sb)
+
+	result := sb.RunCLIInDir(projectDir, "status", "-p", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		DuplicateCount int `json:"duplicate_count"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("status -p --json: %v\n%s", err, result.Stdout)
+	}
+	if out.DuplicateCount != 1 {
+		t.Errorf("duplicate_count = %d, want 1", out.DuplicateCount)
+	}
+}
+
+func TestStatus_CountsSkillsInstalledTwice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	installTDDTwice(t, sb)
+
+	sb.RunCLI("status").AssertOutputContains(t, "2 skills · 1 installed twice")
+
+	result := sb.RunCLI("status", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		DuplicateCount int `json:"duplicate_count"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("status --json: %v\n%s", err, result.Stdout)
+	}
+	if out.DuplicateCount != 1 {
+		t.Errorf("duplicate_count = %d, want 1", out.DuplicateCount)
+	}
+}

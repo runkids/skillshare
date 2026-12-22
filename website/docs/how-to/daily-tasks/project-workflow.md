@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: The edit, sync and commit cycle for project-level skills in .skillshare/skills/, including team collaboration, managing project targets, status checks and the web dashboard.
 ---
 
 # Project Workflow
@@ -64,9 +65,10 @@ Agents are single `.md` files; create them directly under `.skillshare/agents/`:
 
 ```bash
 # Create an agent file
+mkdir -p .skillshare/agents   # first agent only
 $EDITOR .skillshare/agents/my-agent.md
 
-# Sync to agent-capable targets (claude, cursor, augment, opencode)
+# Sync to the targets that take agents
 skillshare sync agents
 
 # Commit

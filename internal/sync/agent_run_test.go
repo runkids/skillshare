@@ -78,3 +78,33 @@ func TestRunAgentSync_PruneErrorBecomesWarning(t *testing.T) {
 		t.Fatalf("expected prune failure warning, got %+v", r)
 	}
 }
+
+func TestRunAgentSync_WarnsAboutFiltersThatSelectNothing(t *testing.T) {
+	sourceDir := t.TempDir()
+	os.WriteFile(filepath.Join(sourceDir, "tutor.md"), []byte("# Tutor"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", RelPath: "tutor.md", AbsPath: filepath.Join(sourceDir, "tutor.md")}}
+	targets := []AgentTarget{
+		{Name: "typo", Path: t.TempDir(), Config: config.ResourceTargetConfig{Include: []string{"tutr"}}},
+		{Name: "excluded", Path: t.TempDir(), Config: config.ResourceTargetConfig{Include: []string{"tutor"}, Exclude: []string{"t*"}}},
+		{Name: "linked", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: "symlink", Include: []string{"tutor"}, Exclude: []string{"t*"}}},
+	}
+
+	results := RunAgentSync(targets, agents, AgentRunOptions{Source: sourceDir, ResolveExtension: noExtension})
+
+	want := []string{
+		`typo: agents include filter "tutr" matches no agent in the source, so it adds nothing to this target`,
+		"excluded: agents exclude filter removes every agent the include filter selects, so this target gets no agents",
+	}
+	for i, w := range want {
+		if !slices.Contains(results[i].Warnings, w) {
+			t.Fatalf("%s: warnings = %q, want %q", results[i].Name, results[i].Warnings, w)
+		}
+	}
+	// Symlink mode links the whole folder and ignores filters. It may still warn
+	// about the file-link fallback on Windows, so only filter warnings count.
+	for _, w := range results[2].Warnings {
+		if strings.Contains(w, "filter") {
+			t.Fatalf("symlink target warns about its filters: %q", w)
+		}
+	}
+}

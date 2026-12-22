@@ -164,7 +164,7 @@ skillshare push --pull -m "Update my-skill"
 ```bash
 skillshare pull
 skillshare sync --all              # 加上 agents、extras、MCP 和 hooks
-skillshare sync plugins --no-tui   # plugins 永遠不包含在 --all 裡
+skillshare sync plugins --no-tui   # plugins 僅在加 --plugins 時才包含在 --all 裡
 ```
 
 ### MCP servers {#mcp-servers}
@@ -186,10 +186,13 @@ Skillshare 把憑證存成 `fromEnv` 參照，從不儲存實際的值。請在�
 ### Plugins {#plugins}
 
 共用設定的 `plugins:` 區段可保存 version 2 的來源、ref 與目標選擇。StateDir 應留在每台機器上。如果個別管理各機器的設定，也可從 **Plugins → Share** 複製 add 指令。
+若要讓某個 plugin 不在某台機器上安裝，或只安裝在一台機器上，請在那台機器上用 [`--machine-local`](/docs/reference/commands/plugin#machine-local) 或該 plugin 的 **只設定這台機器…** 選單選擇目標；共用的選擇保持不變。
 
 在新機器上執行 `skillshare plugin sync`，檢視來源並使用本機 snapshot 路徑安裝。檢視與 commit 固定是各機器獨立的；分支 ref 在安裝或更新時解析，非互動 sync 可能安裝比另一台機器檢視時更新的 commit。若需要相同版本，請將 `source_ref` 設為 commit SHA。本機來源路徑必須在每台機器上存在。
 
 native-only 宣告顯示**此機器需要匯入**，sync 會略過。請在每台機器的原生用戶端中安裝後，再執行 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`。匯入既有來源宣告只保存本機安裝紀錄，其他機器的來源設定與安裝保持不變。
+
+來自 Agent 自己 marketplace 的 Claude 或 Codex plugin，也可以改用原生 ID 共用：用 `--share` 匯入一次，其他每台機器會在下次 sync 時從該 marketplace 安裝。Skillshare 不會審查該內容，因此沒有終端機的 sync 會等待 `skillshare plugin sync --accept-native`。參見[跨機器共用的原生 ID](/docs/reference/commands/plugin#native-ids)。
 
 **首次 v2 編輯前，請升級所有寫入端，並在共用 YAML 仍為舊格式時，於每台機器執行 `skillshare plugin list`。** 這會保存該機器的本機移轉資訊。請參閱 [plugin 狀態與移轉](/docs/reference/commands/plugin#host-state)。
 
@@ -204,6 +207,7 @@ Hooks 沒有獨立的檔案。把 `config.yaml` 的 `hooks:` 區段複製到另�
 - 安裝 plugin 用的 native CLI（`claude`、`codex` 等）必須安裝在 Skillshare 執行的環境中，並且在 `PATH` 上。排程工作的 `PATH` 通常比你的終端機短。Codex 也會從 Codex 桌面 app 和 Homebrew 的資料夾裡找；裝在其他位置的機器，請設定 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
 - 登入狀態、OAuth token、native 信任確認，以及啟用/停用狀態，都留在各個 Agent 裡。
 - MCP server 參照的環境變數的值。
+- 內建的 `skillshare` skill（如果你把它移出了儲存庫）。請見[只留在每台機器本機](/docs/reference/commands/upgrade#local-only)。
 
 ---
 
@@ -355,6 +359,8 @@ skillshare status
 skillshare init --remote git@github.com:you/private-skills.git
 ```
 
+若要完全不用代管的 Git，可以把 repository 放在你自己的某台機器上並透過 SSH 連線。請參考[私有網路上的機器](/docs/how-to/sharing/private-network)。
+
 ---
 
 ## 小技巧
@@ -430,4 +436,5 @@ skillshare sync
 - [pull](/docs/reference/commands/pull) — 從 remote pull
 - [install](/docs/reference/commands/install#install-from-config-no-arguments) — 從 config 安裝
 - [Organization-Wide Skills](./organization-sharing.md) — 團隊分享
+- [私有網路上的機器](/docs/how-to/sharing/private-network) — 不使用代管 Git、遠端 dashboard、透過 MCP 提供 skills
 - [init](/docs/reference/commands/init) — 使用 `--remote` 進行 Init

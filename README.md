@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/v/release/runkids/skillshare" alt="Release"></a>
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/downloads/runkids/skillshare/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue" alt="Platform">
-  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue" alt="Ask DeepWiki"></a>
   <a href="https://ko-fi.com/williehung"><img src="https://img.shields.io/badge/Support-skillshare-FF5E5B?logo=kofi&logoColor=white" alt="Support skillshare on Ko-fi"></a>
 </p>
 
@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.30.9 — Edit or remove a hook without importing it: the dashboard's hooks import dialog now shows one Agent at a time and can change a hook in its settings file in place. You see the file diff before anything is written, and a backup restores the file. The hook stays unmanaged. [hooks reference →](https://skillshare.runkids.cc/docs/reference/commands/hooks) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.8 — Claude plugins can follow a release branch in the same GitHub repository. When a Codex plugin declares hooks, Skillshare reminds you to review them in `/hooks`. Audit findings show where a flagged metadata address is used in the same file. Crow is now a supported target. [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -124,6 +124,14 @@ nix profile add github:runkids/skillshare
 ```
 
 Update with `nix profile upgrade skillshare`. Requires Nix 2.30+ with flakes enabled; on older Nix or Lix, use `nix profile install`. NixOS and Home Manager configurations can use the flake's `overlays.default`.
+
+### CLI: PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+Or `pipx install skillshare-cli`, or `pip install skillshare-cli`. To try skillshare without installing it, run `uvx --from skillshare-cli skillshare`. Update with your installer, such as `uv tool upgrade skillshare-cli` or `pipx upgrade skillshare-cli`.
 
 ### GitHub Actions
 
@@ -255,7 +263,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # guided: source, plugin, targets, review
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugins sync separately from sync --all
+skillshare sync plugins --dry-run     # sync --all includes plugins only with --plugins
 ```
 
 Existing native installations can be adopted with `plugin import`.
@@ -301,7 +309,11 @@ make check  # format + lint + test
 
 ## Contributors
 
-Thanks to everyone who helped shape skillshare.
+[View contributors on GitHub](https://github.com/runkids/skillshare/graphs/contributors)
+
+### Community thanks
+
+Thank you to everyone who has reported a bug, suggested an improvement, or helped test a fix.
 
 <a href="https://github.com/leeeezx"><img src="https://github.com/leeeezx.png" width="50" style="border-radius:50%" alt="leeeezx"></a>
 <a href="https://github.com/Vergil333"><img src="https://github.com/Vergil333.png" width="50" style="border-radius:50%" alt="Vergil333"></a>
@@ -326,6 +338,9 @@ Thanks to everyone who helped shape skillshare.
 <a href="https://github.com/leoarry"><img src="https://github.com/leoarry.png" width="50" style="border-radius:50%" alt="leoarry"></a>
 <a href="https://github.com/salmonumbrella"><img src="https://github.com/salmonumbrella.png" width="50" style="border-radius:50%" alt="salmonumbrella"></a>
 <a href="https://github.com/daylamtayari"><img src="https://github.com/daylamtayari.png" width="50" style="border-radius:50%" alt="daylamtayari"></a>
+<a href="https://github.com/jeanmonet"><img src="https://github.com/jeanmonet.png" width="50" style="border-radius:50%" alt="jeanmonet"></a>
+<a href="https://github.com/bowd"><img src="https://github.com/bowd.png" width="50" style="border-radius:50%" alt="bowd"></a>
+<a href="https://github.com/Burakceliks"><img src="https://github.com/Burakceliks.png" width="50" style="border-radius:50%" alt="Burakceliks"></a>
 <a href="https://github.com/dstotijn"><img src="https://github.com/dstotijn.png" width="50" style="border-radius:50%" alt="dstotijn"></a>
 <a href="https://github.com/ipruning"><img src="https://github.com/ipruning.png" width="50" style="border-radius:50%" alt="ipruning"></a>
 <a href="https://github.com/massukio"><img src="https://github.com/massukio.png" width="50" style="border-radius:50%" alt="massukio"></a>
@@ -408,6 +423,38 @@ Thanks to everyone who helped shape skillshare.
 <a href="https://github.com/ErykJakubik"><img src="https://github.com/ErykJakubik.png" width="50" style="border-radius:50%" alt="ErykJakubik"></a>
 <a href="https://github.com/maciejniec"><img src="https://github.com/maciejniec.png" width="50" style="border-radius:50%" alt="maciejniec"></a>
 <a href="https://github.com/jani-nieminen-framehaus"><img src="https://github.com/jani-nieminen-framehaus.png" width="50" style="border-radius:50%" alt="jani-nieminen-framehaus"></a>
+<a href="https://github.com/endgame302"><img src="https://github.com/endgame302.png" width="50" style="border-radius:50%" alt="endgame302"></a>
+<a href="https://github.com/eirikc"><img src="https://github.com/eirikc.png" width="50" style="border-radius:50%" alt="eirikc"></a>
+<a href="https://github.com/AlexisSerneels"><img src="https://github.com/AlexisSerneels.png" width="50" style="border-radius:50%" alt="AlexisSerneels"></a>
+<a href="https://github.com/digitalflex-io"><img src="https://github.com/digitalflex-io.png" width="50" style="border-radius:50%" alt="digitalflex-io"></a>
+<a href="https://github.com/WslzGmzs"><img src="https://github.com/WslzGmzs.png" width="50" style="border-radius:50%" alt="WslzGmzs"></a>
+<a href="https://github.com/NieZhuZhu"><img src="https://github.com/NieZhuZhu.png" width="50" style="border-radius:50%" alt="NieZhuZhu"></a>
+<a href="https://github.com/vivekkushalch"><img src="https://github.com/vivekkushalch.png" width="50" style="border-radius:50%" alt="vivekkushalch"></a>
+<a href="https://github.com/raphaelbahat"><img src="https://github.com/raphaelbahat.png" width="50" style="border-radius:50%" alt="raphaelbahat"></a>
+<a href="https://github.com/dev-seahouse"><img src="https://github.com/dev-seahouse.png" width="50" style="border-radius:50%" alt="dev-seahouse"></a>
+<a href="https://github.com/cazador481"><img src="https://github.com/cazador481.png" width="50" style="border-radius:50%" alt="cazador481"></a>
+<a href="https://github.com/SaladDay"><img src="https://github.com/SaladDay.png" width="50" style="border-radius:50%" alt="SaladDay"></a>
+<a href="https://github.com/cratexnet"><img src="https://github.com/cratexnet.png" width="50" style="border-radius:50%" alt="cratexnet"></a>
+<a href="https://github.com/GratefulDave"><img src="https://github.com/GratefulDave.png" width="50" style="border-radius:50%" alt="GratefulDave"></a>
+<a href="https://github.com/robinmanuelthiel"><img src="https://github.com/robinmanuelthiel.png" width="50" style="border-radius:50%" alt="robinmanuelthiel"></a>
+<a href="https://github.com/evgeniyprosvirynGit"><img src="https://github.com/evgeniyprosvirynGit.png" width="50" style="border-radius:50%" alt="evgeniyprosvirynGit"></a>
+<a href="https://github.com/php-prosvirin-dev"><img src="https://github.com/php-prosvirin-dev.png" width="50" style="border-radius:50%" alt="php-prosvirin-dev"></a>
+<a href="https://github.com/lscborges1"><img src="https://github.com/lscborges1.png" width="50" style="border-radius:50%" alt="lscborges1"></a>
+<a href="https://github.com/Lilykos"><img src="https://github.com/Lilykos.png" width="50" style="border-radius:50%" alt="Lilykos"></a>
+<a href="https://github.com/rafi"><img src="https://github.com/rafi.png" width="50" style="border-radius:50%" alt="rafi"></a>
+<a href="https://github.com/HopefulDavid"><img src="https://github.com/HopefulDavid.png" width="50" style="border-radius:50%" alt="HopefulDavid"></a>
+<a href="https://github.com/flight505"><img src="https://github.com/flight505.png" width="50" style="border-radius:50%" alt="flight505"></a>
+<a href="https://github.com/garysassano"><img src="https://github.com/garysassano.png" width="50" style="border-radius:50%" alt="garysassano"></a>
+<a href="https://github.com/ajanderson1"><img src="https://github.com/ajanderson1.png" width="50" style="border-radius:50%" alt="ajanderson1"></a>
+<a href="https://github.com/horobryh22"><img src="https://github.com/horobryh22.png" width="50" style="border-radius:50%" alt="horobryh22"></a>
+<a href="https://github.com/sebb3"><img src="https://github.com/sebb3.png" width="50" style="border-radius:50%" alt="sebb3"></a>
+<a href="https://github.com/gaodes"><img src="https://github.com/gaodes.png" width="50" style="border-radius:50%" alt="gaodes"></a>
+<a href="https://github.com/franzarmas"><img src="https://github.com/franzarmas.png" width="50" style="border-radius:50%" alt="franzarmas"></a>
+<a href="https://github.com/flowersauce"><img src="https://github.com/flowersauce.png" width="50" style="border-radius:50%" alt="flowersauce"></a>
+<a href="https://github.com/arbourd"><img src="https://github.com/arbourd.png" width="50" style="border-radius:50%" alt="arbourd"></a>
+<a href="https://github.com/751836594"><img src="https://github.com/751836594.png" width="50" style="border-radius:50%" alt="751836594"></a>
+<a href="https://github.com/webdevsamran"><img src="https://github.com/webdevsamran.png" width="50" style="border-radius:50%" alt="webdevsamran"></a>
+<a href="https://github.com/zhaozhan110527-commits"><img src="https://github.com/zhaozhan110527-commits.png" width="50" style="border-radius:50%" alt="zhaozhan110527-commits"></a>
 
 ---
 

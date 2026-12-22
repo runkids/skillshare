@@ -7,7 +7,7 @@ sidebar_position: 6
 与 Skills 一同管理的单文件 `.md` 资源——相同的 sync、audit 和生命周期,不同的形态。
 
 :::tip 什么时候需要用到这个？
-一些 AI CLI(Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid)会区分 **skills**(带有 `SKILL.md` 的目录)和 **agents**(独立的 `.md` 文件)。如果你的 Targets 支持 agents,skillshare 可以从单一的 source of truth 同时管理这两者。
+一些 AI CLI(Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、Junie、Muse Code,以及通过扩展支持的 Pi)会区分 **skills**(带有 `SKILL.md` 的目录)和 **agents**(独立的 `.md` 文件)。如果你的 Targets 支持 agents,skillshare 可以从单一的 source of truth 同时管理这两者。
 :::
 
 ## Skills vs Agents
@@ -112,6 +112,13 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
+| `pi` | — | `.pi/agents` |
+
+设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移动；参见[位于 `~/.config` 下的 Target](../reference/targets/supported-targets.md#targets-under-config)。
+
+Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等扩展才能加载 agent 文件。无论是否安装扩展，Skillshare 都会同步文件。该扩展不会加载不受信任项目中的 agent。
 
 没有 `agents` 条目的 Targets(占大多数)只会接收 Skills。
 
@@ -157,7 +164,7 @@ targets:
 - `extension` 隐含 `copy` mode。同时设置 `mode: merge` 或 `mode: symlink` 会报错。
 - Extension 与 extras 使用的是同一套：裸名称会解析到 `~/.config/skillshare/extensions/` 下（project mode 下为 `.skillshare/extensions/`），路径则会被直接使用。脚本约定参见 [Extension 转换](/docs/reference/commands/extras#extension-transforms)。
 - 当 extension 改变了文件扩展名时，孤立清理会跟随新的名称——一旦 target 得到了 `tutor.toml`，遗留的 `tutor.md` 副本就会被移除。
-- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。
+- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。记录在 `.skillshare-manifest.json` 中的先前转换结果，以及 merge 模式留下的指向 agents source 的链接会被删除。其他文件会保留，例如你自己编写或修改过的文件，或由不做记录的旧版本生成的转换结果。
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
 
@@ -193,7 +200,7 @@ skillshare collect -p agents --json
 
 ## `.agentignore`
 
-工作方式与 `.skillignore` 完全相同——用 gitignore 风格的模式将 agents 排除在同步之外。
+工作方式与 `.skillignore` 完全相同——用 gitignore 风格的模式将 agents 排除在同步之外。`list` 和仪表板仍会把被忽略的 agents 显示为已禁用，包括 `archive/` 这类被忽略文件夹中的所有 agents。
 
 | 作用范围 | 路径 |
 |-------|------|
@@ -206,7 +213,7 @@ skillshare collect -p agents --json
 # Disable draft agents
 draft-*
 # Disable a specific agent
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 使用带 `--kind agent` 的 `enable`/`disable` 来管理条目:
@@ -290,7 +297,7 @@ flowchart TD
 Agents 在 Project mode 中的工作方式与 Skills 相同:
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project

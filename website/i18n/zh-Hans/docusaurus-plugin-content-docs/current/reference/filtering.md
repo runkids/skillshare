@@ -67,7 +67,9 @@ targets: [claude, cursor]
 
 **行为：** 白名单——该 Skill 只会 sync 到列出的 Target。省略此字段表示 sync 到所有 Target。如果 `metadata.targets` 与顶层 `targets` 同时存在，`metadata.targets` 优先。
 
-**Tracked repos：** 在 dashboard 中为 tracked repo 内的 skill 设置的 targets 存储在 source 的 `.metadata.json` 中，而不是它的 SKILL.md，因此 clone 保持干净，`update` 也能照常运行。该设置优先于 skill 的 `metadata.targets`。
+**Tracked repos：** tracked repo 内的 skill 也可以把 targets 放在 source 的 `.metadata.json`（`target_overrides`，早期的 dashboard 会写入）中，而不是它的 SKILL.md，因此 clone 保持干净，`update` 也能照常运行。该设置优先于 skill 的 `metadata.targets`；其中的空列表表示所有 target。
+
+**Dashboard 编辑：** Skills 页面 [target 开关](/docs/reference/commands/ui)中的 **Remove the targets limit** 只会删除文件 frontmatter 里的 `targets` 那几行（对于 tracked repo 内的 skill，则改为把覆盖设置为空列表）；其他字段、换行格式和正文都保持原样。frontmatter 的写法无法这样安全编辑时，dashboard 会拒绝并保持文件不变，例如 frontmatter 前面有其他文字、`---` 行有缩进或缺少结尾的 `---` 行、`metadata` 是 YAML alias 或含有非字符串的 key、最外层 mapping 整体缩进，或 flow 写法的 `metadata: {...}` 中 target 列表不是 `[a, b]` 这种形式。遇到这种情况，请直接在文件中编辑 `targets`。
 
 ### Tracked repo 中的 Agent 专用变体 {#agent-specific-variants-in-tracked-repositories}
 
@@ -122,7 +124,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **优先级：** 当 `include` 和 `exclude` 同时设置时，先应用 `include`，再应用 `exclude`。同时命中两者的资源会被排除。
 
-**可视化编辑器：** `skillshare ui` → Targets 页面 → "Customize filters" 按钮。
+**可视化编辑器：** `skillshare ui` → Target 页面 → **编辑筛选**（还没有筛选时是 **设置筛选**）。
 
 📖 [Target 命令](/docs/reference/commands/target#target-filters-includeexclude) · [过滤行为示例](/docs/reference/commands/sync#filter-behavior-examples) · [Configuration](/docs/reference/targets/configuration#include--exclude-target-filters)
 

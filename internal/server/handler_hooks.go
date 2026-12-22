@@ -225,6 +225,57 @@ func (s *Server) handleHooksNativeApply(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, result)
 }
 
+type hooksTrustRequest struct {
+	Revision string `json:"revision"`
+}
+
+// handleHooksCodexTrustPreview lists the Codex hooks Skillshare owns and which need trust.
+func (s *Server) handleHooksCodexTrustPreview(w http.ResponseWriter, r *http.Request) {
+	// Codex can be slow to answer, so the server lock is held only to read the config.
+	s.mu.RLock()
+	service := s.hooksService()
+	s.mu.RUnlock()
+	plan, err := service.PreviewCodexTrust()
+	if err != nil && !(plan != nil && plan.Project != "" && len(plan.Failed) > 0) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, plan)
+}
+
+// handleHooksCodexTrust records trust for the hooks a preview listed, after the
+// dashboard's confirmation; the revision ties the write to what was shown.
+func (s *Server) handleHooksCodexTrust(w http.ResponseWriter, r *http.Request) {
+	var body hooksTrustRequest
+	if !decodeHooksRequest(w, r, &body) {
+		return
+	}
+	if body.Revision == "" {
+		writeError(w, http.StatusBadRequest, "review the Codex hooks before trusting them")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	start := time.Now()
+	plan, err := s.hooksService().TrustCodex(body.Revision)
+	s.writeOpsLog("hooks trust", opStatus(err), start, map[string]any{"scope": "ui"}, "")
+	if err != nil {
+		status := http.StatusBadRequest
+		if plan != nil && plan.Project != "" && slices.ContainsFunc(plan.Hooks, func(h hooks.CodexTrust) bool { return h.Action == "trusted" }) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusMultiStatus)
+			writeJSON(w, plan)
+			return
+		}
+		if errors.Is(err, hooks.ErrStaleRevision) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJSON(w, plan)
+}
+
 func (s *Server) handleHooksImport(w http.ResponseWriter, r *http.Request) {
 	var body hooks.ImportRequest
 	if !decodeHooksRequest(w, r, &body) {
@@ -276,6 +327,67 @@ func (s *Server) handleHooksRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, result)
+}
+
+type hooksExternalRequest struct {
+	Add    *hooks.External `json:"add,omitempty"`
+	Remove *hooks.External `json:"remove,omitempty"`
+}
+
+// handleHooksExternal adds or removes one hooks.external rule in the config as it is now.
+func (s *Server) handleHooksExternal(w http.ResponseWriter, r *http.Request) {
+	var body hooksExternalRequest
+	if !decodeHooksRequest(w, r, &body) {
+		return
+	}
+	if (body.Add == nil) == (body.Remove == nil) {
+		writeError(w, http.StatusBadRequest, "give one of add or remove")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	start := time.Now()
+	var err error
+	rule, action := body.Add, "add"
+	if rule == nil {
+		rule, action = body.Remove, "remove"
+	}
+	args := map[string]any{"scope": "ui", "action": action}
+	if rule.File != "" {
+		args["file"] = rule.File
+	} else {
+		args["command"] = rule.Command
+	}
+	if action == "add" {
+		err = s.hooksService().AddExternal(*rule)
+	} else {
+		err = s.hooksService().RemoveExternal(*rule)
+	}
+	s.writeOpsLog("hooks external", opStatus(err), start, args, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleHooksExternalMatch lists, per rule, the unmanaged hooks it would name as
+// another tool's. It writes nothing.
+func (s *Server) handleHooksExternalMatch(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Rules []hooks.External `json:"rules"`
+	}
+	if !decodeHooksRequest(w, r, &body) {
+		return
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	matches, err := s.hooksService().MatchExternal(body.Rules)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"matches": matches})
 }
 
 func opStatus(err error) string {

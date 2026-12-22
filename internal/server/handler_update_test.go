@@ -123,7 +123,7 @@ func TestUpdateRegularSkill_NestedSkillRefreshesRootMetadataStore(t *testing.T) 
 	}
 	s.skillsStore = store
 
-	result := s.updateRegularSkill("tools/agent-browser", localSkill, false, true)
+	result := s.updateRegularSkill("tools/agent-browser", localSkill, false, true, false)
 	if result.Action != "updated" {
 		t.Fatalf("expected updated action, got %q: %s", result.Action, result.Message)
 	}
@@ -174,9 +174,85 @@ func TestUpdateRegularSkill_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
 		FileHashes: map[string]string{"SKILL.md": "sha256:original"},
 	})
 
-	result := s.updateRegularSkill("edited", skillPath, false, true)
+	result := s.updateRegularSkill("edited", skillPath, false, true, false)
 	if result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") {
 		t.Fatalf("got %q: %s, want skipped with a force hint", result.Action, result.Message)
+	}
+}
+
+// addEditedAgent installs agents/edited.md from a new local remote at version,
+// edits the installed file, and returns its path and the remote's commit.
+func addEditedAgent(t *testing.T, s *Server, version string) (file, head string) {
+	t.Helper()
+	remote := t.TempDir()
+	initGitRepo(t, remote)
+	if err := os.MkdirAll(filepath.Join(remote, "agents"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(remote, "agents", "edited.md"), []byte("# upstream\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, remote, "add", ".")
+	runGit(t, remote, "commit", "-m", "add edited")
+	head = strings.TrimSpace(string(runGit(t, remote, "rev-parse", "--short", "HEAD")))
+	if version == "" {
+		version = head
+	}
+
+	agentsDir := s.agentsSource()
+	if err := os.MkdirAll(agentsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file = filepath.Join(agentsDir, "edited.md")
+	if err := os.WriteFile(file, []byte("# my edit\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s.agentsStore = install.NewMetadataStore()
+	s.agentsStore.Set("edited", &install.MetadataEntry{
+		Source:     "file://" + remote + "//agents/edited.md",
+		Kind:       "agent",
+		RepoURL:    "file://" + remote,
+		Subdir:     "agents/edited.md",
+		Version:    version,
+		FileHashes: map[string]string{"edited.md": "sha256:original"},
+	})
+	return file, head
+}
+
+func TestUpdateAgent_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
+	s, _ := newTestServer(t)
+	file, _ := addEditedAgent(t, s, "outdated")
+
+	result := s.updateAgent("edited", false, true, false)
+	if result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") {
+		t.Fatalf("got %q: %s, want skipped with a force hint", result.Action, result.Message)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "# my edit\n" {
+		t.Errorf("the local edit was overwritten: %q", got)
+	}
+}
+
+// Force has nothing to apply at the installed version, so it is not offered.
+func TestUpdateAgent_LocallyModifiedAtTheRemoteVersionIsUpToDate(t *testing.T) {
+	s, _ := newTestServer(t)
+	addEditedAgent(t, s, "")
+
+	if result := s.updateAgent("edited", false, true, false); result.Action != "up-to-date" {
+		t.Fatalf("got %q: %s, want up-to-date", result.Action, result.Message)
+	}
+}
+
+// A later commit that left the agent's file alone has nothing to apply either:
+// its blob hash matches the one recorded at install (#1041).
+func TestUpdateAgent_UnchangedFileAtANewerCommitIsUpToDate(t *testing.T) {
+	s, _ := newTestServer(t)
+	addEditedAgent(t, s, "outdated")
+	entry := s.agentsStore.Get("edited")
+	remote := strings.TrimPrefix(entry.RepoURL, "file://")
+	entry.TreeHash = strings.TrimSpace(string(runGit(t, remote, "rev-parse", "HEAD:agents/edited.md")))
+
+	if result := s.updateAgent("edited", false, true, false); result.Action != "up-to-date" {
+		t.Fatalf("got %q: %s, want up-to-date", result.Action, result.Message)
 	}
 }
 
@@ -377,5 +453,113 @@ func TestHandleUpdateStream_KeepsRecordedSourceSpelling(t *testing.T) {
 	}
 	if got := s.skillsStore.GetByPath("demo").Source; got != spelling {
 		t.Fatalf("recorded source = %q, want %q", got, spelling)
+	}
+}
+
+// The dashboard words a tracked repo that update and check skip because it is
+// off its recorded branch (#1172).
+func TestUpdateSingle_TrackedRepoOffRecordedBranch(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team")
+	os.MkdirAll(repoDir, 0755)
+	initGitRepo(t, repoDir)
+	runGit(t, repoDir, "checkout", "-b", "feature")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	const reason = "checked out feature, tracking main"
+	if result := s.updateSingle("_team", true, true); result.Action != "skipped" || !strings.Contains(result.Message, reason) {
+		t.Errorf("update = %+v; want skipped with %q", result, reason)
+	}
+	if got := checkTrackedRepo(src, "_team", install.ParseOptions{}); got.Status != "error" || got.Message != reason {
+		t.Errorf("check = %+v; want error %q", got, reason)
+	}
+}
+
+// The ops log records an off-branch skip as the CLI does: a failure, alone or in Update all.
+func TestHandleUpdate_TrackedRepoOffRecordedBranchLogsError(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team")
+	os.MkdirAll(repoDir, 0755)
+	initGitRepo(t, repoDir)
+	runGit(t, repoDir, "checkout", "-b", "feature")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, body := range []string{`{"name":"_team","skipAudit":true}`, `{"all":true,"skipAudit":true}`} {
+		rr := httptest.NewRecorder()
+		s.handleUpdate(rr, httptest.NewRequest(http.MethodPost, "/api/update", strings.NewReader(body)))
+		e := latestOpsEntry(t, s)
+		got = append(got, e.Status+": "+e.Message)
+	}
+	want := []string{
+		"error: checked out feature, tracking main; switch back to update it",
+		"partial: 1 repo(s) not on the tracked branch",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("ops log = %q; want %q", got, want)
+	}
+}
+
+// recordBundleSkill makes the recorded skill name an unpacked plugin bundle's.
+func recordBundleSkill(t *testing.T, s *Server, src, name string) {
+	t.Helper()
+	s.skillsStore.Get(name).Bundle = "demo"
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantBundleRefusal(t *testing.T, item updateResultItem) {
+	t.Helper()
+	if item.Action != "error" || !strings.Contains(item.Message, `unpacked plugin "demo"`) {
+		t.Fatalf("got %q (%s), want an error naming bundle demo", item.Action, item.Message)
+	}
+}
+
+func TestUpdateSingle_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	wantBundleRefusal(t, s.updateSingle("owned", true, true))
+	wantBundleRefusal(t, s.switchSkillBranch("owned", "dev", true, true))
+	if got, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md")); !strings.Contains(string(got), "old") {
+		t.Errorf("the refused update rewrote the skill: %s", got)
+	}
+}
+
+// A batch skips a bundle skill, as it skips a modified one, and says why.
+func TestHandleUpdateStream_SkipsABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	items := streamUpdate(t, s, "owned")
+
+	if len(items) != 1 || items[0].Action != "skipped" || !strings.Contains(items[0].Message, `unpacked plugin "demo"`) {
+		t.Fatalf("results = %+v, want one skip naming bundle demo", items)
+	}
+}
+
+func TestHandleUpdate_AllSkipsBundleSkills(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "plain", "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	items := updateResults(t, postUpdate(s, `{"all":true,"skipAudit":true}`), false)
+
+	if len(items) != 1 || items[0].Name != "plain" {
+		t.Fatalf("results = %+v, want only plain", items)
 	}
 }

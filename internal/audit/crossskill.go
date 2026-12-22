@@ -16,7 +16,7 @@ type skillCapability struct {
 	HasCredReads   bool // finding.Pattern ∈ {"credential-access", "dataflow-taint"}
 	HasNetSend     bool // TierProfile contains TierNetwork
 	HasPrivilege   bool // TierProfile contains TierPrivilege
-	HasStealth     bool // TierProfile contains TierStealth
+	HasStealth     bool // TierProfile contains TierStealth, unless its finding was accepted
 	HasInterpreter bool // TierProfile contains TierInterpreter
 	HasHighPlus    bool // any finding with severity >= HIGH
 }
@@ -40,7 +40,11 @@ func extractCapability(r *Result) skillCapability {
 	for _, f := range r.Findings {
 		if credReadPatterns[f.Pattern] {
 			cap.HasCredReads = true
-			break
+		}
+		// Like HasHighPlus, an accepted finding no longer makes this skill half
+		// of a pair that the user has no way to accept.
+		if f.Pattern == ruleTierStealth && f.Acknowledged {
+			cap.HasStealth = false
 		}
 	}
 	return cap

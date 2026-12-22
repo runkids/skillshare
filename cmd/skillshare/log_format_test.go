@@ -426,6 +426,14 @@ func TestFormatProjectLog_ShowsActionAndRoot(t *testing.T) {
 	}
 }
 
+func TestFormatProjectLog_ShowsScan(t *testing.T) {
+	// Args as read back from operations.log: JSON numbers decode as float64.
+	e := oplog.Entry{Command: "project", Args: map[string]any{"action": "add", "root": "~/work/suite", "scan": []any{".", ".worktrees"}, "added": float64(3), "scope": "cli"}}
+	if detail := formatLogDetail(e, false); detail != "add ~/work/suite, scan=., .worktrees, added=3, scope=cli" {
+		t.Fatalf("unexpected scan detail: %q", detail)
+	}
+}
+
 func TestFormatSyncLog_ShowsProjectRoot(t *testing.T) {
 	e := oplog.Entry{Command: "sync", Args: map[string]any{"action": "sync", "root": "~/work/app", "targets_total": 2, "scope": "cli"}}
 
@@ -435,5 +443,16 @@ func TestFormatSyncLog_ShowsProjectRoot(t *testing.T) {
 	pairs := formatLogDetailPairs(e)
 	if len(pairs) == 0 || pairs[0].key != "root" || pairs[0].value != "~/work/app" {
 		t.Fatalf("sync pairs should lead with the project root: %+v", pairs)
+	}
+}
+
+func TestFormatHooksExternalLog_NamesTheRule(t *testing.T) {
+	e := oplog.Entry{Command: "hooks external", Args: map[string]any{"action": "add", "command": "*/moshi-hook *", "scope": "ui"}}
+	if detail := formatLogDetail(e, false); detail != "add command '*/moshi-hook *', scope=ui" {
+		t.Fatalf("unexpected detail: %q", detail)
+	}
+	pairs := formatLogDetailPairs(e)
+	if len(pairs) < 2 || pairs[0].value != "add" || pairs[1].key != "command" || pairs[1].value != "*/moshi-hook *" {
+		t.Fatalf("unexpected pairs: %+v", pairs)
 	}
 }

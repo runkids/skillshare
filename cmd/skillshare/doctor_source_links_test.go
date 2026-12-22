@@ -9,6 +9,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/sync"
 )
 
 func TestCheckUndeclaredSourceLinks_FirstLevelOnlyAndSymlinkedRoot(t *testing.T) {
@@ -171,21 +172,107 @@ func TestDoctorBrokenLinksUseSourceDestination(t *testing.T) {
 					t.Fatal(err)
 				}
 				result := &doctorResult{}
-				output := captureStdout(t, func() { checkBrokenSymlinks(cfg, walk.Follow, result) })
-				expectedErrors := 0
+				output := captureStdout(t, func() { checkBrokenSymlinks(cfg, walk.Follow, result, nil, false) })
+				// Sync prunes nothing while a source link is unavailable, so the
+				// unrelated broken link is kept too, not an error.
+				expectedWarnings := 1
 				if broken {
-					expectedErrors = 1
+					expectedWarnings = 2
 				}
-				if result.errors != expectedErrors || result.warnings != 1 || !strings.Contains(output, "kept until it is back: frontmatter-name") {
+				if result.errors != 0 || result.warnings != expectedWarnings || !strings.Contains(output, "kept until it is back: frontmatter-name") {
 					t.Fatalf("misclassified link destinations: %q %+v", output, result)
 				}
-				if !broken && strings.Contains(output, "prune the broken links") {
+				if strings.Contains(output, "prune the broken links") {
 					t.Fatalf("unavailable link suggested pruning: %s", output)
 				}
-				if broken && !strings.Contains(output, "broken symlink: _dev-skills__unrelated") {
-					t.Fatalf("unrelated link not broken: %s", output)
+				if broken && !strings.Contains(output, "kept while a source link is unavailable: _dev-skills__unrelated") {
+					t.Fatalf("unrelated link not kept: %s", output)
 				}
 			})
 		}
+	}
+}
+
+// Sync keeps a broken link skillshare did not create, so doctor must not call
+// it an error that `skillshare sync` clears.
+func TestCheckBrokenSymlinksSeparatesLinksSkillshareDidNotCreate(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	gone := filepath.Join(t.TempDir(), "gone")
+	for _, name := range []string{"ours", "theirs"} {
+		if err := os.Symlink(filepath.Join(gone, name), filepath.Join(target, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"ours": "symlink"}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Source: source, Targets: map[string]config.TargetConfig{"test": {Skills: &config.ResourceTargetConfig{Path: target}}}}
+	result := &doctorResult{}
+
+	output := captureStdout(t, func() { checkBrokenSymlinks(cfg, cfg.SkillsWalk().Follow, result, nil, false) })
+
+	if result.errors != 1 || result.warnings != 1 ||
+		!strings.Contains(output, "1 broken symlink: ours") ||
+		!strings.Contains(output, "1 broken link skillshare did not create, kept: theirs") {
+		t.Fatalf("misclassified broken links: %q %+v", output, result)
+	}
+}
+
+// Sync prunes nothing while a followed source link is unavailable, so doctor
+// must not send the user to sync to remove a removed skill's link.
+func TestCheckBrokenSymlinksKeepsLinksWhileSourceIncomplete(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.Symlink(filepath.Join(t.TempDir(), "unmounted"), filepath.Join(source, "_dev")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(source, "removed"), filepath.Join(target, "removed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"removed": "symlink"}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Source: source, FollowSourceLinks: true, Targets: map[string]config.TargetConfig{"test": {Skills: &config.ResourceTargetConfig{Path: target}}}}
+	walk := cfg.SkillsWalk()
+	if _, err := sourcewalk.ReadDir(source, walk); err != nil {
+		t.Fatal(err)
+	}
+	result := &doctorResult{}
+
+	output := captureStdout(t, func() { checkBrokenSymlinks(cfg, walk.Follow, result, nil, true) })
+
+	if result.errors != 0 || result.warnings != 1 || strings.Contains(output, "prune the broken links") ||
+		!strings.Contains(output, "kept while a source link is unavailable: removed") {
+		t.Fatalf("doctor should keep the link while the source is incomplete: %q %+v", output, result)
+	}
+}
+
+// Sync prunes a broken link under a name the manifest records once no skill
+// maps to that name, also when the record is a copy. Doctor must send the user
+// to sync for it, and keep calling the link on a current skill's name theirs.
+func TestCheckBrokenSymlinksFollowsWhatSyncPrunes(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			source, target := t.TempDir(), t.TempDir()
+			gone := filepath.Join(t.TempDir(), "gone")
+			for _, name := range []string{"removed", "current"} {
+				if err := os.Symlink(filepath.Join(gone, name), filepath.Join(target, name)); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"removed": "abc123", "current": "abc123"}}); err != nil {
+				t.Fatal(err)
+			}
+			cfg := &config.Config{Source: source, Targets: map[string]config.TargetConfig{"test": {Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}}}
+			discovered := []sync.DiscoveredSkill{{SourcePath: filepath.Join(source, "current"), RelPath: "current", FlatName: "current"}}
+			result := &doctorResult{}
+
+			output := captureStdout(t, func() { checkBrokenSymlinks(cfg, cfg.SkillsWalk().Follow, result, discovered, true) })
+
+			if result.errors != 1 || result.warnings != 1 ||
+				!strings.Contains(output, "1 broken symlink: removed") ||
+				!strings.Contains(output, "1 broken link skillshare did not create, kept: current") {
+				t.Fatalf("misclassified broken links: %q %+v", output, result)
+			}
+		})
 	}
 }

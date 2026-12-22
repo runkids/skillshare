@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Reference for skillshare completion, which generates and installs shell tab-completion scripts for supported shells, including alias support and post-install steps.
 ---
 
 # completion
@@ -26,6 +27,10 @@ skillshare completion nushell --install
 skillshare completion bash
 skillshare completion zsh > ~/.zsh/completions/_skillshare
 ```
+
+## Homebrew
+
+The Homebrew formula installs completion scripts for Bash, Zsh, and Fish, so you can skip `--install` for those shells. If your shell does not load Homebrew completions yet, follow the setup in [Homebrew Shell Completion](https://docs.brew.sh/Shell-Completion).
 
 ## Supported Shells
 

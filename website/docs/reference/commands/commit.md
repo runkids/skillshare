@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare commit, which creates a local git commit of source skills without pushing, covering its message and dry-run options and git root scope.
 ---
 
 # commit

@@ -330,7 +330,7 @@ func TestRenderTargetDetail_AgentSection(t *testing.T) {
 				target: config.TargetConfig{
 					Skills: &config.ResourceTargetConfig{Path: "/tmp/claude/skills", Mode: "merge", TargetNaming: "prefixed"},
 				},
-				namingErr: config.TargetNamingModeConfigError("prefixed", "merge", ""),
+				configErr: config.TargetNamingModeConfigError("prefixed", "merge", ""),
 			},
 			want: []string{"set mode: copy on the target"},
 		},
@@ -606,6 +606,9 @@ func TestBuildTargetSkillSyncSummary_PlainTextOmitsZeroCounts(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(target, "mine", "SKILL.md"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(source, "shared"), filepath.Join(target, "shared")); err != nil {
 		t.Fatal(err)

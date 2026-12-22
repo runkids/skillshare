@@ -189,14 +189,14 @@ skillshare sync
 使用 `.git` 文件的 Git worktree 和 submodule 也是 checkout：`update --all` 会跳过它们，dashboard 会拒绝更新它们。
 
 :::warning update 会修改真实的 checkout
-`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其本地修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
+`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其未提交的修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
 :::
 
 #### 安全防护 {#safety-guards}
 
 - 指向 Source 根目录或其任一上级目录的链接会被跳过。
 - 与某个 Sync Target 重叠的链接会被跳过。这是根据链接文本判断的，因此即使 Target 目录尚不存在也同样适用。
-- 目标缺失或不可读的链接会被跳过并给出警告。遍历目标或其子目录时读取失败，也会将该链接标记为不可用，即使已经发现部分 Skill。该次运行**不会执行任何清理（prune）、孤立副本删除或元数据删除**。未挂载的外置硬盘是安全的：重新挂载后再执行一次 sync 即可。`skillshare doctor` 会把该 Source 链接背后的失效 Target 链接列为正在等待它，而不是列为需要清理的损坏链接。 这个分类依据链接保存的目标路径，因此也适用于 `target_naming: standard`。
+- 目标缺失或不可读的链接会被跳过并给出警告。遍历目标或其子目录时读取失败，也会将该链接标记为不可用，即使已经发现部分 Skill。该次运行**不会执行任何清理（prune）、孤立副本删除或元数据删除**。与链接里的 skill 同名的 skill 在这次运行中看起来没有重名，所以会改用自己的名称，等链接恢复后再改回完整路径名称；copy 模式下每次都会重新复制。未挂载的外置硬盘是安全的：重新挂载后再执行一次 sync 即可。`skillshare doctor` 会把该 Source 链接背后的失效 Target 链接列为正在等待它，而不是列为需要清理的损坏链接。 这个分类依据链接保存的目标路径，因此也适用于 `target_naming: standard`。
 - 指向文件的链接（例如共享的 `.skillignore`）不是目录链接。它仍是普通条目，从不影响清理。
 
 #### 发现阶段如何判断 {#how-discovery-decides}
@@ -248,7 +248,7 @@ skillshare sync
 
 链接文件夹的根目录包含 `SKILL.md` 时也适用；`uninstall` 会拒绝移除该根级 skill。请使用 dashboard 的 **Unlink** 或 `skillshare unlink _dev-skills`，只移除链接而不改变目标文件夹。
 
-dashboard 的 Target 分配写入 frontmatter 时，也遵守这个写入边界：嵌套的 `SKILL.md` 链接会被拒绝，不会修改链接目标。批量分配会报告该 Skill 的拒绝原因，并继续处理普通 Skill。
+dashboard 的 **Remove the targets limit** 写入 frontmatter 时，也遵守这个写入边界：嵌套的 `SKILL.md` 链接会被拒绝，不会修改链接目标，其他 Skill 仍会照常更新。
 
 替换被跟随链接内的 Skill 时，会保留旧 Skill 直到替换成功；复制失败会恢复旧内容。传入内容中的链接会复制为实际文件或目录，目标不存在的链接会跳过。
 
@@ -341,13 +341,14 @@ targets:
     config_dir: ~/.codex-work    # skills 写入 ~/.codex-work/skills
 ```
 
-Codex 也会读取共享的 `~/.agents/skills`，但一个账号只拥有它自己的目录，因此它的 skills 会写入 `<config_dir>/skills`。Pi 和 OMP 的行为相同。Claude 和 OpenCode 也有 agents 目录。
+Codex 也会读取共享的 `~/.agents/skills`，但一个账号只拥有它自己的目录，因此它的 skills 会写入 `<config_dir>/skills`。Pi 和 OMP 的行为相同。Claude、OpenCode 和 Muse 也有 agents 目录。
 
 | 字段 | 说明 |
 |-------|-------------|
-| `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`） |
+| `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录，因此是名为 `muse` 的文件夹，例如 `~/.muse-work/muse`） |
 | `config_dir` | 该账号的配置目录。绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，且只能被一个 Target 使用 |
 | `cli` | 可选。用兼容的 CLI 代替 Agent 本身来运行这个账号的 [plugin 命令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填写 `PATH` 中的名称，或绝对路径（可以以 `~` 开头）。只能是一个可执行文件、不带参数；shell alias 不会生效 |
+| `data_dir` | 仅限 Muse 账号，可选。该账号的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，也是它安装 [plugin](/docs/reference/commands/plugin#accounts) 的位置：名为 `muse` 的文件夹，例如 `~/.local/share/muse-work/muse`，而不是 `~/.local/share/muse`，并且只能被一个 target 使用。没有它，该账号就没有 plugin |
 
 沿用 Agent 命令的兼容 CLI 可以运行这个账号的 plugin。例如 omo 基于 Pi：
 
@@ -420,6 +421,38 @@ targets:
 
 路径、模式和过滤器都会保留在配置中，以便之后重新开启 skills。可以用 `skillshare target <name> --skills=false` 设置它（这也会移除该文件夹中指向 source 的链接），或在添加 target 时使用 `--no-skills`。参见 [开启或关闭 Skills](/docs/reference/commands/target#skills-off)。
 
+#### Skill 列表上限 {#skills-listing-budget}
+
+有些 Agent 只会把自身上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 和 `analyze` 会把每个 target 的列表与该上限进行比较（参见 [sync — Skill 列表上限](/docs/reference/commands/sync#skill-listing-limits)）。在 Agent 有相应设置时，`skills.listing_budget` 可以提高这个上限，`sync` 会把该值写入 Agent 自己的配置：
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 默认上限 | `listing_budget` 的单位 | 写入位置 |
+|-------|---------------|--------------------------|------------|
+| `claude` | 上下文窗口的 1%（1M 时为 30,000 个字符，200K 时为 6,000 个字符），每个 skill 的 `description` 和 `when_to_use` 合计在 1,536 个字符处截断（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | 上下文窗口的 2%（272K 时为 5,440 token，500K 时为 10,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
+| `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 当作自己的文件夹读取） | 与 `codex` 相同的 token 数 | Codex 的 `skills.max_context_tokens` |
+| `copilot` | 读取同一文件夹的 VS Code 中为 15,000 个字符（Copilot CLI 没有文档化的上限），`disable-model-invocation: true` 的 skill 不列出 | 字符数，仅比较 | 不写入 |
+| `qwen` | 8,000 个字符 | 字符数，仅比较 | 不写入 |
+| `antigravity` | 20,000 token，与 MCP 工具、子代理和工作流共享（加上已统计的 MCP 工具） | token 数，仅比较 | 不写入 |
+
+- 该文件位于 Agent 的配置目录中：`~/.claude` 和 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目录。[另一个账号](#agent-config-dir)的 target 会写入它自己的 `config_dir`；当环境变量指向某个账号的目录时，普通 target 仍使用默认目录。如果 `sync` 既在设置了该变量的环境中运行，也在未设置的环境中运行（例如设置了它的 shell 和仪表盘），键会写入两个目录，并且两处都跟随 `listing_budget` 的值，直到将其移除；键已被删除的目录不会再写入。
+- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 target 的 `listing_budget` 遇到在 skillshare 之外设置的值时以该值为准，因为 `sync` 不会覆盖它。`listing_budget` 无效，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 也保留自己的值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。窗口比例对 Claude Code 按 1M 比较，对 Codex 按 272K 比较。对于 Claude Code，skillshare 只按默认上限计算 `description`。
+- 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
+- `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
+- 每次写入前，`sync` 会把被替换的值保存在 `listing/backups/`（每个文件保留最新 20 个）中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。
+- 移除 `listing_budget` 后，下一次 `sync` 会从写入过该键的每个目录中再次移除它，除非该键在此期间被修改过。`sync` 添加到 `config.toml` 的 `[skills]` 表在变空后会随之移除。
+- `sync --dry-run` 会显示变更但不写入。无法读取或写入的键会导致 sync 失败。
+- 对于 Agent 没有已知上限的 target，`listing_budget` 会被忽略并给出警告，该 target 照常同步。
+
 ### `include` / `exclude`（Target 过滤器） {#include--exclude-target-filters}
 
 使用逐 Target 的过滤器，控制在 **merge 和 copy 模式**下哪些 Skill 会被 sync。
@@ -437,6 +470,8 @@ targets:
 规则：
 - 匹配对象是 Target 的扁平化名称（例如 `team__frontend__ui`）
 - 匹配不到任何 skill 的 `include` 模式会被报告出来，因为这样的 target 什么都不会同步，还会删掉之前由正确模式链接的条目。即使 `target_naming: standard` 让 target 目录显示 SKILL.md 的裸名称，filters 用的仍是扁平化名称
+- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告，`doctor` 会把它们全部报告出来
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是无效配置，因为永远不会同步任何内容：`sync` 会跳过该 target 并报告错误，`status` 与 `doctor` 也会显示它，`target` 与 `project` 命令、target list TUI 和仪表板都会拒绝保存。没有 `include` 的 `exclude: ["*"]` 仍然可以使用
 - `include` 先被应用
 - `exclude` 在 include 之后应用
 - Pattern 语法使用 Go `filepath.Match`（`*`、`?`、`[...]`）
@@ -649,6 +684,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 可选，默认为 projects_git_exclude
+    extras:                  # 可选，属于该项目的 extras
+      - name: <name>
+        file: <file>         # 可选，与顶层 extra 相同
+        source: <dir>        # 可选，默认为 extras Source 下的 projects/<name>
+        targets:             # 可选，默认为该文件夹
+          - path: <dir>      # 相对于该文件夹，或绝对路径
 ```
 
 **示例：**
@@ -663,6 +705,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # 来自 extras/projects/api-server/AGENTS.md
 ```
 
 `targets` 中的每一项都是一个[受支持的 Target](./supported-targets.md)名称。Skillshare 会写入该工具在这个文件夹内的 project 路径，例如 `claude` 对应 `.claude/skills` 和 `.claude/agents`。不需要设置 `path`。
@@ -673,8 +718,10 @@ projects:
 - **缺失的文件夹会被跳过。** 全局 Skill 同步只用一条警告汇总缺失的项目文件夹数量，不会重新创建你已经移动或删除的项目。运行 `skillshare project list` 查看完整列表，或用 `skillshare project list --json` 读取各项的 `missing` 字段。
 - **`target` 和 `collect` 不会改动 projects。** `skillshare target` 只列出并编辑 `targets` 部分，`collect` 也不会把项目自己的 Skill 拉回 Source。使用 [`skillshare project`](/docs/reference/commands/project) 添加、编辑、同步或移除项目，也可以使用仪表盘的 **Projects** 页面。
 - 带有 `targets` frontmatter 字段的 Skill 会与工具进行匹配，因此 `targets: [claude]` 能到达 `shop-web@claude`。
+- **`git_exclude: true`** 会把 sync 放进该文件夹的内容列入 checkout 的 `.git/info/exclude`，使其在本机的 `git status` 中不出现。当 [`projects_git_exclude`](#projects-git-exclude) 开启时，`false` 可只为某一个项目关闭。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
+- **`extras`** 是属于该项目的 [extras](#extras)，字段与顶层 extra 相同。`source` 默认为 extras Source 下的 `projects/<name>`，相对的 `source` 以 extras Source 为基准解析。`targets` 默认为该文件夹，相对的 `path` 以该文件夹为基准解析，且不能超出该文件夹。目录 extra 不能在该文件夹本身使用 `symlink` 模式，因为那会把文件夹替换成链接。它们与其他 extras 一起同步（`sync --all`、`sync extras`），也随项目一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式出现，例如 `api-server@instructions`；只声明了 extras 的项目同样适用。文件夹缺失时不会写入任何内容。重命名项目时，默认的 `source` 会随名称一起移动，因此要保留同一个文件夹，请设置 `source`。它们会随项目一起移到本机注册表，也可以移回（`project localize`、`project share`），`project show` 会列出它们，`project remove` 会把它们从文件夹中移除。如果顶层目录 extra 的 source 文件夹包含某个项目 extra 的 source，它会把该项目的文件一并同步，因此 sync 会拒绝它；名为 `projects` 的顶层 extra 就属于这种情况，除非其中一个设置了 `source`。`skillshare extras` 用名称 `<project>@<extra>` 编辑它们，dashboard 则在项目的 **Extras** 标签页中编辑，target 路径相对于项目文件夹；参见[项目的 extras](/docs/reference/commands/extras#project-extras)。
 
-同样，这些文件夹下的 MCP server 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 中，以相同的文件夹作为 key。完整的分步设置参见 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)。
+同样，这些文件夹下的 MCP server 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 中，以相同的文件夹作为 key。设为 `global: false` 的 server 只会在 `use` 中列出它的文件夹里加载；参见[与选定的项目共享 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。完整的分步设置参见 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)。
 
 ### `projects_storage` {#projects-storage}
 
@@ -690,6 +737,16 @@ projects_storage: machine-local
 ```
 
 当你添加的文件夹很少存在于其他机器上时，请使用 `machine-local`。`skillshare project add --shared` 或 `--machine-local` 可为单个项目覆盖该设置，仪表板的 **添加项目** 对话框也以该设置作为初始值。已有的项目保持原位；用 `skillshare project share` 或 `skillshare project localize` 移动。参见[项目的保存位置](/docs/reference/commands/project#local-registrations)。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+每个项目 `git_exclude` 的默认值。为 `true` 时，sync 会在每个项目 checkout 中，把放进该 checkout 的内容列入其 `.git/info/exclude`。默认为 `false`。
+
+```yaml
+projects_git_exclude: true
+```
+
+项目自己的 `git_exclude`，或 `skillshare project edit --git-exclude` / `--no-git-exclude`，会覆盖该设置。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 ### `extras` {#extras}
 
@@ -746,9 +803,39 @@ Extras 在 Global mode 和 Project mode 下都可用。在 Project mode 下，So
 
 用法详情参见 [sync extras](/docs/reference/commands/sync#sync-extras)。
 
+### `bundles` {#bundles}
+
+被解包为独立 skills 和 MCP 服务器的 Agent Plugin。由 [`plugin unpack`](../commands/plugin.md#unpack) 和 dashboard 的 Plugins 页面写入；`plugin update` 和 `plugin check` 读取。Project config 有相同的键，其中 skills 放进 project 的 skills source。
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| 字段 | 必填 | 说明 |
+|-------|----------|-------------|
+| `source` | 是 | 读取 plugin 的目录、`owner/repo` 或 HTTPS Git URL |
+| `name` | 否 | 解包后 plugin 的名称（默认：`plugin`）；以字母或数字开头，之后可用字母、数字、`.`、`_` 或 `-`；在文件内唯一 |
+| `source_ref` | 否 | 要跟随的 Git 分支、标签或 commit |
+| `plugin` | 否 | source 含有多个 plugin 时，要解包哪一个 |
+| `into` | 否 | skills source 下接收 skills 的相对子目录 |
+| `skills` | 否 | skill 名称的 `include` 或 `exclude` 列表（不能同时使用）。`exclude: []` 表示选取所有 skills，包括之后新增的。省略 `skills` 则不解包任何 skill |
+| `mcp` | 否 | 服务器名称的 `include` 或 `exclude` 列表（不能同时使用），加上 `targets`，即服务器写入的 Agents。没有 `targets` 时，服务器遵循 MCP 默认值；`targets: []` 表示不写入任何 Agent。省略 `mcp` 则不解包任何服务器 |
+
+每个 bundle 写入的内容（所有权、commit、哈希）保存在本机的 state 中，而不在这个文件里。请用 `plugin unpack` 修改，不要手动编辑文件；无效的条目会使 `plugin check` 和 `plugin update` 失败、`plugin list` 给出警告，并指出该条目。
+
 ### `ignore`
 
-Sync 时要跳过的文件 glob pattern。
+Sync 时要跳过的文件 glob pattern。`diff` 比较 copy 模式的 target 时也会排除相同的文件。
 
 ```yaml
 ignore:
@@ -758,8 +845,11 @@ ignore:
 ```
 
 **默认 pattern：**
-- `**/.DS_Store`
-- `**/.git/**`
+- `.DS_Store`
+- `.git/`
+- `__pycache__/`
+
+后面的 `!` pattern 会重新包含路径，即使是被忽略文件夹中的文件：设置 `docs/` 和 `!docs/keep.md` 时，`docs/` 中只有 `docs/keep.md` 会被复制。像 `!*.md` 这样未锚定的否定 pattern 会重新包含每个被忽略文件夹中匹配的文件，因此 sync 也会遍历这些文件夹。
 
 ### `gitlab_hosts`
 
@@ -928,14 +1018,16 @@ Token 预算警告阈值。当 token 数量超过预算时，会在 `sync` 和 `
 context_budget:
   warn_always_loaded_tokens: 10000
   warn_on_demand_tokens: 100000
+  warn_mcp_tool_tokens: 30000
 ```
 
 | 字段 | 类型 | 默认值 | 说明 |
 |-------|------|---------|-------------|
 | `warn_always_loaded_tokens` | integer | `10000` | 当始终加载的 token 超过此值时警告。`0` 表示禁用 |
 | `warn_on_demand_tokens` | integer | `100000` | 当按需加载的 token 超过此值时警告。`0` 表示禁用 |
+| `warn_mcp_tool_tokens` | integer | `30000` | 当某个 MCP target（`mcp.targets` 中的 Agent，例如 `claude`，不是 skill target）的 MCP 工具定义在同一个位置超过此值时警告：全局列表，或每个 `mcp.projects` 根目录。数值来自 `mcp check --live`；尚未统计的 server 不计入。`0` 表示禁用 |
 
-省略时，采用默认值（10K / 100K）。使用 `skillshare sync --quiet` 可抑制警告。输出格式参见 [sync — Context Cost](/docs/reference/commands/sync#context-cost)。
+省略时，采用默认值（10K / 100K / 30K）。使用 `skillshare sync --quiet` 可抑制警告。输出格式参见 [sync — Context Cost](/docs/reference/commands/sync#context-cost)。
 
 ### `preserve_tilde_on_save`
 

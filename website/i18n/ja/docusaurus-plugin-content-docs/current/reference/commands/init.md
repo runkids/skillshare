@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。
 
-初回の sync では、source とバイト単位で同一のツール側 Skill フォルダはリンクに置き換えられます。内容が異なるフォルダは残して一覧表示します。`skillshare sync --force` で置き換えられます。
+初回の sync では、source とバイト単位で同一のツール側 Skill フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。内容が異なるフォルダや、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
 
 ### ターミナルがない場合
 
@@ -69,14 +69,14 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 
 `--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
-`init` は Skill の source ディレクトリと、それに並ぶ `agents/` ディレクトリを一度に作成するため、両方のリソース種別がすぐに使える状態になります。agents ディレクトリはサイレントに作成されます — 追加のプロンプトやフラグはありません。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
+`init` が作成するのは Skill の source ディレクトリのみです。その隣の `agents/` ディレクトリは、`skillshare install` など agent を追加する最初のコマンドによって作成されます。agent を手動で書く場合は、先にフォルダを作成してください。`--git-root agents` を指定した場合は、git で管理するために init が作成します。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
 
 :::info universal Target
 いずれかの AI CLI が検出されると、`init` は自動的に **universal** Target（`~/.agents/skills`）を推奨します。これは、互換性のあるすべての agent に一括で Skill を提供するために [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）が使用する共有ディレクトリです。
 :::
 
 :::tip agents source path
-agents source のデフォルトは `<source parent>/agents`（デフォルトインストールの場合は `~/.config/skillshare/agents/`）です。`config.yaml` で `agents_source:` を設定すると場所を上書きできます。project mode では常に project ディレクトリ内の `agents/` を使用し、`agents_source` は無視されます。Agent 対応の Target（Claude、Cursor、Augment、OpenCode）は `skillshare sync` を実行すると自動的に agent を取り込みます。
+agents source のデフォルトは `<source parent>/agents`（デフォルトインストールの場合は `~/.config/skillshare/agents/`）です。`config.yaml` で `agents_source:` を設定すると場所を上書きできます。project mode では常に project ディレクトリ内の `agents/` を使用し、`agents_source` は無視されます。[エージェントをサポートする target](/docs/understand/agents#supported-targets)は `skillshare sync` を実行すると自動的に agent を取り込みます。
 :::
 
 ## Project Mode
@@ -89,19 +89,21 @@ skillshare init -p --targets claude,cursor  # ツールを指定
 skillshare init -p --visible                    # 可視の skillshare/ ディレクトリを使用
 ```
 
+インタラクティブなリストにはすべてのツールが表示されます。最初に project 内で見つかったツール（最初からチェック済み）、次に `universal`（`.agents/skills`、多くのツールで共有）、その後に残りのツールが並びます。`/` を押すと絞り込めます。
+
 ### 実行される処理
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-init 後は、project ディレクトリ（`skills/` と `agents/` の両方）を git にコミットしてください。`--visible` を使うと `.skillshare/` の代わりに `skillshare/` を作成します。完全なガイドは [Project Setup](/docs/how-to/sharing/project-setup) を参照してください。
+init 後は、project ディレクトリ（`skills/`、および agent を追加した後は `agents/`）を git にコミットしてください。`--visible` を使うと `.skillshare/` の代わりに `skillshare/` を作成します。完全なガイドは [Project Setup](/docs/how-to/sharing/project-setup) を参照してください。
 
 ## Discover モード
 

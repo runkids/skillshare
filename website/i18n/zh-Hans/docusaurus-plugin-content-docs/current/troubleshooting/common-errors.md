@@ -139,6 +139,13 @@ skillshare target codex --skills=false
 
 在仪表板中，**Sync** 页面会显示同样的警告，并提供一个按钮，用来停止为该 Target 同步 skills。让两个 Target 使用相同的过滤器、mode 和 target naming 也同样可行。
 
+如果其中一个是未声明 skills 的已注册项目的 target，它不写入任何内容，但每次 sync 仍会 prune 该文件夹，因此 `sync` 会改为说明这一点，解决方法是停止其他 target：
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 已注册项目的 target（`<project>@<tool>`）没有单独的 skills 开关，因为项目的 skills 设置作用于它的所有 target。此时命令只会把该工具从项目中移除：`skillshare project edit <root> --target <其余工具>`；如果它是项目唯一的 target，则为 `skillshare project edit <root> --no-skills`。
 
 ### `sync seems stuck or slow`
@@ -427,6 +434,21 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 
 参见 [Environment Variables — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls)。
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**原因：** 该 repository 用 [Git LFS](https://git-lfs.com) 存放视频等大文件。你的 Git 配置要求由 Git LFS 下载这些文件，但电脑上没有安装 `git-lfs`，所以下载中断。
+
+**解决方式：** 安装 Git LFS 后再安装一次：
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows 已内置 Git LFS。
+
+如果消息说的是文件 *could not be downloaded*，说明 Git LFS 已安装，但 repository 的存储拒绝了下载，例如所有者的 Git LFS 额度已用完。请稍后重试，或联系 repository 所有者。
+
 ### `invalid skill: SKILL.md not found`
 
 **原因：** 该 Source 没有有效的 SKILL.md 文件。
@@ -453,6 +475,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>`（tracked 仓库）
+
+**原因：** tracked 仓库的检出处于所记录分支以外的其他分支，或处于 detached HEAD。pull 会把 upstream 合并进当前检出的分支，因此 `update` 会跳过该仓库并以错误退出，加上 `--force` 也一样。`check` 会报告同样的原因。
+
+**解决方式：**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 后面的分支
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` 和 `skillshare install` 现在会针对 git 失败（身份验证、SSL、分支分歧）显示可操作的错误信息，而不是原始退出码。
 :::
@@ -476,7 +509,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**原因：** 该 Skill 中含有不可见的 Unicode 字符，可能是复制粘贴产生的残留，也可能是刻意混淆。
+**原因：** 该 Skill 中含有不可见的 Unicode 字符，可能是复制粘贴产生的残留，也可能是刻意混淆。两个表情符号之间的零宽连接符（用于组合家庭等表情符号）不会被报告（参见[Audit Engine](/docs/understand/audit-engine)）。
 
 **解决方式：** 用能显示隐藏字符的编辑器打开文件并移除它们，或者如果信任该来源，可以强制安装。
 
@@ -557,9 +590,9 @@ skillshare sync --force
 
 **原因：** 多个 Skill 使用了相同的 `name` 字段，并且落在同一个 Target 上。
 
-**解决方式：** 在 SKILL.md 中重新命名其中一个，或用 `include`/`exclude` 过滤器把它们分流到不同的 Target：
+**解决方式：** 重新命名其中一个（文件夹和 SKILL.md 中的名称），或用 `include`/`exclude` 过滤器把它们分流到不同的 Target：
 ```yaml
-# 选项 1：在 SKILL.md 中加上命名空间
+# 选项 1：文件夹和 SKILL.md 中的名称一起改
 name: team-a-skill-name
 
 # 选项 2：用过滤器分流（global 配置）
@@ -590,7 +623,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**原因：** 你执行了 `skillshare sync`（或 `skillshare sync agents`），而某些配置的 Target 没有定义 agents 目录。只有 Claude、Cursor、Augment 和 OpenCode 内置了 agents 路径；其他 Target 在 agent 同步时会被自动跳过。
+**原因：** 你执行了 `skillshare sync`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而某些 Target 没有定义 agents 目录。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 内置了 agents 路径；其他 Target 会被跳过。
 
 **解决方式：**
 
@@ -606,6 +639,8 @@ targets:
 ```
 
 然后重新执行 `skillshare sync agents`。
+
+3. 对于用 [`skillshare project`](/docs/reference/commands/project) 注册的项目，警告表示它的所有工具都没有 project agents 文件夹，因此它的 agents 无处可去。这些工具的文件夹是内置的，因此 `config.yaml` 无法为它们添加：可以保留该警告，用 `skillshare project edit <name> --target ...` 移除这些工具，或用 `--no-agents` 关闭 agents。
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -644,7 +679,7 @@ skillshare install <repo> --kind agent --all --force
 1. 文件放错了位置。它必须位于 agents source 的根目录：`~/.config/skillshare/agents/.agentignore`（Global mode）或 `.skillshare/agents/.agentignore`（Project mode）。
 2. 你的匹配规则命中了非预期的路径片段——该文件使用 [gitignore 语法](https://git-scm.com/docs/gitignore)。
 
-**解决方式：** 用 `skillshare doctor` 确认文件路径，并重新检查匹配规则。agent 是按 basename（不含 `.md`）匹配的，所以 `draft-*` 会匹配 `draft-experiment.md`。可以用 `skillshare disable <agent> --kind agent` 让 CLI 帮你写入该条目。
+**解决方式：** 用 `skillshare doctor` 确认文件路径，并重新检查匹配规则。规则匹配的是 agent 的文件路径（包含 `.md`）：`draft-*` 会匹配 `draft-experiment.md`，但手写的 `draft-experiment` 这一行什么也匹配不到。可以用 `skillshare disable <agent> --kind agent` 让 CLI 帮你写入该条目，它会补上 `.md`。
 
 ---
 
@@ -671,7 +706,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。
+本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
 
 ---
 

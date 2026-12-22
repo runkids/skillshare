@@ -26,6 +26,7 @@ func (s *Server) piExtensionsService(w http.ResponseWriter, name string) (*plugi
 	case tc.ProjectRoot() != "":
 		// A project of the global config, named <project>@pi.
 		if _, tool, _ := config.SplitProjectTarget(name); tool == "pi" {
+			service.GlobalConfigPath = service.ConfigPath // Inherited packages belong to the global Pi store.
 			service.ProjectRoot, service.Accounts, target = tc.ProjectRoot(), nil, "pi"
 		} else {
 			found = false
@@ -83,6 +84,8 @@ func (s *Server) handlePiExtensionsPreview(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) handlePiExtensionsApply(w http.ResponseWriter, r *http.Request) {
+	// A read that ran while the Agent changed must not answer the reads after it.
+	defer s.pluginReads.Forget()
 	var body piExtensionsRequest
 	if !decodePluginRequest(w, r, &body) {
 		return

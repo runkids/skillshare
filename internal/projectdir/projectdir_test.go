@@ -143,6 +143,15 @@ func TestFindPartial(t *testing.T) {
 		}
 	})
 
+	t.Run("visible directory with an anchored gitignored config", func(t *testing.T) {
+		root := t.TempDir()
+		writeGitignore(t, filepath.Join(root, Visible), "/logs/\n/config.yaml\n")
+
+		if _, ok := FindPartial(root); !ok {
+			t.Fatal("FindPartial() did not report a shared repository that ignores /config.yaml")
+		}
+	})
+
 	t.Run("visible directory with an unrelated gitignore", func(t *testing.T) {
 		root := t.TempDir()
 		writeGitignore(t, filepath.Join(root, Visible), "# config.yaml\nbuild/\nnotes.md\n")

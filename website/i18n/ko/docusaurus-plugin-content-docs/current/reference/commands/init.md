@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo**는 두 번째 머신용입니다. 아무것도 쓰지 않고 먼저 저장소를 확인해 구조를 판단합니다. `--git-root root`로 push한 저장소는 skillshare 폴더 전체가 되고, skill이 `skills/` 폴더에 있는 저장소는 그 폴더를 source로 사용합니다. 이 머신과 저장소 양쪽에 있는 같은 이름의 skill은 저장소 버전을 사용합니다. 이 머신에만 있는 skill은 유지할지 묻고, 다음 `skillshare push` 때 저장소에 추가됩니다.
 
-첫 sync에서 source와 바이트 단위로 같은 도구 쪽 skill 폴더는 링크로 바뀝니다. 내용이 다른 폴더는 유지하고 목록으로 보여 주며, `skillshare sync --force`로 바꿀 수 있습니다.
+첫 sync에서 source와 바이트 단위로 같은 도구 쪽 skill 폴더는 링크로 바뀝니다. 폴더는 먼저 trash로 옮겨지며, trash 정리로 삭제될 때까지(7일) `skillshare trash list`의 `replaced-by-init/<tool>/` 아래에 표시됩니다. `trash restore`는 source로 복원하는데 source에는 같은 skill이 이미 있으므로, 이 항목은 복원할 수 없습니다. 필요하면 trash 폴더에서 직접 복사하세요. 내용이 다른 폴더와 다른 도구가 skill과 같은 이름으로 둔 링크는 유지하고 목록으로 보여 주며, `skillshare sync --force`로 바꿀 수 있습니다. 도구에 agent와 같은 이름의 파일이 이미 있으면 같은 방식으로 유지하고 목록으로 보여 주며, `skillshare sync agents --force`로 바꿀 수 있습니다.
 
 ### 터미널이 없을 때
 
@@ -69,14 +69,14 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 
 `--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
 
-`init`은 skill source 디렉터리 **와** `agents/` 형제 디렉터리를 한 단계에서 생성하므로, 두 종류의 리소스 모두 즉시 사용할 준비가 됩니다. agents 디렉터리는 별도의 프롬프트나 플래그 없이 조용히 생성됩니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
+`init`은 skill source 디렉터리만 생성합니다. 그 옆의 `agents/` 디렉터리는 `skillshare install`처럼 agent를 추가하는 첫 명령이 생성합니다. agent를 직접 작성하려면 먼저 폴더를 만드세요. `--git-root agents`를 지정하면 git으로 관리하기 위해 init이 만듭니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
 
 :::info Universal target
 AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/skills`)을 추천합니다. 이는 [vercel-labs/skills](https://github.com/vercel-labs/skills)(`npx skills list`)가 사용하는 공유 디렉터리로, 호환되는 모든 agent에 한 번에 skill을 제공합니다.
 :::
 
 :::tip Agents source path
-agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. Agent를 지원하는 target(Claude, Cursor, Augment, OpenCode)은 `skillshare sync`를 실행하면 agent를 자동으로 인식합니다.
+agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync`를 실행하면 agent를 자동으로 인식합니다.
 :::
 
 ## Project Mode
@@ -89,19 +89,21 @@ skillshare init -p --targets claude,cursor  # Choose the tools
 skillshare init -p --visible                    # Use a visible skillshare/ directory
 ```
 
+대화형 목록에는 모든 도구가 표시됩니다. 프로젝트에서 찾은 도구가 선택된 상태로 맨 앞에 오고, 그다음 `universal`(`.agents/skills`, 여러 도구가 공유), 나머지 도구가 이어집니다. `/`를 눌러 필터링할 수 있습니다.
+
 ### 동작 과정
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-init 이후, 프로젝트 디렉터리를 git에 commit하세요 (`skills/`와 `agents/` 모두). `.skillshare/` 대신 `skillshare/`를 생성하려면 `--visible`을 사용하세요. 전체 가이드는 [Project Setup](/docs/how-to/sharing/project-setup)을 참고하세요.
+init 이후, 프로젝트 디렉터리를 git에 commit하세요 (`skills/`, 그리고 agent를 추가한 뒤에는 `agents/`도). `.skillshare/` 대신 `skillshare/`를 생성하려면 `--visible`을 사용하세요. 전체 가이드는 [Project Setup](/docs/how-to/sharing/project-setup)을 참고하세요.
 
 ## Discover Mode
 

@@ -132,19 +132,21 @@ Source link 檢查在 global 與 project mode 都會執行。source 根目錄依
 
 每個 target 會顯示 **skills** 與 **agents**（若有設定 agents）的子項目：
 - Skills：路徑、同步模式、同步狀態、共用/本機數量
-  - 「N skills not synced」只統計 `sync` 會放置的 skill；`sync` 刻意略過的（`standard` 或 `prefixed` 命名下名稱無效，或名稱衝突）不計入
+  - 「N skills not synced」只統計 `sync` 會放置的 skill；`sync` 刻意略過的（`standard` 或 `prefixed` 命名下名稱無效）不計入
 - Agents：同步模式、已連結數量、飄移偵測。在沒有開啟 Developer Mode 的 Windows 上，`merge` 會顯示為 `copy`；最新的受管理副本會算作已連結。skillshare 不擁有、但內容相同的本機檔案會被保留。在 copy fallback 中，agent 計數會以 `local preserved` 分開顯示，例如 `0/1 linked, 1 local preserved`。
 - 沒有損壞的 symlinks
 - 針對非預期本機衝突的重複 skill 檢查：
   - `merge` 模式：跳過（本機 skills 屬於預期情況）
   - `copy` 模式：由 manifest 管理的副本會被忽略；只有本機衝突的副本會被警告
-- 有效的 include/exclude glob patterns
+- 重名 skill：在 `standard` 或 `prefixed` 命名下，target 同步的兩個 skill 有相同的 `name:`。sync 會讓它們改用完整路徑名稱，但依名稱載入 skill 的工具可能只載入其中一個，所以 doctor 會警告並列出它們
+- Skills 與 agents 的 include/exclude filters：無效的 glob pattern 會回報錯誤。在 source 中比對不到任何內容的 `include` 模式，以及把 `include` 選中的內容全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）都會給出警告並標明 target，因為該 target 什麼都得不到。`--json` 會把它們回報為 `skills_filter_<target>` 與 `agents_filter_<target>` 檢查
+- `include` 清單搭配只由 `*` 組成的 `exclude` 模式（例如 `exclude: ["*"]`）是錯誤，因為 sync 會拒絕該 target
 - Naming 與 mode：在 copy 以外的 mode 下解析為 `prefixed` 的 target 會被標為錯誤，因為 sync 會略過它
 - 適用時提供資訊層級的每個 target 相容性提示（範例 target 優先順序：`cursor` → `antigravity` → `copilot` → `opencode`；若這些 targets 都不存在則不會顯示提示）
 
 ### Path Overlap
 
-Doctor 會在兩類重複 skill 風險到達 runtime picker 之前先標示出來：
+Doctor 會在三類重複 skill 風險到達 runtime picker 之前先標示出來：
 
 **`shared_target_paths`**——當兩個或以上已啟用的 targets 解析到同一個主要路徑時觸發。常見原因：同時啟用 `universal` 以及一個會寫入 `~/.agents/skills` 的工具（例如 `warp`、`witsy`）。
 
@@ -165,6 +167,8 @@ Doctor 會在兩類重複 skill 風險到達 runtime picker 之前先標示出�
 
 已登錄專案的 target（`<project>@<tool>`）沒有單獨的 skills 開關，因為專案的 skills 設定作用於它的所有 target。此時指令只會把該工具從專案中移除：`skillshare project edit <root> --target <其餘工具>`；若它是專案唯一的 target，則為 `skillshare project edit <root> --no-skills`。
 
+未宣告 skills 的專案仍為每個工具保留一個 target，每次 sync 都會 prune 其他 target 連結到該資料夾的 skills。這類 target 共用資料夾時，doctor 會改為說明這點（而不是「different settings」），保留專案的 target，並建議停止其他 target；若共用路徑只有這一類，訊息不再警告重複的 skills。
+
 **`cross_target_discovery`**——當某個已啟用 target 的 runtime 文件說明它也會掃描另一個已啟用 target 寫入的目錄時觸發。例如，從舊設定沿用下來的 config 仍將 `codex` 指向舊的 `~/.codex/skills`，而 `universal` 則寫入 `~/.agents/skills`——這個目錄 Codex 同樣會讀取。兩者都啟用時，Codex 就會在自己的內容之外，額外看到 universal 的內容。
 
 ```text
@@ -183,7 +187,7 @@ OpenCode 在 `~/.claude/skills`、`~/.agents/skills` 和自己的資料夾之間
 
 如果寫入方（例如 `claude`）使用 symlink mode 而 `opencode` 沒有，那個資料夾就是 source 本身，檢查無法判斷 OpenCode 會從中載入哪些 skill，因此顯示一般的警告。
 
-解決方式：把這些 skill 也同步給 `opencode`，或在執行 OpenCode 的環境設定 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，連 `.agents/skills` 也略過）。skillshare 只看得到自己的環境：執行 skillshare 的環境也設定了這個變數時，`doctor`、`sync` 和 dashboard 會把該資料夾當成已略過，`doctor` 也會註明：
+解決方式：如果 `opencode` 收到的 skill 都也會同步到它會讀的資料夾，就關掉它的 Skills 同步（`skillshare target opencode --skills=false`，或儀表板目標頁的 **同步 Skills 到 opencode** 開關），讓它改用那個資料夾的 skill；suggestion 也會這樣提示。否則把這些 skill 也同步給 `opencode`。兩種情況都可以改為在執行 OpenCode 的環境設定 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，連 `.agents/skills` 也略過）。skillshare 只看得到自己的環境：執行 skillshare 的環境也設定了這個變數時，`doctor`、`sync` 和 dashboard 會把該資料夾當成已略過，`doctor` 也會註明：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -191,13 +195,49 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 如果 OpenCode 是從其他環境啟動（例如桌面捷徑），那邊也要設定這個變數。
 
-`shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode` 還會看每個 target 拿到哪些 skill。
+OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾（在 project 中還有 `claude` 的資料夾）載入了自己資料夾沒有的 skill 時才警告。OMP 只在 `skills.enableClaudeUser` 設定開啟時才讀 `~/.claude/skills`，預設是關閉的，所以 skillshare 不計入這個資料夾。
+
+JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.claude/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾（在 project 中還有 `claude` 的資料夾）載入了自己資料夾沒有的 skill 時才警告。
+
+`shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode`、`omp`、`claw` 和 `jcode` 還會看每個 target 拿到哪些 skill。
+
+在全域模式下，`cross_target_discovery` 也會拿[已登錄專案](./project.md)的每個 target，對照其工具在該專案裡讀取的資料夾來檢查：`app@goose` 會讀取 `app@claude` 寫入的 `.claude/skills`。全域 `sync` 與 dashboard 也會計入這些重疊。共用同一資料夾的工具合為一個 target，它會讀取每個工具讀取的內容；只有所有工具都按名稱只保留一個 skill 時，才視為如此。專案的 target 無法單獨移除，所以建議會如上所述，把該工具從專案中移除。
+
+**`cross_scope_skill_names`**——當某個專案資料夾為某個工具提供的 skill，與該工具同樣會讀取的全域資料夾中另一個 skill 同名（資料夾名稱或 `name:`）時觸發，例如 `~/.claude/skills` 與專案的 `.claude/skills`。skillshare 會同時寫入兩者。工具載入哪一個由工具自己的規則決定，所以編輯其中一份，實際執行的不一定是它。在 global 模式下，此檢查會將[已註冊的專案](./project.md)與 global targets 比較；`doctor -p` 則將專案與 global config 比較，沒有 global config 時會略過此檢查。同步到兩個範圍的同一個 skill、或內容相同的副本不會被回報。symlink 模式的 targets 會被略過。[其他帳號的 target](../targets/configuration.md#agent-config-dir) 以自己的名稱檢查：它讀取 Agent 讀取的資料夾，但用自己 config 目錄下的 skills 資料夾取代預設帳號的，專案資料夾則與 Agent 相同。
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+解決方式：為每一對中的其中一個重新命名（其資料夾名稱與 SKILL.md 中的 `name:`），或用 include/exclude 篩選器讓其中一個不進入該資料夾。
+
+**`project_git_exclude`**——在 global 模式下，當某個[已註冊的專案](./project.md)開啟了 [`git_exclude`](./project.md#git-exclude) 時執行。它會對不在 Git 工作樹內的專案資料夾提出警告，也會對儲存庫已經追蹤、`info/exclude` 無法隱藏的放入路徑提出警告。沒有這樣的專案時，此檢查不會執行。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解決方式：如果該檔案不應 commit，就停止追蹤它（`git rm --cached`）；如果要保留，就接受它的變更會顯示在 `git status` 中。
 
 ### Version
 
 - CLI 版本
-- skillshare skill 版本；有較新的 skill 發布時會提出警告（`skillshare upgrade --skill`）
+- skillshare skill 版本；有較新的 skill 發布時會提出警告（`skillshare upgrade --skill`），被 `.skillignore` 停用時也會提出警告（`skillshare enable skillshare`）
 - 檢查是否有可用更新
+
+### 重複安裝 {#duplicate-installs}
+
+當同一個 skill 從相同的儲存庫與路徑被安裝多次（不論分支）時提出警告，例如一次安裝在頂層，一次安裝到群組資料夾中。每個副本都有自己的資料夾與名稱，因此所有副本都會同步到每個 target，而針對某個副本名稱寫下的 target exclude 對其他副本不會生效。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+建議執行的 `skillshare disable` 會保留每個 skill 的第一個副本；若有位於資料夾內的副本，則保留該副本。已停用的副本、tracked 儲存庫與本機 skill 不計入，因此每個 skill 只剩一個已啟用的副本後警告就會消失。dashboard 的 Skills 頁面也能依 skill 做同樣的選擇，並可先比較各副本的檔案。
 
 ### Skill Integrity
 
@@ -255,6 +295,7 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 - Skill 層級的 `targets:` 欄位驗證（對未知的 target 名稱發出警告）
 - 上次備份時間戳（global mode）
 - Trash 狀態（項目數量、總大小、最舊項目的存放時間）
+- Skill 清單上限（global mode）：state 目錄下的 `listing/pending.json` 日誌或 `listing/state.json` 記錄無法讀取時會回報錯誤，在修復之前，每次 global `sync` 都無法寫入 Agent 的[清單鍵](./sync.md#skill-listing-limits)；否則在 skillshare 寫入過鍵時，顯示寫入了多少個鍵
 - Targets 中損壞的 symlinks。若 source 連結的目標無法使用（例如未掛載的硬碟），其背後的 target 連結會另外以警告回報：`N links behind an unavailable source link, kept until it is back`，且不會建議 prune：`sync` 是刻意保留它們的，而 `doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而非 `error`。
 
 :::note Project Mode
@@ -303,6 +344,10 @@ skillshare sync  # Will prune orphaned symlinks
 ```
 
 如果該行顯示的是 `behind an unavailable source link, kept until it is back`，代表這個 skill 位於某個[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後，而其目標目前不在。沒有東西需要 prune：掛載硬碟或還原 checkout 後，執行 `skillshare sync` 即可。
+
+已跟進的 source 連結無法存取時，`sync` 不會 prune 任何東西，所以原本會被 prune 的損壞連結會顯示為 `broken symlink kept while a source link is unavailable`，回報為警告而非錯誤。連結恢復後，`sync` 就會移除它。
+
+如果該行顯示的是 `broken link skillshare did not create, kept`，代表這個連結指向 source 之外，且 manifest 沒有記錄，是其他工具或你自己建立的。`sync` 會保留它，`doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而不是 `error`。如果這個連結已經沒用，請自行刪除。如果損壞的連結所用的名稱在 manifest 中有記錄，而 source 中已沒有 skill 使用這個名稱，`sync` 會清除它，所以會回報為 broken symlink。
 
 ### "Skills without SKILL.md"
 
@@ -361,6 +406,8 @@ Next
 
 透過 `nix profile` 安裝時，Next 行顯示 `nix profile upgrade skillshare`。由 NixOS 或 Home Manager 提供 skillshare 時，Update 行會提示更新 Nix 設定並重新建置，不顯示對應的 Next 行。
 
+透過 uv、pipx 或 pip 安裝時，Next 行顯示對應安裝工具的指令，例如 `uv tool upgrade skillshare-cli`。
+
 ## JSON 輸出
 
 在 CI pipelines 與自動化中使用 `--json` 取得機器可讀輸出：
@@ -387,6 +434,8 @@ skillshare doctor --json
 
 部分警告類檢查（例如 `shared_target_paths`、`cross_target_discovery`）還會包含一個可選的 `suggestions` 陣列，提供可執行的補救步驟。若無建議可提供，此欄位會省略。
 
+`cross_target_discovery` 還會在可選的 `overlaps` 陣列列出重疊，每個目標額外讀取的資料夾一項：`scanner`、寫入方 `targets`、`path`、從那裡載入的 `skills`、無法判斷時的 `unknown`、關掉 scanner 的 Skills 同步也不會少 skill 時的 `turn_off_skills`，以及能用環境變數讓工具略過該資料夾時的 `skip_var`。`details` 的最後幾行逐項描述同樣的重疊。
+
 ### 結束代碼
 
 | 條件 | 結束代碼 |
@@ -405,7 +454,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-Web dashboard 中的 **Health Check** 頁面（`skillshare ui`）提供 `doctor --json` 的視覺化版本，具備篩選開關與可展開的詳細內容。
+Web dashboard（`skillshare ui`）中 **Settings** 底下的 **Health** 分頁顯示與 `doctor --json` 相同的檢查，依類別列出並具備篩選開關。被回報多次的檢查（例如每個失效連結各回報一次 bundled reference）只顯示為一項；選取後可看到依檔案分組的所有結果。此頁面以檢查而非結果計數，因此合計可能少於 `doctor` 的摘要。
 :::
 
 ## 另請參閱

@@ -30,6 +30,23 @@ func ResolveSymlink(path string) string {
 	return path
 }
 
+// SameDir reports whether two paths name one directory. Filesystem identity also
+// recognizes a symlink or a case alias on a case-insensitive volume.
+func SameDir(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
+		return true
+	}
+	resolve := func(path string) string {
+		if real, err := filepath.EvalSymlinks(path); err == nil {
+			return real
+		}
+		return filepath.Clean(path)
+	}
+	return PathsEqual(resolve(a), resolve(b))
+}
+
 // resolveExisting resolves symlinks in the longest existing prefix of path and
 // appends the part that does not exist yet.
 func resolveExisting(path string) string {
@@ -116,6 +133,9 @@ func PathHasPrefix(path, prefix string) bool {
 //   - path is not under the home prefix (strict match on home + separator)
 //   - path already starts with ~
 //
+// The folded form always uses / so a config saved on Windows also resolves on
+// macOS and Linux, where \ is part of a file name.
+//
 // On Windows ~ is increasingly accepted but not universally honored by shells;
 // we still fold to keep behavior parallel across OSes (downstream consumers
 // already expand via ExpandPath/normalizeTargetPath).
@@ -144,7 +164,17 @@ func FoldHomePathWith(path, home string) string {
 	}
 	sep := string(filepath.Separator)
 	if PathHasPrefix(path, home+sep) {
-		return "~" + path[len(home):]
+		return "~" + filepath.ToSlash(path[len(home):])
+	}
+	return path
+}
+
+// SlashTildePath writes a ~ path with /, the one spelling every OS reads. Other
+// paths are returned as they are. Outside Windows it changes nothing, because \
+// is part of a file name there.
+func SlashTildePath(path string) string {
+	if HasTildePrefix(path) {
+		return filepath.ToSlash(path)
 	}
 	return path
 }

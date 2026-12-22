@@ -81,6 +81,9 @@ func TestSensitiveEvidence(t *testing.T) {
 		{"x.php", `unserialize($data);`, "unsafe-deserialization-php", SeverityHigh},
 		{"x.rb", `Marshal.load(data)`, "unsafe-deserialization-ruby", SeverityHigh},
 		{"x.js", `require('node-serialize').unserialize(data)`, "unsafe-deserialization-js", SeverityHigh},
+		{"x.cjs", `require('node-serialize').unserialize(data)`, "unsafe-deserialization-js", SeverityHigh},
+		{"x.mjs", `fetch("http://[fd12::1]/")`, "ssrf-internal-0", SeverityMedium},
+		{"x.tsx", "fetch(`https://${host}/admin`)", "ssrf-dynamic-0", SeverityMedium},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file+tc.code, func(t *testing.T) {
@@ -493,6 +496,218 @@ func TestSensitiveMaintainerRegressions(t *testing.T) {
 	} {
 		if got := hasRule(ScanContentWithRules([]byte(tc.line), tc.file, rules), tc.id); got != tc.want {
 			t.Errorf("%s: %s present=%v, want %v", tc.file, tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestMetadataCodeModuleFilesNotFenceLabels(t *testing.T) {
+	for _, ext := range []string{"mjs", "cjs", "mts", "cts", "jsx", "tsx"} {
+		if !metadataCodeFile("app." + ext) {
+			t.Errorf("app.%s should be a source file", ext)
+		}
+		if metadataCodeFence(ext) {
+			t.Errorf("fence label %q should keep prose severity", ext)
+		}
+	}
+}
+
+func TestMetadataCodeFenceFileLabels(t *testing.T) {
+	for _, label := range []string{"python:fetch.py", "scripts/run.sh"} {
+		if !metadataCodeFence(label) {
+			t.Errorf("fence label %q should be code", label)
+		}
+	}
+}
+
+// Issue #1371: a metadata literal that only feeds a membership check still
+// blocks, but the finding must show where the value is used so a reviewer
+// does not have to trace the constant by hand.
+func TestMetadataFindingShowsUsage(t *testing.T) {
+	rules := sensitiveRules(t)
+	guard := "_BLOCKED_METADATA_HOSTS = frozenset({\n" +
+		"    \"metadata.google.internal\",\n" +
+		"})\n\n" +
+		"def allowed(host):\n" +
+		"    return host not in _BLOCKED_METADATA_HOSTS\n"
+	findings := ScanContentWithRules([]byte(guard), "guard.py", rules)
+	if len(findings) != 1 || findings[0].RuleID != "ssrf-metadata-0" || findings[0].Line != 2 {
+		t.Fatalf("want one metadata finding at guard.py:2, got %+v", findings)
+	}
+	if findings[0].Severity != SeverityCritical {
+		t.Fatalf("membership check alone must not lower severity, got %s", findings[0].Severity)
+	}
+	data, err := json.Marshal(findings[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		RelatedLocations []struct {
+			File    string `json:"file"`
+			Line    int    `json:"line"`
+			Kind    string `json:"kind"`
+			Snippet string `json:"snippet"`
+		} `json:"relatedLocations"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.RelatedLocations) != 1 {
+		t.Fatalf("want one related location in JSON, got %s", data)
+	}
+	rel := decoded.RelatedLocations[0]
+	if rel.File != "guard.py" || rel.Line != 6 || rel.Kind != "membership-check" ||
+		!strings.Contains(rel.Snippet, "host not in _BLOCKED_METADATA_HOSTS") {
+		t.Fatalf("unexpected related location %+v", rel)
+	}
+
+	// The skill scan path attaches the same context.
+	dir := t.TempDir()
+	for name, content := range map[string]string{"SKILL.md": "# Test", "guard.py": guard} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := ScanSkillWithRules(dir, rules)
+	if err != nil || len(result.Findings) != 1 {
+		t.Fatalf("skill scan: %+v, %v", result, err)
+	}
+	if got := result.Findings[0].RelatedLocations; len(got) != 1 || got[0].Line != 6 {
+		t.Fatalf("skill scan related locations: %+v", got)
+	}
+}
+
+func TestMetadataFindingUsageCases(t *testing.T) {
+	rules := sensitiveRules(t)
+	// Explicit guard: the literal is compared on the finding line itself.
+	explicit := "def allowed(host):\n" +
+		"    if host == \"metadata.google.internal\":\n" +
+		"        return False\n" +
+		"    return True\n"
+	findings := ScanContentWithRules([]byte(explicit), "guard.py", rules)
+	if len(findings) != 1 || findings[0].Severity != SeverityCritical {
+		t.Fatalf("explicit guard must still block, got %+v", findings)
+	}
+	data, _ := json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"comparison"`) || !strings.Contains(string(data), `"line":2`) {
+		t.Fatalf("explicit guard usage missing from JSON: %s", data)
+	}
+
+	// Mixed use: the same value also reaches a request. Both findings stay
+	// CRITICAL; the guard finding still points at its membership check.
+	mixed := "_BLOCKED = {\"metadata.google.internal\"}\n" +
+		"def allowed(host):\n" +
+		"    return host not in _BLOCKED\n" +
+		"requests.get(\"http://metadata.google.internal/latest\")\n"
+	findings = nil
+	for _, f := range ScanContentWithRules([]byte(mixed), "guard.py", rules) {
+		if f.RuleID == "ssrf-metadata-0" {
+			findings = append(findings, f)
+		}
+	}
+	if len(findings) != 2 {
+		t.Fatalf("want guard and request findings, got %+v", findings)
+	}
+	for _, f := range findings {
+		if f.Severity != SeverityCritical {
+			t.Fatalf("mixed use must stay CRITICAL, got %+v", f)
+		}
+	}
+	data, _ = json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"membership-check"`) {
+		t.Fatalf("mixed guard usage missing from JSON: %s", data)
+	}
+
+	// A variable named like a blocklist proves nothing on its own: a plain
+	// reference is shown as a reference, never dressed up as a guard.
+	unused := "_BLOCKED = {\"metadata.google.internal\"}\nprint(_BLOCKED)\n"
+	findings = ScanContentWithRules([]byte(unused), "guard.py", rules)
+	if len(findings) != 1 || findings[0].Severity != SeverityCritical {
+		t.Fatalf("unused blocklist must still block, got %+v", findings)
+	}
+	data, _ = json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"reference"`) {
+		t.Fatalf("plain reference should be shown as a reference: %s", data)
+	}
+}
+
+// Review follow-ups on the usage tracing: subscripting is not a membership
+// check, a local variable shadowing the module name neither hides later
+// uses of the module binding nor contributes its own uses, and tracing
+// many findings in one file must not rescan the file per finding.
+func TestMetadataFindingUsageReviewCases(t *testing.T) {
+	rules := sensitiveRules(t)
+	related := func(content, file string) []RelatedLocation {
+		t.Helper()
+		findings := ScanContentWithRules([]byte(content), file, rules)
+		if len(findings) != 1 || findings[0].RuleID != "ssrf-metadata-0" {
+			t.Fatalf("want one metadata finding, got %+v", findings)
+		}
+		return findings[0].RelatedLocations
+	}
+
+	// Indexing retrieves the value for the request; it tests nothing.
+	got := related("HOSTS = [\"http://metadata.google.internal\"]\n"+
+		"requests.get(HOSTS[0])\n", "fetch.py")
+	if len(got) != 1 || got[0].Line != 2 || got[0].Kind != "reference" {
+		t.Fatalf("subscript use: %+v", got)
+	}
+
+	// The helper's local shadows the module variable: its comparison is
+	// not a use of the literal, and it must not stop the later
+	// function's comparison against the module variable being shown.
+	got = related("metadata_host = \"metadata.google.internal\"\n"+
+		"def helper():\n"+
+		"    metadata_host = \"example.com\"\n"+
+		"    return metadata_host == \"example.com\"\n"+
+		"def check(host):\n"+
+		"    return host == metadata_host\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 6 || got[0].Kind != "comparison" {
+		t.Fatalf("shadowed local: %+v", got)
+	}
+
+	// A parameter of the same name shadows it too, including on the
+	// header line itself.
+	got = related("metadata_host = \"metadata.google.internal\"\n"+
+		"def check(metadata_host):\n"+
+		"    return metadata_host == \"example.com\"\n", "guard.py")
+	if len(got) != 0 {
+		t.Fatalf("parameter shadow: %+v", got)
+	}
+
+	// A use inside the defining function is shown; the same name in
+	// another function is a different variable.
+	got = related("def a(host):\n"+
+		"    blocked = \"metadata.google.internal\"\n"+
+		"    return host == blocked\n"+
+		"def b(host):\n"+
+		"    blocked = \"example.com\"\n"+
+		"    return host == blocked\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 3 || got[0].Kind != "comparison" {
+		t.Fatalf("local definition: %+v", got)
+	}
+
+	// A module-level reassignment still ends the trace.
+	got = related("host = \"metadata.google.internal\"\n"+
+		"print(host)\n"+
+		"host = \"example.com\"\n"+
+		"print(host)\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 2 || got[0].Kind != "reference" {
+		t.Fatalf("reassignment: %+v", got)
+	}
+}
+
+func TestMetadataUsageTracingManyFindings(t *testing.T) {
+	var content strings.Builder
+	findings := make([]Finding, 0, 20000)
+	for i := 0; i < 20000; i++ {
+		fmt.Fprintf(&content, "HOST_%d = \"metadata.google.internal\"\n", i)
+		findings = append(findings, Finding{
+			RuleID: "ssrf-metadata-0", File: "hosts.py", Line: i + 1,
+		})
+	}
+	for _, f := range attachMetadataUsage(findings, content.String()) {
+		if len(f.RelatedLocations) != 0 {
+			t.Fatalf("unused variable at line %d gained locations %+v", f.Line, f.RelatedLocations)
 		}
 	}
 }

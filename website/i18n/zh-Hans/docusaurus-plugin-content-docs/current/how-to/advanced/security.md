@@ -125,6 +125,7 @@ flowchart TD
 - **Tracked repo 安装关卡** — 全新的 `--track` 安装会在接受前对整个克隆的仓库进行审计
 - **Tracked repo 更新关卡** — `skillshare update` 会拉取并审计隔离的候选副本；拒绝时不修改实际 checkout，批准后只发布已审计的 revision
 - **完整性验证范围** — 只有存在 `file_hashes` 元数据时，才会运行 `content-*` 哈希检查
+- **交互式确认** — 在终端中，install 和 update 会列出达到或超过阈值的发现项，并在继续前询问（默认 No）；回答 yes 会像 `--force` 一样把它们记录为已接受。没有终端时，或使用 `--json` 时，会直接拦截。参见[交互式确认](/docs/reference/commands/install#interactive-confirmation)
 
 ## 安全检查清单
 

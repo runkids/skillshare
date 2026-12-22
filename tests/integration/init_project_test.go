@@ -4,6 +4,7 @@ package integration
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -151,6 +152,33 @@ func TestInitProject_Discover_WithMode_AddsTargetMode(t *testing.T) {
 	}
 }
 
+// The project .gitignore names its own config.yaml, logs, trash and backups,
+// not same-named files a skill ships (such as a template config.yaml).
+func TestInitProject_ConfigLocalIgnoresOnlyProjectFiles(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+	testutil.RunGit(t, projectRoot, "init")
+	sb.RunCLIInDir(projectRoot, "init", "-p", "--config", "local", "--targets", "claude").AssertSuccess(t)
+
+	ignored := func(path string) bool {
+		return exec.Command("git", "-C", projectRoot, "check-ignore", "-q", "--no-index", "--", path).Run() == nil
+	}
+	for _, path := range []string{".skillshare/config.yaml", ".skillshare/logs/a.log", ".skillshare/trash/x", ".skillshare/backups/x"} {
+		if !ignored(path) {
+			t.Errorf("%s must be ignored", path)
+		}
+	}
+	for _, path := range []string{".skillshare/skills/svc/templates/config.yaml", ".skillshare/skills/svc/logs/a.log"} {
+		if ignored(path) {
+			t.Errorf("%s must stay trackable", path)
+		}
+	}
+}
+
 func TestInitProject_ConfigLocal(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -285,5 +313,43 @@ func TestInitProject_Headless_AddsDetectedTools(t *testing.T) {
 	cfg := sb.ReadFile(filepath.Join(projectRoot, ".skillshare", "config.yaml"))
 	if !strings.Contains(cfg, "claude") {
 		t.Errorf("headless init -p should add detected tools, got:\n%s", cfg)
+	}
+}
+
+// The agents folder appears with the first agent, not at init.
+func TestInitProject_NoAgentsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+
+	result := sb.RunCLIInDir(projectRoot, "init", "-p", "--targets", "claude")
+	result.AssertSuccess(t)
+
+	if sb.FileExists(filepath.Join(projectRoot, ".skillshare", "agents")) {
+		t.Error("init -p should not create .skillshare/agents")
+	}
+}
+
+// With no agents folder after init, the first agent install creates it.
+func TestInitProject_FirstAgentInstallCreatesFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+	sb.RunCLIInDir(projectRoot, "init", "-p", "--targets", "claude").AssertSuccess(t)
+
+	repoDir := filepath.Join(sb.Home, "agent-repo")
+	os.MkdirAll(filepath.Join(repoDir, "agents"), 0755)
+	os.WriteFile(filepath.Join(repoDir, "agents", "my-agent.md"), []byte("# My Agent"), 0644)
+	initGitRepo(t, repoDir)
+
+	result := sb.RunCLIInDir(projectRoot, "install", "file://"+repoDir, "-p", "--yes")
+	result.AssertSuccess(t)
+
+	if !sb.FileExists(filepath.Join(projectRoot, ".skillshare", "agents", "my-agent.md")) {
+		t.Error("agent install should create .skillshare/agents/my-agent.md")
 	}
 }

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,10 +17,6 @@ import (
 
 // diffProjectAgents computes agent diffs for project mode.
 func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.Time) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	rt, err := loadProjectRuntime(root)
 	if err != nil {
 		return err
@@ -39,7 +37,7 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 			continue
 		}
 
-		r := computeAgentDiff(entry.Name, agentPath, entry.AgentsConfig(), agents)
+		r := computeAgentDiff(entry.Name, agentPath, agentsSource, entry.AgentsConfig(), agents)
 		results = append(results, r)
 	}
 
@@ -74,7 +72,7 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 			continue
 		}
 
-		r := computeAgentDiff(name, agentPath, tc.AgentsConfig(), agents)
+		r := computeAgentDiff(name, agentPath, agentsSource, tc.AgentsConfig(), agents)
 		results = append(results, r)
 	}
 
@@ -109,7 +107,7 @@ func mergeAgentDiffsGlobal(cfg *config.Config, results []targetDiffResult, targe
 		if agentPath == "" {
 			continue
 		}
-		agentResults = append(agentResults, computeAgentDiff(name, agentPath, tc.AgentsConfig(), agents))
+		agentResults = append(agentResults, computeAgentDiff(name, agentPath, agentsSource, tc.AgentsConfig(), agents))
 	}
 
 	return mergeAgentResults(results, agentResults)
@@ -139,7 +137,7 @@ func mergeAgentDiffsProject(root string, results []targetDiffResult, targetName 
 		if agentPath == "" {
 			continue
 		}
-		agentResults = append(agentResults, computeAgentDiff(entry.Name, agentPath, entry.AgentsConfig(), agents))
+		agentResults = append(agentResults, computeAgentDiff(entry.Name, agentPath, agentsSource, entry.AgentsConfig(), agents))
 	}
 
 	return mergeAgentResults(results, agentResults)
@@ -177,8 +175,9 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 // computeAgentDiff compares the agents a target would receive against its
 // directory. Like sync, it applies the target's include/exclude and the
 // agents' frontmatter targets first, and a target with an extension compares
-// the converted outputs recorded in its manifest.
-func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
+// the converted outputs recorded in its manifest. sourceDir is the agents
+// source, which decides whether sync would prune an orphan link.
+func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
 	r := targetDiffResult{
 		name:   targetName,
 		mode:   "merge",
@@ -235,6 +234,10 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 		}
 	}
 
+	// Copy mode, or merge where file links are unavailable, writes copies.
+	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
+
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
@@ -253,8 +256,14 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
-			absLink, err := utils.ResolveLinkTarget(targetPath)
-			if err != nil {
+			if copies {
+				// Sync replaces the link with a full copy.
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: "content changed", isSync: true})
+				r.synced = false
+				r.syncCount++
+				continue
+			}
+			if _, err := utils.ResolveLinkTarget(targetPath); err != nil {
 				r.items = append(r.items, copyDiffEntry{
 					action: "modify",
 					name:   flatName,
@@ -266,8 +275,7 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 				r.syncCount++
 				continue
 			}
-			absSource, _ := filepath.Abs(agent.AbsPath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !sync.IsSymlinkToSource(targetPath, agent.AbsPath) {
 				r.items = append(r.items, copyDiffEntry{
 					action: "modify",
 					name:   flatName,
@@ -281,11 +289,20 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 			continue
 		}
 
+		reason := "local copy (sync --force to replace)"
+		switch copyAction(agent) {
+		case "":
+			continue
+		case "update":
+			reason = "content changed"
+		case "relink":
+			reason = sync.CopyToLinkReason
+		}
 		r.items = append(r.items, copyDiffEntry{
 			action: "modify",
 			name:   flatName,
 			kind:   "agent",
-			reason: "local copy (sync --force to replace)",
+			reason: reason,
 			isSync: true,
 		})
 		r.synced = false
@@ -293,10 +310,15 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 	}
 
 	// Extra in target (orphans)
+	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; !ok {
 			targetPath := filepath.Join(targetDir, name)
 			if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+				// Sync keeps a link it would not prune, so it is not a change.
+				if !sync.PrunesAgentLink(ac.Mode, targetPath, sourceDir) {
+					continue
+				}
 				r.items = append(r.items, copyDiffEntry{
 					action: "remove",
 					name:   name,
@@ -304,6 +326,10 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 					reason: "orphan symlink",
 					isSync: true,
 				})
+				r.synced = false
+				r.syncCount++
+			} else if pruned[name] {
+				r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
 				r.synced = false
 				r.syncCount++
 			} else {
@@ -315,6 +341,14 @@ func computeAgentDiff(targetName, targetDir string, ac config.ResourceTargetConf
 				})
 				r.localCount++
 			}
+		}
+	}
+
+	// Outputs of an extension since cleared are copies too, though not .md.
+	for _, name := range slices.Sorted(maps.Keys(pruned)) {
+		if _, ok := existing[name]; !ok {
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
+			r.syncCount++
 		}
 	}
 

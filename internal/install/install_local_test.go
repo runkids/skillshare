@@ -403,7 +403,7 @@ func TestAuditInstalledSkill_CleanupFailure_ReturnsBlockedError(t *testing.T) {
 	})
 
 	result := &InstallResult{}
-	err := auditInstalledSkill(destDir, result, InstallOptions{})
+	err := auditInstalledSkill(destDir, &Source{}, result, InstallOptions{})
 	if err == nil {
 		t.Fatal("expected auditInstalledSkill to fail when cleanup fails")
 	}
@@ -693,7 +693,7 @@ func TestAuditMessagesExplainLoweredSeverity(t *testing.T) {
 func TestAudit_ScanErrorBlocksAndCleansUp(t *testing.T) {
 	audits := map[string]func(path string) error{
 		"skill": func(path string) error {
-			return auditInstalledSkill(path, &InstallResult{}, InstallOptions{AuditOverride: true})
+			return auditInstalledSkill(path, &Source{}, &InstallResult{}, InstallOptions{AuditOverride: true})
 		},
 		"tracked repo": func(path string) error {
 			return auditTrackedRepo(path, &TrackedRepoResult{}, InstallOptions{AuditOverride: true})

@@ -549,7 +549,8 @@ func cmdUninstall(args []string) error {
 			}
 			return ""
 		},
-		preflight: globalUninstallPreflight,
+		preflight:      globalUninstallPreflight,
+		bundleDeclared: bundleDeclaredForScope(""),
 	}
 	return runUninstallSkills(opts, skillsMode, rest, start)
 }

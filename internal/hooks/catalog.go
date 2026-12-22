@@ -80,6 +80,7 @@ var Catalog = map[string]AgentCatalog{
 		ev("TaskCompleted", false, "A task is marked completed."),
 		ev("Stop", false, "Claude finishes responding."),
 		ev("StopFailure", true, "A turn ends because of an API error."),
+		ev("Interrupt", true, "An interrupt ends the main conversation's turn."),
 		ev("TeammateIdle", false, "An agent-team teammate is about to go idle."),
 		ev("InstructionsLoaded", true, "CLAUDE.md or a rules file is loaded into context."),
 		ev("ConfigChange", true, "A config file changes during a session."),
@@ -178,13 +179,35 @@ var Catalog = map[string]AgentCatalog{
 		ev("SessionStart", false, "On start, resume, clear or after compaction."),
 		ev("SessionEnd", false, "A session ends."),
 	}},
-	// https://antigravity.google/docs/hooks (the IDE and CLI tabs list the same events)
+	// https://antigravity.google/docs/hooks (the App, CLI and IDE tabs list the same events)
 	"antigravity": {TimeoutUnit: "seconds", Events: []CatalogEvent{
+		ev("SessionStart", false, "Once when a conversation starts, before the first model call."),
 		ev("PreToolUse", true, "Before a tool runs."),
 		ev("PostToolUse", true, "After a tool completes."),
 		ev("PreInvocation", false, "Before the model is called."),
 		ev("PostInvocation", false, "Right after each model invocation completes."),
 		ev("Stop", false, "Execution terminates."),
+	}},
+	// https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/ names the
+	// seventeen events a settings or .muse/hooks.json file accepts (accessed 2026-12-11).
+	"muse": {TimeoutUnit: "seconds", Events: []CatalogEvent{
+		ev("SessionStart", true, "A session starts, resumes, is cleared, is forked, or continues after compaction."),
+		ev("UserPromptSubmit", false, "A prompt is submitted, before the model sees it; can reject it."),
+		ev("PreToolUse", true, "A tool call is about to run; can block it."),
+		ev("PermissionRequest", true, "A tool call is waiting for approval; can allow or deny it."),
+		ev("PostToolUse", true, "A tool call finished successfully."),
+		ev("PostToolUseFailure", true, "A tool call failed."),
+		ev("PostToolBatch", false, "One batch of tool results was committed."),
+		ev("PreLLMCall", true, "A model request is about to be sent; matches the provider id."),
+		ev("PostLLMCall", true, "A model response was received; matches the provider id."),
+		ev("PreCompact", true, "Before context compaction; can veto it."),
+		ev("PostCompact", true, "After context compaction finishes."),
+		ev("SubagentStart", true, "A child agent session starts."),
+		ev("SubagentStop", true, "A child agent wants to stop; can keep it working."),
+		ev("Stop", false, "The model wants to end the turn; can keep it working."),
+		ev("StopFailure", true, "The turn ended because the model call failed."),
+		ev("SessionEnd", true, "The session shuts down."),
+		ev("Notification", true, "An approval prompt has been waiting for six seconds."),
 	}},
 	// https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/
 	"qwen": {TimeoutUnit: "seconds", Events: []CatalogEvent{

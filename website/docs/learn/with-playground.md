@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: How to start the Docker sandbox with make playground, explore its demo skills, audit rules and sample project, use bare mode, and stop it again.
 ---
 
 # Try skillshare in the Playground

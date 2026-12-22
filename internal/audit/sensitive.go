@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 var safeYAMLPositional = regexp.MustCompile(`^(?:yaml\.)?C?SafeLoader$`)
@@ -19,6 +21,20 @@ var metadataURLRegex = regexp.MustCompile("(?i)https?://[^\\s\"'`<>]+")
 func (r rule) matchesSensitiveLine(line string) bool {
 	if r.matchKind == "" || r.matchKind == "ssrf-metadata-0" {
 		return r.Regex.MatchString(line)
+	}
+	if r.matchKind == "hidden-unicode-0" {
+		// One match at a time, so the first reportable character ends the scan.
+		for off := 0; off < len(line); {
+			loc := r.Regex.FindStringIndex(line[off:])
+			if loc == nil {
+				break
+			}
+			if !emojiJoiner(line, off+loc[0], off+loc[1]) {
+				return true
+			}
+			off += loc[1]
+		}
+		return false
 	}
 	for _, loc := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
 		if r.matchKind == "unsafe-deserialization-php" {
@@ -198,12 +214,26 @@ func (r rule) usesMetadataContext() bool {
 }
 
 func metadataCodeFile(filename string) bool {
-	switch strings.ToLower(filepath.Ext(filename)) {
-	case ".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".ts", ".rb", ".php", ".php3", ".php4", ".php5", ".phtml", ".go", ".rs", ".swift":
+	ext := strings.ToLower(filepath.Ext(filename))
+	switch ext {
+	// Source files only: metadataCodeFence leaves these labels out, so a
+	// ```tsx fence keeps the prose severity it had before they were scanned.
+	case ".mjs", ".cjs", ".jsx", ".mts", ".cts", ".tsx":
+		return true
+	}
+	if metadataCodeExt(ext) {
 		return true
 	}
 	switch strings.ToLower(filepath.Base(filename)) {
 	case "makefile", "dockerfile":
+		return true
+	}
+	return false
+}
+
+func metadataCodeExt(ext string) bool {
+	switch ext {
+	case ".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".ts", ".rb", ".php", ".php3", ".php4", ".php5", ".phtml", ".go", ".rs", ".swift":
 		return true
 	}
 	return false
@@ -214,7 +244,7 @@ func metadataCodeFence(language string) bool {
 	case "", "python", "javascript", "typescript", "ruby", "shell", "console", "golang", "rust", "makefile", "dockerfile":
 		return true
 	}
-	return metadataCodeFile("code." + language)
+	return metadataCodeExt(strings.ToLower(filepath.Ext("code." + language)))
 }
 
 func internalRequestURL(raw string) bool {
@@ -296,4 +326,28 @@ func callArguments(line string, open int) ([]string, bool) {
 		}
 	}
 	return nil, false
+}
+
+const (
+	zeroWidthJoiner           = 0x200D
+	emojiPresentationSelector = 0xFE0F
+)
+
+// emojiJoiner reports whether line[start:end] is a zero-width joiner whose
+// neighbours both have the Unicode Emoji property, from U+0100 up (emojiTable;
+// #, *, 0-9, (c) and (R) are left out as ordinary text). Unicode puts
+// U+200D between emoji to build one, as in a family or a person with a skin
+// tone. The pair is not checked against Unicode's list of sequences: a joiner
+// between two emoji cannot split a word. Next to any other character it is
+// still reported.
+func emojiJoiner(line string, start, end int) bool {
+	if r, _ := utf8.DecodeRuneInString(line[start:]); r != zeroWidthJoiner {
+		return false
+	}
+	before, size := utf8.DecodeLastRuneInString(line[:start])
+	if before == emojiPresentationSelector {
+		before, _ = utf8.DecodeLastRuneInString(line[:start-size])
+	}
+	after, _ := utf8.DecodeRuneInString(line[end:])
+	return unicode.Is(emojiTable, before) && unicode.Is(emojiTable, after)
 }

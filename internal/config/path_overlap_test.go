@@ -3,6 +3,7 @@ package config
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,9 +12,28 @@ func TestDetectPathOverlap_CrossRuntimeDiscovery(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"codex":     {Skills: &ResourceTargetConfig{Path: "~/.codex/skills"}},
 		"universal": {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 
 	for _, want := range []string{"codex", "universal"} {
+		if !slices.Contains(involved, want) {
+			t.Errorf("DetectPathOverlap = %v, missing %s", involved, want)
+		}
+	}
+}
+
+func TestDetectPathOverlap_ProjectCrossRuntimeDiscovery(t *testing.T) {
+	// cursor's runtime reads a project's .claude/skills, which claude writes to.
+	// Project targets resolve to absolute paths under the project root.
+	root := t.TempDir()
+	targets, err := ResolveProjectTargets(root, &ProjectConfig{
+		Targets: []ProjectTargetEntry{{Name: "cursor"}, {Name: "claude"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	involved := DetectPathOverlap(targets, root)
+
+	for _, want := range []string{"cursor", "claude"} {
 		if !slices.Contains(involved, want) {
 			t.Errorf("DetectPathOverlap = %v, missing %s", involved, want)
 		}
@@ -25,7 +45,7 @@ func TestDetectPathOverlap_AccountTargetCrossRuntimeDiscovery(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"opencode-work": {Agent: "opencode", ConfigDir: "~/.config/opencode-work", Skills: &ResourceTargetConfig{Path: "~/.config/opencode-work/skills"}},
 		"claude":        {Skills: &ResourceTargetConfig{Path: "~/.claude/skills"}},
-	}, false, nil)
+	}, "")
 
 	for _, want := range []string{"opencode-work", "claude"} {
 		if !slices.Contains(involved, want) {
@@ -39,7 +59,7 @@ func TestDetectPathOverlap_CodexAccountCrossRuntimeDiscovery(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"codex-work": {Agent: "codex", ConfigDir: "~/.codex-work", Skills: &ResourceTargetConfig{Path: "~/.codex-work/skills"}},
 		"universal":  {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 
 	for _, want := range []string{"codex-work", "universal"} {
 		if !slices.Contains(involved, want) {
@@ -54,7 +74,7 @@ func TestDetectPathOverlap_CodexAccountDoesNotReadDefaultCodexSkills(t *testing.
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"codex-work":   {Agent: "codex", ConfigDir: "~/.codex-work", Skills: &ResourceTargetConfig{Path: "~/.codex-work/skills"}},
 		"other-writer": {Skills: &ResourceTargetConfig{Path: "~/.codex/skills"}},
-	}, false, nil)
+	}, "")
 
 	if slices.Contains(involved, "codex-work") {
 		t.Errorf("DetectPathOverlap = %v, unexpectedly contains codex-work for ~/.codex/skills", involved)
@@ -66,7 +86,7 @@ func TestDetectPathOverlap_CodexSharesUniversalPath(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"codex":     {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
 		"universal": {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 
 	for _, want := range []string{"codex", "universal"} {
 		if !slices.Contains(involved, want) {
@@ -81,7 +101,7 @@ func TestDetectPathOverlap_LegacyGoosePathStillWarns(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"goose":     {Skills: &ResourceTargetConfig{Path: "~/.config/goose/skills"}},
 		"universal": {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 
 	for _, want := range []string{"goose", "universal"} {
 		if !slices.Contains(involved, want) {
@@ -96,7 +116,7 @@ func TestDetectPathOverlap_IgnoresScannerOwnPath(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"claude": {Skills: &ResourceTargetConfig{Path: "~/.claude/skills"}},
 		"junie":  {Skills: &ResourceTargetConfig{Path: "~/.junie/skills"}},
-	}, false, nil)
+	}, "")
 
 	if len(involved) != 0 {
 		t.Errorf("expected no overlap, got %v", involved)
@@ -132,6 +152,18 @@ func TestSkillsFolderConflicts_DifferentFiltersKeepsFirstName(t *testing.T) {
 		"witsy": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 	}, "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"amp", "warp", "witsy"}, Keep: "amp", Stop: []string{"warp", "witsy"}}}
+	if !slices.EqualFunc(got, want, conflictEqual) {
+		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
+	}
+}
+
+func TestSkillsFolderConflicts_KeepsTheProjectTargetWithoutSkills(t *testing.T) {
+	// app@claude only prunes the folder, and its skills cannot be turned off.
+	got := SkillsFolderConflicts(map[string]TargetConfig{
+		"amp":        {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
+		"app@claude": {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills", Exclude: []string{"*"}}, projectRoot: "/tmp/app", noSkills: true},
+	}, "")
+	want := []SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"amp", "app@claude"}, Keep: "app@claude", Stop: []string{"amp"}, KeepWritesNoSkills: true}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
 	}
@@ -210,7 +242,7 @@ func TestSkillsFolderConflicts_IgnoresSkillsOff(t *testing.T) {
 }
 
 func conflictEqual(a, b SkillsFolderConflict) bool {
-	return filepath.ToSlash(a.Path) == filepath.ToSlash(b.Path) && a.Keep == b.Keep && slices.Equal(a.Targets, b.Targets) && slices.Equal(a.Stop, b.Stop)
+	return filepath.ToSlash(a.Path) == filepath.ToSlash(b.Path) && a.Keep == b.Keep && slices.Equal(a.Targets, b.Targets) && slices.Equal(a.Stop, b.Stop) && a.KeepWritesNoSkills == b.KeepWritesNoSkills
 }
 
 func TestSkillsSharedWith(t *testing.T) {
@@ -229,4 +261,84 @@ func TestSkillsSharedWith(t *testing.T) {
 	if got := SkillsSharedWith(targets, "claude"); got != nil {
 		t.Errorf("SkillsSharedWith(claude) = %v, want nil", got)
 	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectMatchesProjectMode(t *testing.T) {
+	// A project in the global config overlaps as its tools do in project mode.
+	overlapped := false
+	for _, tools := range [][]string{{"claude", "goose"}, {"claude", "opencode"}, {"claude", "omp"}, {"claude", "jcode"}, {"claude", "cursor"}, {"claude", "gemini"}} {
+		t.Run(strings.Join(tools, "+"), func(t *testing.T) {
+			cfg, root, err := loadWithProjects(t, "  $ROOT/app:\n    targets: ["+strings.Join(tools, ", ")+"]\n    skills: {}\n", "app")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, name := range DetectPathOverlap(cfg.Targets, "") {
+				_, tool, _ := SplitProjectTarget(name)
+				got = append(got, tool)
+			}
+			var entries []ProjectTargetEntry
+			for _, tool := range tools {
+				entries = append(entries, ProjectTargetEntry{Name: tool})
+			}
+			projectRoot := filepath.Join(root, "app")
+			targets, err := ResolveProjectTargets(projectRoot, &ProjectConfig{Targets: entries})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := DetectPathOverlap(targets, projectRoot)
+			slices.Sort(got)
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("registered project overlaps %v, project mode %v", got, want)
+			}
+			overlapped = overlapped || len(want) > 0
+		})
+	}
+	if !overlapped {
+		t.Error("no case overlapped, so the comparison proves nothing")
+	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectGroupReadsAsEachTool(t *testing.T) {
+	// codex and goose share .agents/skills as one target; goose also reads .claude/skills.
+	cfg, _, err := loadWithProjects(t, "  $ROOT/app:\n    targets: [claude, codex, goose]\n    skills: {}\n", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := DetectPathOverlap(cfg.Targets, ""); len(got) != 2 || !slices.Contains(got, "app@claude") {
+		t.Errorf("DetectPathOverlap = %v, want app@claude and the .agents/skills target", got)
+	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectsStayApart(t *testing.T) {
+	cases := map[string]string{
+		"two projects": "  $ROOT/one:\n    targets: [claude]\n    skills: {}\n  $ROOT/two:\n    targets: [goose]\n    skills: {}\n",
+		// Without skills, the project's targets sync none, so no folder holds any.
+		"agents only": "  $ROOT/one:\n    targets: [claude, goose]\n    agents: {}\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg, _, err := loadWithProjects(t, body, "one", "two")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := DetectPathOverlap(cfg.Targets, ""); len(got) != 0 {
+				t.Errorf("DetectPathOverlap = %v, want none", got)
+			}
+		})
+	}
+}
+
+// DetectPathOverlap names every target in a skills folder overlap.
+func DetectPathOverlap(targets map[string]TargetConfig, projectRoot string) []string {
+	var involved []string
+	for _, o := range SkillsFolderOverlaps(targets, projectRoot) {
+		if o.Scanner != "" {
+			involved = append(involved, o.Scanner)
+		}
+		involved = append(involved, o.Writers...)
+	}
+	slices.Sort(involved)
+	return slices.Compact(involved)
 }

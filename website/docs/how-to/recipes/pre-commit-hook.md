@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Run skillshare audit on every commit through the pre-commit framework, including setup, configuration, skipping the hook and pairing it with CI.
 ---
 
 # Recipe: Pre-commit Hook

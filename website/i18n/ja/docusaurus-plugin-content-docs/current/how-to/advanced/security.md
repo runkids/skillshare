@@ -125,6 +125,7 @@ flowchart TD
 - **Tracked repo のインストールゲート** — 新規の `--track` インストールは、受理前に clone されたリポジトリ全体で監査される
 - **Tracked repo の更新ゲート** — `skillshare update` は隔離された候補を pull・監査する。拒否時は実際のチェックアウトを変更せず、承認時は監査したリビジョンそのものを公開する
 - **整合性検証の範囲** — `content-*` のハッシュチェックは `file_hashes` メタデータが存在する場合のみ実行される
+- **対話式の確認** — ターミナルでは、install と update がしきい値以上の検出結果を一覧表示し、続行する前に確認する（デフォルトは No）。Yes と答えると、`--force` と同様に検出結果を受け入れ済みとして記録する。ターミナルがない場合や `--json` を使う場合はブロックされる。[対話式の確認](/docs/reference/commands/install#interactive-confirmation) を参照
 
 ## セキュリティチェックリスト
 

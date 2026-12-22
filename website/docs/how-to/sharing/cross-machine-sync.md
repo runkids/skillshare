@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Sync skills, plugins, MCP servers and hooks across computers through a Git remote, covering first and second machine setup, daily push and pull, and conflict handling.
 ---
 
 # Cross-Machine Sync
@@ -164,7 +165,7 @@ After pulling on another machine, apply the rest yourself:
 ```bash
 skillshare pull
 skillshare sync --all              # adds agents, extras, MCP and hooks
-skillshare sync plugins --no-tui   # plugins are never part of --all
+skillshare sync plugins --no-tui   # plugins join --all only with --plugins
 ```
 
 ### MCP servers {#mcp-servers}
@@ -188,6 +189,9 @@ Skillshare stores credentials as `fromEnv` references, never as values. Set thos
 Share the `plugins:` section of the config to share version 2 declarations: sources,
 refs and selected targets. Keep `StateDir` local on every machine. Alternatively,
 use **Plugins → Share** to copy an add command into a separately managed config.
+To keep a plugin off one machine, or install it on only one, choose its targets on
+that machine with [`--machine-local`](/docs/reference/commands/plugin#machine-local)
+or the plugin's **Set for this machine only…** menu; the shared selection stays as it is.
 
 On a new machine, run `skillshare plugin sync` to review and install source-managed
 plugins using local snapshot paths. Review and commit pinning are **per machine**:
@@ -201,6 +205,12 @@ them. Install in the native client, then run
 `skillshare plugin import LOCAL-ID --from TARGET --name NAME` on each machine.
 Importing into an existing source declaration only records a local receipt;
 other machines keep their source recipe and installation.
+
+A Claude or Codex plugin from the Agent's own marketplace can be shared by its
+native ID instead: import it once with `--share`, and every other machine installs
+it from that marketplace on its next sync. Skillshare does not review that content,
+so sync without a terminal waits for `skillshare plugin sync --accept-native`. See
+[native IDs shared across machines](/docs/reference/commands/plugin#native-ids).
 
 Before the first v2 edit, upgrade every writer and run `skillshare plugin list`
 on **each machine while the shared YAML is still legacy** to save its local
@@ -219,6 +229,7 @@ Hooks have no separate file. Copy the `hooks:` section of `config.yaml` to the o
 - The native CLIs that install plugins (`claude`, `codex`, and so on) must be installed and on `PATH` where Skillshare runs. A scheduled job often has a shorter `PATH` than your terminal. Codex is also found inside the Codex desktop app and in Homebrew's folders; set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) on a machine where it is elsewhere.
 - Sign-ins, OAuth tokens, native trust prompts and enabled/disabled state stay in each Agent.
 - The values of environment variables that MCP servers reference.
+- The built-in `skillshare` skill, if you take it out of the repository. See [Keep it local to each machine](/docs/reference/commands/upgrade#local-only).
 
 ---
 
@@ -370,6 +381,8 @@ Use SSH URL for private repos:
 skillshare init --remote git@github.com:you/private-skills.git
 ```
 
+To skip hosted Git entirely, keep the repository on one of your own machines and reach it over SSH. See [Machines on a Private Network](/docs/how-to/sharing/private-network).
+
 ---
 
 ## Tips
@@ -445,4 +458,5 @@ skillshare sync
 - [pull](/docs/reference/commands/pull) — Pull from remote
 - [install](/docs/reference/commands/install#install-from-config-no-arguments) — Install from config
 - [Organization-Wide Skills](./organization-sharing.md) — Team sharing
+- [Machines on a Private Network](/docs/how-to/sharing/private-network) — No hosted Git, remote dashboard, skills over MCP
 - [init](/docs/reference/commands/init) — Init with `--remote`

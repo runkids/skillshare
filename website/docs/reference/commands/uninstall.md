@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare uninstall, which moves skills, groups or tracked repositories from the source to the trash for 7 days.
 ---
 
 # uninstall
@@ -174,6 +175,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 ```
 
+## Plugin Bundle Skills
+
+A skill that an unpacked plugin bundle owns cannot be uninstalled while the bundle is still listed under `bundles:`, because the next `skillshare plugin update` would install it again. `--force` does not override this. The command fails with:
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+In the dashboard, Uninstall is hidden for these skills; choose "Choose skills and MCP servers…" from the plugin's menu on the Plugins page instead. The API refuses with the code `bundle_skill`.
+
+When several names, a glob, `--group` or `--all` are given, the bundle's skills are skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled. A skill whose bundle was removed with `plugin remove` is an ordinary skill and can be uninstalled.
+
 ## Tracked Repositories
 
 For existing checkouts (including links to Git checkouts):
@@ -336,7 +349,7 @@ skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
 skillshare uninstall --kind agent --all               # Remove all agents
 ```
 
-Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). See [Agents](/docs/understand/agents) for background.
+Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name always selects that agent, even a disabled one; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
 
 ## See Also
 

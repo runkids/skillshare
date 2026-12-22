@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Share an organization skills repository with install --track and update, including nested skill flattening, collision detection, multiple org repos and private repositories.
 ---
 
 # Organization-Wide Skills
@@ -159,16 +160,17 @@ When multiple skills share the same `name` field, sync checks whether they actua
 **Collision reaches the same target** — actionable warning:
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+Both skills still reach the target, as `_team-a__ui` and `_team-b__ui`.
 
 **Solution:** Use namespaced names or route with filters:
 
 ```yaml
-# Option 1: Namespace in SKILL.md
+# Option 1: Rename the folder and the name in its SKILL.md
 name: team-a-ui
 
 # Option 2: Route with filters (global config)
@@ -309,7 +311,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-When teammates run `skillshare install github.com/your-org/org-shared --track`, both directories are picked up automatically. `skillshare update --all` keeps both in sync, and `skillshare sync` (or `skillshare sync agents`) propagates the agents to agent-capable targets (Claude, Cursor, Augment, OpenCode).
+When teammates run `skillshare install github.com/your-org/org-shared --track`, both directories are picked up automatically. `skillshare update --all` keeps both in sync, and `skillshare sync` (or `skillshare sync agents`) propagates the agents to the [targets that take agents](/docs/understand/agents#supported-targets).
 
 `.agentignore` files inside the org repo are honored on disk but should generally live in the consumer's source root (or `.agentignore.local`) so individual machines can opt out without editing the upstream repo. See [Agents](/docs/understand/agents) for the full discovery rules.
 

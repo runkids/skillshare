@@ -53,7 +53,7 @@ func (s *Service) sharedHost(ctx context.Context, target string) Host {
 	if s.reads == nil || s.reads.hosts == nil {
 		return s.host(ctx, target)
 	}
-	h, _ := s.reads.hosts.get(target, func() (Host, error) { return s.host(ctx, target), nil })
+	h, _ := s.reads.hosts.get(target, func() (Host, error) { return s.readHost(ctx, target), nil })
 	return h
 }
 
@@ -61,8 +61,9 @@ func (s *Service) sharedHost(ctx context.Context, target string) Host {
 // as it is ready, one call at a time. The plugins share one read of each Agent and each source,
 // and a plugin waits only on the Agents it is bound to, so an Agent that hangs holds up only its
 // own plugins. There is no cap on how many run together: a capped plugin waiting on a hung Agent
-// would keep the others from starting.
-func (s *Service) Check(ctx context.Context, r Request, each func(name string, p *Plan, err error)) error {
+// would keep the others from starting. When agent is set, it is told which Agents the check asks,
+// with done false, before anything is asked, then each one again with done true once it answers.
+func (s *Service) Check(ctx context.Context, r Request, each func(name string, p *Plan, err error), agent func(target string, done bool)) error {
 	if r.Action != "check" || r.Name != "" {
 		return fmt.Errorf("check every plugin takes the check action without a name")
 	}
@@ -88,10 +89,22 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 			targets[target] = len(r.Targets) == 0 || slices.Contains(r.Targets, target)
 		}
 	}
-	for target, ask := range targets {
-		if ask {
-			wg.Go(func() { check.sharedHost(ctx, target) })
+	asked := slices.Sorted(maps.Keys(targets))
+	asked = slices.DeleteFunc(asked, func(target string) bool { return !targets[target] })
+	if agent != nil {
+		for _, target := range asked {
+			agent(target, false)
 		}
+	}
+	for _, target := range asked {
+		wg.Go(func() {
+			check.sharedHost(ctx, target)
+			if agent != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				agent(target, true)
+			}
+		})
 	}
 	for name := range d.packages {
 		wg.Go(func() {
@@ -110,7 +123,7 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 // checkAll is Check as one plan in name order, failing as the first plugin that failed does.
 func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 	plans, errs := map[string]*Plan{}, map[string]error{}
-	if err := s.Check(ctx, r, func(name string, p *Plan, err error) { plans[name], errs[name] = p, err }); err != nil {
+	if err := s.Check(ctx, r, func(name string, p *Plan, err error) { plans[name], errs[name] = p, err }, nil); err != nil {
 		return nil, err
 	}
 	all := &Plan{Changes: []Change{}}
@@ -132,6 +145,23 @@ func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 // such as a pinned ref or a source that does not answer, is left to the download.
 func (s *Service) sourceUnmoved(ctx context.Context, b Binding, source, ref, plugin, entry string) bool {
 	if ref != "" || b.Commit == "" || b.Digest == "" || b.Pending != "" || source != b.Source || ref != b.SourceRef || plugin != b.Plugin || entry != b.Entry {
+		return false
+	}
+	// An npm release is immutable, so the version npm resolves stands for its content.
+	if isNpmSource(source) {
+		name, spec := npmSpec(source)
+		if spec != "" {
+			// An exact version never moves; ask npm only for the latest.
+			return strings.TrimPrefix(spec, "v") == b.Commit
+		}
+		version, err := s.reads.heads.get(source, func() (string, error) {
+			release, err := npmResolve(ctx, name, spec)
+			return release.Version, err
+		})
+		return err == nil && version == b.Commit
+	}
+	// A GitHub web link may name a different ref than the clone's HEAD.
+	if link, _ := githubPluginLink(source); link != nil {
 		return false
 	}
 	head, err := s.reads.heads.get(source, func() (string, error) { return remoteHead(ctx, source) })

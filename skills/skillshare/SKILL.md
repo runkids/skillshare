@@ -9,7 +9,7 @@ description: |
   noninteractive automation, and guidance for the terminal UI.
 argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
-  version: v0.30.9
+  version: v0.38.8
 ---
 
 # Skillshare CLI
@@ -46,7 +46,7 @@ Check `skillshare <command> --help` if the installed version differs from these 
   what is specific to Claude Code, Codex, OpenCode and Pi: scopes and files, names and
   credentials they refuse, Pi's built-in MCP and `piOptions`, OMP's native MCP and preserved enable/disable lists, the portable `tools` policy,
   upgrading Pi settings from 0.22, turning a global server off in one project, `mcp.projects` for many folders from
-  one config, and `mcp serve` for Agents that cannot reach the synced skill folders.
+  one config (including `global: false` servers chosen per project with `use`), and `mcp serve` for Agents that cannot reach the synced skill folders.
 - Plugins keep their native components together. Read [plugins.md](references/plugins.md)
   for installation, import, sync selection, updates, and native compatibility limits
   across Claude, Codex, Cursor, Antigravity, Pi, OMP, and OpenCode, including Pi packages from pi.dev
@@ -61,7 +61,7 @@ Check `skillshare <command> --help` if the installed version differs from these 
    Do not add `--force` simply to avoid a prompt: it can overwrite conflicts or override audits.
 2. **Keep previews separate from writes.** Use `--dry-run` where supported. After changing
    skills or agents, sync the intended resource and scope. MCP and hooks mutations save source only
-   unless `--sync` is supplied; `sync --all` also includes extras, MCP and hooks, but excludes plugins.
+   unless `--sync` is supplied; `sync --all` also includes extras, MCP and hooks, but excludes plugins unless `--plugins` is added.
 3. **Inspect audit blocks.** Review findings before choosing an override. `install --json`
    selects all when no skill/agent filter is given, preserves existing items unless
    `--force` is supplied, and retains
@@ -134,7 +134,10 @@ skillshare sync
 ```
 
 Run the requested operation, not this entire example sequence. Quote glob patterns so
-Skillshare receives them unchanged. Disabling uses ignore rules; uninstall of installed
+Skillshare receives them unchanged. Disabling uses ignore rules; when a `✗` line says "still enabled" or
+"still disabled", another rule decides that state, so edit the file it names.
+Add `--json` to `disable` or `enable` for one JSON document with each argument's result.
+Uninstall of installed
 content uses trash. A global tracked declaration without a checkout is removed as
 metadata only, with no trash undo; see [install.md](references/install.md#uninstall)
 for canonical names, occupied paths, and the limit after reconcile.
@@ -158,6 +161,7 @@ skillshare project list --json
 skillshare project localize ~/work/existing --dry-run
 skillshare project add ~/work/app --target claude,codex --skills-mode copy --dry-run
 skillshare project add ~/work/app --target claude,codex --skills-mode copy --sync
+skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run
 skillshare project edit app --skills-include 'frontend-*'
 skillshare project sync app --json
 skillshare project remove app --dry-run --json
@@ -166,9 +170,13 @@ skillshare project remove app --dry-run --json
 `project` always uses the global config, including inside a repo; it does not accept
 `-p`. New projects are saved in `config.yaml`, or on this machine only with
 `--machine-local` or `projects_storage: machine-local` (`--shared` overrides the setting);
-`localize` and `share` move one between the two. Removing a local copy of a `config.yaml`
+`localize` and `share` move one between the two. `--git-exclude` lists what sync
+delivers into the checkout's `.git/info/exclude` (default: `projects_git_exclude`). A project
+entry's `extras` list syncs extras into that folder (edit with `extras <project>@<extra> -g`; see references/extras.md). Removing a local copy of a `config.yaml`
 project keeps `config.yaml`'s version unless `--shared` is given. Edit filters replace lists. Removal detaches skills and keeps agent files;
-JSON removal requires `--yes` unless previewing. Read [targets.md](references/targets.md)
+JSON removal requires `--yes` unless previewing. `--scan DIR` also adds each Git checkout
+below DIR with the same settings and only adds; rerun it after a new clone or worktree.
+Read [targets.md](references/targets.md)
 for saved-then-sync failures, retries, and partial removal results.
 
 ### MCP settings
@@ -191,7 +199,7 @@ adopts an existing native installation. Run only the requested operation. Read
 [plugins.md](references/plugins.md) before applying changes; it covers the scoped
 upstream workflow, supported targets, and source-ref rules.
 `plugin check/update` handles upstream changes; `sync plugins` reconciles target
-selection. Plugins are excluded from `sync --all`.
+selection. Plugins are excluded from `sync --all` unless `--plugins` is added.
 
 ### Skill hubs
 

@@ -30,6 +30,8 @@ type TargetFailure struct {
 	Error    string `json:"error"`
 	Message  string `json:"message"`
 	Conflict bool   `json:"conflict,omitempty"`
+	// LocalEdits means the target kept its own edits; force discards them.
+	LocalEdits bool `json:"local_edits,omitempty"`
 }
 
 // TargetUnmatchedInclude describes include patterns that selected no skill.
@@ -77,6 +79,7 @@ type ExecuteResult struct {
 	Failed          []TargetFailure
 	FolderConflicts []config.SkillsFolderConflict
 	PathOverlap     int
+	PathOverlaps    []PathOverlap
 	Skills          []DiscoveredSkill
 	IgnoreStats     *skillignore.IgnoreStats
 	AllAgents       []resource.DiscoveredResource
@@ -121,7 +124,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		failTarget := func(name string, err error) {
 			msg := name + ": sync failed: " + err.Error()
 			warnings = append(warnings, msg)
-			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict)})
+			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
@@ -267,17 +270,23 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	if diagnostics == nil {
 		diagnostics = targets
 	}
-	conflicts, overlap := TargetFolderConflicts(diagnostics, opts.ProjectMode, globalMode, HarmlessOverlap(diagnostics, globalMode, allSkills))
+	overlapRoot := ""
+	if opts.ProjectMode {
+		overlapRoot = opts.ProjectRoot
+	}
+	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, allSkills)
+	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, overlaps)
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
-	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
+	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
 }
 
 func runsKind(kinds []string, kind string) bool {
 	return len(kinds) == 0 || slices.Contains(kinds, kind)
 }
 
-// TargetFolderConflicts reports conflicting skill folders and unexplained overlaps.
-func TargetFolderConflicts(targets map[string]config.TargetConfig, isProject bool, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
+// TargetFolderConflicts reports conflicting skill folders and how many targets
+// in overlaps no conflict explains.
+func TargetFolderConflicts(targets map[string]config.TargetConfig, defaultMode string, overlaps []PathOverlap) ([]config.SkillsFolderConflict, int) {
 	conflicts := config.SkillsFolderConflicts(targets, defaultMode)
 	explained := map[string]bool{}
 	for _, c := range conflicts {
@@ -285,8 +294,17 @@ func TargetFolderConflicts(targets map[string]config.TargetConfig, isProject boo
 			explained[name] = true
 		}
 	}
+	involved := map[string]bool{}
+	for _, o := range overlaps {
+		if o.Scanner != "" {
+			involved[o.Scanner] = true
+		}
+		for _, name := range o.Targets {
+			involved[name] = true
+		}
+	}
 	rest := 0
-	for _, name := range config.DetectPathOverlap(targets, isProject, harmless) {
+	for name := range involved {
 		if !explained[name] {
 			rest++
 		}

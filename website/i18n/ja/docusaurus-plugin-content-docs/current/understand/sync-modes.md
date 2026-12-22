@@ -55,6 +55,7 @@ skills/                         ~/.claude/skills/
 - 細かい制御ができる
 - target ごとの include/exclude フィルタリング
 - マニフェストベースの孤立ファイル削除(uninstall 後、symlink 以外の残骸を安全に削除)
+- 他のツールが target に置いたリンクには手を加えません。同名のリンクが source の外を指していてマニフェストに記録がない場合は、そのまま残してローカルとして報告します（`sync --force` で置き換えられます）。copy mode でも同じです
 
 :::info Project mode における相対 symlink
 project mode(`-p`)では、symlink は絶対パスではなく **相対パス**(例: `../../.skillshare/skills/my-skill`)として作成されます。これにより、ディレクトリを移動・リネームしても symlink が機能し続けるため、プロジェクトの可搬性が高まります。global mode では、source と target が異なる場所にあるため絶対パスが使われます。
@@ -187,7 +188,9 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピーです。`prefixed` naming のために copy mode が `name:` を書き換えたコピーも、編集済みとして扱われます。同じ sync で `target_naming` も変えると、コピーのエントリ名が変わるため、編集済みかどうかに関係なく孤立エントリとして削除されます。通常の `sync` のバックアップに残ります。
+copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピー、または `.git` フォルダーを置いたコピーです。`prefixed` naming のために copy mode が `name:` を書き換えたコピーも、編集済みとして扱われます。同じ sync で `target_naming` も変えると、コピーのエントリ名が変わるため、編集済みかどうかに関係なく孤立エントリとして削除されます。通常の `sync` のバックアップに残ります。
+
+symlink mode に切り替えると、target フォルダー全体がリンクに置き換わります。skillshare が作ったリンクと編集されていないコピーは取り除かれ、自分で作ったファイルは source へ移動します。target のファイルが source の内容と異なる場合、その後に移動またはアンインストールした skill の編集済みコピーがある場合、source の外のフォルダーを指すリンクがある場合、sync は何も変更せずに停止し、その名前を表示します。編集内容を source にコピーしてもう一度 sync するか、`sync --force` で source の内容を優先してください。source に対応するものがないリンクは、手動で削除する必要があります。copy mode が `prefixed` naming のために書き換えた `name:` は編集とみなされません。ただし、コピーの作成後に source の skill が変わった場合は除きます。コピー内の `.git` フォルダーは自分で作ったファイルとして source へ移動します。source の同じ場所にすでに `.git` がある場合、sync は停止します。
 
 ### target ごとの上書き(推奨)
 
@@ -260,13 +263,13 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill や名前の衝突は警告され、スキップされます。
+**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill は警告され、スキップされます。同じ名前の Skill は `flat` と同じくフルパス名（`_team-a__ui`、`_team-b__ui`）で sync されるため、どれも落とされません。source の最上位にある Skill は、それがフルパスなので名前を保ちます。まれにフルパス名が別の Skill の名前と同じになる場合、sync は警告してその Skill をスキップします。`name:` で Skill を読み込むツールには `ui` が 2 つ見えるため、どれかの名前（フォルダ名と `SKILL.md` の名前）を変えるか、フィルターを調整して、それぞれに固有の名前を付けてください。
 
-**Prefixed mode** は、同じ名前の Skill を提供する tracked repo のためのものです。`standard` では、別々の repo にある 2 つの `prototype` Skill が衝突して両方ともスキップされますが、`prefixed` では tracked repo 内の各 Skill が `<repo>-<name>` になるため、両方がツールに届きます。`<repo>` は tracked repo フォルダー名から先頭の `_` を除き、小文字にし、文字と数字（任意の文字体系）以外をすべて `-` に置き換えたものです。prefixed 名はフォルダー名として使われ、コピーされた `SKILL.md` の `name:` にも書き込まれます。source は変更されません。
+**Prefixed mode** は、同じ名前の Skill を提供する tracked repo のためのものです。`standard` では、別々の repo にある 2 つの `prototype` Skill が同じ名前になるため両方ともフルパス名になりますが、`prefixed` では tracked repo 内の各 Skill が `<repo>-<name>` になるため、両方がツールに届きます。`<repo>` は tracked repo フォルダー名から先頭の `_` を除き、小文字にし、文字と数字（任意の文字体系）以外をすべて `-` に置き換えたものです。prefixed 名はフォルダー名として使われ、コピーされた `SKILL.md` の `name:` にも書き込まれます。source は変更されません。
 
 - 名前がすでに repo 名で始まっている場合は、再度プレフィックスを付けません: `_bmad/skills/bmad-ux` は `bmad-ux` のままです。
 - tracked repo の外にある Skill は名前をそのまま保ちます。
-- source の Skill の `name:` は `standard` の命名規則に従う必要がありますが、コピーの `name:` は書き換えられるため、フォルダー名と一致する必要はありません。それ自体が Skill である tracked repo（`name: ooux` の `_ooux`）は `ooux` として sync されます。このように命名された Skill は sync が一覧表示します。prefixed 名が 64 文字を超える場合は警告付きでスキップされ、それでも名前が衝突する場合は `standard` と同様にスキップされます。tracked Skill は `SKILL.md` で名前を変更できないため、sync はもう一方の Skill の名前を変えるか、`--name` で repo を再度 track することを提案します。
+- source の Skill の `name:` は `standard` の命名規則に従う必要がありますが、コピーの `name:` は書き換えられるため、フォルダー名と一致する必要はありません。それ自体が Skill である tracked repo（`name: ooux` の `_ooux`）は `ooux` として sync されます。このように命名された Skill は sync が一覧表示します。prefixed 名が 64 文字を超える場合は警告付きでスキップされ、それでも名前が衝突する場合は `standard` と同様にフルパス名になります。tracked Skill は `SKILL.md` で名前を変更できないため、sync はもう一方の Skill の名前を変えるか、`--name` で repo を再度 track することを提案します。
 - より短いプレフィックスにしたい場合は、repo を短い名前で track します: `skillshare install <repo> --track --name mp` は `mp-prototype` になります。
 - 兄弟 Skill への相対リンク（`../other-skill/`）は書き換えられません。これは copy mode の `flat` と同じです。
 - この名前がツールに表示される名前になります。Claude Code ではスラッシュコマンドになります。例: `/mattpocock-skills-prototype`。
@@ -307,7 +310,8 @@ merge mode と copy mode の両方で、`sync` は自動的に孤立ファイル
 
 - 削除された source Skill を指す **symlink** は常に削除される
 - `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
-- マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される
+- マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
+- **source の外を指す壊れたリンク** は、マニフェストに記録がある場合（source を移動した後など）だけ削除される。他のツールやユーザーが作った壊れたリンクは、警告とともに保持される
 
 つまり `uninstall` + `sync` の後は、symlink 以外の残骸(例: 以前の `copy` mode から残ったディレクトリ)も安全にクリーンアップされます。
 
@@ -318,7 +322,7 @@ $ skillshare sync
 ```
 
 :::info エージェントも同じモードに従う
-merge、copy、symlink の 3 つのモードすべてが、エージェントの同期にも適用されます。エージェントの孤立ファイル削除、target ごとの include/exclude フィルタリング、モード変換の挙動は Skill とまったく同じです。唯一の違いは、エージェントがディレクトリではなく単一の `.md` ファイルであることです。エージェント対応の target(Claude、Cursor、Augment、OpenCode)は、`agents:` サブキーに対しても同じ `mode` 設定に従います。詳細は [Agents](./agents.md) を参照してください。
+merge、copy、symlink の 3 つのモードすべてが、エージェントの同期にも適用されます。エージェントの孤立ファイル削除、target ごとの include/exclude フィルタリング、モード変換の挙動は Skill とまったく同じです。唯一の違いは、エージェントがディレクトリではなく単一の `.md` ファイルであることです。[エージェントをサポートする target](/docs/understand/agents#supported-targets)は、`agents:` サブキーに対しても同じ `mode` 設定に従います。詳細は [Agents](./agents.md) を参照してください。
 :::
 
 ---

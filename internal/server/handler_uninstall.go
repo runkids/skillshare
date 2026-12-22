@@ -30,6 +30,7 @@ type batchUninstallItemResult struct {
 	Success      bool   `json:"success"`
 	MovedToTrash bool   `json:"movedToTrash,omitempty"`
 	Error        string `json:"error,omitempty"`
+	Code         string `json:"code,omitempty"` // a refusal the dashboard translates
 }
 
 type batchUninstallSummary struct {
@@ -139,6 +140,10 @@ func (s *Server) handleBatchUninstallSkills(w http.ResponseWriter, body batchUni
 		res := &results[slots[j]]
 		if r.Err != nil {
 			res.Error = uninstallErrorMessage(r)
+			var bundleErr *uninstall.BundleSkillError
+			if errors.As(r.Err, &bundleErr) {
+				res.Code = bundleSkillCode
+			}
 			continue
 		}
 		res.Success, res.MovedToTrash = true, true
@@ -251,6 +256,8 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 		Store:        s.skillsStore,
 		GitignoreDir: s.gitignoreDir(),
 		Force:        force,
+		// An unpacked plugin bundle owns its skills; force does not override it.
+		BundleDeclared: s.bundleDeclared,
 	})
 	if out.GitignoreErr != nil {
 		log.Printf("warning: failed to clean .gitignore: %v", out.GitignoreErr)
@@ -304,12 +311,27 @@ func uninstallForceCode(err error) string {
 	return ""
 }
 
+// bundleSkillCode is the refusal code of a skill an unpacked plugin bundle
+// owns; unlike the force codes, nothing overrides it.
+const bundleSkillCode = "bundle_skill"
+
+// bundleDeclared reports whether bundles: still declares the bundle. A
+// bundles: section that cannot be read counts as declared.
+func (s *Server) bundleDeclared(name string) bool {
+	ok, err := s.bundleService().HasBundle(name)
+	return err != nil || ok
+}
+
 // writeUninstallConflict preserves the dashboard's existing refusal codes.
 // A restored checkout requires refresh/reselection, never a force retry.
 func writeUninstallConflict(w http.ResponseWriter, res uninstall.Result) bool {
 	code := uninstallForceCode(res.Err)
 	if errors.Is(res.Err, uninstall.ErrCheckoutRestored) {
 		code = "repo_checkout_restored"
+	}
+	var bundleErr *uninstall.BundleSkillError
+	if errors.As(res.Err, &bundleErr) {
+		code = bundleSkillCode
 	}
 	if code == "" {
 		return false

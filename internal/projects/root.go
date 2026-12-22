@@ -45,15 +45,16 @@ func Identity(arg, cwd, home string) (string, error) {
 }
 
 // StoredKey returns the spelling used when registering a new project root.
-// Explicit tilde and absolute spellings retain their internal separators and
-// dot components; relative spellings become absolute and fold under home.
+// An explicit absolute spelling keeps its separators and dot components. An
+// explicit tilde spelling keeps its dot components but uses /. A relative one
+// becomes absolute and folds under home.
 func StoredKey(arg, cwd, home string) (string, error) {
 	identity, err := Identity(arg, cwd, home)
 	if err != nil {
 		return "", err
 	}
 	if strings.HasPrefix(arg, "~") || filepath.IsAbs(arg) {
-		return trimTrailingSeparators(arg), nil
+		return utils.SlashTildePath(trimTrailingSeparators(arg)), nil
 	}
 	if home == "" {
 		return identity, nil

@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/v/release/runkids/skillshare" alt="Release"></a>
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/downloads/runkids/skillshare/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue" alt="Platform">
-  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue" alt="Ask DeepWiki"></a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Dernière version** : v0.30.9 — Modifiez ou supprimez un hook sans l’importer : la boîte de dialogue d’import des hooks du tableau de bord affiche désormais un Agent à la fois et peut modifier un hook directement dans son fichier de paramètres. Vous voyez le diff du fichier avant toute écriture, et une sauvegarde permet de le restaurer. Le hook reste non géré. [Référence des hooks →](https://skillshare.runkids.cc/docs/reference/commands/hooks) · [Toutes les versions →](https://github.com/runkids/skillshare/releases)
+> **Dernière version** : v0.38.8 — Les plugins Claude peuvent suivre une branche de publication du même dépôt GitHub. Si un plugin Codex déclare des hooks, Skillshare vous rappelle de les examiner dans `/hooks`. L’audit montre où une adresse de métadonnées signalée est utilisée dans le même fichier. Crow est désormais pris en charge. [Toutes les versions →](https://github.com/runkids/skillshare/releases)
 
 ## Pourquoi skillshare
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 Mettez à jour avec `nix profile upgrade skillshare`. Nécessite Nix 2.30+ avec les flakes activés ; avec un Nix plus ancien ou Lix, utilisez `nix profile install`. Les configurations NixOS et Home Manager peuvent utiliser l'`overlays.default` du flake.
+
+### CLI : PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+Ou `pipx install skillshare-cli`, ou `pip install skillshare-cli`. Pour essayer skillshare sans l'installer, lancez `uvx --from skillshare-cli skillshare`. Mettez à jour avec votre installeur, par exemple `uv tool upgrade skillshare-cli` ou `pipx upgrade skillshare-cli`.
 
 ### GitHub Actions
 
@@ -254,7 +262,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # guidé : source, plugin, targets, revue
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # les plugins se synchronisent à part de sync --all
+skillshare sync plugins --dry-run     # sync --all inclut les plugins uniquement avec --plugins
 ```
 
 Les installations natives existantes peuvent être reprises avec `plugin import`.
@@ -300,7 +308,11 @@ make check  # format + lint + test
 
 ## Contributeurs
 
-Merci à toutes les personnes qui ont contribué à skillshare. La liste se trouve dans le [README en anglais](README.md#contributors).
+[Voir les contributeurs sur GitHub](https://github.com/runkids/skillshare/graphs/contributors)
+
+### Remerciements à la communauté
+
+Merci pour vos signalements de bugs, vos suggestions et vos tests. [README en anglais](README.md#community-thanks).
 
 ---
 

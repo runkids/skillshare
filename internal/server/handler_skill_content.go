@@ -3,6 +3,8 @@ package server
 import (
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,7 +13,6 @@ import (
 
 	"skillshare/internal/git"
 	"skillshare/internal/install"
-	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
@@ -70,9 +71,22 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if resolvedKind == "skill" {
+		// A plugin's skill changes from Plugins: an edited skill no longer updates
+		// with its plugin.
+		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
+			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+				writeError(w, http.StatusConflict, bErr.Error())
+				return
+			}
+		}
 		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
 	} else {
-		err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
+		if err = sync.BackupFile(targetPath, sync.BackupReasonEdit); errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+		if err == nil {
+			err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
+		}
 	}
 	if errors.Is(err, sourcefs.ErrLink) {
 		writeError(w, http.StatusConflict, err.Error())
@@ -146,15 +160,32 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusNotFound, "resource not found: "+name)
 		return
 	}
+	if bErr := install.BundleSkillError(name, m.Entry); bErr != nil {
+		writeError(w, http.StatusBadRequest, bErr.Error())
+		return
+	}
 	entry := m.Entry
 	if entry == nil {
 		entry = &install.MetadataEntry{}
+	}
+
+	if entry.IsArchive() && parsed.Type == install.SourceTypeLocalPath {
+		writeError(w, http.StatusBadRequest, "Copy the skill and edits to a new folder outside this installation. Install that copy with the same --name, --into if grouped, and --force.")
+		return
 	}
 
 	// Detect tracked repo by walking up for .git, bounded by storeDir.
 	// This handles both direct tracked repos (IsInRepo=true) and --into repos.
 	repoRoot := findRepoRoot(m.SourcePath, m.StoreDir)
 	isTracked := repoRoot != ""
+	if parsed.Type == install.SourceTypeArchive && (m.Kind == "agent" || isTracked) {
+		writeError(w, http.StatusBadRequest, "Archive sources support skills only, without Git tracking")
+		return
+	}
+	if parsed.Type == install.SourceTypeArchive && !install.ArchiveURLRecordable(parsed.Raw) {
+		writeError(w, http.StatusBadRequest, "An archive URL with a query can hold a token, so it is not saved as a source")
+		return
+	}
 
 	// For tracked repos with missing metadata, infer RepoURL from git remote.
 	oldRepoURL := entry.RepoURL
@@ -192,7 +223,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
 			e := m.Store.Get(key)
-			if e == nil || e.RepoURL != oldRepoURL {
+			if e == nil || e.Bundle != "" || e.RepoURL != oldRepoURL {
 				continue
 			}
 			e.RepoURL = newRepoURL
@@ -207,6 +238,9 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			entry.RepoURL = newRepoURL
 			updated++
 		}
+	} else if entry.IsArchive() || parsed.Type == install.SourceTypeArchive {
+		entry.SetSource(parsed)
+		updated = 1
 	} else {
 		entry.Source = req.Source
 		entry.RepoURL = newRepoURL
@@ -250,10 +284,7 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				if d.FlatName != name && filepath.Base(d.SourcePath) != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				return &metadataLookup{
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
@@ -265,11 +296,7 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 	}
 
 	if kind != "skill" && agentsSource != "" {
-		agents, _ := resource.AgentKind{}.Discover(agentsSource)
-		for _, d := range agents {
-			if d.FlatName != name && d.Name != name {
-				continue
-			}
+		if d, err := findAgent(agentsSource, name); err == nil {
 			agentKey := strings.TrimSuffix(d.RelPath, ".md")
 			return &metadataLookup{
 				Store: s.agentsStore, StoreDir: agentsSource,
@@ -311,11 +338,7 @@ func (s *Server) resolveEditableSkillPath(source, agentsSource, name, kind strin
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				baseName := filepath.Base(d.SourcePath)
-				if d.FlatName != name && baseName != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				skillMd := filepath.Join(d.SourcePath, "SKILL.md")
 				if !withinDir(skillMd, d.SourcePath) {
 					return "", "", fmt.Errorf("invalid skill path")
@@ -326,11 +349,7 @@ func (s *Server) resolveEditableSkillPath(source, agentsSource, name, kind strin
 	}
 
 	if kind != "skill" && agentsSource != "" {
-		agents, _ := resource.AgentKind{}.Discover(agentsSource)
-		for _, d := range agents {
-			if !matchesAgentName(d, name) {
-				continue
-			}
+		if d, err := findAgent(agentsSource, name); err == nil {
 			if !withinDir(d.SourcePath, agentsSource) {
 				return "", "", fmt.Errorf("invalid agent path")
 			}
@@ -354,6 +373,7 @@ func withinDir(path, dir string) bool {
 // writeSourceFileAtomic replaces a file in the skills source through the
 // source-write handle, so neither the temp file nor the rename can reach
 // outside the source through a link, and a file that is a link is refused.
+// The file's current content is kept in the file history first.
 func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow) error {
 	src, err := sourcefs.Open(source, follow)
 	if err != nil {
@@ -364,7 +384,31 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 	if err != nil {
 		return err
 	}
+	if err := backupSourceFile(src, rel, path); err != nil {
+		return err
+	}
 	return src.WriteFileAtomic(rel, data, 0o644)
+}
+
+// backupSourceFile keeps the current content of rel, when it exists, in the
+// file history before skillshare replaces it. A link is refused before it is read.
+func backupSourceFile(src *sourcefs.Root, rel, path string) error {
+	if err := src.CheckNoLink(rel); err != nil {
+		return err
+	}
+	f, err := src.OpenFile(rel, os.O_RDONLY, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(f)
+	f.Close()
+	if err != nil {
+		return err
+	}
+	return sync.BackupContent(path, data, sync.BackupReasonEdit)
 }
 
 // writeFileAtomic writes data to a temp file in the same directory, then renames it

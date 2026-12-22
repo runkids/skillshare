@@ -4,6 +4,10 @@ export interface TrackedRepo {
   variantCount: number;
   dirty: boolean;
   noCheckout?: boolean;
+  /** The branch the repo records. */
+  trackedBranch?: string;
+  /** The checkout, set only when it differs from trackedBranch ("HEAD" when detached); update skips the repo. */
+  branch?: string;
 }
 
 export interface Overview {
@@ -46,13 +50,43 @@ export interface Skill {
   source?: string;
   type?: string;
   repoUrl?: string;
+  /** repoUrl in the form every clone URL of the repository shares (`github.com/o/r`). */
+  repoKey?: string;
   version?: string;
   disabled?: boolean;
   /** disable-model-invocation: invocable by name, never loaded by the model on its own. */
   manualOnly?: boolean;
   /** Frontmatter description from the source file. */
   description?: string;
+  /** Frontmatter `metadata.version` as written; `version` is the installed commit. */
+  metadataVersion?: string;
   branch?: string;
+  /** The unpacked plugin (bundles: entry) that owns this skill; it updates and is removed with that plugin. */
+  bundle?: string;
+}
+
+/** One installed copy of a skill installed more than once from the same source. */
+export interface DuplicateCopy {
+  relPath: string;
+  flatName: string;
+  /** Source folder holding the copy; absent at the top level. */
+  folder?: string;
+  installedAt?: string;
+  /** The branch it was installed from; absent for the default branch. */
+  branch?: string;
+}
+
+/** A skill installed more than once from one repository and path (#1201). */
+export interface DuplicateSet {
+  /** The repository without scheme or `.git`, such as github.com/o/r. */
+  repo: string;
+  repoUrl: string;
+  /** The skill's path in the repository, `.` for its root. */
+  subdir: string;
+  /** The copy the CLI suggests keeping comes first. */
+  copies: DuplicateCopy[];
+  /** The copies' files are not identical. */
+  differ: boolean;
 }
 
 export interface SourceLink {
@@ -125,6 +159,39 @@ export interface LocalFileChange {
   diff: string;
 }
 
+/** What updating a skill would change: installed commit `from` to latest commit `to`, diffed from installed to latest. */
+export interface UpstreamChanges {
+  from: string;
+  to: string;
+  files: LocalFileChange[];
+}
+
+export interface RepoUpstreamCommit {
+  /** Short hash */
+  hash: string;
+  subject: string;
+  author: string;
+  /** RFC 3339 */
+  date: string;
+}
+
+export interface RepoUpstreamFile {
+  path: string;
+  added: number;
+  deleted: number;
+  binary: boolean;
+}
+
+/** What pulling a tracked repo would bring in, as of the last update check. */
+export interface RepoUpstreamChanges {
+  from: string;
+  to: string;
+  total_commits: number;
+  /** Newest first, at most 50 */
+  commits: RepoUpstreamCommit[];
+  files: RepoUpstreamFile[];
+}
+
 export interface BatchUninstallRequest {
   names: string[];
   kind?: 'skill' | 'agent';
@@ -136,6 +203,8 @@ export interface BatchUninstallItemResult {
   success: boolean;
   movedToTrash?: boolean;
   error?: string;
+  /** A refusal the dashboard has text for, such as `bundle_skill`. */
+  code?: string;
 }
 
 export interface BatchUninstallResult {
@@ -210,5 +279,6 @@ export interface CollectScanResult {
 export interface CollectResult {
   pulled: string[];
   skipped: string[];
+  warnings?: Record<string, string>;
   failed: Record<string, string>;
 }

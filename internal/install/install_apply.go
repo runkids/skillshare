@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -17,6 +18,13 @@ import (
 // config, so ParseSource must split it back into the same repository and
 // subdirectory (#859).
 func buildDiscoverySkillSource(source *Source, skillPath string) string {
+	if source.Type == SourceTypeArchive {
+		member := source.Subdir
+		if skillPath != "." {
+			member = path.Join(member, skillPath)
+		}
+		return archiveSkillSource(source, member)
+	}
 	if skillPath == "." {
 		return source.Raw
 	}
@@ -104,6 +112,15 @@ func discoverySourceRoot(discovery *DiscoveryResult) string {
 	return filepath.Join(discovery.RepoPath, "repo")
 }
 
+// fetchedRoot is the checkout a git source was fetched into, which bounds where
+// its symlinks may lead. It is empty for a local path the user named.
+func fetchedRoot(discovery *DiscoveryResult) string {
+	if discovery.Source == nil || !discovery.Source.IsGit() {
+		return ""
+	}
+	return discoverySourceRoot(discovery)
+}
+
 // descendantSkillPaths returns the set of slash-normalized paths (relative to
 // the source root of `skill`) of every other discovered skill that lives
 // strictly inside `skill`. The returned map is suitable as the excludes
@@ -160,15 +177,25 @@ func resolveDiscoveredAgentSourcePath(discovery *DiscoveryResult, agent AgentInf
 	return filepath.Join(sourceRoot, agent.Path)
 }
 
+// discoveredAgentSource is the source recorded for agent. A source that named
+// the agent file already ends in it.
+func discoveredAgentSource(source *Source, agent AgentInfo) string {
+	if source.AgentFile != "" {
+		return source.Raw
+	}
+	return buildDiscoverySkillSource(source, agent.Path)
+}
+
 func buildDiscoveredAgentSource(discovery *DiscoveryResult, agent AgentInfo) *Source {
 	return &Source{
 		Type:     discovery.Source.Type,
-		Raw:      buildDiscoverySkillSource(discovery.Source, agent.Path),
+		Raw:      discoveredAgentSource(discovery.Source, agent),
 		CloneURL: discovery.Source.CloneURL,
 		Subdir:   agent.Path,
 		Name:     agent.Name,
 		Branch:   discovery.Source.Branch,
 		Commit:   discovery.Source.Commit,
+		Locked:   discovery.Source.Locked,
 	}
 }
 
@@ -208,15 +235,56 @@ func AgentRepoSource(entry *MetadataEntry, opts ParseOptions) (*Source, error) {
 	return source, nil
 }
 
-func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, destFile, sourceDir string) error {
+// AgentBlobPath is the repository path of the agent file source names: where
+// check looks up the blob hash recorded for it. "" when source does not parse.
+func AgentBlobPath(source string, opts ParseOptions) string {
+	parsed, err := ParseSourceWithOptions(source, opts)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(parsed.Subdir, "/")
+}
+
+// discoveredAgentFile is the repository path of agent's file in discovery.
+func discoveredAgentFile(discovery *DiscoveryResult, agent AgentInfo) string {
+	return strings.TrimPrefix(path.Join(filepath.ToSlash(discovery.Source.Subdir), filepath.ToSlash(agent.Path)), "/")
+}
+
+// DiscoveredAgentBlobHash is the git blob hash of agent's file in discovery's
+// clone; "" for a local path, a symlink, or a file git cannot read.
+func DiscoveredAgentBlobHash(discovery *DiscoveryResult, agent AgentInfo) string {
+	if discovery.Source.Type == SourceTypeLocalPath {
+		return ""
+	}
+	return getFileBlobHash(discoverySourceRoot(discovery), discoveredAgentFile(discovery, agent))
+}
+
+// checkFindsAgentFile reports whether parsing source, the agent's recorded
+// source, names agent's file, so check looks up its blob hash there. It uses
+// only the hosts the source carries, so the answer does not depend on which
+// command installs the agent; a source needing other hosts records no hash.
+func checkFindsAgentFile(discovery *DiscoveryResult, agent AgentInfo, source string) bool {
+	hosts := ParseOptions{CNBHosts: discovery.Source.CNBHosts, GiteaHosts: discovery.Source.GiteaHosts}
+	return AgentBlobPath(source, hosts) == discoveredAgentFile(discovery, agent)
+}
+
+// writeDiscoveredAgentMetadata records the agent at destFile, with the hash of
+// hashFile: the upstream version it was installed or updated from.
+func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, destFile, hashFile, sourceDir string) error {
 	source := buildDiscoveredAgentSource(discovery, agent)
 	meta := NewMetaFromSource(source)
 	meta.Kind = "agent"
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
 	}
-	if hash, hashErr := computeSingleFileHash(destFile); hashErr == nil {
+	if hash, hashErr := computeSingleFileHash(hashFile); hashErr == nil {
 		meta.FileHashes = map[string]string{filepath.Base(destFile): hash}
+	}
+	// The file's blob hash lets check see the agent as current at a later
+	// commit, so a reinstall of the same file keeps its record (#1041). It is
+	// recorded only where check will look it up.
+	if checkFindsAgentFile(discovery, agent, meta.Source) {
+		meta.TreeHash = DiscoveredAgentBlobHash(discovery, agent)
 	}
 	return WriteMetaToStore(sourceDir, destFile, meta)
 }
@@ -224,7 +292,7 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
 	result := &InstallResult{
 		SkillName: agent.Name,
-		Source:    buildDiscoverySkillSource(discovery.Source, agent.Path),
+		Source:    discoveredAgentSource(discovery.Source, agent),
 		SkillPath: destFile,
 	}
 
@@ -258,7 +326,13 @@ func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentIn
 		return nil, fmt.Errorf("failed to check agent destination: %w", err)
 	}
 
-	data, err := os.ReadFile(resolveDiscoveredAgentSourcePath(discovery, agent))
+	agentPath := resolveDiscoveredAgentSourcePath(discovery, agent)
+	if root := fetchedRoot(discovery); root != "" {
+		if err := resolveWithin(root, agentPath); err != nil {
+			return nil, fmt.Errorf("failed to read agent %s: %w", agent.FileName, err)
+		}
+	}
+	data, err := os.ReadFile(agentPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read agent %s: %w", agent.FileName, err)
 	}
@@ -288,19 +362,34 @@ func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentIn
 		return nil, err
 	}
 
+	written, upstreamChanged := data, true
+	if update && opts.MergeBase != nil {
+		if written, upstreamChanged, err = mergeAgentEdits(opts.MergeBase, discovery, agent, destFile, data); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := src.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create agents directory: %w", err)
 	}
-	if err := src.WriteFileAtomic(rel, data, 0o644); err != nil {
+	if err := src.WriteFileAtomic(rel, written, 0o644); err != nil {
 		return nil, fmt.Errorf("failed to write agent %s: %w", agent.FileName, err)
 	}
-	if err := writeDiscoveredAgentMetadata(discovery, agent, destFile, opts.SourceDir); err != nil {
+	// Hash the staged upstream file: after a merge the agent must still read
+	// as modified, or the next update would overwrite the local edits.
+	if err := writeDiscoveredAgentMetadata(discovery, agent, destFile, filepath.Join(tempDir, tempName), opts.SourceDir); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
 	result.Action = "installed"
 	if update {
 		result.Action = "updated"
+		if opts.MergeBase != nil {
+			result.Action = "merged"
+			if !upstreamChanged {
+				result.Action = "up-to-date"
+			}
+		}
 	}
 	return result, nil
 }
@@ -324,6 +413,9 @@ func skillsRootFor(destPath string, opts InstallOptions) string {
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	opts.ParseOptions.CNBHosts, opts.ParseOptions.GiteaHosts = source.CNBHosts, source.GiteaHosts
 	opts.SourceDir = skillsRootFor(destPath, opts)
+	if source.Type == SourceTypeArchive {
+		return installArchive(source, destPath, opts)
+	}
 
 	result := &InstallResult{
 		SkillName: source.Name,
@@ -349,19 +441,34 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
-		// Force mode (or empty dir): remove existing
+		// Force mode (or empty dir): set the existing skill aside, and put it
+		// back if the new version fails to install.
 		if !opts.DryRun {
-			if err := removeInSource(opts.SourceDir, destPath, opts.SourceFollow); err != nil {
-				return nil, fmt.Errorf("failed to remove existing skill: %w", err)
+			restore, discard, err := setAsideInSource(opts.SourceDir, destPath, opts.SourceFollow)
+			if err != nil {
+				return nil, fmt.Errorf("failed to set the existing skill aside: %w", err)
 			}
+			installed, err := installBySourceType(source, destPath, result, opts)
+			if err != nil {
+				if restoreErr := restore(); restoreErr != nil {
+					return nil, fmt.Errorf("%w; restoring the previous version failed: %v", err, restoreErr)
+				}
+				return nil, err
+			}
+			if err := discard(); err != nil {
+				installed.Warnings = append(installed.Warnings, fmt.Sprintf("failed to remove the previous version: %v", err))
+			}
+			return installed, nil
 		}
 	} else if destInfo != nil && !destInfo.IsDir() {
 		return nil, fmt.Errorf("destination exists but is not a directory")
 	}
 
-	result.SkillPath = destPath
+	return installBySourceType(source, destPath, result, opts)
+}
 
-	// Execute installation based on source type
+func installBySourceType(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {
+	result.SkillPath = destPath
 	switch source.Type {
 	case SourceTypeLocalPath:
 		return installFromLocal(source, destPath, result, opts)
@@ -402,7 +509,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	}
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
 	}
 
@@ -415,7 +522,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
@@ -449,19 +556,13 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 
 	// Clone the repository
 	if err := cloneRepoForSource(source, destPath, source.Branch, true, opts.OnProgress); err != nil {
-		return nil, fmt.Errorf("failed to clone repository: %w", err)
+		return nil, downloadError(source, err)
 	}
-
-	// Write metadata with file hashes
-	meta := NewMetaFromSource(source)
-	if hash, err := getGitCommit(destPath); err == nil {
-		meta.Version = hash
-	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
-		meta.FileHashes = hashes
-	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
+	if err := checkoutLinksWithin(destPath); err != nil {
+		if removeErr := removeAll(destPath); removeErr != nil {
+			return nil, fmt.Errorf("%w; the clone is left at %s: %v", err, destPath, removeErr)
+		}
+		return nil, err
 	}
 
 	// Check for SKILL.md
@@ -469,8 +570,21 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(destPath, source.authEnv())...)
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
+	}
+
+	// Write metadata with file hashes once the clone is kept, so a failed
+	// --force reinstall does not leave it on the restored skill.
+	meta := NewMetaFromSource(source)
+	if hash, err := getGitCommit(destPath); err == nil {
+		meta.Version = hash
+	}
+	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+		meta.FileHashes = hashes
+	}
+	if err := opts.recordMeta(destPath, meta); err != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
 	result.Action = "cloned"
@@ -488,7 +602,11 @@ func discoveredSkillSourceParts(discovery *DiscoveryResult, skill SkillInfo) (st
 	// For whole-repo discovery, skill.Path is relative to repo root.
 	if skill.Path == "." {
 		// Root skill of a subdir discovery.
-		return buildDiscoverySkillSource(discovery.Source, skill.Path), discovery.Source.Subdir
+		subdir := discovery.Source.Subdir
+		if discovery.Source.Type == SourceTypeArchive && subdir == "" {
+			subdir = "."
+		}
+		return buildDiscoverySkillSource(discovery.Source, skill.Path), subdir
 	}
 	if discovery.Source.HasSubdir() {
 		// Nested skill within subdir discovery.
@@ -509,6 +627,23 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		Source:    fullSource,
 	}
 
+	// Validate archive-only options at the shared application boundary too.
+	if discovery.Source.Type == SourceTypeArchive {
+		if opts.Track || opts.Branch != "" || discovery.Source.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
+			return nil, fmt.Errorf("archive sources support skills only, without Git tracking or refs")
+		}
+		if writeMeta && !ArchiveURLRecordable(fullSource) {
+			shown, _ := RedactRepoURL(archiveURL(fullSource))
+			result.Warnings = append(result.Warnings, fmt.Sprintf("source not recorded: %s has a query, which can hold a token, so check and update skip this skill; install the URL again with --force and the same --name and --into to update it", shown))
+		}
+		if archiveUnchanged(opts, destPath, fullSource, discovery) {
+			result.SkillPath, result.Action = destPath, "up-to-date"
+			return result, nil
+		}
+		if opts.MergeBase != nil {
+			return nil, fmt.Errorf("archive skills cannot merge local changes; use --force to replace them")
+		}
+	}
 	// Check if destination exists
 	stage := false
 	if _, err := os.Stat(destPath); err == nil {
@@ -520,6 +655,9 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)
 			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
+			if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
+				return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
+			}
 			if !knownUpdate {
 				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir, hint); err != nil {
 					return nil, err
@@ -527,16 +665,10 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
-		// Update: stage the new content in a temp dir and swap only after the
-		// audit passes, so a blocked update keeps the previously installed
-		// version on disk (mirrors handleUpdate). Fresh --force installs still
-		// overwrite in place.
-		stage = opts.Update
-		if !opts.DryRun && !stage {
-			if err := removeInSource(opts.SourceDir, destPath, opts.SourceFollow); err != nil {
-				return nil, fmt.Errorf("failed to remove existing skill: %w", err)
-			}
-		}
+		// Stage the new content in a temp dir and swap only after the copy and
+		// audit pass, so a failed or blocked install keeps the previously
+		// installed version on disk (mirrors handleUpdate).
+		stage = true
 	}
 
 	result.SkillPath = destPath
@@ -556,6 +688,43 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		workDest = filepath.Join(tempDir, "skill")
 	}
 
+	if err := copyDiscoveredSkill(discovery, skill, workDest); err != nil {
+		return nil, err
+	}
+
+	// Security audit — on block, cleanup only touches workDest, so a staged
+	// update leaves the existing install untouched.
+	auditOpts := opts
+	if auditOpts.AuditAcceptPath == "" {
+		auditOpts.AuditAcceptRoot, auditOpts.AuditAcceptPath = opts.SourceDir, destPath
+	}
+	if err := auditInstalledSkill(workDest, discovery.Source, result, auditOpts); err != nil {
+		return nil, err
+	}
+
+	if stage {
+		if err := SwapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
+			return nil, err
+		}
+	}
+
+	if writeMeta {
+		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
+		}
+		if !opts.noBaseline && !opts.NoMetadata && opts.SourceDir != "" {
+			if paths, ok := discovery.upstreamPaths(); ok {
+				_, _ = RecordUpstream(opts.SourceDir, discovery.Source.CloneURL, discovery.Source.Branch, paths)
+			}
+		}
+	}
+
+	result.Action = "installed"
+	return result, nil
+}
+
+// copyDiscoveredSkill copies the files of skill that install keeps into dest.
+func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest string) error {
 	// Determine source path in temp repo
 	sourceRoot := discoverySourceRoot(discovery)
 	var srcPath string
@@ -580,44 +749,31 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	// is the boundary, so sibling files in that subdir are legitimate skill
 	// content and must still be copied.
 	excludes := descendantSkillPaths(discovery, skill)
-	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && !discovery.Source.HasSubdir()
+	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && (!discovery.Source.HasSubdir() || discovery.Source.Type == SourceTypeArchive && discovery.Source.Subdir == ".")
+
+	boundary := ""
+	if discovery.Source != nil && discovery.Source.IsGit() {
+		boundary = sourceRoot
+	}
 
 	if rootIsRepoRoot && excludes != nil {
 		// Repo-root orchestrator: copy only SKILL.md (no directory boundary).
-		if err := os.MkdirAll(workDest, 0755); err != nil {
-			return nil, fmt.Errorf("failed to create destination: %w", err)
+		if boundary != "" {
+			// Checked before creating the destination, so a refusal writes nothing.
+			if err := resolveWithin(boundary, filepath.Join(srcPath, "SKILL.md")); err != nil {
+				return fmt.Errorf("failed to copy SKILL.md: %w", err)
+			}
 		}
-		if err := copyFile(filepath.Join(srcPath, "SKILL.md"), filepath.Join(workDest, "SKILL.md")); err != nil {
-			return nil, fmt.Errorf("failed to copy SKILL.md: %w", err)
+		if err := os.MkdirAll(dest, 0755); err != nil {
+			return fmt.Errorf("failed to create destination: %w", err)
 		}
-	} else if err := copyDirExcluding(srcPath, workDest, excludes); err != nil {
-		return nil, fmt.Errorf("failed to copy skill: %w", err)
-	}
-
-	// Security audit — on block, cleanup only touches workDest, so a staged
-	// update leaves the existing install untouched.
-	auditOpts := opts
-	if auditOpts.AuditAcceptPath == "" {
-		auditOpts.AuditAcceptRoot, auditOpts.AuditAcceptPath = opts.SourceDir, destPath
-	}
-	if err := auditInstalledSkill(workDest, result, auditOpts); err != nil {
-		return nil, err
-	}
-
-	if stage {
-		if err := swapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
-			return nil, err
+		if err := copyFileWithin(filepath.Join(srcPath, "SKILL.md"), filepath.Join(dest, "SKILL.md"), boundary); err != nil {
+			return fmt.Errorf("failed to copy SKILL.md: %w", err)
 		}
+	} else if err := copyDirWithin(srcPath, dest, boundary, excludes); err != nil {
+		return fmt.Errorf("failed to copy skill: %w", err)
 	}
-
-	if writeMeta {
-		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
-		}
-	}
-
-	result.Action = "installed"
-	return result, nil
+	return nil
 }
 
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, sourceDir, fullSource, fullSubdir string, follow ...*sourcewalk.Follow) error {
@@ -629,20 +785,29 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 		Name:     skill.Name,
 		Branch:   discovery.Source.Branch,
 		Commit:   discovery.Source.Commit,
+		Locked:   discovery.Source.Locked,
 	}
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
-	} else if hash, err := getGitCommit(sourceRoot); err == nil {
+	} else if hash, err := getGitCommit(sourceRoot); err == nil && discovery.Source.Type != SourceTypeArchive {
 		meta.Version = hash
 	}
-	if fullSubdir != "" {
+	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
 		meta.TreeHash = getSubdirTreeHash(sourceRoot, fullSubdir)
+	}
+	if discovery.Source.Type == SourceTypeArchive && !ArchiveURLRecordable(fullSource) {
+		// A record without a source is not live, so reconcile drops it and any
+		// declaration for this path: the copy is left unmanaged.
+		meta.Source, meta.Type, meta.Subdir = "", "local", ""
 	}
 	if hashes, hashErr := ComputeFileHashes(destPath, follow...); hashErr == nil {
 		meta.FileHashes = hashes
+	}
+	if meta.Type != "local" && discovery.Source.Type == SourceTypeArchive {
+		meta.ContentHash, _ = memberContentHash(fullSource, sourceRoot)
 	}
 	return WriteMetaToStore(sourceDir, destPath, meta)
 }
@@ -673,7 +838,11 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	// Works for GitHub and non-GitHub hosts.
 	if gitSupportsSparseCheckout() {
 		resolved = source.Subdir
-		if err := sparseCloneSubdir(source.CloneURL, resolved, tempRepoPath, source.ref(), source.authEnv(), opts.OnProgress); err == nil {
+		err := sparseCloneSubdir(source.CloneURL, resolved, tempRepoPath, source.ref(), source.authEnv(), opts.OnProgress)
+		if err == nil {
+			err = sparseLinksFetched(tempRepoPath, resolved, source.authEnv())
+		}
+		if err == nil {
 			if err := submoduleError(tempRepoPath, resolved, source.authEnv()); err != nil {
 				return nil, err
 			}
@@ -748,7 +917,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 			opts.OnProgress("Cloning repository...")
 		}
 		if err := cloneRepoForSource(source, tempRepoPath, source.Branch, true, opts.OnProgress); err != nil {
-			return nil, fmt.Errorf("failed to clone repository: %w", err)
+			return nil, downloadError(source, err)
 		}
 		if err := submoduleError(tempRepoPath, source.Subdir, source.authEnv()); err != nil {
 			return nil, err
@@ -771,12 +940,12 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Copy subdirectory to destination
-	if err := copyDir(subdirPath, destPath); err != nil {
+	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
 		return nil, fmt.Errorf("failed to copy skill: %w", err)
 	}
 
 	// Security audit
-	if err := auditInstalledSkill(destPath, result, opts); err != nil {
+	if err := auditInstalledSkill(destPath, source, result, opts); err != nil {
 		return nil, err
 	}
 
@@ -791,9 +960,10 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
+	result.upstream = listUpstream(source, tempRepoPath)
 
 	// Check for SKILL.md
 	checkSkillFile(destPath, result)

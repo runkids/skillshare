@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare sync, which pushes skills from source to all targets.
 ---
 
 # sync
@@ -107,9 +108,14 @@ Project sync removes them. For each target without an explicit `path:`, it looks
 at the directories that target's runtime also scans, and in any of them that no
 configured target writes to, it removes the entries skillshare created. Folders
 you made yourself and symlinks pointing outside the project are never touched.
+The same cleanup runs when you delete a target from `.skillshare/config.yaml`
+whose folder another target reads: drop `claude` and keep `goose`, and goose's
+sync removes the links skillshare left in `.claude/skills`. `target remove`
+turns those links into copies instead, which this cleanup leaves alone; it
+warns which targets still read them.
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 Setting an explicit `path:` for a target opts it out of the cleanup, and
@@ -133,7 +139,8 @@ skillshare sync -f           # Short form
 
 | Flag | Short | Description |
 |------|-------|-------------|
-| `--all` | | Also sync agents, extras, MCP and hooks after skills (excludes plugins) |
+| `--all` | | Also sync agents, extras, MCP and hooks after skills (plugins only with `--plugins`) |
+| `--plugins` | | With `--all`, also sync plugins as the last step; an error without `--all` |
 | `--dry-run` | `-n` | Preview changes without writing |
 | `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode) |
 | `--json` | | Output as JSON |
@@ -189,7 +196,28 @@ skillshare sync --json
 
 The `ignored_count` and `ignored_skills` fields show skills excluded by `.skillignore` (and `.skillignore.local` if present). These are filtered at discovery time and never reach any target. When `.skillignore.local` is active, the text output includes a `.local` source hint. See [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) for pattern syntax.
 
-`warnings` appears only when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)). A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design.
+`warnings` appears when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)), or when two skills a `standard` or `prefixed` target syncs share a name: all but a skill at the top of the source sync under their full path names, and the warning names them. A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design. It also lists each target that could not be backed up before the sync (`backup failed for <target>`), and a failed cleanup of old backups (`backup cleanup failed`); the sync still runs. `sync agents --json` reports those in a top-level `warnings` too.
+
+Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, or an entry that could not be pruned.
+
+`sync agents --json` prints one row per agent target, in the same shape as a `details` entry, with `error` set when that target failed. A run that stops before syncing any target, for example because the agents source cannot be read, sets the top-level `error`. `sync --all --json` adds the same rows as `agents`:
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
 
 ### What Happens
 
@@ -207,6 +235,8 @@ flowchart TD
     S2 --> COPY --> S3
     S2 --> SYMLINK --> S3
 ```
+
+A [project](./project.md) with [`git_exclude`](./project.md#git-exclude) on also gets what sync delivered into it listed in its checkout's `.git/info/exclude`. A dry run leaves that file alone.
 
 ### When a target fails {#when-a-target-fails}
 
@@ -230,7 +260,7 @@ $ skillshare sync
   Context  ~1.2K tokens always loaded · ~18.5K on demand
 ```
 
-When a folder you made already sits on the name a skill syncs to, sync keeps your folder and does not install the skill. Each target with such folders gets one line naming the first few (`kept local: a, b (sync --force replaces them)`), and they count as `local` instead of `up to date`. `skillshare diff` lists them as `Local override`.
+When a folder you made already sits on the name a skill syncs to, sync keeps your folder and does not install the skill. The same goes for a link another tool put there: one that points outside the source and that the manifest does not record. Each target with such folders gets one line naming the first few (`kept local: a, b (sync --force replaces them)`), and they count as `local` instead of `up to date`. `skillshare diff` lists them as `Local override`.
 
 ---
 
@@ -318,7 +348,8 @@ If you use a dotfiles manager (GNU Stow, chezmoi, yadm, bare-git) that symlinks 
 
 - **Symlinked source** — all commands (`sync`, `update`, `uninstall`, `list`, `diff`, `install`) resolve the symlink before walking, so skills are discovered correctly. Chained symlinks (link → link → real dir) also work.
 - **Symlinked target** — `sync` detects that the target symlink was **not** created by skillshare and preserves it. Skills are synced into the resolved directory.
-- **Status/collect** — `status` and `collect` follow external target symlinks instead of reporting conflicts.
+- **Status/diff/collect** — `status`, `diff`, and `collect` follow external target symlinks instead of reporting conflicts.
+- **Backup/restore** — `backup` and `restore` use the directory an external target symlink leads to and keep the link. `target remove` keeps the link and cleans up the directory it leads to.
 
 :::info How sync decides
 When a target directory is a symlink, sync checks whether it points to the skillshare source directory. Only symlinks created by skillshare's own symlink mode are removed during mode conversion — external symlinks (from dotfiles managers) are always preserved.
@@ -363,6 +394,8 @@ targets:
 
 - Matching is against flat target names (for example `team__frontend__ui`)
 - An `include` pattern that matches no skill is reported, because such a target syncs nothing and drops what a previous pattern linked. Filters keep using flat names even when `target_naming: standard` or `prefixed` names the target entry after `SKILL.md`
+- An `exclude` that removes every skill the `include` selects, such as `include: [tdd]` with `exclude: ["t*"]`, is reported too, because the target gets no skills. Agent filters get both warnings
+- An `include` list with an `exclude` pattern made only of `*`, such as `exclude: ["*"]`, is invalid config, because nothing can ever sync: `sync` skips that target and reports the error, `status` and `doctor` show it, and the `target` and `project` commands, the target list TUI and the dashboard refuse to save it. `exclude: ["*"]` without `include` is still allowed
 - `include` is applied first, then `exclude`
 - `diff`, `status`, `doctor`, and UI drift all use the filtered expected set
 - In symlink mode, filters are ignored
@@ -563,7 +596,7 @@ skillshare sync agents       # Sync agents only
 skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 ```
 
-Agent sync supports all three modes (merge, copy, symlink), matching the target's configured mode. On Windows without Developer Mode, merge mode copies agent files instead of linking them and prints `! <target>: agents file links need Windows Developer Mode; copying instead`; see [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Only targets with an `agents` path definition receive agent syncs — currently Claude, Cursor, OpenCode, and Augment. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
+Agent sync supports all three modes (merge, copy, symlink), matching the target's configured mode. On Windows without Developer Mode, merge mode copies agent files instead of linking them and prints `! <target>: agents file links need Windows Developer Mode; copying instead`; see [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Only targets with an `agents` path definition receive agent syncs. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
@@ -572,8 +605,20 @@ Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters
 ## Sync Plugins
 
 `sync plugins [name]` is an alias for [`plugin sync`](./plugin.md). Plugins are
-**excluded from `sync --all`** and use native installation operations instead of
-skill sync modes.
+**excluded from `sync --all`** unless you add `--plugins`, and use native
+installation operations instead of skill sync modes.
+
+Plugins are opt-in because plugin sync is a different kind of work. Skills, agents,
+extras, MCP and hooks only write files; plugin sync runs each Agent's native
+installer, which can use the network, prepare source snapshots, take longer and fail
+in more ways. `skillshare sync --all --plugins` runs plugin sync last, after every
+other kind, exactly as `sync plugins` with no `--target` does, in global or project
+mode and with `--dry-run` and `--json`. It never opens the plugin TUI. `--force` and
+`--quiet` do not apply to the plugin step. A plugin failure makes the command exit
+non-zero, like a failure in any other kind. The plugin step does not run when any
+earlier step failed, extras included. With `--json` the result is added as
+`plugins` (`plan`, plus `result` unless `--dry-run`, and `error` on failure). `--plugins`
+without `--all` is an error; use `skillshare sync plugins`.
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -583,9 +628,14 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` and `plugin disable` save target selection only. The next plugin
 sync installs selected bindings and uninstalls deselected ones while keeping their
 definitions. Unmanaged plugins are unaffected. Plugin sync accepts `--target`,
-`--dry-run`, `--json`, `--no-tui`, `--revision`, and mode flags; ordinary sync options
-such as `--force`, `--quiet`, and `--all` do not apply. See [plugin](./plugin.md) for
+`--dry-run`, `--json`, `--no-tui`, `--revision`, and mode flags; `--force` and `--quiet`
+do not apply, and `sync plugins` itself takes no `--all` (use `sync --all --plugins`). See [plugin](./plugin.md) for
 native client requirements, project scope, and partial-failure recovery.
+
+A plugin sync skips an Agent whose CLI is not installed on this machine, printing
+`skipped: <agent> (not installed here)` once per Agent and listing it in
+`skippedTargets` with `--json`; naming it with `--target` still fails. A CLI that is
+installed but fails still blocks the sync.
 
 ## Sync Extras {#sync-extras}
 
@@ -609,7 +659,7 @@ directory does not exist is skipped with a hint, not created. For single-file ex
 `--dry-run` also reports edits that would be backed up before replacement.
 
 :::info Both modes supported
-`sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`.
+`sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`. Global mode also syncs the extras declared inside [`projects:`](/docs/reference/targets/configuration#projects) entries, named `<project>@<extra>`.
 :::
 
 ### Configuration
@@ -713,17 +763,50 @@ Configure warning thresholds in your config:
 context_budget:
   warn_always_loaded_tokens: 10000   # default; 0 = disabled
   warn_on_demand_tokens: 100000      # default; 0 = disabled
+  warn_mcp_tool_tokens: 30000        # default; 0 = disabled
 ```
 
-When a threshold is exceeded, a warning appears with the top 3 offenders:
+When a threshold is exceeded, one warning per budget lists the targets over it, with targets at the same count on one line, and names the three largest skills across them:
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
+```
+
+The `Not used in 30 days` line appears for Claude Code, Codex, Pi and OMP targets, and for a target they read such as `universal`, once [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) has counted how often each skill was loaded. `sync` reuses that count and reads no session log itself, so the line is as fresh as the last `analyze` run or Context page visit, and is left out when that was more than 7 days ago.
+
+### Skill Listing Limits {#skill-listing-limits}
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show the model the names and descriptions of their skills only up to a limit of their own, and hide the rest without telling you. `sync` compares each of those targets with the limit its Agent applies, in the Agent's own unit: characters for Claude Code, Copilot and Qwen Code, and estimated tokens for the others. A limit given as a share of the context window is compared at the window the Agent's current models have. For Claude Code that is 1M, where 1% is 30,000 characters. A 200K session (an older model, or `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`) gets only 6,000 characters, so Claude Code can hide descriptions there without a warning from `sync`. Codex's 2% is compared as 5,440 tokens, its share of a 272K window, the smallest its current models have. Claude Code's own skills take about 7,000 of its characters, and skillshare counts only the skills it syncs, so Claude Code can already shorten descriptions somewhat below the limit. The copilot target's limit is the one VS Code applies, since VS Code reads the same folder; the warning says so, and that Copilot CLI documents no limit. The universal target writes `~/.agents/skills`, which Codex reads as its own folder, so it is compared with Codex's limit, once when the codex target writes the same folder. Antigravity shares its limit with MCP tools, subagents and workflows, so the comparison adds the MCP tool definitions the last [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) counted for the target and names its servers no live check has counted yet. Subagents and workflows are not counted. Claude Code and VS Code leave a skill with `disable-model-invocation: true` out of their listings, so such a skill does not count for the claude and copilot targets. Claude Code's per-skill cap of 1,536 characters covers `description` and `when_to_use` together and can be changed with `skillListingMaxDescChars`; skillshare counts `description` alone, at the default cap. A description longer than the Agent's per-skill cap counts only up to the cap:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+This warning comes in addition to `warn_always_loaded_tokens`, which stays the same for every Agent. The limit is the target's [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) when it applies, else the value already in the Agent's own setting, else the documented default; the warning names the first two. A global target's `listing_budget` applies once `sync` can write it: when the value is invalid, when the key holds a value set outside skillshare, or when two targets, such as codex and universal, set different values for the same key, the Agent keeps its own value and the comparison uses that. When a global target's limit is the value already in the Agent's setting, the warning says to raise it there rather than with `listing_budget`, since `sync` leaves that value in place. A global `sync` writes `listing_budget` to the Agent's own setting where there is one:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` compares after it writes, so the warning uses the value the Agent reads from then on. `--dry-run` prints `Would set`, writes nothing and compares with the value it would leave. A value set or changed outside skillshare is never overwritten: `sync` warns `Skill listing limit not written`, says where to change it, and compares with that value, which the Agent keeps applying. A key that cannot be read or written fails the run, and each write is logged as `sync listing` in the operations log. Before each write, `sync` keeps the value it replaces in `listing/backups/` under the state directory, and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted. A second `sync` that starts while one writes these keys stops with an error, and a key changed while `sync` runs is left in place and fails the run, so `sync` can be run again. `--quiet` hides the comparison but not the writes or their warnings. A project sync compares only. The dashboard's Sync writes the same keys and returns them as `listing_settings`; when one fails, its 500 response still carries what the run synced, with `listing_error`.
+
+### MCP Tool Definitions
+
+`skillshare sync mcp` and `skillshare sync --all` also print, after the MCP step (even when no file changed), what each MCP target's tool definitions cost, and warn when a target (or an `mcp.projects` root) passes `warn_mcp_tool_tokens`. The counts come from [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens), so nothing is printed until a live check has counted a server; servers not counted yet are named, never counted as 0:
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
 ```
 
 ### Quiet Mode
@@ -734,7 +817,7 @@ Use `--quiet` or `-q` to suppress token summary and budget warnings:
 skillshare sync --quiet
 ```
 
-JSON output (`--json`) always includes `context_cost` regardless of `--quiet`.
+JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage. `context_cost.skill_listing` lists the targets over their Agent's listing limit (`target`, `agent`, `unit`, `listing`, `limit`, `limit_source` (`default`, `listing_budget` or `agent setting`), `fraction` and `window` for a share of the window, `shared` with `pool_tokens` (the MCP tool definitions `listing` includes) and `pool_uncounted` (MCP servers not counted yet), `reader` and `others` (the program whose limit it is, and how the other programs reading the folder list skills), `overflow`, `setting`, `group`, the analyzed target, when `target` is one of several Agents sharing its folder, `also`, the other targets writing the same folder for the same Agent setting, which the one comparison stands for, and `budget_target`, the global target whose `skills.listing_budget` sets the limit: the target itself, such as an account target with its own `config_dir`, or the Agent's global target for a project target, and unset when the Agent has no setting skillshare writes, when a project target's own `skills.listing_budget` sets the limit, which only changes the comparison, when the target's budget does not apply because `sync` refuses or cannot write it, or when a global target's limit is the value already in the Agent's setting), `context_cost.listing_settings` what `sync` did to the Agents' native keys (`changes` with `targets`, `file`, `key`, `action` (`add`, `update`, `remove`, `unchanged` or `conflict`), `value`, `current` and `message`), and `context_cost.listing_settings_error` why a key could not be read or written.
 
 ---
 

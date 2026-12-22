@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare audit rules, which browses, enables, disables and customizes audit rules, including custom rules, built-in rule IDs and fixing a false positive.
 ---
 
 # audit rules
@@ -369,6 +370,7 @@ The file-level `whitespace-padding` detector is also registered in `rules.yaml`.
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
+| `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
 | `obfuscation-0` | obfuscation | HIGH |
 | `fetch-with-pipe-0` | fetch-with-pipe | HIGH |

@@ -142,3 +142,84 @@ func TestPluginDiscoverNpmPointsToAdd(t *testing.T) {
 	r.AssertFailure(t)
 	r.AssertAnyOutputContains(t, "skillshare plugin add npm:demo --target pi")
 }
+
+// With --json, stdout is one JSON value even when the command fails: the error itself, or
+// the plan or result that was already written, never followed by a plain-text error line.
+func TestPluginJSONFailuresKeepStdoutJSON(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	// OMP takes no npm range: one could move under the copy it installed.
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        omp:\n          source: npm:demo@^1.0.0\n")
+	r := sb.RunCLI("plugin", "sync", "demo", "--dry-run", "--json", "-g")
+	r.AssertFailure(t)
+	var failure struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &failure); err != nil || !strings.Contains(failure.Error, "invalid npm declaration") {
+		t.Fatalf("configuration error is not JSON: %v %q", err, r.Stdout)
+	}
+
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        pi:\n          source: npm:demo\n")
+	// A named target whose CLI is missing stays blocked; an unnamed one is skipped (#1189).
+	empty := filepath.Join(sb.Home, "empty-bin")
+	if err := os.MkdirAll(empty, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r = sb.RunCLIEnv(map[string]string{"PATH": empty}, "plugin", "sync", "demo", "--target", "pi", "--dry-run", "--json", "-g")
+	r.AssertFailure(t)
+	var plan struct {
+		Blocked bool `json:"blocked"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &plan); err != nil || !plan.Blocked {
+		t.Fatalf("blocked plan is not the only JSON on stdout: %v %q", err, r.Stdout)
+	}
+	if !strings.Contains(r.Stderr, "plugin changes are blocked") {
+		t.Fatalf("error not reported on stderr: %q", r.Stderr)
+	}
+}
+
+// A native: binding installs from the Agent's marketplace only once approved:
+// without a terminal, sync waits for --accept-native.
+func TestPluginSyncInstallsADeclaredNativeIDWhenAccepted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude:\n          native: demo@claude-plugins-official\n          marketplace: anthropics/claude-plugins-official\n")
+	bin := filepath.Join(sb.Home, "bin")
+	state := filepath.Join(sb.Home, "claude-state")
+	for _, dir := range []string{bin, state} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake := `#!/bin/sh
+s="` + state + `"
+case "$*" in
+--version) echo 2.1.0 ;;
+*--help*) echo "install add remove uninstall update enable disable --json --scope" ;;
+"plugin list --json") cat "$s/installed" 2>/dev/null || echo '[]' ;;
+"plugin marketplace list --json")
+  if [ -f "$s/market" ]; then echo '[{"name":"claude-plugins-official","source":"github","repo":"anthropics/claude-plugins-official","installLocation":"/m"}]'; else echo '[]'; fi ;;
+"plugin marketplace add"*) echo "$*" >> "$s/log"; touch "$s/market"; echo '{}' ;;
+"plugin install"*) echo "$*" >> "$s/log"; printf '[{"id":"%s","pluginId":"%s","installed":true,"enabled":true,"enabledKnown":true,"scope":"user"}]' "$3" "$3" > "$s/installed"; echo '{}' ;;
+*) echo "$*" >> "$s/log"; echo '{}' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(fake), 0755); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"PATH": bin + ":" + os.Getenv("PATH")}
+
+	waiting := sb.RunCLIEnv(env, "plugin", "sync", "--no-tui", "-g")
+	waiting.AssertSuccess(t)
+	waiting.AssertAnyOutputContains(t, "--accept-native")
+	if log, _ := os.ReadFile(filepath.Join(state, "log")); len(log) != 0 {
+		t.Fatalf("sync changed Claude without approval: %s", log)
+	}
+
+	sb.RunCLIEnv(env, "plugin", "sync", "--accept-native", "--no-tui", "-g").AssertSuccess(t)
+	log, _ := os.ReadFile(filepath.Join(state, "log"))
+	want := "plugin marketplace add anthropics/claude-plugins-official --scope user\nplugin install demo@claude-plugins-official --scope user --json\n"
+	if string(log) != want {
+		t.Fatalf("native commands:\n%s\nwant:\n%s", log, want)
+	}
+}

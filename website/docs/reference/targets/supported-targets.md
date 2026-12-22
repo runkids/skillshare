@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The 85 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -8,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **79 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **85 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -28,6 +29,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -38,7 +40,9 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -55,6 +59,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-hermes">Hermes</a>
   <a className="target-badge" href="#target-iflow">iFlow</a>
   <a className="target-badge" href="#target-jazz">Jazz</a>
+  <a className="target-badge" href="#target-jcode">JCode</a>
   <a className="target-badge" href="#target-junie">Junie</a>
   <a className="target-badge" href="#target-kilocode">Kilocode</a>
   <a className="target-badge" href="#target-kimchi">Kimchi</a>
@@ -65,6 +70,8 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-letta">Letta</a>
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
+  <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -118,6 +125,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -128,7 +136,9 @@ These are auto-detected during `skillshare init`:
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -146,6 +156,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-hermes"><td>hermes</td><td><code>&#126;/.hermes/skills</code></td><td><code>.hermes/skills</code></td></tr>
 <tr id="target-iflow"><td>iflow</td><td><code>&#126;/.iflow/skills</code></td><td><code>.iflow/skills</code></td></tr>
 <tr id="target-jazz"><td>jazz</td><td><code>&#126;/.jazz/skills</code></td><td><code>skills</code></td></tr>
+<tr id="target-jcode"><td>jcode</td><td><code>&#126;/.jcode/skills</code></td><td><code>.jcode/skills</code></td></tr>
 <tr id="target-junie"><td>junie</td><td><code>&#126;/.junie/skills</code></td><td><code>.junie/skills</code></td></tr>
 <tr id="target-kilocode"><td>kilocode</td><td><code>&#126;/.kilo/skills</code></td><td><code>.kilo/skills</code></td></tr>
 <tr id="target-kimchi"><td>kimchi</td><td><code>&#126;/.config/kimchi/harness/skills</code></td><td><code>.kimchi/skills</code></td></tr>
@@ -156,6 +167,8 @@ These are auto-detected during `skillshare init`:
 <tr id="target-letta"><td>letta</td><td><code>&#126;/.letta/skills</code></td><td><code>.skills</code></td></tr>
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
+<tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -201,6 +214,7 @@ This is the same path used by the [npx skills CLI](https://github.com/vercel-lab
 Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 [code hooks](../commands/hooks.md#omp).
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
+OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
 Only a global OMP config entry with its skills path omitted follows
 `PI_CODING_AGENT_DIR`. Surrounding whitespace is trimmed; empty or relative values
 use the canonical default. If the override matches a declared OMP account's
@@ -234,16 +248,63 @@ ownership and native-lock requirements.
 OMP has no project trust prompt. Review code before syncing hooks: a written
 extension may execute at the next OMP startup.
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness and GitLab Duo
 
 The paths above show defaults. For built-in global paths, skillshare also honors:
 
+- **Claw Code:** `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Its project target is `.claw/skills`. Claw Code also scans the project `.agents/skills` root, the shared `.omc/skills`, `.codex/skills`, and `.claude/skills` roots, and `~/.claude/skills/omc-learned`. With `CLAW_CONFIG_HOME` set it still scans the default `~/.claw/skills`; `CODEX_HOME` adds `$CODEX_HOME/skills`, and `CLAUDE_CONFIG_DIR` adds `$CLAUDE_CONFIG_DIR/skills` and `$CLAUDE_CONFIG_DIR/skills/omc-learned`.
 - **DeepSeek Harness:** `DSH_HOME` selects `<DSH_HOME>/skills`. Empty or whitespace-only values use the default. The tool also reads `~/.agents/skills` and project `.agents/skills`; its project target stays at `.dsh/skills`. See the [native skill discovery documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md).
 - **GitLab Duo:** `GLAB_CONFIG_DIR` selects `<GLAB_CONFIG_DIR>/skills`; otherwise `XDG_CONFIG_HOME` selects `<XDG_CONFIG_HOME>/gitlab/duo/skills`. With neither override, Windows uses `%APPDATA%\GitLab\duo\skills`, while macOS/Linux use `~/.gitlab/duo/skills`. Its project target is `skills`, not `.gitlab/duo/skills`.
 
 GitLab Duo's user-level skills are experimental and require `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`. It also reads the shared `~/.agents/skills` directory when global skills are enabled. Syncing files alone does not enable discovery. See [GitLab's Agent Skills documentation](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/).
 
 Run skillshare with the same native home overrides as the tool. An explicit skills path in your skillshare configuration remains unchanged; tool-specific configuration and alternative shared roots such as `DSH_AGENTS_HOME` require an explicit target path.
+
+## Crow
+
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+
+## CUGA
+
+CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.toml`, and only while `[skills] root` keeps its default `cuga`. Syncing files alone does not enable discovery. See [CUGA's configuration guide](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills).
+
+## JCode
+
+JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.
+
+## Muse Code
+
+Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. For a second Muse home, add a target with `agent: muse` and `config_dir` set to what that Muse reads as `$XDG_CONFIG_HOME/muse` (see [Another account of an Agent](configuration.md#agent-config-dir)); it gets skills, agents, MCP servers and hooks, and plugins when `data_dir` is set to what it reads as `$XDG_DATA_HOME/muse`. Run skillshare from a shell where `XDG_CONFIG_HOME` is not that home's, since the plain `muse` target would move there too. Its hooks are covered in [`skillshare hooks`](../commands/hooks.md#native-destinations); its plugins, in global mode only, are covered in [`skillshare plugin`](../commands/plugin.md). See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
+
+## Targets under `~/.config` {#targets-under-config}
+
+Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set to an absolute path. For these targets skillshare moves the skills, agents, instruction file and scanned folders with it:
+
+| Target | Folder that moves | Platforms |
+|--------|-------------------|-----------|
+| `crush` | `crush`, `agents` | All |
+| `goose` | `goose` | Linux, macOS |
+| `kilocode` | `kilo` | All |
+| `muse` | `muse` | All |
+| `opencode` | `opencode` | All |
+| `zed` | `zed` | Linux |
+
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is.
+
+### Each tool's own folder variable {#tool-folder-variables}
+
+Some of these tools also read a variable of their own, which takes the folder's place ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
+
+| Variable | Target | What moves |
+|----------|--------|------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
+| `CRUSH_SKILLS_DIR` | `crush` | Skills go to the variable's folder, which may start with `~` or a variable such as `$HOME`. Crush reads no other global skills folder |
+
+Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` setting also replaces its default skills folders. skillshare reads it from the config Crush reads wherever it starts: `/etc/crush/crush.json` outside Windows, the global `crush.json` and `crushrc` (in `CRUSH_GLOBAL_CONFIG` when it is set), the `crush.json` in Crush's data folder (`CRUSH_GLOBAL_DATA`, else `XDG_DATA_HOME/crush`, else `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows), and the scripts in its global `plugins` folder. Skills go to Crush's own skills folder (`~/.config/crush/skills`, or under `XDG_CONFIG_HOME`) when the list includes it, and otherwise to the first folder listed. skillshare does not run `crushrc` or plugins. It reads only their plain top-level `option global-skill-path` lines that come before any line that may `exit` or `return`. It skips every other line, such as one in a condition, loop or function, or one whose folder needs a command or a variable the script sets, and a script it cannot parse; set an explicit `skills` path on the target when such a line sets the folder. A project's own `crush.json`, `crushrc` and plugins apply only where Crush starts, so they do not move the target. When one of them sets the list, add the target's folder to it, or Crush does not read your skills in that project.
+
+When `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [OpenCode account](configuration.md#agent-config-dir), the shell belongs to that account, so the plain `opencode` target keeps OpenCode's own folder.
 
 ## Aliases
 
@@ -253,6 +314,8 @@ Some targets have alternative names for backward compatibility or convenience:
 |-------|-------------|-------|
 | `agents` | `universal` | Legacy name |
 | `claude-code` | `claude` | Legacy name |
+| `claw-code` | `claw` | Full product name |
+| `crow-cli` | `crow` | Full product name |
 | `aider-desk` | `aiderdesk` | Hyphenated variant |
 | `codearts-agent` | `codearts` | With agent suffix |
 | `code-studio` | `codestudio` | Hyphenated variant |

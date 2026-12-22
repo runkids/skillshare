@@ -19,6 +19,10 @@ type trackedRepoItem struct {
 	VariantCount int    `json:"variantCount"`
 	Dirty        bool   `json:"dirty"`
 	NoCheckout   bool   `json:"noCheckout,omitempty"`
+	// TrackedBranch is the branch the repo records; Branch, set only when it differs, is the
+	// checkout ("HEAD" when detached), which update skips.
+	TrackedBranch string `json:"trackedBranch,omitempty"`
+	Branch        string `json:"branch,omitempty"`
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
@@ -116,13 +120,19 @@ func buildTrackedRepos(sourceDir string, skills []sync.DiscoveredSkill, walk sou
 
 		// Check git dirty status
 		dirty, _ := git.IsDirty(repoPath)
-
-		items = append(items, trackedRepoItem{
+		item := trackedRepoItem{
 			Name:         repoName,
 			SkillCount:   counts[repoName].Skills,
 			VariantCount: counts[repoName].Variants,
 			Dirty:        dirty,
-		})
+		}
+		if branch, tracked, off := install.OffTrackedBranch(sourceDir, repoPath); tracked != "" {
+			item.TrackedBranch = tracked
+			if off {
+				item.Branch = branch
+			}
+		}
+		items = append(items, item)
 	}
 	for _, name := range install.DeclarationsWithoutCheckout(sourceDir, store) {
 		items = append(items, trackedRepoItem{Name: name, NoCheckout: true})

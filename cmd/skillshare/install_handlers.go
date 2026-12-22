@@ -63,6 +63,12 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			treeSpinner.Fail("Blocked by security audit")
 			return logSummary, renderBlockedAuditError(err)
 		}
+		// Refused before cloning: the tracked repo holds another part.
+		var part *install.TrackedPartMissingError
+		if errors.As(err, &part) {
+			treeSpinner.Fail("Not installed")
+			return logSummary, err
+		}
 		treeSpinner.Fail("Failed to clone")
 		return logSummary, err
 	}
@@ -144,7 +150,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Clone with a spinner; the Source row follows once it is done
 	progressMsg := "Cloning " + sourceLabel(source.Raw) + "..."
-	if source.HasSubdir() && source.GitHubOwner() != "" && source.GitHubRepo() != "" {
+	if source.Type == install.SourceTypeArchive {
+		progressMsg = "Downloading archive..."
+	} else if source.HasSubdir() && source.GitHubOwner() != "" && source.GitHubRepo() != "" {
 		progressMsg = "Downloading via GitHub API..."
 	}
 	treeSpinner := ui.StartTreeSpinner(progressMsg, false)
@@ -156,13 +164,15 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	var discovery *install.DiscoveryResult
 	var err error
-	if source.HasSubdir() {
+	if source.Type == install.SourceTypeArchive {
+		discovery, err = install.DiscoverArchive(source, opts.OnProgress)
+	} else if source.HasSubdir() {
 		discovery, err = install.DiscoverFromGitSubdirWithProgress(source, opts.OnProgress)
 	} else {
 		discovery, err = install.DiscoverFromGitWithProgress(source, opts.OnProgress)
 	}
 	if err != nil {
-		treeSpinner.Fail("Failed to clone")
+		treeSpinner.Fail("Failed to prepare source")
 		return logSummary, err
 	}
 	defer install.CleanupDiscovery(discovery)
@@ -230,8 +240,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				installDiscoveredAgents(discovery, cfg, opts, &logSummary)
-				return logSummary, nil
+				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -241,16 +250,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 
 		installSpinner.Stop()
-		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
-		printInstallRow(skill.Name, destPath, opts.DryRun, installStart)
-
-		if !opts.DryRun {
-			ui.Next("skillshare sync", "link it into your targets")
-			logSummary.InstalledSkills = append(logSummary.InstalledSkills, skill.Name)
-			logSummary.SkillCount = len(logSummary.InstalledSkills)
-		}
-		installDiscoveredAgents(discovery, cfg, opts, &logSummary)
-		return logSummary, nil
+		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
+		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 	}
 
 	// Step 3: Show found resources
@@ -316,8 +317,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				installDiscoveredAgents(discovery, cfg, opts, &logSummary)
-				return logSummary, nil
+				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -327,17 +327,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 
 		installSpinner.Stop()
-		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
-		printInstallRow(skill.Name, destPath, opts.DryRun, installStart)
-
-		if !opts.DryRun {
-			ui.Next("skillshare sync", "link it into your targets")
-			logSummary.InstalledSkills = append(logSummary.InstalledSkills, skill.Name)
-			logSummary.SkillCount = len(logSummary.InstalledSkills)
-		}
-		installDiscoveredAgents(discovery, cfg, opts, &logSummary)
-
-		return logSummary, nil
+		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
+		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 	}
 
 	// Non-interactive path: --skill or --all/--yes
@@ -371,8 +362,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
-		installDiscoveredAgents(discovery, cfg, opts, &logSummary)
-		return logSummary, allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures)
+		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 	}
 
 	if opts.DryRun {
@@ -414,13 +405,13 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 	logSummary.SkillCount = len(logSummary.InstalledSkills)
-	installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
-	return logSummary, allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures)
+	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
-	if !opts.Update {
+	if !opts.Update && source.Type != install.SourceTypeArchive {
 		return nil
 	}
 	names := make(map[string]bool)
@@ -431,6 +422,9 @@ func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source,
 		}
 		key := strings.ToLower(name)
 		if names[key] {
+			if source.Type == install.SourceTypeArchive {
+				return fmt.Errorf("selected archive skills share the install name %q; select each member separately with --name", name)
+			}
 			return fmt.Errorf("skill name collision after resolving installed names: %s; update each installed skill by name instead", name)
 		}
 		names[key] = true
@@ -503,7 +497,8 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 
 		results = append(results, skillInstallResult{
 			skill:          skill,
-			success:        true,
+			success:        installResult.Action != "up-to-date",
+			skipped:        installResult.Action == "up-to-date",
 			warnings:       installResult.Warnings,
 			auditRiskLabel: installResult.AuditRiskLabel,
 			auditRiskScore: installResult.AuditRiskScore,
@@ -920,14 +915,7 @@ func handleDirectInstall(source *install.Source, cfg *config.Config, opts instal
 	if source.HasSubdir() {
 		ui.StepContinue("Subdir", source.Subdir)
 	}
-	renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
-	printInstallRow(skillName, destPath, opts.DryRun, treeSpinner.Started())
-
-	if !opts.DryRun {
-		ui.Next("skillshare sync", "link it into your targets")
-		logSummary.InstalledSkills = append(logSummary.InstalledSkills, skillName)
-		logSummary.SkillCount = len(logSummary.InstalledSkills)
-	}
+	logSummary.finishSkillInstall(skillName, destPath, treeSpinner.Started(), result)
 
 	return logSummary, nil
 }
@@ -1031,6 +1019,22 @@ func sourceLabel(raw string) string {
 	return utils.FoldHomePath(raw)
 }
 
+// finishSkillInstall renders a single result and counts only applied installs.
+func (s *installLogSummary) finishSkillInstall(name, dest string, start time.Time, result *install.InstallResult) {
+	if result.Action == "up-to-date" {
+		s.SkippedSkills = append(s.SkippedSkills, name)
+		ui.StepSkip(name, "up to date")
+		return
+	}
+	renderInstallWarningsWithResult("", result.Warnings, s.AuditVerbose, result)
+	printInstallRow(name, dest, s.DryRun, start)
+	if !s.DryRun {
+		ui.Next("skillshare sync", "link it into your targets")
+		s.InstalledSkills = append(s.InstalledSkills, name)
+		s.SkillCount = len(s.InstalledSkills)
+	}
+}
+
 // printInstallRow reports a skill installed into destPath, or one a dry run
 // would install there.
 func printInstallRow(name, destPath string, dryRun bool, start time.Time) {
@@ -1126,7 +1130,7 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
-		return logSummary, nil
+		return logSummary, agentsFailedError(batchSummary.Failures)
 	}
 
 	// Non-TTY fallback
@@ -1152,20 +1156,20 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 	logSummary.SkillCount = len(logSummary.InstalledSkills)
-	return logSummary, nil
+	return logSummary, agentsFailedError(batchSummary.Failures)
 }
 
 // installDiscoveredAgents installs agents from a mixed repo after skills have been installed.
-func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) {
+func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) error {
 	if len(discovery.Agents) == 0 {
-		return
+		return nil
 	}
 	// Don't auto-install the repo's agents when the user scoped the install to
 	// specific skills (--kind skill or -s/--skill) without also requesting
 	// agents via -a. Agents only come along on --all/--yes or an explicit
 	// agent request. (issue #183)
 	if opts.Kind == "skill" || (opts.HasSkillFilter() && !opts.HasAgentFilter()) {
-		return
+		return nil
 	}
 
 	// Honor agent selection: -a/--agent installs only the named agents,
@@ -1173,10 +1177,10 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	selected, err := selectAgents(discovery.Agents, opts)
 	if err != nil {
 		ui.ErrorMsg("%v", err)
-		return
+		return err
 	}
 	if len(selected) == 0 {
-		return
+		return nil
 	}
 
 	agentsRoot := cfg.EffectiveAgentsSource()
@@ -1184,6 +1188,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	agentOpts := opts
 	agentOpts.SourceDir = agentsRoot
 	ui.Section("Agents")
+	var failures []install.SkillFailure
 	for _, agent := range selected {
 		spinner := ui.StartSpinner(fmt.Sprintf("Installing agent %s...", agent.Name))
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, agentOpts)
@@ -1191,6 +1196,8 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 		switch {
 		case err != nil:
 			ui.StepFail(agent.Name, err.Error())
+			summary.FailedSkills = append(summary.FailedSkills, agent.Name)
+			failures = append(failures, install.SkillFailure{Name: agent.Name, Err: err})
 		case result.Action == "skipped":
 			summary.SkippedSkills = append(summary.SkippedSkills, agent.Name)
 			ui.StepSkip(agent.Name, strings.Join(result.Warnings, "; "))
@@ -1200,6 +1207,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 			ui.StepDone(agent.Name, "installed")
 		}
 	}
+	return agentsFailedError(failures)
 }
 
 // agentInstallResult tracks the outcome of a single agent install.
@@ -1208,6 +1216,7 @@ type agentInstallResult struct {
 	success bool
 	skipped bool
 	message string
+	err     error
 }
 
 // installSelectedAgents installs a batch of agents with progress display.
@@ -1235,7 +1244,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, opts)
 		if err != nil {
-			results = append(results, agentInstallResult{agent: agent, message: err.Error()})
+			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
 		} else if result.Action == "skipped" {
 			results = append(results, agentInstallResult{agent: agent, skipped: true, message: strings.Join(result.Warnings, "; ")})
 		} else {
@@ -1261,6 +1270,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 			summary.SkippedSkills = append(summary.SkippedSkills, r.agent.Name)
 		} else {
 			summary.FailedSkills = append(summary.FailedSkills, r.agent.Name)
+			summary.Failures = append(summary.Failures, install.SkillFailure{Name: r.agent.Name, Err: r.err})
 		}
 	}
 	return summary

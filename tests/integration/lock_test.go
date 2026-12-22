@@ -133,6 +133,47 @@ func TestLock_InstallFollowsALockThatMovedOn(t *testing.T) {
 	}
 }
 
+// A lock pinned to a commit that left the skill's folder alone still moves
+// the copy's record to that commit; otherwise every later install -p
+// reinstalls it to follow the pin again (#1041).
+func TestLock_InstallFollowsAPinThatOnlyMovedHead(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+	// Upstream changes another skill; a fresh install locks that commit.
+	seed := filepath.Join(sb.Root, "seed-main")
+	if err := os.WriteFile(filepath.Join(seed, "skills/other/SKILL.md"), []byte("---\nname: other\n---\n# other v2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, seed, "commit", "-am", "other v2")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	head := strings.TrimSpace(testutil.RunGit(t, seed, "rev-parse", "HEAD"))
+	sb.RunCLIInDir(project, "uninstall", "demo", "-p", "--force").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	lock, err := os.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), lock, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+	store, err := install.LoadMetadata(filepath.Join(other, ".skillshare", "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Get("demo").Commit; got != head {
+		t.Fatalf("recorded commit = %q, want the locked %q", got, head)
+	}
+}
+
 func TestLock_JSONInstallRequiresOverwriteConsent(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -314,5 +355,35 @@ func TestLock_GroupUninstallDropsItsPins(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(project, ".skillshare", install.LockFileName)); !os.IsNotExist(err) {
 		t.Fatalf("pins of the removed group are still in the lockfile: %v", readLock(t, project).Skills)
+	}
+}
+
+// The lock can pin a commit that upstream has since removed. Installing it does
+// not make it the user's: --force still moves the repo to upstream (#1498).
+func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, bump := lockRemote(t, sb)
+	// As on GitHub, where the clone is partial and fetches missing commits itself.
+	testutil.RunGit(t, filepath.Join(sb.Root, "remote.git"), "config", "uploadpack.allowFilter", "true")
+	bump("leaked")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "-p").AssertSuccess(t)
+	pinned := readLock(t, project).Skills["_remote.git"].Commit
+	other := teammate(t, sb, project)
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "reset", "--hard", "HEAD~1")
+	testutil.RunGit(t, seed, "push", "--force", "origin", "HEAD:main")
+	upstream := bump("rewritten")
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != pinned || head == upstream {
+		t.Fatalf("head after install = %s, want the pin %s", head, pinned)
+	}
+	sb.RunCLIInDir(other, "update", "_remote.git", "--force", "-p").AssertSuccess(t)
+
+	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != upstream {
+		t.Fatalf("head = %s, want upstream %s", head, upstream)
 	}
 }

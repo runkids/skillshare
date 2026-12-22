@@ -1,5 +1,6 @@
 ---
 sidebar_position: 12
+description: How to keep decisions and project context in one folder of Markdown memory notes, connect Claude, Codex and other tools to them, and index, edit, move or delete notes.
 ---
 
 # Share memory across your AI tools

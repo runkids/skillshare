@@ -12,8 +12,9 @@ import (
 
 type hooksOptions struct {
 	name, file, from, revision  string
+	names                       []string // every positional name; name is the first
 	sync, dryRun, json, replace bool
-	keepFiles                   bool
+	keepFiles, trust, yes       bool
 }
 
 func parseHooksOptions(args []string) (hooksOptions, error) {
@@ -43,18 +44,25 @@ func parseHooksOptions(args []string) (hooksOptions, error) {
 			o.replace = true
 		case "--keep-files":
 			o.keepFiles = true
+		case "--trust":
+			o.trust = true
+		case "--yes", "-y":
+			o.yes = true
 		default:
-			if strings.HasPrefix(a, "-") || o.name != "" {
+			if strings.HasPrefix(a, "-") {
 				return o, fmt.Errorf("unknown hooks argument %q", a)
 			}
-			o.name = a
+			if o.name == "" {
+				o.name = a
+			}
+			o.names = append(o.names, a)
 		}
 	}
 	return o, nil
 }
 
 func hooksContext(args []string) (*hooks.Service, []string, error) {
-	mode, rest, err := parseModeArgs(args, "--file", "--from", "--revision")
+	mode, rest, err := parseModeArgs(args, "--file", "--from", "--revision", "--command")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,6 +100,9 @@ func cmdHooks(args []string) error {
 		args = append([]string{"list"}, args...)
 	}
 	sub, args := args[0], args[1:]
+	if sub == "external" {
+		return cmdHooksExternal(args)
+	}
 	service, rest, err := hooksContext(args)
 	if err != nil {
 		return err
@@ -103,7 +114,7 @@ func cmdHooks(args []string) error {
 	if err := checkHooksFlags(sub, o); err != nil {
 		return err
 	}
-	return hooksJSONError(runHooks(service, sub, o), o)
+	return runHooksCommand(service, sub, o)
 }
 
 // cmdSyncHooks is "skillshare sync hooks", the same as "skillshare hooks sync".
@@ -120,10 +131,19 @@ func cmdSyncHooks(args []string) error {
 	if err != nil {
 		return err
 	}
-	if o.name != "" || o.file != "" || o.from != "" || o.sync || o.replace || o.keepFiles {
-		return fmt.Errorf("sync hooks accepts only --dry-run, --json, --revision and scope flags; use 'skillshare hooks sync <name> --replace' to take over conflicts")
+	if o.name != "" || o.file != "" || o.from != "" || o.sync || o.replace || o.keepFiles || o.trust || o.yes {
+		return fmt.Errorf("sync hooks accepts only --dry-run, --json, --revision and scope flags; use 'skillshare hooks sync <name>... --replace' to take over conflicts")
 	}
-	return hooksJSONError(runHooks(service, "sync", o), o)
+	return runHooksCommand(service, "sync", o)
+}
+
+func runHooksCommand(service *hooks.Service, sub string, o hooksOptions) error {
+	if sub == "sync" && service.ProjectRoot != "" {
+		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
+			return err
+		}
+	}
+	return hooksJSONError(runHooks(service, sub, o), o)
 }
 
 // hooksJSONError keeps --json failures machine-readable.
@@ -145,14 +165,17 @@ func checkHooksFlags(sub string, o hooksOptions) error {
 		"enable":  "name sync replace",
 		"disable": "name sync replace",
 		"remove":  "name sync replace",
-		"sync":    "name replace",
+		"sync":    "name replace trust",
 		"restore": "name",
 	}
 	spec, ok := allowed[sub]
 	if !ok {
 		return fmt.Errorf("unknown hooks command %q; run skillshare hooks --help", sub)
 	}
-	used := map[string]bool{"name": o.name != "", "file": o.file != "", "from": o.from != "", "sync": o.sync, "replace": o.replace}
+	if len(o.names) > 1 && sub != "sync" {
+		return fmt.Errorf("unknown hooks argument %q", o.names[1])
+	}
+	used := map[string]bool{"name": o.name != "", "file": o.file != "", "from": o.from != "", "sync": o.sync, "replace": o.replace, "trust": o.trust}
 	for flag, set := range used {
 		if set && !strings.Contains(" "+spec+" ", " "+flag+" ") {
 			if flag == "name" {
@@ -161,11 +184,17 @@ func checkHooksFlags(sub string, o hooksOptions) error {
 			return fmt.Errorf("--%s does not apply to hooks %s", flag, sub)
 		}
 	}
+	if o.yes && !o.trust {
+		return fmt.Errorf("--yes only applies to hooks sync --trust: it records Codex trust without asking")
+	}
 	if o.keepFiles && (sub != "remove" || o.sync) {
 		return fmt.Errorf("--keep-files only applies to hooks remove without --sync: it leaves Agent files as they are")
 	}
+	if sub == "sync" && o.replace && o.name == "" {
+		return fmt.Errorf("hooks sync --replace needs the names of the hooks to take over")
+	}
 	if sub == "sync" && o.name != "" && !o.replace {
-		return fmt.Errorf("hooks sync takes a name only with --replace, to take over that hook's conflicting Agent entries")
+		return fmt.Errorf("hooks sync takes names only with --replace, to take over those hooks' conflicting Agent entries")
 	}
 	if sub == "list" && (o.dryRun || o.revision != "") {
 		return fmt.Errorf("hooks list accepts only --json and scope flags")
@@ -183,15 +212,21 @@ func printHooksHelp() {
 			{"enable <name>", "Publish a disabled entry again on the next sync"},
 			{"disable <name>", "Keep the definition; the next sync removes its owned outputs"},
 			{"remove <name>", "Delete the entry; the next sync prunes its owned outputs,\nor stop managing it and keep its Agent entries (--keep-files)"},
-			{"sync [name]", "Write hooks to each Agent's native configuration; with a name\nand --replace, take over that hook's conflicting Agent entries"},
+			{"sync [name...]", "Write hooks to each Agent's native configuration; with names\nand --replace, take over those hooks' conflicting Agent entries"},
 			{"restore <id>", "Preview and restore an Agent file from a hooks backup"},
+			{"external [list]", "List the rules for hooks to ignore, with the hooks each matches"},
+			{"external add", "Ignore hooks skillshare should neither import nor change,\nsuch as those a tool installs and rewrites: --command or --file"},
+			{"external remove", "Stop ignoring the hooks a rule matches: --command or --file"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--file <path>", "Entry document for add/edit, or native file for import"},
+			{"--file <path>", "Entry document for add/edit, or native file for import;\nfor external, a hook file or folder name, not a path"},
+			{"--command <pattern>", "external: a hook's command; * matches anything (quote it)"},
 			{"--from <agent>", "Agent or account target to import from, such as claude, codex or codex-2"},
 			{"--sync", "Save and synchronize (default: save the source only)"},
 			{"--replace", "Replace an existing entry, or take over its conflicting\nAgent entries (unmanaged duplicates or outside edits)"},
 			{"--keep-files", "remove only: stop managing the hook; its Agent entries stay"},
+			{"--trust", "sync only: list the Codex hooks Skillshare owns that\nneed trust, with their commands, and record it once you confirm"},
+			{"-y, --yes", "with --trust: record trust without asking"},
 			{"-n, --dry-run", "Preview without writing"},
 			{"--json", "Machine-readable output"},
 			{"--revision <id>", "Require the matching preview revision"},
@@ -204,6 +239,9 @@ func printHooksHelp() {
 			"Git commands cannot use --keep-files; copy them to your own include first.",
 			"Sync alias: skillshare sync hooks [--dry-run] [--json] [-g|-p]; sync --all includes hooks.",
 			"Import reads configuration and code only; it never runs hook commands.",
+			"Ignored hooks: skillshare hooks external add --command '*/tool-hook *' (also -n, --json).",
+			"Sync never changes Agent trust unless you pass --trust; --trust needs codex on PATH.",
+			"Without a terminal, --trust records nothing unless --yes is given.",
 		),
 	)
 }

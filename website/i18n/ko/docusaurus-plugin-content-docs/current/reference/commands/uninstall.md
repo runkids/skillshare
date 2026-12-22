@@ -174,6 +174,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 ```
 
+## 플러그인 번들 skill
+
+unpack한 플러그인 번들이 소유한 skill은 그 번들이 `bundles:`에 남아 있는 동안 uninstall할 수 없습니다. 다음 `skillshare plugin update`가 다시 설치하기 때문입니다. `--force`로도 우회할 수 없으며, 명령은 다음과 같이 실패합니다.
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+대시보드에서는 이런 skill의 Uninstall이 숨겨집니다. 대신 Plugins 페이지의 플러그인 메뉴에서 "Choose skills and MCP servers…"를 고르세요. API는 `bundle_skill` 코드로 거부합니다.
+
+여러 이름, glob, `--group`, `--all`을 지정하면 번들의 skill은 경고와 함께 건너뛰고(`--json`에서는 `failed`에 담깁니다) 나머지를 uninstall합니다. `plugin remove`로 번들을 제거한 skill은 일반 skill이므로 uninstall할 수 있습니다.
+
 ## Tracked Repositories
 
 기존 checkout(Git checkout을 가리키는 링크 포함)의 경우:
@@ -336,7 +348,7 @@ skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
 skillshare uninstall --kind agent --all               # Remove all agents
 ```
 
-Agent uninstall은 skill과 동일한 trash-and-retain 동작을 따릅니다(trash로 이동, 7일간 보관). 배경 지식은 [Agents](/docs/understand/agents)를 참조하세요.
+Agent uninstall은 skill과 동일한 trash-and-retain 동작을 따릅니다(trash로 이동, 7일간 보관). `--all`은 `.agentignore`로 비활성화된 agent를 그대로 둡니다. 제거하려면 이름을 지정하거나 `--group`을 사용하세요. agent의 경로(`archive/reviewer`)나 flat name을 지정하면 비활성화된 agent라도 해당 agent가 선택됩니다. 여러 agent가 같은 agent 이름을 쓰는 경우 이름만 지정하면 활성화된 agent가 먼저 선택됩니다. 배경 지식은 [Agents](/docs/understand/agents)를 참조하세요.
 
 ## 참고
 

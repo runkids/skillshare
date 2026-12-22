@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Entry point to skillshare technical reference, linking the commands, targets, and appendix sections plus configuration, environment variables, file structure, and URL formats.
 ---
 
 # Reference

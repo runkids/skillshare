@@ -190,7 +190,7 @@ func listRemoteRefs(s *Source) (*RefList, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitCommandTimeout)
 	defer cancel()
 
-	cmd := gitCommand(ctx, "ls-remote", "--symref", s.CloneURL, "HEAD", "refs/heads/*", "refs/tags/*")
+	cmd := gitCommand(ctx, "ls-remote", "--symref", "--", s.CloneURL, "HEAD", "refs/heads/*", "refs/tags/*")
 	cmd.Env = append(cmd.Env, s.authEnv()...)
 	out, err := cmd.Output()
 	if err != nil {

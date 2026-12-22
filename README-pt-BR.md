@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/v/release/runkids/skillshare" alt="Release"></a>
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/downloads/runkids/skillshare/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue" alt="Platform">
-  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue" alt="Ask DeepWiki"></a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.30.9 — Edite ou remova um hook sem importá-lo: o diálogo de importação de hooks do dashboard agora mostra um Agent por vez e pode alterar um hook diretamente no arquivo de configurações dele. Você vê o diff do arquivo antes de qualquer gravação, e um backup permite restaurá-lo. O hook continua não gerenciado. [Referência de hooks →](https://skillshare.runkids.cc/docs/reference/commands/hooks) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.8 — Os plugins do Claude podem acompanhar uma branch de lançamento no mesmo repositório do GitHub. Se um plugin do Codex declarar hooks, o Skillshare lembra você de revisá-los em `/hooks`. A auditoria mostra onde um endereço de metadados sinalizado é usado no mesmo arquivo. Agora há suporte ao Crow. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 Atualize com `nix profile upgrade skillshare`. Requer Nix 2.30+ com flakes habilitados; com Nix mais antigo ou Lix, use `nix profile install`. Configurações do NixOS e do Home Manager podem usar o `overlays.default` do flake.
+
+### CLI: PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+Ou `pipx install skillshare-cli`, ou `pip install skillshare-cli`. Para experimentar o skillshare sem instalar, execute `uvx --from skillshare-cli skillshare`. Atualize com o seu instalador, por exemplo `uv tool upgrade skillshare-cli` ou `pipx upgrade skillshare-cli`.
 
 ### GitHub Actions
 
@@ -254,7 +262,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # guiado: fonte, plugin, targets, revisão
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugins são sincronizados à parte do sync --all
+skillshare sync plugins --dry-run     # sync --all inclui plugins somente com --plugins
 ```
 
 Instalações nativas existentes podem ser adotadas com `plugin import`.
@@ -300,7 +308,11 @@ make check  # format + lint + test
 
 ## Colaboradores
 
-Obrigado a todas as pessoas que ajudaram a construir o skillshare. A lista está no [README em inglês](README.md#contributors).
+[Ver colaboradores no GitHub](https://github.com/runkids/skillshare/graphs/contributors)
+
+### Agradecimentos à comunidade
+
+Obrigado por relatar problemas, sugerir melhorias e testar correções. [README em inglês](README.md#community-thanks).
 
 ---
 

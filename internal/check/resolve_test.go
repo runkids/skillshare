@@ -20,6 +20,8 @@ import (
 type fakeRemote struct {
 	hashes map[string]string
 	trees  map[string]map[string]string
+	// skills are the skill folders a remote's tree lists, keyed like trees.
+	skills map[string][]string
 
 	mu    sync.Mutex
 	calls []string
@@ -38,26 +40,47 @@ func (f *fakeRemote) record(call string) {
 	f.calls = append(f.calls, call)
 }
 
-func (f *fakeRemote) Hash(repoURL, branch string) (string, error) {
+// Hash names "main" as the default branch of every remote it can reach.
+func (f *fakeRemote) Hash(repoURL, branch string) (string, string, error) {
 	ref := fakeRef(repoURL, branch)
 	f.record("hash " + ref)
 	hash, ok := f.hashes[ref]
 	if !ok {
-		return "", errors.New("unreachable")
+		return "", "", errors.New("unreachable")
 	}
-	return hash, nil
+	if branch != "" {
+		return hash, "", nil
+	}
+	return hash, "main", nil
 }
 
-func (f *fakeRemote) TreeHashes(repoURL, branch string) map[string]string {
+func (f *fakeRemote) TreeHashes(repoURL, branch string) *RemoteTrees {
 	ref := fakeRef(repoURL, branch)
 	f.record("trees " + ref)
-	return f.trees[ref]
+	if f.trees[ref] == nil && f.skills[ref] == nil {
+		return nil
+	}
+	return &RemoteTrees{Hashes: f.trees[ref], SkillPaths: f.skills[ref], SkillPathsKnown: f.skills[ref] != nil}
 }
 
 func remoteSkill(name, version, treeHash, subdir string) Skill {
 	return Skill{Name: name, Entry: &install.MetadataEntry{
 		Source: "src/" + name, RepoURL: "u", Version: version, TreeHash: treeHash, Subdir: subdir,
 	}}
+}
+
+func TestResolution_DefaultBranchOnlyForSkillsFollowingHEAD(t *testing.T) {
+	pinned := remoteSkill("pinned", "c1", "", "")
+	pinned.Entry.Branch = "dev"
+	remote := &fakeRemote{hashes: map[string]string{"u": "c1", "u@dev": "c1"}}
+	results, err := Plan([]Skill{remoteSkill("head", "c1", "", ""), pinned}, "").Run(context.Background(), Options{Remote: remote})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{results[0].DefaultBranch, results[1].DefaultBranch}
+	if want := []string{"main", ""}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("default branches = %q, want %q", got, want)
+	}
 }
 
 func TestResolution_Statuses(t *testing.T) {
@@ -141,6 +164,16 @@ func TestResolution_Statuses(t *testing.T) {
 				t.Errorf("remote calls = %v, want %v", remote.calls, tt.calls)
 			}
 		})
+	}
+}
+
+func TestResolution_UnreachableRemoteSaysWhy(t *testing.T) {
+	results, err := Plan([]Skill{remoteSkill("a", "c1", "", "")}, "").Run(context.Background(), Options{Remote: &fakeRemote{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if results[0].Message != "unreachable" {
+		t.Errorf("message = %q, want the remote error", results[0].Message)
 	}
 }
 
@@ -242,7 +275,7 @@ func TestResolution_LocalSkillsComeFirstWithTheirMetadata(t *testing.T) {
 	want := []SkillResult{
 		{Name: "bare", Status: "local", Local: true},
 		{Name: "local", Source: "src/local", Version: "v1", InstalledAt: "2024-05-06", Status: "local", Local: true},
-		{Name: "remote", Source: "src/remote", Version: "c1", InstalledAt: "2024-05-06", Status: "up_to_date"},
+		{Name: "remote", Source: "src/remote", Version: "c1", InstalledAt: "2024-05-06", Status: "up_to_date", DefaultBranch: "main"},
 	}
 	if !reflect.DeepEqual(results, want) {
 		t.Errorf("results:\n got %+v\nwant %+v", results, want)
@@ -334,11 +367,152 @@ func TestGitRemoteHash_DefaultBranchUsesAuth(t *testing.T) {
 	t.Setenv("GIT_CONFIG_COUNT", "")
 	t.Setenv("GITHUB_TOKEN", token)
 
-	hash, err := GitRemote{}.Hash("https://github.com/org/private-skills.git", "")
+	hash, _, err := GitRemote{}.Hash("https://github.com/org/private-skills.git", "")
 	if err != nil {
 		t.Fatalf("Hash without branch failed: %v", err)
 	}
 	if !strings.HasPrefix("0123456789abcdef0123456789abcdef01234567", hash) || hash == "" {
 		t.Fatalf("unexpected hash %q", hash)
+	}
+}
+
+func TestResolution_NewSkills(t *testing.T) {
+	installed := func(subdirs ...string) *install.MetadataStore {
+		store := install.NewMetadataStore()
+		for _, d := range subdirs {
+			store.Set(d, &install.MetadataEntry{Source: "src/" + d, RepoURL: "u", Subdir: d})
+		}
+		return store
+	}
+	tests := []struct {
+		name     string
+		store    *install.MetadataStore
+		baseline []string // nil: no baseline
+		remote   *fakeRemote
+		want     []string // new skill paths
+		fetched  bool     // whether the tree was fetched
+	}{
+		{
+			name:     "a skill added upstream is new",
+			store:    installed("a"),
+			baseline: []string{"a"},
+			remote:   &fakeRemote{hashes: map[string]string{"u": "c2"}, skills: map[string][]string{"u": {"a", "b"}}},
+			want:     []string{"b"}, fetched: true,
+		},
+		{
+			name:     "a skill left out at install is not new",
+			store:    installed("a"),
+			baseline: []string{"a", "b"},
+			remote:   &fakeRemote{hashes: map[string]string{"u": "c2"}, skills: map[string][]string{"u": {"a", "b"}}},
+			fetched:  true,
+		},
+		{
+			name:   "a source without a baseline reports nothing and fetches no tree",
+			store:  installed("a"),
+			remote: &fakeRemote{hashes: map[string]string{"u": "c2"}, skills: map[string][]string{"u": {"a", "b"}}},
+		},
+		{
+			name:     "every skill at the remote commit fetches no tree",
+			store:    installed("a"),
+			baseline: []string{"a"},
+			remote:   &fakeRemote{hashes: map[string]string{"u": "c1"}, skills: map[string][]string{"u": {"a", "b"}}},
+		},
+		{
+			name:     "a tree that could not be fetched reports nothing",
+			store:    installed("a"),
+			baseline: []string{"a"},
+			remote:   &fakeRemote{hashes: map[string]string{"u": "c2"}},
+			fetched:  true,
+		},
+		{
+			name:     "a skill installed outside the checked ones is not new",
+			store:    installed("a", "c"),
+			baseline: []string{"a"},
+			remote:   &fakeRemote{hashes: map[string]string{"u": "c2"}, skills: map[string][]string{"u": {"a", "c"}}},
+			fetched:  true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.baseline != nil {
+				tt.store.SetBaseline("u", "", tt.baseline)
+			}
+			plan := Plan([]Skill{remoteSkill("a", "c1", "", "a")}, "")
+			plan.FindNew(tt.store)
+			if _, err := plan.Run(context.Background(), Options{Remote: tt.remote}); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, n := range plan.NewSkills() {
+				got = append(got, n.Path)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("new skills = %v, want %v", got, tt.want)
+			}
+			fetched := false
+			for _, c := range tt.remote.calls {
+				fetched = fetched || c == "trees u"
+			}
+			if fetched != tt.fetched {
+				t.Errorf("tree fetched = %v, want %v (calls %v)", fetched, tt.fetched, tt.remote.calls)
+			}
+		})
+	}
+}
+
+func TestResolution_NewSkillsAreNamedFromTheirFolder(t *testing.T) {
+	store := install.NewMetadataStore()
+	store.SetBaseline("https://github.com/acme/tools.git", "", []string{"a"})
+	skill := remoteSkill("a", "c1", "", "a")
+	skill.Entry.RepoURL = "https://github.com/acme/tools.git"
+	plan := Plan([]Skill{skill}, "")
+	plan.FindNew(store)
+	remote := &fakeRemote{
+		hashes: map[string]string{"https://github.com/acme/tools.git": "c2"},
+		skills: map[string][]string{"https://github.com/acme/tools.git": {".", "a", "skills/deep/b"}},
+	}
+	if _, err := plan.Run(context.Background(), Options{Remote: remote}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, n := range plan.NewSkills() {
+		got = append(got, n.Name+"@"+n.Path)
+	}
+	if want := []string{"tools@.", "b@skills/deep/b"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("new skills = %v, want %v", got, want)
+	}
+}
+
+// A new skill belongs beside the skills installed from its source, when those
+// share one folder.
+func TestResolution_NewSkillsCarryTheirSiblingsGroup(t *testing.T) {
+	grouped := func(groups ...string) *install.MetadataStore {
+		store := install.NewMetadataStore()
+		for i, g := range groups {
+			name := string(rune('a' + i))
+			store.Set(g+"/"+name, &install.MetadataEntry{Source: "src/" + name, RepoURL: "u", Subdir: name, Group: g})
+		}
+		store.SetBaseline("u", "", []string{"a", "b"})
+		return store
+	}
+	for name, tt := range map[string]struct {
+		store *install.MetadataStore
+		want  string
+	}{
+		"one shared folder": {grouped("team", "team"), "team"},
+		"two folders":       {grouped("team", "ops"), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plan := Plan([]Skill{remoteSkill("a", "c1", "", "a")}, "")
+			plan.FindNew(tt.store)
+			remote := &fakeRemote{hashes: map[string]string{"u": "c2"}, skills: map[string][]string{"u": {"a", "b", "z"}}}
+			if _, err := plan.Run(context.Background(), Options{Remote: remote}); err != nil {
+				t.Fatal(err)
+			}
+			got := plan.NewSkills()
+			if len(got) != 1 || got[0].Group != tt.want {
+				t.Errorf("new skills = %+v, want one with group %q", got, tt.want)
+			}
+		})
 	}
 }

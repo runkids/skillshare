@@ -412,14 +412,13 @@ func performFreshInit(opts *initOptions, home string) (*initResult, error) {
 			}
 		}
 		if doSync {
-			_, kept, syncErr := firstSync(res.cfg)
+			_, warnings, syncErr := firstSync(res.cfg)
 			synced = syncErr == nil
 			if syncErr != nil {
 				ui.Warning("%v", syncErr)
 			}
-			if len(kept) > 0 {
-				ui.Warning("Kept local copies that differ from the source: %s", strings.Join(kept, ", "))
-				ui.Note("Replace them with links: skillshare sync --force")
+			for _, w := range warnings {
+				ui.Warning("%s", w)
 			}
 		}
 	}
@@ -921,7 +920,7 @@ func promptAgentSelection(newAgents []agentInfo) ([]string, error) {
 	options := make([]ui.Option, len(newAgents))
 	values := make([]string, len(newAgents))
 	for i, agent := range newAgents {
-		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", agent.name, theme.Dim().Render(utils.FoldHomePath(agent.path)+" "+agent.description)), Value: agent.name}
+		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", agent.name, theme.Dim().Render(utils.FoldHomePath(agent.path)+" "+agent.description)), Value: agent.name, Name: agent.name}
 		values[i] = agent.name
 	}
 	names, err := ui.MultiSelect("Add which tools?", options, values)

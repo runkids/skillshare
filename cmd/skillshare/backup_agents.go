@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
@@ -18,7 +20,10 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	if err != nil {
 		return err
 	}
+	return createAgentBackups(backupDir, targets, targetName, dryRun, time.Now())
+}
 
+func createAgentBackups(backupDir string, targets []agentTarget, targetName string, dryRun bool, snapshotTime time.Time) error {
 	start := time.Now()
 	var names []string
 	for _, at := range targets {
@@ -28,6 +33,7 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	}
 	width := ui.RowWidth(names...)
 
+	var errs []error
 	created, failed := 0, 0
 	for _, at := range targets {
 		if targetName != "" && at.name != targetName {
@@ -41,9 +47,10 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 			continue
 		}
 
-		backupPath, backupErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		backupPath, backupErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, snapshotTime)
 		if backupErr != nil {
 			ui.Row(ui.MarkFail, entryName, backupErr.Error(), width)
+			errs = append(errs, fmt.Errorf("%s: %w", entryName, backupErr))
 			failed++
 			continue
 		}
@@ -63,7 +70,7 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 		return nil
 	}
 	printBackupDone(created, failed, "agents of ", start)
-	return nil
+	return errors.Join(errs...)
 }
 
 // restoreAgentBackup restores agent target directories from backup.
@@ -135,7 +142,7 @@ func resolveGlobalAgentBackupContextFromCfg(cfg *config.Config) (string, []agent
 	for name := range cfg.Targets {
 		agentPath := resolveAgentTargetPath(cfg.Targets[name], builtinAgents, name)
 		if agentPath != "" {
-			targets = append(targets, agentTarget{name: name, agentPath: agentPath})
+			targets = append(targets, agentTarget{name: name, agentPath: sync.ResolveTargetRoot(agentPath, cfg.EffectiveAgentsSource())})
 		}
 	}
 
@@ -153,7 +160,7 @@ func resolveProjectAgentBackupContext(cwd string) (string, []agentTarget, error)
 	for _, entry := range projCfg.Targets {
 		agentPath := resolveProjectAgentTargetPath(entry, builtinAgents, cwd)
 		if agentPath != "" {
-			targets = append(targets, agentTarget{name: entry.Name, agentPath: agentPath})
+			targets = append(targets, agentTarget{name: entry.Name, agentPath: sync.ResolveTargetRoot(agentPath, projCfg.EffectiveAgentsSource(cwd))})
 		}
 	}
 

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare updates, which turns automatic version checks and update notifications for the CLI, skill, dashboard and desktop app on or off.
 ---
 
 # updates

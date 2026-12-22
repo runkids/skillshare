@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -254,12 +256,17 @@ func pruneStaleEntries(store *install.MetadataStore, live map[string]bool) bool 
 
 // gitCurrentBranch returns the current branch name for a git repo, or "" on failure.
 func gitCurrentBranch(repoPath string) string {
-	cmd := gitenv.Command("-C", repoPath, "rev-parse", "--abbrev-ref", "HEAD")
-	out, err := cmd.Output()
+	// The full ref, not rev-parse --abbrev-ref, which prints "heads/main" when a tag
+	// is also named main. A detached checkout is recorded as "HEAD", as before.
+	out, err := gitenv.Command("-C", repoPath, "symbolic-ref", "-q", "HEAD").Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return "HEAD"
+	}
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
 }
 
 // gitRemoteOrigin returns the "origin" remote URL for a git repo, or "" on failure.

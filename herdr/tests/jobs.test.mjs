@@ -5,8 +5,8 @@ import { mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRunner, withShell } from "../skillshare/mods/skillshare/jobs.js";
-import { SWEEP } from "../skillshare/mods/skillshare/model.js";
+import { createRunner, withShell, AT_ONCE } from "../skillshare/mods/skillshare/jobs.js";
+import { SWEEP, START } from "../skillshare/mods/skillshare/model.js";
 
 // A runner over real sh with a fake `skillshare` (body). Like Herdr, each exec's process group
 // is ended when the exec returns. `scripts` records every script the runner executed.
@@ -66,6 +66,54 @@ test("where cygpath exists, the job's files are read at the path it prints", asy
   symlinkSync(root, join(alias, "root"));
   const r = await runner.job(["list"], { sleep });
   assert.deepEqual([r.stdout, reads.every((p) => p.startsWith(`${alias}/root/`))], ["ok\n", true]);
+});
+
+test("a session's calls past AT_ONCE on a machine wait their turn, and run and end in the order they came", async () => {
+  const started = [], ended = [];
+  let running = 0, most = 0;
+  const exec = (script, [n]) => new Promise((resolve) => {
+    started.push(n); most = Math.max(most, ++running);
+    setTimeout(() => { running--; ended.push(n); resolve({ code: 0, stdout: n, stderr: "" }); }, 5);
+  });
+  const io = createRunner({ exec, readText: async () => null }).session();
+  const order = Array.from({ length: 3 * AT_ONCE + 1 }, (_, i) => String(i));
+  const results = await Promise.all(order.map((n) => io.sh(":", [n], "spark")));
+  assert.deepEqual([results.map((r) => r.stdout), started, ended, most], [order, order, order, AT_ONCE]);
+});
+
+test("a full machine holds up neither another machine nor this computer, which has no cap", { timeout: 2000 }, async () => {
+  const held = [];
+  const exec = (script, args, on) => script === "hold" ? new Promise((resolve) => held.push({ on, resolve }))
+    : Promise.resolve({ code: 0, stdout: script === START ? "/job\n" : "", stderr: "" });
+  const files = { "/job/code": "0\n", "/job/out": "ok\n", "/job/err": "" };
+  const io = createRunner({ exec, readText: async (path) => files[path] ?? null }).session();
+  for (let i = 0; i < AT_ONCE; i++) { io.sh("hold", [], null); io.sh("hold", [], "spark"); }
+  const job = io.job(["list"], { sleep: async () => {} });
+  let ran = false;
+  const queued = io.sh(":", [], "spark").then(() => { ran = true; });
+  assert.deepEqual([(await job).stdout, (await io.sh(":", [], "other")).code, ran], ["ok\n", 0, false]);
+  held.find((h) => h.on === "spark").resolve({ code: 0, stdout: "", stderr: "" });
+  await queued;
+});
+
+test("a read Herdr refuses gives its slot back", { timeout: 2000 }, async () => {
+  // Herdr rejects a read on another machine it refuses; the job polls past AT_ONCE refusals.
+  let reads = 0;
+  const exec = async (script) => ({ code: 0, stdout: script === START ? "/job\n" : "", stderr: "" });
+  const readText = async (path) => {
+    if (++reads <= 2 * AT_ONCE) throw new Error("`herdr.exec`: 16 execs are running already");
+    return path.endsWith("/code") ? "0\n" : "";
+  };
+  const io = createRunner({ exec, readText }).session();
+  assert.equal((await io.job(["list"], { on: "spark", sleep: async () => {} })).code, 0);
+});
+
+test("calls that never settle, as a closed view's, hold up only their own session", { timeout: 2000 }, async () => {
+  const exec = (script) => script === "hold" ? new Promise(() => {}) : Promise.resolve({ code: 0, stdout: "", stderr: "" });
+  const runner = createRunner({ exec, readText: async () => null });
+  const closed = runner.session();
+  for (let i = 0; i < AT_ONCE; i++) closed.sh("hold", [], "spark");
+  assert.equal((await runner.session().sh(":", [], "spark")).code, 0);
 });
 
 // A Herdr exec on a Windows machine: sh can't start, git is on PATH.

@@ -197,19 +197,38 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 					return nil, fmt.Errorf("invalid plugin binding for %s", name)
 				}
 			}
+			if b.Native != "" || b.Marketplace != "" {
+				if err := validateNative(b, agent, name); err != nil {
+					return nil, err
+				}
+				// A declared native ID is an import every machine makes for itself.
+				b.Imported = true
+			}
 			if b.Imported {
 				if b.Source != "" || b.SourceRef != "" || b.Plugin != "" || b.Entry != "" {
 					return nil, fmt.Errorf("imported binding cannot have a source for %s", name)
 				}
 			} else {
-				if b.Source == "" {
+				inherited := b.Source == ""
+				if inherited {
 					b.Source, b.SourceRef, b.Plugin, b.Entry = p.Source, p.SourceRef, p.Plugin, p.Entry
 				}
 				b.Source = canonicalSource(b.Source)
 				if b.Source == "" {
 					return nil, fmt.Errorf("source or imported required for %s", name)
 				}
-				if isNpmSource(b.Source) && (agent != "pi" || !validNpmSource(b.Source) || b.SourceRef != "" || b.Plugin != "" || b.Entry != "") {
+				// Pi downloads the package itself; OMP installs a plugin from its reviewed tarball,
+				// the one discovery names after the package unless the binding names another.
+				if isNpmSource(b.Source) && agent == "pi" && inherited {
+					b.Plugin = ""
+				}
+				if isNpmSource(b.Source) && agent == "omp" && b.Plugin == "" {
+					name, _ := npmSpec(b.Source)
+					b.Plugin = packagePluginName(name)
+				}
+				piPackage := agent == "pi" && b.Plugin == ""
+				ompPackage := agent == "omp" && b.Plugin != "" && ompNpmSource(b.Source)
+				if isNpmSource(b.Source) && (!piPackage && !ompPackage || !validNpmSource(b.Source) || b.SourceRef != "" || b.Entry != "") {
 					return nil, fmt.Errorf("invalid npm declaration for %s", name)
 				}
 			}
@@ -221,8 +240,8 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 }
 
 // canonicalSource spells a local source the way add records it, so ~/plug and
-// /home/me/plug name the same snapshot and owner. It expands every form
-// utils.FoldHomePathWith writes: ~, ~/..., and ~\... on Windows.
+// /home/me/plug name the same snapshot and owner. It expands ~,
+// ~/..., and on Windows ~\..., which older versions saved there.
 func canonicalSource(source string) string {
 	if source == "~" || strings.HasPrefix(source, "~/") || strings.HasPrefix(source, "~"+string(filepath.Separator)) {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -281,7 +300,7 @@ func (s *Service) save(d *document) error {
 	if !found {
 		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "plugins"}, &n)
 	}
-	data, err := utils.MarshalYAML(&d.node)
+	data, err := utils.MarshalConfigYAML(&d.node)
 	if err != nil {
 		return err
 	}

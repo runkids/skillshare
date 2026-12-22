@@ -55,6 +55,7 @@ skills/                         ~/.claude/skills/
 - 精细控制
 - 按 target 的 include/exclude 过滤
 - 基于 manifest 的孤儿清理（uninstall 后能安全地移除非 symlink 残留）
+- 其他工具放在 target 里的链接不会被改动：同名链接如果指向 source 之外，且 manifest 没有记录，会被保留并报告为本地项（`sync --force` 会替换它）。copy 模式同样保留这类链接
 
 :::info 项目模式下的相对 symlink
 在项目模式（`-p`）下，symlink 会以**相对路径**形式创建（例如 `../../.skillshare/skills/my-skill`），而不是绝对路径。这使得项目可移植 — 移动或重命名目录后，symlink 仍然有效。在 global 模式下则使用绝对路径，因为 source 和 targets 位于不同位置。
@@ -186,7 +187,9 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过的副本。为 `prefixed` naming 而被 copy 模式改写 `name:` 的副本，也视为已编辑。如果在同一次 sync 中同时更改 `target_naming`，副本会获得新的条目名称，因此无论是否被编辑过，都会作为孤儿条目被移除；普通 `sync` 的备份中会保留它。
+copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过，或被放入 `.git` 文件夹的副本。为 `prefixed` naming 而被 copy 模式改写 `name:` 的副本，也视为已编辑。如果在同一次 sync 中同时更改 `target_naming`，副本会获得新的条目名称，因此无论是否被编辑过，都会作为孤儿条目被移除；普通 `sync` 的备份中会保留它。
+
+切换到 symlink 模式时，整个 target 文件夹会被替换为链接。skillshare 创建的链接和未被编辑的副本会被移除，你自己的文件会移入 source。如果 target 中的文件与 source 的版本不同，或者有已被移动或卸载的 skill 的已编辑副本，或者有链接指向 source 之外的文件夹，sync 会在做任何更改之前停止，并列出它们的名称。请把你的修改复制到 source 后再次 sync，或运行 `sync --force` 保留 source 的版本。source 中没有对应条目的链接需要手动删除。copy 模式为 `prefixed` naming 改写的 `name:` 不算编辑，除非 source 的 skill 在创建该副本后有变更。副本中的 `.git` 文件夹是你自己的文件：它会移入 source；如果 source 的相同位置已有 `.git`，sync 会停止。
 
 ### 按 target 覆盖（推荐）
 
@@ -259,13 +262,13 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard 模式**遵循 [Agent Skills specification](https://agentskills.io/specification)，该规范要求 SKILL.md 的 `name` 字段与父目录名一致。有效名称最多 64 个字符，只能包含小写字母（任何文字系统）、数字和单个连字符，且不能以 `-` 开头或结尾；不允许使用下划线。名称无效或存在名称冲突的 skill 会收到警告并被跳过。
+**Standard 模式**遵循 [Agent Skills specification](https://agentskills.io/specification)，该规范要求 SKILL.md 的 `name` 字段与父目录名一致。有效名称最多 64 个字符，只能包含小写字母（任何文字系统）、数字和单个连字符，且不能以 `-` 开头或结尾；不允许使用下划线。名称无效的 skill 会收到警告并被跳过。同名的 skill 会改用完整路径名称同步，与 `flat` 相同（`_team-a__ui`、`_team-b__ui`），因此不会有任何一个被丢弃；位于 source 最上层的 skill 会保留原名，因为那就是它的完整路径。少数情况下完整路径名称恰好是另一个 skill 的名称，sync 会发出警告并跳过那个 skill。按 `name:` 加载 skill 的工具仍会看到两个 `ui`，因此请为其中一个改名（文件夹和 `SKILL.md` 中的名称一起改），或调整 filters，让每个都有自己的名称。
 
-**Prefixed 模式**适用于包含同名 skill 的 tracked repo。在 `standard` 下，来自不同 repo 的两个 `prototype` skill 会冲突并都被跳过；在 `prefixed` 下，tracked repo 内的每个 skill 都会变成 `<repo>-<name>`，因此两者都能到达工具。`<repo>` 是 tracked repo 文件夹名去掉开头的 `_`、转为小写，并把字母和数字（任何文字系统）以外的字符替换为 `-` 的结果。带前缀的名称既用作文件夹名，也会写入复制出的 `SKILL.md` 的 `name:`；source 不会被修改。
+**Prefixed 模式**适用于包含同名 skill 的 tracked repo。在 `standard` 下，来自不同 repo 的两个 `prototype` skill 名称相同，因此两者都会改用完整路径名称；在 `prefixed` 下，tracked repo 内的每个 skill 都会变成 `<repo>-<name>`，因此两者都能到达工具。`<repo>` 是 tracked repo 文件夹名去掉开头的 `_`、转为小写，并把字母和数字（任何文字系统）以外的字符替换为 `-` 的结果。带前缀的名称既用作文件夹名，也会写入复制出的 `SKILL.md` 的 `name:`；source 不会被修改。
 
 - 名称已经以 repo 名开头时不会重复加前缀：`_bmad/skills/bmad-ux` 仍是 `bmad-ux`。
 - 不在 tracked repo 内的 skill 保持原名。
-- source skill 的 `name:` 必须符合 `standard` 的命名规则，但不必与文件夹名称相同，因为副本的 `name:` 会被改写：本身就是 skill 的 tracked repo（`_ooux`，`name: ooux`）会以 `ooux` 同步。sync 会列出以这种方式命名的 skill。带前缀的名称超过 64 个字符时会收到警告并被跳过，仍然冲突的名称与 `standard` 一样被跳过。tracked skill 不能在 `SKILL.md` 中改名，因此 sync 会建议重命名另一个 skill，或用 `--name` 重新 track 该 repo。
+- source skill 的 `name:` 必须符合 `standard` 的命名规则，但不必与文件夹名称相同，因为副本的 `name:` 会被改写：本身就是 skill 的 tracked repo（`_ooux`，`name: ooux`）会以 `ooux` 同步。sync 会列出以这种方式命名的 skill。带前缀的名称超过 64 个字符时会收到警告并被跳过，仍然冲突的名称与 `standard` 一样改用完整路径名称。tracked skill 不能在 `SKILL.md` 中改名，因此 sync 会建议重命名另一个 skill，或用 `--name` 重新 track 该 repo。
 - 想要更短的前缀，可以用较短的名称 track repo：`skillshare install <repo> --track --name mp` 会得到 `mp-prototype`。
 - 指向同级 skill 的相对链接（`../other-skill/`）不会被改写，与 copy 模式下的 `flat` 相同。
 - 该名称就是工具中显示的名称；在 Claude Code 中它是 slash command，例如 `/mattpocock-skills-prototype`。
@@ -306,7 +309,8 @@ targets:
 
 - **指向已删除 source skill 的 symlink** 总是会被移除
 - **真实目录** 如果出现在 `.skillshare-manifest.json` 中（此前由 skillshare 管理），会被移除
-- **不在 manifest 中的未知目录** 会被保留，并给出警告（假定为用户自行创建）
+- **不在 manifest 中的未知目录** 会被保留，并给出警告（假定为用户自行创建）。名称只是看起来像 skillshare 条目的文件夹（`_repo`、`group__skill`）也在此列；`sync --force` 会移除它们
+- **指向 source 之外的失效链接** 只有在 manifest 有记录时才会被移除（例如 source 搬移之后）；其他工具或你自己建立的失效链接会被保留，并给出警告
 
 这意味着在 `uninstall` + `sync` 之后，即使是非 symlink 的残留（例如之前 `copy` 模式留下的目录）也会被安全清理。
 
@@ -317,7 +321,7 @@ $ skillshare sync
 ```
 
 :::info Agent 遵循相同的模式
-所有三种模式（merge、copy、symlink）同样适用于 agent 同步。Agent 的孤儿清理、按 target 的 include/exclude 过滤，以及模式转换，其行为与 skill 完全相同 — 唯一的区别是 agent 是单一的 `.md` 文件而不是目录。支持 agent 的 target（Claude、Cursor、Augment、OpenCode）在其 `agents:` 子键上遵循相同的 `mode` 设置。详情请参见 [Agents](./agents.md)。
+所有三种模式（merge、copy、symlink）同样适用于 agent 同步。Agent 的孤儿清理、按 target 的 include/exclude 过滤，以及模式转换，其行为与 skill 完全相同 — 唯一的区别是 agent 是单一的 `.md` 文件而不是目录。[支持 agent 的 target](/docs/understand/agents#supported-targets)在其 `agents:` 子键上遵循相同的 `mode` 设置。详情请参见 [Agents](./agents.md)。
 :::
 
 ---

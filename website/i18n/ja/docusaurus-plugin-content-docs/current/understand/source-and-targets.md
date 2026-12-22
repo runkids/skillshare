@@ -138,17 +138,9 @@ Agent は Skill と並ぶリソースの種類です。`skills/` の隣にある
     └── auditor.md
 ```
 
-同じ `skillshare init` の実行で両方のディレクトリが作成されます。エージェントは(ネストしたディレクトリのない)単一の `.md` ファイルであり、`skillshare sync`(またはエージェントのみを対象にする `skillshare sync agents`)によって同期されます。
+`skillshare init` は `skills/` を作成し、`agents/` は最初のエージェントを追加したときに作成されます。エージェントは(ネストしたディレクトリのない)単一の `.md` ファイルであり、`skillshare sync`(またはエージェントのみを対象にする `skillshare sync agents`)によって同期されます。
 
-**エージェントをサポートする target。** すべての AI CLI がエージェント用ディレクトリを提供しているわけではありません。対応している target は以下の通りです。
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-それ以外の target は、エージェント同期時に(`No agents folder: <targets>` という警告とともに)黙ってスキップされます。Skill に適用されるのと同じ merge / copy / symlink モードが、エージェントにも適用されます。
+**エージェントをサポートする target。** すべての AI CLI がエージェント用ディレクトリを提供しているわけではありません。対応している target は [Agents — Supported Targets](/docs/understand/agents#supported-targets) に一覧があります。それ以外の target は、エージェント同期時に(`No agents folder: <targets>` という警告とともに)スキップされます。Skill に適用されるのと同じ merge / copy / symlink モードが、エージェントにも適用されます。
 
 エージェントファイルの完全なフォーマット、`.agentignore` のルール、検出のセマンティクスについては [Agents](/docs/understand/agents) を参照してください。
 
@@ -216,7 +208,7 @@ Target とは、skillshare が同期する先の AI CLI の Skill ディレク�
 - `~/.gemini/config/skills/` — Antigravity（アプリ）
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- [全 79 の Target](/docs/reference/targets/supported-targets)
+- [全 85 の Target](/docs/reference/targets/supported-targets)
 
 **自動検出:** `skillshare init` を実行すると、インストール済みの AI CLI を自動的に検出し、target として追加します。
 
@@ -240,6 +232,8 @@ skillshare sync
 ```
 ~/.claude/skills/my-skill → ~/.config/skillshare/skills/my-skill
 ```
+
+sync は、どの Skill をどのフォルダに配置するかを決めます。ツールが読む 2 つのフォルダに同じ名前の Skill がある場合（例: `~/.claude/skills` とプロジェクトの `.claude/skills`）、どちらのコピーを読み込むかは決めません。これは各ツール自身のルールによります。[`skillshare doctor`](../reference/commands/doctor.md) は、skillshare が把握できるケースを報告します。2 つの target が 1 つのフォルダに書き込むケース、ツールが別の target のフォルダを読むケース、1 つのフォルダ内で 2 つの Skill が名前を共有するケース、プロジェクトの Skill がグローバルの別の Skill と名前を共有するケースが含まれます。
 
 ### Target → Source(`collect`)
 

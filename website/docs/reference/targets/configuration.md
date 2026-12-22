@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for the skillshare config.yaml file and its fields, project config, JSON Schema IDE support, custom audit rules, skill metadata and platform paths.
 ---
 
 # Configuration
@@ -189,14 +190,14 @@ If `~/code/dev-skills` contains a `.git` entry, `_dev-skills` becomes a tracked-
 Git worktrees and submodules with a `.git` file are also checkouts: `update --all` skips them, and the dashboard refuses to update them.
 
 :::warning Updates change the real checkout
-`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its local changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
+`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its uncommitted changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
 :::
 
 #### Safety guards
 
 - A link pointing at the source root or one of its ancestors is skipped.
 - A link overlapping a sync target is skipped. This is decided from the link text, so it also applies when the target directory does not exist yet.
-- A link whose target is missing or unreadable is skipped with a warning. A read failure while traversing the target or any of its subdirectories also marks the link as unavailable, even if discovery has already returned some skills. That run performs **no pruning, orphan-copy deletion, or metadata deletion**. An unmounted external drive is safe: remount it and run sync again. `skillshare doctor` lists the dangling target links behind that source link as waiting for it, not as broken links to prune. This classification uses the stored link destination, so it also works with `target_naming: standard`.
+- A link whose target is missing or unreadable is skipped with a warning. A read failure while traversing the target or any of its subdirectories also marks the link as unavailable, even if discovery has already returned some skills. That run performs **no pruning, orphan-copy deletion, or metadata deletion**. A skill that shares its name with one behind the link looks alone for that run, so it takes its own name and moves back to its full path name once the link returns; in copy mode it is copied again each time. An unmounted external drive is safe: remount it and run sync again. `skillshare doctor` lists the dangling target links behind that source link as waiting for it, not as broken links to prune. This classification uses the stored link destination, so it also works with `target_naming: standard`.
 - A link to a file (a shared `.skillignore`, say) is not a directory link. It stays an ordinary entry and never affects pruning.
 
 #### How discovery decides
@@ -248,7 +249,7 @@ Writes to a skill behind the link land in the real checkout: editing content in 
 
 This also applies when `SKILL.md` is at the linked folder’s root, where `uninstall` is refused. Use the dashboard **Unlink** action or `skillshare unlink _dev-skills` to remove the link without changing its target.
 
-When dashboard target assignment writes frontmatter, it also uses this boundary: a nested `SKILL.md` link is refused without changing its target. Batch assignment reports the refusal for that skill and continues with regular skills.
+When the dashboard's **Remove the targets limit** writes frontmatter, it also uses this boundary: a nested `SKILL.md` link is refused without changing its target, and the other skills are still updated.
 
 Replacing a skill behind a followed link keeps the old skill until the replacement succeeds; a copy failure restores it. Links in incoming staged content are copied as real files or directories, and dangling links are skipped.
 
@@ -341,13 +342,14 @@ targets:
     config_dir: ~/.codex-work    # skills go to ~/.codex-work/skills
 ```
 
-Codex reads the shared `~/.agents/skills` as well, but an account owns only its own directory, so its skills go to `<config_dir>/skills`. Pi and OMP work the same way. Claude and OpenCode also have an agents directory.
+Codex reads the shared `~/.agents/skills` as well, but an account owns only its own directory, so its skills go to `<config_dir>/skills`. Pi and OMP work the same way. Claude, OpenCode and Muse also have an agents directory.
 
 | Field | Description |
 |-------|-------------|
-| `agent` | The built-in Agent: `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` or `omp` (both use `PI_CODING_AGENT_DIR`) |
+| `agent` | The built-in Agent: `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` or `omp` (both use `PI_CODING_AGENT_DIR`), `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`, so a folder named `muse`, such as `~/.muse-work/muse`) |
 | `config_dir` | That account's config directory. Absolute or starting with `~`, not the Agent's default one, and used by one target only |
 | `cli` | Optional. Runs the account's [plugin commands](/docs/reference/commands/plugin#accounts) with a compatible CLI instead of the Agent's own, such as `omo` for Pi. A name found on `PATH`, or an absolute path that may start with `~`. One executable without arguments; shell aliases are not seen |
+| `data_dir` | Muse accounts only, optional. The folder that account's Muse reads as `$XDG_DATA_HOME/muse`, where it installs [plugins](/docs/reference/commands/plugin#accounts): a folder named `muse`, such as `~/.local/share/muse-work/muse`, not `~/.local/share/muse`, and used by one target only. Without it, the account gets no plugins |
 
 A compatible CLI that keeps the Agent's commands can run the account's plugins. For example, omo is built on Pi:
 
@@ -429,6 +431,38 @@ targets:
 
 The path, mode and filters stay in the config for when you turn skills back on. Set it with `skillshare target <name> --skills=false`, which also removes the folder's links into the source, or add the target with `--no-skills`. See [Skills on or off](/docs/reference/commands/target#skills-off).
 
+#### Skill listing limit {#skills-listing-budget}
+
+Some Agents show the model the names and descriptions of their skills only up to a limit of their own, and hide the rest without telling you. `sync` and `analyze` compare each target's listing with that limit (see [sync — Skill Listing Limits](/docs/reference/commands/sync#skill-listing-limits)). `skills.listing_budget` raises the limit where the Agent has a setting for it, and `sync` writes the value into the Agent's own configuration:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | Default limit | Unit of `listing_budget` | Written to |
+|-------|---------------|--------------------------|------------|
+| `claude` | 1% of the context window (30,000 characters at 1M, 6,000 at 200K), the `description` and `when_to_use` of each skill cut at 1,536 characters together (`skillListingMaxDescChars`); skills with `disable-model-invocation: true` are not listed | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
+| `codex` | 2% of the context window (5,440 tokens at 272K, 10,000 at 500K) | Tokens, a whole number up to `10000` | `skills.max_context_tokens` in `config.toml` |
+| `universal` | Codex's, since Codex reads `~/.agents/skills` as its own folder | Tokens, as for `codex` | Codex's `skills.max_context_tokens` |
+| `copilot` | 15,000 characters in VS Code, which reads the same folder (Copilot CLI documents no limit); skills with `disable-model-invocation: true` are not listed | Characters, compared only | Nothing |
+| `qwen` | 8,000 characters | Characters, compared only | Nothing |
+| `antigravity` | 20,000 tokens, shared with MCP tools, subagents and workflows (counted MCP tools are added) | Tokens, compared only | Nothing |
+
+- The file is in the Agent's config directory: `~/.claude` and `~/.codex`, or the directory `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points at. A target of [another account](#agent-config-dir) writes into its own `config_dir`, and when the variable points at an account's directory, the plain target keeps the default one. When `sync` runs both with and without the variable, as from a shell that sets it and from the dashboard, the key is written in each directory, and both follow `listing_budget` until it is removed; a directory whose key was deleted is left alone.
+- The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default. A global target's `listing_budget` gives way to a value set outside skillshare, which `sync` leaves in place, and the Agent keeps its own value too when the `listing_budget` is invalid or two targets, such as codex and universal, set different values for the same key. A global `sync` compares after it writes the key, and `--dry-run` with the value it would write. Settings files inside a project, such as `.claude/settings.json`, are not read. A share of the window is compared at 1M for Claude Code and 272K for Codex. For Claude Code, skillshare counts `description` alone, at the default cap.
+- A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
+- `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
+- Before each write, `sync` keeps the value it replaces in `listing/backups/` (the newest 20 per file) and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted. A second `sync` that starts while one writes these keys stops with an error, and a key changed while `sync` runs is left in place and fails the run, so `sync` can be run again.
+- When you remove `listing_budget`, the next `sync` removes the key again from every directory it was written to, unless it was changed since. A `[skills]` table that `sync` added to `config.toml` goes with it once it is empty.
+- `sync --dry-run` shows the change without writing it. A key that cannot be read or written fails the sync.
+- On a target whose Agent has no known limit, `listing_budget` is ignored with a warning, and the target syncs as usual.
+
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}
 
 Use per-target filters to control which skills are synced in **merge and copy modes**.
@@ -446,6 +480,8 @@ targets:
 Rules:
 - Matching is against target flat names (for example `team__frontend__ui`)
 - An `include` pattern that matches no skill is reported, because such a target syncs nothing and drops what a previous pattern linked. Filters keep using flat names even when `target_naming: standard` shows the bare `SKILL.md` name in the target
+- An `exclude` that removes every skill the `include` selects, such as `include: [tdd]` with `exclude: ["t*"]`, is reported too, because the target gets no skills. Agent filters get both warnings, and `doctor` reports all of them
+- An `include` list with an `exclude` pattern made only of `*`, such as `exclude: ["*"]`, is invalid config, because nothing can ever sync: `sync` skips that target and reports the error, `status` and `doctor` show it, and the `target` and `project` commands, the target list TUI and the dashboard refuse to save it. `exclude: ["*"]` without `include` is still allowed
 - `include` is applied first
 - `exclude` is applied after include
 - Pattern syntax uses Go `filepath.Match` (`*`, `?`, `[...]`)
@@ -659,6 +695,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # optional, defaults to projects_git_exclude
+    extras:                  # optional, extras that belong to this project
+      - name: <name>
+        file: <file>         # optional, as in a top-level extra
+        source: <dir>        # optional, defaults to projects/<name> under the extras source
+        targets:             # optional, defaults to the folder
+          - path: <dir>      # relative to the folder, or absolute
 ```
 
 **Example:**
@@ -673,6 +716,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # from extras/projects/api-server/AGENTS.md
 ```
 
 Each entry in `targets` is a [supported target](./supported-targets.md) name. Skillshare writes to that tool's project paths inside the folder, for example `.claude/skills` and `.claude/agents` for `claude`. There is no `path` to set.
@@ -683,8 +729,10 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.
+- **`git_exclude: true`** lists what sync delivers into the folder in the checkout's `.git/info/exclude`, so it stays out of `git status` on this machine. `false` turns it off for one project when [`projects_git_exclude`](#projects-git-exclude) is on. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
+- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project moves the default `source` with the name, so set `source` to keep one folder. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
 
-MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
+MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. A server set to `global: false` loads only in the folders that list it under `use`; see [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
 
 ### `projects_storage` {#projects-storage}
 
@@ -700,6 +748,16 @@ projects_storage: machine-local
 ```
 
 Use `machine-local` when the folders you add rarely exist on your other machines. `skillshare project add --shared` or `--machine-local` overrides the setting for one project, and the dashboard's **Add project** dialog starts from it. Existing projects stay where they are; move one with `skillshare project share` or `skillshare project localize`. See [where projects are saved](/docs/reference/commands/project#local-registrations).
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+The default for each project's `git_exclude`. When `true`, sync lists what it delivers into every project checkout in that checkout's `.git/info/exclude`. Default `false`.
+
+```yaml
+projects_git_exclude: true
+```
+
+A project's own `git_exclude`, or `skillshare project edit --git-exclude` / `--no-git-exclude`, overrides it. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
 
 ### `extras` {#extras}
 
@@ -756,9 +814,39 @@ Extras work in both global and project mode. In project mode, source is `.skills
 
 See [sync extras](/docs/reference/commands/sync#sync-extras) for usage details.
 
+### `bundles` {#bundles}
+
+Agent Plugins unpacked into standalone skills and MCP servers. Written by [`plugin unpack`](../commands/plugin.md#unpack) and the dashboard's Plugins page; `plugin update` and `plugin check` read it. Project config has the same key, with the skills going to the project skills source.
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `source` | Yes | Directory, `owner/repo` or HTTPS Git URL the plugin is read from |
+| `name` | No | Name of the unpacked plugin (default: `plugin`); starts with a letter or digit, then letters, digits, `.`, `_` or `-`; unique within the file |
+| `source_ref` | No | Git branch, tag or commit to follow |
+| `plugin` | No | Which plugin to unpack when the source holds several |
+| `into` | No | Relative subdirectory of the skills source that receives the skills |
+| `skills` | No | `include` or `exclude` list of skill names (not both). `exclude: []` selects every skill, including ones added later. Omit `skills` to unpack none |
+| `mcp` | No | `include` or `exclude` list of server names (not both), plus `targets`, the Agents the servers are written to. Without `targets` the servers follow the MCP defaults; `targets: []` writes them to no Agent. Omit `mcp` to unpack no servers |
+
+What each bundle wrote (ownership, commit, hashes) is kept in machine-local state, not in this file. Edit the file with `plugin unpack` rather than by hand; an invalid entry makes `plugin check` and `plugin update` fail, and `plugin list` warn, naming it.
+
 ### `ignore`
 
-Glob patterns for files to skip during sync.
+Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 
 ```yaml
 ignore:
@@ -768,8 +856,11 @@ ignore:
 ```
 
 **Default patterns:**
-- `**/.DS_Store`
-- `**/.git/**`
+- `.DS_Store`
+- `.git/`
+- `__pycache__/`
+
+A later `!` pattern re-includes a path, even a file inside an ignored folder: with `docs/` and `!docs/keep.md`, only `docs/keep.md` is copied from `docs/`. A negation that is not anchored, such as `!*.md`, re-includes matching files inside every ignored folder, so sync also walks those folders.
 
 ### `gitlab_hosts`
 
@@ -938,14 +1029,16 @@ Token budget warning thresholds. Warnings appear after `sync` and `analyze` when
 context_budget:
   warn_always_loaded_tokens: 10000
   warn_on_demand_tokens: 100000
+  warn_mcp_tool_tokens: 30000
 ```
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `warn_always_loaded_tokens` | integer | `10000` | Warn when always-loaded tokens exceed this value. `0` disables |
 | `warn_on_demand_tokens` | integer | `100000` | Warn when on-demand tokens exceed this value. `0` disables |
+| `warn_mcp_tool_tokens` | integer | `30000` | Warn when the MCP tool definitions of one MCP target (an `mcp.targets` Agent such as `claude`, not a skill target) exceed this value in one place: the global list, or each `mcp.projects` root. Counts come from `mcp check --live`; servers not counted yet are left out. `0` disables |
 
-When omitted, defaults apply (10K / 100K). Use `skillshare sync --quiet` to suppress warnings. See [sync — Context Cost](/docs/reference/commands/sync#context-cost) for output format.
+When omitted, defaults apply (10K / 100K / 30K). Use `skillshare sync --quiet` to suppress warnings. See [sync — Context Cost](/docs/reference/commands/sync#context-cost) for output format.
 
 ### `preserve_tilde_on_save`
 

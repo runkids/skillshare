@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare pull, which pulls the skills source from its git remote and then syncs to all targets.
 ---
 
 # pull

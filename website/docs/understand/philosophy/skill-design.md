@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Principles for writing reliable skills, from placing a skill on the passive-to-generative spectrum to determinism first, the CLI wrapper pattern, progressive disclosure and matching complexity to risk.
 ---
 
 # Skill Design

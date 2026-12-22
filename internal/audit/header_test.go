@@ -279,7 +279,7 @@ func TestHeaderDisabledRules(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("#!/bin/sh\necho hello\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	r, err := scanSkillImpl(dir, nil, map[string]bool{"disguised-executable": true}, nil)
+	r, err := scanSkillImpl(dir, nil, nil, map[string]bool{"disguised-executable": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

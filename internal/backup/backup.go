@@ -38,10 +38,15 @@ func Create(targetName, targetPath string) (string, error) {
 // CreateInDir creates a backup of the target directory in the specified backup dir.
 // Returns the backup path, or ("", nil) when there is nothing to back up.
 func CreateInDir(backupDir, targetName, targetPath string) (string, error) {
-	return createInDir(backupDir, targetName, targetPath, copyDir)
+	return CreateInDirAt(backupDir, targetName, targetPath, time.Now())
 }
 
-func createInDir(backupDir, targetName, targetPath string, copyDirectory func(string, string) error) (backupPath string, retErr error) {
+// CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
+func CreateInDirAt(backupDir, targetName, targetPath string, at time.Time) (string, error) {
+	return createInDir(backupDir, targetName, targetPath, at, copyDir)
+}
+
+func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
 	if backupDir == "" {
 		return "", fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -71,7 +76,7 @@ func createInDir(backupDir, targetName, targetPath string, copyDirectory func(st
 
 	// Copy into a hidden staging directory so a failed copy can never be
 	// discovered or restored as a valid snapshot.
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
+	timestamp := at.Format("2006-01-02_15-04-05")
 	timestampDir := filepath.Join(backupDir, timestamp)
 	if err := os.MkdirAll(backupDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup directory: %w", err)

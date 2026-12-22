@@ -22,6 +22,26 @@ type Native struct {
 	off     []string // claude-off: the list in file order, for index-based removal
 	json    hujson.Value
 	yaml    yaml.Node
+	// museLegacy marks a Muse settings.json that keeps its servers under mcp_servers alone,
+	// which stays so. museStale holds the entries under mcp_servers beside mcpServers, and
+	// museShadowed those of them that mcpServers has too. museDrop names the ones the plan
+	// found to be Skillshare's own copies, for Edit to remove.
+	museLegacy   bool
+	museStale    map[string]map[string]any
+	museShadowed map[string]map[string]any
+	museDrop     map[string]bool
+}
+
+// museLegacyKey is the servers key Muse Code's user manual names. Muse still reads it, but a
+// settings.json with both it and mcpServers turns MCP off for the session.
+const museLegacyKey = "mcp_servers"
+
+// key is where this file keeps its servers.
+func (n *Native) key() string {
+	if n.museLegacy {
+		return museLegacyKey
+	}
+	return nativeKey(n.Target)
 }
 
 // claudeOffPrefix names the one destination that is not a map of servers: the list of
@@ -159,11 +179,35 @@ func ParseNative(target string, data []byte) (*Native, error) {
 		_ = json.Unmarshal(standard.Pack(), &doc)
 		piEntries = doc.Servers
 	}
-	if raw, ok := document[nativeKey(target)]; ok {
-		servers, ok := raw.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("native MCP section must be an object")
+	if target == "openclaw" {
+		if err := openClawInclude(document); err != nil {
+			return nil, err
 		}
+	}
+	if target == "muse" {
+		_, canonical := document[nativeKey(target)]
+		_, legacy := document[museLegacyKey]
+		n.museLegacy = legacy && !canonical
+		if legacy && canonical {
+			stale, err := nativeSection(document, museLegacyKey)
+			if err != nil {
+				return nil, err
+			}
+			n.museStale, n.museShadowed, n.museDrop = map[string]map[string]any{}, map[string]map[string]any{}, map[string]bool{}
+			for name, raw := range stale {
+				entry, ok := raw.(map[string]any)
+				if !ok {
+					return nil, fmt.Errorf("native MCP entry must be an object")
+				}
+				n.museStale[name] = entry
+			}
+		}
+	}
+	servers, err := nativeSection(document, n.key())
+	if err != nil {
+		return nil, err
+	}
+	if servers != nil {
 		for name, raw := range servers {
 			entry, ok := raw.(map[string]any)
 			if !ok {
@@ -178,7 +222,70 @@ func ParseNative(target string, data []byte) (*Native, error) {
 			n.Entries[name] = entry
 		}
 	}
+	// A server under both keys reads as its copy in mcpServers.
+	for name, entry := range n.museStale {
+		if _, both := n.Entries[name]; both {
+			n.museShadowed[name] = entry
+		} else {
+			n.Entries[name] = entry
+		}
+	}
 	return n, nil
+}
+
+// museStaleGone reports whether a stale entry under mcp_servers goes in this edit: the plan
+// judged one that mcpServers lacks as the entry itself, and dropped a shadowed one as its own.
+func (n *Native) museStaleGone(name string, changes map[string]map[string]any) bool {
+	_, changed := changes[name]
+	_, shadowed := n.museShadowed[name]
+	return changed && !shadowed || n.museDrop[name]
+}
+
+// museStaleLeft lists the servers that stay under mcp_servers beside mcpServers after changes.
+func (n *Native) museStaleLeft(changes map[string]map[string]any) []string {
+	var left []string
+	for _, name := range sortedKeys(n.museStale) {
+		if !n.museStaleGone(name, changes) {
+			left = append(left, name)
+		}
+	}
+	return left
+}
+
+// nativeSection finds the servers object at key. Parts of a key are separated by "/" for an
+// Agent that nests the section, such as OpenClaw's mcp/servers; a missing part means no servers.
+func nativeSection(document map[string]any, key string) (map[string]any, error) {
+	var raw any = document
+	for _, part := range strings.Split(key, "/") {
+		parent, ok := raw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("native MCP section must be an object")
+		}
+		if raw, ok = parent[part]; !ok {
+			return nil, nil
+		}
+	}
+	servers, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("native MCP section must be an object")
+	}
+	return servers, nil
+}
+
+// openClawInclude refuses a file that pulls its settings, its mcp section or its servers from
+// another file with $include: OpenClaw's own writes refuse most of them, and an edit here would
+// land in the wrong file.
+func openClawInclude(document map[string]any) error {
+	level := document
+	for _, part := range []string{"", "mcp", "servers"} {
+		if part != "" {
+			level, _ = level[part].(map[string]any)
+		}
+		if _, ok := level["$include"]; ok {
+			return fmt.Errorf("OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it")
+		}
+	}
+	return nil
 }
 
 func pointerKey(s string) string {
@@ -187,7 +294,7 @@ func pointerKey(s string) string {
 
 // Edit replaces or removes whole owned entries, preserving all other entries.
 func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
-	if len(changes) == 0 {
+	if len(changes)+len(n.museDrop) == 0 {
 		return append([]byte(nil), n.data...), nil
 	}
 	if isTOMLTarget(n.Target) {
@@ -200,10 +307,23 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 	if root, ok := strings.CutPrefix(n.Target, claudeOffPrefix); ok {
 		return n.editOffList(v, root, changes)
 	}
-	key := "/" + nativeKey(n.Target)
+	key := "/" + n.key()
 	var patches []map[string]any
-	if v.Find(key) == nil {
-		patches = append(patches, map[string]any{"op": "add", "path": key, "value": map[string]any{}})
+	// Each level the file lacks, outermost first: /mcp, then /mcp/servers.
+	parts := strings.Split(n.key(), "/")
+	if n.Target == "muse" && v.Find("/schema_version") == nil {
+		// Muse fails every command on a settings file without schema_version. A new file
+		// starts laid out, so layOut indents the servers to match.
+		if len(bytes.TrimSpace(n.data)) <= 2 {
+			v, _ = hujson.Parse([]byte("{\n  \"schema_version\": 1\n}\n"))
+		} else {
+			patches = append(patches, map[string]any{"op": "add", "path": "/schema_version", "value": 1})
+		}
+	}
+	for i := range parts {
+		if level := "/" + strings.Join(parts[:i+1], "/"); v.Find(level) == nil {
+			patches = append(patches, map[string]any{"op": "add", "path": level, "value": map[string]any{}})
+		}
 	}
 	names := make([]string, 0, len(changes))
 	for name := range changes {
@@ -213,11 +333,27 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 	for _, name := range names {
 		entry := changes[name]
 		if entry == nil {
-			if _, exists := n.Entries[name]; exists {
+			_, exists := n.Entries[name]
+			if _, stale := n.museStale[name]; stale {
+				_, exists = n.museShadowed[name]
+			}
+			if exists {
 				patches = append(patches, map[string]any{"op": "remove", "path": key + "/" + pointerKey(name)})
 			}
 		} else {
 			patches = append(patches, map[string]any{"op": "add", "path": key + "/" + pointerKey(name), "value": entry})
+		}
+	}
+	// A server Skillshare writes or drops leaves mcp_servers, and the key goes once it holds none.
+	if n.museStale != nil {
+		if len(n.museStaleLeft(changes)) == 0 {
+			patches = append(patches, map[string]any{"op": "remove", "path": "/" + museLegacyKey})
+		} else {
+			for _, name := range sortedKeys(n.museStale) {
+				if n.museStaleGone(name, changes) {
+					patches = append(patches, map[string]any{"op": "remove", "path": "/" + museLegacyKey + "/" + pointerKey(name)})
+				}
+			}
 		}
 	}
 	if len(patches) == 0 {
@@ -233,7 +369,7 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 	if err := v.Patch(patch.Bytes()); err != nil {
 		return nil, fmt.Errorf("cannot safely edit native MCP entries")
 	}
-	layOut(&v, nativeKey(n.Target), changes)
+	layOut(&v, n.key(), changes)
 	out := v.Pack()
 	if _, err := ParseNative(n.Target, out); err != nil {
 		return nil, err
@@ -291,7 +427,7 @@ func (n *Native) cramped(name string) bool {
 	if isTOMLTarget(n.Target) || isYAMLTarget(n.Target) || n.json.Value == nil || strings.HasPrefix(n.Target, claudeOffPrefix) {
 		return false
 	}
-	v := n.json.Find("/" + nativeKey(n.Target) + "/" + pointerKey(name))
+	v := n.json.Find("/" + n.key() + "/" + pointerKey(name))
 	if v == nil {
 		return false
 	}
@@ -313,15 +449,33 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			indent = ws
 		}
 	}
-	for i := range root.Members {
-		member := &root.Members[i]
-		section, ok := member.Value.Value.(*hujson.Object)
-		if !ok || literalString(member.Name) != key {
-			continue
+	parts := strings.Split(key, "/")
+	parent := root
+	for depth, part := range parts {
+		pad := strings.Repeat(indent, depth+1)
+		var section *hujson.Object
+		for i := range parent.Members {
+			member := &parent.Members[i]
+			object, ok := member.Value.Value.(*hujson.Object)
+			if !ok || literalString(member.Name) != part {
+				continue
+			}
+			if len(member.Name.BeforeExtra) == 0 { // the section itself was just created
+				member.Name.BeforeExtra = []byte("\n" + pad)
+				member.Value.BeforeExtra = []byte(" ")
+			}
+			section = object
+			break
 		}
-		if len(member.Name.BeforeExtra) == 0 { // the section itself was just created
-			member.Name.BeforeExtra = []byte("\n" + indent)
-			member.Value.BeforeExtra = []byte(" ")
+		if section == nil {
+			return
+		}
+		if depth < len(parts)-1 { // a level above the servers, such as OpenClaw's mcp
+			if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
+				section.AfterExtra = []byte("\n" + pad)
+			}
+			parent = section
+			continue
 		}
 		for j := range section.Members {
 			entry := changes[literalString(section.Members[j].Name)]
@@ -331,7 +485,7 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			var text bytes.Buffer
 			encoder := json.NewEncoder(&text)
 			encoder.SetEscapeHTML(false)
-			encoder.SetIndent(indent+indent, indent)
+			encoder.SetIndent(pad+indent, indent)
 			if encoder.Encode(entry) != nil {
 				continue
 			}
@@ -339,12 +493,12 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			if err != nil {
 				continue
 			}
-			section.Members[j].Name.BeforeExtra = []byte("\n" + indent + indent)
+			section.Members[j].Name.BeforeExtra = []byte("\n" + pad + indent)
 			parsed.BeforeExtra = []byte(" ")
 			section.Members[j].Value = parsed
 		}
 		if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
-			section.AfterExtra = []byte("\n" + indent)
+			section.AfterExtra = []byte("\n" + pad)
 		}
 	}
 	if !bytes.Contains(root.AfterExtra, []byte("\n")) { // a file that started empty
@@ -434,15 +588,23 @@ func managedEntry(target string, entry map[string]any) map[string]any {
 // other settings between preview and apply.
 func sectionDigest(n *Native) string {
 	data, _ := json.Marshal(n.Entries)
+	if n.Target == "muse" {
+		// Which key holds the servers decides how they are written.
+		keys, _ := json.Marshal([]any{n.museLegacy, n.museStale})
+		data = append(data, keys...)
+	}
 	return digest(data)
 }
 
 // withAgentFields keeps the Agent-only fields of the current entry in a rewrite.
 func withAgentFields(target string, current, want map[string]any) map[string]any {
 	out := maps.Clone(want)
+	// A Pi override of a global server's exposure keeps no switch: enabled counts in its
+	// ownership hash, as in a switch, so writing the entry ends one turned off in Pi.
+	exposure := target == "pi" && piOverride(want) && !switchOnly(target, want)
 	for key, value := range current {
 		// A field the config sets wins over the one in the file, e.g. Pi's directTools.
-		if _, set := want[key]; !set && (!slices.Contains(additionalManagedFields(target), key) || (target == "pi" || target == "omp") && key == "enabled") {
+		if _, set := want[key]; !set && (!slices.Contains(additionalManagedFields(target), key) || (target == "pi" && !exposure || target == "omp") && key == "enabled") {
 			out[key] = value
 		}
 	}

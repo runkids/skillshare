@@ -38,7 +38,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | **コア** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
 | **Skill 管理** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
 | **MCP 接続** | `mcp`（`add`, `edit`, `import`, `list`, `remove`, `restore`）, `sync mcp` |
-| **Plugin 管理** | `plugin`（`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`） |
+| **Plugin 管理** | `plugin`（`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`） |
 | **ターゲット管理** | `target`, `project`, `diff` |
 | **Extras 管理** | `extras`（`init`, `list`, `remove`, `collect`） |
 | **Sync 操作** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
@@ -76,7 +76,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | コマンド | 説明 |
 |---------|-------------|
 | [target](./target.md) | ターゲットを管理 |
-| [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent の同期を管理 |
+| [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent・extras の同期を管理 |
 | [diff](./diff.md) | ソースとターゲットの差分を表示 |
 
 ## Extras 管理

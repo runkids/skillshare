@@ -33,6 +33,50 @@ func TestParseSource_WindowsLocalPath(t *testing.T) {
 	}
 }
 
+func TestParseSource_GitHubTrailingSlash(t *testing.T) {
+	tests := []struct {
+		name       string
+		input      string
+		wantSubdir string
+		wantName   string
+		wantBranch string
+	}{
+		{name: "https root trailing slash", input: "https://github.com/user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "host root trailing slash", input: "github.com/user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "shorthand trailing slash", input: "user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "double trailing slash", input: "https://github.com/user/repo//", wantSubdir: "", wantName: "repo"},
+		{name: "subdir trailing slash", input: "https://github.com/user/repo/skills/pdf/", wantSubdir: "skills/pdf", wantName: "pdf"},
+		{name: "tree ref trailing slash", input: "https://github.com/user/repo/tree/main/", wantSubdir: "", wantName: "repo", wantBranch: "main"},
+		{name: "dot subdir trailing slash", input: "github.com/user/repo/./", wantSubdir: "", wantName: "repo"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source, err := ParseSource(tt.input)
+			if err != nil {
+				t.Fatalf("ParseSource(%q) error = %v", tt.input, err)
+			}
+			if source.Type != SourceTypeGitHub {
+				t.Errorf("Type = %v, want SourceTypeGitHub", source.Type)
+			}
+			if source.CloneURL != "https://github.com/user/repo.git" {
+				t.Errorf("CloneURL = %q, want https://github.com/user/repo.git", source.CloneURL)
+			}
+			if source.Subdir != tt.wantSubdir {
+				t.Errorf("Subdir = %q, want %q", source.Subdir, tt.wantSubdir)
+			}
+			if source.Name != tt.wantName {
+				t.Errorf("Name = %q, want %q", source.Name, tt.wantName)
+			}
+			if source.Branch != tt.wantBranch {
+				t.Errorf("Branch = %q, want %q", source.Branch, tt.wantBranch)
+			}
+			if tt.wantBranch != "" && source.HasAmbiguousWebRef() {
+				t.Errorf("HasAmbiguousWebRef() = true for %q, want false", tt.input)
+			}
+		})
+	}
+}
+
 func TestParseSource_LocalPath(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -665,6 +709,23 @@ func TestParseSource_Errors(t *testing.T) {
 		{
 			name:  "whitespace only",
 			input: "   ",
+		},
+		// git would read these as options or pass control characters on.
+		{
+			name:  "SSH user starting with a dash",
+			input: "-oSetting=x@host.com:owner/repo",
+		},
+		{
+			name:  "shorthand starting with a dash",
+			input: "--template=x/repo",
+		},
+		{
+			name:  "SSH URL host starting with a dash",
+			input: "ssh://-host.com/owner/repo",
+		},
+		{
+			name:  "control character",
+			input: "https://host.com/owner/re\x1bpo",
 		},
 	}
 

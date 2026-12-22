@@ -283,18 +283,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
-	}
-
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+	return finishUpdateInfo(repoPath, info), nil
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
@@ -501,6 +490,105 @@ func GetDirtyFiles(repoPath string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+// LocalChange is one path that git status reports.
+type LocalChange struct {
+	Code       string // porcelain status code, such as " M" or "??"
+	Path       string
+	AtUpstream bool // the path already is what upstream has; see AdoptUpstream
+}
+
+// Staged reports whether the index holds part of the change.
+func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?' }
+
+// LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
+func LocalChanges(repoPath string) ([]LocalChange, error) {
+	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var changes []LocalChange
+	for _, entry := range strings.Split(string(out), "\x00") {
+		if len(entry) > 3 {
+			changes = append(changes, LocalChange{Code: entry[:2], Path: entry[3:]})
+		}
+	}
+	return changes, nil
+}
+
+// ErrUnpushed is a checkout with commits that upstream does not have.
+var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
+
+// AdoptUpstream fetches in a candidate checkout, moves its branch and index to
+// the upstream commit, and lists in differing the files, local changes included,
+// that are not the files of that commit. ErrUnpushed means they all are, but the
+// branch had commits of its own. It drops what is staged, so it must never run
+// in a checkout the user works in.
+func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = candidatePath
+		out, err := cmd.Output()
+		if err != nil {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+				err = errors.New(strings.TrimSpace(string(exitErr.Stderr)))
+			}
+			return "", fmt.Errorf("git %s: %w", args[0], err)
+		}
+		return strings.TrimSpace(string(out)), nil
+	}
+	progress := "--quiet"
+	if onProgress != nil {
+		progress = "--progress"
+	}
+	if err := runGitWithProgress(candidatePath, []string{"fetch", progress}, extraEnv, onProgress); err != nil {
+		return nil, nil, err
+	}
+	info = &UpdateInfo{}
+	if info.BeforeHash, err = GetCurrentFullHash(candidatePath); err != nil {
+		return nil, nil, err
+	}
+	if info.AfterHash, err = run("rev-parse", "--verify", "@{upstream}^{commit}"); err != nil {
+		return nil, nil, err
+	}
+	own, err := run("rev-list", "--max-count=1", info.AfterHash+"..HEAD")
+	if err != nil {
+		return nil, nil, err
+	}
+	// As PublishInPlace does, so Git applies the sparse-checkout rules once for
+	// both: a path outside them is no difference.
+	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
+		return nil, nil, err
+	}
+	changes, err := LocalChanges(candidatePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range changes {
+		differing = append(differing, c.Path)
+	}
+	switch {
+	case len(differing) > 0:
+		return nil, differing, nil
+	case own != "":
+		return nil, nil, ErrUnpushed
+	}
+	return finishUpdateInfo(candidatePath, info), nil, nil
+}
+
+// finishUpdateInfo fills in what changed between the two commits of info.
+func finishUpdateInfo(repoPath string, info *UpdateInfo) *UpdateInfo {
+	if info.BeforeHash == info.AfterHash {
+		info.UpToDate = true
+		return info
+	}
+	info.Commits, _ = GetCommitsBetween(repoPath, info.BeforeHash, info.AfterHash)
+	info.Stats, _ = GetDiffStats(repoPath, info.BeforeHash, info.AfterHash)
+	return info
 }
 
 // Restore discards all local changes
@@ -892,10 +980,10 @@ func GetRemoteHeadHash(repoURL string) (string, error) {
 	return GetRemoteHeadHashWithEnv(repoURL, nil)
 }
 
-// GetRemoteHeadHashWithAuth returns remote HEAD hash with HTTPS token auth
-// injection when token env vars are available.
-func GetRemoteHeadHashWithAuth(repoURL string, opts install.ParseOptions) (string, error) {
-	return GetRemoteHeadHashWithEnv(repoURL, install.AuthEnvForURL(repoURL, opts))
+// GetRemoteHeadWithAuth returns the remote HEAD hash and the branch HEAD
+// points at, with HTTPS token auth injection when token env vars are available.
+func GetRemoteHeadWithAuth(repoURL string, opts install.ParseOptions) (hash, branch string, err error) {
+	return GetRemoteHeadWithEnv(repoURL, install.AuthEnvForURL(repoURL, opts))
 }
 
 // remoteHashTimeout bounds lightweight remote probes used by check/status flows.
@@ -903,11 +991,35 @@ var remoteHashTimeout = 15 * time.Second
 
 // GetRemoteHeadHashWithEnv is like GetRemoteHeadHash but with additional env vars.
 func GetRemoteHeadHashWithEnv(repoURL string, extraEnv []string) (string, error) {
-	out, err := runRemoteLsRemote([]string{repoURL, "HEAD"}, extraEnv)
+	hash, _, err := GetRemoteHeadWithEnv(repoURL, extraEnv)
+	return hash, err
+}
+
+// GetRemoteHeadWithEnv returns the remote HEAD hash and the branch HEAD points
+// at; branch is empty when the remote names none, as with a detached HEAD.
+// --symref only prints what git already asks the remote for, so it adds no
+// round trip.
+func GetRemoteHeadWithEnv(repoURL string, extraEnv []string) (hash, branch string, err error) {
+	out, err := runRemoteLsRemote([]string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return parseRemoteHash(out, "")
+	hash, err = parseRemoteHash(out, "")
+	return hash, remoteHeadBranch(out), err
+}
+
+// remoteHeadBranch reads the branch from ls-remote --symref's
+// "ref: refs/heads/<branch>\tHEAD" line.
+func remoteHeadBranch(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 3 && fields[0] == "ref:" && fields[2] == "HEAD" {
+			if branch, ok := strings.CutPrefix(fields[1], "refs/heads/"); ok {
+				return branch
+			}
+		}
+	}
+	return ""
 }
 
 // GetRemoteRefHash returns the hash of a specific branch on a remote repo.
@@ -930,10 +1042,10 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 	if len(branch) == 40 && install.IsCommitSHA(branch) {
 		return abbrevHash(branch), nil
 	}
-	args := []string{repoURL, "HEAD"}
+	args := []string{"--", repoURL, "HEAD"}
 	if branch != "" {
 		// refs/tags/<name>^{} is the peeled commit of an annotated tag.
-		args = []string{repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
+		args = []string{"--", repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
 	}
 
 	out, err := runRemoteLsRemote(args, extraEnv)
@@ -980,7 +1092,8 @@ func parseRemoteHash(out, branch string) (string, error) {
 	var hash string
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) == 0 {
+		// A --symref line names a ref, not a commit.
+		if len(fields) == 0 || fields[0] == "ref:" {
 			continue
 		}
 		ref := ""
@@ -1053,18 +1166,72 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
+	return finishUpdateInfo(repoPath, info), nil
+}
+
+// HasOwnCommits reports whether the checked-out branch holds work that never
+// came from origin. After upstream rewrote its history the old upstream commits
+// are not on its branch any more either; the branch's reflog and the refs a
+// locked install leaves tell them from the user's. A merge counts only when its
+// result differs from what git makes of its parents, as after a conflict the
+// user resolved. A repository that cannot say counts as having some.
+func HasOwnCommits(repoPath string, extraEnv []string) bool {
+	branch, err := GetCurrentBranch(repoPath)
+	if err != nil {
+		return true
 	}
+	var known strings.Builder // "^<commit>" lines, on stdin because a reflog can be long
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = repoPath
+		cmd.Stdin = strings.NewReader(known.String())
+		cmd.Env = append(cmd.Env, extraEnv...)
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	upstream := "refs/remotes/origin/" + branch
+	out, err := run("rev-list", "--walk-reflogs", upstream)
+	if err != nil {
+		return true
+	}
+	reflog := strings.Fields(out)
+	// The walk lists what each entry moved to. What the oldest one moved from
+	// is the commit the repo was cloned at; @{n} names it.
+	if n := len(reflog); n > 0 {
+		cloned, err := run("rev-parse", "--verify", "--quiet", fmt.Sprintf("%s@{%d}", upstream, n))
+		if err == nil && strings.Trim(cloned, "0") != "" {
+			reflog = append(reflog, cloned)
+		}
+	}
+	for _, rev := range append(reflog, upstream) {
+		known.WriteString("^" + rev + "\n")
+	}
+	own := func(args ...string) (string, error) {
+		return run(append(args, "HEAD", "--stdin", "--not", "--glob="+install.LockedCommitRefs+"*")...)
+	}
+	if out, err = own("rev-list", "--max-count=1"); err != nil || out == "" {
+		return err != nil
+	}
+	if out, err = own("rev-list", "--max-count=1", "--no-merges"); err != nil || out != "" {
+		return true
+	}
+	// Only merges are left. Git before 2.35 has no --remerge-diff and fails here.
+	out, err = own("log", "--merges", "--remerge-diff", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=")
+	return err != nil || out != ""
+}
 
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+// ForcePullKeepingCommits discards what is not committed, then merges upstream
+// into the branch as PullWithProgress does. Moving to upstream and back first
+// clears untracked files that would block the merge.
+func ForcePullKeepingCommits(repoPath string, extraEnv []string, onProgress func(string)) (*UpdateInfo, error) {
+	info, err := ForcePullWithProgress(repoPath, extraEnv, onProgress)
+	if err != nil {
+		return nil, err
+	}
+	if err := ResetHard(repoPath, info.BeforeHash); err != nil {
+		return nil, err
+	}
+	return PullWithProgress(repoPath, extraEnv, onProgress)
 }
 
 // ForcePullWithEnv fetches and resets to origin with additional env vars.

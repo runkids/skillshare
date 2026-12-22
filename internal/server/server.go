@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -14,7 +15,9 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/install"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/version"
 )
@@ -41,6 +44,11 @@ type Server struct {
 
 	// pluginStop asks the running plugin batch update to start no further plugins.
 	pluginStop atomic.Bool
+	// pluginReads lets the dashboard's Agent list and update check share each Agent's CLI run.
+	pluginReads plugin.HostReads
+
+	// discoveries keeps the clone a skill listing made for the install that follows.
+	discoveries discoveryCache
 
 	// Project mode fields (empty/nil for global mode)
 	projectRoot string
@@ -166,6 +174,14 @@ func (s *Server) skillEntry(relPath string) *install.MetadataEntry {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return copyMetadataEntry(s.skillsStore.GetByPath(relPath))
+}
+
+// skillEntryExact is skillEntry without the basename fallback, which would give
+// a nested skill the entry of a top-level skill of the same name.
+func (s *Server) skillEntryExact(relPath string) *install.MetadataEntry {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return copyMetadataEntry(s.skillsStore.GetExact(relPath))
 }
 
 // discoveredSkillEntry returns a copy of the metadata entry for a discovered
@@ -328,7 +344,50 @@ func (s *Server) saveAndReloadConfig() error {
 	if err := s.reloadConfig(); err != nil {
 		return fmt.Errorf("failed to reload config: %w", err)
 	}
+	s.reconcileGitExclude(false)
 	return nil
+}
+
+// reconcileGitExclude rewrites the git exclude block of each project with
+// git_exclude on, since a handler may have written into its folder, such as an
+// instructions location; with all, it also clears the blocks of projects with
+// it off, for an edit that may have turned it off. It reads the config just
+// reloaded from disk, which may hold projects the CLI added while the server
+// ran. Callers must hold s.mu.
+func (s *Server) reconcileGitExclude(all bool) {
+	if s.IsProjectMode() {
+		return
+	}
+	var roots []string
+	for root := range s.cfg.Projects {
+		if all || s.cfg.ProjectGitExclude(root) {
+			roots = append(roots, root)
+		}
+	}
+	if len(roots) == 0 {
+		return
+	}
+	for _, w := range gitexclude.Warnings(s.cfg, roots) {
+		log.Printf("warning: %s", w)
+	}
+}
+
+// clearRemovedGitExclude deletes the git exclude block of each root in before
+// that the reloaded config no longer declares, as project remove does. Reconcile
+// visits only declared projects, so nothing else would clear it. Callers must
+// hold s.mu.
+func (s *Server) clearRemovedGitExclude(before []string) {
+	if s.IsProjectMode() {
+		return
+	}
+	for _, root := range before {
+		if _, ok := s.cfg.ProjectKey(root); ok {
+			continue
+		}
+		if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+			log.Printf("warning: git exclude for %s not cleared: %v", root, err)
+		}
+	}
 }
 
 // reloadConfig reloads the config for the current mode
@@ -344,6 +403,7 @@ func (s *Server) reloadConfig() error {
 		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Source = skillsDir
 		s.cfg.AgentsSource = agentsDir
+		s.cfg.Ignore = pcfg.Ignore
 		if st, err := install.LoadMetadata(skillsDir); err == nil {
 			s.skillsStore = st
 		}
@@ -434,6 +494,7 @@ func (s *Server) StartWithContext(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer s.discoveries.close()
 
 	if s.basePath != "" {
 		fmt.Printf("Skillshare UI running at http://%s%s/\n", s.addr, s.basePath)
@@ -492,13 +553,13 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/resources/{name}", s.handleGetSkill)
 	s.mux.HandleFunc("GET /api/resources/{name}/files/{filepath...}", s.handleGetSkillFile)
 	s.mux.HandleFunc("GET /api/resources/{name}/local-changes", s.handleSkillLocalChanges)
+	s.mux.HandleFunc("GET /api/resources/{name}/upstream-changes", withLongWriteDeadline(s.handleSkillUpstreamChanges))
 	s.mux.HandleFunc("PUT /api/resources/{name}/content", s.handlePutSkillContent)
 	s.mux.HandleFunc("PATCH /api/resources/{name}/source", s.handlePatchSkillSource)
 	s.mux.HandleFunc("POST /api/resources/{name}/open-in-editor", s.handleOpenSkillInEditor)
 	s.mux.HandleFunc("POST /api/resources/{name}/disable", s.handleDisableSkill)
 	s.mux.HandleFunc("POST /api/resources/{name}/enable", s.handleEnableSkill)
 	s.mux.HandleFunc("DELETE /api/resources/{name}", s.handleUninstallSkill)
-	s.mux.HandleFunc("POST /api/resources/batch/targets", s.handleBatchSetTargets)
 	s.mux.HandleFunc("POST /api/resources/batch/toggle", s.handleBatchToggleSkills)
 	s.mux.HandleFunc("POST /api/resources/batch/move", s.handleBatchMove)
 	s.mux.HandleFunc("PATCH /api/resources/{name}/targets", s.handleSetSkillTargets)
@@ -506,6 +567,7 @@ func (s *Server) registerRoutes() {
 	// Targets
 	s.mux.HandleFunc("GET /api/targets", s.handleListTargets)
 	s.mux.HandleFunc("POST /api/targets", s.handleAddTarget)
+	s.mux.HandleFunc("POST /api/targets/exclude", s.handleTargetExclude)
 	s.mux.HandleFunc("PATCH /api/targets/{name}", s.handleUpdateTarget)
 	s.mux.HandleFunc("DELETE /api/targets/{name}", s.handleRemoveTarget)
 	s.mux.HandleFunc("GET /api/targets/{name}/skills-off-preview", s.handleSkillsOffPreview)
@@ -549,15 +611,17 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("PUT /api/projects", s.requireGlobalProjects(s.handleSaveProject))
 	s.mux.HandleFunc("DELETE /api/projects", s.requireGlobalProjects(s.handleRemoveProject))
 	s.mux.HandleFunc("POST /api/projects/convert", s.requireGlobalProjects(s.handleConvertProject))
+	s.mux.HandleFunc("POST /api/projects/scan", s.requireGlobalProjects(s.handleScanProjects))
 
 	// Sync matrix
 	s.mux.HandleFunc("GET /api/sync-matrix", s.handleSyncMatrix)
 	s.mux.HandleFunc("POST /api/sync-matrix/preview", s.handleSyncMatrixPreview)
 
 	// Sync
-	s.mux.HandleFunc("POST /api/sync", s.handleSync)
+	s.mux.HandleFunc("POST /api/sync", withLongWriteDeadline(s.handleSync))
 	s.mux.HandleFunc("GET /api/diff/stream", s.handleDiffStream)
 	s.mux.HandleFunc("GET /api/diff", s.handleDiff)
+	s.mux.HandleFunc("GET /api/diff/changes", s.handleDiffChanges)
 
 	// Collect
 	s.mux.HandleFunc("GET /api/collect/scan", s.handleCollectScan)
@@ -573,36 +637,37 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("DELETE /api/hub/drafts/{id}", s.handleHubDraft)
 	s.mux.HandleFunc("POST /api/hub/drafts/{id}/export", s.handleHubDraftExport)
 	s.mux.HandleFunc("GET /api/hub/index", s.handleHubIndex)
-	s.mux.HandleFunc("POST /api/hub/refs", s.handleHubRefs)
+	s.mux.HandleFunc("POST /api/hub/refs", withLongWriteDeadline(s.handleHubRefs))
 	s.mux.HandleFunc("GET /api/hub/saved", s.handleGetHubSaved)
 	s.mux.HandleFunc("PUT /api/hub/saved", s.handlePutHubSaved)
 	s.mux.HandleFunc("POST /api/hub/saved", s.handlePostHubSaved)
 	s.mux.HandleFunc("DELETE /api/hub/saved/{label}", s.handleDeleteHubSaved)
 
 	// Search & Install
-	s.mux.HandleFunc("GET /api/search", requireSameOrigin(s.handleSearch))
-	s.mux.HandleFunc("GET /api/preview", requireSameOrigin(s.handlePreview))
-	s.mux.HandleFunc("POST /api/discover", s.handleDiscover)
-	s.mux.HandleFunc("POST /api/install", s.handleInstall)
-	s.mux.HandleFunc("POST /api/install/batch", s.handleInstallBatch)
+	s.mux.HandleFunc("GET /api/search", withLongWriteDeadline(requireSameOrigin(s.handleSearch)))
+	s.mux.HandleFunc("GET /api/preview", withLongWriteDeadline(requireSameOrigin(s.handlePreview)))
+	s.mux.HandleFunc("POST /api/discover", withLongWriteDeadline(s.handleDiscover))
+	s.mux.HandleFunc("POST /api/install", withLongWriteDeadline(s.handleInstall))
+	s.mux.HandleFunc("POST /api/install/batch", withLongWriteDeadline(s.handleInstallBatch))
 	s.mux.HandleFunc("GET /api/install/missing", s.handleMissingConfigEntries)
-	s.mux.HandleFunc("POST /api/install/from-config", s.handleInstallFromConfig)
+	s.mux.HandleFunc("POST /api/install/from-config", withLongWriteDeadline(s.handleInstallFromConfig))
 	s.mux.HandleFunc("POST /api/uninstall/batch", s.handleBatchUninstall)
 	s.mux.HandleFunc("POST /api/source-links", s.handleCreateSourceLink)
 	s.mux.HandleFunc("DELETE /api/source-links/{name}", s.handleRemoveSourceLink)
 
 	// Update & Check
-	s.mux.HandleFunc("POST /api/update", s.handleUpdate)
+	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.handleUpdate))
 	s.mux.HandleFunc("GET /api/update/stream", requireSameOrigin(s.handleUpdateStream))
 	s.mux.HandleFunc("GET /api/check/stream", s.handleCheckStream)
-	s.mux.HandleFunc("GET /api/check", s.handleCheck)
+	s.mux.HandleFunc("GET /api/check", withLongWriteDeadline(s.handleCheck))
 
-	// Repo uninstall
+	// Tracked repos: update preview and uninstall
+	s.mux.HandleFunc("GET /api/repos/{name}/upstream-changes", s.handleRepoUpstreamChanges)
 	s.mux.HandleFunc("DELETE /api/repos/{name}", s.handleUninstallRepo)
 
 	// Version check / app lifecycle
-	s.mux.HandleFunc("GET /api/version", s.handleVersionCheck)
-	s.mux.HandleFunc("POST /api/upgrade", s.handleUpgrade)
+	s.mux.HandleFunc("GET /api/version", withLongWriteDeadline(s.handleVersionCheck))
+	s.mux.HandleFunc("POST /api/upgrade", withLongWriteDeadline(s.handleUpgrade))
 	s.mux.HandleFunc("POST /api/restart", s.handleRestart)
 
 	// Doctor (health check)
@@ -637,26 +702,42 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/plugins/discover", s.requireLocalPlugin(s.handlePluginDiscover))
 	s.mux.HandleFunc("POST /api/plugins/preview", s.requireLocalPlugin(s.handlePluginPreview))
 	s.mux.HandleFunc("POST /api/plugins/apply", s.requireLocalPlugin(s.handlePluginApply))
+	s.mux.HandleFunc("GET /api/plugins/hosts/stream", s.requireLocalPlugin(s.handlePluginHostsStream))
 	s.mux.HandleFunc("GET /api/plugins/check/stream", s.requireLocalPlugin(s.handlePluginCheckStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stream", s.requireLocalPlugin(s.handlePluginUpdateStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stop", s.requireLocalPlugin(s.handlePluginUpdateStop))
+	s.mux.HandleFunc("GET /api/bundles", s.requireLocalPlugin(s.handleBundleList))
+	s.mux.HandleFunc("GET /api/bundles/check", s.requireLocalPlugin(s.handleBundleCheck))
+	s.mux.HandleFunc("POST /api/bundles/discover", s.requireLocalPlugin(s.handleBundleDiscover))
+	s.mux.HandleFunc("POST /api/bundles/preview", s.requireLocalPlugin(s.handleBundlePreview))
+	s.mux.HandleFunc("POST /api/bundles/apply", s.requireLocalPlugin(s.handleBundleApply))
+	s.mux.HandleFunc("POST /api/bundles/{name}/update", s.requireLocalPlugin(s.handleBundleUpdate))
+	s.mux.HandleFunc("POST /api/bundles/{name}/remove", s.requireLocalPlugin(s.handleBundleRemove))
 	s.mux.HandleFunc("GET /api/mcp", s.requireLocalMCP(s.handleMCPList))
 	s.mux.HandleFunc("POST /api/mcp", s.requireLocalMCP(s.handleMCPConfigure))
-	s.mux.HandleFunc("GET /api/mcp/check", s.requireLocalMCP(s.handleMCPCheck))
+	s.mux.HandleFunc("GET /api/mcp/check", withLongWriteDeadline(s.requireLocalMCP(s.handleMCPCheck)))
+	s.mux.HandleFunc("GET /api/mcp/costs", s.requireLocalMCP(s.handleMCPCosts))
 	s.mux.HandleFunc("POST /api/mcp/probe", s.requireLocalMCP(s.handleMCPProbe))
 	s.mux.HandleFunc("POST /api/mcp/preview", s.requireLocalMCP(s.handleMCPPreview))
+	s.mux.HandleFunc("GET /api/mcp/changes", s.requireLocalMCP(s.handleMCPChanges))
 	s.mux.HandleFunc("POST /api/mcp/render", s.requireLocalMCP(s.handleMCPRender))
 	s.mux.HandleFunc("POST /api/mcp/import", s.requireLocalMCP(s.handleMCPImport))
 	s.mux.HandleFunc("POST /api/mcp/restore", s.requireLocalMCP(s.handleMCPRestore))
 	s.mux.HandleFunc("POST /api/mcp/open", s.requireLocalMCP(s.handleMCPOpen))
+	s.mux.HandleFunc("GET /api/mcp/file", s.requireLocalMCP(s.handleMCPFile))
 	s.mux.HandleFunc("GET /api/hooks", s.requireLocalHooks(s.handleHooksList))
 	s.mux.HandleFunc("POST /api/hooks", s.requireLocalHooks(s.handleHooksConfigure))
 	s.mux.HandleFunc("POST /api/hooks/preview", s.requireLocalHooks(s.handleHooksPreview))
+	s.mux.HandleFunc("GET /api/hooks/changes", s.requireLocalHooks(s.handleHooksChanges))
 	s.mux.HandleFunc("POST /api/hooks/render", s.requireLocalHooks(s.handleHooksRender))
 	s.mux.HandleFunc("POST /api/hooks/import", s.requireLocalHooks(s.handleHooksImport))
 	s.mux.HandleFunc("POST /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeApply))
 	s.mux.HandleFunc("POST /api/hooks/native/preview", s.requireLocalHooks(s.handleHooksNativePreview))
 	s.mux.HandleFunc("POST /api/hooks/restore", s.requireLocalHooks(s.handleHooksRestore))
+	s.mux.HandleFunc("POST /api/hooks/external", s.requireLocalHooks(s.handleHooksExternal))
+	s.mux.HandleFunc("POST /api/hooks/external/match", s.requireLocalHooks(s.handleHooksExternalMatch))
+	s.mux.HandleFunc("POST /api/hooks/codex-trust/preview", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksCodexTrustPreview)))
+	s.mux.HandleFunc("POST /api/hooks/codex-trust", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksCodexTrust)))
 	s.mux.HandleFunc("GET /api/hooks/catalog", s.requireLocalHooks(s.handleHooksCatalog))
 	s.mux.HandleFunc("GET /api/extras", s.handleExtras)
 	s.mux.HandleFunc("GET /api/extras/memory/notes", s.handleMemoryNotes)
@@ -684,20 +765,22 @@ func (s *Server) registerRoutes() {
 
 	// Extensions (transform extensions management)
 	s.mux.HandleFunc("GET /api/extensions", s.handleExtensionsList)
-	s.mux.HandleFunc("POST /api/extensions/install", s.handleExtensionsInstall)
+	s.mux.HandleFunc("POST /api/extensions/install", withLongWriteDeadline(s.handleExtensionsInstall))
+	s.mux.HandleFunc("GET /api/extensions/files", s.handleExtensionsFiles)
+	s.mux.HandleFunc("GET /api/extensions/files/{filepath...}", s.handleExtensionsFile)
 	s.mux.HandleFunc("POST /api/extensions/open", s.handleExtensionsOpen)
 	s.mux.HandleFunc("DELETE /api/extensions/{name}", s.handleExtensionsRemove)
 
 	// Git
 	s.mux.HandleFunc("GET /api/git/status", s.handleGitStatus)
 	s.mux.HandleFunc("POST /api/git/root", s.handleSetGitRoot)
-	s.mux.HandleFunc("GET /api/git/branches", s.handleGitBranches)
-	s.mux.HandleFunc("POST /api/git/checkout", s.handleGitCheckout)
+	s.mux.HandleFunc("GET /api/git/branches", withLongWriteDeadline(s.handleGitBranches))
+	s.mux.HandleFunc("POST /api/git/checkout", withLongWriteDeadline(s.handleGitCheckout))
 	s.mux.HandleFunc("POST /api/git/commit", s.handleGitCommit)
 	s.mux.HandleFunc("POST /api/git/discard", s.handleGitDiscard)
 	s.mux.HandleFunc("POST /api/git/absorb-nested", s.handleAbsorbNested)
-	s.mux.HandleFunc("POST /api/push", s.handlePush)
-	s.mux.HandleFunc("POST /api/pull", s.handlePull)
+	s.mux.HandleFunc("POST /api/push", withLongWriteDeadline(s.handlePush))
+	s.mux.HandleFunc("POST /api/pull", withLongWriteDeadline(s.handlePull))
 
 	// Audit
 	s.mux.HandleFunc("GET /api/audit/stream", s.handleAuditStream)

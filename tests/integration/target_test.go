@@ -506,3 +506,55 @@ targets: {}
 
 	sb.RunCLI("target", "add", "omo-rel", "--agent", "pi", "--config-dir", filepath.Join(sb.Home, ".omo-rel"), "--cli", "bin/omo").AssertFailure(t)
 }
+
+// --data-dir is what a Muse account reads as $XDG_DATA_HOME/muse, so it gets plugins.
+func TestTargetAdd_AgentConfigDir_MuseDataDir(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+	dataDir := filepath.Join(sb.Home, ".local", "share", "muse-work", "muse")
+	sb.RunCLI("target", "add", "muse-work", "--agent", "muse", "--config-dir", filepath.Join(sb.Home, ".muse-work", "muse"), "--data-dir", dataDir).AssertSuccess(t)
+	if content := sb.ReadFile(sb.ConfigPath); !strings.Contains(content, "data_dir: "+dataDir) {
+		t.Fatalf("config:\n%s", content)
+	}
+
+	sb.RunCLI("target", "add", "muse-x", "--agent", "muse", "--config-dir", filepath.Join(sb.Home, ".muse-x", "muse"), "--data-dir", filepath.Join(sb.Home, "data")).AssertFailure(t)
+	sb.RunCLI("target", "add", "claude-x", "--agent", "claude", "--config-dir", filepath.Join(sb.Home, ".claude-x"), "--data-dir", filepath.Join(sb.Home, "d", "muse")).AssertFailure(t)
+}
+
+func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// opencode also reads ~/.claude/skills, where removing claude copies the skills back.
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	result := sb.RunCLI("target", "remove", "claude")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills, where the skills left behind no longer follow your source")
+}
+
+func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	result := sb.RunCLI("target", "remove", "claude", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills")
+	if _, err := os.Lstat(filepath.Join(claude, "alpha")); err != nil {
+		t.Fatalf("dry run changed the folder: %v", err)
+	}
+}

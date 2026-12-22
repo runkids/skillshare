@@ -72,6 +72,61 @@ func TestSyncTargetMerge_AlreadyLinked(t *testing.T) {
 	}
 }
 
+func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.T) {
+	project := evalOrClean(t.TempDir())
+	physical := filepath.Join(project, "physical", "nested")
+	writeSkillMD(t, filepath.Join(project, "source", "alpha"), "---\nname: alpha\n---\n# Alpha")
+	if err := os.MkdirAll(physical, 0755); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(project, "source")
+	alias := filepath.Join(project, "target")
+	if err := os.Symlink(physical, alias); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	target := config.TargetConfig{Path: alias, Mode: "merge"}
+	first, err := SyncTargetMerge("test", target, source, false, false, project)
+	if err != nil || len(first.Linked) != 1 {
+		t.Fatalf("first sync: %+v, %v", first, err)
+	}
+	link := filepath.Join(alias, "alpha")
+	raw, err := os.Readlink(link)
+	if err != nil || filepath.IsAbs(raw) {
+		t.Fatalf("expected relative link, got %q, %v", raw, err)
+	}
+	if got, want := resolveReadlink(raw, filepath.Join(physical, "alpha")), filepath.Join(source, "alpha"); got != want {
+		t.Fatalf("link resolves to %q, want %q", got, want)
+	}
+	got, err := os.Stat(link)
+	want, wantErr := os.Stat(filepath.Join(source, "alpha"))
+	if err != nil || wantErr != nil || !os.SameFile(got, want) {
+		t.Fatalf("link does not reach source: %v, %v", err, wantErr)
+	}
+	second, err := SyncTargetMerge("test", target, source, false, false, project)
+	if err != nil || len(second.Linked) != 1 || len(second.Updated) != 0 || len(second.Skipped) != 0 {
+		t.Fatalf("second sync should recognize existing link: %+v, %v", second, err)
+	}
+}
+
+func TestSyncTargetMerge_ProjectRelativeLinkThroughSourceAlias(t *testing.T) {
+	root := t.TempDir()
+	store, source, target := filepath.Join(root, "store"), filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeSkillMD(t, filepath.Join(store, "alpha"), "---\nname: alpha\n---\n# Alpha")
+	if err := os.MkdirAll(target, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(store, source); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink("../source/alpha", filepath.Join(target, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := SyncTargetMerge("test", config.TargetConfig{Path: target, Mode: "merge"}, source, false, false, root)
+	if err != nil || len(result.Linked) != 1 || len(result.Updated) != 0 {
+		t.Fatalf("existing link should stay linked: %+v, %v", result, err)
+	}
+}
+
 func TestSyncTargetMerge_FixesBrokenLink(t *testing.T) {
 	tmp := t.TempDir()
 	src := filepath.Join(tmp, "source")
@@ -81,10 +136,13 @@ func TestSyncTargetMerge_FixesBrokenLink(t *testing.T) {
 	writeSkillMD(t, skillSrc, "---\nname: skill-a\n---\n# Skill A")
 	os.MkdirAll(tgt, 0755)
 
-	// Create a broken symlink pointing to wrong location
+	// A link skillshare made earlier (recorded in the manifest) that now points
+	// to the wrong location, e.g. after the source moved. A same-name link that
+	// skillshare did not make is kept instead (see ownership_test.go).
 	wrongTarget := filepath.Join(tmp, "wrong-source", "skill-a")
 	os.MkdirAll(wrongTarget, 0755)
-	os.Symlink(wrongTarget, filepath.Join(tgt, "skill-a"))
+	dirLink(t, filepath.Join(tgt, "skill-a"), wrongTarget)
+	recordInManifest(t, tgt, "skill-a")
 
 	target := config.TargetConfig{Path: tgt, Mode: "merge"}
 	result, err := SyncTargetMerge("test", target, src, false, false, "")
@@ -278,6 +336,56 @@ func TestSyncTargetMerge_KeepsEditedCopyModeCopy(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(copyDir, "SKILL.md")); string(got) != "edited" {
 		t.Errorf("edited copy was changed: %q", got)
+	}
+}
+
+// syncCopyThenMerge copies skill alpha under patterns, runs edit on the copy,
+// then switches the target to merge with the same patterns.
+func syncCopyThenMerge(t *testing.T, patterns []string, edit func(copyDir string)) (SkillTargetResult, string) {
+	t.Helper()
+	src, tgt := setupMergeTest(t, "alpha")
+	if err := os.WriteFile(filepath.Join(src, "alpha", ".DS_Store"), []byte("finder"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	skills, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := SkillRunOptions{Source: src, IgnorePatterns: EffectiveFileIgnorePatterns(patterns)}
+	copyTarget := config.TargetConfig{Path: tgt, Mode: "copy"}
+	if res := SyncSkillTarget(SkillTarget{Name: "test", Target: copyTarget, Mode: "copy"}, skills, opts); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	copyDir := filepath.Join(tgt, "alpha")
+	edit(copyDir)
+	mergeTarget := config.TargetConfig{Path: tgt, Mode: "merge"}
+	return SyncSkillTarget(SkillTarget{Name: "test", Target: mergeTarget, Mode: "merge"}, skills, opts), copyDir
+}
+
+// ignore: can re-include a file the defaults leave out; the copy then holds it
+// and is still copy mode's unedited copy.
+func TestSyncTargetMerge_ReplacesCopyWithReincludedDefault(t *testing.T) {
+	res, copyDir := syncCopyThenMerge(t, []string{"!.DS_Store"}, func(string) {})
+	if res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if len(res.Updated) != 1 || !utils.IsSymlinkOrJunction(copyDir) {
+		t.Errorf("expected the unedited copy replaced with a link, got updated=%v skipped=%v", res.Updated, res.Skipped)
+	}
+}
+
+// A file the user adds to the copy is their work even when ignore: names it.
+func TestSyncTargetMerge_KeepsCopyWithAddedIgnoredFile(t *testing.T) {
+	res, copyDir := syncCopyThenMerge(t, []string{"notes.md"}, func(dir string) {
+		if err := os.WriteFile(filepath.Join(dir, "notes.md"), []byte("mine"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if got, err := os.ReadFile(filepath.Join(copyDir, "notes.md")); err != nil || string(got) != "mine" {
+		t.Errorf("the added file must stay, got skipped=%v updated=%v err=%v", res.Skipped, res.Updated, err)
 	}
 }
 
@@ -482,12 +590,12 @@ func TestPruneOrphanLinks_KeepsExternal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// External symlink should be kept with warning
+	// A live link another tool made is kept as the user's own, without a warning.
 	if _, err := os.Lstat(filepath.Join(tgt, "ext-skill")); err != nil {
 		t.Error("expected external symlink to be kept")
 	}
-	if len(result.Warnings) != 1 {
-		t.Errorf("expected 1 warning for external symlink, got %d", len(result.Warnings))
+	if len(result.Warnings) != 0 || len(result.LocalDirs) != 1 {
+		t.Errorf("expected no warning and 1 local entry, got %v and %v", result.Warnings, result.LocalDirs)
 	}
 }
 

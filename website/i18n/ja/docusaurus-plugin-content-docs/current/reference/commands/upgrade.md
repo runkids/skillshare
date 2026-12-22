@@ -72,6 +72,36 @@ NixOS、Home Manager、overlay の設定で skillshare を提供している場�
 
 組み込みスキルは引き続き `skillshare upgrade --skill` で更新できます。
 
+## PyPI ユーザー {#pypi-users}
+
+`skillshare-cli` パッケージを uv、pipx、pip、pixi でインストールした場合、`skillshare upgrade` は CLI を更新しません。インストーラーがインストール済みのバージョンを記録しており、バイナリを置き換えるとその記録が食い違うためです。PyPI に新しいバージョンがある場合は、代わりにインストーラーの更新コマンドを表示します。
+
+```bash
+uv tool upgrade skillshare-cli                # uv tool install
+pipx upgrade skillshare-cli                   # pipx
+pip install --upgrade skillshare-cli          # pip
+uv pip install --upgrade skillshare-cli       # uv pip, in a uv venv without pip
+uvx --from skillshare-cli@latest skillshare   # uvx
+pixi upgrade skillshare-cli                   # pixi add --pypi, in a pixi project
+```
+
+GitHub ではなく PyPI と比較するため、インストーラーがまだ取得できないリリースを提案することはありません。
+
+ダッシュボードの更新ボタンも同じ案内を表示します。`skillshare upgrade --skill` は引き続き組み込みの Skill を更新します。
+
+Windows では uv と pipx が `skillshare.exe` のコピーを PATH に置くため、skillshare は手動インストールと区別できず、`skillshare upgrade` がそのコピーを直接更新します。記録を正しく保つには、代わりにインストーラーの更新コマンドを実行してください。
+
+## pixi ユーザー {#pixi-users}
+
+`skillshare` conda パッケージは、prefix.dev の実験的な [`github-releases`](https://prefix.dev/channels/github-releases/packages/skillshare) チャンネルが GitHub リリースのバイナリを再パッケージしたものです。すべてのリリースが収録されるとは限りません。pixi でインストールした場合、pixi がインストール済みのバージョンを記録しているため、`skillshare upgrade` は CLI を更新せず、代わりに pixi の更新コマンドを表示します。
+
+```bash
+pixi global update skillshare   # pixi global install; use your environment's name if you chose one
+pixi upgrade skillshare         # pixi add, in a pixi project
+```
+
+GitHub のリリースと比較しますが、チャンネルが取り込むのは公開からしばらく後なので、pixi では最新バージョンがすぐに見えないことがあります。ダッシュボードの更新ボタンも同じ案内を表示します。`skillshare upgrade --skill` は引き続き組み込みの Skill を更新します。
+
 ## 例
 
 ```bash
@@ -140,6 +170,20 @@ AI CLI に `/skillshare` コマンドを追加する組み込みの `skillshare`
 ```
 ~/.config/skillshare/skills/skillshare/SKILL.md
 ```
+
+ダッシュボードなどでフォルダに移動した場合も、`upgrade --skill`、`status`、`doctor`、ダッシュボードは移動先で見つけ、`upgrade --skill` はその場で更新します。
+
+#### 各マシンのローカルに置く {#local-only}
+
+複数のマシンで Git 経由の Skills ソースを共有している場合、組み込み Skill を更新すると追跡対象のファイル（Skill フォルダーと `.metadata.json` 内のエントリ）が変わります。pull するだけのマシンや、pull request しか受け付けないブランチでは、ローカルの変更が残ってしまいます。代わりに各マシンが自分のコピーを持つようにするには、いずれか 1 台のマシンで、Skill をリポジトリから一度だけ外します。
+
+1. Skill フォルダーを `.gitignore` に追加します。リポジトリが設定フォルダー全体の場合（`git_root: root`）は `skills/skillshare/`、Skills フォルダーの場合は `skillshare/` です。
+2. 追跡をやめます。例: `git rm -r --cached skills/skillshare`。ファイルはディスク上に残ります。
+3. `skillshare upgrade --skill --force` を実行します。Git がこの Skill を無視するようになったため、これで `.metadata.json` からそのエントリが削除されます。
+
+変更をコミットし、共有ブランチに反映します。それらを pull したら、ほかの各マシンで `skillshare upgrade --skill` を一度実行し、インストールを確認します。ターミナルがないと答えは「いいえ」になるため、スクリプトでは `--force` が必要です。以降は、`skillshare upgrade` とダッシュボードまたは app の更新ボタンが、そのマシン上に新しいバージョンをインストールし、`.metadata.json` には触れないため、チェックアウトは clean のままです。結果には `local to this machine` と表示されます。`skillshare update` はこの Skill を更新せず、`skillshare init` は新しいマシンでも同じ方法でインストールします。
+
+Git がまだこの Skill を追跡している間は、これまでどおり更新のたびに Skill とそのエントリが書き込まれます。
 
 ## 関連項目
 

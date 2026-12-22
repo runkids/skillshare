@@ -24,6 +24,33 @@ type Candidate struct {
 }
 
 var sensitiveKey = regexp.MustCompile(`(?i)(token|secret|password|api.?key|authorization|credential)`)
+
+// credentialName widens sensitiveKey for fields copied from a native file, where a
+// credential can sit under any name, such as auth.key; such a field is not imported.
+var credentialName = regexp.MustCompile(`(?i)(auth|key|bearer|cookie|jwt|private|session)`)
+
+// namesCredential reports whether key, or a name nested in value, matches credentialName.
+func namesCredential(key string, value any) bool {
+	if credentialName.MatchString(key) {
+		return true
+	}
+	switch v := value.(type) {
+	case []any:
+		for _, item := range v {
+			if namesCredential("", item) {
+				return true
+			}
+		}
+	case map[string]any:
+		for name, item := range v {
+			if namesCredential(name, item) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 var variableReference = regexp.MustCompile(`^\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}$`)
 var openCodeReference = regexp.MustCompile(`^\{env:([A-Za-z_][A-Za-z0-9_]*)\}$`)
 
@@ -52,6 +79,19 @@ func importValue(key, value string, warnings *[]string) Value {
 	return Value{Literal: value}
 }
 
+// SplitCommandLine moves arguments written into command, such as "npx -y foo", into args
+// when args is empty. Agents start command as one executable, Pi on Windows too since
+// 1.8.0, so such a command fails to start. ok is false, and nothing changes, when the
+// first word names a path (C:\Program Files\nodejs\npx.cmd may be one whole path) or a
+// shell variable (FOO=1 npx), or the text holds quotes.
+func SplitCommandLine(command string, args []string) (string, []string, bool) {
+	words := strings.Fields(command)
+	if len(args) > 0 || len(words) < 2 || strings.ContainsAny(command, `"'`) || strings.ContainsAny(words[0], `/\=`) {
+		return command, args, false
+	}
+	return words[0], words[1:], true
+}
+
 // detectJSONFormat picks the client whose top-level MCP key pasted JSON uses.
 // A bare server object reads as Claude's single-entry shape. TOML is ambiguous
 // between Codex and Grok, so callers must name that format explicitly.
@@ -73,13 +113,23 @@ func detectJSONFormat(data []byte) string {
 	_ = json.Unmarshal(v.Pack(), &document)
 	var schema string
 	_ = json.Unmarshal(document["$schema"], &schema)
+	// mcp_servers in JSON is Muse's settings.json or the example in its docs; Hermes's file is YAML.
+	// Muse requires schema_version in settings.json, whose servers are now under mcpServers.
+	if document["mcp_servers"] != nil || document["schema_version"] != nil && document["mcpServers"] != nil {
+		return "muse"
+	}
 	if document["disabledServers"] != nil || document["enabledServers"] != nil || strings.Contains(schema, "/can1357/oh-my-pi/") {
 		return "omp"
 	}
-	if document["exposure"] != nil || document["toolExposure"] != nil || document["directTools"] != nil {
+	// Pi 1.8.0 publishes the schema its mcp.json files name.
+	if document["exposure"] != nil || document["toolExposure"] != nil || document["directTools"] != nil || strings.Contains(schema, "//pi.dev/schemas/") {
 		return "pi"
 	}
-	if _, ok := document["transport"]; ok {
+	if kind, ok := document["transport"]; ok {
+		// A Muse entry: Pi has neither the streamable_http transport nor mode.
+		if string(kind) == `"streamable_http"` || document["mode"] != nil {
+			return "muse"
+		}
 		return "pi"
 	}
 	if _, ok := document["serverUrl"]; ok {
@@ -120,6 +170,15 @@ func detectJSONFormat(data []byte) string {
 	if kind == "local" && document["command"] != nil {
 		return "copilot"
 	}
+	// OpenClaw nests servers in mcp.servers, as OpenCode 2 does, but its entries have no
+	// OpenCode type and a command string. An OpenCode server named "servers" has string fields.
+	var section map[string]json.RawMessage
+	if json.Unmarshal(document["mcp"], &section) == nil {
+		var servers map[string]map[string]any
+		if json.Unmarshal(section["servers"], &servers) == nil && len(servers) > 0 && !openCodeEntries(servers) {
+			return "openclaw"
+		}
+	}
 	for _, target := range []string{"goose", "hermes", "amp", "claude", "vscode", "opencode"} {
 		if _, ok := document[nativeKey(target)]; ok {
 			return target
@@ -142,7 +201,9 @@ func DetectImportFormat(data []byte) string {
 // mcp-adapter.json, whose !! escapes a literal beginning with !. piProject marks a project's
 // .pi/mcp.json, the only file where Pi reads a connection-less entry as an override.
 func importNative(target string, data []byte, singleName string, adapter, piProject bool) ([]Candidate, error) {
-	if target == "" {
+	// A guessed format may belong to another client, so its native fields stay out of options.
+	guessed := target == ""
+	if guessed {
 		target = detectJSONFormat(data)
 	}
 	native, err := ParseNative(target, data)
@@ -255,16 +316,21 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 			}
 		}
 		allowed := map[string]bool{"type": true, "command": true, "args": true, "url": true, "env": true, "headers": true}
-		if target == "hermes" {
+		if target == "hermes" || target == "openclaw" {
+			// OAuth settings name the flow, not a credential; the tokens stay with the Agent.
 			for _, key := range []string{"auth", "oauth"} {
 				if value, set := entry[key]; set {
 					allowed[key] = true
 					if c.Server.Options == nil {
-						c.Server.Options = map[string]map[string]any{"hermes": {}}
+						c.Server.Options = map[string]map[string]any{target: {}}
 					}
-					c.Server.Options["hermes"][key] = value
+					c.Server.Options[target][key] = value
 				}
 			}
+		}
+		if target == "openclaw" {
+			importOpenClawTools(entry, &c)
+			allowed["toolFilter"] = true
 		}
 		if target == "codex" {
 			allowed = map[string]bool{"command": true, "args": true, "url": true, "env": true, "env_vars": true, "http_headers": true, "env_http_headers": true, "bearer_token_env_var": true}
@@ -321,11 +387,27 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 				}
 			}
 		}
-		// Agent-only fields such as timeouts stay in existing Agent entries on sync.
+		// Other native fields, such as timeouts, become options.<target>, which sync writes
+		// back into that Agent's entry; a field options cannot hold is left out.
 		for _, key := range sortedKeys(entry) {
-			if !allowed[key] {
-				c.Warnings = append(c.Warnings, "Agent-specific field not imported: "+key)
+			if allowed[key] {
+				continue
 			}
+			if namesCredential(key, entry[key]) || optionError(target, key, entry[key]) != nil {
+				c.Warnings = append(c.Warnings, "Agent-specific field not imported: "+key)
+				continue
+			}
+			if guessed {
+				c.Warnings = append(c.Warnings, "Agent-specific field not imported: "+key+"; import the config with --from <agent> to keep it")
+				continue
+			}
+			if c.Server.Options == nil {
+				c.Server.Options = map[string]map[string]any{}
+			}
+			if c.Server.Options[target] == nil {
+				c.Server.Options[target] = map[string]any{}
+			}
+			c.Server.Options[target][key] = entry[key]
 		}
 		for key, dest := range map[string]*string{"command": &c.Server.Command, "url": &c.Server.URL} {
 			if value, ok := entry[key]; ok {
@@ -352,6 +434,10 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 			if json.Unmarshal(data, &c.Server.Args) != nil {
 				c.Problems = append(c.Problems, "args must be an array of strings")
 			}
+		}
+		var split bool
+		if c.Server.Command, c.Server.Args, split = SplitCommandLine(c.Server.Command, c.Server.Args); split {
+			c.Warnings = append(c.Warnings, "command held its arguments; they were moved to args, since Agents start command as one executable")
 		}
 		for _, key := range []string{"env", "headers", "http_headers"} {
 			raw, ok := entry[key]
@@ -675,23 +761,24 @@ func (s *Service) FindUnmanaged(source *Source) []Unmanaged {
 			scanFile(target, format, piAdapterPath(path), root, defined)
 		}
 	}
+	global := source.globalServers()
 	paths := s.ClientPaths()
 	for _, target := range Targets {
 		if path, ok := paths[target]; ok {
-			scan(target, target, path, "", source.Servers)
+			scan(target, target, path, "", global)
 		}
 	}
 	accounts := s.AccountPaths(source.Accounts)
 	for _, name := range sortedKeys(accounts) {
-		scan(name, source.Accounts[name].Agent, accounts[name], "", source.Servers)
+		scan(name, source.Accounts[name].Agent, accounts[name], "", global)
 	}
-	for _, root := range sortedKeys(source.Projects) {
+	for _, project := range source.projectScopes() {
 		scoped := *s
-		scoped.ProjectRoot = root
+		scoped.ProjectRoot = project.root
 		paths := scoped.ClientPaths()
 		for _, target := range Targets {
 			if path, ok := paths[target]; ok {
-				scan(target, target, path, root, source.Projects[root].Servers)
+				scan(target, target, path, project.root, project.servers)
 			}
 		}
 	}
@@ -703,6 +790,16 @@ func (s *Service) FindUnmanaged(source *Source) []Unmanaged {
 func isServerEntry(entry map[string]any) bool {
 	for _, key := range []string{"command", "cmd", "url", "uri", "serverUrl", "httpUrl"} {
 		if entry[key] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// openCodeEntries reports whether any server has OpenCode's type or its command list.
+func openCodeEntries(servers map[string]map[string]any) bool {
+	for _, entry := range servers {
+		if _, list := entry["command"].([]any); list || entry["type"] == "local" || entry["type"] == "remote" {
 			return true
 		}
 	}

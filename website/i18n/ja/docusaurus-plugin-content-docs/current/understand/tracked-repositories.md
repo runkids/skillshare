@@ -38,7 +38,7 @@ flowchart TD
 
 ---
 
-## 追跡リポジトリのインストール
+## 追跡リポジトリのインストール {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track
@@ -53,6 +53,8 @@ skillshare sync
 5. ネストされた Skill は AI CLI 向けにフラット化されます
 
 検出結果がしきい値に達した場合、`--force` を使わない限りインストールはブロックされます。スキャンを実行できない場合も、`--force` を使ってもブロックされます。ブロックされた場合、skillshare はクローンされたリポジトリを自動的に削除します。クリーンアップに失敗した場合は、手動でクリーンアップするための正確なパスがコマンドから報告されます。
+
+サブディレクトリ付きのソース（例: `github.com/team/shared-skills/skills/pdf`）は、そのサブディレクトリだけを clone し（sparse checkout）、保存先は引き続き `_team-shared-skills` です。1 つのリポジトリにつき追跡されるフォルダは 1 つなので、同じリポジトリの別のサブディレクトリを追跡しようとすると拒否されます。エラーには、その Skill を `--track` なしでインストールする方法が表示されます。`--track --force` は checkout を新しいサブディレクトリに置き換え、破棄されるサブディレクトリを警告します。1 つのリポジトリから複数の Skill を保持するには、`--track` なしでインストールします（例: `skillshare install team/shared-skills --skill pdf,docx`）。
 
 ---
 
@@ -153,12 +155,14 @@ skillshare sync
 
 **何が起こるか:**
 ```text
-隔離候補 → git pull → 監査 → 承認済み commit の公開
+ブランチの確認 → 隔離候補 → git pull → 監査 → 承認済み commit の公開
 ```
+
+記録されているブランチとは別のブランチ、または detached HEAD をチェックアウトしているリポジトリはスキップされます。pull すると upstream がそのブランチにマージされてしまうためです。[update — コンフリクトの処理](/docs/reference/commands/update#コンフリクトの処理)を参照してください。
 
 **更新時のセキュリティ動作:**
 - 隔離された候補で pull と監査を実行し、既存の target リンクは既存の checkout を読み続けます。
-- Sparse-checkout の選択範囲と既存の integrity hashes は維持されます。解決できない symlink や候補の外を指すリンクはスキャンエラーとして更新を拒否します。
+- Sparse-checkout の選択範囲と既存の integrity hashes は維持されます。リンク先が候補内にあって存在しない symlink（sparse checkout で除外されたディレクトリを指すルートのファイルなど）は受け入れます。候補の外を指すリンクや、ループなど別の理由で解決できない symlink はスキャンエラーとして更新を拒否します。候補の外や `.git` フォルダを指すリンクは、初回インストールと同様に `--skip-audit` を指定しても更新を拒否します。
 - ブロックには有効なしきい値を使用します（デフォルトは `audit.block_threshold`、または `--threshold`/`-T`）。
 - TTY モードでは、しきい値以上の検出結果について確認を求めます。非 TTY モードではデフォルトで候補を拒否します。
 - 拒否またはスキャンエラーの場合、既存の checkout と metadata は変更されません。`--force` でスキャンエラーは上書きできず、`--skip-audit` はスキャンを無効にします。
@@ -209,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# Force update (discard local changes)
+# Force update (discard uncommitted changes)
 skillshare update team-skills -p --force
 
 # Uninstall
@@ -221,7 +225,7 @@ skillshare uninstall team-skills -p
 ```
 <project-root>/
 └── .skillshare/
-    ├── .gitignore           # Contains: logs/, trash/, skills/.metadata.json, and skills/_team-skills
+    ├── .gitignore           # Contains: /logs/, /trash/, skills/.metadata.json, and skills/_team-skills
     └── skills/
         └── _team-skills/    # Tracked repo with .git/ preserved
             ├── .git/
@@ -257,7 +261,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-追跡リポジトリは指定されたブランチをクローンし、それに追従します。`skillshare update` による更新は、自動的にそのブランチから pull します。
+追跡リポジトリは指定されたブランチをクローンし、それに追従します。`skillshare update` による更新は、そのブランチがチェックアウトされている間はそのブランチから pull します。チェックアウトを別のブランチに切り替えると、元に戻すまで `update` はそのリポジトリをスキップします。`--branch` を指定しない場合、リポジトリはリモートのデフォルトブランチを記録します。
 
 同じリポジトリを複数のブランチにインストールするには、名前の衝突を避けるために `--name` を使用します。
 
@@ -294,18 +298,19 @@ skillshare install github.com/team/skills --branch 8f14e45 --all
 **衝突が同じ Target に達する場合** — 対応が必要な警告:
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+2 つの Skill はどちらも `_team-a__ui` と `_team-b__ui` として Target に届きます。
 
 `target_naming: prefixed` では、tracked Skill が、すでにその prefixed 名を持つ Skill と衝突することもあります（`_alpha/prototype` は `alpha-prototype` になります）。tracked Skill は `SKILL.md` で名前を変更できないため、sync はもう一方の Skill の名前を変えるか、`--name` で repo を再度 track することを提案します。
 
 **ベストプラクティス** — Skill に名前空間を付けるか、フィルターを使用します:
 
 ```yaml
-# Option 1: Namespace in SKILL.md
+# オプション1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-ui
 
 # Option 2: Route with filters (global config)

@@ -1,13 +1,15 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Bot, FolderInput, Puzzle, Target, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Bot, FolderInput, Puzzle, Trash2 } from 'lucide-react';
 import type { Skill } from '../../api/client';
 import { useT } from '../../i18n';
 import { formatTrackedRepoName, resourceHref } from '../../lib/resourceNames';
-import AgentIcon from '../AgentIcon';
-import Tooltip from '../Tooltip';
+import { formatVersion } from '../../lib/format';
 import Button from '../Button';
-import { isRepoRoot, summarize } from './tree';
+import Switch from '../Switch';
+import GroupTargets from './GroupTargets';
+import { canUninstall } from '../../lib/resourceGrouping';
+import { isRepoRoot } from './tree';
 import type { FolderNode } from './tree';
 
 export type PaneSubject =
@@ -23,45 +25,46 @@ interface Props {
   /** Turn every listed skill on or off. */
   onToggleAll: (skills: Skill[], enable: boolean) => void;
   onToggleOne: (skill: Skill) => void;
-  onSetTargets: (e: MouseEvent) => void;
   onUninstall: () => void;
   /** Opens the move dialog for what is selected; leave out when it cannot move. */
   move?: { label: string; run: () => void };
   /** Update / Uninstall or Unlink for a source group root. */
   repoActions?: ReactNode;
-  /** Where a single selected item actually syncs to, as the list's Targets column shows it; replaces its `targets:` setting. */
+  /** Where a single selected agent syncs to, as the list's Targets column shows it. Skills show the target switches instead. */
   syncedTo?: ReactNode;
 }
 
 /** "_team-repo/frontend" → "team-repo / frontend": the repo's leading "_" is how it is stored, not its name. */
 function crumb(path: string): string {
-  return path.split('/').filter(Boolean).map((seg, i) => (i === 0 && seg.startsWith('_') ? formatTrackedRepoName(seg) : seg)).join(' / ');
-}
-
-function Switch({ on, mixed, label, disabled, onClick }: { on: boolean; mixed?: boolean; label: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={mixed ? 'mixed' : on}
-      aria-label={label}
-      disabled={disabled}
-      className={`ss-sw ${on ? 'on' : mixed ? 'mix' : ''}`}
-      onClick={onClick}
-    >
-      <i />
-    </button>
-  );
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map((seg, i) => (i === 0 && seg.startsWith('_') ? formatTrackedRepoName(seg) : seg))
+    .join(' / ');
 }
 
 /** Right side of the tree view: what is selected, whether it is on, and where it goes. */
-export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onToggleOne, onSetTargets, onUninstall, move, repoActions, syncedTo }: Props) {
+export default function TreeDetailPane({
+  kind,
+  subject,
+  busy,
+  onToggleAll,
+  onToggleOne,
+  onUninstall,
+  move,
+  repoActions,
+  syncedTo,
+}: Props) {
   const t = useT();
   const isAgent = kind === 'agent';
   const ItemIcon = isAgent ? Bot : Puzzle;
 
   if (subject.type === 'none') {
-    return <div className="grid h-full place-items-center p-6 text-[13px] text-ink-3">{t(isAgent ? 'resources.tree.pane.emptyAgent' : 'resources.tree.pane.empty')}</div>;
+    return (
+      <div className="grid h-full place-items-center p-6 text-[13px] text-ink-3">
+        {t(isAgent ? 'resources.tree.pane.emptyAgent' : 'resources.tree.pane.empty')}
+      </div>
+    );
   }
 
   const skills = subject.type === 'skill' ? [subject.skill] : subject.skills;
@@ -77,13 +80,17 @@ export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onTog
     path = node.path.slice(0, node.path.length - node.name.length);
     title = link ? link.name : repo ? formatTrackedRepoName(node.name) : node.name;
     tracked = !link && node.path.startsWith('_');
-    meta = [link?.warning ?? count(skills.length), repo ? skills[0]?.branch : ''].filter(Boolean).join(' · ');
+    meta = [link?.warning ?? count(skills.length), repo ? skills[0]?.branch : '']
+      .filter(Boolean)
+      .join(' · ');
   } else if (subject.type === 'skill') {
     const { skill } = subject;
     path = skill.relPath.slice(0, Math.max(0, skill.relPath.lastIndexOf('/')));
     title = skill.name;
     tracked = skill.isInRepo;
-    meta = skill.isInRepo ? '' : skill.branch ?? '';
+    meta = [formatVersion(skill.metadataVersion), skill.isInRepo ? '' : skill.branch]
+      .filter(Boolean)
+      .join(' · ');
   } else {
     title = t('resources.tree.pane.selected', { what: count(skills.length) });
   }
@@ -91,15 +98,22 @@ export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onTog
   const enabled = skills.filter((s) => !s.disabled).length;
   const allOn = enabled === skills.length;
   const noneOn = enabled === 0;
-  const state = allOn ? t('resources.status.enabled') : noneOn ? t('resources.status.disabled') : t('resources.tree.pane.partial', { count: enabled, total: skills.length });
-  const summary = summarize(skills);
+  const state = allOn
+    ? t('resources.status.enabled')
+    : noneOn
+      ? t('resources.status.disabled')
+      : t('resources.tree.pane.partial', { count: enabled, total: skills.length });
 
   return (
     <div className="flex flex-col gap-5 p-6">
       <div className="flex flex-col gap-1.5">
         {path && <div className="truncate font-mono text-xs text-ink-3">{crumb(path)} /</div>}
         <div className="flex min-w-0 items-center gap-2.5">
-          <h2 className={`min-w-0 truncate text-lg font-bold tracking-tight ${subject.type === 'multi' ? '' : 'font-mono'}`}>{title}</h2>
+          <h2
+            className={`min-w-0 truncate text-lg font-bold tracking-tight ${subject.type === 'multi' ? '' : 'font-mono'}`}
+          >
+            {title}
+          </h2>
           {tracked && <span className="ss-tag shrink-0">tracked</span>}
           <span className="flex-1" />
           {move && (
@@ -114,7 +128,7 @@ export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onTog
               <ArrowUpRight size={14} />
             </Link>
           )}
-          {subject.type === 'multi' && (
+          {subject.type === 'multi' && subject.skills.some(canUninstall) && (
             <Button variant="secondary" size="sm" className="shrink-0" onClick={onUninstall}>
               <Trash2 size={14} />
               {t('resources.contextMenu.uninstall')}
@@ -126,49 +140,24 @@ export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onTog
       </div>
 
       <div className="ss-tree-props">
-        {skills.length > 0 && <div>
-          <span className="lb">{t('resources.col.status')}</span>
-          <Switch
-            on={allOn}
-            mixed={!allOn && !noneOn}
-            label={title}
-            disabled={busy}
-            onClick={() => onToggleAll(skills, !allOn)}
-          />
-          <span className="text-[13px] font-semibold">{state}</span>
-        </div>}
-        {skills.length > 0 && (!isAgent || syncedTo) && (
+        {skills.length > 0 && (
+          <div>
+            <span className="lb">{t('resources.col.status')}</span>
+            <Switch
+              checked={allOn}
+              mixed={!allOn && !noneOn}
+              aria-label={title}
+              disabled={busy}
+              onChange={() => onToggleAll(skills, !allOn)}
+            />
+            <span className="text-[13px] font-semibold">{state}</span>
+          </div>
+        )}
+        {/* A disabled skill syncs nowhere, so there is no target to switch. */}
+        {(isAgent ? syncedTo : enabled > 0) && (
           <div>
             <span className="lb">{t('resources.col.targets')}</span>
-            {syncedTo ? (
-              // One item: where it actually goes. Its own `targets:` only shows when it narrows that.
-              <span className="flex min-w-0 items-center gap-2">
-                {syncedTo}
-                {summary.targets.length > 0 && (
-                  <Tooltip content={summary.targets.join(', ')}>
-                    <span className="ss-tag">{t('resources.tree.pane.limited')}</span>
-                  </Tooltip>
-                )}
-              </span>
-            ) : !summary.isUniform ? (
-              <span className="text-[13px]">{t('resources.tree.mixed')}</span>
-            ) : summary.targets.length === 0 ? (
-              <span className="text-[13px]">{t('targetMenu.allTargets')}</span>
-            ) : (
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="ss-stack shrink-0">
-                  {summary.targets.slice(0, 4).map((n) => <span key={n} className="ss-at"><AgentIcon target={n} size={14} /></span>)}
-                </span>
-                <span className="truncate text-[13px]">{summary.display}</span>
-              </span>
-            )}
-            <span className="flex-1" />
-            {!isAgent && (
-              <Button variant="secondary" size="sm" className="shrink-0" onClick={onSetTargets}>
-                <Target size={14} />
-                {t('resources.setTargets')}
-              </Button>
-            )}
+            {isAgent ? syncedTo : <GroupTargets name={title} pool={skills} />}
           </div>
         )}
         {repoActions && (
@@ -181,14 +170,24 @@ export default function TreeDetailPane({ kind, subject, busy, onToggleAll, onTog
 
       {subject.type !== 'skill' && (
         <div className="flex flex-col gap-1">
-          <div className="mb-1 text-xs font-semibold text-ink-3">{t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}</div>
+          <div className="mb-1 text-xs font-semibold text-ink-3">
+            {t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}
+          </div>
           {skills.map((s) => (
             <div key={s.flatName} className="ss-tree-item">
               <ItemIcon size={14} className="shrink-0 text-ink-3" />
-              <Link to={resourceHref(s)} className={`min-w-0 flex-1 truncate font-mono text-[13px] font-medium hover:underline ${s.disabled ? 'text-ink-3' : ''}`}>
+              <Link
+                to={resourceHref(s)}
+                className={`min-w-0 flex-1 truncate font-mono text-[13px] font-medium hover:underline ${s.disabled ? 'text-ink-3' : ''}`}
+              >
                 {s.name}
               </Link>
-              <Switch on={!s.disabled} label={s.name} disabled={busy} onClick={() => onToggleOne(s)} />
+              <Switch
+                checked={!s.disabled}
+                aria-label={s.name}
+                disabled={busy}
+                onChange={() => onToggleOne(s)}
+              />
             </div>
           ))}
         </div>

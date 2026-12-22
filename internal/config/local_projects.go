@@ -115,6 +115,21 @@ func projectRootIdentity(root string) (string, error) {
 	return abs, nil
 }
 
+// slashProjectKeys respells ~\ keys with /. A config edited on Windows can hold
+// them, and other systems refuse such a key and the whole config with it. It runs
+// when a file is read, so an edit never sees a respelled project as removed and
+// added; the next save writes the new spelling. A key declared both ways stays,
+// for projectRootIndex to report.
+func slashProjectKeys(entries map[string]ManagedProject) {
+	for _, key := range slices.Sorted(maps.Keys(entries)) {
+		slashed := utils.SlashTildePath(key)
+		if _, taken := entries[slashed]; !taken {
+			entries[slashed] = entries[key]
+			delete(entries, key)
+		}
+	}
+}
+
 func projectRootIndex(entries map[string]ManagedProject) (map[string]string, error) {
 	index := map[string]string{}
 	for _, root := range slices.Sorted(maps.Keys(entries)) {
@@ -201,6 +216,7 @@ func decodeLocalProjects(data []byte) (localProjects, error) {
 	if state.Projects == nil {
 		state.Projects = map[string]ManagedProject{}
 	}
+	slashProjectKeys(state.Projects)
 	return state, nil
 }
 

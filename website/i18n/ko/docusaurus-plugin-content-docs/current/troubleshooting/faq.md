@@ -40,7 +40,7 @@ skillshare sync
 
 skills source **안쪽**의 링크는 다릅니다. 기본적으로 discovery는 첫 번째 수준의 링크를 무시하며, `skillshare doctor`는 이를 따라가지 않은 것으로 보고합니다. global 또는 project config에서 `follow_source_links: true`를 설정하면 해당 source 바로 아래의 디렉터리 링크를 통해 skill을 한 수준만 발견합니다. [`skillshare link <path>`](../reference/commands/link.md)는 먼저 검사한 뒤 이런 링크를 만듭니다. 더 깊은 링크는 discovery에서 따라가지 않습니다. 안전 장치, 링크를 통한 쓰기, Windows junction 안내는 [Configuration — `follow_source_links`](../reference/targets/configuration.md#follow_source_links)를 참고하세요.
 
-`_dev-skills` 같은 링크된 tracked repo의 경우, `skillshare update _dev-skills`는 실제 checkout에서 git을 실행하며, `--force`는 그 checkout을 reset합니다. `skillshare unlink _dev-skills`는 링크만 제거하고 checkout은 결코 제거하지 않습니다.
+`_dev-skills` 같은 링크된 tracked repo의 경우, `skillshare update _dev-skills`는 실제 checkout에서 git을 실행하며, `--force`는 그 checkout의 커밋하지 않은 변경도 버립니다. `skillshare unlink _dev-skills`는 링크만 제거하고 checkout은 결코 제거하지 않습니다.
 
 ### Can I keep skills on an external drive?
 
@@ -390,7 +390,7 @@ Skill은 `SKILL.md` 파일(그리고 선택적으로 헬퍼, 예시, 템플릿)�
 
 ### Which targets support agents?
 
-기본 제공: `claude`, `cursor`, `augment`, `opencode` (그리고 `universal` alias). 다른 Target은 agent sync 중 `No agents folder: <targets>` 경고와 함께 조용히 건너뛰어집니다. `config.yaml`을 편집해 agent 경로를 수동으로 추가할 수 있습니다.
+기본 제공: [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target. 다른 Target은 agent sync 중 `No agents folder: <targets>` 경고와 함께 건너뛰어집니다. `config.yaml`을 편집해 agent 경로를 수동으로 추가할 수 있습니다.
 
 ```yaml
 targets:
@@ -438,7 +438,7 @@ skill은 AI agent를 위한 지시문입니다 — 악의적인 skill은 AI에�
 
 ### What if audit blocks my install?
 
-skill이 CRITICAL 발견 항목을 유발하면, 설치가 차단됩니다. 두 가지 선택지가 있습니다.
+skill에 audit threshold 이상의 발견 항목이 있으면, 설치가 차단됩니다. 터미널에서는 `skillshare install`이 먼저 발견 항목을 나열하고 **Install anyway?**라고 묻습니다(기본값 No). yes로 답하면 skill을 설치하고 발견 항목을 수락한 것으로 기록합니다. 터미널이 없거나 `--json`을 사용하면 두 가지 선택지가 있습니다.
 
 1. **발견 항목 검토** — 오탐인지 확인하세요 (예: 문서 예시)
 2. **강제 설치** — Source를 신뢰한다면 검사를 우회하기 위해 `--force` 사용

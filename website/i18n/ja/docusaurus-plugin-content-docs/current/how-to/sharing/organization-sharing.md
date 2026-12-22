@@ -163,16 +163,17 @@ _org-skills/
 **衝突が同じ Target に到達する** — 対応が必要な警告:
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+2 つの Skill はどちらも `_team-a__ui` と `_team-b__ui` として Target に届きます。
 
 **解決策:** 名前空間化された名前を使うか、フィルターでルーティングします。
 
 ```yaml
-# オプション 1: SKILL.md で名前空間化する
+# オプション 1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-ui
 
 # オプション 2: フィルターでルーティングする（global config）
@@ -318,8 +319,7 @@ your-org/org-shared/
 
 チームメンバーが `skillshare install github.com/your-org/org-shared --track` を実行すると、両方の
 ディレクトリが自動的に取り込まれます。`skillshare update --all` は両方を同期させ続け、
-`skillshare sync`（または `skillshare sync agents`）は Agent 対応の Target（Claude、Cursor、
-Augment、OpenCode）に Agent を反映します。
+`skillshare sync`（または `skillshare sync agents`）は [Agent に対応する Target](/docs/understand/agents#supported-targets)に Agent を反映します。
 
 組織のリポジトリ内の `.agentignore` ファイルはディスク上で尊重されますが、通常は利用側の Source
 ルート（または `.agentignore.local`）に置くべきです。そうすれば、個々のマシンが上流のリポジトリを

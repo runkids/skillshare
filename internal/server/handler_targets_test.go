@@ -183,6 +183,34 @@ func TestHandleRemoveTarget_CleanupFailureKeepsTarget(t *testing.T) {
 
 // Codex and universal share ~/.agents/skills. Removing one must leave the links
 // the other still syncs there, not turn them into copies it no longer manages.
+func TestHandleRemoveTarget_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	// goose also reads the project's .claude/skills, where removing claude copies the skills back.
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
+	source := filepath.Join(root, ".skillshare", "skills")
+	addSkill(t, source, "alpha")
+	claude := filepath.Join(root, ".claude", "skills")
+	if err := os.MkdirAll(claude, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "alpha"), filepath.Join(claude, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Warnings []string `json:"warnings"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if len(resp.Warnings) != 1 || !strings.Contains(resp.Warnings[0], "goose also reads") {
+		t.Errorf("warnings = %v, want one naming goose", resp.Warnings)
+	}
+}
+
 func TestHandleRemoveTarget_KeepsSkillsAnotherTargetShares(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "agents-skills")
 	s, sourceDir := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})
@@ -608,6 +636,23 @@ func TestHandleAddTarget_AgentConfigDirCLI(t *testing.T) {
 	}
 }
 
+// dataDir is what a Muse account reads as $XDG_DATA_HOME/muse, which makes it a plugin target.
+func TestHandleAddTarget_MuseDataDir(t *testing.T) {
+	s, _ := newTestServer(t)
+	root := t.TempDir()
+	dir, data := filepath.Join(root, ".muse-work", "muse"), filepath.Join(root, "data", "muse")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/targets", strings.NewReader(`{"name":"muse-work","agent":"muse","configDir":"`+dir+`","dataDir":"`+data+`"}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
+	if want, _ := json.Marshal(data); !strings.Contains(rr.Body.String(), `"dataDir":`+string(want)) {
+		t.Errorf("dataDir was not listed: %s", rr.Body.String())
+	}
+}
+
 func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()
@@ -616,12 +661,62 @@ func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 		Targets []struct{ Name, ConfigDir string } `json:"targets"`
 	}
 	json.Unmarshal(rr.Body.Bytes(), &resp)
-	accounts := map[string]bool{"claude": true, "codex": true, "opencode": true, "pi": true, "omp": true}
+	accounts := map[string]bool{"claude": true, "codex": true, "opencode": true, "pi": true, "omp": true, "muse": true}
 	for _, target := range resp.Targets {
 		if accounts[target.Name] != (target.ConfigDir != "") {
 			t.Errorf("%s: configDir = %q", target.Name, target.ConfigDir)
 		}
 	}
+}
+
+// The account preview moves paths that start with configDir, so it must be the folder
+// the target's paths are in.
+func TestHandleAvailableTargets_ConfigDirFollowsXDG(t *testing.T) {
+	s, _ := newTestServer(t)
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("OPENCODE_CONFIG_DIR", "") // OpenCode's own variable wins over XDG_CONFIG_HOME
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil))
+	var resp struct {
+		Targets []struct{ Name, ConfigDir string } `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, target := range resp.Targets {
+		if (target.Name == "opencode" || target.Name == "muse") && target.ConfigDir != filepath.Join(xdg, target.Name) {
+			t.Errorf("configDir = %q", target.ConfigDir)
+		}
+	}
+}
+
+// In a shell where OPENCODE_CONFIG_DIR is an account's directory, the add dialog offers the
+// plain target OpenCode's own folders, which the dialog then saves.
+func TestHandleAvailableTargets_AccountShellKeepsOpenCodeFolders(t *testing.T) {
+	s, _ := newTestServer(t)
+	work := t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", work)
+	s.cfg.Targets["opencode-work"] = config.TargetConfig{Agent: "opencode", ConfigDir: work}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil))
+	var resp struct {
+		Targets []struct{ Name, Path, AgentPath, ConfigDir, InstructionsPath string } `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, target := range resp.Targets {
+		if target.Name != "opencode" {
+			continue
+		}
+		for _, path := range []string{target.Path, target.AgentPath, target.ConfigDir, target.InstructionsPath} {
+			if path == "" || strings.HasPrefix(path, work) {
+				t.Errorf("opencode offers %q: %+v", path, target)
+			}
+		}
+		return
+	}
+	t.Fatal("opencode not offered")
 }
 
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
@@ -732,7 +827,55 @@ func TestHandleListTargets_SeparatesSkipRemedies(t *testing.T) {
 		t.Fatal(rr.Body.String())
 	}
 	got := response.Targets[0]
-	if got.NamingSkippedSkillCount != 1 || got.SelectionSkippedSkillCount != 2 || got.CollisionCount != 1 || got.SkippedSkillCount != 5 {
+	if got.NamingSkippedSkillCount != 1 || got.SelectionSkippedSkillCount != 2 || got.SkippedSkillCount != 3 {
 		t.Fatalf("skip remedies: %s", rr.Body.String())
+	}
+}
+
+func TestHandleUpdateTarget_RejectsIncludeWithStarExclude(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	for _, body := range []string{`{"include":["tdd"],"exclude":["*"]}`, `{"agent_include":["tutor"],"agent_exclude":["*"]}`} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(body)))
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), `exclude \"*\" removes everything include selects`) {
+			t.Errorf("PATCH %s = %d %s, want 400 with the filter error", body, rr.Code, rr.Body.String())
+		}
+	}
+	target := s.cfg.Targets["claude"]
+	if sc := target.SkillsConfig(); len(sc.Exclude) != 0 {
+		t.Errorf("exclude = %v, want nothing saved", sc.Exclude)
+	}
+}
+
+func TestHandleUpdateTarget_SettingsEditKeepsWorkingOnInvalidFilter(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	target := s.cfg.Targets["claude"]
+	target.EnsureSkills().Include = []string{"tdd"}
+	target.Skills.Exclude = []string{"*"}
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(`{"mode":"copy"}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("PATCH mode = %d %s, want 200: only filter edits check the filter", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	target := s.cfg.Targets["claude"]
+	sk := target.EnsureSkills()
+	sk.Include, sk.Exclude = []string{"tdd"}, []string{"*"}
+	sk.SetEnabled(false)
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(`{"skills_enabled":true}`)))
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "removes everything include selects") {
+		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
 	}
 }

@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **85개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -28,6 +28,7 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -38,7 +39,9 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -55,6 +58,7 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
   <a className="target-badge" href="#target-hermes">Hermes</a>
   <a className="target-badge" href="#target-iflow">iFlow</a>
   <a className="target-badge" href="#target-jazz">Jazz</a>
+  <a className="target-badge" href="#target-jcode">JCode</a>
   <a className="target-badge" href="#target-junie">Junie</a>
   <a className="target-badge" href="#target-kilocode">Kilocode</a>
   <a className="target-badge" href="#target-kimchi">Kimchi</a>
@@ -65,6 +69,8 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
   <a className="target-badge" href="#target-letta">Letta</a>
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
+  <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -118,6 +124,7 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -128,7 +135,9 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -146,6 +155,7 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
 <tr id="target-hermes"><td>hermes</td><td><code>&#126;/.hermes/skills</code></td><td><code>.hermes/skills</code></td></tr>
 <tr id="target-iflow"><td>iflow</td><td><code>&#126;/.iflow/skills</code></td><td><code>.iflow/skills</code></td></tr>
 <tr id="target-jazz"><td>jazz</td><td><code>&#126;/.jazz/skills</code></td><td><code>skills</code></td></tr>
+<tr id="target-jcode"><td>jcode</td><td><code>&#126;/.jcode/skills</code></td><td><code>.jcode/skills</code></td></tr>
 <tr id="target-junie"><td>junie</td><td><code>&#126;/.junie/skills</code></td><td><code>.junie/skills</code></td></tr>
 <tr id="target-kilocode"><td>kilocode</td><td><code>&#126;/.kilo/skills</code></td><td><code>.kilo/skills</code></td></tr>
 <tr id="target-kimchi"><td>kimchi</td><td><code>&#126;/.config/kimchi/harness/skills</code></td><td><code>.kimchi/skills</code></td></tr>
@@ -156,6 +166,8 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
 <tr id="target-letta"><td>letta</td><td><code>&#126;/.letta/skills</code></td><td><code>.skills</code></td></tr>
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
+<tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -200,6 +212,7 @@ skillshare는 공유 Universal target을 포함해 **79개의 내장 target**을
 
 네이티브 skills, [MCP 구성](../commands/mcp.md#omp), [code hooks](../commands/hooks.md#omp)에는 `omp`를 사용하세요.
 Skill의 기본 경로는 global에서는 `~/.omp/agent/skills`, project에서는 `.omp/skills`입니다.
+OMP는 global의 `~/.agents/skills`와 project의 `.agents/skills`(`universal`이 동기화하는 폴더), 그리고 project의 `.claude/skills`도 읽으므로, 중복 검사와 `analyze`의 사용 횟수는 이를 전제로 처리합니다. `~/.claude/skills`는 `skills.enableClaudeUser` 설정이 켜져 있을 때만 읽으며, 기본값은 꺼져 있습니다.
 Skill 경로를 생략한 global OMP 설정만 `PI_CODING_AGENT_DIR`을 따릅니다.
 앞뒤 공백을 제거하며, 빈 값이나 상대 경로는 표준 기본 경로를 사용합니다. 선언된 OMP 계정의
 `config_dir`과 일치하면(심볼릭 링크 포함) 일반 `omp`는 `~/.omp/agent/skills`를 유지하여
@@ -229,16 +242,63 @@ Hooks 소유 파일은 Skillshare의 소유권 기록과 파일 해시가 일치
 OMP에는 project trust 확인이 없습니다. hooks를 sync하기 전에 코드를 검토하세요. 작성된
 extension은 다음 OMP 시작 시 실행될 수 있습니다.
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness 및 GitLab Duo
 
 위 경로는 기본값입니다. 내장 global 경로에 대해 skillshare는 다음도 따릅니다:
 
+- **Claw Code:** `CLAW_CONFIG_HOME`은 `<CLAW_CONFIG_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값인 `~/.claw/skills`를 사용합니다. project target은 `.claw/skills`입니다. Claw Code는 프로젝트의 `.agents/skills`와 공유 `.omc/skills`, `.codex/skills`, `.claude/skills` 경로와 `~/.claude/skills/omc-learned`도 읽습니다. `CLAW_CONFIG_HOME`을 설정해도 기본 `~/.claw/skills`는 계속 검색합니다. `CODEX_HOME`은 `$CODEX_HOME/skills`를, `CLAUDE_CONFIG_DIR`은 `$CLAUDE_CONFIG_DIR/skills`와 `$CLAUDE_CONFIG_DIR/skills/omc-learned`를 추가합니다.
 - **DeepSeek Harness:** `DSH_HOME`은 `<DSH_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값을 사용합니다. 이 도구는 `~/.agents/skills`와 project의 `.agents/skills`도 읽으며, project target은 `.dsh/skills`로 유지됩니다. [네이티브 skill discovery 문서](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)를 참고하세요.
 - **GitLab Duo:** `GLAB_CONFIG_DIR`은 `<GLAB_CONFIG_DIR>/skills`를 선택하고, 없으면 `XDG_CONFIG_HOME`이 `<XDG_CONFIG_HOME>/gitlab/duo/skills`를 선택합니다. 둘 다 없으면 Windows는 `%APPDATA%\GitLab\duo\skills`, macOS/Linux는 `~/.gitlab/duo/skills`를 사용합니다. project target은 `.gitlab/duo/skills`가 아니라 `skills`입니다.
 
 GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --enable-global-skills true` 또는 `GITLAB_ENABLE_GLOBAL_SKILLS=true`가 필요합니다. global skill이 활성화되면 공유 `~/.agents/skills` 디렉터리도 읽습니다. 파일을 sync하는 것만으로는 discovery가 활성화되지 않습니다. [GitLab의 Agent Skills 문서](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/)를 참고하세요.
 
 도구와 같은 네이티브 home override로 skillshare를 실행하세요. skillshare 구성에 명시한 skills 경로는 그대로 유지됩니다. 도구별 구성과 `DSH_AGENTS_HOME` 같은 대체 공유 루트에는 명시적인 target 경로가 필요합니다.
+
+## Crow
+
+Crow는 `universal` 폴더인 `~/.agents/skills`를 읽습니다. 프로젝트에서는 `.agents/skills`와 함께 Git 루트까지 있는 다른 숨김 폴더의 `skills/`도 읽습니다. `~/.agents/crow`가 있으면 `skillshare init`은 Crow를 `universal` 아래에 표시해 공유 폴더를 한 번만 동기화합니다. 프로젝트에서는 `skillshare target add crow -p`를 사용하세요.
+
+## CUGA
+
+CUGA는 `settings.toml`에서 `[skills] enabled = true`이고 `[skills] root`가 기본값 `cuga`일 때만 `.cuga/skills`를 읽습니다. 파일을 sync하는 것만으로는 discovery가 활성화되지 않습니다. [CUGA 설정 가이드](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)를 참고하세요.
+
+## JCode
+
+JCode는 global의 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. 이 폴더들에 같은 이름의 skill이 있으면 JCode는 그중 하나만 불러옵니다. skillshare는 JCode가 샌드박스 실행에 쓰는 `JCODE_HOME`을 따르지 않습니다. 이 변수는 JCode 자신의 폴더를 `$JCODE_HOME/skills`로, 위의 global 폴더를 `$JCODE_HOME/external/.agents/skills`로 옮깁니다. 이 값을 설정했다면 `jcode` target에 skills 경로를 직접 지정하세요. 이 경우 JCode의 중복 검사는 정확하지 않습니다.
+
+## Muse Code
+
+Muse Code에는 자체 project skills 폴더가 없으므로, project target은 공유 `.agents/skills`입니다. Muse는 global의 `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`와 project의 `.claude/skills`, `.codex/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. Muse 설정으로 `~/.claude`와 `~/.codex` 폴더를 끌 수 있습니다. Muse의 skills와 agents는 MCP 서버와 마찬가지로 `XDG_CONFIG_HOME`을 따라 이동합니다([`~/.config` 아래의 Target](#targets-under-config)과 [`skillshare mcp`](../commands/mcp.md) 참고). skillshare는 Muse가 검색하는 Codex 폴더에 대해서는 `CODEX_HOME`을 따르지 않습니다. 두 번째 Muse 홈을 쓰려면 `agent: muse`와, 그 Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리를 가리키는 `config_dir`로 target을 추가하세요([Agent의 다른 계정](configuration.md#agent-config-dir) 참고). 이 계정에서는 skills, agents, MCP 서버, hooks를 사용할 수 있고, `data_dir`를 그 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로 설정하면 plugin도 사용할 수 있습니다. 일반 `muse` target도 그 홈으로 옮겨 가므로, `XDG_CONFIG_HOME`이 그 홈의 것이 아닌 shell에서 skillshare를 실행하세요. Muse hooks는 [`skillshare hooks`](../commands/hooks.md#native-destinations)에서 다룹니다. Muse plugins는 global mode에 한해 [`skillshare plugin`](../commands/plugin.md)에서 다룹니다. [Muse Code 확장 가이드](https://dev.meta.ai/docs/muse-code/extending)를 참고하세요.
+
+## `~/.config` 아래의 Target {#targets-under-config}
+
+일부 도구는 `$XDG_CONFIG_HOME`이 절대 경로로 설정되어 있으면 `~/.config` 폴더를 그 위치로 옮깁니다. 이러한 target의 경우 skillshare도 skills, agents, 지침 파일, 검색 대상 폴더를 함께 옮깁니다.
+
+| Target | 이동하는 폴더 | 플랫폼 |
+|--------|-------------------|-----------|
+| `crush` | `crush`, `agents` | 전체 |
+| `goose` | `goose` | Linux, macOS |
+| `kilocode` | `kilo` | 전체 |
+| `muse` | `muse` | 전체 |
+| `opencode` | `opencode` | 전체 |
+| `zed` | `zed` | Linux |
+
+skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴더 변수로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 또는 agents 경로가 target의 `~/.config` 기본 경로라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 이 변수 중 하나가 설정된 상태에서 `skillshare init`, `target add` 또는 대시보드가 target을 추가하면, 변수가 가리키는 폴더 대신 기본 경로를 저장하므로 target은 계속 그 변수를 따릅니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다.
+
+### 각 도구 자체의 폴더 변수 {#tool-folder-variables}
+
+이 도구 중 일부는 자체 변수도 읽으며, 이 변수는 `XDG_CONFIG_HOME`보다 우선하여 폴더를 대신합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
+
+| 변수 | Target | 이동하는 것 |
+|----------|--------|------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents, `AGENTS.md`가 `~/.config/opencode` 대신 변수의 폴더로 갑니다 |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md`가 변수의 폴더로 갑니다. Skills는 Kilo가 계속 읽는 `~/.kilo/skills`에 그대로 남습니다 |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints`와 스캔 대상인 `~/.config/goose/skills`는 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config`로 갑니다. Skills는 `~/.agents/skills`에 그대로 남습니다 |
+| `CRUSH_SKILLS_DIR` | `crush` | Skills가 변수의 폴더로 가며, 이 폴더는 `~`나 `$HOME` 같은 변수로 시작할 수 있습니다. Crush는 다른 global skills 폴더를 읽지 않습니다 |
+
+`CRUSH_SKILLS_DIR`이 없으면 Crush의 `options.global_skills_paths` 설정도 기본 skills 폴더를 대체합니다. skillshare는 Crush가 어디서 시작하든 읽는 설정, 즉 Windows 외 환경의 `/etc/crush/crush.json`, global `crush.json`과 `crushrc`(`CRUSH_GLOBAL_CONFIG`가 설정되어 있으면 그 폴더 안의 것), Crush의 data 폴더(`CRUSH_GLOBAL_DATA`, 없으면 `XDG_DATA_HOME/crush`, 그것도 없으면 `~/.local/share/crush`, Windows에서는 `%LOCALAPPDATA%\crush`)에 있는 `crush.json`, 그리고 global `plugins` 폴더의 스크립트에서 이 설정을 읽습니다. 목록에 Crush 자체의 skills 폴더(`~/.config/crush/skills` 또는 `XDG_CONFIG_HOME` 아래)가 포함되어 있으면 skills는 그곳으로 가고, 그렇지 않으면 목록의 첫 번째 폴더로 갑니다. skillshare는 `crushrc`나 plugin을 실행하지 않습니다. `exit`나 `return`할 수 있는 줄보다 앞에 있는 최상위의 단순한 `option global-skill-path` 줄만 읽습니다. 조건문, 반복문, 함수 안의 줄이나 폴더에 명령 또는 스크립트가 직접 설정하는 변수가 필요한 줄 등 그 밖의 모든 줄은 건너뛰며, 파싱할 수 없는 스크립트도 건너뜁니다. 이런 줄이 폴더를 설정한다면 target에 명시적인 `skills` 경로를 지정하세요. project 자체의 `crush.json`, `crushrc`, plugin은 Crush가 그 project에서 시작할 때만 적용되므로 target을 옮기지 않습니다. 이 중 하나가 목록을 설정한다면 target의 폴더도 목록에 추가하세요. 그렇지 않으면 그 project에서 Crush가 skills를 읽지 못합니다.
+
+`OPENCODE_CONFIG_DIR`이 [OpenCode 계정](configuration.md#agent-config-dir)의 `config_dir`을 가리키면 그 shell은 해당 계정에 속하므로, 일반 `opencode` target은 OpenCode 자체 폴더를 유지합니다.
 
 ## Aliases
 
@@ -248,6 +308,8 @@ GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --e
 |-------|-------------|-------|
 | `agents` | `universal` | 레거시 이름 |
 | `claude-code` | `claude` | 레거시 이름 |
+| `claw-code` | `claw` | 전체 제품명 |
+| `crow-cli` | `crow` | 전체 제품명 |
 | `aider-desk` | `aiderdesk` | 하이픈 변형 |
 | `codearts-agent` | `codearts` | agent 접미사가 붙은 형태 |
 | `code-studio` | `codestudio` | 하이픈 변형 |

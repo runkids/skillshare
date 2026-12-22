@@ -237,7 +237,7 @@ func TestServiceRemove_PreviewAndLeftoverRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls != 2 || result.Registration != "kept" || len(result.Detach.Retained) != 2 || len(result.Warnings) != 2 || result.Warnings[0] != "mcp.projects still contains root "+mcpRoot || result.Warnings[1] != "hooks.projects still contains root "+hooksRoot {
+	if calls != 2 || result.Registration != "kept" || len(result.Detach.Retained) != 2 || len(result.Warnings) != 2 || result.Warnings[0] != "MCP settings for "+mcpRoot+" stay in mcp.projects; remove them on the dashboard's Projects page or in config.yaml" || result.Warnings[1] != "Hook settings for "+hooksRoot+" stay in hooks.projects; remove them on the dashboard's Projects page or in config.yaml" {
 		t.Fatalf("preview report: %+v", result)
 	}
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
@@ -319,5 +319,45 @@ func TestServiceExactKeysWindows(t *testing.T) {
 	cfg.Projects[strings.ToUpper(root)] = entry
 	if _, err := config.PrepareSave(path, cfg); err == nil {
 		t.Fatal("case-equivalent roots accepted")
+	}
+}
+
+// The dashboard passes the folder as typed, without StoredKey.
+func TestServiceAdd_SavesTypedTildeRootWithSlashesWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("\\ is a path separator only on Windows")
+	}
+	entry := config.ManagedProject{Targets: []string{"claude"}, Skills: &config.ResourceTargetConfig{}}
+	for name, add := range map[string]func(*Service) (Item, error){
+		"put": func(s *Service) (Item, error) {
+			r, err := s.Put(`~\code\app`, entry, PutOptions{Create: true})
+			return *r.Item, err
+		},
+		"scan": func(s *Service) (Item, error) {
+			r, err := s.Scan(`~\code\app`, entry, []string{"."}, PutOptions{})
+			return *r.Item, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+			if err := os.MkdirAll(filepath.Join(home, "code", "app"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(home, "config.yaml")
+			if err := os.WriteFile(path, []byte("targets: {}\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			s := NewService(path, func() (*config.Config, error) { return config.LoadReadOnlyPath(path) })
+			item, err := add(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, _ := os.ReadFile(path)
+			if item.Root != "~/code/app" || !strings.Contains(string(raw), "  ~/code/app:\n") {
+				t.Fatalf("root %q, saved config:\n%s", item.Root, raw)
+			}
+		})
 	}
 }

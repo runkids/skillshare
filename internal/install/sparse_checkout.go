@@ -1,7 +1,11 @@
 package install
 
 import (
+	"bytes"
+	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -45,10 +49,29 @@ func supportsSparseCheckoutVersion(versionOutput string) bool {
 }
 
 func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
-	subdir = strings.TrimSpace(subdir)
-	if subdir == "" {
+	return sparseCloneSubdirs(url, []string{subdir}, destPath, branch, extraEnv, onProgress)
+}
+
+// sparseCloneSubdirs sparse-clones only the named subdirectories of a repo
+// in one clone, so a group of skills from one repository fetches just their
+// folders instead of the whole tree (#1386).
+func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
+	seen := make(map[string]bool, len(subdirs))
+	uniq := make([]string, 0, len(subdirs))
+	for _, subdir := range subdirs {
+		subdir = strings.TrimSpace(subdir)
+		if subdir == "" {
+			return fmt.Errorf("sparse checkout requires non-empty subdir")
+		}
+		if !seen[subdir] {
+			seen[subdir] = true
+			uniq = append(uniq, subdir)
+		}
+	}
+	if len(uniq) == 0 {
 		return fmt.Errorf("sparse checkout requires non-empty subdir")
 	}
+	subdirs = uniq
 
 	cloneArgs := []string{"clone", "--filter=blob:none", "--no-checkout", "--depth", "1"}
 	// clone --branch rejects a commit SHA: clone the default branch and fetch
@@ -62,12 +85,12 @@ func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, 
 	} else {
 		cloneArgs = append(cloneArgs, "--quiet")
 	}
-	cloneArgs = append(cloneArgs, url, destPath)
+	cloneArgs = append(cloneArgs, "--", url, destPath)
 	if err := runGitCommandWithProgress(cloneArgs, "", extraEnv, onProgress); err != nil {
 		return err
 	}
 
-	if err := runGitCommandWithProgress([]string{"sparse-checkout", "set", subdir}, destPath, extraEnv, nil); err != nil {
+	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), destPath, extraEnv, nil); err != nil {
 		return err
 	}
 
@@ -80,4 +103,117 @@ func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, 
 		return runGitCommandWithProgress([]string{"checkout", "--quiet", "--detach", "FETCH_HEAD"}, destPath, extraEnv, nil)
 	}
 	return runGitCommandWithProgress([]string{"checkout"}, destPath, extraEnv, nil)
+}
+
+// sparseLinksFetched fails when a link under subdir points to something the
+// sparse checkout left out, such as ../../shared/ref.md, so a caller that
+// copies subdir falls back to a full clone where the link resolves. A
+// tracked checkout keeps such links instead (#1030). A directory link needs
+// its whole target tree fetched: another selected folder inside the target
+// makes the directory exist while leaving the rest out, and copying would
+// silently drop it.
+func sparseLinksFetched(repoPath, subdir string, extraEnv []string) error {
+	entries, err := gitLsTree(repoPath, extraEnv, strings.Trim(subdir, "/"))
+	if err != nil {
+		return err
+	}
+	visited := make(map[string]bool)
+	for _, e := range entries {
+		if e.mode != "120000" {
+			continue
+		}
+		if err := sparseLinkTargetFetched(repoPath, e.path, extraEnv, visited); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sparseLinkTargetFetched checks one link at repo-relative linkPath: its
+// target must exist, and a directory target inside the repository must have
+// every tracked entry present, following links inside it as well.
+func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visited map[string]bool) error {
+	if visited[linkPath] {
+		return nil
+	}
+	visited[linkPath] = true
+	absLink := filepath.Join(repoPath, filepath.FromSlash(linkPath))
+	info, err := os.Stat(absLink)
+	if err != nil {
+		return fmt.Errorf("%s links to something the sparse checkout did not fetch", linkPath)
+	}
+	target, err := os.Readlink(absLink)
+	if err != nil || filepath.IsAbs(target) || !info.IsDir() {
+		return nil
+	}
+	targetAbs := filepath.Clean(filepath.Join(filepath.Dir(absLink), target))
+	rel, err := filepath.Rel(repoPath, targetAbs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil
+	}
+	entries, err := gitLsTree(repoPath, extraEnv, filepath.ToSlash(rel))
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if _, err := os.Lstat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {
+			return fmt.Errorf("%s links to %s, which the sparse checkout only fetched in part", linkPath, filepath.ToSlash(rel))
+		}
+		if e.mode == "120000" {
+			if err := sparseLinkTargetFetched(repoPath, e.path, extraEnv, visited); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+type gitTreeEntry struct {
+	mode string
+	kind string
+	oid  string
+	path string
+}
+
+func gitLsTree(repoPath string, extraEnv []string, paths ...string) ([]gitTreeEntry, error) {
+	args := append([]string{"ls-tree", "-r", "-z", "HEAD", "--"}, paths...)
+	out, err := gitBytesOutput(repoPath, extraEnv, args...)
+	if err != nil {
+		return nil, err
+	}
+	return parseLsTreeEntries(out), nil
+}
+
+func gitBytesOutput(repoPath string, extraEnv []string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), gitCommandTimeout)
+	defer cancel()
+
+	cmd := gitCommand(ctx, args...)
+	cmd.Dir = repoPath
+	cmd.Env = append(cmd.Env, extraEnv...)
+	return cmd.Output()
+}
+
+func parseLsTreeEntries(raw []byte) []gitTreeEntry {
+	var entries []gitTreeEntry
+	for _, rec := range bytes.Split(raw, []byte{0}) {
+		if len(rec) == 0 {
+			continue
+		}
+		tab := bytes.IndexByte(rec, '\t')
+		if tab <= 0 {
+			continue
+		}
+		fields := strings.Fields(string(rec[:tab]))
+		if len(fields) < 3 {
+			continue
+		}
+		entries = append(entries, gitTreeEntry{
+			mode: fields[0],
+			kind: fields[1],
+			oid:  fields[2],
+			path: string(rec[tab+1:]),
+		})
+	}
+	return entries
 }

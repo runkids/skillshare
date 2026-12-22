@@ -118,14 +118,14 @@ func TestDetectPathOverlap_IgnoresDisabledTargets(t *testing.T) {
 	involved := DetectPathOverlap(map[string]TargetConfig{
 		"gemini":    disabledAt("~/.gemini/skills"),
 		"universal": {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 	if len(involved) != 0 {
 		t.Fatalf("disabled scanner should not overlap, got %v", involved)
 	}
 	involved = DetectPathOverlap(map[string]TargetConfig{
 		"codex":     disabledAt("~/.agents/skills"),
 		"universal": {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
-	}, false, nil)
+	}, "")
 	if len(involved) != 0 {
 		t.Fatalf("disabled writer should not overlap, got %v", involved)
 	}
@@ -228,5 +228,52 @@ func TestSkillsReadFrom_UnconfiguredTool(t *testing.T) {
 	targets["universal"] = disabledAt("~/.agents/skills")
 	if got := SkillsReadFrom(targets, "gemini", ""); len(got) != 0 {
 		t.Errorf("disabled universal is not a source, got %v", got)
+	}
+}
+
+// An account target is its Agent's tool in another config directory: it reads
+// the shared folders its Agent reads, and its own directory's folder instead of
+// the default account's.
+func TestSkillsReaders_AccountTarget(t *testing.T) {
+	account := func(agent, dir string) TargetConfig {
+		tc := disabledAt(dir + "/skills")
+		tc.Agent, tc.ConfigDir = agent, dir
+		return tc
+	}
+	targets := map[string]TargetConfig{
+		"universal":   {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
+		"claude":      {Skills: &ResourceTargetConfig{Path: "~/.claude/skills"}},
+		"codex-work":  account("codex", "~/.codex-work"),
+		"claude-work": account("claude", "~/.claude-work"),
+		"omp-work":    account("oh-my-pi", "~/.omp-work"),
+	}
+	if got := SkillsReadFrom(targets, "codex-work", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("SkillsReadFrom(codex-work) = %v, want [universal]", got)
+	}
+	if got := SkillsAlsoReadBy(targets, "universal", ""); !slices.Contains(got, "codex-work") {
+		t.Errorf("SkillsAlsoReadBy(universal) = %v, missing codex-work", got)
+	}
+	if got := SkillsReadFrom(targets, "omp-work", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("an account naming its Agent by an alias reads universal too, got %v", got)
+	}
+	if got := SkillsReadFrom(targets, "claude-work", ""); len(got) != 0 {
+		t.Errorf("claude-work reads its own directory, not claude's folder, got %v", got)
+	}
+}
+
+func TestSkillsFolderReadBy(t *testing.T) {
+	root := t.TempDir()
+	claude := filepath.Join(root, ".claude", "skills")
+	targets := map[string]TargetConfig{
+		"claude": {Skills: &ResourceTargetConfig{Path: claude}},
+		"goose":  {Skills: &ResourceTargetConfig{Path: filepath.Join(root, ".agents", "skills")}},
+		"cursor": disabledAt(filepath.Join(root, ".cursor", "skills")),
+		"gemini": {Skills: &ResourceTargetConfig{Path: filepath.Join(root, ".gemini", "skills")}},
+	}
+	if got := SkillsFolderReadBy(targets, claude, root, map[string]bool{"claude": true}); !slices.Equal(got, []string{"cursor", "goose"}) {
+		t.Errorf("SkillsFolderReadBy(.claude/skills) = %v, want [cursor goose]", got)
+	}
+	if got := SkillsFolderReadBy(targets, claude, root, map[string]bool{"claude": true, "goose": true}); !slices.Equal(got, []string{"cursor"}) {
+		t.Errorf("a leaving target still listed: %v", got)
 	}
 }

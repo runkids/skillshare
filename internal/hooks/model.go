@@ -1,5 +1,6 @@
 // Package hooks manages Agent hook declarations and their native configuration.
-// It never executes hook commands or extension code and never changes native trust.
+// It never executes hook commands or extension code, and changes native trust only
+// when asked to (Service.TrustCodex).
 package hooks
 
 import (
@@ -284,6 +285,7 @@ var Targets = []TargetDef{
 	{Name: "droid", Kind: KindCommand, Note: "Factory Droid reads hooks.json, and settings.json hooks only while hooks.json is absent, so Skillshare never creates hooks.json over inline hooks. Droid snapshots hooks at startup; review changes in /hooks."},
 	{Name: "qwen", Kind: KindCommand, Note: "Qwen Code reads hooks from settings.json; project hooks load only in trusted folders. Opening /hooks reloads the definitions."},
 	{Name: "antigravity", Kind: KindCommand, Note: "Antigravity and its CLI (agy) share hooks.json: ~/.gemini/config/hooks.json globally and .agents/hooks.json in a project, where hooks load only in a trusted folder. Each hook is a named block; Skillshare writes one block per hook, named after it. The CLI can also read hooks from ~/.gemini/antigravity-cli/settings.json, which Skillshare leaves untouched."},
+	{Name: "muse", Kind: KindCommand, Note: "Muse Code reads user hooks from settings.json, which also holds its MCP servers, and project hooks from .muse/hooks.json, which run only once the folder is trusted. Hooks load when a session starts; start a new session after sync."},
 	{Name: "pi", Kind: KindCode, Note: "Pi discovers extensions at startup; project extensions load only after project trust is granted. The code must use the extension API of your installed Pi version."},
 	{Name: "omp", Kind: KindCode, Note: "Oh My Pi discovers extensions at startup from its agent directory (~/.omp/agent/extensions, or PI_CODING_AGENT_DIR, which Pi reads too) and from .omp/extensions in a project. OMP has no project trust gate, so the next startup can execute the code. Its own hooks/pre and hooks/post factories are left untouched and listed as additional sources. The code must use the extension API of your installed OMP version."},
 	{Name: "amp", Kind: KindCode, Note: "Amp runs plugins from its plugins folder with Bun; run 'plugins: reload' after sync. The code must use your Amp version's plugin API."},
@@ -458,6 +460,10 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 			return fmt.Errorf("hook %s: %s requires at least one event", name, target)
 		}
 		if err := validateEvents(agent, b.Events); err != nil {
+			var fe *fixError
+			if errors.As(err, &fe) {
+				fe.fix.Binding = target
+			}
 			return fmt.Errorf("hook %s: %s: %w", name, target, err)
 		}
 		for file := range b.Files {
@@ -472,6 +478,7 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 // validateEvents checks the structure every Agent documents, leaving event names,
 // matchers, timeouts and payloads exactly as the Agent defines them.
 func validateEvents(target string, events map[string]any) error {
+	var fix *Fix // every grouped event at once, so applying the fix leaves none behind
 	for _, event := range sortedKeys(events) {
 		if !eventName.MatchString(event) {
 			return fmt.Errorf("invalid event name %q", event)
@@ -479,9 +486,21 @@ func validateEvents(target string, events map[string]any) error {
 		if target == "cursor" && (event[0] < 'a' || event[0] > 'z') {
 			return fmt.Errorf("event %q: Cursor uses lowerCamelCase event names", event)
 		}
+		if target == "muse" && event == "state" {
+			return fmt.Errorf("Muse reserves hooks.state for its own hook settings; it is not an event")
+		}
 		items, ok := events[event].([]any)
 		if !ok || len(items) == 0 {
 			return fmt.Errorf("event %s must be a non-empty array", event)
+		}
+		if target == "antigravity" {
+			if fixed, ok := flatAntigravity(event, items); ok {
+				if fix == nil {
+					fix = &Fix{Events: map[string][]any{}}
+				}
+				fix.Events[event] = fixed
+				continue
+			}
 		}
 		for i, item := range items {
 			obj, ok := item.(map[string]any)
@@ -492,6 +511,9 @@ func validateEvents(target string, events map[string]any) error {
 				return fmt.Errorf("event %s[%d]: %w", event, i, err)
 			}
 		}
+	}
+	if fix != nil {
+		return &fixError{fix}
 	}
 	return nil
 }
@@ -509,12 +531,16 @@ func validateElement(target, event string, obj map[string]any) error {
 	case "copilot":
 		return validateCopilot(event, obj)
 	case "antigravity":
-		return validateAntigravity(obj)
+		return validateAntigravity(event, obj)
 	}
-	// Matcher groups: Claude, Codex, Gemini, Qwen and Droid.
+	// Matcher groups: Claude, Codex, Gemini, Qwen, Droid and Muse.
 	if matcher, set := obj["matcher"]; set {
 		if _, ok := matcher.(string); !ok {
 			return fmt.Errorf("matcher must be a string")
+		}
+		// Muse matches nothing on these events and skips a group with a matcher other than *.
+		if target == "muse" && (event == "UserPromptSubmit" || event == "Stop") && matcher != "*" {
+			return fmt.Errorf("%s has nothing to match; drop the matcher", event)
 		}
 	}
 	handlers, ok := obj["hooks"].([]any)
@@ -522,6 +548,12 @@ func validateElement(target, event string, obj map[string]any) error {
 		return fmt.Errorf("requires a non-empty hooks array")
 	}
 	for i, h := range handlers {
+		if target == "muse" {
+			if err := validateMuseHandler(event, h, 0); err != nil {
+				return fmt.Errorf("hooks[%d]: %w", i, err)
+			}
+			continue
+		}
 		handler, ok := h.(map[string]any)
 		if !ok {
 			return fmt.Errorf("hooks[%d] must be an object", i)
@@ -544,10 +576,15 @@ func validateElement(target, event string, obj map[string]any) error {
 }
 
 // validateAntigravity checks a matcher group (PreToolUse, PostToolUse) or, for the other
-// events, a handler listed directly under the event. type defaults to command.
-func validateAntigravity(obj map[string]any) error {
+// events, a handler listed directly under the event. type defaults to command. agy
+// refuses the whole hooks.json when another event holds a group, so none of its
+// hooks run.
+func validateAntigravity(event string, obj map[string]any) error {
 	handlers := []any{obj}
 	if _, grouped := obj["hooks"]; grouped {
+		if !antigravityGroups(event) {
+			return fmt.Errorf("%s takes handlers directly, not a hooks group; list each handler (command, timeout) under %s", event, event)
+		}
 		if matcher, set := obj["matcher"]; set {
 			if _, ok := matcher.(string); !ok {
 				return fmt.Errorf("matcher must be a string")
@@ -577,6 +614,134 @@ func validateAntigravity(obj map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// museFields are the handler fields Muse documents, with the JSON type each must have:
+// Muse skips a handler with any other field and ignores the whole file when a field
+// has the wrong type.
+var museFields = map[string]string{
+	"type": "string", "command": "string", "commandWindows": "string", "command_windows": "string",
+	"timeout": "integer", "statusMessage": "string", "async": "boolean", "onFailure": "object",
+	"outputCapabilities": "array", "if": "string", "silent": "boolean",
+}
+
+// validateMuseHandler checks one handler, or at depth > 0 an onFailure handler, which
+// Muse nests at most three deep.
+func validateMuseHandler(event string, h any, depth int) error {
+	handler, ok := h.(map[string]any)
+	if !ok {
+		return fmt.Errorf("must be an object")
+	}
+	for _, key := range sortedKeys(handler) {
+		want, known := museFields[key]
+		if !known {
+			return fmt.Errorf("Muse does not support the handler field %q", key)
+		}
+		value := handler[key]
+		var fits bool
+		switch want {
+		case "string":
+			_, fits = value.(string)
+		case "boolean":
+			_, fits = value.(bool)
+		case "object":
+			_, fits = value.(map[string]any)
+		case "array":
+			_, fits = value.([]any)
+		case "integer":
+			n, number := value.(float64)
+			fits = number && n >= 0 && n == float64(int64(n))
+		}
+		if !fits {
+			if want == "integer" {
+				return fmt.Errorf("%s must be a whole number of seconds", key)
+			}
+			return fmt.Errorf("%s must be a %s", key, want)
+		}
+	}
+	if handler["type"] != "command" {
+		return fmt.Errorf(`type must be "command"`)
+	}
+	if requireString(handler, "command") != nil && requireString(handler, "commandWindows") != nil && requireString(handler, "command_windows") != nil {
+		return fmt.Errorf("command must be a non-empty string")
+	}
+	_, async := handler["async"]
+	_, condition := handler["if"]
+	if depth > 0 && (async || condition) {
+		return fmt.Errorf("an onFailure handler cannot set async or if")
+	}
+	if condition && event != "PreToolUse" && event != "PermissionRequest" && event != "PostToolUse" {
+		return fmt.Errorf("Muse reads if only on a PreToolUse, PermissionRequest or PostToolUse handler")
+	}
+	if capabilities, set := handler["outputCapabilities"].([]any); set {
+		if handler["async"] == true || event != "UserPromptSubmit" && event != "PostToolUse" || len(capabilities) != 1 || capabilities[0] != "skills.v1" {
+			return fmt.Errorf(`outputCapabilities must be ["skills.v1"], on a UserPromptSubmit or PostToolUse handler that is not async`)
+		}
+	}
+	if next, set := handler["onFailure"]; set {
+		if depth == 3 {
+			return fmt.Errorf("Muse nests onFailure at most three deep")
+		}
+		if err := validateMuseHandler(event, next, depth+1); err != nil {
+			return fmt.Errorf("onFailure: %w", err)
+		}
+	}
+	return nil
+}
+
+// antigravityGroups reports whether an Antigravity event takes matcher groups.
+func antigravityGroups(event string) bool { return event == "PreToolUse" || event == "PostToolUse" }
+
+// fixError is a hooks group under an Antigravity handler event, with the event's
+// list opened up; validate fills in the binding so List can offer the fix.
+type fixError struct{ fix *Fix }
+
+func (e *fixError) Error() string {
+	events := sortedKeys(e.fix.Events)
+	blocks := make([]string, len(events))
+	for i, event := range events {
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(e.fix.Events[event]) // flatAntigravity checked that it encodes
+		blocks[i] = fmt.Sprintf("%q: %s", event, strings.TrimSpace(buf.String()))
+	}
+	if len(events) == 1 {
+		return fmt.Sprintf("event %s takes handlers directly, not a hooks group; replace it with:\n%s", events[0], blocks[0])
+	}
+	return fmt.Sprintf("events %s take handlers directly, not a hooks group; replace them with:\n%s", strings.Join(events, ", "), strings.Join(blocks, ",\n"))
+}
+
+// flatAntigravity is a handler event's list with each hooks group opened up, so the
+// error shows the fix ready to paste; ok is false when no group can be opened or the
+// opened list would itself fail validation.
+func flatAntigravity(event string, items []any) ([]any, bool) {
+	if antigravityGroups(event) {
+		return nil, false
+	}
+	flat, grouped := []any{}, false
+	for _, item := range items {
+		obj, _ := item.(map[string]any)
+		if list, ok := obj["hooks"].([]any); ok {
+			flat, grouped = append(flat, list...), true
+		} else {
+			flat = append(flat, item)
+		}
+	}
+	if !grouped || len(flat) == 0 {
+		return nil, false
+	}
+	for _, item := range flat {
+		obj, ok := item.(map[string]any)
+		if !ok || validateAntigravity(event, obj) != nil {
+			return nil, false
+		}
+	}
+	if _, err := json.Marshal(flat); err != nil {
+		return nil, false
+	}
+	return flat, true
 }
 
 // validateCopilot checks the required fields and exclusive forms of Copilot's flat

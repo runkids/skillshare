@@ -19,9 +19,14 @@ import (
 const openCodeDependencyWarning = "OpenCode v2: package files and registration only; provision the declared dependencies yourself before loading. Skillshare does not execute plugins or install dependencies."
 
 func (s *Service) openCode2() (bool, error) {
-	bin := "opencode"
+	bin, explicit := "opencode", false
 	if s.scopedAccount != "" && s.Accounts[s.scopedAccount].CLI != "" {
-		bin = s.Accounts[s.scopedAccount].CLI
+		bin, explicit = s.Accounts[s.scopedAccount].CLI, true
+	}
+	// OpenCode Desktop keeps its CLI outside PATH, so only the default opencode is
+	// searched for. An account's cli, even "opencode", is probed as configured.
+	if !explicit {
+		bin = opencode.FindCLI()
 	}
 	version, err := s.versionProbe()(bin)
 	if err != nil {
@@ -165,13 +170,14 @@ func (s *Service) renderOpenCode(d *desired, root, target, name string, b Bindin
 
 // importOpenCodePackages copies source files only. Installed dependencies and Git
 // metadata are not portable hook declarations, and symlinks are never followed.
-func (s *Service) importOpenCodePackages(state ledger) ([]Candidate, error) {
+func (s *Service) importOpenCodePackages(state ledger, ext externalRules) ([]Candidate, error) {
 	dir, err := s.nativePath("opencode")
 	if err != nil {
 		return nil, err
 	}
 	var out []Candidate
-	for _, name := range s.unownedFiles("opencode", dir, state) {
+	names, _ := ext.files(s.unownedFiles("opencode", dir, state))
+	for _, name := range names {
 		root := filepath.Join(dir, name)
 		info, err := os.Lstat(root)
 		if err != nil {
@@ -207,7 +213,7 @@ func (s *Service) importOpenCodePackages(state ledger) ([]Candidate, error) {
 			return nil
 		})
 		// Import reports the package's own validation problems once, for every candidate.
-		c := Candidate{Name: candidateName(strings.TrimPrefix(name, "skillshare-")), Problems: problems, Entry: Entry{Bindings: map[string]Binding{s.targetKey("opencode"): {Package: files}}}}
+		c := Candidate{Name: candidateName(strings.TrimPrefix(name, "skillshare-")), Package: name, Problems: problems, Entry: Entry{Bindings: map[string]Binding{s.targetKey("opencode"): {Package: files}}}}
 		c.Warnings = []string{fmt.Sprintf("%s keeps loading; remove its original files and directory registration after syncing so the plugin does not run twice", root)}
 		out = append(out, c)
 	}

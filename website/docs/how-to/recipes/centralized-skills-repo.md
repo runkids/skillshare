@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: Set up one project as a shared skills repository with skillshare init -p --config local, so each developer clones it and points targets at their own projects.
 ---
 
 # Centralized Skills Repo
@@ -78,7 +79,7 @@ After the creator runs `init -p --config local`:
 
 ```bash
 cat .skillshare/.gitignore
-# Should contain: config.yaml
+# Should contain: /config.yaml
 ```
 
 After a teammate clones and runs `init -p`:

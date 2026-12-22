@@ -100,6 +100,36 @@ func TestBackupFiles_RestoreRefusesLinkWithoutUnlink(t *testing.T) {
 	}
 }
 
+// A project's skills and agents sources may live outside the project; their
+// file history belongs to the project.
+func TestBackupFiles_ProjectExternalSources(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectDir := sb.SetupProjectDir("claude")
+	skills := filepath.Join(sb.Root, "shared", "skills")
+	agents := filepath.Join(sb.Root, "shared", "agents")
+	sb.WriteFile(filepath.Join(projectDir, ".skillshare", "config.yaml"), "sources:\n  skills: "+skills+"\n  agents: "+agents+"\ntargets:\n  - claude\n")
+
+	skillMD := filepath.Join(skills, "demo", "SKILL.md")
+	agent := filepath.Join(agents, "reviewer.md")
+	outside := filepath.Join(sb.Root, "elsewhere", "notes.md")
+	for _, path := range []string{skillMD, agent, outside} {
+		sb.WriteFile(path, "# now")
+		seedFileBackupDir(sb, path, "1700000000000000001.edit.bak", "# before edit")
+	}
+
+	list := sb.RunCLIInDir(projectDir, "backup", "files", "-p")
+	list.AssertSuccess(t)
+	list.AssertOutputContains(t, "demo/SKILL.md")
+	list.AssertOutputContains(t, "reviewer.md")
+	list.AssertOutputNotContains(t, "notes.md")
+
+	show := sb.RunCLIInDir(projectDir, "backup", "files", "show", skillMD, "-p")
+	show.AssertSuccess(t)
+	show.AssertOutputContains(t, "# before edit")
+	sb.RunCLIInDir(projectDir, "backup", "files", "show", outside, "-p").AssertFailure(t)
+}
+
 func TestBackup_ListAndCleanup_ProjectMode(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

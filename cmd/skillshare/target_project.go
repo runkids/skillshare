@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ func targetRemoveProject(args []string, root string) error {
 		return err
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return err
 	}
 
@@ -159,26 +160,21 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
 	}
 
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			sc := target.SkillsConfig()
-			mode := sc.Mode
-			if mode == "" {
-				mode = "merge"
-			}
-			if mode == "symlink" {
-				if err := unlinkSymlinkMode(sc.Path, sourcePath); err != nil {
-					ui.Warning("%s: %v", name, err)
-				}
-			} else {
-				// Remove copy-mode manifest if present
-				sync.RemoveManifest(sc.Path)
-				if err := unlinkMergeModeSafe(sc.Path, sourcePath); err != nil {
-					ui.Warning("%s: %v", name, err)
-				}
+			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
+			if _, err := unlinkTarget(target, sourcePath); err != nil {
+				ui.Warning("%s: %v", name, err)
+			} else if warning != "" {
+				copyWarnings = append(copyWarnings, warning)
 			}
 		}
 	}
@@ -187,14 +183,22 @@ func targetRemoveProject(args []string, root string) error {
 	if err := cfg.Save(root); err != nil {
 		return err
 	}
+	for _, warning := range copyWarnings {
+		ui.Warning("%s", warning)
+	}
 
 	ui.Done(ui.MarkOK, "Removed "+plural(len(toRemove), "target"), 0)
 	ui.Next("skillshare sync", "update target links")
 	return nil
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
 	width := ui.RowWidth(toRemove...)
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var warnings []string
 	for _, name := range toRemove {
 		target, ok := targets[name]
 		if !ok {
@@ -207,8 +211,7 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 			ui.Row(ui.MarkNone, name, "would remove from config · skills off, folder left as is", width)
 			continue
 		}
-		info, err := os.Lstat(sc.Path)
-		if err != nil {
+		if _, err := os.Lstat(sc.Path); err != nil {
 			if os.IsNotExist(err) {
 				ui.Row(ui.MarkNone, name, "would remove from config · folder not found", width)
 				continue
@@ -217,11 +220,21 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 			continue
 		}
 
-		if info.IsDir() {
+		switch skillsUnlinkKind(sc.Path, sourcePath) {
+		case unlinkFolderLink:
+			ui.Row(ui.MarkNone, name, "would unlink and restore contents, and remove from config", width)
+		case unlinkSkillLinks:
 			ui.Row(ui.MarkNone, name, "would remove skill symlinks and remove from config", width)
-		} else {
+		default:
 			ui.Row(ui.MarkNone, name, "would remove from config", width)
 		}
+		// Targets sharing a folder give the same warning; the real run prints it once.
+		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" && !slices.Contains(warnings, warning) {
+			warnings = append(warnings, warning)
+		}
+	}
+	for _, warning := range warnings {
+		ui.Warning("%s", warning)
 	}
 
 	fmt.Println()
@@ -270,10 +283,6 @@ func targetListProject(root string) error {
 }
 
 func targetListProjectWithJSON(root string, jsonOutput bool) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	if jsonOutput {
 		items, err := buildTargetTUIItems(true, root)
 		if err != nil {
@@ -301,10 +310,6 @@ func targetListProjectWithJSON(root string, jsonOutput bool) error {
 }
 
 func targetInfoProject(name string, args []string, root string) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	// Parse filter flags first, pass remaining to mode parsing
 	filterOpts, remaining, err := parseFilterFlags(args)
 	if err != nil {
@@ -315,6 +320,15 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 	if err := checkTargetFlagCombination(settings, filterOpts); err != nil {
+		return err
+	}
+
+	// --dry-run only previews --skills, so it reads like any other view.
+	if !settings.DryRun && (filterOpts.hasUpdates() || settings.Skills != nil || settings.changesTarget()) {
+		if err := ensureProjectConfig(root); err != nil {
+			return err
+		}
+	} else if err := requireProjectConfig(root, hasFlag(args, "--json")); err != nil {
 		return err
 	}
 
@@ -344,7 +358,7 @@ func targetInfoProject(name string, args []string, root string) error {
 
 		if filterOpts.Skills.hasUpdates() {
 			s := entry.EnsureSkills()
-			skillChanges, fErr := applyFilterUpdates(&s.Include, &s.Exclude, filterOpts.Skills)
+			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
 			}
@@ -371,7 +385,7 @@ func targetInfoProject(name string, args []string, root string) error {
 			ac := entry.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
-			agentChanges, fErr := applyFilterUpdates(&include, &exclude, filterOpts.Agents)
+			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
 			}
@@ -451,7 +465,7 @@ func targetInfoProject(name string, args []string, root string) error {
 	case mode == "symlink":
 		statusLine = sync.CheckStatus(resolvedSC.Path, sourcePath).String()
 	case mode == "copy":
-		status, managed, local := sync.CheckStatusCopy(resolvedSC.Path)
+		status, managed, local := sync.CheckStatusCopy(resolvedSC.Path, sourcePath)
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	default:
 		status, linked, local := sync.CheckStatusMerge(resolvedSC.Path, sourcePath)
@@ -480,18 +494,4 @@ func updateTargetSettingsProject(cfg *config.ProjectConfig, idx int, settings pa
 		}
 	}
 	return u.apply(settings)
-}
-
-func unlinkMergeModeSafe(targetPath, sourcePath string) error {
-	info, err := os.Stat(targetPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	if !info.IsDir() {
-		return nil
-	}
-	return unlinkMergeMode(targetPath, sourcePath)
 }

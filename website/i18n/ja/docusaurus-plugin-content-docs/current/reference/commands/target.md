@@ -67,7 +67,13 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）を受け付けます。Codex、OpenCode、Pi、OMP のアカウントは Skill を `<config_dir>/skills` に sync します。Claude と OpenCode には agents ディレクトリもあります。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
+Muse のアカウントは、`--data-dir`（そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダ）を付けた場合にのみ、plugin をご自身のものと分けて保持します。付けると、そのアカウントは [plugin の Target](./plugin.md#accounts) にもなります。
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応し、`--data-dir` を付けた場合は plugin にも対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
 
@@ -91,7 +97,11 @@ skillshare target remove cursor --dry-run # プレビュー
 
 同じ skills フォルダーに書き込む別の Target がある場合（たとえば `codex` と `universal` はどちらも `~/.agents/skills` を使う）、手順 2 はスキップされます。skills はその Target 用にリンクされたまま残り、削除した Target だけが config から外れます。
 
+skills フォルダーが別のツールのリンク（dotfiles manager）である場合、リンクはそのまま残り、手順 2 はリンク先のディレクトリで実行されます。フォルダーのリンク先が別の Target と同じディレクトリである場合は、その Target と共有しているものとして扱われます。
+
 [Skill がオフ](#skills-off) の Target には何も同期されていないため、手順 2 は同様にスキップされ、そのフォルダーはそのまま残ります。
+
+別の Target のツールもそのフォルダーを読む場合（たとえば goose は project の `.claude/skills` を読みます）、そのツールは手順 2 で残った Skill を読み込み続けますが、それらはもう source に追従しません。`target remove` はそれらを読む Target を警告で示し、`--dry-run` でも同じ警告を事前に表示します。そのツールに読み込ませたくない場合は削除してください。
 
 ### target list
 
@@ -196,7 +206,7 @@ skillshare sync  # 変更を適用
 | `standard` | SKILL.md の `name` フィールドをそのまま使用する（例: `dev`）。[Agent Skills spec](https://agentskills.io/specification) に準拠する。 |
 | `prefixed` | copy mode 専用。`standard` と同じだが（`name:` はフォルダー名と一致しなくてよい）、tracked repo 内の Skill はフォルダー名とコピー先の `name:` の両方が `<repo>-<name>` になる（例: `mattpocock-skills-prototype`）。 |
 
-`target --target-naming` は Target 内で Skill ディレクトリがどのように命名されるかを制御します。`standard` および `prefixed` モードでは、無効または衝突する名前を持つ Skill は警告付きでスキップされます。`flat` と `standard` は symlink モードでは無視されます。`--target-naming prefixed` は、Target が copy mode で Skill を sync していない限り拒否され、Target が `prefixed` を使っている間は `--mode` で copy mode から外れることも拒否されます。両方を一度に切り替えるには、まとめて指定します: `skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode`、`--target-naming` はこのように組み合わせられ、まとめて検証して一度だけ保存します。Target がすでに持つ値は「変更なし」と表示されます。`--skills` や include/exclude フラグとは組み合わせられないため、別のコマンドで実行してください。[Target の命名規則](/docs/understand/sync-modes#target-naming) を参照してください。
+`target --target-naming` は Target 内で Skill ディレクトリがどのように命名されるかを制御します。`standard` および `prefixed` モードでは、無効な名前を持つ Skill は警告付きでスキップされ、同じ名前の Skill はフルパス名で sync されます。`flat` と `standard` は symlink モードでは無視されます。`--target-naming prefixed` は、Target が copy mode で Skill を sync していない限り拒否され、Target が `prefixed` を使っている間は `--mode` で copy mode から外れることも拒否されます。両方を一度に切り替えるには、まとめて指定します: `skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode`、`--target-naming` はこのように組み合わせられ、まとめて検証して一度だけ保存します。Target がすでに持つ値は「変更なし」と表示されます。`--skills` や include/exclude フラグとは組み合わせられないため、別のコマンドで実行してください。[Target の命名規則](/docs/understand/sync-modes#target-naming) を参照してください。
 
 ```bash
 # Target を copy モードに設定する（Cursor、Copilot CLI などに向けて）
@@ -280,13 +290,14 @@ Skill をオフにすると、config に `skills.enabled: false` が保存され
     Agents, MCP servers and instructions are still managed
   ```
 
-- **共有フォルダー:** 有効な Target が同じフォルダーに書き込んでいる場合は、何も削除しない。
+- **リンクされたフォルダー:** Skill フォルダー自体が別のディレクトリを指す自分の symlink の場合、その symlink は残し、リンク先のディレクトリから source を指すリンクを削除する。
+- **共有フォルダー:** 有効な Target が同じフォルダーに直接または symlink 経由で書き込んでいる場合は、何も削除しない。
 
 以降、`sync`、`diff`、`status`、`doctor` はその Target の Skill をスキップし、`status` と `sync` では `skills off` と表示されます。`--skills=true` で Skill を再びオンにすると、次の `skillshare sync` で再び同期されます。
 
 `--skills` は 1 つのコマンド内で include/exclude フラグと組み合わせられません。別々に実行してください。project モード（`-p`）でも同じように動作します。
 
-Web ダッシュボードでは、Target の Skills タブにある **Skills の同期を停止** を使います。何かを削除する前に、削除されるものと残るものを一覧表示し、他のツールが同じフォルダーを読んでいる場合は警告します。
+Web ダッシュボードでは、Target の Skills タブ上部にある **Skills を同期** のスイッチをオフにします。何かを削除する前に、削除されるものと残るものを一覧表示し、他のツールが同じフォルダーを読んでいる場合は警告します。
 
 ## オプション
 
@@ -297,6 +308,7 @@ Web ダッシュボードでは、Target の Skills タブにある **Skills の
 | `--agent <agent>` | パスの代わりに、この Agent の[別のアカウント](#another-account)を追加する。`--config-dir` と併用 |
 | `--config-dir <dir>` | そのアカウントが使う config ディレクトリ |
 | `--cli <executable>` | そのアカウントの plugin コマンドを、Agent 本体ではなくこの互換 CLI で実行する。`PATH` 上の名前か絶対パス |
+| `--data-dir <dir>` | Muse アカウント用。そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダで、名前は `muse`。アカウントを plugin の Target にする |
 | `--no-skills` | [Skill をオフ](#skills-off)にして Target を追加 |
 
 ### target remove

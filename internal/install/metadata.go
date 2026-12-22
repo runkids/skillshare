@@ -7,10 +7,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
 
+	"skillshare/internal/gitenv"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -39,6 +41,10 @@ type MetadataStore struct {
 	// SKILL.md stays untouched and the clone stays clean for update. An empty
 	// list means "all targets"; a missing key falls back to the frontmatter.
 	TargetOverrides map[string][]string `json:"target_overrides,omitempty"`
+	// Baselines record, per source repository, the skills it held the last
+	// time the user installed or updated from it, so check can tell a skill
+	// added upstream since from one the user chose not to install.
+	Baselines []*SourceBaseline `json:"source_baselines,omitempty"`
 }
 
 // MetadataEntry merges the old SkillMeta + RegistryEntry fields.
@@ -61,6 +67,10 @@ type MetadataEntry struct {
 	Commit      string            `json:"commit,omitempty"` // full SHA; the lockfile records it
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
 	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
+	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
+	// ContentHash digests an archive skill's installed file hashes. Carried
+	// FileHashes may change; this stays the upstream baseline.
+	ContentHash string `json:"content_hash,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -213,7 +223,7 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 // entries without recorded hashes and missing directories are never reported;
 // a directory that cannot be hashed is, so update does not overwrite it.
 func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow) bool {
-	if e == nil || e.Tracked || e.RepoURL == "" || len(e.FileHashes) == 0 {
+	if !e.hasRemoteFileHashes() {
 		return false
 	}
 	if _, err := os.Stat(dir); err != nil {
@@ -221,6 +231,31 @@ func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow
 	}
 	hashes, err := ComputeFileHashes(dir, follow...)
 	return err != nil || !maps.Equal(hashes, e.FileHashes)
+}
+
+// AgentLocallyModified reports whether the agent at file differs from the hash
+// recorded for it at install or update time. An entry without a recorded hash
+// and a missing file are never reported; a file that cannot be hashed is, so
+// update does not overwrite it.
+func (e *MetadataEntry) AgentLocallyModified(file string) bool {
+	if e == nil || e.FileHashes[filepath.Base(file)] == "" {
+		return false
+	}
+	if _, err := os.Stat(file); err != nil {
+		return false
+	}
+	hash, err := utils.FileHashFormatted(file)
+	return err != nil || hash != e.FileHashes[filepath.Base(file)]
+}
+
+// IsArchive reports whether the entry was installed from an HTTPS archive.
+func (e *MetadataEntry) IsArchive() bool {
+	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
+}
+
+// hasRemoteFileHashes is shared by modification detection and inspection.
+func (e *MetadataEntry) hasRemoteFileHashes() bool {
+	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsArchive()) && len(e.FileHashes) > 0
 }
 
 // MatchesDeclaration reports whether this plain-skill record still installs
@@ -260,30 +295,66 @@ func (s *MetadataStore) KeysUnder(relPath string) []string {
 
 // MovePath re-keys what the store holds for the directory from, and for
 // everything below it, to the same places below to: the entries with their
-// Group, and the audit findings accepted for a path without an entry of its
-// own. It returns how many entries moved.
+// Group, the accepted audit findings, and the target overrides. It returns
+// how many entries moved.
 func (s *MetadataStore) MovePath(from, to string) int {
+	if from == to {
+		return 0
+	}
 	keys := s.KeysUnder(from)
+	type movedEntry struct {
+		oldKey string
+		newKey string
+		entry  *MetadataEntry
+	}
+	moved := make([]movedEntry, 0, len(keys))
 	for _, key := range keys {
 		entry := s.Entries[key]
 		newKey := to + strings.TrimPrefix(filepath.ToSlash(KeyToRelPath(key, entry)), from)
-		s.MoveEntry(key, newKey)
-		entry.Group = ""
-		if idx := strings.LastIndex(newKey, "/"); idx >= 0 {
-			entry.Group = newKey[:idx]
-		}
+		moved = append(moved, movedEntry{oldKey: key, newKey: newKey, entry: entry})
+		delete(s.Entries, key)
 	}
-	var stray []string
-	for old := range s.AuditAccepted {
+	for _, m := range moved {
+		m.entry.Group = ""
+		if idx := strings.LastIndex(m.newKey, "/"); idx >= 0 {
+			m.entry.Group = m.newKey[:idx]
+		}
+		s.Set(m.newKey, m.entry)
+	}
+
+	movedAudit := make(map[string][]string)
+	for old, val := range s.AuditAccepted {
 		if old == from || strings.HasPrefix(old, from+"/") {
-			stray = append(stray, old)
+			movedAudit[to+strings.TrimPrefix(old, from)] = val
+			delete(s.AuditAccepted, old)
 		}
 	}
-	for _, old := range stray {
-		s.AuditAccepted[to+strings.TrimPrefix(old, from)] = s.AuditAccepted[old]
-		delete(s.AuditAccepted, old)
+	for _, m := range moved {
+		delete(s.AuditAccepted, m.oldKey)
+		delete(s.AuditAccepted, m.newKey)
 	}
+	for dst, val := range movedAudit {
+		s.AuditAccepted[dst] = val
+	}
+
+	rekeyPathPrefix(s.TargetOverrides, from, to)
 	return len(keys)
+}
+
+func rekeyPathPrefix(m map[string][]string, from, to string) {
+	if len(m) == 0 || from == to {
+		return
+	}
+	moved := make(map[string][]string)
+	for old, val := range m {
+		if old == from || strings.HasPrefix(old, from+"/") {
+			moved[to+strings.TrimPrefix(old, from)] = val
+			delete(m, old)
+		}
+	}
+	for dst, val := range moved {
+		m[dst] = val
+	}
 }
 
 // Extract returns a copy of what RemoveByNames drops for relPath: the
@@ -433,6 +504,19 @@ func (s *MetadataStore) removeByNames(names map[string]bool, matches func(string
 			}
 		}
 	}
+	s.pruneBaselines()
+}
+
+// ForgetEntry removes the entries RemoveByNames would for rel, and nothing
+// else: the skill stays installed, so its accepted audit findings and target
+// overrides still apply.
+func (s *MetadataStore) ForgetEntry(rel string) {
+	rel = cleanName(rel)
+	for _, key := range s.List() {
+		if removedWith(key, s.Get(key), rel) {
+			delete(s.Entries, key)
+		}
+	}
 }
 
 // ForgetTrackedRepo removes a repository declaration and its source-relative
@@ -530,7 +614,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		}
 	}
 
-	store.Set(rel, &MetadataEntry{
+	entry := &MetadataEntry{
 		Source:      meta.Source,
 		Kind:        meta.Kind,
 		Type:        meta.Type,
@@ -544,8 +628,28 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		Layout:      meta.Layout,
 		Branch:      meta.Branch,
 		Commit:      meta.Commit,
-	})
+		ContentHash: meta.ContentHash,
+	}
+	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
+		return nil
+	}
+	store.Set(rel, entry)
 	return store.Save(sourceDir)
+}
+
+// sameSubdirFiles reports whether entry reinstalled the files old recorded
+// from the same repository subdir, so the store is not rewritten: a source
+// under version control must not change when nothing upstream did (#1041).
+// The subdir tree hash lets check see the skill as current at a later commit;
+// an install from a repository root has none, and an entry without a commit
+// lacks the project lock pin, so both record the new commit.
+func sameSubdirFiles(old, entry *MetadataEntry) bool {
+	if old == nil || old.Subdir == "" || old.TreeHash == "" || old.Commit == "" || len(old.FileHashes) == 0 {
+		return false
+	}
+	kept := *entry
+	kept.InstalledAt, kept.Version, kept.Commit = old.InstalledAt, old.Version, old.Commit
+	return reflect.DeepEqual(old, &kept)
 }
 
 // loadMetadataFile reads .metadata.json from the given directory (pure read, no migration).
@@ -670,21 +774,23 @@ func MetadataPath(dir string) string {
 
 // SetFromSource creates an entry from a Source and stores it. Returns the entry.
 func (s *MetadataStore) SetFromSource(name string, src *Source) *MetadataEntry {
-	entry := &MetadataEntry{
-		Source:      src.Raw,
-		Type:        src.MetaType(),
-		InstalledAt: time.Now(),
-		Branch:      src.Branch,
-		Commit:      src.Commit,
-	}
-	if src.IsGit() {
-		entry.RepoURL = src.CloneURL
-	}
-	if src.HasSubdir() {
-		entry.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
-	}
+	entry := &MetadataEntry{InstalledAt: time.Now()}
+	entry.SetSource(src)
 	s.Entries[name] = entry
 	return entry
+}
+
+// SetSource replaces source identity and invalidates its old remote baselines.
+// Installed file hashes, time and placement still describe the installed copy.
+func (e *MetadataEntry) SetSource(src *Source) {
+	if e.Source == src.Raw {
+		return
+	}
+	e.Source, e.Type = src.Raw, src.MetaType()
+	e.RepoURL = src.recordedRepoURL()
+	e.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
+	e.Branch, e.Commit = src.Branch, src.Commit
+	e.Version, e.TreeHash, e.Layout, e.ContentHash = "", "", "", ""
 }
 
 // ComputeEntryHashes walks skillPath and populates FileHashes with sha256 digests.
@@ -751,6 +857,68 @@ func (s *MetadataStore) RefreshTrackedRootSkillHashes(relPath, repoPath string, 
 	return true, nil
 }
 
+// trackedRepoEntry returns the tracked repo's own entry at relPath. Only that
+// entry: GetByPath's basename fallback can return a top-level item that shares
+// the basename of an --into repo.
+func trackedRepoEntry(store *MetadataStore, relPath string) *MetadataEntry {
+	entry := store.GetByPath(relPath)
+	if entry == nil || (store.Get(relPath) == nil && entry.Group != path.Dir(relPath)) {
+		return nil
+	}
+	return entry
+}
+
+// trackedRepoBranch returns the branch recorded for the tracked repo at
+// relPath under sourceDir, or "" when none is recorded. It only reads: check
+// runs it on parallel workers.
+func trackedRepoBranch(sourceDir, relPath string) (string, error) {
+	store, _, err := ReadMetadata(sourceDir)
+	if err != nil {
+		return "", err
+	}
+	if entry := trackedRepoEntry(store, filepath.ToSlash(relPath)); entry != nil {
+		return entry.Branch, nil
+	}
+	return "", nil
+}
+
+// OffTrackedBranch reports whether the tracked repo at repoPath under
+// sourceDir has another branch checked out than the one its metadata records,
+// and returns both (branch is "HEAD" when detached). A repo without a recorded
+// branch follows whatever it has checked out, as does one recorded as "HEAD",
+// which reconcile writes for a checkout it found detached. A metadata file or
+// HEAD that cannot be read is left to the steps that use it.
+func OffTrackedBranch(sourceDir, repoPath string) (branch, tracked string, off bool) {
+	rel, err := filepath.Rel(sourceDir, repoPath)
+	if err != nil {
+		return "", "", false
+	}
+	tracked, err = trackedRepoBranch(sourceDir, rel)
+	if err != nil || tracked == "" || tracked == "HEAD" {
+		return "", "", false
+	}
+	// Reconcile once recorded the branch with rev-parse --abbrev-ref, which writes
+	// "heads/main" when a tag is also named main; that record means main unless a
+	// branch is really named heads/main.
+	if short, ok := strings.CutPrefix(tracked, "heads/"); ok &&
+		gitenv.Command("-C", repoPath, "show-ref", "--verify", "--quiet", "refs/heads/"+tracked).Run() != nil {
+		tracked = short
+	}
+	branch, err = currentBranch(repoPath)
+	if err != nil {
+		return "", "", false
+	}
+	return branch, tracked, branch != tracked
+}
+
+// OffBranchReason words OffTrackedBranch's result for the CLI and dashboard.
+func OffBranchReason(branch, tracked string) string {
+	if branch == "HEAD" {
+		return "detached HEAD, tracking " + tracked
+	}
+	return "checked out " + branch + ", tracking " + tracked
+}
+
 // RefreshTrackedRepoMetadata refreshes a tracked repo's metadata entry and
 // reports whether it saved a change. It restores an entry that the old
 // dashboard update rewrote as a regular install (#473), but only for a
@@ -761,10 +929,8 @@ func RefreshTrackedRepoMetadata(sourceDir, relPath, repoPath string, follow ...*
 	if err != nil {
 		return false, err
 	}
-	// Only the repo's own entry: GetByPath's basename fallback can return a
-	// top-level item that shares the basename of an --into repo.
-	entry := store.GetByPath(relPath)
-	if entry == nil || (store.Get(relPath) == nil && entry.Group != path.Dir(relPath)) {
+	entry := trackedRepoEntry(store, relPath)
+	if entry == nil {
 		return false, nil
 	}
 	// Reconcile may already have set tracked again, leaving the other fields.

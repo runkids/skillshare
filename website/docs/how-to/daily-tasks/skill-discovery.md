@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: How to find community skills with skillshare search, browse and evaluate repositories, then install and sync them, with popular skill sources and install options.
 ---
 
 # Skill Discovery

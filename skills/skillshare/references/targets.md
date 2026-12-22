@@ -23,13 +23,15 @@ skillshare target remove myapp                # Remove target (safe)
 
 Another account (`agent` + `config_dir` in config.yaml): `--agent` accepts `claude`
 (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use
-`PI_CODING_AGENT_DIR`). The skills path follows the directory (`<config_dir>/skills`
-for Codex, OpenCode, Pi and OMP, even though Codex also
-reads the shared `~/.agents/skills`); Claude and OpenCode also have an agents directory. Any number of
+`PI_CODING_AGENT_DIR`), and `muse` (what Muse reads as `$XDG_CONFIG_HOME/muse`, a folder named `muse`). The skills path follows the directory (`<config_dir>/skills`
+for Codex, OpenCode, Pi, OMP and Muse, even though Codex also
+reads the shared `~/.agents/skills`); Claude, OpenCode and Muse also have an agents directory. Any number of
 accounts can be added, and the target name is also valid in `mcp.targets` and a server's
 `targets`. Optional `--cli <executable>` (`cli:` in config.yaml) runs the account's plugin
 commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absolute path, no
-arguments, shell aliases not seen. It affects plugins only. OMP accounts support
+arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
+with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
+named `muse`, never `~/.local/share/muse`. OMP accounts support
 skills, instructions, files, MCP and native code hooks; plugin sync is not supported.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no
@@ -54,21 +56,39 @@ targets:
     files: [SYSTEM.md, prompts/review.md]
 ```
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness and GitLab Duo
 
-Built-in skills targets: `deepseek-harness` uses `~/.dsh/skills` globally and
+Built-in skills targets: `claw` uses `~/.claw/skills` globally and `.claw/skills` in projects. `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Claw Code also scans the project `.agents/skills` root and the shared `.omc/skills`, `.codex/skills` and `.claude/skills` roots, and `~/.claude/skills/omc-learned`. The `claw-code` alias selects this target.
+
+`deepseek-harness` uses `~/.dsh/skills` globally and
 `.dsh/skills` in projects; `gitlab-duo` uses `~/.gitlab/duo/skills` globally and
 `skills` in projects. Windows Duo defaults to `%APPDATA%\GitLab\duo\skills`.
-Run skillshare with the same `DSH_HOME`, `GLAB_CONFIG_DIR`, or `XDG_CONFIG_HOME`
-overrides as the tool; an explicit skills path stays pinned. Other native overrides,
+Run skillshare with the same `CLAW_CONFIG_HOME`, `DSH_HOME`, `GLAB_CONFIG_DIR`, or `XDG_CONFIG_HOME`
+overrides as the tool (and the tool folder variables under "Targets under ~/.config"); an explicit skills path stays pinned. Other native overrides,
 including `DSH_AGENTS_HOME`, require an explicit target path.
 Duo must enable experimental global discovery with
 `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`.
 Both tools also read the default shared `~/.agents/skills` directory.
 
+## Targets under ~/.config
+
+With an absolute `XDG_CONFIG_HOME`, skillshare moves the `~/.config` folders of `crush` (`crush`, `agents`), `kilocode` (`kilo`), `muse` and `opencode` under it on every platform, `goose` on Linux and macOS, and `zed` on Linux. Run skillshare with the tool's value. A skills or agents path in `config.yaml` that is the `~/.config` default moves too; any other path stays as written. `init`, `target add` and the dashboard save the default, not the folder a variable gives.
+
+Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. An `OPENCODE_CONFIG_DIR` equal to an OpenCode account's `config_dir` leaves the plain target in OpenCode's own folder.
+
+## Crow
+
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+
+## CUGA Agent
+
+`cuga` is a project target only: `.cuga/skills`. CUGA reads it only with
+`[skills] enabled = true` in its `settings.toml` and while `[skills] root` keeps
+its default `cuga`.
+
 ## Skills Off
 
-For a tool that already reads another target's folder (Pi also reads `~/.agents/skills`
+For a tool that already reads another target's folder (Pi and OMP also read `~/.agents/skills`
 of `universal`), stop syncing skills to it so it does not find each skill twice. Agents, MCP
 servers and instructions stay managed.
 
@@ -81,14 +101,49 @@ skillshare target add gemini ~/.gemini/skills --no-skills   # Add with skills of
 
 Merge mode removes the links; symlink mode removes the folder link; copy mode keeps the
 copies and lists them apart (the tool still loads them; delete them to avoid duplicates);
-a folder an enabled target also writes to is left alone. `sync`/`diff`/`status`/`doctor`
-skip the target's skills. `--skills` cannot be combined with include/exclude flags in one
+a folder an enabled target also writes to, directly or through a symlink, is left alone; a folder that is the user's own
+symlink to another directory stays, and only the links into the source go from that directory.
+`sync`/`diff`/`status`/`doctor` skip the target's skills. `--skills` cannot be combined with include/exclude flags in one
 command. Works with `-p`.
 
 When `sync` warns that two targets "sync skills to <folder> with different settings, so each
 sync undoes the other", run the `skillshare target <name> --skills=false` it prints. For a
 project target (`<project>@<tool>`) it prints `skillshare project edit <root> --target <other tools>`,
 which drops only that tool, or `--no-skills` when it is the project's only target.
+When the kept target "syncs no skills" (a project that declares none), it only prunes the
+folder; stop the other targets with the printed command.
+
+## Skill Listing Limit
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show only part of a long skill listing.
+`sync` and `analyze` warn `Skill listing is over the Agent's limit` with the estimate and what the
+Agent then hides. Raise the limit on the global target the warning names (an account target with
+its own `config_dir` has its own limit), and a global `sync` writes it to the Agent:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # Claude Code: share of the context window (skillListingBudgetFraction)
+  codex:
+    skills:
+      listing_budget: 8000   # Codex: tokens, up to 10000 (skills.max_context_tokens)
+```
+
+The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
+Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
+Claude Code's share is compared in characters at a 1M window (30,000 by default); a session on a 200K window
+gets a fifth of that and can hide descriptions without a warning. Codex's default is compared at 272K (5,440 tokens).
+Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
+Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
+`listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
+reported, never overwritten, and stays the limit compared, as the Agent's own value does when
+`listing_budget` is invalid or two targets set different values for one key. Each write keeps a backup of the replaced value and a journal under
+`listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
+`listing_budget` removes the key on the next `sync`. Project
+targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed; a sync run with the variable and one without
+it each write their directory, and both follow `listing_budget` until it is removed.
+Disabling unused skills is the other fix.
 
 ## Project Targets (`-p`)
 
@@ -126,6 +181,7 @@ projects:
 
 - Shows up in `sync`/`status`/`diff` as `<name>@<target>` (e.g. `shop-web@claude`). Tools sharing a folder (`.agents/skills`) are one target.
 - A missing folder is skipped with a warning, never recreated.
+- With agents on, a tool with no project agents folder (e.g. `codex`) gets none; when no tool of the project has one, `project add`/`edit`/`sync` warn `No agents folder: <tools>`.
 - `skillshare target` and `collect` ignore these; use `skillshare project` or the dashboard's Projects page.
 - MCP for the same folders lives under `mcp.projects` (see [mcp.md](mcp.md)).
 
@@ -144,6 +200,7 @@ skillshare project remove shop-web --yes --json
 skillshare project add ~/work/scratch --target claude --machine-local --dry-run
 skillshare project localize shop-web --dry-run --json
 skillshare project share scratch --dry-run --json
+skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run --json
 ```
 
 Always global (explicit `-g` accepted, `-p` rejected), even inside a project. Add requires
@@ -158,7 +215,21 @@ multiple patterns, use an empty value to clear. `--skills` / `--no-skills` and
 when it is omitted from the project. Enabling an existing resource keeps its settings.
 `--skills-mode` / `--agents-mode` accept merge, symlink or copy; an empty value inherits.
 `--skills-naming` accepts flat, standard or prefixed; empty inherits. There is no agents
-naming flag, and agents filters with symlink mode are rejected.
+naming flag, and agents filters with symlink mode are rejected. `--git-exclude` /
+`--no-git-exclude` set `git_exclude` (default: `projects_git_exclude`): each sync rewrites a
+`# BEGIN/END SKILLSHARE PROJECT <root>` block in the checkout's `info/exclude` listing what it
+delivered there (transform-extension outputs included); add/edit and dashboard saves rewrite
+it at once, `project remove` drops it; tracked paths are left out and `doctor` warns.
+
+A `projects:` entry can list `extras` with the fields of a top-level extra. `source` defaults
+to `projects/<name>` under the extras source (relative resolves against it); `targets` default
+to the folder (relative paths resolve against it and cannot leave it). They sync with
+`sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
+folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
+`project remove` restores their targets. Renaming the project moves the default source. A
+top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
+`skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
+relative to the folder; `remove --prune` clears what they delivered).
 
 `--dry-run` / `-n` previews add/edit/sync/remove/localize/share without writes or prompts. `--sync`
 on add/edit saves first and syncs only that project, without force. On sync failure,
@@ -166,6 +237,16 @@ exit 1 does not undo the saved registration: inspect `sync.failed` and retry wit
 `project sync`. List JSON is `{ "projects": [] }`, show JSON wraps `project`, and
 mutation JSON includes `action`, `project`, `applied`, `affected`, and `warnings`.
 No-op edits report `applied: false, unchanged: true`.
+
+`--scan DIR` (add only, repeatable, relative to the root) also registers each Git checkout
+below DIR (`.git` folder or worktree `.git` file) as an ordinary project with the same
+settings. Hidden folders below DIR, `node_modules` and links are skipped; missing or
+unreadable folders are skipped with a warning. It only adds:
+registered folders (root included) are `kept` or, with different settings, `skipped`;
+checkouts with their own `.skillshare/` are `skipped`. A name clash names the checkout
+from its path (`.worktrees/app-a` → `worktrees-app-a`). JSON adds a `scan` array of
+`root`, `path` (`.` for the root), `name`, `result`, and for a skipped folder
+`skip` and `reason`; with `--sync`, each row's `sync` and `error`. Rerun it after a new clone or worktree.
 
 Removal asks for confirmation unless `--yes` or previewing; JSON removal requires
 `--yes` unless previewing. Whole-folder links are removed; merge links become local
@@ -206,7 +287,7 @@ targets:
 
 **Pattern syntax:** `filepath.Match` globs — `*` matches any non-separator chars, `?` matches single char.
 
-**Precedence:** Include filters apply first (whitelist), then exclude filters remove from that set. No filters = all matching resources. Agent filters require a target with an agents path, and they are ignored in `symlink` mode.
+**Precedence:** Include filters apply first (whitelist), then exclude filters remove from that set. No filters = all matching resources. Agent filters require a target with an agents path, and they are ignored in `symlink` mode. `sync` and `doctor` warn when an include pattern matches nothing, or when exclude removes everything include selected (for example `include: [tdd]` with `exclude: ["t*"]`), since that target then receives nothing. An include list with an exclude pattern made only of `*` (such as `exclude: ["*"]`) is invalid config: sync skips the target, and the `target` and `project` commands and the dashboard refuse to save it.
 
 ## Skill-Level Targets
 
@@ -265,6 +346,6 @@ lock and reload after acquisition; other config writers remain outside it.
 
 ## Where projects are saved
 
-A project is saved in `config.yaml` (`origin: shared`, default) or in this machine's registry (`origin: local`). `project add --machine-local` saves on this machine only; `projects_storage: machine-local` in `config.yaml` makes that the default, and `add --shared` overrides it. Edits and removals stay where the project is saved; removing a `config.yaml` project removes it for every machine using that file. A local entry replaces the whole `config.yaml` entry at a normalized root (`sharedCopy: true` in JSON); removing it deletes only the local copy, the `config.yaml` version applies again (`remaining` in JSON), and `remove --shared` deletes both. `localize` copies a `config.yaml` project to this machine without detach, sync, or `config.yaml` changes. `share` moves a local project into `config.yaml` and deletes the local copy; when `config.yaml` has different settings it asks, and needs `--yes` with `--json`. Both repeat as noops. Exclusions saved by v0.29.0 stay until the project is added again. JSON adds `origin` and `originPath`. All project commands skip startup maintenance. Storage: `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`, otherwise `~/.local/state/skillshare/projects` on Unix or `%LOCALAPPDATA%\skillshare\state\projects` on Windows. Identity follows the resolved config destination, so config symlink aliases share state. Moving the destination starts fresh. Reads create nothing; invalid state fails closed. Duplicate names at distinct roots and duplicate normalized roots in one layer fail.
+A project is saved in `config.yaml` (`origin: shared`, default) or in this machine's registry (`origin: local`). `project add --machine-local` saves on this machine only; `projects_storage: machine-local` in `config.yaml` makes that the default, and `add --shared` overrides it. Edits and removals stay where the project is saved; removing a `config.yaml` project removes it for every machine using that file. A local entry replaces the whole `config.yaml` entry at a normalized root (`sharedCopy: true` in JSON); removing it deletes only the local copy, the `config.yaml` version applies again (`remaining` in JSON), and `remove --shared` deletes both. Removal keeps the folder's `mcp.projects` and `hooks.projects` entries and warns for each; delete them on the dashboard's Projects page or in `config.yaml`. `localize` copies a `config.yaml` project to this machine without detach, sync, or `config.yaml` changes. `share` moves a local project into `config.yaml` and deletes the local copy; when `config.yaml` has different settings it asks, and needs `--yes` with `--json`. Both repeat as noops. Exclusions saved by v0.29.0 stay until the project is added again. JSON adds `origin` and `originPath`. All project commands skip startup maintenance. Storage: `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`, otherwise `~/.local/state/skillshare/projects` on Unix or `%LOCALAPPDATA%\skillshare\state\projects` on Windows. Identity follows the resolved config destination, so config symlink aliases share state. Moving the destination starts fresh. Reads create nothing; invalid state fails closed. Duplicate names at distinct roots and duplicate normalized roots in one layer fail.
 
 The dashboard Convert action writes `config.yaml` and refuses locally hidden or overridden roots. Raw editor submissions are validated with the local overlay. Project mutations lock and reload; candidates reject changed shared/local snapshots before detach or write. General shared writers do not use this concurrency guard.

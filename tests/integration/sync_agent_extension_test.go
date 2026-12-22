@@ -259,3 +259,30 @@ func TestSync_AgentsExtension_PartialFailureStillPrunes(t *testing.T) {
 		t.Error("orphans should be pruned even when one agent fails")
 	}
 }
+
+// The local file was never written by skillshare, so a failed conversion must
+// not remove it, in the sync or in the prune that follows (#1474).
+func TestSync_AgentsExtension_FailureKeepsLocalFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{"guide.md": "ok", "notes.md": "FAIL"})
+	agentsPath := createAgentTarget(t, sb, "claude")
+	notes := filepath.Join(agentsPath, "notes.md")
+	sb.WriteFile(notes, "My own notes")
+	ext := writeAgentExtension(t, sb, "picky", "run: [\"sh\", \"-c\", \"grep -q FAIL \\\"$SS_SRC_PATH\\\" && exit 1; cat\"]\n")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      extension: "+ext+"\n"))
+
+	for range 2 { // the second run finds the manifest the first one wrote
+		sb.RunCLI("sync", "agents", "--json").AssertFailure(t)
+		if !sb.FileExists(notes) {
+			t.Fatal("the user's notes.md was removed")
+		}
+		if got := sb.ReadFile(notes); got != "My own notes" {
+			t.Fatalf("notes.md = %q, want the user's text", got)
+		}
+	}
+	if !sb.FileExists(filepath.Join(agentsPath, "guide.md")) {
+		t.Error("guide.md should still sync")
+	}
+}

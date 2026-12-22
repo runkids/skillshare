@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projects"
 	ssync "skillshare/internal/sync"
 )
 
@@ -175,7 +176,7 @@ func TestProjectReplacementParity(t *testing.T) {
 			if err := json.Unmarshal(listed.Body.Bytes(), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if len(envelope) != 5 || envelope["projects"] == nil || envelope["convertible"] == nil || envelope["tools"] == nil || string(envelope["storage"]) != `"shared"` {
+			if len(envelope) != 6 || envelope["projects"] == nil || envelope["convertible"] == nil || envelope["tools"] == nil || string(envelope["storage"]) != `"shared"` || string(envelope["gitExclude"]) != "false" {
 				t.Fatalf("list envelope: %s", listed.Body)
 			}
 			var paths map[string]string
@@ -371,5 +372,153 @@ func TestSaveProject_StorageFollowsSettingByDefault(t *testing.T) {
 	}
 	if rr := projectRequest(t, s, http.MethodGet, "/api/projects", ""); !strings.Contains(rr.Body.String(), `"origin":"local"`) {
 		t.Fatalf("project is not machine-local: %s", rr.Body)
+	}
+}
+
+func TestScanProjects_PreviewThenAdd(t *testing.T) {
+	s, src := newTestServer(t)
+	suite := filepath.Join(filepath.Dir(src), "suite")
+	for _, dir := range []string{"app-a/.git", ".worktrees/app-a", "docs"} {
+		if err := os.MkdirAll(filepath.Join(suite, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(suite, ".worktrees", "app-a", ".git"), []byte("gitdir: /elsewhere\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body := func(dryRun bool) string {
+		return `{"root":"` + suite + `","scan":[".",".worktrees","later"],"targets":["claude"],"skills":{"mode":"","include":[],"exclude":[]},"dryRun":` + map[bool]string{true: "true", false: "false"}[dryRun] + `}`
+	}
+	type scanReply struct {
+		Applied  bool                   `json:"applied"`
+		Rows     []map[string]string    `json:"rows"`
+		Warnings []projects.ScanWarning `json:"warnings"`
+	}
+	listed := func() int {
+		var list struct {
+			Projects []projectItem `json:"projects"`
+		}
+		json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &list)
+		return len(list.Projects)
+	}
+
+	rr := projectRequest(t, s, http.MethodPost, "/api/projects/scan", body(true))
+	var preview scanReply
+	if err := json.Unmarshal(rr.Body.Bytes(), &preview); err != nil || rr.Code != http.StatusOK {
+		t.Fatalf("preview: %d %s", rr.Code, rr.Body)
+	}
+	if preview.Applied || len(preview.Rows) != 3 || listed() != 0 {
+		t.Fatalf("preview wrote or missed rows: %+v, %d listed", preview, listed())
+	}
+	if len(preview.Warnings) != 1 || preview.Warnings[0].Kind != projects.ScanMissing || preview.Warnings[0].Folder != "later" {
+		t.Fatalf("warnings %+v", preview.Warnings)
+	}
+
+	rr = projectRequest(t, s, http.MethodPost, "/api/projects/scan", body(false))
+	var added scanReply
+	json.Unmarshal(rr.Body.Bytes(), &added)
+	if !added.Applied || listed() != 3 {
+		t.Fatalf("apply: %s, %d listed", rr.Body, listed())
+	}
+	paths := map[string]string{}
+	for _, row := range added.Rows {
+		paths[row["path"]] = row["name"]
+	}
+	if paths["."] != "suite" || paths["app-a"] != "app-a" || paths[".worktrees/app-a"] != "worktrees-app-a" {
+		t.Fatalf("rows %+v", added.Rows)
+	}
+
+	// A rescan, with the root given with a trailing separator, only keeps.
+	rr = projectRequest(t, s, http.MethodPost, "/api/projects/scan", strings.Replace(body(false), `"root":"`+suite, `"root":"`+suite+`/`, 1))
+	var again scanReply
+	json.Unmarshal(rr.Body.Bytes(), &again)
+	for _, row := range again.Rows {
+		if row["result"] != projects.ScanKept {
+			t.Fatalf("rescan: %s", rr.Body)
+		}
+	}
+	if again.Applied || listed() != 3 {
+		t.Fatalf("rescan: %s, %d listed", rr.Body, listed())
+	}
+}
+
+func TestScanProjects_RejectsBadRequests(t *testing.T) {
+	s, src := newTestServer(t)
+	suite := filepath.Join(filepath.Dir(src), "suite")
+	if err := os.MkdirAll(suite, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"no scan folder":      `{"root":"` + suite + `","scan":[],"targets":["claude"]}`,
+		"folder outside root": `{"root":"` + suite + `","scan":["../other"],"targets":["claude"]}`,
+		"bad filter":          `{"root":"` + suite + `","scan":["."],"targets":["claude"],"skills":{"mode":"","include":["["],"exclude":[]}}`,
+	} {
+		if rr := projectRequest(t, s, http.MethodPost, "/api/projects/scan", body); rr.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d %s", name, rr.Code, rr.Body)
+		}
+	}
+}
+
+// The dashboard does not edit a project's extras, so saving its other
+// settings keeps them.
+func TestSaveProject_KeepsExtras(t *testing.T) {
+	s, src := newTestServer(t)
+	root := filepath.Join(filepath.Dir(src), "app")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	raw := "source: " + src + "\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n"
+	if err := os.WriteFile(s.configPath(), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"create":false,"root":"` + root + `","targets":["codex"],"skills":{"mode":"merge","include":[],"exclude":[]},"gitExclude":null}`
+	if rr := projectRequest(t, s, http.MethodPut, "/api/projects", body); rr.Code != http.StatusOK {
+		t.Fatalf("save project: %d %s", rr.Code, rr.Body)
+	}
+	var out struct {
+		Projects []projects.Item `json:"projects"`
+	}
+	json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &out)
+	if len(out.Projects) != 1 || len(out.Projects[0].Extras) != 1 || out.Projects[0].Extras[0].Name != "instructions" {
+		t.Fatalf("extras after a save = %+v, want instructions kept", out.Projects)
+	}
+}
+
+// The dashboard sends back the gitExclude it listed, so an edit keeps it.
+func TestSaveProject_KeepsGitExclude(t *testing.T) {
+	s, src := newTestServer(t)
+	root := filepath.Join(filepath.Dir(src), "app")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	save := func(create, exclude string) {
+		t.Helper()
+		body := `{"create":` + create + `,"root":"` + root + `","targets":["claude"],"skills":{"mode":"merge","include":[],"exclude":[]},"gitExclude":` + exclude + `}`
+		if rr := projectRequest(t, s, http.MethodPut, "/api/projects", body); rr.Code != http.StatusOK {
+			t.Fatalf("save project: %d %s", rr.Code, rr.Body)
+		}
+	}
+	listed := func() projects.Item {
+		t.Helper()
+		var out struct {
+			Projects []projects.Item `json:"projects"`
+		}
+		json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &out)
+		if len(out.Projects) != 1 {
+			t.Fatalf("projects %+v", out.Projects)
+		}
+		return out.Projects[0]
+	}
+	save("true", "true")
+	if got := listed(); got.GitExclude == nil || !*got.GitExclude || !got.GitExcludeOn {
+		t.Fatalf("gitExclude = %v, on = %v, want true", got.GitExclude, got.GitExcludeOn)
+	}
+	save("false", "true")
+	if got := listed(); got.GitExclude == nil || !*got.GitExclude {
+		t.Fatalf("after an edit gitExclude = %v, want true", got.GitExclude)
+	}
+	save("false", "null")
+	if got := listed(); got.GitExclude != nil || got.GitExcludeOn {
+		t.Fatalf("gitExclude set = %v, on = %v, want unset and off (projects_git_exclude)", got.GitExclude != nil, got.GitExcludeOn)
 	}
 }

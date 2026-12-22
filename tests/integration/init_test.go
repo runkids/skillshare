@@ -40,6 +40,20 @@ func TestInit_Fresh_CreatesConfigAndSource(t *testing.T) {
 	}
 }
 
+// The agents folder appears with the first agent, not at init.
+func TestInit_Fresh_NoAgentsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+
+	result := sb.RunCLI("init", "--no-skill")
+	result.AssertSuccess(t)
+
+	if agents := filepath.Join(filepath.Dir(sb.SourcePath), "agents"); sb.FileExists(agents) {
+		t.Errorf("init should not create %s", agents)
+	}
+}
+
 func TestInit_WithSourceFlag_UsesCustomPath(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

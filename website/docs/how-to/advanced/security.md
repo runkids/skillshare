@@ -1,5 +1,6 @@
 ---
 sidebar_position: 10
+description: How to guard against AI skill supply-chain risks with skillshare audit, layered defenses, a security checklist, organizational policy and CI/CD integration.
 ---
 
 # Securing Your Skills
@@ -125,6 +126,7 @@ flowchart TD
 - **Tracked repo install gate** — fresh `--track` installs are audited across the whole cloned repository before acceptance
 - **Tracked repo update gate** — `skillshare update` pulls and audits an isolated candidate; rejection leaves the active checkout unchanged, and approval publishes the exact audited revision
 - **Integrity verification scope** — `content-*` hash checks run only when `file_hashes` metadata exists
+- **Interactive confirmation** — on a terminal, install and update list the findings at or above the threshold and ask before going on (default No); a yes records them as accepted, as `--force` does. Without a terminal, or with `--json`, they block. See [Interactive confirmation](/docs/reference/commands/install#interactive-confirmation)
 
 ## Security Checklist
 

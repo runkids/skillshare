@@ -1,8 +1,6 @@
 import { Fragment, useEffect, useRef, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight, Target } from 'lucide-react';
-import { useT } from '../i18n';
-import { useAvailableTargetsQuery } from '../hooks/useSharedQueries';
+import { Check, ChevronRight } from 'lucide-react';
 import { useHeldWhileClosing, useMenuPresence } from '../hooks/usePresence';
 
 /* ------------------------------------------------------------------ */
@@ -32,6 +30,10 @@ export interface ContextMenuItem {
   items?: ContextMenuSubItem[];
   /** Destructive action: red text, separated from the items above. */
   danger?: boolean;
+  /** An on/off option: announced as a checkbox in the menu. */
+  checked?: boolean;
+  /** A line above this item, for a group that is not destructive. */
+  separatorBefore?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -82,16 +84,40 @@ export function SkillContextMenu({
       left = Math.max(8, anchorPoint.x - rect.width);
     }
     // Grow out of the corner that touches the anchor, whichever way the menu flipped.
-    setPosition({ top, left, origin: `${top < anchorPoint.y ? 'bottom' : 'top'} ${left < anchorPoint.x ? 'right' : 'left'}` });
+    setPosition({
+      top,
+      left,
+      origin: `${top < anchorPoint.y ? 'bottom' : 'top'} ${left < anchorPoint.x ? 'right' : 'left'}`,
+    });
   }, [open, anchorPoint, align]);
 
-  // Close on Escape (submenu first, then parent)
+  // Keyboard users land on the first item, and focus goes back to the trigger once the menu closes.
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    const node = menuRef.current;
+    node?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
+    return () => {
+      if (!node?.isConnected || node.contains(document.activeElement)) back?.focus();
+    };
+  }, [open]);
+
+  // Close on Escape (submenu first, then parent); arrows move between items
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (expandedKey) setExpandedKey(null);
         else onClose();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const list = [
+          ...(menuRef.current?.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]') ?? []),
+        ];
+        if (list.length === 0) return;
+        e.preventDefault();
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        list[(at + step + list.length) % list.length].focus();
       }
     };
     document.addEventListener('keydown', handler);
@@ -113,11 +139,20 @@ export function SkillContextMenu({
   // propagate to underlying Links — first click only dismisses the menu.
   return createPortal(
     <>
-      {open && <div
-        className="fixed inset-0 z-[99]"
-        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
-        onContextMenu={(e) => { e.preventDefault(); onClose(); }}
-      />}
+      {open && (
+        <div
+          className="fixed inset-0 z-[99]"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onClose();
+          }}
+        />
+      )}
       <div
         ref={menuRef}
         {...menu.exitProps}
@@ -127,7 +162,9 @@ export function SkillContextMenu({
       >
         {shownItems.map((item, i) => (
           <Fragment key={item.key}>
-            {item.danger && !shownItems[i - 1]?.danger && i > 0 && <hr />}
+            {((item.danger && !shownItems[i - 1]?.danger) || item.separatorBefore) && i > 0 && (
+              <hr />
+            )}
             {item.items ? (
               <SubmenuTrigger
                 item={item}
@@ -143,17 +180,34 @@ export function SkillContextMenu({
               <button
                 type="button"
                 className={`${item.danger ? 'dng' : ''} ${item.description ? '!h-auto max-w-[340px] py-1.5' : ''}`}
-                role="menuitem"
-                onMouseDown={(e) => { e.preventDefault(); item.onSelect?.(); onClose(); }}
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  item.onSelect?.();
+                  onClose();
+                }}
+                // Enter or Space on a focused item: a mouse press already acted on mousedown.
+                onClick={(e) => {
+                  if (e.detail !== 0) return;
+                  item.onSelect?.();
+                  onClose();
+                }}
                 onMouseEnter={() => setExpandedKey(null)}
               >
-                {item.icon && <span className="w-4 shrink-0 flex items-center justify-center">{item.icon}</span>}
+                {item.icon && (
+                  <span className="w-4 shrink-0 flex items-center justify-center">{item.icon}</span>
+                )}
                 {item.description ? (
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className={item.mono ? 'font-mono' : ''}>{item.label}</span>
-                    <span className="text-xs font-normal leading-snug text-ink-3">{item.description}</span>
+                    <span className="text-xs font-normal leading-snug text-ink-3">
+                      {item.description}
+                    </span>
                   </span>
-                ) : item.label}
+                ) : (
+                  item.label
+                )}
               </button>
             )}
           </Fragment>
@@ -213,10 +267,19 @@ function SubmenuTrigger({
   // Hover intent: collapse after delay when mouse leaves
   const collapseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(collapseTimer.current), []);
-  const handleEnter = () => { clearTimeout(collapseTimer.current); onExpand(); };
-  const handleLeave = () => { collapseTimer.current = setTimeout(onCollapse, 180); };
-  const handleSubEnter = () => { clearTimeout(collapseTimer.current); };
-  const handleSubLeave = () => { collapseTimer.current = setTimeout(onCollapse, 180); };
+  const handleEnter = () => {
+    clearTimeout(collapseTimer.current);
+    onExpand();
+  };
+  const handleLeave = () => {
+    collapseTimer.current = setTimeout(onCollapse, 180);
+  };
+  const handleSubEnter = () => {
+    clearTimeout(collapseTimer.current);
+  };
+  const handleSubLeave = () => {
+    collapseTimer.current = setTimeout(onCollapse, 180);
+  };
 
   return (
     <>
@@ -231,106 +294,46 @@ function SubmenuTrigger({
         onMouseLeave={handleLeave}
         onClick={handleEnter}
       >
-        {item.icon && <span className="w-4 shrink-0 flex items-center justify-center">{item.icon}</span>}
+        {item.icon && (
+          <span className="w-4 shrink-0 flex items-center justify-center">{item.icon}</span>
+        )}
         <span className="flex-1">{item.label}</span>
         <ChevronRight size={14} className="shrink-0 text-ink-3" />
       </button>
 
       {/* Submenu panel — portaled to body to escape parent's transform containing block */}
-      {expanded && subPos && createPortal(
-        <div
-          {...(closing ? { inert: true, 'aria-hidden': true } : {})}
-          className={`ss-menu fixed z-[101] !w-auto min-w-[176px] max-h-64 overflow-y-auto ${closing ? 'animate-dropdown-out' : ''}`}
-          style={{ top: subPos.top, left: subPos.left }}
-          role="menu"
-          onMouseEnter={handleSubEnter}
-          onMouseLeave={handleSubLeave}
-        >
-          {item.items?.map((sub) => (
-            <button
-              type="button"
-              key={sub.key}
-              role="menuitemradio"
-              aria-checked={!!sub.selected}
-              onMouseDown={(e) => { e.preventDefault(); sub.onSelect(); onClose(); }}
-            >
-              <span className="w-4 shrink-0 flex items-center justify-center">{sub.selected && <Check size={14} />}</span>
-              <span className={sub.selected ? 'font-semibold' : ''}>{sub.label}</span>
-            </button>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {expanded &&
+        subPos &&
+        createPortal(
+          <div
+            {...(closing ? { inert: true, 'aria-hidden': true } : {})}
+            className={`ss-menu fixed z-[101] !w-auto min-w-[176px] max-h-64 overflow-y-auto ${closing ? 'animate-dropdown-out' : ''}`}
+            style={{ top: subPos.top, left: subPos.left }}
+            role="menu"
+            onMouseEnter={handleSubEnter}
+            onMouseLeave={handleSubLeave}
+          >
+            {item.items?.map((sub) => (
+              <button
+                type="button"
+                key={sub.key}
+                role="menuitemradio"
+                aria-checked={!!sub.selected}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  sub.onSelect();
+                  onClose();
+                }}
+              >
+                <span className="w-4 shrink-0 flex items-center justify-center">
+                  {sub.selected && <Check size={14} />}
+                </span>
+                <span className={sub.selected ? 'font-semibold' : ''}>{sub.label}</span>
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  TargetMenu — convenience wrapper for "Set Target" action          */
-/* ------------------------------------------------------------------ */
-
-interface TargetMenuProps {
-  currentTargets: string[] | null;  // null = All
-  isUniform?: boolean;              // for folders
-  showTargets?: boolean;
-  /** Menu item label. Defaults to "Available in...". */
-  label?: string;
-  /** Additional flat action items appended after the target submenu (e.g. Uninstall). */
-  extraItems?: ContextMenuItem[];
-  /** List the targets directly instead of behind an "Available in" submenu. */
-  flat?: boolean;
-  onSelect: (target: string | null) => void;
-  anchorPoint?: { x: number; y: number };
-  open: boolean;
-  onClose: () => void;
-}
-
-export default function TargetMenu({
-  currentTargets,
-  isUniform = true,
-  showTargets = true,
-  label = 'Available in...',
-  extraItems,
-  flat = false,
-  onSelect,
-  anchorPoint,
-  open,
-  onClose,
-}: TargetMenuProps) {
-  const t = useT();
-  const { data: availableData } = useAvailableTargetsQuery({ enabled: open });
-
-  const targets = (availableData?.targets ?? []).filter((t) => t.installed);
-  const isAllSelected = isUniform && (!currentTargets || currentTargets.length === 0);
-
-  const targetItems: ContextMenuSubItem[] = [
-    {
-      key: '__all__',
-      label: t('targetMenu.allTargets'),
-      selected: isAllSelected,
-      onSelect: () => onSelect(null),
-    },
-    ...targets.map((t) => ({
-      key: t.name,
-      label: t.name,
-      selected: isUniform && currentTargets?.length === 1 && currentTargets[0] === t.name,
-      onSelect: () => onSelect(t.name),
-    })),
-  ];
-
-  const items: ContextMenuItem[] = flat
-    ? targetItems.map((sub) => ({ key: sub.key, label: sub.label, icon: sub.selected ? <Check size={14} /> : <span />, onSelect: sub.onSelect }))
-    : showTargets ? [{ key: 'set-target', label, icon: <Target size={14} />, items: targetItems }] : [];
-  items.push(...(extraItems ?? []));
-
-  if (items.length === 0) return null;
-
-  return (
-    <SkillContextMenu
-      items={items}
-      anchorPoint={anchorPoint}
-      open={open}
-      onClose={onClose}
-    />
   );
 }

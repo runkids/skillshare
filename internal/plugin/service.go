@@ -12,6 +12,12 @@ import (
 	"strings"
 )
 
+// herdrPlaceable reports whether a request adds one mod to Herdr app only, the
+// only add that can also put the mod's panel into Herdr's layout.
+func herdrPlaceable(r Request) bool {
+	return r.Action == "add" && r.Entry == "" && len(r.Plugins) == 0 && !isNpmSource(r.Source) && slices.Equal(r.Targets, []string{"herdr-app"})
+}
+
 func hash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 
 func (s *Service) managedRoot() string {
@@ -34,7 +40,13 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 			continue
 		}
 		if candidate.Problem != "" || !slices.Contains(candidate.Targets, agent) {
+			if problem := candidate.TargetInfo[agent].Problem; problem != "" {
+				return &candidate, fmt.Errorf("Updated source no longer provides a compatible native plugin: %s", problem)
+			}
 			return &candidate, fmt.Errorf("Updated source no longer provides a compatible native plugin")
+		}
+		if folder := candidate.TargetInfo[agent].GitSubdir; folder != nil {
+			return &candidate, folder.changedSource(name)
 		}
 		return &candidate, nil
 	}
@@ -43,12 +55,24 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 
 func (s *Service) validate(r Request) error {
 	switch r.Action {
-	case "add", "import", "unimport", "sync", "remove", "update", "check", "enable", "disable":
+	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable":
 	default:
 		return fmt.Errorf("unknown plugin action %q", r.Action)
 	}
 	if r.Name != "" && !namePattern.MatchString(r.Name) {
 		return fmt.Errorf("invalid package name")
+	}
+	if len(r.Names) != 0 {
+		if r.Name != "" || r.All || r.Action != "remove" && r.Action != "enable" && r.Action != "disable" {
+			return fmt.Errorf("several package names are only supported for remove, enable or disable")
+		}
+		seen := make(map[string]bool, len(r.Names))
+		for _, name := range r.Names {
+			if !namePattern.MatchString(name) || seen[name] {
+				return fmt.Errorf("invalid or duplicate package name %q", name)
+			}
+			seen[name] = true
+		}
 	}
 	if r.Source != "" && r.Action != "add" {
 		return fmt.Errorf("source is only valid for add")
@@ -65,10 +89,22 @@ func (s *Service) validate(r Request) error {
 	if r.Plugin != "" && r.Action != "add" && r.Action != "import" {
 		return fmt.Errorf("plugin selector is only valid for add or import")
 	}
+	if r.Share && r.Action != "import" {
+		return fmt.Errorf("share is only valid for import")
+	}
+	if r.MachineLocal && r.Action != "enable" && r.Action != "disable" {
+		return fmt.Errorf("machine-local is only valid for enable or disable")
+	}
+	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
+		return fmt.Errorf("accept-native is only valid for sync or update")
+	}
 	seen := map[string]bool{}
 	targets := s.targets()
 	for _, t := range r.Targets {
 		if !slices.Contains(targets, t) {
+			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
+			}
 			return fmt.Errorf("unsupported plugin target %q", t)
 		}
 		if seen[t] {
@@ -76,18 +112,41 @@ func (s *Service) validate(r Request) error {
 		}
 		seen[t] = true
 	}
+	if len(r.Plugins) != 0 {
+		if r.Action != "add" || r.Plugin != "" || r.Name != "" || r.Entry != "" || r.HerdrPanel || isNpmSource(r.Source) || !slices.Equal(r.Targets, []string{"herdr-app"}) {
+			return fmt.Errorf("batch selection only supports adding Herdr mods by their source names")
+		}
+		names := make(map[string]bool, len(r.Plugins))
+		for _, name := range r.Plugins {
+			key := strings.ToLower(name)
+			if !namePattern.MatchString(name) || names[key] {
+				return fmt.Errorf("invalid or duplicate Herdr mod name %q", name)
+			}
+			names[key] = true
+		}
+	}
 	if r.Action == "add" && r.Source == "" {
 		return fmt.Errorf("add requires a source")
+	}
+	if r.HerdrPanel && !herdrPlaceable(r) {
+		return fmt.Errorf("Herdr layout placement requires adding one mod to Herdr app")
 	}
 	if r.Action == "add" && isNpmSource(r.Source) {
 		if !validNpmSource(r.Source) {
 			return fmt.Errorf("invalid npm source; use npm:<package> or npm:<package>@<version>")
 		}
-		if r.SourceRef != "" || r.Entry != "" || r.Plugin != "" {
+		// OMP installs a plugin from the package's tarball, so a selector chooses among several.
+		omp := slices.ContainsFunc(r.Targets, func(t string) bool { return s.agentOf(t) == "omp" })
+		if r.SourceRef != "" || r.Entry != "" || r.Plugin != "" && !omp {
 			return fmt.Errorf("an npm source takes no source ref, entry or plugin selector")
 		}
 		if len(r.Targets) == 0 {
-			return fmt.Errorf("npm packages are installed by Pi; choose a Pi target")
+			return fmt.Errorf("npm packages are installed by Pi or Oh My Pi; choose one of their targets")
+		}
+		if omp {
+			if err := ompNpmSpecError(r.Source); err != nil {
+				return err
+			}
 		}
 	}
 	if r.Action == "import" && s.agentOf(r.From) == "omp" && !validID(r.Plugin) && ompPackageName.MatchString(r.Plugin) {
@@ -110,11 +169,14 @@ func (s *Service) validate(r Request) error {
 	if r.Action == "update" && r.Name == "" && !r.All {
 		return fmt.Errorf("update requires a package name or --all")
 	}
-	if (r.Action == "unimport" || r.Action == "remove" || r.Action == "enable" || r.Action == "disable") && r.Name == "" {
+	if (r.Action == "unimport" || r.Action == "manage" || r.Action == "remove" || r.Action == "enable" || r.Action == "disable") && r.Name == "" && len(r.Names) == 0 {
 		return fmt.Errorf("%s requires a package name", r.Action)
 	}
 	if r.Action == "unimport" && len(r.Targets) == 0 {
 		return agentError{key: "plugins.error.unimportTargetRequired", message: "unimport requires --target to select a local import receipt"}
+	}
+	if r.Action == "manage" && len(r.Targets) == 0 {
+		return agentError{key: "plugins.error.manageTargetRequired", message: "manage requires a target to select a local import"}
 	}
 	return nil
 }
@@ -164,6 +226,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		own = append(own, r.Name)
 	}
 	s.adoptLegacy(d, host, own...)
+	// A source replacement previews its install as if the binding it replaces were already
+	// cleaned up. adoptLegacy recomposes the packages, so the mark is set after it.
+	if r.replacing != "" {
+		if b, ok := d.packages[r.Name].Bindings[r.replacing]; ok {
+			b.Cleanup = true
+			d.packages[r.Name].Bindings[r.replacing] = b
+		}
+	}
 	// ownMarket reports whether the marketplace Skillshare registered for b is still in place.
 	ownMarket := func(target string, b Binding) bool {
 		_, market, _ := strings.Cut(b.ID, "@")
@@ -177,6 +247,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	appendPrepared := func(c Change) {
 		if c.Action == "blocked" {
 			p.Blocked = true
+		}
+		if c.MessageKey == SkipCLIMissingKey && !slices.Contains(p.SkippedTargets, c.Target) {
+			p.SkippedTargets = append(p.SkippedTargets, c.Target)
 		}
 		p.Changes = append(p.Changes, c)
 	}
@@ -197,7 +270,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 		return Installed{}, false
 	}
-	if r.Action == "add" && isNpmSource(r.Source) {
+	// Pi downloads an npm package itself; OMP installs the copy Skillshare downloads and lists,
+	// through the generic source path below.
+	addTargets := r.Targets
+	npmAdd := r.Action == "add" && isNpmSource(r.Source)
+	if npmAdd {
+		var piTargets []string
+		addTargets = nil
+		for _, target := range r.Targets {
+			if s.agentOf(target) == "omp" {
+				addTargets = append(addTargets, target)
+			} else {
+				piTargets = append(piTargets, target)
+			}
+		}
 		name := r.Name
 		if name == "" {
 			if name = logicalName(r.Source); name == "" {
@@ -211,7 +297,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 		}
 		slices.Sort(others)
-		for _, target := range slices.Compact(slices.Sorted(slices.Values(r.Targets))) {
+		for _, target := range slices.Compact(slices.Sorted(slices.Values(piTargets))) {
 			owner := ""
 			for _, other := range others {
 				if b, ok := d.packages[other].Bindings[target]; ok && sameNpmPackage(b.ID, r.Source) {
@@ -239,116 +325,211 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			c.piRecordAfter = c.Action == "install" && filtered(c.ID)
 			appendChange(c)
 		}
-	} else if r.Action == "add" {
+	}
+	if r.Action == "add" && (!npmAdd || len(addTargets) != 0) {
 		discovered, err := s.discover(ctx, r.Source, r.SourceRef, r.Entry)
+		if key, _ := ErrorKey(err); npmAdd && key == "plugins.error.noPluginSource" {
+			discovered, err = &Discovery{}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
-		var candidate *Candidate
-		for _, c := range discovered.Candidates {
-			if c.Name == r.Plugin || (r.Plugin == "" && len(discovered.Candidates) == 1) {
-				cc := c
-				candidate = &cc
-				break
-			}
+		selectors := r.Plugins
+		if len(selectors) == 0 {
+			selectors = []string{r.Plugin}
 		}
-		if candidate == nil {
-			return nil, fmt.Errorf("choose a plugin from this source using --plugin")
+		if npmAdd && len(discovered.Candidates) == 0 {
+			// Nothing in the package for OMP; Pi's rows above still stand.
+			for _, target := range addTargets {
+				appendChange(ompNpmNoPlugin(Change{Name: npmPackageName(r), Target: target}))
+			}
+			selectors = nil
 		}
-		c := *candidate
-		name := r.Name
-		if name == "" {
-			name = c.Name
-		}
-		pack, exists := d.packages[name]
-		// The recorded source is where Agents are bound from later. It does not stop one Agent
-		// from using another distribution under the same name.
-		otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef)
-		if len(r.Targets) == 0 {
-			// Only record the package; Agents are bound later from the same source.
-			change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
-			if slices.Contains(c.Targets, "codex") {
-				change.Logo = c.TargetInfo["codex"].Logo
-			}
-			if c.Problem != "" || len(c.Targets) == 0 {
-				change.Action = "blocked"
-				change.Message = c.Problem
-				if change.Message == "" {
-					change.Message = "No Agent can use this plugin."
+		for _, selector := range selectors {
+			idx := slices.IndexFunc(discovered.Candidates, func(c Candidate) bool {
+				return c.Name == selector || (selector == "" && len(discovered.Candidates) == 1)
+			})
+			if idx < 0 {
+				if len(r.Plugins) != 0 {
+					return nil, fmt.Errorf("Herdr mod %q was not found in the source; find plugins again", selector)
 				}
-			} else if otherSource {
-				change.Action = "blocked"
-				change.Message = "Package already uses a different source; choose another name or remove it first."
-			} else if exists {
-				change.Action = "noop"
+				return nil, fmt.Errorf("choose a plugin from this source using --plugin")
 			}
-			p.Blocked = change.Action == "blocked"
-			p.Changes = append(p.Changes, change)
-		}
-		for _, target := range slices.Compact(slices.Sorted(slices.Values(r.Targets))) {
-			agent := s.agentOf(target)
-			// Name the plugin so native marketplace lists show what Skillshare added.
-			digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
-			market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
-			b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
-			switch agent {
-			case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "kimi", "hermes", "devin":
-				b.ID = c.Name
-			case "omp":
-				// omp caps marketplace names at 64 characters, so the plugin name is left out.
-				b.ID = c.Name + "@skillshare-" + digest
-			case "pi":
-				b.ID = filepath.Join(s.snapshotPath(b, target), "content", filepath.FromSlash(c.pathFor(agent)))
-			case "opencode":
-				b.Entry = c.Entry
-				path := filepath.Join(s.snapshotPath(b, target), "content", filepath.FromSlash(c.pathFor(agent)))
-				if !openCode2(host(target).Version) {
-					path = filepath.Join(path, c.Entry)
-				}
-				b.ID = fileURL(path)
+			c := discovered.Candidates[idx]
+			if len(r.Plugins) != 0 && c.TargetInfo["herdr-app"].Entry != "" {
+				return nil, fmt.Errorf("%q is a Herdr launcher, not a mod", c.Name)
 			}
-			recipe := declareBinding(b)
-			change := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "install", Components: b.Components, recipe: &recipe, sourceVersion: &c.Version}
-			if c.Problem != "" || !slices.Contains(c.Targets, agent) {
-				change.Action = "blocked"
-				change.Message = c.Problem
-				if info, ok := c.TargetInfo[agent]; ok && info.Problem != "" {
-					change.Message = info.Problem
-				}
-				if change.Message == "" {
-					change.Message = "No native manifest for this target; plugin components will not be silently converted or omitted."
+			name := r.Name
+			if npmAdd {
+				// Pi and OMP share the package an npm source names.
+				name = npmPackageName(r)
+			}
+			if name == "" {
+				name = c.Name
+			}
+			folder := c.TargetInfo["claude"].GitSubdir
+			catalog := discovered
+			// Keep the catalog when other Agents have their own distributions.
+			if folder != nil && c.Problem == "" && len(addTargets) == 0 && len(c.Targets) == 1 {
+				catalog, c, err = s.subdirPackage(ctx, *folder, c.Name)
+				if err != nil {
+					return nil, err
 				}
 			}
-			if agent == "opencode" {
-				problem := c.TargetInfo[agent].openCodeV1Error
-				if openCode2(host(target).Version) {
-					problem = c.TargetInfo[agent].openCodeV2Error
+			pack, exists := d.packages[name]
+			// The recorded source is where Agents are bound from later. It does not stop one Agent
+			// from using another distribution under the same name.
+			otherSource := pack.Source != "" && (pack.Source != catalog.Source || pack.Plugin != c.Name || pack.SourceRef != catalog.SourceRef)
+			if len(addTargets) == 0 {
+				// Only record the package; Agents are bound later from the same source.
+				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: catalog.Source, SourceRef: catalog.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
+				if slices.Contains(c.Targets, "codex") {
+					change.Logo = c.TargetInfo["codex"].Logo
 				}
-				if problem != "" {
-					change.Action, change.Message = "blocked", problem
-				}
-			}
-			if old, ok := d.packages[name].Bindings[target]; ok && old.ID != "" && !old.Cleanup {
-				if old.Source == b.Source && old.Plugin == b.Plugin && old.SourceRef == b.SourceRef || d.intent[name].Bindings[target].Source == b.Source && d.intent[name].Bindings[target].Plugin == b.Plugin && d.intent[name].Bindings[target].SourceRef == b.SourceRef {
-					change.Binding = old
-					change.ID = old.ID
-					if _, ok := find(target, old.ID); ok && change.Action != "blocked" {
-						change.Action = "noop"
-					}
-				} else {
+				if c.Problem != "" || len(c.Targets) == 0 {
 					change.Action = "blocked"
-					change.Message = "Package already has a different binding for this target; choose another name or remove it first."
+					change.Message = c.Problem
+					if change.Message == "" {
+						change.Message = "No Agent can use this plugin."
+					}
+				} else if otherSource {
+					change.Action = "blocked"
+					change.Message = "Package already uses a different source; choose another name or remove it first."
+				} else if exists {
+					change.Action = "noop"
+				}
+				p.Blocked = change.Action == "blocked"
+				p.Changes = append(p.Changes, change)
+			}
+			for _, target := range slices.Compact(slices.Sorted(slices.Values(addTargets))) {
+				agent := s.agentOf(target)
+				discovered, c := catalog, c
+				fromFolder := agent == "claude" && folder != nil && c.Problem == ""
+				if fromFolder {
+					if r.reconciling {
+						return nil, folder.changedSource(c.Name)
+					}
+					discovered, c, err = s.subdirPackage(ctx, *folder, c.Name)
+					if err != nil {
+						return nil, err
+					}
+				}
+				// Name the plugin so native marketplace lists show what Skillshare added.
+				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
+				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
+				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
+				switch agent {
+				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
+					b.ID = c.Name
+				case "herdr-app":
+					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
+				case "omp":
+					// omp caps marketplace names at 64 characters, so the plugin name is left out.
+					b.ID = c.Name + "@skillshare-" + digest
+				case "pi":
+					b.ID = filepath.Join(s.snapshotPath(b, target), "content", filepath.FromSlash(c.pathFor(agent)))
+				case "opencode":
+					b.Entry = c.Entry
+					path := filepath.Join(s.snapshotPath(b, target), "content", filepath.FromSlash(c.pathFor(agent)))
+					if !openCode2(host(target).Version) {
+						path = filepath.Join(path, c.Entry)
+					}
+					b.ID = fileURL(path)
+				}
+				recipe := declareBinding(b)
+				change := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "install", Components: b.Components, recipe: &recipe, sourceVersion: &c.Version}
+				if c.Problem != "" || !slices.Contains(c.Targets, agent) {
+					change.Action = "blocked"
+					change.Message = c.Problem
+					if info, ok := c.TargetInfo[agent]; ok && info.Problem != "" {
+						change.Message = info.Problem
+					}
+					if change.Message == "" {
+						change.Message = "No native manifest for this target; plugin components will not be silently converted or omitted."
+					}
+					// Only a package with nothing for OMP at all; any other refusal keeps its reason.
+					if _, found := c.TargetInfo[agent]; npmAdd && agent == "omp" && !found {
+						change = ompNpmNoPlugin(change)
+					}
+				}
+				if agent == "opencode" {
+					problem := c.TargetInfo[agent].openCodeV1Error
+					if openCode2(host(target).Version) {
+						problem = c.TargetInfo[agent].openCodeV2Error
+					}
+					if problem != "" {
+						change.Action, change.Message = "blocked", problem
+					}
+				}
+				if old, ok := d.packages[name].Bindings[target]; ok && old.ID != "" && !old.Cleanup {
+					if old.Source == b.Source && old.Plugin == b.Plugin && old.SourceRef == b.SourceRef || d.intent[name].Bindings[target].Source == b.Source && d.intent[name].Bindings[target].Plugin == b.Plugin && d.intent[name].Bindings[target].SourceRef == b.SourceRef {
+						change.Binding = old
+						change.ID = old.ID
+						if _, ok := find(target, old.ID); ok && change.Action != "blocked" {
+							change.Action = "noop"
+						}
+					} else {
+						change.Action = "blocked"
+						change.Message = "Package already has a different binding for this target; choose another name or remove it first."
+						if fromFolder && old.ID != b.ID {
+							change = claudeIDChange(change, old.ID)
+						}
+					}
+				}
+				if len(r.Plugins) != 0 && otherSource {
+					change.Action = "blocked"
+					change.Message = "Package already uses a different source; add this mod individually with a different name."
+				}
+				if change.Action == "install" {
+					change = existingNativeSourceChange(change, host(target).Installed, agent, c.TargetInfo[agent].Marketplace, d.intent[name].Bindings[target].Source, d.packages[name].Bindings[target])
+				}
+				if _, ok := find(target, change.ID); ok && change.Action == "install" && !(d.packages[name].Bindings[target].Cleanup && d.packages[name].Bindings[target].ID == change.ID) {
+					change.Action = "blocked"
+					change.Message = "A native installation already uses this identity; import it explicitly instead of replacing it."
+					change.MessageKey = "plugins.note.identityInUse"
+					if agent == "herdr-app" {
+						change.Message = "A Herdr mod or launcher named " + change.ID + " already exists and is not managed by Skillshare; move it aside before adding"
+						change.MessageKey, change.MessageArgs = "plugins.note.herdrIdentityInUse", map[string]string{"id": change.ID}
+					}
+				}
+				if fromFolder {
+					if len(catalog.Candidates[idx].Targets) > 1 {
+						change.catalog = &declaration{Source: catalog.Source, SourceRef: catalog.SourceRef, Plugin: c.Name, Entry: r.Entry}
+					}
+					if change.Message == "" {
+						change.Message = folder.String()
+					}
+				}
+				appendChange(change)
+			}
+			auto := r.HerdrAuto && !r.HerdrPanel && herdrPlaceable(r)
+			if (r.HerdrPanel || auto) && !p.Blocked {
+				switch dock := c.TargetInfo["herdr-app"].HerdrDock; {
+				case supportsHerdrPanel(r.Source, c.Name):
+					p.HerdrPanel, err = s.previewHerdrPanel(ctx, d)
+				case dock != nil:
+					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, d, c.Name, *dock)
+				case r.HerdrPanel:
+					err = fmt.Errorf("mod %q does not declare a supported Herdr dock", c.Name)
+				}
+				if err != nil && auto {
+					// Placing is a convenience here: the files still go in.
+					p.HerdrPanel = nil
+					switch key, args := ErrorKey(err); {
+					case key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key:
+						p.HerdrNote, p.HerdrNoteKey = "Herdr is not open on this computer, so the panel was not added. Open Herdr and add the mod again to show it.", "plugins.note.herdrNotOpen"
+					case key != "":
+						// Skillshare's own reason is translated as itself.
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), key, args
+					default:
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), "plugins.note.herdrLayoutUnchanged", map[string]string{"reason": err.Error()}
+					}
+					err = nil
+				}
+				if err != nil {
+					return nil, err
 				}
 			}
-			if change.Action == "install" {
-				change = existingNativeSourceChange(change, host(target).Installed, agent, c.TargetInfo[agent].Marketplace, d.intent[name].Bindings[target].Source, d.packages[name].Bindings[target])
-			}
-			if _, ok := find(target, change.ID); ok && change.Action == "install" && !(d.packages[name].Bindings[target].Cleanup && d.packages[name].Bindings[target].ID == change.ID) {
-				change.Action = "blocked"
-				change.Message = "A native installation already uses this identity; import it explicitly instead of replacing it."
-				change.MessageKey = "plugins.note.identityInUse"
-			}
-			appendChange(change)
 		}
 	} else if r.Action == "import" {
 		installed, ok := find(r.From, r.Plugin)
@@ -365,13 +546,25 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				return nil, fmt.Errorf("use --name to choose a logical package name for this native identifier")
 			}
 		}
-		if agent := s.agentOf(r.From); agent == "cursor" || agent == "antigravity" {
+		if agent := s.agentOf(r.From); agent == "cursor" || agent == "antigravity" || agent == "herdr-app" {
 			return nil, fmt.Errorf("Local directory plugins can be added from source; importing existing or marketplace installations is not supported")
 		}
 		if installed.Filtered && s.agentOf(r.From) != "pi" {
 			return nil, fmt.Errorf("this native entry has resource filters or options; manage it in the native client to preserve those settings")
 		}
 		b := Binding{ID: installed.ID, Version: installed.Version, Imported: true}
+		share := ""
+		if r.Share {
+			if !nativeShareAgent(s.agentOf(r.From)) {
+				return nil, fmt.Errorf("--share is only supported for Claude and Codex plugins")
+			}
+			_, market, _ := strings.Cut(installed.ID, "@")
+			var err error
+			if share, err = s.sharedMarketplace(ctx, r.From, market); err != nil {
+				return nil, err
+			}
+			b.Native = installed.ID
+		}
 		if old, ok := d.packages[name].Bindings[r.From]; ok {
 			if old.ID != "" && old.ID != b.ID {
 				return nil, fmt.Errorf("package already manages a different plugin")
@@ -381,7 +574,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				old.Version = installed.Version
 			}
 			decl, declared := d.intent[name].Bindings[r.From]
-			if declared && !decl.Imported && old.ID == "" {
+			// Sharing replaces the declared recipe, so the install need not match it.
+			if declared && !decl.Imported && old.ID == "" && !r.Share {
 				matches, err := s.importMatchesRecipe(ctx, r.From, installed, decl)
 				if err != nil {
 					return nil, err
@@ -391,11 +585,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 			}
 
-			if old.ID != "" && declared && !decl.Imported {
+			if old.ID != "" && declared && !decl.Imported && !r.Share {
 				b = old
 			}
 		}
 		change := Change{Name: name, Target: r.From, ID: b.ID, Binding: b, Action: "import", Message: "Record the existing native installation locally; shared recipes, content and enabled state stay unchanged.", MessageKey: "plugins.note.localImportRecorded"}
+		if r.Share {
+			change.nativeShare, change.nativeMarket = installed.ID, share
+			change.Message, change.MessageKey = "Record the existing native installation, and share its ID so other machines install it from the same marketplace.", "plugins.note.nativeShared"
+		}
 		if installed.Filtered && !d.packages[name].Bindings[r.From].ContextChanged {
 			if err := s.preparePiRegistration(ctx, &change); err != nil {
 				return nil, err
@@ -403,10 +601,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 
 		appendChange(change)
-	} else {
+	} else if r.Action != "add" {
+		// The packages the request names; none named means every package.
+		picked := r.Names
 		if r.Name != "" {
-			if _, ok := d.packages[r.Name]; !ok {
-				return nil, fmt.Errorf("plugin package %q not found", r.Name)
+			picked = []string{r.Name}
+		}
+		for _, name := range picked {
+			if _, ok := d.packages[name]; !ok {
+				return nil, fmt.Errorf("plugin package %q not found", name)
 			}
 		}
 		names := make([]string, 0, len(d.packages))
@@ -415,7 +618,17 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 		slices.Sort(names)
 		for _, name := range names {
-			if r.Name != "" && r.Name != name {
+			if len(picked) > 0 && !slices.Contains(picked, name) {
+				continue
+			}
+			if r.Action == "manage" {
+				changes, err := s.manageChanges(ctx, r, d, host, name)
+				if err != nil {
+					return nil, err
+				}
+				for _, c := range changes {
+					appendPrepared(c)
+				}
 				continue
 			}
 			if r.Action == "unimport" {
@@ -425,13 +638,32 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 				}
 			}
+			// enable and disable toggle a binding the package has; they never add one (#1170).
+			if r.Action == "enable" || r.Action == "disable" {
+				for _, target := range r.Targets {
+					if _, ok := d.packages[name].Bindings[target]; ok {
+						continue
+					}
+					if r.Action == "disable" {
+						return nil, agentError{key: "plugins.error.disableTargetMissing", message: fmt.Sprintf("%s has no %s binding; there is nothing to disable", name, target), args: map[string]string{"name": name, "target": target}}
+					}
+					command := s.addBindingCommand(d.intent[name], name, target)
+					return nil, agentError{key: "plugins.error.enableTargetMissing", message: fmt.Sprintf("%s has no %s binding; add it with %s", name, target, command), args: map[string]string{"name": name, "target": target, "command": command}}
+				}
+			}
 			for _, target := range slices.Sorted(maps.Keys(d.packages[name].Bindings)) {
 				b, ok := d.packages[name].Bindings[target]
 				if !ok || (len(r.Targets) > 0 && !slices.Contains(r.Targets, target)) {
 					continue
 				}
 				agent := s.agentOf(target)
+				if agent == "herdr-app" && (r.Action != "remove" && r.Action != "uninstall") && host(target).Status == HostMissing {
+					p.Changes = append(p.Changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "skip", Message: "Herdr app home is absent; skipped.", MessageKey: "plugins.note.herdrHomeSkipped"})
+					continue
+				}
 				decl, declared := d.intent[name].Bindings[target]
+				// Plan with this machine's selection; only intent writes keep the shared one.
+				decl.Sync = b.Sync
 
 				if r.Action == "update" && r.SourceRef != "" {
 					if decl.Source == "" || decl.Imported || isNpmSource(decl.Source) {
@@ -453,7 +685,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					selected := r.Action == "enable"
 					b.Sync = &selected
-					p.Changes = append(p.Changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "selection", Message: "Save sync selection only. Run sync to install or remove this managed target.", MessageKey: "plugins.note.selection"})
+					c := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "selection", Message: "Save sync selection only. Run sync to install or remove this managed target.", MessageKey: "plugins.note.selection"}
+					// What other machines get; choosing that here drops the override instead (#1169).
+					shared := Binding{Sync: d.intent[name].Bindings[target].Sync}.Selected()
+					c.Binding.MachineLocal, c.Binding.SharedSync = false, nil
+					switch {
+					case r.MachineLocal && selected == shared:
+						c.Message, c.MessageKey = "Follow shared config on this machine again; shared config is unchanged. Run sync to install or remove this target here.", "plugins.note.localSelectionCleared"
+					case r.MachineLocal:
+						c.Binding.MachineLocal, c.Binding.SharedSync = true, &shared
+						c.Message, c.MessageKey = "Save this machine's selection only; shared config is unchanged. Run sync to install or remove this target here.", "plugins.note.localSelection"
+					case b.MachineLocal:
+						c.Message, c.MessageKey = "Save sync selection and drop this machine's own selection. Run sync to install or remove this managed target.", "plugins.note.selectionClearsLocal"
+					}
+					p.Changes = append(p.Changes, c)
 					continue
 				}
 				if r.Action == "unimport" && !d.canUnimport(name, target) {
@@ -461,6 +706,13 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.ContextChanged {
 					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+					continue
+				}
+				// A native install that failed after its receipt was saved is planned again from
+				// the declaration, so it still needs approval and still adds the marketplace.
+				nativePending := b.Pending == "install" && b.ID == decl.Native
+				if (b.ID == "" || nativePending) && declared && decl.Native != "" && b.Selected() && (r.Action == "sync" || r.Action == "update" || r.Action == "check") {
+					appendChange(s.nativeChange(name, target, decl, b, host(target), r))
 					continue
 				}
 				if b.ID == "" && (decl.Imported || r.Action == "remove" || !b.Selected()) {
@@ -476,13 +728,17 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.Cleanup && (r.Action == "sync" || r.Action == "update" || r.Action == "remove") {
 					action := "remove"
-					if _, exists := find(target, b.ID); !exists && host(target).Error == "" && !mayOwnMarket(target, b) {
+					if item, exists := find(target, b.ID); (!exists || s.museForeign(target, b, item)) && host(target).Error == "" && !mayOwnMarket(target, b) {
 						action = "forget"
 					}
 					old := b
 					old.Cleanup = false
 					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: old.ID, Binding: old, Action: action, Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
-					changes, err := s.sourceReplacementChanges(ctx, r, name, target, decl, declared, removal)
+					if removal.MessageKey == SkipCLIMissingKey {
+						appendPrepared(removal)
+						continue
+					}
+					changes, err := s.sourceReplacementChanges(ctx, r, name, target, decl, declared, removal, host(target))
 					if err != nil {
 						return nil, err
 					}
@@ -502,6 +758,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
 						continue
 					}
+					if skipped, ok := skipsMissingCLI(r, host(target), Change{Name: name, Target: target, Binding: b}); ok {
+						appendPrepared(skipped)
+						continue
+					}
 					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
 					if err != nil {
 						return nil, err
@@ -518,7 +778,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				c := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: r.Action}
-				_, exists := find(target, b.ID)
+				item, exists := find(target, b.ID)
+				// A Muse plugin the user installed again from their own folder is not this binding's.
+				exists = exists && !s.museForeign(target, b, item)
 				action := r.Action
 				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (b.SourceRef != decl.SourceRef || b.Pending == "update") {
 					action = "update"
@@ -583,7 +845,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					// Refresh the way a source change does: remove only this scope's
 					// registration, keep the cache, and install the new commit under a
 					// cache identity no project uses.
-					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "remove", Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal", ompRefresh: true}, nil)
+					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "remove", Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
 					if removal.Action != "remove" {
 						// Installing over a registration that stays would be the destructive upgrade.
 						appendPrepared(removal)
@@ -629,6 +891,42 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 		}
 	}
+	if !p.Blocked && (r.Action == "remove" || r.Action == "sync") {
+		removing := map[string]bool{}
+		for _, c := range p.Changes {
+			if r.Action == "remove" && c.Target == "herdr-app" && c.ID != "" && (c.Action == "remove" || c.Action == "forget") {
+				removing[c.Name] = true
+			}
+		}
+		plan := newHerdrLayoutPlan(d)
+		orderHerdrLayoutChanges(p.Changes, plan,
+			func(c Change) bool {
+				return c.ID != "" && plan.owns(c.Name) && (r.Action == "sync" || removing[c.Name])
+			},
+			func(c Change) bool { return r.Action != "sync" || !c.Binding.Selected() })
+		for i := range p.Changes {
+			c := &p.Changes[i]
+			if c.Target != "herdr-app" || c.ID == "" {
+				continue
+			}
+			layouts := d.state.Bindings[c.Name][c.Target].HerdrLayouts
+			switch {
+			case r.Action == "remove" && (c.Action == "remove" || c.Action == "forget"):
+				if err := s.prepareHerdrLayoutCleanup(ctx, c, d, removing); err != nil {
+					return nil, err
+				}
+				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, false, false); err != nil {
+					return nil, err
+				}
+				planHerdrPlacement(c, layouts, true)
+			case r.Action == "sync" && (c.Action == "uninstall" || c.Action == "install" || c.Action == "noop"):
+				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, c.Binding.Selected(), true); err != nil {
+					return nil, err
+				}
+				planHerdrPlacement(c, layouts, false)
+			}
+		}
+	}
 	// Bind previews to source bytes, selected operations, native versions/inventory,
 	// and config bytes. A changed selection or external edit invalidates approval.
 	ompRoots := map[string]string{}
@@ -651,6 +949,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	for _, target := range s.targets() {
 		stores[target] = s.storeIdentity(target)
 	}
+	var herdrPanelRevision string
+	if p.HerdrPanel != nil {
+		reviewed, _ := json.Marshal(struct {
+			*HerdrPanelPlan
+			Dock herdrDock
+		}{p.HerdrPanel, p.HerdrPanel.dock})
+		herdrPanelRevision = string(reviewed) + "\x00" + p.HerdrPanel.digest
+	}
 	fingerprint, _ := json.Marshal(struct {
 		Request         Request
 		Raw             string
@@ -661,7 +967,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		OMPCacheRoots   map[string]string
 		OMPRemovals     map[string]string
 		OMPRuntimePaths map[string]string
-	}{r, string(d.raw), string(d.stateRaw), stores, reviewedChanges(p.Changes), hosts, ompRoots, ompRemovals, ompRuntimePaths})
+		HerdrPanel      string
+	}{r, string(d.raw), string(d.stateRaw), stores, reviewedChanges(p.Changes), hosts, ompRoots, ompRemovals, ompRuntimePaths, herdrPanelRevision})
 	p.hosts = hosts
 	p.Revision = hash(fingerprint)
 	return p, nil
@@ -698,6 +1005,25 @@ func existingNativeSourceChange(c Change, installed []Installed, agent, market, 
 	return c
 }
 
+// SkipCLIMissingKey marks a sync change left for a machine that has the Agent's CLI.
+const SkipCLIMissingKey = "plugins.skip.cliMissing"
+
+// skipsMissingCLI returns the change sync leaves for a target whose CLI is not installed
+// here. A shared config names Agents this machine may not have (#1189): sync leaves such a
+// target, whatever else would block it, and applies the rest. Nothing runs for it, so its
+// receipts and pending removals wait for the CLI, and its source is not resolved: this
+// machine may not have it. A target named with --target still fails; a change that
+// touches no Agent keeps its own action.
+func skipsMissingCLI(r Request, h Host, c Change) (Change, bool) {
+	if r.Action != "sync" || h.Status != HostMissing || h.Error == "" || slices.Contains(r.Targets, c.Target) ||
+		c.Action == "skip" || c.Action == "forget" || c.Action == "selection" {
+		return c, false
+	}
+	c.Action, c.Failed, c.Message = "skip", false, c.Target+" CLI is not installed here; skipped."
+	c.MessageKey, c.MessageArgs = SkipCLIMissingKey, map[string]string{"target": c.Target}
+	return c, true
+}
+
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
 		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
@@ -705,6 +1031,9 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		return c
 	}
 	h := host(c.Target)
+	if skipped, ok := skipsMissingCLI(r, h, c); ok {
+		return skipped
+	}
 	agent := s.agentOf(c.Target)
 	failChange := func(message, key string, args map[string]string) {
 		if r.isolatesTargets() {
@@ -718,6 +1047,15 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		if err := s.preparePiRegistration(ctx, &c); err != nil {
 			failChange(err.Error(), "", nil)
 		}
+	}
+	if agent == "herdr-app" && r.Action == "add" && h.Status == HostMissing {
+		c.Action = "blocked"
+		c.Message = "Herdr app home is absent: " + herdrHome()
+		c.MessageKey, c.MessageArgs = "plugins.note.herdrAddHomeMissing", map[string]string{"path": herdrHome()}
+	}
+	if agent == "herdr-app" && c.Action == "update" && c.Binding.Entry != "" {
+		c.Message = "Close " + c.ID + "'s chat before applying; reopen it after."
+		c.MessageKey, c.MessageArgs = "plugins.note.herdrLauncherUpdate", map[string]string{"id": c.ID}
 	}
 	// A change already blocked or skipped keeps its own reason; the key always matches the message.
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
@@ -746,15 +1084,25 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// marketplace before directing the user to repair it in the native client.
 	if c.Binding.Source == "" && marketplaceAgent(agent) && (c.Action == "install" || c.Action == "update") && h.Marketplaces != nil {
 		_, market, _ := strings.Cut(c.ID, "@")
-		if _, ok := h.Marketplaces[market]; !ok {
+		if _, ok := h.Marketplaces[market]; !ok && c.Binding.Native != "" && c.Action == "install" {
+			// A declared native ID adds its marketplace first, when it names one.
+			if c.nativeMarket == "" {
+				failChange(fmt.Sprintf("Marketplace %s is not registered here and the declaration names no marketplace to add it from; add marketplace: to the binding, or add the marketplace in the native client.", market), "plugins.error.nativeMarketplaceMissing", map[string]string{"market": market})
+			}
+		} else if !ok {
 			skip("plugins.skip.marketplaceGone", fmt.Sprintf("The native marketplace %s is gone. Restore it in the native client, or remove this Agent and add the plugin again from its source.", market), map[string]string{"market": market})
 		}
 	}
 	// Claude reads a skill folder that has a plugin manifest as <name>@skills-dir, and loads
 	// only one plugin per name.
-	if c.Action == "install" && agent == "claude" && c.Message == "" {
+	if c.Action == "install" && agent == "claude" && c.MessageKey == "" {
 		name, _, _ := strings.Cut(c.ID, "@")
+		// Check after native adoption, including later installs from a recorded folder or sync.
+		folder := strings.HasPrefix(c.Binding.Source, "https://github.com/") && strings.Contains(c.Binding.Source, "/tree/HEAD/")
 		for _, item := range h.Installed {
+			if folder && item.ID != c.ID && item.ID != name+"@skills-dir" && strings.HasPrefix(item.ID, name+"@") {
+				return claudeIDChange(c, item.ID)
+			}
 			if item.ID == name+"@skills-dir" {
 				c.Message = fmt.Sprintf("Claude's skills folder also has a %s plugin; Claude will load this plugin and skip that copy until one of them is renamed or removed.", name)
 				c.MessageKey, c.MessageArgs = "plugins.note.skillsDirClash", map[string]string{"name": name}
@@ -782,6 +1130,10 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		} else if path != "" {
 			skip("plugins.skip.opencodeLocal", "Imported local package: edit it at its source; Skillshare does not run a dependency installer.", nil)
 		}
+	}
+	// OpenCode would answer that the package is not configured, which reads like its loading race.
+	if c.Action == "update" && agent == "opencode" && c.Binding.Source == "" && !slices.ContainsFunc(h.Installed, func(item Installed) bool { return item.ID == c.ID }) {
+		skip("plugins.skip.opencodeNotConfigured", "OpenCode's settings no longer list this package; add it again in OpenCode, or remove this Agent from the plugin.", nil)
 	}
 	if c.Action == "update" && agent == "opencode" && c.Binding.Source == "" {
 		help, err := s.run(ctx, c.Target, "plugin", "update", "--help")
@@ -848,6 +1200,9 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		if c.Action == "install" {
 			s.prepareOMPInstall(ctx, h, &c, cleanup)
 		}
+		if c.Action == "noop" && !c.Guidance && c.Binding.Selected() && c.Binding.Source != "" && (r.Action == "sync" || r.Action == "update") {
+			s.prepareOMPRepair(ctx, h, &c)
+		}
 		if c.Action == "remove" || c.Action == "uninstall" || c.Action == "forget" {
 			local := d.state.Bindings[c.Name][c.Target]
 			reviewedVersion := c.Binding.Version
@@ -871,12 +1226,12 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Action = "noop"
 		return c, nil
 	}
-	if r.Action == "check" && b.Cleanup && (!declared || decl.Imported || isNpmSource(decl.Source)) {
+	if r.Action == "check" && b.Cleanup && (!declared || decl.Imported || piNpm(decl)) {
 		c.Action, c.Message = "native-check", "Previous installation requires cleanup; sync to reconcile current intent."
 		c.MessageKey = "plugins.note.cleanupRequired"
 		return c, nil
 	}
-	if b.Source == "" && (r.Action != "check" || !declared || b.Imported || decl.Imported || isNpmSource(decl.Source)) {
+	if b.Source == "" && (r.Action != "check" || !declared || b.Imported || decl.Imported || piNpm(decl)) {
 		// An npm package has no source snapshot to compare; npm names its latest version instead.
 		installed, latest := s.npmVersions(ctx, target, b.ID, host)
 		known := installed != nil && latest != nil
@@ -933,6 +1288,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()
+		c.MessageKey, c.MessageArgs = ErrorKey(candidateErr)
 		return c, nil
 	}
 
@@ -969,4 +1325,46 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	return c, nil
+}
+
+// addBindingCommand is the plugin add command that gives name a binding for target, from the
+// source the package records, or one of its bindings records, in the scope s serves.
+func (s *Service) addBindingCommand(pack packageDeclaration, name, target string) string {
+	from := declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
+	if from.Source == "" {
+		for _, t := range slices.Sorted(maps.Keys(pack.Bindings)) {
+			if b := pack.Bindings[t]; b.Source != "" {
+				from = b
+				break
+			}
+		}
+	}
+	quote := func(v string) string { // single-quote anything beyond characters a shell leaves alone
+		if strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
+			return v
+		}
+		return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
+	}
+	// A source with a credential or query in it is not repeated in an error.
+	source := "<source>"
+	if from.Source != "" && redactSource(from.Source) == from.Source {
+		source = quote(from.Source)
+	}
+	args := []string{"skillshare plugin add", source, "--name", name, "--target", target}
+	if isNpmSource(from.Source) { // add takes none of these with an npm source, but OMP takes a plugin
+		plugin := from.Plugin
+		from = declaration{}
+		if s.agentOf(target) == "omp" {
+			from.Plugin = plugin
+		}
+	}
+	for _, f := range [][2]string{{"--plugin", from.Plugin}, {"--source-ref", from.SourceRef}, {"--entry", from.Entry}} {
+		if f[1] != "" {
+			args = append(args, f[0], quote(f[1]))
+		}
+	}
+	if s.ProjectRoot != "" {
+		return strings.Join(append(args, "-p"), " ")
+	}
+	return strings.Join(append(args, "-g"), " ")
 }

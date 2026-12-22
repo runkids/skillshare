@@ -109,14 +109,15 @@ func editMCPDraft(service *mcp.Service, name string, server mcp.Server, defaults
 				return server, err
 			}
 			if kind[0] == 0 {
-				command, err := prompts.text("Executable only (for example npx); edit arguments separately", server.Command)
+				command, err := prompts.text("Executable (for example npx); put arguments under Arguments", server.Command)
 				if err != nil {
 					return server, err
 				}
 				if command == "" {
 					continue
 				}
-				server.URL, server.Command, server.Transport = "", command, ""
+				server.URL, server.Transport = "", ""
+				server.Command, server.Args, _ = mcp.SplitCommandLine(command, server.Args)
 				server.Headers, server.BearerToken = nil, nil
 			} else {
 				url, err := prompts.text("MCP URL (https://…/mcp)", server.URL)

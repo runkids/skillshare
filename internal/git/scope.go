@@ -24,12 +24,12 @@ func WriteScopeGitignore(dir, scope string) error {
 	gitignore := filepath.Join(dir, ".gitignore")
 
 	if existing, err := os.ReadFile(gitignore); err == nil {
-		if scope == "root" && !gitignoreHasEntry(string(existing), "config.yaml") {
+		if scope == "root" && !HasConfigIgnoreRule(dir) {
 			content := string(existing)
 			if content != "" && !strings.HasSuffix(content, "\n") {
 				content += "\n"
 			}
-			content += "config.yaml\n"
+			content += ConfigIgnoreRule + "\n"
 			return os.WriteFile(gitignore, []byte(content), 0o644)
 		}
 		return nil
@@ -37,9 +37,25 @@ func WriteScopeGitignore(dir, scope string) error {
 
 	lines := []string{".DS_Store"}
 	if scope == "root" {
-		lines = append([]string{"config.yaml"}, lines...)
+		lines = append([]string{ConfigIgnoreRule}, lines...)
 	}
 	return os.WriteFile(gitignore, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+}
+
+// ConfigIgnoreRule is the .gitignore line that keeps skillshare's own
+// config.yaml out of a root-scope repo. The leading slash matches only the
+// repo root, so a skill file named config.yaml (such as a template) is not
+// ignored with it.
+const ConfigIgnoreRule = "/config.yaml"
+
+// HasConfigIgnoreRule reports whether dir/.gitignore lists config.yaml
+// explicitly: anchored, or in the unanchored form older versions wrote.
+func HasConfigIgnoreRule(dir string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		return false
+	}
+	return gitignoreHasEntry(string(data), ConfigIgnoreRule) || gitignoreHasEntry(string(data), "config.yaml")
 }
 
 // gitignoreHasEntry reports whether content has a line exactly matching entry
@@ -158,8 +174,7 @@ func ensureGitignoreEntry(dir, entry string) error {
 // dir/.gitignore: the explicit config.yaml entry is missing, or the rules do
 // not actually ignore it. A dry run uses it to preview that change.
 func ConfigGitignoreNeedsRepair(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	return err != nil || !gitignoreHasEntry(string(data), "config.yaml") || !isIgnored(dir, "config.yaml")
+	return !HasConfigIgnoreRule(dir) || !isIgnored(dir, "config.yaml")
 }
 
 // isIgnored reports whether .gitignore rules ignore path, even if it is tracked.
@@ -170,11 +185,12 @@ func isIgnored(dir, path string) bool {
 }
 
 // appendGitignoreLine appends entry to dir/.gitignore even when an earlier line
-// matches it, so it overrides any negation before it.
+// matches it, so it overrides any negation before it. A missing .gitignore is
+// created.
 func appendGitignoreLine(dir, entry string) error {
 	gitignore := filepath.Join(dir, ".gitignore")
 	existing, err := os.ReadFile(gitignore)
-	if err != nil {
+	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	content := string(existing)
@@ -188,11 +204,11 @@ func appendGitignoreLine(dir, entry string) error {
 // Used by the web UI to warn that a root-scope repo is versioning the
 // machine-specific config.yaml.
 func IsConfigTracked(dir string) bool {
-	return isTracked(dir, "config.yaml")
+	return IsTracked(dir, "config.yaml")
 }
 
-// isTracked reports whether path (relative to dir) is tracked in the repo at dir.
-func isTracked(dir, path string) bool {
+// IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
+func IsTracked(dir, path string) bool {
 	cmd := gitenv.Command("ls-files", "--", path)
 	cmd.Dir = dir
 	out, err := cmd.Output()
@@ -214,8 +230,7 @@ func HasLocalRootConfig(dir string) bool {
 	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
 		return true
 	}
-	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	return err == nil && gitignoreHasEntry(string(data), "config.yaml")
+	return HasConfigIgnoreRule(dir)
 }
 
 // UnpushedConfigHistoryError names commits that would publish config.yaml.
@@ -325,7 +340,7 @@ func liveRemoteCommits(dir, remote, branch string, opts install.ParseOptions) (o
 	var ids []string
 	usable := 0
 	for _, url := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		lsRemote := gitenv.Command("ls-remote", "--symref", url)
+		lsRemote := gitenv.Command("ls-remote", "--symref", "--", url)
 		lsRemote.Dir = dir
 		lsRemote.Env = append(lsRemote.Env, install.AuthEnvForURL(url, opts)...)
 		refs, err := lsRemote.Output()
@@ -409,17 +424,14 @@ func liveRemoteCommits(dir, remote, branch string, opts install.ParseOptions) (o
 // .gitignore guarantee does not apply. This changes only the index, not past
 // commits; push callers must also use CheckUnpushedConfigHistory before staging.
 func EnsureConfigUntracked(dir string) (removed bool, err error) {
-	if err := ensureGitignoreEntry(dir, "config.yaml"); err != nil {
-		return false, err
-	}
-	// A later "!config.yaml" (e.g. pulled from another machine) overrides the
-	// entry, and `git add -A` would track the file again; the last match wins.
-	if !isIgnored(dir, "config.yaml") {
-		if err := appendGitignoreLine(dir, "config.yaml"); err != nil {
+	// Appending also repairs a later "!config.yaml" (e.g. pulled from another
+	// machine), which `git add -A` would otherwise obey; the last match wins.
+	if ConfigGitignoreNeedsRepair(dir) {
+		if err := appendGitignoreLine(dir, ConfigIgnoreRule); err != nil {
 			return false, err
 		}
 	}
-	if !isTracked(dir, "config.yaml") {
+	if !IsTracked(dir, "config.yaml") {
 		return false, nil
 	}
 	cmd := gitenv.Command("rm", "-r", "--cached", "--", "config.yaml")
@@ -595,7 +607,7 @@ func NestedRepos(dir string) ([]string, error) {
 		}
 		if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
 			rel, _ := filepath.Rel(root, path)
-			if !isIgnoredUntracked(root, rel) {
+			if !IsIgnoredUntracked(root, rel) {
 				found = append(found, rel)
 			}
 			return filepath.SkipDir // don't descend into a nested repo
@@ -606,12 +618,13 @@ func NestedRepos(dir string) ([]string, error) {
 	return found, err
 }
 
-// isIgnoredUntracked reports whether the repo at dir ignores path and does not
+// IsIgnoredUntracked reports whether the repo at dir ignores path and does not
 // track it. Without --no-index, check-ignore treats a tracked path as not
 // ignored, so a nested repo already committed as a gitlink is still reported.
 // Each path is checked on its own: git refuses the whole query when one path
-// lies inside a gitlink. Any error counts as not ignored, keeping the warning.
-func isIgnoredUntracked(dir, path string) bool {
+// lies inside a gitlink. Any error, such as dir not being in a repo, counts as
+// not ignored.
+func IsIgnoredUntracked(dir, path string) bool {
 	cmd := gitenv.Command("check-ignore", "-q", "--", filepath.ToSlash(path))
 	cmd.Dir = dir
 	return cmd.Run() == nil

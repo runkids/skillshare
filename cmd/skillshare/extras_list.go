@@ -14,7 +14,8 @@ import (
 
 type extrasListEntry struct {
 	Name         string             `json:"name"`
-	File         string             `json:"file,omitempty"` // single-file extra: the synced file in source_dir
+	Project      string             `json:"project,omitempty"` // the project that declares it, in global mode
+	File         string             `json:"file,omitempty"`    // single-file extra: the synced file in source_dir
 	SourceDir    string             `json:"source_dir"`
 	SourceType   string             `json:"source_type"`
 	FileCount    int                `json:"file_count"`
@@ -28,7 +29,7 @@ type extrasTargetInfo struct {
 	Flatten   bool   `json:"flatten"`
 	Extension string `json:"extension,omitempty"` // transform extension name, if any
 	As        string `json:"as,omitempty"`        // single-file extra: target filename
-	Status    string `json:"status"`              // "synced", "drift", "modified", "not synced", "no source"
+	Status    string `json:"status"`              // "synced", "drift", "modified", "not synced", "no source", sync.ExtraFolderHoldsOwnFiles
 }
 
 // buildExtrasListEntries builds list entries for all configured extras.
@@ -43,6 +44,9 @@ func buildExtrasListEntries(extras []config.ExtraConfig, extrasSource, extension
 			File:       extra.File,
 			SourceDir:  sourceDir,
 			SourceType: config.ResolveExtrasSourceType(extra, extrasSource),
+		}
+		if project, _, ok := config.SplitProjectTarget(extra.Name); ok && projectRoot == "" {
+			entry.Project = project
 		}
 
 		files, discoverErr := sync.DiscoverExtraSource(sourceDir, extra.File)
@@ -156,7 +160,7 @@ func cmdExtrasList(args []string) error {
 		if err != nil {
 			return err
 		}
-		extras = cfg.Extras
+		extras = cfg.EffectiveExtras()
 		// extrasSource holds the user's explicit configuration (legacy
 		// extras_source or new sources.extras); used by ResolveExtrasSourceType
 		// to distinguish "default" (derived) from "extras_source" (configured).
@@ -206,7 +210,7 @@ func cmdExtrasList(args []string) error {
 				if loadErr != nil {
 					return nil, loadErr
 				}
-				ex = c.Extras
+				ex = c.EffectiveExtras()
 				es = c.ExtrasSource
 				if es == "" {
 					es = c.Sources.Extras
@@ -256,6 +260,8 @@ func cmdExtrasList(args []string) error {
 			case "drift", "invalid mode", "not synced":
 				mark = ui.MarkWarn
 				pending = true
+			case sync.ExtraFolderHoldsOwnFiles:
+				mark = ui.MarkWarn
 			}
 			var modeLabel string
 			if t.Extension != "" {
@@ -271,6 +277,9 @@ func cmdExtrasList(args []string) error {
 				value = t.Status + "  " + value
 			}
 			ui.Row(mark, paths[j], value, width)
+			if t.Status == sync.ExtraFolderHoldsOwnFiles {
+				ui.Note("move your files out of it, then sync; --force does not replace them")
+			}
 		}
 	}
 

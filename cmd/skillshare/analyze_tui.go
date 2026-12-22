@@ -2,9 +2,12 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
+	"skillshare/internal/listing"
 	"skillshare/internal/theme"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -34,6 +37,7 @@ type analyzeTUIModel struct {
 
 	groups   []analyzeTargetGroup
 	groupIdx int
+	listing  map[string][]listing.Warning // by analyzed target, the Agents over their limit
 
 	sortBy  string // "tokens" | "name"
 	sortAsc bool
@@ -94,17 +98,20 @@ func (m analyzeTUIModel) Init() tea.Cmd {
 
 // groupAnalyzeTargets merges targets with identical skill sets into groups.
 // Targets with the same (SkillCount, AlwaysLoaded, OnDemandMax) share the same
-// skills (no include/exclude filters differentiating them) and are grouped together.
+// skills (no include/exclude filters differentiating them) and are grouped together,
+// unless their usage differs: each agent's logs count its own loads.
 func groupAnalyzeTargets(entries []analyzeTargetEntry) []analyzeTargetGroup {
 	type key struct {
 		skillCount int
 		alwaysChar int
 		onDemChar  int
+		usage      string
 	}
 	order := []key{}
 	groups := map[key]*analyzeTargetGroup{}
 	for _, e := range entries {
-		k := key{e.SkillCount, e.AlwaysLoaded.Chars, e.OnDemandMax.Chars}
+		k := key{skillCount: e.SkillCount, alwaysChar: e.AlwaysLoaded.Chars, onDemChar: e.OnDemandMax.Chars}
+		k.usage = usageKey(e)
 		if g, ok := groups[k]; ok {
 			g.names = append(g.names, e.Name)
 		} else {
@@ -271,6 +278,17 @@ func (m analyzeTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.groups = groupAnalyzeTargets(msg.result.targets)
 		m.groupIdx = 0
+		m.listing = make(map[string][]listing.Warning, len(msg.result.listing))
+		for _, w := range msg.result.listing {
+			group := w.Target
+			if w.Group != "" {
+				group = w.Group
+			}
+			// A target that shares the limit shows it too.
+			for _, name := range append([]string{group}, w.Also...) {
+				m.listing[name] = append(m.listing[name], w)
+			}
+		}
 		delegate := analyzeSkillDelegate{}
 		l := list.New(nil, delegate, 0, 0)
 		l.SetShowTitle(false)
@@ -509,13 +527,41 @@ func (m analyzeTUIModel) renderRight(width, height int) string {
 	if !ok {
 		return ""
 	}
-	header := theme.Primary().Bold(true).Render(item.entry.Name)
+	header := theme.Primary().Bold(true).Render(item.entry.label())
 	body, _ := wrapAndScroll(m.renderDetailBody(item.entry, width), width, m.detailScroll, max(height-2, 4))
 	return header + "\n\n" + body
 }
 
+// listingNote names the current group's targets whose skill listing is over
+// their Agent's own limit, or is empty when none is.
+func (m analyzeTUIModel) listingNote() string {
+	if len(m.groups) == 0 {
+		return ""
+	}
+	var over []listing.Warning
+	for _, name := range m.groups[m.groupIdx].names {
+		for _, w := range m.listing[name] {
+			// Targets that share one limit list the same warning.
+			if !slices.ContainsFunc(over, func(o listing.Warning) bool { return o.Target == w.Target && o.Group == w.Group && o.Agent == w.Agent }) {
+				over = append(over, w)
+			}
+		}
+	}
+	if len(over) == 0 {
+		return ""
+	}
+	w := over[0]
+	note := fmt.Sprintf("! %s: listing %s is over the Agent's limit of %s · %s",
+		w.Target, listingAmount(w.Listing, w.Unit), listingAmount(w.Limit, w.Unit), w.Overflow)
+	if len(over) > 1 {
+		note += fmt.Sprintf(" · %d more over the limit", len(over)-1)
+	}
+	return note
+}
+
 // renderBottom renders the note line and the key line; the filter input
-// takes over the key line in place.
+// takes over the key line in place. A listing over the Agent's limit takes
+// over the note line.
 func (m analyzeTUIModel) renderBottom() string {
 	note := "1 token ≈ 4 ASCII chars or 1 CJK char"
 	if len(m.groups) > 0 {
@@ -523,7 +569,11 @@ func (m analyzeTUIModel) renderBottom() string {
 			note = strings.Join(g.names, ", ") + " load the same skills · " + note
 		}
 	}
-	note = theme.Dim().Render(truncateANSI("  "+note, m.termWidth))
+	if over := m.listingNote(); over != "" {
+		note = theme.Warning().Render(truncateANSI("  "+over, m.termWidth))
+	} else {
+		note = theme.Dim().Render(truncateANSI("  "+note, m.termWidth))
+	}
 	var line string
 	switch {
 	case m.filtering:
@@ -598,6 +648,9 @@ func (m analyzeTUIModel) renderDetailBody(e analyzeSkillEntry, width int) string
 	fact("Always", always)
 	fact("On demand", formatTokensStr(e.BodyTokens))
 	fact("Total", formatTokensStr(e.DescriptionTokens+e.BodyTokens))
+	if e.Usage != nil && g.entry.Usage != nil {
+		fact("Used", usageFact(e.Usage, g.entry.Usage, time.Now()))
+	}
 	if e.relPath != "" {
 		fact("Path", e.relPath)
 	}

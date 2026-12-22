@@ -472,7 +472,7 @@ func TestEnsureConfigUntracked_RemovesTrackedConfig(t *testing.T) {
 	if !removed {
 		t.Error("expected removed=true for a tracked config.yaml")
 	}
-	if isTracked(dir, "config.yaml") {
+	if IsTracked(dir, "config.yaml") {
 		t.Error("config.yaml must no longer be tracked")
 	}
 	if _, err := os.Stat(cfgPath); err != nil {
@@ -483,6 +483,45 @@ func TestEnsureConfigUntracked_RemovesTrackedConfig(t *testing.T) {
 	}
 	if removed, _ := EnsureConfigUntracked(dir); removed {
 		t.Error("second call must be a no-op (removed=false)")
+	}
+}
+
+func TestEnsureConfigUntracked_IgnoresOnlyRootConfig(t *testing.T) {
+	dir := t.TempDir()
+	gitExec(t, dir, "init")
+	if _, err := EnsureConfigUntracked(dir); err != nil {
+		t.Fatal(err)
+	}
+	if !isIgnored(dir, "config.yaml") {
+		t.Errorf("root config.yaml must be ignored; .gitignore:\n%s", readGitignore(t, dir))
+	}
+	if template := "skills/svc/templates/config.yaml"; isIgnored(dir, template) {
+		t.Errorf("%s must stay trackable; .gitignore:\n%s", template, readGitignore(t, dir))
+	}
+}
+
+func TestEnsureConfigUntracked_KeepsExistingRule(t *testing.T) {
+	// Anchored is what skillshare writes; unanchored is what older versions wrote.
+	for _, gitignore := range []string{"/config.yaml\n", "config.yaml\n"} {
+		t.Run(strings.TrimSpace(gitignore), func(t *testing.T) {
+			dir := t.TempDir()
+			gitExec(t, dir, "init")
+			if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if ConfigGitignoreNeedsRepair(dir) {
+				t.Error("ConfigGitignoreNeedsRepair() = true; want the existing rule to satisfy it")
+			}
+			if _, err := EnsureConfigUntracked(dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := WriteScopeGitignore(dir, "root"); err != nil {
+				t.Fatal(err)
+			}
+			if got := readGitignore(t, dir); got != gitignore {
+				t.Errorf(".gitignore = %q; want it unchanged", got)
+			}
+		})
 	}
 }
 
@@ -504,7 +543,7 @@ func TestEnsureConfigUntracked_OverridesNegatedIgnore(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitExec(t, dir, "add", "-A")
-	if isTracked(dir, "config.yaml") {
+	if IsTracked(dir, "config.yaml") {
 		t.Fatalf("git add -A tracked config.yaml again; .gitignore:\n%s", readGitignore(t, dir))
 	}
 }

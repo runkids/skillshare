@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。
 
-第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。內容不同的資料夾會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。
+第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。內容不同的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
 
 ### 沒有終端機時
 
@@ -69,14 +69,14 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 
 搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。沒有終端機時的輸出不含顏色或控制碼。
 
-`init` 會一次建立 skills source 目錄**與** `agents/` 同層目錄，讓兩種資源類型立即可用。agents 目錄是靜默建立的 — 沒有額外的提示或旗標。檔案格式請見 [Agents](/docs/understand/agents)。
+`init` 只會建立 skills source 目錄。旁邊的 `agents/` 目錄會由第一個新增 agent 的指令（例如 `skillshare install`）建立；若要手動撰寫 agent，請先建立該資料夾。使用 `--git-root agents` 時，init 會建立它以便 git 管理。檔案格式請見 [Agents](/docs/understand/agents)。
 
 :::info Universal target
 偵測到任何 AI CLI 時，`init` 會自動推薦 **universal** target（`~/.agents/skills`）。這是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）用來一次為所有相容 agents 提供 skills 的共用目錄。
 :::
 
 :::tip Agents source path
-agents source 預設為 `<source parent>/agents`（預設安裝下即 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中設定 `agents_source:` 來覆寫位置。Project mode 一律使用專案目錄內的 `agents/`，不會採用 `agents_source`。支援 agent 的 targets（Claude、Cursor、Augment、OpenCode）在你執行 `skillshare sync` 後會自動取得 agents。
+agents source 預設為 `<source parent>/agents`（預設安裝下即 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中設定 `agents_source:` 來覆寫位置。Project mode 一律使用專案目錄內的 `agents/`，不會採用 `agents_source`。[支援 agent 的 targets](/docs/understand/agents#supported-targets)在你執行 `skillshare sync` 後會自動取得 agents。
 :::
 
 ## Project Mode
@@ -89,19 +89,21 @@ skillshare init -p --targets claude,cursor  # 指定工具
 skillshare init -p --visible                    # 使用可見的 skillshare/ 目錄
 ```
 
+互動式清單會列出所有工具：最前面是專案中找到的工具（預設勾選），接著是 `universal`（`.agents/skills`，由多個工具共用），然後是其餘工具。按 `/` 可篩選。
+
 ### 發生了什麼
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-init 完成後，把專案目錄提交到 git（`skills/` 與 `agents/` 都要）。用 `--visible` 建立可見的 `skillshare/` 而非 `.skillshare/`。完整指南請見 [Project Setup](/docs/how-to/sharing/project-setup)。
+init 完成後，把專案目錄提交到 git（`skills/`，以及新增 agent 後的 `agents/`）。用 `--visible` 建立可見的 `skillshare/` 而非 `.skillshare/`。完整指南請見 [Project Setup](/docs/how-to/sharing/project-setup)。
 
 ## 探索模式
 

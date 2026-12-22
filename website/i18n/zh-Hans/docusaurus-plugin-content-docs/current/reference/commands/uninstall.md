@@ -179,6 +179,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 ```
 
+## 插件 bundle 的 Skill
+
+由已 unpack 的插件 bundle 拥有的 Skill，在该 bundle 仍列于 `bundles:` 时不能 uninstall，否则下一次 `skillshare plugin update` 会再次安装它。`--force` 无法绕过。命令会这样失败：
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+在 dashboard 中，这些 Skill 不显示 Uninstall；请改用 Plugins 页面上插件菜单里的 "Choose skills and MCP servers…"。API 以 `bundle_skill` 代码拒绝。
+
+给出多个名称、glob、`--group` 或 `--all` 时，bundle 的 Skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。已用 `plugin remove` 移除 bundle 的 Skill 是普通 Skill，可以 uninstall。
+
 ## Tracked Repositories
 
 对于现有 checkout（包括指向 Git checkout 的链接）：
@@ -341,7 +353,7 @@ skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
 skillshare uninstall --kind agent --all               # Remove all agents
 ```
 
-Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。
+Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，总会选中该 agent，即使它已被禁用；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
 背景信息参见 [Agents](/docs/understand/agents)。
 
 ## 另请参阅

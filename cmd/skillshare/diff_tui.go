@@ -128,6 +128,9 @@ func (i diffTargetItem) row() (string, string) {
 	if n := r.keptCount(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d kept", n))
 	}
+	if n := r.foreignCount(); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d from another tool", n))
+	}
 	desc := "differs"
 	if len(parts) > 0 {
 		desc = strings.Join(parts, " · ")

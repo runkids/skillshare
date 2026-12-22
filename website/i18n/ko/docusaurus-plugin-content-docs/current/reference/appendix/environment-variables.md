@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # 환경 변수
 
-skillshare가 인식하는 모든 환경 변수입니다.
+skillshare의 동작을 바꾸는 환경 변수입니다. skillshare가 다른 도구의 파일을 찾으려고 따르는, 그 도구 쪽 변수는 [다른 도구의 변수](#other-tools)에 정리했습니다.
 
 ## 설정
 
@@ -50,6 +50,8 @@ export XDG_CONFIG_HOME=~/my-config
 | Windows | `%AppData%\skillshare\` |
 
 **우선순위:** `SKILLSHARE_CONFIG` > `XDG_CONFIG_HOME` > 플랫폼 기본값.
+
+OpenCode, Crush 등 일부 target도 skills를 이 위치에 보관합니다. [`~/.config` 아래의 Target](../targets/supported-targets.md#targets-under-config)을 참고하세요.
 
 :::note
 초기 설정 이후 `XDG_CONFIG_HOME`을 설정한 경우, 기존 `~/.config/skillshare/` 디렉터리를 새 위치로 직접 이동해야 합니다.
@@ -183,6 +185,91 @@ SKILLSHARE_UI_TRUSTED_ORIGINS=https://tools.example.com skillshare ui --host 0.0
 **기본값:** 없음
 
 [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
+
+### SKILLSHARE_UI_HOST
+
+`skillshare ui start`가 바인딩하는 주소이자 `skillshare ui stop`이 중지하는 주소입니다.
+
+```bash
+SKILLSHARE_UI_HOST=0.0.0.0 skillshare ui start --no-open
+```
+
+`--host`가 우선합니다. `skillshare ui`만 실행할 때는 이 변수를 읽지 않으므로 그 경우에는 `--host`를 지정하세요. 이 변수, `SKILLSHARE_UI_PORT`, `SKILLSHARE_UI_BASE_PATH` 중 하나가 설정되어 있으면 `start`와 `stop`은 마지막 백그라운드 서버가 기록한 주소 대신 이 변수들을 사용합니다.
+
+**기본값:** `127.0.0.1`
+
+### SKILLSHARE_UI_PORT
+
+`skillshare ui start`가 수신 대기하는 포트이자 `skillshare ui stop`이 중지하는 포트입니다.
+
+```bash
+SKILLSHARE_UI_PORT=8080 skillshare ui start
+```
+
+`--port`가 우선합니다. `skillshare ui`만 실행할 때는 이 변수를 읽지 않으므로 그 경우에는 `--port`를 지정하세요.
+
+**기본값:** `19420`
+
+### SKILLSHARE_HEADLESS
+
+원격 호스트나 컨테이너처럼 서버 화면 앞에 아무도 없는 환경에서는 `1`로 설정합니다. 그러면 대시보드에서 서버 머신의 파일 관리자나 편집기를 여는 버튼은 그곳에 창을 여는 대신 오류로 응답합니다. 다른 값은 효과가 없습니다.
+
+```bash
+SKILLSHARE_HEADLESS=1 skillshare ui --host 0.0.0.0 --no-open
+```
+
+**기본값:** 없음
+
+### VISUAL / EDITOR
+
+대시보드가 파일을 편집기로 열 때 선택된 편집기가 없으면 `$VISUAL`, 그다음 `$EDITOR`를 시도합니다. 값에는 `code --wait`처럼 인자를 포함할 수 있습니다. 대시보드에는 터미널이 없어 실행할 수 없으므로 터미널 편집기(`vi`, `vim`, `nvim`, `nano`, `pico`, `micro`, `hx`, `helix`)는 건너뜁니다.
+
+```bash
+export VISUAL="code --wait"
+```
+
+**기본값:** 사용할 수 있는 값이 없으면 `PATH`에서 가장 먼저 발견되는 `code`, `cursor`, `zed`, `subl`, `windsurf`, `idea` 중 하나, 그다음 해당 파일에 대한 운영체제의 기본 앱
+
+---
+
+## MCP 서버 {#mcp-server}
+
+### SKILLSHARE_MCP_TOKEN
+
+HTTP 클라이언트가 [`skillshare mcp serve --http`](/docs/reference/commands/mcp#serve-skills-over-mcp)에 보내야 하는 Bearer 토큰입니다. 주소가 루프백 주소가 아니면 필수입니다. 설정하면 모든 요청에 이 토큰이 있어야 합니다.
+
+```bash
+SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
+  --tls-cert cert.pem --tls-key key.pem
+```
+
+**기본값:** 없음
+
+---
+
+## 터미널 색상 {#terminal-colors}
+
+### SKILLSHARE_THEME
+
+CLI와 TUI 출력의 팔레트로, `light`, `dark`, `auto` 중 하나입니다. `auto`이거나 알 수 없는 값이거나 설정하지 않으면 skillshare는 터미널에 배경색을 물어보고 응답을 최대 300밀리초 기다립니다. 응답이 없으면 `COLORFGBG`가 설정된 경우 그 값에서 배경색을 읽고, 아니면 `dark`를 사용합니다. `light`나 `dark`로 설정하면 물어보지 않습니다. 사용 중인 테마는 [`doctor`](/docs/reference/commands/doctor)가 보고합니다.
+
+```bash
+export SKILLSHARE_THEME=light
+```
+
+**기본값:** `auto`
+
+### NO_COLOR
+
+비어 있지 않은 값이면 [no-color.org](https://no-color.org/)의 정의대로 색을 끕니다. `SKILLSHARE_THEME`보다 우선합니다.
+
+```bash
+NO_COLOR=1 skillshare status
+```
+
+### CI / TERM
+
+Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정되어 있지 않으며, `TERM`이 비어 있지도 `dumb`이지도 않을 때만 skillshare가 터미널에 배경색을 묻습니다. 그 외에는 `SKILLSHARE_THEME`가 없으면 `dark` 팔레트를 사용합니다. screen이나 tmux 안에서는(`TERM`이 `screen` 또는 `tmux`로 시작하면) 묻지 않고 `COLORFGBG`만 읽습니다.
 
 ---
 
@@ -386,7 +473,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin과 hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -409,6 +496,51 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 자체 `cli`를 설정한 [account target](/docs/reference/commands/plugin#accounts)은 그 `cli`를 계속 사용합니다.
+
+### SKILLSHARE_OPENCODE_CLI
+
+[plugin 명령](/docs/reference/commands/plugin)과 [hooks](/docs/reference/commands/hooks)가 실행할 OpenCode CLI를 이 머신에서만 지정합니다. 둘 다 CLI에 버전을 물어 OpenCode v1과 v2 중 하나를 고릅니다. AppImage처럼 Skillshare가 OpenCode를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 여러 머신이 공유하는 `config.yaml`에 머신별 경로를 적을 필요가 없습니다.
+
+설정하지 않으면 Skillshare는 먼저 `PATH`의 `opencode`를 실행하고, 그다음 OpenCode Desktop에 포함된 CLI를 아래 순서로 시도합니다. 안정 버전 앱이 먼저, 그다음 Beta와 Dev, 마지막으로 이전 릴리스가 설치하던 폴더입니다.
+
+| OS | 위치 |
+|---|---|
+| macOS | `/Applications` 또는 `~/Applications`의 `OpenCode.app`, `OpenCode Beta.app`, `OpenCode Dev.app` 안 `Contents/Resources/opencode-cli`(이전 릴리스: `Contents/MacOS/opencode-cli`) |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`. 다른 채널은 앱 ID 뒤에 `.beta` 또는 `.dev`가 붙습니다(이전 릴리스: `%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`, 또는 `%LOCALAPPDATA%\OpenCode`, `OpenCode Beta`, `OpenCode Dev`의 `opencode-cli.exe`) |
+| Linux | deb 또는 rpm 패키지의 `/opt/OpenCode/resources/opencode-cli`. 다른 채널은 `/opt/OpenCode Beta/…` 또는 `/opt/OpenCode Dev/…`(이전 릴리스: `/usr/bin/opencode-cli`) |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+자체 `cli`를 설정한 account target은 [plugins](/docs/reference/commands/plugin#accounts)와 [hooks](/docs/reference/commands/hooks#accounts) 모두에서 그 `cli`를 계속 사용합니다.
+
+---
+
+## HTTPS 아카이브 {#archive-limits}
+
+[HTTPS 아카이브 URL에서 설치한 skill](/docs/reference/commands/install#https-zip-archives)에 적용되는 제한입니다. 각 값은 양의 정수를 받으며, 그 밖의 값이면 기본값을 유지하고, `1099511627776`(1 TiB)보다 큰 값은 그 값으로 취급합니다. 기본값은 Vercel `skills` CLI와 같습니다.
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+아카이브 다운로드의 최대 크기(바이트)입니다. 기본값은 `10485760`(10 MiB)입니다.
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+압축 해제한 파일 전체의 최대 크기(바이트)입니다. 기본값은 `26214400`(25 MiB)입니다.
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+아카이브 하나에 들어갈 수 있는 최대 항목 수입니다. 기본값은 `1000`입니다.
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
 
 ---
 
@@ -442,6 +574,16 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 skillshare install git@gitlab.internal.company.com:team/skills.git --track
 ```
 
+### GIT_SSH_COMMAND
+
+git이 사용하는 SSH 명령으로, 위의 변수들처럼 git에 그대로 전달됩니다. 별도의 키나 프록시를 쓸 때 사용합니다.
+
+```bash
+GIT_SSH_COMMAND="ssh -i ~/.ssh/skills_key" skillshare install git@github.com:org/skills.git --track
+```
+
+설정하지 않으면 [`init --remote`](/docs/reference/commands/init)의 원격 확인은 `ssh -o BatchMode=yes -o ConnectTimeout=8`을 실행하므로, 키가 없어도 패스프레이즈를 기다리지 않고 몇 초 안에 실패합니다.
+
 ---
 
 ## 테스트
@@ -455,6 +597,28 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 ```
 
 **기본값:** 프로젝트 루트의 `bin/skillshare`
+
+---
+
+## 다른 도구의 변수 {#other-tools}
+
+skillshare가 동기화하는 대상 도구에 속한 변수입니다. 각 도구의 문서대로 설정하세요. skillshare는 그 도구가 쓰는 파일을 찾으려고 이 변수들을 읽습니다.
+
+| 변수 | 도구 | skillshare의 동작 |
+|----------|------|----------------------|
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 및 기타 Agent 홈 | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot 등 | 변수가 가리키는 홈에 해당 Agent의 전역 MCP 및 hook 파일을 씁니다. 목록은 [네이티브 대상](/docs/reference/commands/mcp#native-destinations)을 참고하세요. Claude Code, Codex, OpenCode, Pi, Oh My Pi에서는 값이 선언된 [account의 `config_dir`](/docs/reference/targets/configuration#agent-config-dir)와 일치하면 일반 target은 기본 홈에 그대로 둡니다 |
+| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 전역 [plugin](/docs/reference/commands/plugin) 동기화는 절대 경로인 `OPENCODE_CONFIG`를 따릅니다. 프로젝트 plugin 동기화는 `OPENCODE_CONFIG` 또는 `OPENCODE_CONFIG_DIR`이 설정되어 있으면 거부하고, `OPENCODE_CONFIG_CONTENT`가 설정되어 있으면 모든 plugin 동기화를 거부합니다. [Hooks](/docs/reference/commands/hooks)는 `OPENCODE_CONFIG` 또는 `OPENCODE_CONFIG_CONTENT`가 설정되어 있는 동안 OpenCode 등록 관리를 거부합니다 |
+| `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare는 OpenCode가 건너뛰는 폴더(`~/.claude/skills`, `.claude/skills` 등)를 OpenCode가 읽는 폴더로 더 이상 세지 않습니다. [`doctor`](/docs/reference/commands/doctor)가 이를 보고합니다 |
+| `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage)는 이 절대 경로 폴더에 있는 Pi 세션 로그의 skill 로드도 집계합니다 |
+| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR`과 마찬가지로 OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다 |
+| `PI_CONFIG_FILES` | Oh My Pi | 설정 오버레이가 바꿀 수 있으므로 활성화된 OMP 확장을 알 수 없음으로 보고합니다 |
+| `XDG_DATA_HOME` | Muse Code | Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관합니다. Skillshare는 그곳에 설치한 [plugin](/docs/reference/commands/plugin)을 해당 폴더에 묶어 두므로, 변수가 바뀌면 원래대로 되돌릴 때까지 이를 차단합니다. Muse 계정의 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)는 그 계정에만 `XDG_DATA_HOME`으로 설정됩니다. 변수가 계정의 저장소를 가리키는 동안에는 일반 `muse` target이 차단됩니다 |
+| `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target의 홈으로, `~/.config/herdr-app` 대신 사용됩니다 |
+| `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | 전역 skills, agents, 지침 파일과 Goose의 MCP `config.yaml`은 도구가 읽는 위치에 들어갑니다. [각 도구 자체의 폴더 변수](/docs/reference/targets/supported-targets#tool-folder-variables)를 참고하세요 |
+| `CLAW_CONFIG_HOME` | Claw Code | 전역 skills는 `<CLAW_CONFIG_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
+| `DSH_HOME` | DeepSeek Harness | 전역 skills는 `<DSH_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
+| `GLAB_CONFIG_DIR` | GitLab Duo | 전역 skills는 `<GLAB_CONFIG_DIR>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
+| `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks)는 일반적인 전역 Git 설정 대신 이 파일에 include를 추가합니다 |
 
 ---
 
@@ -492,9 +656,17 @@ export GITHUB_TOKEN="ghp_your_token_here"
 
 | 변수 | 용도 | 기본값 |
 |----------|---------|---------|
+| `SKILLSHARE_AUTO_UPDATE_CHECK` | 릴리스 버전 자동 확인 | `updates.auto_check`, 없으면 `true` |
 | `SKILLSHARE_CONFIG` | 설정 파일 경로 | `~/.config/skillshare/config.yaml` |
 | `SKILLSHARE_UI_BASE_PATH` | 리버스 프록시용 웹 UI 하위 경로 | 없음 |
 | `SKILLSHARE_UI_TRUSTED_ORIGINS` | localhost와 IP 외에 웹 UI가 응답하는 주소(쉼표로 구분) | 없음 |
+| `SKILLSHARE_UI_HOST` | `ui start`와 `ui stop`의 주소 | `127.0.0.1` |
+| `SKILLSHARE_UI_PORT` | `ui start`와 `ui stop`의 포트 | `19420` |
+| `SKILLSHARE_HEADLESS` | `1`이면 대시보드가 파일 관리자나 편집기를 열지 않음 | 없음 |
+| `VISUAL`, `EDITOR` | 대시보드가 파일을 여는 편집기 | `PATH`의 알려진 편집기, 그다음 시스템 기본값 |
+| `SKILLSHARE_MCP_TOKEN` | `mcp serve --http`용 Bearer 토큰 | 없음 |
+| `SKILLSHARE_THEME` | CLI와 TUI 팔레트(`light`, `dark`, `auto`) | `auto` |
+| `NO_COLOR` | 색 끄기 | 없음 |
 | `SKILLSHARE_GITLAB_HOSTS` | 커스텀 GitLab 호스트명 (쉼표로 구분) | 없음 |
 | `SKILLSHARE_AZURE_HOSTS` | 커스텀 Azure DevOps Server 호스트명 (쉼표로 구분) | 없음 |
 | `SKILLSHARE_GITEA_HOSTS` | 커스텀 Gitea 호스트명 (쉼표로 구분) | 없음 |
@@ -513,8 +685,13 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 인증 | 없음 |
 | `SKILLSHARE_GIT_TOKEN` | 범용 git clone 인증 (대체 값) | 없음 |
 | `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
+| `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령과 hooks가 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 아카이브 다운로드의 최대 크기(바이트) | `10485760` (10 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 아카이브 압축 해제 결과의 최대 크기(바이트) | `26214400` (25 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 아카이브의 최대 항목 수 | `1000` |
 | `GIT_SSL_CAINFO` | 커스텀 CA 인증서 번들 경로 | 시스템 기본값 |
 | `GIT_SSL_NO_VERIFY` | SSL 인증서 검증 비활성화 | `false` |
+| `GIT_SSH_COMMAND` | git용 SSH 명령 | git 기본값, `init --remote` 확인에는 배치 모드 |
 | `SKILLSHARE_TEST_BINARY` | 테스트 바이너리 경로 | `bin/skillshare` |
 
 ---

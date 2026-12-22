@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, Plus, RefreshCw, X } from 'lucide-react';
+import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
 import { hookAgents, hooksApi } from '../../api/hooks';
 import type { HookEntry, HookMutation, HookPreview, HookUnmanaged } from '../../api/hooks';
 import { useT } from '../../i18n';
@@ -8,16 +8,36 @@ import { queryKeys } from '../../lib/queryKeys';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import { Checkbox } from '../Input';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import SegmentedControl from '../SegmentedControl';
+import SectionNav from '../SectionNav';
 import { useSaveShortcut } from '../instructions/useSaveShortcut';
 import HookBindingEditor from './HookBindingEditor';
 import HooksPreview from './HooksPreview';
+import { hookSections, targetSection } from './hookSections';
 import {
-  HOOK_NAME, bindingInvalid, bindingToDraft, boundAgents, checkBinding, draftToBinding, emptyBinding, agentOfKey, keyLabel, isCodeAgent, rootPlan, writes,
+  HOOK_NAME,
+  bindingInvalid,
+  bindingToDraft,
+  boundAgents,
+  checkBinding,
+  draftToBinding,
+  emptyBinding,
+  agentOfKey,
+  keyLabel,
+  isCodeAgent,
+  rootPlan,
+  writes,
 } from './hooksView';
 import type { BindingDraft } from './hooksView';
-import { catalogEvent, codeTemplate, copyDraft, draftEmpty, draftRows, eventDescription } from './hookCatalog';
+import {
+  catalogEvent,
+  codeTemplate,
+  copyDraft,
+  draftEmpty,
+  draftRows,
+  eventDescription,
+} from './hookCatalog';
 import type { HookCatalog } from './hookCatalog';
 
 interface Props {
@@ -35,29 +55,74 @@ interface Props {
   onSaved: (synced: boolean) => void;
 }
 
-const catalogQuery = { queryKey: queryKeys.hooksCatalog, queryFn: () => hooksApi.catalog(), staleTime: Infinity };
+const catalogQuery = {
+  queryKey: queryKeys.hooksCatalog,
+  queryFn: () => hooksApi.catalog(),
+  staleTime: Infinity,
+};
 
 /** The filled command target a new target can copy from: the first one, in display order. */
-const copySource = (order: string[], agent: string, draftOf: (a: string) => BindingDraft, agentOf: (key: string) => string) =>
-  isCodeAgent(agentOf(agent)) || agent === 'git' ? undefined : order.find((a) => a !== agent && a !== 'git' && !isCodeAgent(agentOf(a)) && !draftEmpty(agentOf(a), draftOf(a)) && (draftRows(draftOf(a))?.length ?? 0) > 0);
+const copySource = (
+  order: string[],
+  agent: string,
+  draftOf: (a: string) => BindingDraft,
+  agentOf: (key: string) => string,
+) =>
+  isCodeAgent(agentOf(agent)) || agent === 'git'
+    ? undefined
+    : order.find(
+        (a) =>
+          a !== agent &&
+          a !== 'git' &&
+          !isCodeAgent(agentOf(a)) &&
+          !draftEmpty(agentOf(a), draftOf(a)) &&
+          (draftRows(draftOf(a))?.length ?? 0) > 0,
+      );
 
 /** Add or edit one source hook. Saving only changes the source; Sync writes the native files. */
-export default function HookDialog({ initial, existingNames, project, agents = hookAgents, accounts: configuredAccounts = {}, unmanaged = [], onClose, onSaved }: Props) {
+export default function HookDialog({
+  initial,
+  existingNames,
+  project,
+  agents = hookAgents,
+  accounts: configuredAccounts = {},
+  unmanaged = [],
+  onClose,
+  onSaved,
+}: Props) {
   const t = useT();
   const accounts = project ? {} : configuredAccounts;
   const agentOf = (key: string) => agentOfKey(accounts, key);
   const labelOf = (key: string) => keyLabel(accounts, key);
-  const picker = agents.flatMap((agent) => [agent, ...Object.keys(accounts).filter((key) => accounts[key] === agent).sort()]);
+  const picker = agents.flatMap((agent) => [
+    agent,
+    ...Object.keys(accounts)
+      .filter((key) => accounts[key] === agent)
+      .sort(),
+  ]);
   const editing = Boolean(initial);
   const { data: catalog } = useQuery<HookCatalog>(catalogQuery);
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.entry.description ?? '');
-  const [selected, setSelected] = useState<string[]>(() => (initial ? boundAgents(initial.entry, accounts) : []));
+  const [selected, setSelected] = useState<string[]>(() =>
+    initial ? boundAgents(initial.entry, accounts) : [],
+  );
   // A drafted target keeps its content when it is unticked and ticked again.
-  const [drafts, setDrafts] = useState<Record<string, BindingDraft>>(() => Object.fromEntries((initial ? boundAgents(initial.entry, accounts) : []).map((a) => [a, bindingToDraft(agentOf(a), initial?.entry.bindings[a] ?? initial?.entry.bindings.factory)])));
+  const [drafts, setDrafts] = useState<Record<string, BindingDraft>>(() =>
+    Object.fromEntries(
+      (initial ? boundAgents(initial.entry, accounts) : []).map((a) => [
+        a,
+        bindingToDraft(agentOf(a), initial?.entry.bindings[a] ?? initial?.entry.bindings.factory),
+      ]),
+    ),
+  );
   // Targets whose empty tab was opened with "start from scratch", so the form shows instead of the offer.
   const [started, setStarted] = useState<string[]>([]);
-  const [active, setActive] = useState(selected[0] ?? '');
+  // A new hook opens on its name; an existing one on its first target, where its commands are.
+  const [section, setSection] = useState(() => {
+    const first = picker.find((a) => selected.includes(a));
+    return editing && first ? targetSection(first) : 'basics';
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<{ key: string; plan: HookPreview } | null>(null);
@@ -67,7 +132,12 @@ export default function HookDialog({ initial, existingNames, project, agents = h
   const [takeover, setTakeover] = useState(false);
 
   const trimmed = name.trim();
-  const nameError = trimmed && !HOOK_NAME.test(trimmed) ? t('hooks.nameHint') : !editing && existingNames.includes(trimmed) ? t('mcp.nameTaken') : '';
+  const nameError =
+    trimmed && !HOOK_NAME.test(trimmed)
+      ? t('hooks.nameHint')
+      : !editing && existingNames.includes(trimmed)
+        ? t('mcp.nameTaken')
+        : '';
   const order = picker.filter((a) => selected.includes(a));
   const draftOf = (agent: string) => drafts[agent] ?? emptyBinding(agentOf(agent));
   const checks = Object.fromEntries(order.map((a) => [a, checkBinding(agentOf(a), draftOf(a))]));
@@ -81,14 +151,24 @@ export default function HookDialog({ initial, existingNames, project, agents = h
     ...(initial?.entry.enabled === false && { enabled: false }),
     bindings: Object.fromEntries(order.map((a) => [a, draftToBinding(agentOf(a), draftOf(a))])),
   });
-  const mutation = (): HookMutation => ({ ...(project && { project }), name: trimmed, entry: entry(), ...(takeover && { replace: true }) });
+  const mutation = (): HookMutation => ({
+    ...(project && { project }),
+    name: trimmed,
+    entry: entry(),
+    ...(takeover && { replace: true }),
+  });
   // A preview is only good for the exact hook it was taken of; any edit makes it stale. Being busy is not an edit.
   const key = valid ? JSON.stringify(mutation()) : '';
   const fresh = preview !== null && preview.key === key;
   const shown = preview && rootPlan(preview.plan, project);
 
   // What the dialog holds, to tell an edit from an untouched dialog when closing.
-  const snapshot = JSON.stringify([trimmed, description.trim(), order, order.map((a) => draftToBinding(agentOf(a), draftOf(a)))]);
+  const snapshot = JSON.stringify([
+    trimmed,
+    description.trim(),
+    order,
+    order.map((a) => draftToBinding(agentOf(a), draftOf(a))),
+  ]);
   const [initialSnapshot] = useState(snapshot);
   const dirty = snapshot !== initialSnapshot;
   const requestClose = () => {
@@ -97,27 +177,26 @@ export default function HookDialog({ initial, existingNames, project, agents = h
     else onClose();
   };
 
-  const toggle = (agent: string) => {
-    if (selected.includes(agent)) {
-      setSelected(selected.filter((x) => x !== agent));
-      if (active === agent) setActive(order.find((x) => x !== agent) ?? '');
-    } else {
-      setSelected([...selected, agent]);
-      setActive(agent);
-    }
-  };
-  const setDraft = (agent: string, d: BindingDraft) => setDrafts((prev) => ({ ...prev, [agent]: d }));
-  const copyFrom = (from: string, to: string) => {
-    setDraft(to, copyDraft(catalog, agentOf(from), agentOf(to), draftOf(from)).draft);
-    setStarted((prev) => [...prev, to]);
-  };
+  // Ticking stays in Targets, so several can be ticked in a row; each gets its own section.
+  const toggle = (agent: string) =>
+    setSelected(
+      selected.includes(agent) ? selected.filter((x) => x !== agent) : [...selected, agent],
+    );
+  const setDraft = (agent: string, d: BindingDraft) =>
+    setDrafts((prev) => ({ ...prev, [agent]: d }));
   const startFresh = (agent: string) => {
-    if (isCodeAgent(agentOf(agent))) setDraft(agent, { ...draftOf(agent), code: codeTemplate(agentOf(agent)) });
+    if (isCodeAgent(agentOf(agent)))
+      setDraft(agent, { ...draftOf(agent), code: codeTemplate(agentOf(agent)) });
     setStarted((prev) => [...prev, agent]);
   };
 
+  // The dialog's height on the form, for the preview to keep; only the md-up layout has a set height.
+  const formHeight = useRef<number | undefined>(undefined);
   const openPreview = async () => {
     if (!canSave) return;
+    formHeight.current = window.matchMedia?.('(min-width: 768px)').matches
+      ? scope.current?.closest('.ss-dlg')?.getBoundingClientRect().height
+      : undefined;
     setSaving(true);
     setError('');
     const at = key;
@@ -152,155 +231,373 @@ export default function HookDialog({ initial, existingNames, project, agents = h
   const scope = useRef<HTMLDivElement>(null);
   useSaveShortcut(() => void save(false), true, scope);
 
-  const current = order.includes(active) ? active : order[0];
+  const groups = hookSections({
+    t,
+    name: trimmed,
+    nameError,
+    order,
+    agentOf,
+    labelOf,
+    draftOf,
+    checks,
+  });
+  const ids = groups.flatMap((g) => g.items.map((item) => item.id));
+  // A target unticked while its section was open leaves for the name.
+  const openId = ids.includes(section) ? section : 'basics';
+  const current = order.find((a) => targetSection(a) === openId);
+  const pane = useRef<HTMLDivElement>(null);
+  const pick = (id: string) => {
+    // The sections share one scrolling pane, so each opens at its top.
+    if (pane.current) pane.current.scrollTop = 0;
+    setSection(id);
+  };
+
+  // The preview keeps the dialog's height on the form; its list scrolls inside.
+  const previewBody = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const body = previewBody.current;
+    const dialog = body?.closest('.ss-dlg');
+    if (!body || !dialog || !formHeight.current) return;
+    const height = (el: Element) => el.getBoundingClientRect().height;
+    body.style.height = `${height(body) + formHeight.current - height(dialog)}px`;
+  }, [showPreview]);
   const title = t(editing ? 'hooks.editTitle' : 'hooks.addTitle');
   const writing = shown ? new Set(shown.changes.filter(writes).map((c) => c.path)).size : 0;
 
-  // Unfilled command targets that would not get the same event names when copied: say what they get instead.
-  const copyNotes = unfilled.flatMap((to) => {
-    const from = copySource(order, to, draftOf, agentOf);
-    if (!from) return [];
-    const { notes } = copyDraft(catalog, agentOf(from), agentOf(to), draftOf(from));
-    return notes.map((n) => ({ agent: to, source: from, event: n.from, closest: n.to, kind: n.kind }));
-  });
+  const copyFrom =
+    current && unfilled.includes(current) && !started.includes(current)
+      ? copySource(order, current, draftOf, agentOf)
+      : undefined;
+  // Keep the empty-target panel stable while the catalog loads; only offer copy once it can be checked.
+  const copy =
+    current && copyFrom && catalog?.[agentOf(current)]
+      ? copyDraft(catalog, agentOf(copyFrom), agentOf(current), draftOf(copyFrom))
+      : undefined;
+  const copyWarningId = useId();
 
   const emptyTab = (agent: string) => {
-    const from = copySource(order, agent, draftOf, agentOf);
-    const rows = from ? draftRows(draftOf(from)) ?? [] : [];
-    const events = [...new Set(rows.map((r) => r.event))];
-    const notes = from ? copyDraft(catalog, agentOf(from), agentOf(agent), draftOf(from)).notes : [];
-    const same = from !== undefined && notes.length === 0;
+    const { notes, sourceEvents, droppedMatchers } = copy ?? {
+      notes: [],
+      sourceEvents: [],
+      droppedMatchers: [],
+    };
+    const dropsFilters = droppedMatchers.length > 0;
     // Some events with no close match must be picked by hand; the line says so instead of promising the closest.
     const noClose = notes.filter((n) => n.kind === 'none').length;
-    const copyNote = same ? 'hooks.emptyTarget.same' : noClose === 0 ? 'hooks.emptyTarget.differs' : noClose === notes.length ? 'hooks.emptyTarget.none' : 'hooks.emptyTarget.partial';
+    const copyNote =
+      notes.length === 0
+        ? 'hooks.emptyTarget.same'
+        : noClose === 0
+          ? 'hooks.emptyTarget.differs'
+          : noClose === notes.length
+            ? 'hooks.emptyTarget.none'
+            : 'hooks.emptyTarget.partial';
     return (
-      <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-line-2 px-6 py-8 text-center">
-        <h3 className="text-[15px] font-semibold">{t('hooks.emptyTarget.title', { agent: labelOf(agent) })}</h3>
-        <p className="text-[13px] text-ink-2">
-          {from
-            ? t(copyNote, { from: labelOf(from), agent: labelOf(agent), events: events.join(', ') })
-            : t(isCodeAgent(agentOf(agent)) ? 'hooks.emptyTarget.code' : 'hooks.emptyTarget.scratch', { agent: labelOf(agent) })}
-        </p>
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-2 px-6 py-8 text-center">
+        <h3 className="text-[15px] font-semibold">
+          {t('hooks.emptyTarget.title', { agent: labelOf(agent) })}
+        </h3>
+        {copyFrom && dropsFilters ? (
+          <p id={copyWarningId} className="ss-note warn">
+            {t('hooks.emptyTarget.dropsFilters', {
+              agent: labelOf(agent),
+              events: droppedMatchers.join(', '),
+              from: labelOf(copyFrom),
+            })}
+          </p>
+        ) : (
+          <p className="text-[13px] text-ink-2">
+            {copyFrom && copy
+              ? t(copyNote, {
+                  from: labelOf(copyFrom),
+                  agent: labelOf(agent),
+                  events: sourceEvents.join(', '),
+                })
+              : t(
+                  isCodeAgent(agentOf(agent))
+                    ? 'hooks.emptyTarget.code'
+                    : 'hooks.emptyTarget.scratch',
+                  { agent: labelOf(agent) },
+                )}
+          </p>
+        )}
         <div className="flex flex-wrap justify-center gap-2">
-          {from && <Button variant="secondary" size="sm" onClick={() => copyFrom(from, agent)} disabled={saving}><Copy size={14} />{t('hooks.copyFrom', { agent: labelOf(from) })}</Button>}
-          <Button variant="ghost" size="sm" onClick={() => startFresh(agent)} disabled={saving}><Plus size={14} />{t('hooks.startFresh')}</Button>
+          {copyFrom && copy && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setDraft(agent, copy.draft);
+                setStarted((prev) => [...prev, agent]);
+              }}
+              aria-describedby={dropsFilters ? copyWarningId : undefined}
+              disabled={saving}
+            >
+              <Copy size={14} />
+              {dropsFilters
+                ? t('hooks.copyWithoutFilters')
+                : t('hooks.copyFrom', { agent: labelOf(copyFrom) })}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" onClick={() => startFresh(agent)} disabled={saving}>
+            <Plus size={14} />
+            {t('hooks.startFresh')}
+          </Button>
         </div>
       </div>
     );
   };
 
   return (
-    <DialogShell open onClose={requestClose} padding="none" preventClose={saving} ariaLabel={title} className="min-w-0 !max-w-[min(880px,calc(100vw-2rem))]">
-      <div className="dh" ref={scope}>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{showPreview ? t('hooks.previewTitle') : title}</h2>
-          {showPreview && shown && <p className="text-[13px] text-ink-2">{t('hooks.previewSummary', { name: trimmed, count: String(writing) })}</p>}
-        </div>
-        <button type="button" className="ss-ib" aria-label={t('common.close')} onClick={requestClose} disabled={saving}><X size={16} /></button>
-      </div>
+    <DialogShell
+      open
+      onClose={requestClose}
+      padding="none"
+      preventClose={saving}
+      ariaLabel={title}
+      maxWidth="6xl"
+      className="min-w-0"
+    >
+      <DialogHeader
+        ref={scope}
+        title={showPreview ? t('hooks.previewTitle') : title}
+        subtitle={
+          showPreview && shown
+            ? t('hooks.previewSummary', { name: trimmed, count: String(writing) })
+            : null
+        }
+        onClose={requestClose}
+        closeDisabled={saving}
+      />
       {showPreview && preview ? (
-        <div className="db">
-          {!fresh && <div className="ss-note warn" role="alert"><span className="flex-1">{t('hooks.previewStale')}</span></div>}
+        <div ref={previewBody} className="db">
+          {!fresh && (
+            <div className="ss-note warn" role="alert">
+              <span className="flex-1">{t('hooks.previewStale')}</span>
+            </div>
+          )}
           <HooksPreview plan={shown ?? preview.plan} unmanaged={unmanaged} />
           {shown?.changes.some((c) => c.action === 'conflict') && (
-            <Checkbox label={t('hooks.takeover')} checked={takeover} disabled={saving} onChange={() => { setTakeover(!takeover); setPreview(null); setShowPreview(false); }} />
+            <Checkbox
+              label={t('hooks.takeover')}
+              checked={takeover}
+              disabled={saving}
+              onChange={() => {
+                setTakeover(!takeover);
+                setPreview(null);
+                setShowPreview(false);
+              }}
+            />
           )}
-          {error && <div className="ss-note bad" role="alert"><span className="flex-1">{error}</span></div>}
+          {error && (
+            <div className="ss-note bad" role="alert">
+              <span className="flex-1 whitespace-pre-wrap">{error}</span>
+            </div>
+          )}
         </div>
       ) : (
-        <form id="hook-form" className="db" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div className="ss-fld">
-              <label htmlFor="hook-name">{t('hooks.name')}</label>
-              <span className={`ss-inp font-mono ${nameError ? 'err' : ''}`}>
-                <input id="hook-name" autoFocus={!editing} value={name} onChange={(e) => setName(e.target.value)} placeholder="block-force-push" disabled={editing || saving} />
-              </span>
-              {nameError && <span className="hp !text-bad">{nameError}</span>}
-            </div>
-            <div className="ss-fld">
-              <label htmlFor="hook-description">{t('hooks.description')}</label>
-              <span className="ss-inp">
-                <input id="hook-description" value={description} onChange={(e) => setDescription(e.target.value)} disabled={saving} />
-              </span>
-            </div>
-          </div>
-
-          <div className="ss-fld">
-            <span className="text-[13px] font-semibold">{t('hooks.agents')}</span>
-            <div className="flex flex-wrap gap-x-5 gap-y-3">
-              {picker.map((agent) => {
-                const on = selected.includes(agent);
-                return (
-                  <button key={agent} type="button" role="checkbox" aria-checked={on} className={`ss-tgl ${on ? 'on' : ''}`} onClick={() => toggle(agent)} disabled={saving}>
-                    <span className="ic"><AgentIcon target={agentOf(agent)} size={20} /><i><Check size={9} strokeWidth={3.5} /></i></span>
-                    {labelOf(agent)}
-                  </button>
-                );
-              })}
-            </div>
-            {order.length === 0 && <span className="hp">{t('hooks.noAgentsNote')}</span>}
-          </div>
-
-          {current && (
-            <div className="flex flex-col gap-3.5">
-              <SegmentedControl
-                className="self-start"
-                value={current}
-                onChange={setActive}
-                options={order.map((a) => ({
-                  value: a,
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <AgentIcon target={agentOf(a)} size={14} />{labelOf(a)}
-                      {unfilled.includes(a)
-                        ? <span className="h-[5px] w-[5px] rounded-full bg-ink-2" aria-label={t('hooks.tabUnfilled')} />
-                        : bindingInvalid(checks[a]) && <span className="ss-tag bad" aria-label={t('hooks.tabInvalid')}>!</span>}
-                    </span>
-                  ),
-                }))}
-              />
-              {unfilled.includes(current) && !started.includes(current) && (isCodeAgent(agentOf(current)) || copySource(order, current, draftOf, agentOf))
-                ? emptyTab(current)
-                : <HookBindingEditor key={current} agent={agentOf(current)} name={trimmed} draft={draftOf(current)} check={checks[current]} catalog={catalog} onChange={(d) => setDraft(current, d)} disabled={saving} />}
-              {copyNotes.map((n) => (
-                <div key={`${n.agent}:${n.event}`} className="flex items-center gap-2.5 rounded-[10px] bg-sunken px-3.5 py-3 text-[13px] text-ink-2">
-                  <AgentIcon target={agentOf(n.agent)} size={16} />
-                  <span className="flex-1">
-                    {n.kind === 'closest'
-                      ? t('hooks.copyNote.closest', { agent: labelOf(n.agent), event: n.event, closest: n.closest, description: eventDescription(t, n.closest, catalogEvent(catalog, agentOf(n.agent), n.closest)?.description ?? ''), from: labelOf(n.source) })
-                      : t('hooks.copyNote.none', { agent: labelOf(n.agent), event: n.event, from: labelOf(n.source) })}
-                  </span>
+        <form
+          id="hook-form"
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(false);
+          }}
+        >
+          <div className="ruled flex min-h-0 flex-col md:h-[600px] md:flex-row">
+            <SectionNav
+              label={t('hooks.nav.label')}
+              groups={groups}
+              active={openId}
+              onPick={pick}
+            />
+            <div ref={pane} className="db min-w-0 flex-1">
+              {/* Saving can fail on any section, so the reason shows whichever one is open. */}
+              {error && (
+                <div className="ss-note bad" role="alert">
+                  <span className="flex-1 whitespace-pre-wrap">{error}</span>
                 </div>
-              ))}
+              )}
+              {openId === 'basics' && (
+                <div className="flex flex-col gap-4">
+                  <div className="ss-fld">
+                    <label htmlFor="hook-name">{t('hooks.name')}</label>
+                    <span className={`ss-inp font-mono ${nameError ? 'err' : ''}`}>
+                      <input
+                        id="hook-name"
+                        autoFocus={!editing}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="block-force-push"
+                        disabled={editing || saving}
+                      />
+                    </span>
+                    {nameError && <span className="hp !text-bad">{nameError}</span>}
+                  </div>
+                  <div className="ss-fld">
+                    <label htmlFor="hook-description">{t('hooks.description')}</label>
+                    <span className="ss-inp">
+                      <input
+                        id="hook-description"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        disabled={saving}
+                      />
+                    </span>
+                  </div>
+                </div>
+              )}
+              {openId === 'targets' && (
+                <div className="ss-fld">
+                  <span className="text-[13px] font-semibold">{t('hooks.agents')}</span>
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+                    {picker.map((agent) => {
+                      const on = selected.includes(agent);
+                      return (
+                        <button
+                          key={agent}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          className={`ss-tgl ${on ? 'on' : ''}`}
+                          onClick={() => toggle(agent)}
+                          disabled={saving}
+                        >
+                          <span className="ic">
+                            <AgentIcon target={agentOf(agent)} size={20} />
+                            <i>
+                              <Check size={9} strokeWidth={3.5} />
+                            </i>
+                          </span>
+                          {labelOf(agent)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {order.length === 0 && <span className="hp">{t('hooks.noAgentsNote')}</span>}
+                </div>
+              )}
+              {current && (
+                <div className="flex flex-col gap-3.5">
+                  {unfilled.includes(current) &&
+                  !started.includes(current) &&
+                  (isCodeAgent(agentOf(current)) || copyFrom) ? (
+                    emptyTab(current)
+                  ) : (
+                    <HookBindingEditor
+                      key={current}
+                      agent={agentOf(current)}
+                      name={trimmed}
+                      draft={draftOf(current)}
+                      check={checks[current]}
+                      catalog={catalog}
+                      onChange={(d) => setDraft(current, d)}
+                      disabled={saving}
+                    />
+                  )}
+                  {copyFrom &&
+                    copy?.notes.map((n) => (
+                      <div
+                        key={n.from}
+                        className="flex items-center gap-2.5 rounded-[var(--r-inner)] bg-sunken px-3.5 py-3 text-[13px] text-ink-2"
+                      >
+                        <AgentIcon target={agentOf(current)} size={16} />
+                        <span className="flex-1">
+                          {n.kind === 'closest'
+                            ? t('hooks.copyNote.closest', {
+                                agent: labelOf(current),
+                                event: n.from,
+                                closest: n.to,
+                                description: eventDescription(
+                                  t,
+                                  agentOf(current),
+                                  n.to,
+                                  catalogEvent(catalog, agentOf(current), n.to)?.description ?? '',
+                                ),
+                                from: labelOf(copyFrom),
+                              })
+                            : t('hooks.copyNote.none', {
+                                agent: labelOf(current),
+                                event: n.from,
+                                from: labelOf(copyFrom),
+                              })}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
-          )}
-          {error && <div className="ss-note bad" role="alert"><span className="flex-1">{error}</span></div>}
+          </div>
         </form>
       )}
       <div className="df flex-wrap [&>span]:basis-full sm:[&>span]:basis-auto">
         {confirmClose ? (
           <>
-            <span className="flex-1 text-[13px] font-semibold" role="alert">{t('hooks.unsaved')}</span>
-            <Button variant="ghost" onClick={() => setConfirmClose(false)}>{t('hooks.keepEditing')}</Button>
-            <Button variant="danger" onClick={onClose}>{t('hooks.discard')}</Button>
+            <span className="flex-1 text-[13px] font-semibold" role="alert">
+              {t('hooks.unsaved')}
+            </span>
+            <Button variant="ghost" onClick={() => setConfirmClose(false)}>
+              {t('hooks.keepEditing')}
+            </Button>
+            <Button variant="danger" onClick={onClose}>
+              {t('hooks.discard')}
+            </Button>
           </>
         ) : showPreview ? (
           <>
             <span className="flex-1 text-[13px] text-ink-2">{t('hooks.previewNote')}</span>
-            <Button variant="ghost" onClick={() => setShowPreview(false)} disabled={saving}>{t('common.back')}</Button>
-            <Button variant="secondary" loading={saving} disabled={!canSave} onClick={() => void save(false)}>{t('hooks.saveOnly')}</Button>
-            <Button variant="primary" loading={saving} disabled={!fresh || !shown || shown.blocked} onClick={() => void save(true)}><RefreshCw size={15} />{t('mcp.saveSync')}</Button>
+            <Button variant="ghost" onClick={() => setShowPreview(false)} disabled={saving}>
+              {t('common.back')}
+            </Button>
+            <Button
+              variant="secondary"
+              loading={saving}
+              disabled={!canSave}
+              onClick={() => void save(false)}
+            >
+              {t('hooks.saveOnly')}
+            </Button>
+            <Button
+              variant="primary"
+              loading={saving}
+              disabled={!fresh || !shown || shown.blocked}
+              onClick={() => void save(true)}
+            >
+              <RefreshCw size={15} />
+              {t('mcp.saveSync')}
+            </Button>
           </>
         ) : (
           <>
             <span className="flex-1 text-[13px] text-ink-2">
-              {unfilled.length > 0 ? t('hooks.unfilled', { count: String(unfilled.length), agents: unfilled.map(labelOf).join('、') })
-                : invalid.length > 0 ? t('hooks.incomplete', { agents: invalid.map(labelOf).join('、') })
+              {unfilled.length > 0
+                ? t('hooks.unfilled', {
+                    count: String(unfilled.length),
+                    agents: unfilled.map(labelOf).join('、'),
+                  })
+                : invalid.length > 0
+                  ? t('hooks.incomplete', { agents: invalid.map(labelOf).join('、') })
                   : t('hooks.saveNote')}
             </span>
-            <Button variant="ghost" onClick={requestClose} disabled={saving}>{t('common.cancel')}</Button>
-            <Button variant="secondary" disabled={!canSave || order.length === 0} onClick={() => void openPreview()}>{t('hooks.preview')}</Button>
-            <Button type="submit" form="hook-form" variant="primary" loading={saving} disabled={!canSave}>{t('common.save')}</Button>
+            <Button variant="ghost" onClick={requestClose} disabled={saving}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!canSave || order.length === 0}
+              onClick={() => void openPreview()}
+            >
+              {t('hooks.preview')}
+            </Button>
+            <Button
+              type="submit"
+              form="hook-form"
+              variant="primary"
+              loading={saving}
+              disabled={!canSave}
+            >
+              {t('common.save')}
+            </Button>
           </>
         )}
       </div>

@@ -105,9 +105,13 @@ Project sync 会清理它们。对于每个没有显式设置 `path:` 的 Target
 该 Target 的运行时同样会扫描的目录；在其中任何没有已配置 Target 写入的目录里，
 移除 skillshare 创建的条目。你自己建立的文件夹，以及指向 project 之外的 symlink，
 一律不会改动。
+从 `.skillshare/config.yaml` 删掉某个 Target，而它的目录另一个 Target 也会读取时，
+同样会执行这项清理：去掉 `claude`、保留 `goose`，goose 的 sync 就会移除
+skillshare 留在 `.claude/skills` 里的链接。`target remove` 则会把这些链接换成副本，
+这项清理不会动副本；它会警告哪些 Target 仍会读取它们。
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 为某个 Target 设置显式的 `path:` 即可让它跳过这项清理；`--dry-run` 只预览会移除
@@ -131,7 +135,7 @@ skillshare sync -f           # 简写形式
 
 | Flag | 简写 | 说明 |
 |------|-------|-------------|
-| `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（不含 plugins） |
+| `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（plugins 仅在加 `--plugins` 时包含） |
 | `--dry-run` | `-n` | 预览变更但不写入 |
 | `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式） |
 | `--json` | | 以 JSON 格式输出 |
@@ -190,7 +194,28 @@ skillshare sync --json
 永远不会到达任何 Target。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 仅在某个第一层 Source 链接未被跟随时才会出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)）。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。
+`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`，同步仍会继续。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
+
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器，或无法 prune 的条目。
+
+`sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
 
 ### 执行流程
 
@@ -208,6 +233,8 @@ flowchart TD
     S2 --> COPY --> S3
     S2 --> SYMLINK --> S3
 ```
+
+开启了 [`git_exclude`](./project.md#git-exclude) 的[项目](./project.md)，sync 放入其中的内容还会列入它所在 checkout 的 `.git/info/exclude`。dry run 不会改动该文件。
 
 ### target 失败时 {#when-a-target-fails}
 
@@ -231,7 +258,7 @@ $ skillshare sync
   Context  ~1.2K tokens always loaded · ~18.5K on demand
 ```
 
-如果你自己创建的文件夹已占用某个 skill 要同步的名称，sync 会保留你的文件夹，不安装该 skill。每个有这类文件夹的 target 会多一行，列出前几个名称（`kept local: a, b (sync --force replaces them)`），并计为 `local` 而不是 `up to date`。`skillshare diff` 会把它们列为 `Local override`。
+如果你自己创建的文件夹已占用某个 skill 要同步的名称，sync 会保留你的文件夹，不安装该 skill。其他工具放在那里的链接（指向 source 之外，且 manifest 没有记录）也一样。每个有这类文件夹的 target 会多一行，列出前几个名称（`kept local: a, b (sync --force replaces them)`），并计为 `local` 而不是 `up to date`。`skillshare diff` 会把它们列为 `Local override`。
 
 ---
 
@@ -324,8 +351,10 @@ git add → commit → push`"]
   （link → link → 真实目录）同样可行。
 - **Symlinked target** —— `sync` 会检测到该 target symlink **并非**由 skillshare 创建，
   并保留它。skills 会被同步到解析后的目录中。
-- **Status/collect** —— `status` 和 `collect` 会跟随外部的 target symlink，
+- **Status/diff/collect** —— `status`、`diff` 和 `collect` 会跟随外部的 target symlink，
   而不是报告冲突。
+- **Backup/restore** —— `backup` 和 `restore` 会使用外部 target symlink 指向的目录，并保留该链接。
+  `target remove` 会保留该链接，并清理其指向的目录。
 
 :::info sync 如何判断
 当一个 target 目录是 symlink 时，sync 会检查它是否指向 skillshare 的 source 目录。
@@ -374,6 +403,8 @@ targets:
 
 - 匹配的是扁平化的 target 名称（例如 `team__frontend__ui`）
 - 匹配不到任何 skill 的 `include` 模式会被报告出来，因为这样的 target 什么都不会同步，还会删掉之前由正确模式链接的条目。即使 `target_naming: standard` 或 `prefixed` 让 target 目录按 SKILL.md 的名称命名，filters 用的仍是扁平化名称
+- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是无效配置，因为永远不会同步任何内容：`sync` 会跳过该 target 并报告错误，`status` 与 `doctor` 也会显示它，`target` 与 `project` 命令、target list TUI 和仪表板都会拒绝保存。没有 `include` 的 `exclude: ["*"]` 仍然可以使用
 - `include` 先应用，然后是 `exclude`
 - `diff`、`status`、`doctor` 以及 UI drift 检测都使用过滤后的预期集合
 - 在 symlink 模式下，filters 会被忽略
@@ -584,8 +615,7 @@ Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的
 在未开启 Developer Mode 的 Windows 上，merge 模式会复制 agent 文件而不是链接它们，并打印
 `! <target>: agents file links need Windows Developer Mode; copying instead`；参见
 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
-只有定义了 `agents` path 的 target 才会收到 agent 同步——目前是 Claude、Cursor、
-OpenCode 和 Augment。完整列表参见
+只有定义了 `agents` path 的 target 才会收到 agent 同步。完整列表参见
 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 
 Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filters
@@ -596,7 +626,7 @@ Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filter
 ## Sync Plugins
 
 `sync plugins [name]` 是 [`plugin sync`](./plugin.md) 的别名。Plugins 会
-**被排除在 `sync --all` 之外**，并使用原生安装操作而非 skill sync 模式。
+**被排除在 `sync --all` 之外**（除非加上 `--plugins`），并使用原生安装操作而非 skill sync 模式。
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -606,8 +636,12 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` 和 `plugin disable` 只保存 target 选择。下一次 plugin sync
 会安装被选中的绑定，并卸载被取消选中的绑定，同时保留它们的定义。未受管理的
 plugins 不受影响。plugin sync 接受 `--target`、`--dry-run`、`--json`、`--no-tui`、
-`--revision` 以及模式相关的 flag；普通 sync 的选项如 `--force`、`--quiet`、`--all`
-不适用。原生客户端要求、project scope 以及部分失败恢复参见 [plugin](./plugin.md)。
+`--revision` 以及模式相关的 flag；`--force` 和 `--quiet` 不适用，`sync plugins` 本身也不接受 `--all`（请使用
+`sync --all --plugins`）。原生客户端要求、project scope 以及部分失败恢复参见 [plugin](./plugin.md)。
+
+`plugin sync` 会跳过 CLI 未安装在本机的 Agent，每个 Agent 输出一行 `skipped: <agent> (not installed here)`，`--json` 会把它们列在 `skippedTargets` 中；用 `--target` 指定时仍会失败。CLI 已安装但运行失败时，仍会阻止 sync。
+
+要让 plugins 加入 `--all`，请加上 `--plugins`（`skillshare sync --all --plugins`）。Skills、agents、extras、MCP 和 hooks 只写文件，而 plugin sync 会运行各 Agent 的原生安装器：要用网络、准备 source 快照，更慢，也更容易失败，所以是 opt-in。plugin sync 作为最后一步在其他所有步骤之后运行，行为与不带 `--target` 的 `sync plugins` 相同，不会打开 plugin TUI。`--force` 和 `--quiet` 对这一步不适用。plugin 失败时命令以非零状态退出；前面任何一个步骤（包括 extras）失败时，不会执行 plugin 步骤；使用 `--json` 时结果会加入 `plugins`。不带 `--all` 单独使用 `--plugins` 会报错。
 
 ## Sync Extras {#sync-extras}
 
@@ -632,6 +666,7 @@ extras sync 发生错误时，`--json` 会以非零状态退出。无论是否�
 `sync extras` 在 global mode 和 project mode 下都能运行。使用 `sync --all`
 一起同步 skills、agents、extras 和 MCP + hooks，或使用 `sync extras` 只同步 extras。
 在 project mode 下，extras source 位于 `.skillshare/extras/<name>/`。
+在 global mode 下，[`projects:`](/docs/reference/targets/configuration#projects) 条目中声明的 extras 也会同步，名称为 `<project>@<extra>`。
 :::
 
 ### 配置
@@ -736,17 +771,50 @@ token 数相同的 Target 会被合并显示在同一行。
 context_budget:
   warn_always_loaded_tokens: 10000   # 默认值；0 = 停用
   warn_on_demand_tokens: 100000      # 默认值；0 = 停用
+  warn_mcp_tool_tokens: 30000        # 默认值；0 = 停用
 ```
 
-当超过阈值时，会显示一条警告并列出前 3 名消耗者：
+当超过阈值时，每种预算只显示一条警告：列出超出的 target，数字相同的 target 合并为一行，最后列出这些 target 中最大的 3 个 skill：
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
+```
+
+一旦 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 统计过每个 skill 被加载的次数，Claude Code、Codex、Pi 和 OMP target，以及它们读取的 `universal` 等 target 就会出现 `Not used in 30 days` 这一行。`sync` 直接沿用该统计结果，自己不读取任何会话日志，因此这一行的新旧程度取决于上次运行 `analyze` 或打开 Context 页面的时间；超过 7 天就不显示。
+
+### Skill 列表上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：Claude Code、Copilot 和 Qwen Code 是字符数，其他则是估算的 token 数。以上下文窗口比例给出的上限，按该 Agent 当前模型的窗口比较。Claude Code 是 1M，其 1% 为 30,000 个字符。200K 会话（较旧的模型，或设置了 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）只有 6,000 个字符，因此 Claude Code 可能在 `sync` 没有警告的情况下隐藏描述。Codex 的 2% 按 5,440 个 token 比较，即其当前模型中最小的 272K 窗口的比例。Claude Code 自带的 skill 会占用其中约 7,000 个字符，而 skillshare 只计算自己同步的 skill，因此在略低于上限时，Claude Code 就可能已经缩短描述。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+这条警告是在 `warn_always_loaded_tokens` 之外额外显示的，`warn_always_loaded_tokens` 对所有 Agent 保持不变。上限在 target 的 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) 生效时取该值，否则取 Agent 自己设置中已有的值，再否则取文档记载的默认值；警告会点名前两种来源。全局 target 的 `listing_budget` 在 `sync` 能写入时才生效：值无效、键中已有在 skillshare 之外设置的值，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 保留自己的值，比较也使用该值。全局 target 的上限是 Agent 设置中已有的值时，由于 `sync` 不会改动该值，警告会提示在该设置中调高，而不是通过 `listing_budget`。全局 `sync` 会在 Agent 有自己的设置时，把 `listing_budget` 写入该设置：
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，说明应在哪里修改，并与 Agent 继续采用的该值比较。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回；写入失败时，其 500 响应中仍会带有该次运行已同步的内容，以及 `listing_error`。
+
+### MCP 工具定义
+
+`skillshare sync mcp` 和 `skillshare sync --all` 在 MCP 步骤之后（即使没有文件改变），还会打印每个 MCP target 的工具定义成本，并在某个 target（或某个 `mcp.projects` 根目录）超过 `warn_mcp_tool_tokens` 时警告。数值来自 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)，因此在 live 检查统计过某个 server 之前不会打印任何内容；尚未统计的 server 会被点名，绝不会算作 0：
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
 ```
 
 ### Quiet Mode
@@ -757,7 +825,7 @@ context_budget:
 skillshare sync --quiet
 ```
 
-JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。
+JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超过其 Agent 列表上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限为窗口比例时的 `fraction` 和 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定义）和 `pool_uncounted`（尚未统计的 MCP 服务器）、`reader` 和 `others`（采用该上限的程序，以及读取同一文件夹的其他程序如何列出 skill）、`overflow`、`setting`、`group`（多个 Agent 共用文件夹时，`target` 所属的被分析 target）、`also`（以同一 Agent 设置写入同一文件夹、由这一次比较代表的其他 target）和 `budget_target`（其 `skills.listing_budget` 决定上限的全局 target：通常是该 target 本身，包括有自己 `config_dir` 的账号 target；项目 target 则是该 Agent 的全局 target；当 Agent 没有 skillshare 写入的设置、上限来自项目 target 自己的 `skills.listing_budget`（它只影响比较）、该 target 的 budget 因 `sync` 拒绝或无法写入而不生效，或全局 target 的上限是 Agent 设置中已有的值时，则不提供）），`context_cost.listing_settings` 列出 `sync` 对各 Agent 原生键做了什么（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 和 `message`），`context_cost.listing_settings_error` 则说明某个键为何无法读取或写入。
 
 ---
 

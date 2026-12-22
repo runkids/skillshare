@@ -179,7 +179,7 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 
 ### 找回文件的早期版本
 
-skillshare 也会保留它改写过的单个文件的早期版本，例如 `AGENTS.md`、`CLAUDE.md` 以及共享文件的各个位置：
+skillshare 也会保留它改写过的单个文件的早期版本，例如 `AGENTS.md`、`CLAUDE.md`、共享文件的各个位置，以及你在 dashboard 中或通过 MCP `apply_skill_edit` 修改的 skill 或 agent 文件：
 
 ```bash
 skillshare backup files                               # 有已保存版本的文件

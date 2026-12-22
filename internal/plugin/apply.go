@@ -10,6 +10,30 @@ import (
 	"strings"
 )
 
+// A batch reuses one checkout of the reviewed commit, while each mod keeps its
+// own snapshot and receipt for independent updates and removals.
+type pluginCheckout struct {
+	root, normalized string
+	cleanup          func()
+}
+
+func (s *Service) acquireSnapshotSource(ctx context.Context, source, ref string) (string, string, func(), error) {
+	if s.batchSources == nil {
+		return acquireRef(ctx, source, ref)
+	}
+	key := [2]string{source, ref}
+	checkout, exists := s.batchSources[key]
+	if !exists {
+		root, normalized, cleanup, err := acquireRef(ctx, source, ref)
+		if err != nil {
+			return "", "", cleanup, err
+		}
+		checkout = pluginCheckout{root, normalized, cleanup}
+		s.batchSources[key] = checkout
+	}
+	return checkout.root, checkout.normalized, func() {}, nil
+}
+
 func (s *Service) materialize(ctx context.Context, b Binding, target string) (string, error) {
 	expected := s.snapshotPath(b, target)
 	market := filepath.Base(expected)
@@ -21,11 +45,15 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 		if err != nil || string(owner) != b.Source+"\n"+b.Plugin {
 			return "", fmt.Errorf("snapshot ownership conflict")
 		}
-		actual, err := treeDigest(filepath.Join(expected, "content"))
-		if err != nil || actual != string(recorded) {
-			return "", fmt.Errorf("managed plugin snapshot was modified; preserve your edits before retrying")
+		content := filepath.Join(expected, "content")
+		unchanged, err := folderUnchanged(content, string(recorded), isPycache)
+		if err != nil {
+			return "", fmt.Errorf("check managed plugin snapshot %s: %w", content, err)
 		}
-		if actual == b.Digest {
+		if !unchanged {
+			return "", fmt.Errorf("managed plugin snapshot was modified (%s); preserve your edits before retrying", editedDetail(content, filepath.Join(expected, ".skillshare-digest"), isPycache))
+		}
+		if string(recorded) == b.Digest {
 			return expected, nil
 		}
 	}
@@ -33,7 +61,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if ref == "" {
 		ref = b.SourceRef
 	}
-	root, normalized, cleanup, err := acquireRef(ctx, b.Source, ref)
+	root, normalized, cleanup, err := s.acquireSnapshotSource(ctx, b.Source, ref)
 	if err != nil {
 		return "", err
 	}
@@ -103,7 +131,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	} else if !os.IsNotExist(err) {
 		return "", err
 	} else if _, err := os.Stat(expected); err == nil {
-		return "", fmt.Errorf("unowned snapshot directory")
+		return "", fmt.Errorf("unowned snapshot directory at %s", expected)
 	}
 	if err := os.WriteFile(filepath.Join(temp, ".skillshare-owner"), marker, 0600); err != nil {
 		return "", err
@@ -139,7 +167,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	}
 	if b.Source != "" && (c.Action == "install" || c.Action == "update") {
 		if _, err := os.Stat(s.snapshotPath(*b, c.Target) + ".previous"); err == nil {
-			return fmt.Errorf("unfinished snapshot replacement; inspect previous snapshot before retrying")
+			return fmt.Errorf("unfinished snapshot replacement at %s.previous; inspect previous snapshot before retrying", s.snapshotPath(*b, c.Target))
 		}
 		defer func() {
 			path := s.snapshotPath(*b, c.Target)
@@ -198,21 +226,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 				return err
 			}
 			if !registered {
-				// omp keeps one marketplace registry for both scopes and prints no JSON.
-				args := []string{"plugin", "marketplace", "add", path}
-				if agent == "claude" {
-					scope := "user"
-					if s.ProjectRoot != "" {
-						scope = "project"
-					}
-					args = append(args, "--scope", scope)
-				} else if agent == "codex" {
-					args = append(args, "--json")
-				}
-				if err := s.checkApplyIntent(); err != nil {
-					return err
-				}
-				if _, err := s.run(ctx, c.Target, args...); err != nil {
+				if err := s.addMarketplace(ctx, c.Target, path); err != nil {
 					return err
 				}
 			}
@@ -233,6 +247,11 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 		// Removed natively already: only the marketplace Skillshare registered is left.
 		if h := s.host(ctx, c.Target); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
 			return s.removeMarketplace(ctx, c.Target, *b)
+		}
+	}
+	if c.Action == "install" && b.Source == "" && b.Native != "" {
+		if err := s.addNativeMarketplace(ctx, c.Target, c); err != nil {
+			return err
 		}
 	}
 	args, err := s.nativeArgs(c.Target, c.Action, b.ID)
@@ -275,6 +294,9 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 				b.Version = item.Version
 			} else if c.Action == "update" && b.Version != "" && item.Version != b.Version {
 				return fmt.Errorf("native update returned version %s; expected %s", item.Version, b.Version)
+			}
+			if agent == "omp" && c.Action == "install" {
+				return s.installOMPDependencies(ctx, h, c.Target, *b)
 			}
 			return nil
 		}
@@ -355,30 +377,9 @@ func (s *Service) marketplaces(ctx context.Context, target string) (map[string]s
 		}
 		return parseOMPMarketplaces(data)
 	}
-	data, err := s.run(ctx, target, "plugin", "marketplace", "list", "--json")
+	entries, err := s.marketplaceList(ctx, target)
 	if err != nil {
 		return nil, err
-	}
-	type entry struct {
-		Name            string `json:"name"`
-		Root            string `json:"root"`
-		InstallLocation string `json:"installLocation"`
-		Source          string `json:"source"`
-	}
-	var entries []entry
-	if agent == "codex" {
-		var envelope struct {
-			Marketplaces json.RawMessage `json:"marketplaces"`
-		}
-		if json.Unmarshal(data, &envelope) != nil || len(envelope.Marketplaces) == 0 {
-			return nil, fmt.Errorf("unrecognized native marketplace list")
-		}
-		err = json.Unmarshal(envelope.Marketplaces, &entries)
-	} else {
-		err = json.Unmarshal(data, &entries)
-	}
-	if err != nil || entries == nil {
-		return nil, fmt.Errorf("unrecognized native marketplace list")
 	}
 	markets := map[string]string{}
 	for _, e := range entries {
@@ -392,6 +393,69 @@ func (s *Service) marketplaces(ctx context.Context, target string) (map[string]s
 		markets[e.Name] = root
 	}
 	return markets, nil
+}
+
+// marketplaceEntry is one marketplace in a Claude or Codex `plugin marketplace list --json`.
+type marketplaceEntry struct {
+	Name            string `json:"name"`
+	Root            string `json:"root"`
+	InstallLocation string `json:"installLocation"`
+	// Claude says where it was added from: github with repo, git or url with url, a
+	// local directory or file, and ref when pinned.
+	Source string `json:"source"`
+	Repo   string `json:"repo"`
+	URL    string `json:"url"`
+	Ref    string `json:"ref"`
+	// Codex nests where it was added from, without the ref.
+	MarketplaceSource struct {
+		SourceType string `json:"sourceType"`
+		Source     string `json:"source"`
+	} `json:"marketplaceSource"`
+}
+
+// marketplaceList reads a Claude or Codex target's marketplace list.
+func (s *Service) marketplaceList(ctx context.Context, target string) ([]marketplaceEntry, error) {
+	data, err := s.run(ctx, target, "plugin", "marketplace", "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+	var entries []marketplaceEntry
+	if s.agentOf(target) == "codex" {
+		var envelope struct {
+			Marketplaces json.RawMessage `json:"marketplaces"`
+		}
+		if json.Unmarshal(data, &envelope) != nil || len(envelope.Marketplaces) == 0 {
+			return nil, fmt.Errorf("unrecognized native marketplace list")
+		}
+		err = json.Unmarshal(envelope.Marketplaces, &entries)
+	} else {
+		err = json.Unmarshal(data, &entries)
+	}
+	if err != nil || entries == nil {
+		return nil, fmt.Errorf("unrecognized native marketplace list")
+	}
+	return entries, nil
+}
+
+// addMarketplace registers a marketplace with target from source, in the scope the
+// service works in. omp keeps one registry for both scopes and prints no JSON.
+func (s *Service) addMarketplace(ctx context.Context, target, source string) error {
+	args := []string{"plugin", "marketplace", "add", source}
+	switch s.agentOf(target) {
+	case "claude":
+		scope := "user"
+		if s.ProjectRoot != "" {
+			scope = "project"
+		}
+		args = append(args, "--scope", scope)
+	case "codex":
+		args = append(args, "--json")
+	}
+	if err := s.checkApplyIntent(); err != nil {
+		return err
+	}
+	_, err := s.run(ctx, target, args...)
+	return err
 }
 
 // pluginEntry is the one plugin in the catalog Skillshare writes next to a snapshot. For Claude,

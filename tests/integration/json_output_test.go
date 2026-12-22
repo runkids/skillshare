@@ -177,6 +177,29 @@ func TestTarget_List_JSON(t *testing.T) {
 	}
 }
 
+// A target without its own mode syncs with the config's mode, and the list says so.
+func TestTarget_List_JSON_UsesConfigMode(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	claudePath := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + claudePath + "\n")
+
+	result := sb.RunCLI("target", "list", "--json")
+	result.AssertSuccess(t)
+	var output struct {
+		Targets []struct {
+			Mode string `json:"mode"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+		t.Fatalf("invalid JSON output: %v\nStdout: %s", err, result.Stdout)
+	}
+	if len(output.Targets) != 1 || output.Targets[0].Mode != "copy" {
+		t.Errorf("targets = %+v, want one target in copy mode", output.Targets)
+	}
+}
+
 func TestTarget_List_Project_JSON_IncludesSyncMetadata(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -710,6 +733,40 @@ func TestUninstall_Project_JSON_PureOnFirstRun(t *testing.T) {
 	result := sb.RunCLIInDir(root, "uninstall", "nosuch", "-p", "--json")
 	result.AssertFailure(t)
 	assertPureJSON(t, strings.TrimSpace(result.Stdout))
+}
+
+// Auto-initialization keeps the setup banner off JSON stdout, including when a shared project regenerates its local config.
+func TestProject_JSON_PureOnFirstRun(t *testing.T) {
+	for _, args := range [][]string{
+		{"status", "-p", "--json"},
+		{"list", "-p", "--json"},
+		{"diff", "-p", "--json"},
+		{"diff", "agents", "-p", "--json"},
+		{"target", "list", "-p", "--json"},
+		{"sync", "-p", "--json"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Join(sb.Root, "fresh")
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			if args[0] != "sync" {
+				sb.WriteFile(filepath.Join(root, ".skillshare", ".gitignore"), "/config.yaml\n")
+			}
+
+			result := sb.RunCLIInDir(root, args...)
+			result.AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(root, ".skillshare", "config.yaml")) {
+				t.Fatal("expected project config to be generated")
+			}
+			if out := strings.TrimSpace(result.Stdout); !json.Valid([]byte(out)) {
+				t.Fatalf("stdout is not pure JSON:\n%s", out)
+			}
+		})
+	}
 }
 
 func TestUninstall_Project_JSON_FailureReportsError(t *testing.T) {

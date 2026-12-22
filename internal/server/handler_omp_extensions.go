@@ -104,6 +104,8 @@ func (s *Server) handleOMPExtensionsPreview(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) handleOMPExtensionsApply(w http.ResponseWriter, r *http.Request) {
+	// A read that ran while the Agent changed must not answer the reads after it.
+	defer s.pluginReads.Forget()
 	changes, revision, ok := decodeOMPExtensionsRequest(w, r)
 	if !ok {
 		return

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,10 @@ import (
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
 )
+
+// errProjectNotInitialized is what a project-mode command reports when the
+// folder has no project and the command will not create one.
+var errProjectNotInitialized = errors.New("project not initialized: run 'skillshare init -p' first")
 
 type runMode int
 
@@ -89,31 +94,71 @@ func projectConfigExists(root string) bool {
 	return ok
 }
 
-// ensureProjectConfig initializes a project when that is safe, and reports the
-// case where initializing would discard an existing project instead.
-//
-// Auto-init is intentional in two situations and both are preserved: a
-// repository with no project directory at all, and the shared skills repo
-// produced by 'init -p --config local', which gitignores config.yaml so every
-// developer regenerates their own.
-//
-// The case in between used to be silent. A project directory that already holds
-// skills or agents, whose config.yaml is simply gone, was re-initialized into an
-// empty config — dropping every configured target, leaving stale target links,
-// and exiting 0.
 func ensureProjectConfig(root string) error {
+	return prepareProjectConfig(root, false, true)
+}
+
+// ensureProjectConfigFor is ensureProjectConfig for a command with --dry-run:
+// a preview only reads, so it refuses an uninitialized project instead of
+// creating one. The caller reports the error, as with ensureProjectConfig.
+func ensureProjectConfigFor(root string, dryRun bool) error {
+	return prepareProjectConfig(root, false, !dryRun)
+}
+
+// projectSetupError is a failure to find or create the project, before the
+// command did any work, so --json reports it as a bare error object.
+type projectSetupError struct{ error }
+
+func (e projectSetupError) Unwrap() error { return e.error }
+
+// requireProjectConfig refuses to run a read-only command in a project that is
+// not initialized. Under --json the error is printed as a JSON object.
+func requireProjectConfig(root string, jsonOutput bool) error {
+	return prepareProject(root, jsonOutput, false)
+}
+
+// prepareProject readies a project for a command that writes (writes is true),
+// initializing it when that is safe, or that only reads, refusing it when it is
+// not initialized. Under --json a failure is printed as a JSON object.
+func prepareProject(root string, jsonOutput, writes bool) error {
+	err := prepareProjectConfig(root, jsonOutput, writes)
+	if err != nil && jsonOutput {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+// prepareProjectConfig initializes a project that has no config when that is
+// safe. A command that writes (allowFresh) initializes a folder with no project
+// directory. Any command regenerates the config of a shared skills repo from
+// 'init -p --config local', which gitignores config.yaml so every developer
+// writes their own. A project directory that holds skills or agents but lost a
+// config it does not ignore is never re-initialized, since an empty config would
+// drop its targets. A read-only command initializes nothing else, including a
+// project directory left with only logs or empty folders.
+func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	if projectConfigExists(root) {
 		return nil
 	}
 	if dir, ok := projectdir.FindPartial(root); ok {
 		gitignored, err := isConfigGitignored(dir)
-		if (err != nil || !gitignored) && projectDirHasContent(dir) {
-			return fmt.Errorf(
-				"%s/ in %s holds skills or agents but has no %s\n"+
-					"Restore it from version control, or run 'skillshare init -p' to write a new one",
-				filepath.Base(dir), root, projectdir.ConfigFileName)
+		if err != nil || !gitignored {
+			if projectDirHasContent(dir) {
+				return fmt.Errorf(
+					"%s/ in %s holds skills or agents but has no %s\n"+
+						"Restore it from version control, or run 'skillshare init -p' to write a new one",
+					filepath.Base(dir), root, projectdir.ConfigFileName)
+			}
+			if !allowFresh {
+				return errProjectNotInitialized
+			}
 		}
+	} else if !allowFresh {
+		return errProjectNotInitialized
 	}
+
+	setupUI := newJSONUISuppressor(jsonOutput)
+	defer setupUI.Flush()
 	return performProjectInit(root, projectInitOptions{})
 }
 

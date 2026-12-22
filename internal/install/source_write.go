@@ -11,30 +11,55 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
-// removeInSource removes destPath, below the skills source sourceDir, through
-// the source-write handle, so a link at or above it is refused instead of
-// replaced.
-func removeInSource(sourceDir, destPath string, follow *sourcewalk.Follow) error {
-	src, err := sourcefs.Open(sourceDir, follow)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
-	rel, err := src.Rel(destPath)
-	if err != nil {
-		return err
-	}
-	return src.RemoveAll(rel)
+// backupName is the hidden sibling an installed skill at rel is kept under
+// while it is replaced. ".old." keeps it apart from the
+// ".skillshare-<name>.<time>" temp that sourcefs.MoveIn creates beside it; a
+// coarse clock (Windows) made both names equal, and the failed move then
+// deleted the backup.
+func backupName(rel string) string {
+	return filepath.Join(filepath.Dir(rel), ".skillshare-"+filepath.Base(rel)+".old."+strconv.FormatInt(time.Now().UnixNano(), 36))
 }
 
-// swapStagedIntoSource replaces destPath, below the skills source sourceDir,
+// setAsideInSource renames destPath, below the skills source sourceDir, to a
+// hidden sibling so a reinstall over it can be undone. restore puts it back in
+// place of whatever the failed install left; discard deletes it.
+func setAsideInSource(sourceDir, destPath string, follow *sourcewalk.Follow) (restore, discard func() error, err error) {
+	src, err := sourcefs.Open(sourceDir, follow)
+	if err != nil {
+		return nil, nil, err
+	}
+	rel, err := src.Rel(destPath)
+	if err != nil {
+		src.Close()
+		return nil, nil, err
+	}
+	backup := backupName(rel)
+	if err := src.Rename(rel, backup); err != nil {
+		src.Close()
+		return nil, nil, err
+	}
+	restore = func() error {
+		defer src.Close()
+		if err := src.RemoveAll(rel); err != nil {
+			return err
+		}
+		return src.Rename(backup, rel)
+	}
+	discard = func() error {
+		defer src.Close()
+		return src.RemoveAll(backup)
+	}
+	return restore, discard, nil
+}
+
+// SwapStagedIntoSource replaces destPath, below the skills source sourceDir,
 // with the staged directory. The rename crosses the source's edge, so the
 // in-source side is checked through the handle first. Only a cross-device
 // rename falls back to a copy, and that copy also goes through the handle;
 // every other failure, a refused link included, is returned as is. The old
 // skill is kept under a sibling name until replacement succeeds and restored
 // if copying or moving fails.
-func swapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk.Follow) error {
+func SwapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk.Follow) error {
 	src, err := sourcefs.Open(sourceDir, follow)
 	if err != nil {
 		return err
@@ -49,10 +74,7 @@ func swapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk
 	}
 	backup := ""
 	if _, err := src.Lstat(rel); err == nil {
-		// ".old." keeps the backup apart from the ".skillshare-<name>.<time>" temp that
-		// sourcefs.MoveIn creates beside it; a coarse clock (Windows) made both names equal,
-		// and the failed move then deleted the backup.
-		backup = filepath.Join(filepath.Dir(rel), ".skillshare-"+filepath.Base(rel)+".old."+strconv.FormatInt(time.Now().UnixNano(), 36))
+		backup = backupName(rel)
 		if err := src.Rename(rel, backup); err != nil {
 			return fmt.Errorf("failed to preserve existing skill: %w", err)
 		}

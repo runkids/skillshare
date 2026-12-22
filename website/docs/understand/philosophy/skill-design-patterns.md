@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Five structural skill templates, including Tool Wrapper, Generator, Reviewer and Inversion, with when to use each, how to generate one with skillshare new -P, and worked examples.
 ---
 
 # Skill Design Patterns

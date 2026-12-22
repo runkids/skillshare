@@ -67,11 +67,18 @@ func cmdExtrasAddTarget(args []string) error {
 	if addPath == "" {
 		return fmt.Errorf("--add-target requires a path argument")
 	}
+	project, projectExtra, isProjectExtra, err := parseProjectExtra(mode, name)
+	if err != nil {
+		return err
+	}
 	if err := config.ValidateExtraMode(syncMode); err != nil {
 		return err
 	}
 	if err := config.ValidateExtraFlatten(flatten, syncMode); err != nil {
 		return err
+	}
+	if isProjectExtra {
+		return extrasAddTargetProjectExtra(project, projectExtra, addPath, syncMode, as, flatten, start)
 	}
 
 	var extras []config.ExtraConfig
@@ -148,7 +155,7 @@ func cmdExtrasAddTarget(args []string) error {
 func printExtrasAddTargetHelp() {
 	printHelp("skillshare extras <name> --add-target <path> [options]", "Add a new target directory to an existing extra. Config-only — run\n'skillshare sync extras' afterwards to sync files into the new target.",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--add-target <path>", "Target directory to add (required)"},
+			{"--add-target <path>", "Target directory to add (required; relative to the project folder for a project extra)"},
 			{"--mode <mode>", "Sync mode: merge (default), copy, symlink; import, prepend or append for single-file extras"},
 			{"--as <filename>", "Target filename (single-file extras only)"},
 			{"--flatten", "Flatten subdirectory files into the target root"},

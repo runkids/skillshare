@@ -159,16 +159,17 @@ _org-skills/
 **冲突落在同一个 Target 上**——需要处理的警告：
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+两个 skill 仍会到达 target，分别是 `_team-a__ui` 和 `_team-b__ui`。
 
 **解法：** 使用带命名空间的名称，或用过滤器分流：
 
 ```yaml
-# 选项 1：在 SKILL.md 中加上命名空间
+# 选项 1：文件夹和 SKILL.md 中的名称一起改
 name: team-a-ui
 
 # 选项 2：以过滤器分流（global 设置）
@@ -309,7 +310,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-当团队成员运行 `skillshare install github.com/your-org/org-shared --track` 时，两个目录都会被自动侦测。`skillshare update --all` 会让两者保持同步，而 `skillshare sync`（或 `skillshare sync agents`）会将 agent 传播到支持 agent 的 Target（Claude、Cursor、Augment、OpenCode）。
+当团队成员运行 `skillshare install github.com/your-org/org-shared --track` 时，两个目录都会被自动侦测。`skillshare update --all` 会让两者保持同步，而 `skillshare sync`（或 `skillshare sync agents`）会将 agent 传播到[支持 agent 的 Target](/docs/understand/agents#supported-targets)。
 
 组织仓库内的 `.agentignore` 文件会在磁盘上生效，但通常应该放在消费端的 Source 根目录（或 `.agentignore.local`），让个别机器可以在不修改上游仓库的情况下选择退出。完整的侦测规则请见 [Agents](/docs/understand/agents)。
 

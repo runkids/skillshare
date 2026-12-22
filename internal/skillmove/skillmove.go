@@ -47,6 +47,7 @@ const (
 	CodeSameFolder            Code = "same_folder"
 	CodeNameCollision         Code = "name_collision"
 	CodeAmbiguousRecord       Code = "ambiguous_record"
+	CodeBundleSkill           Code = "bundle_skill"
 	CodeMoveFailed            Code = "move_failed"
 )
 
@@ -370,23 +371,33 @@ func checkSource(root string, o Options) *Refusal {
 	return refusal
 }
 
-// refuseBatchConflicts refuses names that cannot be satisfied together: two
-// resolving to one destination, or one root equal to or below another. Both
-// sides go, as neither order is clearly what was meant.
+// refuseBatchConflicts refuses names that cannot be satisfied together: names
+// resolving to one destination, or one root equal to or below another. Every
+// side goes, as no order is clearly what was meant.
 func refuseBatchConflicts(planned []Planned) {
+	// Pick the names to compare first: one refused here still conflicts with
+	// the names after it.
+	var names []*Planned
 	for i := range planned {
-		for j := i + 1; j < len(planned); j++ {
-			a, b := &planned[i], &planned[j]
-			if a.From == "" || b.From == "" || (a.Err != nil && a.Err.Code != CodeSameFolder) || (b.Err != nil && b.Err.Code != CodeSameFolder) {
-				continue
+		if p := &planned[i]; p.From != "" && (p.Err == nil || p.Err.Code == CodeSameFolder) {
+			names = append(names, p)
+		}
+	}
+	refused := make(map[*Planned]bool)
+	refuse := func(a, b *Planned, r *Refusal) {
+		for _, p := range []*Planned{a, b} {
+			if !refused[p] { // the first conflict found is the one reported
+				p.Err, refused[p] = r, true
 			}
+		}
+	}
+	for i, a := range names {
+		for _, b := range names[i+1:] {
 			switch {
 			case a.From == b.From || strings.HasPrefix(a.From, b.From+"/") || strings.HasPrefix(b.From, a.From+"/"):
-				r := &Refusal{CodeOverlappingSources, fmt.Sprintf("%s and %s overlap: the folder already carries what is below it", a.From, b.From)}
-				a.Err, b.Err = r, r
+				refuse(a, b, &Refusal{CodeOverlappingSources, fmt.Sprintf("%s and %s overlap: the folder already carries what is below it", a.From, b.From)})
 			case a.To == b.To:
-				r := &Refusal{CodeDuplicateDest, fmt.Sprintf("%s and %s would both become %s", a.From, b.From, a.To)}
-				a.Err, b.Err = r, r
+				refuse(a, b, &Refusal{CodeDuplicateDest, fmt.Sprintf("%s and %s would both become %s", a.From, b.From, a.To)})
 			}
 		}
 	}
@@ -404,6 +415,11 @@ func checkRecords(planned []Planned, o Options) {
 		seen := map[string]bool{}
 		for _, key := range o.Store.KeysUnder(p.From) {
 			rel := filepath.ToSlash(install.KeyToRelPath(key, o.Store.Get(key)))
+			// An unpacked plugin bundle owns its skills' place in the source.
+			if bErr := install.BundleSkillMoveError(rel, o.Store.Get(key)); bErr != nil {
+				p.Err = &Refusal{CodeBundleSkill, bErr.Error()}
+				break
+			}
 			if seen[rel] {
 				p.Err = &Refusal{CodeAmbiguousRecord, fmt.Sprintf("two install records claim %s; remove the stale one from .metadata.json first", rel)}
 				break
@@ -468,7 +484,11 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 					}
 					msg := fmt.Sprintf("target %s would get two skills named %q (%s)", t.Name, name, strings.Join(paths, ", "))
 					if o.Force {
-						p.Warnings = append(p.Warnings, msg+"; sync skips both until one is renamed")
+						outcome := "; all but a top-level one sync under their full path names until one is renamed"
+						if config.EffectiveTargetNaming(t.Config.TargetNaming) == "flat" {
+							outcome = "; sync keeps only one of them until one is renamed"
+						}
+						p.Warnings = append(p.Warnings, msg+outcome)
 					} else if bucket[i] == nil {
 						bucket[i] = &Refusal{CodeNameCollision, msg + "; use --force to move anyway"}
 					}

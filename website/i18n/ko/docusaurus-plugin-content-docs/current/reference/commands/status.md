@@ -57,6 +57,8 @@ skills 폴더와 그 안의 skill 수를 표시합니다. agents 폴더가 있�
 
 Source와 tracked repository는 논리 스킬 수를 표시합니다. 서로 대응하는 에이전트별 복사본은 하나의 스킬로 셉니다. 물리적 수가 다르면 `2 skills, 4 variants`처럼 둘 다 표시합니다. Target의 linked/copied 수는 해당 target에 선택된 물리 항목 수를 유지합니다.
 
+같은 repository와 경로에서 skill이 두 번 이상 설치되어 있으면 Source 줄에 개수가 추가됩니다(예: `9 skills · 3 installed twice`). JSON 출력에서는 `duplicate_count`가 이 값입니다. 복사본을 확인하려면 [`doctor`](./doctor.md#duplicate-installs)를 실행하세요.
+
 ### Tracked Repositories
 
 `--track`으로 설치한 git 저장소와 각 저장소의 skill 수를 나열합니다. `✓`는 커밋되지 않은 변경이 없다는 뜻입니다. `!`에는 `uncommitted changes`가 붙거나, git status를 읽을 수 없으면 그 오류가 붙습니다.
@@ -79,7 +81,7 @@ Targets                     skills                agents
 |------|------|
 | `✓ 8 linked` / `✓ 8 copied` | 예상되는 skill이 모두 있습니다. merge와 copy는 `include`/`exclude`로 거른 뒤의 skill을 셉니다 |
 | `· 2 local` | 그 폴더에 있는 직접 만든 skill로, sync가 건드리지 않습니다 |
-| `! 6/8 linked` | 일부 skill이 아직 sync되지 않았습니다. status 마지막에 개수와 `sync` 명령이 표시됩니다. `sync`가 의도적으로 건너뛰는 skill(`standard`/`prefixed` naming에서 잘못된 이름이거나 이름 충돌)은 세지 않습니다. `sync`를 다시 실행해도 추가할 수 없기 때문이며, `sync`가 해당 skill을 알려 줍니다 |
+| `! 6/8 linked` | 일부 skill이 아직 sync되지 않았습니다. status 마지막에 개수와 `sync` 명령이 표시됩니다. `sync`가 의도적으로 건너뛰는 skill(`standard`/`prefixed` naming에서 잘못된 이름)은 세지 않습니다. `sync`를 다시 실행해도 추가할 수 없기 때문이며, `sync`가 해당 skill을 알려 줍니다 |
 | `✓ symlinked` | symlink mode: 폴더 전체가 source에 연결되어 있습니다 |
 | `! needs sync` | mode가 바뀌었습니다. `sync`를 실행해 적용하세요 |
 | `! has files` / `! not synced yet` | 이 target은 아직 한 번도 sync되지 않았습니다 |
@@ -108,7 +110,7 @@ Extras
 
 ### Version
 
-CLI와 skill 버전을 표시합니다. 새 skill이 출시되면 업데이트 방법을 알려 주는 줄이 추가됩니다. (global mode 전용)
+CLI와 skill 버전을 표시합니다. 새 skill이 출시되면 업데이트 방법을 알려 주는 줄이 추가됩니다. `.skillignore`가 skill을 비활성화해 sync가 어떤 target에도 배포하지 않으면 활성화 방법을 알려 주는 줄이 추가됩니다. (global mode 전용)
 
 ## 옵션
 
@@ -140,6 +142,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}
@@ -176,6 +179,8 @@ skillshare status --json
 `skill_count`는 논리 스킬 수이고 `variant_count`는 물리 소스 항목 수입니다. 최상위와 각 tracked repository에 두 필드가 모두 포함됩니다. Target의 `synced_count`는 물리적 수를 유지합니다.
 
 Target의 `warning` 문자열은 copy 이외의 mode에서 `prefixed` naming을 사용하는 등의 설정 오류나 symlink mode의 에이전트 라우팅 제한을 나타냅니다. 해결 방법도 설명합니다.
+
+`targets` 또는 `agents.targets`의 target에는 `filter_warnings`가 있을 수 있습니다. `sync`가 그 target에 대해 보고하는 include/exclude 문제로, source의 어떤 항목과도 일치하지 않는 include 필터, 또는 include 필터가 선택한 항목을 모두 제외하는 exclude 필터입니다. 텍스트 출력에서는 targets 표 아래에 표시됩니다. 필터를 무시하는 symlink mode와 source를 완전히 읽지 못한 경우에는 포함되지 않습니다. `include`와 `*`로만 이루어진 `exclude`의 조합은 sync가 건너뛰는 잘못된 설정이며, mode와 관계없이 `invalid config, sync skips this target: ...`로 여기에 표시됩니다.
 
 git status를 읽을 수 없는 tracked repo는 `"status": "unknown"`이 되고 `message`에 오류가 담깁니다. 이때 `dirty`는 false이며 의미가 없습니다.
 

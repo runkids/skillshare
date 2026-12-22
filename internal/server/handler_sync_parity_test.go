@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
 )
 
 func TestHandleSync_KindParity(t *testing.T) {
@@ -62,6 +64,48 @@ func TestHandleSync_ProjectModeParity(t *testing.T) {
 	}
 }
 
+func TestProjectDashboard_AppliesIgnore(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, ".skillshare", "skills")
+	addSkill(t, src, "alpha")
+	if err := os.WriteFile(filepath.Join(src, "alpha", "notes.md"), []byte("notes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	projectCfg := &config.ProjectConfig{
+		Ignore:  []string{"notes.md"},
+		Targets: []config.ProjectTargetEntry{{Name: "claude", Skills: &config.ResourceTargetConfig{Mode: "copy"}}},
+	}
+	if err := projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s := NewProject(&config.Config{Source: src, Mode: "merge"}, projectCfg, root, "127.0.0.1:0", "", "")
+
+	if rr := projectRequest(t, s, http.MethodPost, "/api/sync", `{}`); rr.Code != http.StatusOK {
+		t.Fatalf("sync: %d %s", rr.Code, rr.Body)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".claude", "skills", "alpha", "notes.md")); !os.IsNotExist(err) {
+		t.Errorf("sync copied a file the project's ignore: lists (err = %v)", err)
+	}
+
+	// Editing an ignored file must not make the copy look stale.
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(src, "alpha", "notes.md"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	rr := projectRequest(t, s, http.MethodGet, "/api/diff", "")
+	var resp struct {
+		Diffs []diffTarget `json:"diffs"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("diff: %d %s", rr.Code, rr.Body)
+	}
+	for _, d := range resp.Diffs {
+		if len(d.Items) > 0 {
+			t.Errorf("diff right after sync lists %s: %+v", d.Target, d.Items)
+		}
+	}
+}
+
 func TestHandleSync_SelectedProjectKeepsDiagnosticsAndIgnoreEnvelope(t *testing.T) {
 	for _, conflicting := range []bool{false, true} {
 		t.Run(fmt.Sprint(conflicting), func(t *testing.T) {
@@ -88,6 +132,7 @@ func TestHandleSync_SelectedProjectKeepsDiagnosticsAndIgnoreEnvelope(t *testing.
 				Results         []syncTargetResult            `json:"results"`
 				FolderConflicts []config.SkillsFolderConflict `json:"folder_conflicts"`
 				PathOverlap     int                           `json:"path_overlap"`
+				PathOverlaps    []ssync.PathOverlap           `json:"path_overlaps"`
 				IgnoredCount    int                           `json:"ignored_count"`
 				IgnoredSkills   []string                      `json:"ignored_skills"`
 				IgnoreRoot      string                        `json:"ignore_root"`
@@ -95,11 +140,11 @@ func TestHandleSync_SelectedProjectKeepsDiagnosticsAndIgnoreEnvelope(t *testing.
 			if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			wantConflicts, wantOverlap := 0, 2
+			wantConflicts, wantOverlap, wantOverlaps := 0, 2, 1
 			if conflicting {
-				wantConflicts, wantOverlap = 1, 0
+				wantConflicts, wantOverlap, wantOverlaps = 1, 0, 0
 			}
-			if len(got.Results) != 2 || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@claude" }) || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@codex" }) || len(got.FolderConflicts) != wantConflicts || got.PathOverlap != wantOverlap || got.IgnoredCount != 1 || !slices.Equal(got.IgnoredSkills, []string{"ignored"}) || got.IgnoreRoot != filepath.Join(src, ".skillignore") {
+			if len(got.Results) != 2 || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@claude" }) || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@codex" }) || len(got.FolderConflicts) != wantConflicts || got.PathOverlap != wantOverlap || len(got.PathOverlaps) != wantOverlaps || got.IgnoredCount != 1 || !slices.Equal(got.IgnoredSkills, []string{"ignored"}) || got.IgnoreRoot != filepath.Join(src, ".skillignore") {
 				t.Fatalf("selected sync lost whole-config diagnostics or ignore fields: %+v", got)
 			}
 		})

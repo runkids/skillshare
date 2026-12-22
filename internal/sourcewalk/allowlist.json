@@ -40,7 +40,7 @@
     "note": "Compare agent target contents"
   },
   {
-    "file": "cmd/skillshare/diff_file.go",
+    "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",
     "root": "root",
@@ -249,6 +249,14 @@
   },
   {
     "file": "cmd/skillshare/target.go",
+    "function": "copiesLeftWarning",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
+  },
+  {
+    "file": "cmd/skillshare/target.go",
     "function": "unlinkMergeMode",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -448,6 +456,22 @@
     "note": "Reconcile project agent metadata"
   },
   {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "config",
+    "note": "List Crush's global plugin scripts for its skills folders"
+  },
+  {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "config",
+    "note": "List the scripts of one Crush plugin"
+  },
+  {
     "file": "internal/git/info.go",
     "function": "HasLocalContent",
     "callee": "os.ReadDir",
@@ -497,9 +521,9 @@
   },
   {
     "file": "internal/install/copy.go",
-    "function": "copyDirExcluding",
+    "function": "copyDirWithState",
     "callee": "filepath.Walk",
-    "root": "src",
+    "root": "resolvedSrc",
     "reason": "skill-dir",
     "note": "Copy individual skill or install staging tree"
   },
@@ -521,19 +545,19 @@
   },
   {
     "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsByDirectory",
-    "callee": "filepath.Walk",
-    "root": "repoPath",
-    "reason": "clone",
-    "note": "Discover skills in downloaded repository; followed repo-root consumer deferred to step 3"
-  },
-  {
-    "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsByDirectory",
+    "function": "discoverSkillsIn",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "clone",
-    "note": "Repository-root .agents/skills when the repository has no other skills"
+    "note": "Discover skills in a downloaded repository or its repository-root .agents/skills; followed repo-root consumer deferred to step 3"
+  },
+  {
+    "file": "internal/install/install_discovery.go",
+    "function": "walkFollowingLinksWithin",
+    "callee": "filepath.Walk",
+    "root": "real",
+    "reason": "clone",
+    "note": "Discover skills behind links to folders inside a downloaded repository"
   },
   {
     "file": "internal/install/install_discovery.go",
@@ -584,6 +608,14 @@
     "note": "Read nested legacy skill sidecars without following source entries"
   },
   {
+    "file": "internal/install/installed_shape.go",
+    "function": "keepOnlySkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Trim a fresh clone of a repository-root skill to its SKILL.md"
+  },
+  {
     "file": "internal/instructions/instructions.go",
     "function": "countMarkdown",
     "callee": "filepath.WalkDir",
@@ -598,6 +630,14 @@
     "root": "dir",
     "reason": "backup",
     "note": "Read MCP backup records"
+  },
+  {
+    "file": "internal/listing/journal.go",
+    "function": "pruneBackups",
+    "callee": "os.ReadDir",
+    "root": "backupDir(dir)",
+    "reason": "backup",
+    "note": "Prune skill listing setting backups"
   },
   {
     "file": "internal/mcp/backups.go",
@@ -616,12 +656,28 @@
     "note": "Discover shared memory notes for full listing and the bounded recent overview"
   },
   {
-    "file": "internal/plugin/files.go",
-    "function": "(*Service).Files",
+    "file": "internal/filepreview/filepreview.go",
+    "function": "List",
     "callee": "filepath.WalkDir",
     "root": "dir",
+    "reason": "preview",
+    "note": "List a plugin package or the extensions folder for the dashboard's read-only viewer"
+  },
+  {
+    "file": "internal/plugin/herdr_app.go",
+    "function": "herdrCandidates",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"mods\")",
     "reason": "plugin",
-    "note": "List plugin package files"
+    "note": "Discover root-level Herdr mods"
+  },
+  {
+    "file": "internal/plugin/herdr_app.go",
+    "function": "(*Service).herdrHost",
+    "callee": "os.ReadDir",
+    "root": "layout.root",
+    "reason": "plugin",
+    "note": "List Herdr installation folders"
   },
   {
     "file": "internal/plugin/local_bundle.go",
@@ -638,6 +694,30 @@
     "root": "dir",
     "reason": "plugin",
     "note": "Inspect native OMP extension and plugin directories, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "(*Service).ompPruneCandidates",
+    "callee": "os.ReadDir",
+    "root": "cacheRoot",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find this configuration's identities, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "ompRootReferences",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Read an OMP scope's node_modules links into the plugin cache, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "treeBytes",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
   },
   {
     "file": "internal/plugin/pi_extensions_discover.go",
@@ -665,6 +745,14 @@
   },
   {
     "file": "internal/plugin/source.go",
+    "function": "editedDetail",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Name the files changed in a managed plugin folder that Skillshare refused to replace or remove"
+  },
+  {
+    "file": "internal/plugin/source.go",
     "function": "hashTree",
     "callee": "filepath.WalkDir",
     "root": "root",
@@ -680,8 +768,16 @@
     "note": "Validate plugin source links"
   },
   {
+    "file": "internal/projects/scan.go",
+    "function": "ScanCheckouts",
+    "callee": "filepath.WalkDir",
+    "root": "scanRoot",
+    "reason": "project",
+    "note": "Find Git checkouts below a project folder for project add --scan"
+  },
+  {
     "file": "internal/resource/agent.go",
-    "function": "(AgentKind).Discover",
+    "function": "discoverAgents",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "agents",
@@ -689,7 +785,7 @@
   },
   {
     "file": "internal/resource/agent.go",
-    "function": "(AgentKind).Discover",
+    "function": "discoverAgents",
     "callee": "os.ReadDir",
     "root": "walkRoot",
     "reason": "agents",
@@ -734,6 +830,14 @@
     "root": "walkRoot",
     "reason": "skill-dir",
     "note": "Read individual skill contents after resolving a followed root"
+  },
+  {
+    "file": "internal/sync/project_deliveries.go",
+    "function": "deliveredIn",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "target",
+    "note": "List a project target's links into the source so git_exclude can name them"
   },
   {
     "file": "internal/sync/detach_target.go",
@@ -865,11 +969,11 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "collectChecksumEntries",
+    "function": "walkCopiedFiles",
     "callee": "filepath.Walk",
     "root": "root",
     "reason": "skill-dir",
-    "note": "Compute checksums for one skill directory"
+    "note": "List the files copy mode copies from one skill directory, for checksums and file diffs"
   },
   {
     "file": "internal/sync/extension.go",
@@ -894,6 +998,14 @@
     "root": "sourcePath",
     "reason": "extras",
     "note": "Discover extra source files"
+  },
+  {
+    "file": "internal/sync/extras.go",
+    "function": "OwnExtraFiles",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "extras",
+    "note": "Find files in a symlink-mode extra target that sync did not place"
   },
   {
     "file": "internal/sync/extras.go",
@@ -992,12 +1104,28 @@
     "note": "Copy individual skill directory contents"
   },
   {
-    "file": "internal/sync/sync.go",
-    "function": "mergeDirectories",
-    "callee": "filepath.Walk",
-    "root": "src",
+    "file": "internal/sync/manifest.go",
+    "function": "hasGitDir",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
     "reason": "target",
-    "note": "Merge existing target contents into source during migration"
+    "note": "Look for a repository in one copy of a target before sync replaces it"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "os.ReadDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Target entries to migrate before symlink mode replaces the folder"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "filepath.Walk",
+    "root": "root",
+    "reason": "target",
+    "note": "Compare one target entry with the source during migration"
   },
   {
     "file": "internal/sync/discover_walk.go",
@@ -1078,5 +1206,37 @@
     "root": "\".\"",
     "reason": "hooks",
     "note": "Read native package files without following symlinks; dependencies excluded"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "copySkillDir",
+    "callee": "filepath.WalkDir",
+    "root": "src",
+    "reason": "clone",
+    "note": "Copy one plugin skill from the checkout into a temporary staging folder"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "discoverPlugins",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"plugins\")",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "skillsDir",
+    "reason": "clone",
+    "note": "The skills/ folder of a plugin in the checkout"
   }
 ]

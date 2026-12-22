@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare trash, which lists, restores, deletes and empties uninstalled skills and agents kept in the trash for 7 days.
 ---
 
 # trash
@@ -89,6 +90,8 @@ Next
 ```
 
 For agents, the restore hint will suggest `skillshare sync agents` instead.
+
+Folders under `replaced-by-init/<tool>/` are the exception: [`init`](./init.md) put them there when it replaced a tool's folder with a link, and the source already holds the same skill, so `restore` refuses them. Copy one back from the trash folder by hand if you need it.
 
 Restore also brings back what the install recorded: a skill, tracked repo or agent installed from GitHub or another remote keeps its source, so `update` and `check` still work. Items trashed by an older version come back as local.
 

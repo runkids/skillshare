@@ -29,6 +29,32 @@ func TestDirChecksum_Deterministic(t *testing.T) {
 	}
 }
 
+func TestDirChecksum_StableEncoding(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string][]byte{
+		"a.bin":                          {0x00, 0xff, 'x'},
+		filepath.Join("nested", "b.txt"): []byte("text\x00value"),
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	checksum, err := DirChecksum(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "3127884dfc609a08274125e9473a307c9023d09ea67030be548a4235a32efdbd"
+	if checksum != want {
+		t.Fatalf("unexpected checksum encoding: got %q, want %q", checksum, want)
+	}
+}
+
 func TestDirChecksum_DifferentContent(t *testing.T) {
 	dir1 := t.TempDir()
 	dir2 := t.TempDir()
@@ -89,6 +115,38 @@ func TestDirChecksumWithIgnore_SkipsIgnoredArtifacts(t *testing.T) {
 	}
 	if c1 != c2 {
 		t.Error("ignored artifact changes should not change checksum")
+	}
+}
+
+func TestDirChecksumWithIgnore_NegationReincludesFileUnderIgnoredDir(t *testing.T) {
+	dir := t.TempDir()
+	writeIgnoreTestFiles(t, dir, map[string]string{
+		"SKILL.md":     "# A",
+		"docs/keep.md": "v1",
+		"tmp/note.txt": "v1",
+	})
+	// "!*.md" is unanchored, so the walk must enter tmp/ as well as docs/.
+	patterns := EffectiveFileIgnorePatterns([]string{"docs/", "tmp/", "!*.md"})
+
+	c1, err := DirChecksumWithIgnore(dir, patterns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeIgnoreTestFiles(t, dir, map[string]string{"tmp/note.txt": "v2"})
+	c2, err := DirChecksumWithIgnore(dir, patterns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c1 != c2 {
+		t.Error("changing an ignored file should not change the checksum")
+	}
+	writeIgnoreTestFiles(t, dir, map[string]string{"docs/keep.md": "v2"})
+	c3, err := DirChecksumWithIgnore(dir, patterns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c2 == c3 {
+		t.Error("changing a re-included file should change the checksum")
 	}
 }
 
@@ -251,6 +309,31 @@ func TestDirMaxMtimeWithIgnore_SkipsIgnoredArtifacts(t *testing.T) {
 	}
 	if mt != fileTime.UnixNano() {
 		t.Errorf("ignored artifact mtime should not win; expected %d, got %d", fileTime.UnixNano(), mt)
+	}
+}
+
+func TestDirMaxMtimeWithIgnore_NegationReincludesFileUnderIgnoredDir(t *testing.T) {
+	dir := t.TempDir()
+	writeIgnoreTestFiles(t, dir, map[string]string{"SKILL.md": "# A", "docs/keep.md": "keep", "docs/drop.md": "drop"})
+	older := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	newer := time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)
+	newest := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
+	for path, mt := range map[string]time.Time{
+		filepath.Join(dir, "SKILL.md"):        older,
+		filepath.Join(dir, "docs", "keep.md"): newer,
+		filepath.Join(dir, "docs", "drop.md"): newest,
+	} {
+		if err := os.Chtimes(path, mt, mt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mt, err := DirMaxMtimeWithIgnore(dir, EffectiveFileIgnorePatterns([]string{"docs/", "!docs/keep.md"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mt != newer.UnixNano() {
+		t.Errorf("re-included file mtime should win over the ignored one; expected %d, got %d", newer.UnixNano(), mt)
 	}
 }
 

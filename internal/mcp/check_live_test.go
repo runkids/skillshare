@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -29,6 +30,10 @@ func TestMCPLiveHelperServer(t *testing.T) {
 	mode := os.Args[len(os.Args)-1]
 	if marker := os.Getenv("MCP_LIVE_MARKER"); marker != "" {
 		_ = os.WriteFile(marker, []byte("started"), 0600)
+	}
+	if path := os.Getenv("MCP_LIVE_CWD"); path != "" {
+		wd, _ := os.Getwd()
+		_ = os.WriteFile(path, []byte(wd), 0600)
 	}
 	if os.Getenv("API_TOKEN") != liveSecret {
 		fmt.Fprintln(os.Stderr, "API_TOKEN was not passed")
@@ -61,7 +66,7 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
 			Params struct {
-				Cursor string `json:"cursor"`
+				Cursor *string `json:"cursor"`
 			} `json:"params"`
 		}
 		if json.Unmarshal(scanner.Bytes(), &msg) != nil {
@@ -72,10 +77,31 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "paged") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
-		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == "":
+		case (mode == "paged" || mode == "paged-legacy") && msg.Method == "tools/list":
+			// MCP_LIVE_PAGES is endless, loop (one cursor again and again), empty (an empty
+			// cursor, then the end), or a page count. A cursor grows by one byte a page.
+			cursor := ""
+			if msg.Params.Cursor != nil {
+				cursor = *msg.Params.Cursor
+			}
+			result := map[string]any{"resultType": "complete", "tools": []map[string]string{{"name": "a" + cursor}}}
+			pages := os.Getenv("MCP_LIVE_PAGES")
+			count, _ := strconv.Atoi(pages)
+			switch {
+			case pages == "loop":
+				result["nextCursor"] = "same"
+			case pages == "empty":
+				if msg.Params.Cursor == nil {
+					result["nextCursor"] = ""
+				}
+			case pages == "endless" || len(cursor)+1 < count:
+				result["nextCursor"] = cursor + "x"
+			}
+			reply(msg.ID, result)
+		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == nil:
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": []map[string]string{{"name": "a"}}, "nextCursor": "page2"})
 		case mode == "modern" && msg.Method == "tools/list":
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": []map[string]string{{"name": "b"}}})
@@ -148,6 +174,61 @@ func TestLiveStdioDiscover(t *testing.T) {
 	}
 }
 
+func TestLiveStdioListsEveryToolPage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		mode, pages string
+		want        int
+	}{
+		"120 pages":           {"paged", "120", 120},
+		"empty cursor":        {"paged", "empty", 2},
+		"legacy empty cursor": {"paged-legacy", "empty", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := liveConfig(tc.mode, map[string]string{"MCP_LIVE_PAGES": tc.pages})
+			report, err := checkService(t, config).Check(liveCheck(10*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live == nil || f.Level != "info" || live.Tools != tc.want {
+				t.Fatalf("live = %+v, finding = %+v; want %d tools", live, f, tc.want)
+			}
+		})
+	}
+}
+
+func TestLiveStdioRejectsRepeatedToolCursor(t *testing.T) {
+	for _, mode := range []string{"paged", "paged-legacy"} {
+		t.Run(mode, func(t *testing.T) {
+			config := liveConfig(mode, map[string]string{"MCP_LIVE_PAGES": "loop"})
+			report, err := checkService(t, config).Check(liveCheck(10*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live != nil || f.Level != "error" || f.Message != "live probe failed: tools/list: the server sent the same page cursor twice" {
+				t.Fatalf("live = %+v, finding = %+v", live, f)
+			}
+		})
+	}
+}
+
+func TestLiveStdioReportsToolListCutByTimeLimit(t *testing.T) {
+	for _, mode := range []string{"paged", "paged-legacy"} {
+		t.Run(mode, func(t *testing.T) {
+			config := liveConfig(mode, map[string]string{"MCP_LIVE_PAGES": "endless"})
+			report, err := checkService(t, config).Check(liveCheck(2*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live != nil || f.Level != "error" || !strings.HasPrefix(f.Message, "live probe failed: tools/list: the time limit ran out after ") {
+				t.Fatalf("live = %+v, finding = %+v", live, f)
+			}
+		})
+	}
+}
+
 func TestLiveStdioFallsBackToInitialize(t *testing.T) {
 	report, err := checkService(t, liveConfig("legacy", nil)).Check(liveCheck(10*time.Second, tokenEnv))
 	if err != nil {
@@ -193,6 +274,26 @@ func TestLiveStdioSpawnFailure(t *testing.T) {
 	}
 	if _, f := liveOf(t, report); f.Level != "error" || !strings.Contains(f.Message, "could not start /no/such/mcp-server") {
 		t.Fatalf("finding = %+v", f)
+	}
+}
+
+func TestLiveSharedServerStartsInTheFirstProjectThatUsesIt(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd := filepath.Join(t.TempDir(), "cwd")
+	config := strings.Replace(liveConfig("modern", map[string]string{"MCP_LIVE_CWD": cwd}), "    fake:\n", "    fake:\n      global: false\n", 1)
+	config += fmt.Sprintf("  projects:\n    %q:\n      use: [fake]\n", root)
+	if _, err := checkService(t, config).Check(liveCheck(10*time.Second, tokenEnv)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != root {
+		t.Fatalf("shared server started in %q, want %q", got, root)
 	}
 }
 
@@ -346,6 +447,23 @@ func TestProbeDraftErrorKinds(t *testing.T) {
 		t.Cleanup(ts.Close)
 		return Server{URL: ts.URL + "/mcp"}
 	}
+	looping := func() Server {
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				ID     json.RawMessage `json:"id"`
+				Method string          `json:"method"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			result := map[string]any{"resultType": "complete", "tools": []any{}, "nextCursor": "more"}
+			if req.Method == "server/discover" {
+				result = map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}}}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+		}))
+		t.Cleanup(ts.Close)
+		return Server{URL: ts.URL + "/mcp"}
+	}
 	for name, tc := range map[string]struct {
 		server Server
 		want   string
@@ -353,6 +471,7 @@ func TestProbeDraftErrorKinds(t *testing.T) {
 		"401":             {status(http.StatusUnauthorized), "auth"},
 		"403":             {status(http.StatusForbidden), "auth"},
 		"500":             {status(http.StatusInternalServerError), "protocol"},
+		"repeated cursor": {looping(), "incomplete"},
 		"unset variable":  {Server{URL: "https://mcp.skillshare.invalid/mcp", BearerToken: &Value{FromEnv: "PROBE_DRAFT_UNSET"}}, "auth"},
 		"missing command": {Server{Command: "skillshare-probe-draft-missing"}, "command"},
 	} {

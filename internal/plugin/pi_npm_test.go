@@ -425,7 +425,7 @@ func TestDiscoverExplainsNpmPackagesCannotBePreviewed(t *testing.T) {
 	}
 }
 
-func TestOnlyPiTargetsThatRunPiTakeNpmPackages(t *testing.T) {
+func TestNpmPackagesGoToOMPAndPiTargetsThatRunPi(t *testing.T) {
 	var commands []string
 	s := fakePiNpm(t, &commands)
 	s.Accounts = map[string]Account{"pi-work": {Agent: "pi", Dir: t.TempDir()}, "pi-omo": {Agent: "pi", Dir: t.TempDir(), CLI: "omo"}}
@@ -435,7 +435,7 @@ func TestOnlyPiTargetsThatRunPiTakeNpmPackages(t *testing.T) {
 			npm = append(npm, d.Target)
 		}
 	}
-	if !slices.Equal(npm, []string{"pi", "pi-work"}) {
+	if !slices.Equal(npm, []string{"pi", "omp", "pi-work"}) {
 		t.Fatalf("npm targets: %q", npm)
 	}
 }

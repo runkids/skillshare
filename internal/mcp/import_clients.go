@@ -7,15 +7,26 @@ import (
 
 // Normalize native dialects before applying the common import validation.
 func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
-	if target == "pi" {
-		if kind, exists := entry["transport"]; exists {
-			entry["type"] = kind
-			delete(entry, "transport")
-		}
-	}
 	format, ok := clientFormats[target]
 	if !ok {
 		return
+	}
+	if field := format.typeField(); field != "type" {
+		if kind, exists := entry[field]; exists {
+			entry["type"] = kind
+			delete(entry, field)
+		}
+	}
+	if target == "openclaw" {
+		switch transport, set := entry["transport"]; {
+		case transport == "stdio" || transport == "streamable-http":
+			entry["type"] = transport
+		case set:
+			c.Problems = append(c.Problems, "OpenClaw transport is not supported; only stdio and Streamable HTTP can be imported")
+		case entry["url"] != nil:
+			c.Problems = append(c.Problems, "OpenClaw connects to a url without transport with SSE; only Streamable HTTP can be imported")
+		}
+		delete(entry, "transport")
 	}
 	if target == "hermes" {
 		if transport, set := entry["transport"]; set {
@@ -23,6 +34,18 @@ func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
 				c.Problems = append(c.Problems, "Hermes transport is not supported; only stdio and Streamable HTTP can be imported")
 			}
 			delete(entry, "transport")
+		}
+	}
+	if target == "muse" {
+		// mcp_servers entries name the transport the older way.
+		if kind, set := entry["transport"]; set {
+			if entry["type"] == nil {
+				entry["type"] = kind
+			}
+			delete(entry, "transport")
+		}
+		if entry["type"] == "streamable_http" {
+			entry["type"] = "http"
 		}
 	}
 	if target == "gemini" && entry["url"] != nil {
@@ -126,6 +149,49 @@ func importCodexTools(entry map[string]any, c *Candidate) {
 	}
 	if err := policy.validate(""); err != nil {
 		c.Warnings = append(c.Warnings, "Codex enabled_tools and disabled_tools not imported: "+strings.TrimPrefix(err.Error(), "MCP : "))
+		return
+	}
+	c.Server.Tools = policy
+}
+
+// importOpenClawTools reads toolFilter, whose include and exclude match tool names with * as
+// Skillshare's allow and deny do. A filter Skillshare cannot hold is a problem, not a warning:
+// dropping it would offer the model tools the user had turned off.
+func importOpenClawTools(entry map[string]any, c *Candidate) {
+	raw, set := entry["toolFilter"]
+	if !set {
+		return
+	}
+	filter, _ := raw.(map[string]any)
+	for key := range filter {
+		if key != "include" && key != "exclude" {
+			filter = nil
+		}
+	}
+	if filter == nil {
+		c.Problems = append(c.Problems, "OpenClaw toolFilter must hold only include and exclude")
+		return
+	}
+	var policy ToolPolicy
+	for _, list := range []struct {
+		key  string
+		dest *[]string
+	}{{"include", &policy.Allow}, {"exclude", &policy.Deny}} {
+		key, dest := list.key, list.dest
+		value, set := filter[key]
+		if !set {
+			continue
+		}
+		items, _ := value.([]any)
+		if names := toolNames(items); len(names) > 0 && len(names) == len(items) {
+			*dest = names
+			continue
+		}
+		c.Problems = append(c.Problems, "OpenClaw toolFilter."+key+" must be a non-empty list of tool names")
+		return
+	}
+	if err := policy.validate(""); err != nil {
+		c.Problems = append(c.Problems, "OpenClaw toolFilter: "+strings.TrimPrefix(err.Error(), "MCP : "))
 		return
 	}
 	c.Server.Tools = policy

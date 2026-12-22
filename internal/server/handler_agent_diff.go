@@ -1,8 +1,10 @@
 package server
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -16,7 +18,7 @@ import (
 // Like sync, it applies the target's include/exclude and the agents' frontmatter
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
-func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
+func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
 
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
@@ -68,6 +70,10 @@ func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTarg
 		}
 	}
 
+	// Copy mode, or merge where file links are unavailable, writes copies.
+	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
+
 	// Missing agents → link
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
@@ -84,8 +90,12 @@ func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTarg
 		// Exists — check if symlink points to correct source
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
-			absLink, err := utils.ResolveLinkTarget(targetPath)
-			if err != nil {
+			if copies {
+				// Sync replaces the link with a full copy.
+				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
+				continue
+			}
+			if _, err := utils.ResolveLinkTarget(targetPath); err != nil {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",
@@ -94,8 +104,7 @@ func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTarg
 				})
 				continue
 			}
-			absSource, _ := filepath.Abs(agent.AbsPath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !sync.IsSymlinkToSource(targetPath, agent.AbsPath) {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",
@@ -106,28 +115,43 @@ func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTarg
 			continue
 		}
 
-		// Match skills diff semantics: a local file blocks sync unless forced.
-		items = append(items, diffItem{
-			Skill:  flatName,
-			Action: "skip",
-			Reason: "local copy (sync --force to replace)",
-			Kind:   kindAgent,
-		})
+		switch copyAction(agent) {
+		case "":
+		case "update":
+			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
+		case "relink":
+			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: sync.CopyToLinkReason, Kind: kindAgent})
+		default:
+			// Match skills diff semantics: a local file blocks sync unless forced.
+			items = append(items, diffItem{
+				Skill:  flatName,
+				Action: "skip",
+				Reason: "local copy (sync --force to replace)",
+				Kind:   kindAgent,
+			})
+		}
 	}
 
 	// Orphan/local detection
+	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
 			continue
 		}
 		targetPath := filepath.Join(targetDir, name)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			// Sync keeps a link it would not prune, so it is not a change.
+			if !sync.PrunesAgentLink(ac.Mode, targetPath, sourceDir) {
+				continue
+			}
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "prune",
 				Reason: "orphan symlink",
 				Kind:   kindAgent,
 			})
+		} else if pruned[name] {
+			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
 		} else {
 			items = append(items, diffItem{
 				Skill:  name,
@@ -135,6 +159,12 @@ func computeAgentTargetDiff(targetName, targetDir string, ac config.ResourceTarg
 				Reason: "local file",
 				Kind:   kindAgent,
 			})
+		}
+	}
+	// Outputs of an extension since cleared are copies too, though not .md.
+	for _, name := range slices.Sorted(maps.Keys(pruned)) {
+		if _, ok := existing[name]; !ok {
+			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
 		}
 	}
 

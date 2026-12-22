@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare restore, which restores a target from its latest or a specific backup, with an interactive TUI for browsing backups and trash.
 ---
 
 # restore

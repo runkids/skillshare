@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -138,5 +139,21 @@ func TestProjectValidateExtras_RejectsEscapingSource(t *testing.T) {
 	}}
 	if err := cfg.ValidateExtras(t.TempDir()); err == nil {
 		t.Fatal("ValidateExtras() = nil, want an error for a source outside the project")
+	}
+}
+
+// A project's AGENTS.md import is checked against the project's own
+// instruction paths, where Codex reads no imports.
+func TestValidateExtras_ProjectImportMeetsProjectInstructionPaths(t *testing.T) {
+	root := t.TempDir()
+	cfg := &Config{
+		Source: t.TempDir(),
+		Projects: map[string]ManagedProject{root: {Extras: []ExtraConfig{{
+			Name: "instructions", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: ".", Mode: "import"}},
+		}}}},
+	}
+	err := cfg.ValidateExtras()
+	if err == nil || !strings.Contains(err.Error(), "does not read @import lines") {
+		t.Fatalf("ValidateExtras() = %v, want an import refusal", err)
 	}
 }

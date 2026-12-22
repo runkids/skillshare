@@ -30,8 +30,9 @@ type auditFindingResponse struct {
 	Confidence  float64 `json:"confidence,omitempty"`
 	Fingerprint string  `json:"fingerprint,omitempty"`
 
-	SeverityContext string `json:"severityContext,omitempty"`
-	Acknowledged    bool   `json:"acknowledged,omitempty"` // accepted earlier with --force; does not block
+	SeverityContext  string                  `json:"severityContext,omitempty"`
+	RelatedLocations []audit.RelatedLocation `json:"relatedLocations,omitempty"`
+	Acknowledged     bool                    `json:"acknowledged,omitempty"` // accepted earlier with --force; does not block
 }
 
 type auditResultResponse struct {
@@ -403,12 +404,8 @@ func (s *Server) handleAuditSkill(w http.ResponseWriter, r *http.Request) {
 		// Resolve agent file path via discovery
 		var agentPath string
 		if agentsSource != "" {
-			discovered, _ := resource.AgentKind{}.Discover(agentsSource)
-			for _, d := range discovered {
-				if d.FlatName == name || d.Name == name {
-					agentPath = d.AbsPath
-					break
-				}
+			if d, err := findAgent(agentsSource, name); err == nil {
+				agentPath = d.AbsPath
 			}
 		}
 		if agentPath == "" {
@@ -840,19 +837,20 @@ func toAuditResponse(result *audit.Result) auditResultResponse {
 	findings := make([]auditFindingResponse, 0, len(result.Findings))
 	for _, f := range result.Findings {
 		findings = append(findings, auditFindingResponse{
-			Severity:        f.Severity,
-			Pattern:         f.Pattern,
-			Message:         f.Message,
-			File:            f.File,
-			Line:            f.Line,
-			Snippet:         f.Snippet,
-			RuleID:          f.RuleID,
-			Analyzer:        f.Analyzer,
-			Category:        f.Category,
-			Confidence:      f.Confidence,
-			Fingerprint:     f.Fingerprint,
-			SeverityContext: f.SeverityContext,
-			Acknowledged:    f.Acknowledged,
+			Severity:         f.Severity,
+			Pattern:          f.Pattern,
+			Message:          f.Message,
+			File:             f.File,
+			Line:             f.Line,
+			Snippet:          f.Snippet,
+			RuleID:           f.RuleID,
+			Analyzer:         f.Analyzer,
+			Category:         f.Category,
+			Confidence:       f.Confidence,
+			Fingerprint:      f.Fingerprint,
+			SeverityContext:  f.SeverityContext,
+			RelatedLocations: f.RelatedLocations,
+			Acknowledged:     f.Acknowledged,
 		})
 	}
 	return auditResultResponse{

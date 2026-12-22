@@ -191,14 +191,14 @@ skillshare sync
 `.git` ファイルを持つ Git worktree と submodule もチェックアウトです。`update --all` はそれらをスキップし、ダッシュボードは更新を拒否します。
 
 :::warning update は実際のチェックアウトを変更します
-`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみローカルの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
+`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみ未コミットの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
 :::
 
 #### 安全ガード {#safety-guards}
 
 - Source ルートまたはその祖先ディレクトリを指すリンクはスキップされます。
 - Sync の Target と重なるリンクはスキップされます。これはリンクのテキストから判断されるため、Target ディレクトリがまだ存在しない場合にも適用されます。
-- リンク先が存在しない、または読み取れないリンクは警告付きでスキップされます。リンク先やそのサブディレクトリの走査中に読み取りに失敗した場合も、一部の Skill がすでに検出されていても、そのリンクは利用不可として扱われます。その実行では **prune、孤立コピーの削除、メタデータの削除は一切行われません**。マウントされていない外部ドライブは安全です。再マウントして sync を再実行してください。`skillshare doctor` は、その Source リンクの背後にあるぶら下がった Target リンクを、prune すべき壊れたリンクではなく、そのリンクを待っているものとして一覧表示します。 この判定はリンクに保存された行き先を使うため、`target_naming: standard` でも機能します。
+- リンク先が存在しない、または読み取れないリンクは警告付きでスキップされます。リンク先やそのサブディレクトリの走査中に読み取りに失敗した場合も、一部の Skill がすでに検出されていても、そのリンクは利用不可として扱われます。その実行では **prune、孤立コピーの削除、メタデータの削除は一切行われません**。リンク内の Skill と同じ名前の Skill は、その実行では重複がないように見えるため自分の名前になり、リンクが戻るとフルパス名に戻ります。copy モードではそのたびにコピーし直されます。マウントされていない外部ドライブは安全です。再マウントして sync を再実行してください。`skillshare doctor` は、その Source リンクの背後にあるぶら下がった Target リンクを、prune すべき壊れたリンクではなく、そのリンクを待っているものとして一覧表示します。 この判定はリンクに保存された行き先を使うため、`target_naming: standard` でも機能します。
 - ファイルへのリンク（たとえば共有の `.skillignore`）はディレクトリリンクではありません。通常のエントリのままで、prune に影響することはありません。
 
 #### discovery の判断方法 {#how-discovery-decides}
@@ -250,7 +250,7 @@ skillshare sync
 
 リンク先フォルダーの直下に `SKILL.md` がある場合も同じです。そのルート skill の `uninstall` は拒否されます。ダッシュボードの **Unlink** または `skillshare unlink _dev-skills` で、リンク先を変更せずにリンクだけを削除してください。
 
-ダッシュボードでの Target 割り当てが frontmatter を書き込む場合も、同じ書き込み境界が適用されます。ネストされた `SKILL.md` リンクは、リンク先を変更せずに拒否されます。一括割り当てではその Skill の拒否理由を返し、通常の Skill の処理を続けます。
+ダッシュボードの **Remove the targets limit** が frontmatter を書き込む場合も、同じ書き込み境界が適用されます。ネストされた `SKILL.md` リンクは、リンク先を変更せずに拒否され、ほかの Skill は引き続き更新されます。
 
 追従するリンクの背後にある Skill を置き換えるときは、置き換えが成功するまで元の Skill を保持し、コピーに失敗した場合は元に戻します。取り込む内容のリンクは実際のファイルやディレクトリとしてコピーされ、リンク先がないものはスキップされます。
 
@@ -343,13 +343,14 @@ targets:
     config_dir: ~/.codex-work    # skills は ~/.codex-work/skills に入る
 ```
 
-Codex は共有の `~/.agents/skills` も読み込みますが、アカウントが所有するのは自分のディレクトリだけなので、その Skill は `<config_dir>/skills` に入ります。Pi と OMP も同じ仕組みです。Claude と OpenCode には agents ディレクトリもあります。
+Codex は共有の `~/.agents/skills` も読み込みますが、アカウントが所有するのは自分のディレクトリだけなので、その Skill は `<config_dir>/skills` に入ります。Pi と OMP も同じ仕組みです。Claude、OpenCode、Muse には agents ディレクトリもあります。
 
 | フィールド | 説明 |
 |-------|-------------|
-| `agent` | 組み込みの Agent。`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` または `omp`（どちらも `PI_CODING_AGENT_DIR`） |
+| `agent` | 組み込みの Agent。`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` または `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ。そのため `~/.muse-work/muse` のように `muse` という名前のフォルダ） |
 | `config_dir` | そのアカウントの Config ディレクトリ。絶対パスか `~` で始まること、Agent のデフォルトのディレクトリではないこと、1 つの Target だけが使うこと |
 | `cli` | 任意。このアカウントの [plugin コマンド](/docs/reference/commands/plugin#accounts)を、Agent 本体ではなく互換 CLI で実行します（Pi なら `omo` など）。`PATH` 上の名前か、絶対パス（`~` で始めても可）。引数なしの実行ファイル 1 つだけで、shell alias は使えません |
+| `data_dir` | Muse アカウントのみ、任意。そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダで、[plugin](/docs/reference/commands/plugin#accounts) のインストール先です。名前は `muse` のフォルダ（例: `~/.local/share/muse-work/muse`。`~/.local/share/muse` は不可）で、1 つの Target だけが使えます。指定しない場合、そのアカウントに plugin はありません |
 
 Agent のコマンドを引き継いだ互換 CLI なら、このアカウントの plugin を実行できます。たとえば omo は Pi をベースにしています。
 
@@ -427,6 +428,38 @@ targets:
 
 パス、モード、フィルターは、Skill を再びオンにするときのために Config に残ります。設定するには `skillshare target <name> --skills=false` を使います（フォルダー内の source を指すリンクも削除されます）。または `--no-skills` を付けて Target を追加します。[Skill のオン／オフ](/docs/reference/commands/target#skills-off) を参照してください。
 
+#### Skill 一覧の上限 {#skills-listing-budget}
+
+一部の Agent は、Skill の名前と説明を独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` と `analyze` は、各 Target の一覧をその上限と比較します（[sync — Skill 一覧の上限](/docs/reference/commands/sync#skill-listing-limits) を参照）。Agent にそのための設定がある場合、`skills.listing_budget` で上限を引き上げられ、`sync` がその値を Agent 自身の設定に書き込みます。
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
+|-------|---------------|--------------------------|------------|
+| `claude` | コンテキストウィンドウの 1%（1M で 30,000 文字、200K で 6,000 文字）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `codex` | コンテキストウィンドウの 2%（272K で 5,440 トークン、500K で 10,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
+| `universal` | Codex の上限（Codex は `~/.agents/skills` を自分のフォルダーとして読む） | `codex` と同じくトークン数 | Codex の `skills.max_context_tokens` |
+| `copilot` | 同じフォルダーを読む VS Code で 15,000 文字（Copilot CLI には文書化された上限なし）、`disable-model-invocation: true` の skill は一覧に載らない | 文字数、比較のみ | なし |
+| `qwen` | 8,000 文字 | 文字数、比較のみ | なし |
+| `antigravity` | 20,000 トークン、MCP ツール、サブエージェント、ワークフローと共有（数えた MCP ツールを加算） | トークン数、比較のみ | なし |
+
+- ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。環境変数を設定したシェルとダッシュボードのように、`sync` を環境変数ありとなしの両方で実行すると、キーは両方のディレクトリに書き込まれ、`listing_budget` を削除するまで両方がその値に従います。キーが削除されたディレクトリには書き込みません。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。ウィンドウに対する割合は、Claude Code では 1M、Codex では 272K で比較します。Claude Code について、skillshare は `description` だけをデフォルトの上限で数えます。
+- グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
+- `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
+- 各書き込みの前に、`sync` は置き換える値を `listing/backups/`（ファイルごとに最新 20 件）に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。
+- `listing_budget` を削除すると、次の `sync` で、書き込まれたすべてのディレクトリからキーも再び削除されます。ただし、その後にキーが変更されていた場合は削除されません。`sync` が `config.toml` に追加した `[skills]` テーブルは、空になるとキーと一緒に削除されます。
+- `sync --dry-run` は変更を書き込まずに表示します。読み取れない、または書き込めないキーがあると sync は失敗します。
+- 上限が知られていない Agent の Target では、`listing_budget` は警告付きで無視され、Target は通常どおり Sync されます。
+
 ### `include` / `exclude`（Target フィルター） {#include--exclude-target-filters}
 
 **merge および copy モード** でどの Skill を Sync するかを制御するには、Target 単位のフィルターを
@@ -445,6 +478,8 @@ targets:
 ルール:
 - マッチングは Target のフラット名に対して行われる（例: `team__frontend__ui`）
 - どの Skill にも一致しない `include` パターンは報告される。そういう Target は何も同期せず、以前のパターンがリンクしていたものを削除してしまうため。`target_naming: standard` で Target ディレクトリに SKILL.md の名前だけが表示されても、フィルターは flat 名を使う
+- `include` が選んだすべての Skill を除外してしまう `exclude`（`include: [tdd]` と `exclude: ["t*"]` の組み合わせなど）も報告される。その Target には Skill が一つも残らないため。Agent のフィルターには両方の警告が適用され、`doctor` はそのすべてを報告する
+- `include` と、`*` だけでできた `exclude` パターン（`exclude: ["*"]` など）の組み合わせは、何も sync されないため無効な設定になる。`sync` はその Target をスキップしてエラーを報告し、`status` と `doctor` もそれを表示する。`target` と `project` コマンド、target list の TUI、ダッシュボードはこの設定を保存しない。`include` のない `exclude: ["*"]` は引き続き使える
 - `include` が先に適用される
 - `exclude` は include の後に適用される
 - パターン構文は Go の `filepath.Match`（`*`、`?`、`[...]`）を使用
@@ -678,6 +713,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # オプション、デフォルトは projects_git_exclude
+    extras:                  # オプション、この project に属する extras
+      - name: <name>
+        file: <file>         # オプション、トップレベルの extra と同じ
+        source: <dir>        # オプション、デフォルトは extras の Source 配下の projects/<name>
+        targets:             # オプション、デフォルトはフォルダー
+          - path: <dir>      # フォルダーからの相対パス、または絶対パス
 ```
 
 **例:**
@@ -692,6 +734,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # extras/projects/api-server/AGENTS.md から
 ```
 
 `targets` の各エントリは[対応する Target](./supported-targets.md) 名です。Skillshare はそのフォルダー内にあるツールの project パスに書き込むため（`claude` なら `.claude/skills` と `.claude/agents` など）、`path` を設定する必要はありません。
@@ -702,8 +747,10 @@ projects:
 - **見つからないフォルダーはスキップされます。** グローバルの Skill 同期では、見つからない project フォルダーの数を 1 件の警告にまとめ、移動または削除した project を再作成しません。`skillshare project list` で全件を確認するか、`skillshare project list --json` で各項目の `missing` フィールドを取得できます。
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。
+- **`git_exclude: true`** は、sync がフォルダーに配置したものを checkout の `.git/info/exclude` に載せ、このマシンの `git status` に表示されないようにします。[`projects_git_exclude`](#projects-git-exclude) がオンのとき、`false` で 1 つの project だけオフにできます。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
+- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、デフォルトの `source` も名前に合わせて移動するため、1 つのフォルダーを使い続けるには `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。`skillshare extras` では `<project>@<extra>` という名前で、ダッシュボードでは project の **Extras** タブで編集できます。Target のパスは project フォルダーからの相対パスです。[project の Extras](/docs/reference/commands/extras#project-extras) を参照してください。
 
-同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
+同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。`global: false` のサーバーは、`use` に列挙したフォルダーにのみ読み込まれます。[選んだ project とサーバーを共有する](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)を参照してください。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
 
 ### `projects_storage` {#projects-storage}
 
@@ -719,6 +766,16 @@ projects_storage: machine-local
 ```
 
 他のマシンにはあまり存在しないフォルダーを追加する場合は `machine-local` を使います。`skillshare project add --shared` または `--machine-local` で 1 つの project についてこの設定を上書きでき、ダッシュボードの **プロジェクトを追加** ダイアログもこの設定を初期値にします。既存の project はそのままの場所に残ります。移動するには `skillshare project share` または `skillshare project localize` を使います。[project の保存先](/docs/reference/commands/project#local-registrations)を参照してください。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+各 project の `git_exclude` のデフォルト値です。`true` にすると、sync はすべての project の checkout で、フォルダーに配置したものをその checkout の `.git/info/exclude` に載せます。デフォルトは `false` です。
+
+```yaml
+projects_git_exclude: true
+```
+
+project 自身の `git_exclude`、または `skillshare project edit --git-exclude` / `--no-git-exclude` がこの設定を上書きします。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
 
 ### `extras` {#extras}
 
@@ -779,9 +836,39 @@ Extras はグローバルモードとプロジェクトモードの両方で機�
 
 使い方の詳細は [sync extras](/docs/reference/commands/sync#sync-extras) を参照してください。
 
+### `bundles` {#bundles}
+
+単独の skill と MCP サーバーとして unpack された Agent Plugin。[`plugin unpack`](../commands/plugin.md#unpack) と dashboard の Plugins ページが書き込み、`plugin update` と `plugin check` が読み取ります。project config にも同じキーがあり、skill は project の skills source に置かれます。
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| フィールド | 必須 | 説明 |
+|-------|----------|-------------|
+| `source` | はい | plugin を読み取るディレクトリ、`owner/repo`、または HTTPS Git URL |
+| `name` | いいえ | unpack した plugin の名前（デフォルト: `plugin`）。先頭は英字または数字で、以降は英数字、`.`、`_`、`-`。ファイル内で一意 |
+| `source_ref` | いいえ | 追従する Git のブランチ、タグ、またはコミット |
+| `plugin` | いいえ | ソースに複数の plugin がある場合に unpack する plugin |
+| `into` | いいえ | skill を受け取る skills source 内の相対サブディレクトリ |
+| `skills` | いいえ | skill 名の `include` または `exclude` リスト（両方は不可）。`exclude: []` は、後から追加されるものを含むすべての skill を選択する。`skills` を省略すると skill は unpack されない |
+| `mcp` | いいえ | サーバー名の `include` または `exclude` リスト（両方は不可）と、サーバーの書き込み先 Agent である `targets`。`targets` がない場合、サーバーは MCP のデフォルトに従う。`targets: []` はどの Agent にも書き込まない。`mcp` を省略するとサーバーは unpack されない |
+
+各 bundle が書き込んだ内容（所有権、コミット、ハッシュ）は、このファイルではなくマシンローカルの state に保存されます。ファイルは手で編集せず `plugin unpack` で編集してください。無効なエントリがあると、`plugin check` と `plugin update` は失敗し、`plugin list` は警告し、いずれもそのエントリを名指しします。
+
 ### `ignore`
 
-Sync 中にスキップするファイルの glob パターン。
+Sync 中にスキップするファイルの glob パターン。`diff` も copy モードのターゲットを比較するとき、同じファイルを除外します。
 
 ```yaml
 ignore:
@@ -791,8 +878,11 @@ ignore:
 ```
 
 **デフォルトのパターン:**
-- `**/.DS_Store`
-- `**/.git/**`
+- `.DS_Store`
+- `.git/`
+- `__pycache__/`
+
+後に書いた `!` パターンは、無視したフォルダ内のファイルであってもパスを再び含めます。`docs/` と `!docs/keep.md` を指定すると、`docs/` からは `docs/keep.md` だけがコピーされます。`!*.md` のようにアンカーされていない否定パターンは、無視したすべてのフォルダ内の一致するファイルを再び含めるため、sync はそれらのフォルダも走査します。
 
 ### `gitlab_hosts`
 
@@ -975,14 +1065,16 @@ audit:
 context_budget:
   warn_always_loaded_tokens: 10000
   warn_on_demand_tokens: 100000
+  warn_mcp_tool_tokens: 30000
 ```
 
 | フィールド | 型 | デフォルト | 説明 |
 |-------|------|---------|--------------|
 | `warn_always_loaded_tokens` | 整数 | `10000` | 常時ロードされるトークンがこの値を超えた場合に警告する。`0` で無効化 |
 | `warn_on_demand_tokens` | 整数 | `100000` | オンデマンドのトークンがこの値を超えた場合に警告する。`0` で無効化 |
+| `warn_mcp_tool_tokens` | 整数 | `30000` | 1 つの MCP Target（Skill の Target ではなく、`claude` などの `mcp.targets` の Agent）の MCP ツール定義が、1 か所（global の一覧、または各 `mcp.projects` ルート）でこの値を超えた場合に警告する。数は `mcp check --live` から取得し、まだ数えていないサーバーは含まれない。`0` で無効化 |
 
-省略した場合、デフォルトが適用されます（10K / 100K）。警告を抑制するには `skillshare sync --quiet` を
+省略した場合、デフォルトが適用されます（10K / 100K / 30K）。警告を抑制するには `skillshare sync --quiet` を
 使用してください。出力フォーマットは [sync — Context Cost](/docs/reference/commands/sync#context-cost)
 を参照してください。
 

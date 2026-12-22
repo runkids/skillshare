@@ -190,6 +190,34 @@ func TestProjectAgentTargets_NonV1Excluded(t *testing.T) {
 	}
 }
 
+func TestJunieAgentTargetPaths(t *testing.T) {
+	if got, want := DefaultAgentTargets()["junie"].Path, normalizeTargetPath("~/.junie/agents"); got != want {
+		t.Errorf("global Junie agent path = %q, want %q", got, want)
+	}
+	if got, want := ProjectAgentTargets()["junie"].Path, filepath.Join(".junie", "agents"); got != want {
+		t.Errorf("project Junie agent path = %q, want %q", got, want)
+	}
+}
+
+func TestMuseAgentTargetPaths(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
+	if got, want := DefaultAgentTargets()["muse"].Path, normalizeTargetPath("~/.config/muse/agents"); got != want {
+		t.Errorf("global Muse agent path = %q, want %q", got, want)
+	}
+	if got, want := ProjectAgentTargets()["muse"].Path, filepath.Join(".agents", "agents"); got != want {
+		t.Errorf("project Muse agent path = %q, want %q", got, want)
+	}
+}
+
+func TestPiProjectAgentTarget(t *testing.T) {
+	if _, ok := DefaultAgentTargets()["pi"]; ok {
+		t.Error("Pi project agent support must not enable a global agent target")
+	}
+	if got, want := ProjectAgentTargets()["pi"].Path, filepath.Join(".pi", "agents"); got != want {
+		t.Errorf("project Pi agent path = %q, want %q", got, want)
+	}
+}
+
 func TestLookupAgentTarget_Alias(t *testing.T) {
 	global, ok := LookupGlobalAgentTarget("factory")
 	if !ok {
@@ -346,11 +374,36 @@ func TestAlsoScans_GooseAndOpenHandsKeepLegacyPaths(t *testing.T) {
 }
 
 func TestDetectDir_GooseAndOpenHands(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
 	// Their skills paths belong to universal, so only the install dir identifies
 	// the tool.
 	for name, want := range map[string]string{"goose": "~/.config/goose", "openhands": "~/.openhands"} {
 		if got := DetectDir(name); got != normalizeTargetPath(want) {
 			t.Errorf("DetectDir(%s) = %q, want %q", name, got, normalizeTargetPath(want))
+		}
+	}
+}
+
+func TestCrowSharesUniversalPaths(t *testing.T) {
+	if got, want := DetectDir("crow"), normalizeTargetPath("~/.agents/crow"); got != want {
+		t.Errorf("DetectDir(crow) = %q, want %q", got, want)
+	}
+	if got := CanonicalTargetName("crow-cli"); got != "crow" {
+		t.Errorf("CanonicalTargetName(crow-cli) = %q, want crow", got)
+	}
+	if got, ok := LookupGlobalTarget("crow"); !ok || got.Path != DefaultTargets()["universal"].Path {
+		t.Errorf("crow global skills = %q, want universal path", got.Path)
+	}
+	for _, name := range []string{"crow", "crow-cli"} {
+		if got, ok := LookupProjectTarget(name); !ok || filepath.ToSlash(got.Path) != ".agents/skills" {
+			t.Errorf("%s project skills = %q, want .agents/skills", name, got.Path)
+		}
+		for _, project := range []bool{false, true} {
+			got, ok := LookupInstructions(name, project)
+			want, _ := LookupInstructions("universal", project)
+			if !ok || got.Path != want.Path {
+				t.Errorf("%s instructions (project=%t) = %q, want %q", name, project, got.Path, want.Path)
+			}
 		}
 	}
 }
@@ -378,6 +431,17 @@ func TestReplitIsProjectOnly(t *testing.T) {
 	}
 	if got := filepath.ToSlash(ProjectTargets()["replit"].Path); got != ".agents/skills" {
 		t.Errorf("replit project path = %q, want .agents/skills", got)
+	}
+}
+
+// CUGA reads the project .cuga/skills by default and calls ~/.config/cuga/skills
+// a legacy path it reads only when configured, so there is no global default.
+func TestCugaIsProjectOnly(t *testing.T) {
+	if _, ok := DefaultTargets()["cuga"]; ok {
+		t.Error("cuga has no default global skills path, want no default")
+	}
+	if got := filepath.ToSlash(ProjectTargets()["cuga"].Path); got != ".cuga/skills" {
+		t.Errorf("cuga project path = %q, want .cuga/skills", got)
 	}
 }
 
@@ -440,6 +504,8 @@ func TestProjectTargets_ClaudePath(t *testing.T) {
 
 func alsoScansSpec(t *testing.T, name string) targetAlsoScans {
 	t.Helper()
+	// Keep the ~/.config paths as targets.yaml writes them.
+	t.Setenv("XDG_CONFIG_HOME", "")
 	specs, err := loadTargetSpecs()
 	if err != nil {
 		t.Fatalf("loadTargetSpecs: %v", err)
@@ -539,6 +605,7 @@ func TestTargetSpec_ParsesInstructions(t *testing.T) {
 }
 
 func TestLookupInstructions_KnownTargets(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
 	home, _ := os.UserHomeDir()
 	tests := []struct {
 		name, global, project string
@@ -662,5 +729,18 @@ func TestTargetScanPaths_CodexAccount(t *testing.T) {
 	}
 	if slices.Contains(paths, dontWantDefault) {
 		t.Errorf("TargetScanPaths(codex-work) = %v, unexpectedly contains default account %q", paths, dontWantDefault)
+	}
+}
+
+// OMP's Claude Code provider reads a project's .claude/skills by default
+// (skills.enableClaudeProject), but ~/.claude/skills only when
+// skills.enableClaudeUser is on, which it is not by default.
+func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
+	root := t.TempDir()
+	if !ToolReadsSkills("omp", filepath.Join(root, ".claude", "skills"), root) {
+		t.Error("omp should read a project's .claude/skills")
+	}
+	if ToolReadsSkills("omp", normalizeTargetPath("~/.claude/skills"), "") {
+		t.Error("omp should not read ~/.claude/skills by default")
 	}
 }

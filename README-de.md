@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/v/release/runkids/skillshare" alt="Release"></a>
   <a href="https://github.com/runkids/skillshare/releases"><img src="https://img.shields.io/github/downloads/runkids/skillshare/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue" alt="Platform">
-  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/runkids/skillshare"><img src="https://img.shields.io/badge/Ask-DeepWiki-blue" alt="Ask DeepWiki"></a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.30.9 — Hooks bearbeiten oder entfernen, ohne sie zu importieren: Der Import-Dialog für Hooks im Dashboard zeigt jetzt einen Agent nach dem anderen und kann einen Hook direkt in dessen Einstellungsdatei ändern. Du siehst den Datei-Diff, bevor etwas geschrieben wird, und ein Backup stellt die Datei wieder her. Der Hook bleibt unverwaltet. [hooks-Referenz →](https://skillshare.runkids.cc/docs/reference/commands/hooks) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.38.8 — Claude-Plugins können jetzt einem Release-Branch im selben GitHub-Repository folgen. Bei Codex-Plugins mit Hooks erinnert Skillshare an die Prüfung in `/hooks`. Das Audit zeigt, wo eine markierte Metadatenadresse in derselben Datei verwendet wird. Crow wird jetzt unterstützt. [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 Aktualisiere mit `nix profile upgrade skillshare`. Erfordert Nix 2.30+ mit aktivierten Flakes; mit älterem Nix oder Lix verwende `nix profile install`. NixOS- und Home-Manager-Konfigurationen können das `overlays.default` des Flakes verwenden.
+
+### CLI: PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+Oder `pipx install skillshare-cli` bzw. `pip install skillshare-cli`. Um skillshare ohne Installation auszuprobieren, führe `uvx --from skillshare-cli skillshare` aus. Aktualisiere mit deinem Installer, etwa `uv tool upgrade skillshare-cli` oder `pipx upgrade skillshare-cli`.
 
 ### GitHub Actions
 
@@ -254,7 +262,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # geführt: Quelle, Plugin, Targets, Prüfung
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # Plugins werden getrennt von sync --all synchronisiert
+skillshare sync plugins --dry-run     # sync --all enthält Plugins nur mit --plugins
 ```
 
 Bestehende native Installationen lassen sich mit `plugin import` übernehmen.
@@ -300,7 +308,11 @@ make check  # format + lint + test
 
 ## Mitwirkende
 
-Danke an alle, die skillshare mitgestaltet haben. Die Liste findest du in der [englischen README](README.md#contributors).
+[Mitwirkende auf GitHub ansehen](https://github.com/runkids/skillshare/graphs/contributors)
+
+### Dank an die Community
+
+Danke für eure Fehlerberichte, Verbesserungsvorschläge und eure Hilfe beim Testen. [englischen README](README.md#community-thanks).
 
 ---
 

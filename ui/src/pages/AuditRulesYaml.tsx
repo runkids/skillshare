@@ -64,10 +64,7 @@ function extractExcludeNearby(lines: string[], lineIndex: number): string | null
  * Component
  * ────────────────────────────────────────────────────────────────────── */
 
-export default function AuditRulesYaml({
-  isProjectMode,
-  onSaveStateChange,
-}: AuditRulesYamlProps) {
+export default function AuditRulesYaml({ isProjectMode, onSaveStateChange }: AuditRulesYamlProps) {
   const t = useT();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -137,17 +134,20 @@ export default function AuditRulesYaml({
 
   const linterExtension = useMemo(
     () =>
-      linter((view) => {
-        return errorsRef.current.map(err => {
-          const lineObj = view.state.doc.line(Math.min(err.line, view.state.doc.lines));
-          return {
-            from: lineObj.from,
-            to: lineObj.to,
-            severity: err.severity === 'error' ? 'error' as const : 'warning' as const,
-            message: err.message,
-          };
-        });
-      }, { delay: 350 }),
+      linter(
+        (view) => {
+          return errorsRef.current.map((err) => {
+            const lineObj = view.state.doc.line(Math.min(err.line, view.state.doc.lines));
+            return {
+              from: lineObj.from,
+              to: lineObj.to,
+              severity: err.severity === 'error' ? ('error' as const) : ('warning' as const),
+              message: err.message,
+            };
+          });
+        },
+        { delay: 350 },
+      ),
     [],
   );
 
@@ -177,10 +177,15 @@ export default function AuditRulesYaml({
 
   const saveKeymap = useMemo(
     () =>
-      keymap.of([{
-        key: 'Mod-s',
-        run: () => { saveRef.current(); return true; },
-      }]),
+      keymap.of([
+        {
+          key: 'Mod-s',
+          run: () => {
+            saveRef.current();
+            return true;
+          },
+        },
+      ]),
     [],
   );
 
@@ -245,11 +250,13 @@ export default function AuditRulesYaml({
     />
   );
 
-  // The file can be long, so the panel stays where the eye is.
+  // The file can be long, so the panel stays where the eye is. With too little room for both, it goes below.
   const layout = (content: React.ReactNode) => (
-    <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6">
-      <div className="flex min-w-0 flex-col gap-3">{content}</div>
-      <div className="sticky top-6">{panel}</div>
+    <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-3">{content}</div>
+        <div className="top-6 min-w-0 @3xl:sticky">{panel}</div>
+      </div>
     </div>
   );
 
@@ -259,7 +266,11 @@ export default function AuditRulesYaml({
       <EmptyState
         icon={FilePlus}
         title={t('auditRulesYaml.empty.title')}
-        description={t(isProjectMode ? 'auditRulesYaml.empty.descriptionProject' : 'auditRulesYaml.empty.descriptionGlobal')}
+        description={t(
+          isProjectMode
+            ? 'auditRulesYaml.empty.descriptionProject'
+            : 'auditRulesYaml.empty.descriptionGlobal',
+        )}
         action={
           <Button variant="primary" onClick={handleCreate} disabled={creating}>
             <FilePlus size={15} />
@@ -279,7 +290,9 @@ export default function AuditRulesYaml({
           extensions={extensions}
           theme="none"
           height="500px"
-          onCreateEditor={(view) => { editorRef.current = view; }}
+          onCreateEditor={(view) => {
+            editorRef.current = view;
+          }}
           basicSetup={{
             lineNumbers: true,
             foldGutter: true,
@@ -291,8 +304,10 @@ export default function AuditRulesYaml({
           }}
         />
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <span className="font-mono text-[13px] text-ink-3">{rawQuery.data!.path}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 @3xl:flex-nowrap">
+        <span className="min-w-0 break-all font-mono text-[13px] text-ink-3">
+          {rawQuery.data!.path}
+        </span>
         <span className="text-[13px] text-ink-3">{t('config.saveShortcutHint')}</span>
       </div>
     </>,

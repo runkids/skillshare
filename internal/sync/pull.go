@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
+	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -17,6 +20,10 @@ var ErrAlreadyExists = errors.New("already exists in source")
 
 // ErrFollowedLink prevents collect from replacing a user's source link.
 var ErrFollowedLink = errors.New("followed source link preserved; collect cannot replace it")
+
+// ErrSelfCollect prevents collect from copying an entry onto itself, which
+// --force would otherwise delete before copying (the input is the output).
+var ErrSelfCollect = errors.New("already in source; collect cannot copy it onto itself")
 
 // LocalSkillInfo describes a local skill in a target directory
 type LocalSkillInfo struct {
@@ -49,10 +56,53 @@ func HasSkillFile(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// FindLocalSkills finds all local (non-symlinked) skills in a target directory.
+// ForeignSkillReason describes a link to another tool's skill in a target.
+const ForeignSkillReason = "skill from another tool"
+
+// LocalKind is what an entry of a target's skills folder is to collect.
+type LocalKind int
+
+const (
+	// NotLocal is an entry sync put there, or one that holds no skill: a plain
+	// file, a folder without SKILL.md, a broken link, a hidden name.
+	NotLocal LocalKind = iota
+	// LocalSkill is a folder holding a skill, which collect copies into the source.
+	LocalSkill
+	// ForeignSkill is a link to a skill outside the source that skillshare did
+	// not make, such as one another tool installed. Sync and collect leave it alone.
+	ForeignSkill
+)
+
+// ClassifyLocal reports what the entry name in targetPath is. The target
+// status count, collect and diff all use it, so they list the same skills.
+// In copy mode, folders the manifest records are skillshare's copies; in merge
+// mode they are listed until sync prunes them, so collect can still keep them.
+func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
+	if utils.IsHidden(name) {
+		return NotLocal
+	}
+	path := filepath.Join(targetPath, name)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return NotLocal
+	}
+	// The SKILL.md check costs a stat, so it runs last.
+	if utils.IsLinkMode(path, info.Mode()) {
+		absSource, absErr := filepath.Abs(sourcePath)
+		if absErr != nil || manifest.Records(name) || linksIntoSource(path, absSource) || !HasSkillFile(path) {
+			return NotLocal
+		}
+		return ForeignSkill
+	}
+	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
+		return NotLocal
+	}
+	return LocalSkill
+}
+
+// FindLocalSkills finds the skills collect can copy from a target directory:
+// the entries ClassifyLocal reports as LocalSkill.
 // syncMode should be the target's current sync mode ("merge", "copy", or "symlink").
-// In copy mode, skills listed in the manifest are considered managed and skipped.
-// In merge mode, managed skills are symlinks (already filtered), so the manifest is ignored.
 func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo, error) {
 	var skills []LocalSkillInfo
 
@@ -65,17 +115,16 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		return nil, err
 	}
 
-	// If target is a symlink pointing to source, it's using symlink mode — no local skills.
+	// If target and source are one directory — symlink mode, including a
+	// dotfiles-style source link that makes their spellings differ — there
+	// are no local skills: every entry is already in the source. Compare
+	// directory identity, not path spellings.
+	if utils.SameDir(targetPath, sourcePath) {
+		return skills, nil
+	}
+
 	// If it's an external symlink (e.g., dotfiles manager), follow it and scan.
 	if utils.IsLinkMode(targetPath, info.Mode()) {
-		absLink, err := utils.ResolveLinkTarget(targetPath)
-		if err != nil {
-			return nil, err
-		}
-		absSource, _ := filepath.Abs(sourcePath)
-		if utils.PathsEqual(absLink, absSource) {
-			return skills, nil
-		}
 		resolved, statErr := os.Stat(targetPath)
 		if statErr != nil || !resolved.IsDir() {
 			return skills, nil
@@ -83,9 +132,6 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		// Fall through to scan the resolved directory
 	}
 
-	// Target is a directory (merge or copy mode) - scan for local skills
-
-	// Read manifest to identify copy-mode managed skills
 	manifest, _ := ReadManifest(targetPath)
 
 	entries, err := os.ReadDir(targetPath)
@@ -94,42 +140,14 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 	}
 
 	for _, entry := range entries {
-		// Skip hidden files/directories
-		if utils.IsHidden(entry.Name()) {
+		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
-
 		skillPath := filepath.Join(targetPath, entry.Name())
 		skillInfo, err := os.Lstat(skillPath)
 		if err != nil {
 			continue
 		}
-
-		// Skip symlinks (these are synced from source)
-		if utils.IsLinkMode(skillPath, skillInfo.Mode()) {
-			continue
-		}
-
-		// Only process directories (skills are directories)
-		if !skillInfo.IsDir() {
-			continue
-		}
-
-		if !HasSkillFile(skillPath) {
-			continue
-		}
-
-		// Skip copy-mode managed skills.
-		// Only relevant when the target is still in copy mode; after switching
-		// to merge the old manifest entries are stale (the physical copies are
-		// no longer managed) and should be treated as local.
-		if syncMode == "copy" && manifest != nil {
-			if _, isManaged := manifest.Managed[entry.Name()]; isManaged {
-				continue
-			}
-		}
-
-		// This is a local skill
 		skills = append(skills, LocalSkillInfo{
 			Name:    entry.Name(),
 			Path:    skillPath,
@@ -143,6 +161,9 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 // PullSkill copies a single skill from target to source
 func PullSkill(skill LocalSkillInfo, sourcePath string, force bool, walks ...sourcewalk.Options) error {
 	destPath := filepath.Join(sourcePath, skill.Name)
+	if utils.SameDir(skill.Path, destPath) {
+		return ErrSelfCollect
+	}
 	if force && len(walks) > 0 {
 		if _, ok := walks[0].Follow.Resolve(destPath); ok && utils.IsSymlinkOrJunction(destPath) {
 			return ErrFollowedLink
@@ -150,19 +171,41 @@ func PullSkill(skill LocalSkillInfo, sourcePath string, force bool, walks ...sou
 	}
 
 	// Check if skill already exists in source
-	if _, err := os.Stat(destPath); err == nil {
-		if !force {
-			return ErrAlreadyExists
+	if _, err := os.Stat(destPath); err == nil && !force {
+		return ErrAlreadyExists
+	}
+	return copyIntoSource(skill.Path, sourcePath, skill.Name, force)
+}
+
+// copyIntoSource copies the skill at path to name in the source. The copy is
+// made under a hidden sibling and swapped in once complete, so a failed one
+// leaves name as it was: free to retry, or holding the old skill.
+func copyIntoSource(path, sourcePath, name string, force bool) (err error) {
+	source, err := sourcefs.Create(sourcePath)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+
+	staged := ".skillshare-collect-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	stagedPath := filepath.Join(sourcePath, staged)
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, source.RemoveAll(staged))
 		}
-		// Remove existing to overwrite
-		if err := os.RemoveAll(destPath); err != nil {
+	}()
+	// Skip .git directories: collect brings user content, not repository metadata.
+	if err := copyDirectorySkipGit(path, stagedPath); err != nil {
+		return err
+	}
+	destPath := filepath.Join(sourcePath, name)
+	// --force replaces a link itself, never what it points at.
+	if force && utils.IsSymlinkOrJunction(destPath) {
+		if err := source.Unlink(name); err != nil {
 			return fmt.Errorf("failed to remove existing: %w", err)
 		}
 	}
-
-	// Copy skill to source, skipping .git directories (collect brings
-	// user content, not repository metadata).
-	return copyDirectorySkipGit(skill.Path, destPath)
+	return install.SwapStagedIntoSource(sourcePath, stagedPath, destPath, nil)
 }
 
 // PullSkills pulls multiple skills to source
@@ -173,6 +216,11 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 	}
 
 	for _, skill := range skills {
+		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
+			result.Skipped = append(result.Skipped, skill.Name)
+			result.Warnings[skill.Name] = ErrSelfCollect.Error()
+			continue
+		}
 		if opts.Force {
 			dest := filepath.Join(sourcePath, skill.Name)
 			if _, ok := opts.Walk.Follow.Resolve(dest); ok && utils.IsSymlinkOrJunction(dest) {
@@ -182,13 +230,21 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			}
 		}
 		if opts.DryRun {
+			// Preview must match apply: an entry already in source is
+			// skipped without --force, not predicted as pulled.
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, skill.Name)); err == nil {
+					result.Skipped = append(result.Skipped, skill.Name)
+					continue
+				}
+			}
 			result.Pulled = append(result.Pulled, skill.Name)
 			continue
 		}
 
 		err := PullSkill(skill, sourcePath, opts.Force, opts.Walk)
 		if err != nil {
-			if errors.Is(err, ErrFollowedLink) {
+			if errors.Is(err, ErrFollowedLink) || errors.Is(err, ErrSelfCollect) {
 				result.Skipped = append(result.Skipped, skill.Name)
 				result.Warnings[skill.Name] = err.Error()
 			} else if errors.Is(err, ErrAlreadyExists) {

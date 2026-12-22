@@ -279,9 +279,21 @@ func TestSyncProject_ReturnsDiscoveredAgents(t *testing.T) {
 }
 
 func TestProjectSyncPayload_ReportsSyncedAgentSnapshot(t *testing.T) {
-	r := &ssync.ExecuteResult{AllAgents: []resource.DiscoveredResource{{RelPath: "ignored.md", Disabled: true}, {RelPath: "keep.md"}}}
+	r := &projectSyncRun{ExecuteResult: ssync.ExecuteResult{AllAgents: []resource.DiscoveredResource{{RelPath: "ignored.md", Disabled: true}, {RelPath: "keep.md"}}}}
 	got := projectSyncPayload(r, t.TempDir())
 	if got.AgentIgnoredCount != 1 || !slices.Equal(got.AgentIgnoredSkills, []string{"ignored.md"}) {
 		t.Fatalf("agent ignore report = %+v", got.IgnoreReport)
+	}
+}
+
+// An extra that fails beside one that synced makes the project sync partial.
+func TestProjectSyncStatus_CountsExtras(t *testing.T) {
+	r := projectResult{Sync: &projectSyncRun{Extras: []syncExtrasJSONEntry{
+		{Name: "app@a", Targets: []syncExtrasJSONTarget{{Path: "/w/app", Synced: 1}}},
+		{Name: "app@b", Targets: []syncExtrasJSONTarget{{Path: "/w/app/b", Error: "denied"}}},
+	}}}
+
+	if got := projectSyncStatus(r, errors.New("1 extras sync error(s)")); got != "partial" {
+		t.Fatalf("status = %q, want partial", got)
 	}
 }

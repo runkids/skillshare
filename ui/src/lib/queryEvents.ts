@@ -2,12 +2,20 @@ import type { InvalidateQueryFilters, QueryClient, QueryKey } from '@tanstack/re
 
 import { queryKeys as k } from './queryKeys';
 
-const keys = (...list: QueryKey[]): InvalidateQueryFilters[] => list.map((queryKey) => ({ queryKey }));
+const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
+  list.map((queryKey) => ({ queryKey }));
 
 /** Everything that shows a target's config or its effect. */
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
-const sourceLinks = [k.skills.all, k.overview, k.config, k.diff(), k.syncMatrix()];
+const sourceLinks = [k.skills.all, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
 const ignoreFile = [k.diff(), k.overview, k.skills.all, k.doctor];
+/** The unpacked plugins and what they own, without their update check, which fetches every source. */
+const bundleList: InvalidateQueryFilters = { queryKey: k.bundles, exact: true };
+/** What the Agents report about plugins, without the update check that also sits under `plugins`. */
+const pluginReads = (): InvalidateQueryFilters[] => [
+  { queryKey: k.plugins, exact: true },
+  ...keys(k.pluginPackages, k.config, k.piExtensionsAll, k.ompExtensionsAll),
+];
 
 /**
  * What each event makes stale. A mutation names what happened; the queries to refetch are listed here, once.
@@ -16,59 +24,137 @@ const ignoreFile = [k.diff(), k.overview, k.skills.all, k.doctor];
  */
 const events = {
   // Skills and agents
-  skillsChanged: () => keys(k.skills.all, k.overview, k.diff()),
+  // Doctor reports skills installed twice, so events that add, remove or disable a skill refresh it.
+  skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck, k.doctor),
   // A project's config.yaml declares the branch, so the config editor reloads too.
   skillBranchSwitched: () => keys(k.skills.all, k.overview, k.diff(), k.config),
   // The list shows frontmatter (description, manual only), so an edit refreshes it too.
   skillEdited: (name: string) => keys(k.skills.all, k.skills.detail(name)),
-  installDialogClosed: () => keys(k.skills.all),
-  reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries),
-  skillsMoved: () => keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff()),
-  skillsUninstalled: () => keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff()),
-  trashChanged: () => keys(k.trash, k.skills.all, k.syncMatrixAll),
-  skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll),
-  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview),
+  // The version card reads the built-in skill and .skillignore from the source, so events that add, remove or disable a skill refresh it.
+  installDialogClosed: () => keys(k.skills.all, k.versionCheck, k.doctor),
+  reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries, k.doctor),
+  skillsMoved: () =>
+    keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+  // An unpacked plugin's skill can be uninstalled or restored, which changes what the plugin owns.
+  skillsUninstalled: () => [
+    ...keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+    bundleList,
+  ],
+  trashChanged: () => [
+    ...keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck, k.doctor),
+    bundleList,
+  ],
+  skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
+  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
-  collected: (target?: string) => keys(k.skills.all, k.overview, k.targets.all, k.diff(), k.syncMatrix(), k.collectScan(target)),
-  configInstalled: () => keys(k.missingConfigEntries, k.skills.all, k.overview, k.syncMatrixAll, k.diff()),
+  collected: (target?: string) =>
+    keys(
+      k.skills.all,
+      k.overview,
+      k.targets.all,
+      k.diff(),
+      k.syncMatrix(),
+      k.collectScan(target),
+      k.versionCheck,
+    ),
+  configInstalled: () =>
+    keys(
+      k.missingConfigEntries,
+      k.skills.all,
+      k.overview,
+      k.syncMatrixAll,
+      k.diff(),
+      k.versionCheck,
+    ),
 
   // Targets, projects and sync
-  targetsChanged: () => keys(...targets, k.instructions.all),
-  synced: () => keys(k.targets.all, k.overview, k.diff()),
-  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
-  projectSynced: () => keys(...targets, k.mcp, k.hooks, k.logAll),
-  projectChanged: () => keys(...targets, k.mcp, k.hooks),
-  projectAdded: () => keys(...targets, k.mcp),
+  // Filters and skills on or off change what a target lists, which the listing usage counts.
+  targetsChanged: () => keys(...targets, k.instructions.all, k.analyze),
+  // A sync changes what each target lists and writes or removes the Agents' listing settings.
+  synced: () => keys(k.targets.all, k.overview, k.diff(), k.analyze),
+  // The listing budget moves the limit the Context page compares against.
+  listingBudgetChanged: () => keys(...targets, k.instructions.all, k.analyze),
+  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
+  projectSynced: () =>
+    keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
+  projectChanged: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
+  projectAdded: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
   targetFilesChanged: (target: string) => keys(k.targetFiles.list(target)),
   // Only the list: the removed file's content query is still mounted and would fetch again.
-  targetFileRemoved: (target: string): InvalidateQueryFilters[] => [{ queryKey: k.targetFiles.list(target), exact: true }],
+  targetFileRemoved: (target: string): InvalidateQueryFilters[] => [
+    { queryKey: k.targetFiles.list(target), exact: true },
+  ],
 
   // Config
-  configSaved: () => keys(k.updatePolicy, k.versionCheck, k.config, k.mcp, k.overview, k.targets.all, k.skills.all, k.extras, k.extrasDiff(), k.diff(), k.syncMatrix(), k.doctor, k.instructions.all, k.memory.all),
+  configSaved: () => [
+    bundleList,
+    ...keys(
+      k.plugins,
+      k.updatePolicy,
+      k.versionCheck,
+      k.config,
+      k.mcp,
+      k.overview,
+      k.targets.all,
+      k.skills.all,
+      k.extras,
+      k.extrasDiff(),
+      k.diff(),
+      k.syncMatrix(),
+      k.doctor,
+      k.instructions.all,
+      k.memory.all,
+    ),
+  ],
   updatePolicyChanged: () => keys(k.versionCheck, k.doctor),
   settingsSaved: () => keys(k.updatePolicy, k.config, k.versionCheck, k.doctor),
-  skillignoreSaved: () => keys(k.skillignore, ...ignoreFile),
+  skillignoreSaved: () => keys(k.skillignore, ...ignoreFile, k.versionCheck),
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
-  instructionsChanged: () => keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
-  managedFilesChanged: () => keys(k.fileBackups.all, k.instructions.all, k.memory.all),
+  // A project's extras also count in the project list and in its health.
+  projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
+  instructionsChanged: () =>
+    keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
+  // Restoring a version can rewrite a skill or agent file, too.
+  managedFilesChanged: () =>
+    keys(k.fileBackups.all, k.instructions.all, k.memory.all, k.skills.all, k.skills.files),
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
 
   // MCP, hooks and plugins
-  mcpChanged: () => keys(k.mcp, k.config),
+  // The MCP page tags a server with the unpacked plugin that owns it.
+  mcpChanged: () => [...keys(k.mcp, k.config), bundleList],
   mcpSynced: () => keys(k.mcp, k.logAll),
   mcpRestored: () => keys(k.mcp),
+  // A live check records each server's tool token count.
+  mcpToolsCounted: () => keys(k.mcpCosts),
   hooksChanged: () => keys(k.hooks, k.config),
   hooksSynced: () => keys(k.hooks, k.logAll),
   hooksRestored: () => keys(k.hooks),
   pluginsChanged: () => keys(k.plugins, k.config, k.piExtensionsAll, k.ompExtensionsAll),
+  // An unpacked plugin writes skills, mcp.servers and bundles:, and its removals go to the trash.
+  bundlesChanged: () =>
+    keys(
+      k.bundles,
+      k.skills.all,
+      k.mcp,
+      k.config,
+      k.overview,
+      k.diff(),
+      k.syncMatrixAll,
+      k.trash,
+      k.doctor,
+    ),
+  // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
+  pluginTargetsToggled: () => pluginReads(),
+  // The Tools panel asks the Agents again; checking for updates is the header button's job.
+  pluginAgentsRefreshed: () => pluginReads(),
   piExtensionsStale: (target: string) => keys(k.piExtensions(target)),
   piExtensionsChanged: (target: string) => keys(k.piExtensions(target), k.plugins),
   ompExtensionsStale: (target: string) => keys(k.ompExtensions(target)),
@@ -80,7 +166,19 @@ const events = {
   backupRestored: () => keys(k.backups, k.targets.all),
   logsCleared: () => keys(k.logAll, k.logStatsAll),
   gitFetched: () => keys(k.gitStatus),
-  gitChanged: () => keys(k.gitStatus, k.gitBranches, k.skills.all, k.overview, k.config, k.targets.all, k.diff()),
+  gitChanged: () => [
+    bundleList,
+    ...keys(
+      k.gitStatus,
+      k.gitBranches,
+      k.skills.all,
+      k.overview,
+      k.config,
+      k.targets.all,
+      k.diff(),
+      k.versionCheck,
+    ),
+  ],
   // Root scope can change any of the source resources shown elsewhere.
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),
@@ -93,7 +191,11 @@ const events = {
 export type QueryEvent = keyof typeof events;
 
 /** Mark what `event` made stale and refetch the queries on screen. Resolves when those refetches finish. */
-export function invalidate<E extends QueryEvent>(queryClient: QueryClient, event: E, ...args: Parameters<(typeof events)[E]>) {
+export function invalidate<E extends QueryEvent>(
+  queryClient: QueryClient,
+  event: E,
+  ...args: Parameters<(typeof events)[E]>
+) {
   const filters = (events[event] as (...a: unknown[]) => InvalidateQueryFilters[])(...args);
   return Promise.all(filters.map((f) => queryClient.invalidateQueries(f)));
 }

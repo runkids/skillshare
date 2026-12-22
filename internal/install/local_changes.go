@@ -18,18 +18,18 @@ import (
 type FileChange struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // "modified", "added" or "deleted"
-	Diff   string `json:"diff"`   // textdiff.Files from the installed version to the local file
+	Diff   string `json:"diff"`   // textdiff.Files; empty for archives without historical contents
 }
 
-// ErrNoInstallRecord means the skill was not installed from a repository with
-// recorded file hashes, so there is nothing to compare it with.
+// ErrNoInstallRecord means the skill has no remote source with recorded file
+// hashes, so there is nothing to compare it with.
 var ErrNoInstallRecord = errors.New("no install record to compare with")
 
 // LocalChanges lists the files of the skill at dir whose hashes differ from
-// the ones entry recorded, and diffs each against the skill's source checked
-// out at the recorded commit. It fetches only when a recorded file changed.
+// the ones entry recorded. Git sources include text diffs at the recorded
+// commit, fetched only when a recorded file changed; archive diffs stay empty.
 func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, follow ...*sourcewalk.Follow) ([]FileChange, error) {
-	if entry == nil || entry.Tracked || entry.RepoURL == "" || len(entry.FileHashes) == 0 {
+	if !entry.hasRemoteFileHashes() {
 		return nil, ErrNoInstallRecord
 	}
 	local, err := ComputeFileHashes(dir, follow...)
@@ -53,32 +53,23 @@ func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, foll
 		return nil, nil
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
+	// Archives and edited sources without an installed commit have file hashes only.
+	commit := installedCommit(entry)
+	needsInstalled := slices.ContainsFunc(changes, func(c FileChange) bool { return c.Status != "added" })
+	if entry.IsArchive() || needsInstalled && commit == "" {
+		return changes, nil
+	}
 
 	// An added file diffs against nothing, so the installed version is only
 	// fetched for files it had.
 	installed := ""
-	if slices.ContainsFunc(changes, func(c FileChange) bool { return c.Status != "added" }) {
-		// Upstream HEAD would show its own changes as the user's.
-		commit := installedCommit(entry)
-		if commit == "" {
-			return nil, errors.New("no recorded commit to compare with")
-		}
-		source, err := RecordedSource(entry, parseOpts)
-		if err != nil {
-			return nil, fmt.Errorf("invalid source: %w", err)
-		}
-		source.ApplyRecordedBranch(entry.Branch)
-		source.Commit = commit
-		tmp, err := os.MkdirTemp("", "skillshare-changes-")
+	if needsInstalled {
+		tmp, err := installedVersion(entry, parseOpts)
 		if err != nil {
 			return nil, err
 		}
 		defer os.RemoveAll(tmp)
 		installed = filepath.Join(tmp, "skill")
-		// Only read, never used, so the audit gate does not apply.
-		if _, err := Install(source, installed, InstallOptions{SkipAudit: true}); err != nil {
-			return nil, fmt.Errorf("fetch the installed version: %w", err)
-		}
 	}
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(dir); ok {
@@ -94,6 +85,48 @@ func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, foll
 		changes[i].Diff = textdiff.Files(old, filepath.Join(dir, rel))
 	}
 	return changes, nil
+}
+
+// installedVersion installs the version entry records into "skill" under a
+// new temporary directory, which it returns for the caller to remove. Upstream
+// HEAD would show its own changes as the user's, so it needs the recorded
+// commit.
+func installedVersion(entry *MetadataEntry, parseOpts ParseOptions) (string, error) {
+	commit := installedCommit(entry)
+	if commit == "" {
+		return "", errors.New("no recorded commit to compare with")
+	}
+	return fetchVersion(entry, parseOpts, commit)
+}
+
+// fetchVersion installs the skill entry records, at commit or, when commit is
+// empty, at the tip of its recorded branch, into "skill" under a new temporary
+// directory, which it returns for the caller to remove.
+func fetchVersion(entry *MetadataEntry, parseOpts ParseOptions, commit string) (string, error) {
+	source, err := RecordedSource(entry, parseOpts)
+	if err != nil {
+		return "", fmt.Errorf("invalid source: %w", err)
+	}
+	source.ApplyRecordedBranch(entry.Branch)
+	source.Commit = commit
+	tmp, err := os.MkdirTemp("", "skillshare-changes-")
+	if err != nil {
+		return "", err
+	}
+	// Only read, never used, so the audit gate does not apply.
+	dir := filepath.Join(tmp, "skill")
+	_, err = Install(source, dir, InstallOptions{SkipAudit: true})
+	if err == nil {
+		_, err = keepInstalledShape(entry, source, dir)
+	}
+	if err != nil {
+		os.RemoveAll(tmp)
+		if commit == "" {
+			commit = "latest"
+		}
+		return "", fmt.Errorf("fetch version %s: %w", commit, err)
+	}
+	return tmp, nil
 }
 
 // installedCommit is the commit the skill was installed at: the full SHA when
