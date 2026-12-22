@@ -59,7 +59,11 @@ func hasWebURLMarker(webHost, raw string) bool {
 // Bitbucket and file:// hosts also use for a repository of its own, so that
 // form counts only when the recorded repository and path agree.
 func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath string) bool {
-	if entry.Source == buildDiscoverySkillSource(source, skillPath) {
+	fullSource := buildDiscoverySkillSource(source, skillPath)
+	if source.Type == SourceTypeLocalPath && isLocalPath(entry.Source) {
+		return filepath.Clean(entry.Source) == filepath.Clean(fullSource)
+	}
+	if entry.Source == fullSource {
 		return true
 	}
 	return entry.Source == source.Raw+"/"+skillPath &&
