@@ -229,7 +229,9 @@ describe('MoveDialog', () => {
     const user = userEvent.setup();
     mount({ skills: [ALL[0]] });
     await pick(user, /^archive/);
-    expect(await screen.findByText(/config\.yaml already declares a skill/)).toBeInTheDocument();
+    const refusal = await screen.findByText(/config\.yaml already declares a skill/);
+    // The row is the only place this shows, so it wraps instead of being cut off.
+    expect(refusal).not.toHaveClass('truncate');
   });
 
   it('shows what the preview refuses and leaves those items out of the move', async () => {

@@ -379,13 +379,16 @@ export function MoveDialog({
             count: moving,
           });
 
-  const skillRow = (key: string, name: string, detail: string, tone = 'text-ink-3') => (
+  const skillRow = (key: string, name: string, detail: string, bad = false) => (
     <div key={key} className="ss-r !min-h-[42px]">
       <span className="ss-cat sm skill">
         <Puzzle size={14} />
       </span>
       <span className="nm m shrink-0">{name}</span>
-      <span className={`min-w-0 flex-1 truncate text-right font-mono text-xs ${tone}`}>
+      {/* A refusal wraps, since nothing else shows it in full; a short one still sits at the right. */}
+      <span
+        className={`min-w-0 font-mono text-xs ${bad ? 'ml-auto text-bad' : 'flex-1 truncate text-right text-ink-3'}`}
+      >
         {detail}
       </span>
     </div>
@@ -499,7 +502,7 @@ export function MoveDialog({
                     s.flatName,
                     s.name,
                     bad ? reason(item.error_code) : s.relPath,
-                    bad ? 'text-bad' : 'text-ink-3',
+                    bad,
                   );
                 })
               )}
