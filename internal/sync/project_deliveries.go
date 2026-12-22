@@ -14,7 +14,7 @@ import (
 // extras whose target lies inside root. It reads what is on disk now, so the
 // list does not depend on which part of sync ran last. A link counts when it
 // points into its source; a copy counts when the target's manifest records it,
-// or for an extra when it matches its source. The paths are absolute and sorted.
+// or for a copy-mode extra when it matches its source. Paths are absolute and sorted.
 // Files an extra edits in place (import, prepend, append) are the user's and
 // are left out.
 func ProjectDeliveries(cfg *config.Config, root string) []string {
@@ -108,7 +108,9 @@ func extraDeliveries(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 		}
 		outputExt = spec.OutputExt
 	}
-	manifest, _ := ReadManifest(path)
+	// Merge preserves local files even when identical. Only its tracked,
+	// unedited fallback copies belong to sync.
+	copies := loadCopyTracker(path)
 	var out []string
 	seen := map[string]bool{}
 	for _, rel := range files {
@@ -128,7 +130,11 @@ func extraDeliveries(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 			if linksIntoSource(p, source) {
 				out = append(out, p)
 			}
-		case manifest != nil && manifest.Managed[filepath.ToSlash(tgtRel)] != "", contentEqual(src, p):
+		case target.Mode == "copy":
+			if contentEqual(src, p) {
+				out = append(out, p)
+			}
+		case copies.owns(tgtRel):
 			out = append(out, p)
 		}
 	}

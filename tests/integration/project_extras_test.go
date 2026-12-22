@@ -597,3 +597,22 @@ func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectExtras_GitExcludePreservesMatchingLocalFile(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    git_exclude: true\n    extras:\n      - name: rules\n        source: projects/app/rules\n        targets:\n          - path: .claude/rules\n            mode: merge\n")
+	defer sb.Cleanup()
+	testutil.RunGit(t, root, "init", "-q")
+	src := filepath.Join(extras, "projects", "app", "rules")
+	dst := filepath.Join(root, ".claude", "rules")
+	sb.WriteFile(filepath.Join(src, "own.md"), "same")
+	sb.WriteFile(filepath.Join(src, "new.md"), "delivered")
+	local := filepath.Join(dst, "own.md")
+	sb.WriteFile(local, "same")
+
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(dst, "new.md"), src)
+	sb.WriteFile(local, "same\nDraft")
+	if got := testutil.RunGit(t, root, "status", "--porcelain", "--untracked-files=all"); got != "?? .claude/rules/own.md" {
+		t.Fatalf("git status after local edit: %q, want only own.md visible", got)
+	}
+}
