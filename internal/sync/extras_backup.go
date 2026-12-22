@@ -299,7 +299,7 @@ func fileExists(path string) bool {
 // clearExtraAttach drops the attach-time record of path.
 func clearExtraAttach(path string) {
 	dir := extraBackupDir(path)
-	for _, name := range []string{attachCreated, attachRestore, attachRestoreLink, attachRestoreJunction, extraWritten, extraImportBase} {
+	for _, name := range []string{attachCreated, attachRestore, attachRestoreLink, attachRestoreJunction, extraWritten, extraImportBase, extraUnterminated} {
 		_ = os.Remove(filepath.Join(dir, name))
 	}
 }
@@ -390,4 +390,44 @@ func (f ExtraFile) recordBlockMode() error {
 		return err
 	}
 	return os.WriteFile(f.blockModePath(), []byte(f.Mode), 0600)
+}
+
+// extraUnterminated holds a target's last line when appending a block had to end
+// it, so that removing the blocks can take that line ending off again. It is one
+// per target: sibling blocks share it.
+const extraUnterminated = "unterminated-line"
+
+// recordBlockState records the mode of the block just written and, when it was
+// appended to appendedTo, whether that had to end the last line.
+func (f ExtraFile) recordBlockState(appendedTo string) error {
+	if err := f.recordBlockMode(); err != nil {
+		return err
+	}
+	// Not an append, or one after a sibling block, which leaves the record to it.
+	if appendedTo == "" || strings.HasSuffix(strings.TrimRight(appendedTo, "\r\n"), contentBlockEnd) {
+		return nil
+	}
+	record := filepath.Join(extraBackupDir(f.Target), extraUnterminated)
+	if strings.HasSuffix(appendedTo, "\n") {
+		_ = os.Remove(record) // the user's text ends itself; an older record is stale
+		return nil
+	}
+	return os.WriteFile(record, []byte(appendedTo[strings.LastIndex(appendedTo, "\n")+1:]), 0600)
+}
+
+// linesWithout joins lines without [start, end). A block leaving the end of the
+// file takes along the line ending added for it, if the line it ended is last.
+func (f ExtraFile) linesWithout(lines []string, start, end int) string {
+	rest := strings.Join(append(append([]string{}, lines[:start]...), lines[end:]...), "\n")
+	line, err := os.ReadFile(filepath.Join(extraBackupDir(f.Target), extraUnterminated))
+	if err != nil || end != len(lines)-1 {
+		return rest
+	}
+	for _, eol := range []string{"\n", "\r\n"} {
+		before, ok := strings.CutSuffix(rest, string(line)+eol)
+		if ok && (before == "" || strings.HasSuffix(before, "\n")) {
+			return before + string(line)
+		}
+	}
+	return rest
 }

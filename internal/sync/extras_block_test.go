@@ -680,3 +680,37 @@ func TestRestoreExtraTarget_LineAboveBlock(t *testing.T) {
 		})
 	}
 }
+
+func TestRestoreExtraTarget_EditAfterAppend(t *testing.T) {
+	for _, tc := range []struct{ name, suffix, want string }{
+		{"shell", "mine\n", "local\nmine\n"},
+		{"editor", "", "local"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "body")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+			if err := os.WriteFile(f.Target, []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			edited := readFile(t, f.Target) + tc.suffix
+			if !strings.HasSuffix(edited, "\n") {
+				edited += "\n"
+			}
+			if err := os.WriteFile(f.Target, []byte(edited), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != tc.want {
+				t.Fatalf("restored %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
