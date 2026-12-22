@@ -465,9 +465,9 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 				// SourcePath stays: the SKILL.md is read from where it still is.
 				after[i].RelPath, after[i].FlatName = to, utils.PathToFlatName(to)
 			}
-			if !d.IsInRepo {
-				after[i].Disabled = ignored.Match(after[i].RelPath, true)
-			}
+			after[i].Disabled = ignored.Match(after[i].RelPath, true) ||
+				d.IsInRepo && d.RelPath != d.RepoRelPath &&
+				skillignore.ReadMatcher(filepath.Join(o.SourceDir, d.RepoRelPath)).Match(strings.TrimPrefix(d.RelPath, d.RepoRelPath+"/"), true)
 		}
 		hard, soft := map[int]*Refusal{}, map[int]*Refusal{}
 		for _, t := range o.Targets {

@@ -535,6 +535,21 @@ func TestPlan_BatchCollisionAfterRuleRewrite(t *testing.T) {
 		wantMoved(t, planned[0])
 		wantRefusal(t, planned[1], CodeNameCollision)
 	})
+	f.repo(t, "team__x/_repo")
+	f.skill(t, "team__x/_repo/notes")
+	f.skill(t, "draft/x___repo__notes")
+	f.file(t, ".skillignore", "notes\ndraft/*\n")
+	t.Run("tracked skill becomes enabled", func(t *testing.T) {
+		planned := f.plan(t, "team", "notes", "draft/x___repo__notes")
+		wantMoved(t, planned[0])
+		wantRefusal(t, planned[1], CodeNameCollision)
+	})
+	t.Run("tracked skill stays disabled by repo", func(t *testing.T) {
+		f.file(t, "team__x/_repo/.skillignore", "/notes\n")
+		planned := f.plan(t, "team", "notes", "draft/x___repo__notes")
+		wantMoved(t, planned[0])
+		wantMoved(t, planned[1])
+	})
 }
 
 func TestPlan_FlatNameCollisionIsForceable(t *testing.T) {
