@@ -404,6 +404,12 @@ func (t *Target) Skill(skillPath, folder string, alwaysLoadedTokens int) *SkillU
 	return u
 }
 
+// HasDefaultSessions reports whether the agent's default account has sessions in the usage window.
+func (t *Target) HasDefaultSessions(agent string) bool {
+	want := Source{Agent: agent, ConfigDir: configDir(agent, "")}
+	return slices.ContainsFunc(t.ixs, func(ix *index) bool { return ix.source == want })
+}
+
 // LoadedBy reports whether the named agent’s default account loaded the i-th skill passed to
 // Skill. A target such as universal can count events from several agents.
 func (t *Target) LoadedBy(i int, agent string) bool {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
+	"skillshare/internal/utils"
 )
 
 type analyzeOptions struct {
@@ -431,6 +433,19 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	reader := usage.NewReader(false, targets)
 	used := readUsage(counted, targets, projectRoot, reader)
 	entries = counted[:len(entries)]
+	if opts.bySkill != "" {
+		// Match usage on disk first, then filter both lint and grouped output by source.
+		for _, entry := range entries {
+			for j := range entry.Skills {
+				s := &entry.Skills[j]
+				if s.copyOrigin != "" {
+					s.relPath = s.copyOrigin
+					s.path = filepath.Join(sourcePath, s.copyOrigin)
+					s.Name = utils.PathToFlatName(s.copyOrigin)
+				}
+			}
+		}
+	}
 	failures := lintFailures(discovered, entries, opts)
 	if opts.bySkill != "" {
 		rows := groupBySkill(entries, used, targets, sourcePath, opts)

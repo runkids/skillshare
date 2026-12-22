@@ -998,6 +998,7 @@ func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
 		{"universal", []string{"codex", "pi", "universal"}, []session{codex, pi}, 2},
 		{"pi sessions only", []string{"codex", "pi", "universal"}, []session{pi}, 1},
 		{"pi accounts", []string{"pi", "pi-work"}, []session{pi, {"pi", ".pi-work", "codex-only"}}, 2},
+		{"codex work only", []string{"universal", "codex-work"}, []session{{"codex", ".codex-work", "codex-only"}}, 1},
 		{"codex accounts", []string{"universal", "codex-work"}, []session{codex, {"codex", ".codex-work", "pi-only"}}, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1053,10 +1054,11 @@ func TestAnalyze_BySkillSeparateAgentListings(t *testing.T) {
 }
 
 func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
+	t.Parallel()
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	sb.CreateSkill("team/review/child", map[string]string{"SKILL.md": analyzeCleanSkill})
-	sb.CreateSkill("team/review", map[string]string{"SKILL.md": analyzeCleanSkill})
+	sb.CreateSkill("team/review", map[string]string{"SKILL.md": "---\nname: review\n---\n"})
 	claude, cursor := sb.CreateTarget("claude"), sb.CreateTarget("cursor")
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n    mode: copy\n  cursor:\n    path: " + cursor + "\n    mode: copy\n")
 	sb.RunCLI("sync").AssertSuccess(t)
@@ -1084,4 +1086,8 @@ func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
 			t.Errorf("unexpected retained copies for %s: %+v", source, row)
 		}
 	}
+
+	gate := sb.RunCLI("analyze", "claude", "--by-skill", "--filter", "team/review", "--fail-on", "error")
+	gate.AssertFailure(t)
+	gate.AssertOutputContains(t, "Missing required 'description' field")
 }

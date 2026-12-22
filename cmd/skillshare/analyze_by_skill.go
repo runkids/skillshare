@@ -13,7 +13,6 @@ import (
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
-	"skillshare/internal/utils"
 )
 
 type skillReport struct {
@@ -66,13 +65,6 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 		root := ssync.ResolveTargetRoot(filepath.Clean(config.ExpandPath(target.SkillsConfig().Path)), sourcePath)
 		id := listing.Key(root, spec)
 		for j, s := range e.Skills {
-			// Usage was matched against the copy on disk. Group and filter
-			// this report by its original source, even with sync turned off.
-			if s.copyOrigin != "" {
-				s.relPath = s.copyOrigin
-				s.path = filepath.Join(sourcePath, s.copyOrigin)
-				s.Name = utils.PathToFlatName(s.copyOrigin)
-			}
 			if !skillMatchesFilter(s, filter) {
 				continue
 			}
@@ -99,7 +91,7 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 					cell.Who, cell.From = e.Usage.Who, e.Usage.From
 				}
 				// Universal can report Pi loads, but represents only Codex's listing.
-				if spec.Via == "" || slices.Contains(cell.From, spec.Agent) {
+				if spec.Via == "" || used[i].HasDefaultSessions(spec.Agent) {
 					key := listingKey{r, id, target.ConfigDir}
 					prev := listings[key]
 					loaded := u.Count > 0 && (spec.Via == "" || used[i].LoadedBy(j, spec.Agent))
