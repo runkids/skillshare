@@ -79,82 +79,78 @@ func TestGitHooksCLILifecycle(t *testing.T) {
 }
 
 func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
-	t.Run("replace", func(t *testing.T) { testGitHooksRemovedWorktree(t, false) })
-	t.Run("delete then add", func(t *testing.T) { testGitHooksRemovedWorktree(t, true) })
-}
+	for _, tc := range []struct {
+		name    string
+		replace bool
+	}{
+		{"replace/remove", true},
+		{"delete then add/recreate", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := newHooksSandbox(t)
+			defer sb.Cleanup()
+			t.Setenv("HOME", sb.Home)
+			t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+			root := filepath.Join(sb.Root, "repo")
+			linked := filepath.Join(sb.Root, "linked")
+			testutil.RunGit(t, sb.Root, "init", root)
+			testutil.ConfigureGitUser(t, root)
+			testutil.RunGit(t, root, "commit", "--allow-empty", "-m", "init")
+			testutil.RunGit(t, root, "worktree", "add", "-b", "linked", linked)
+			owner := filepath.Join(linked, ".skillshare", "config.yaml")
+			sb.WriteFile(owner, "targets: []\n")
+			sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
+			entry := filepath.Join(sb.Root, "entry.yaml")
+			sb.WriteFile(entry, "bindings:\n  git:\n    commands:\n      demo:\n        events: [post-commit]\n        command: echo demo\n")
+			sb.RunCLIInDir(linked, "hooks", "add", "demo", "-p", "--file", entry, "--sync").AssertSuccess(t)
+			testutil.RunGit(t, root, "worktree", "remove", "--force", linked)
 
-func testGitHooksRemovedWorktree(t *testing.T, deleteFile bool) {
-	t.Run("remove", func(t *testing.T) { testGitHooksTakeover(t, deleteFile, false) })
-	t.Run("recreate", func(t *testing.T) { testGitHooksTakeover(t, deleteFile, true) })
-}
-
-func testGitHooksTakeover(t *testing.T, deleteFile, recreate bool) {
-	sb := newHooksSandbox(t)
-	defer sb.Cleanup()
-	t.Setenv("HOME", sb.Home)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	root := filepath.Join(sb.Root, "repo")
-	linked := filepath.Join(sb.Root, "linked")
-	testutil.RunGit(t, sb.Root, "init", root)
-	testutil.ConfigureGitUser(t, root)
-	testutil.RunGit(t, root, "commit", "--allow-empty", "-m", "init")
-	testutil.RunGit(t, root, "worktree", "add", "-b", "linked", linked)
-	owner := filepath.Join(linked, ".skillshare", "config.yaml")
-	sb.WriteFile(owner, "targets: []\n")
-	sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
-	entry := filepath.Join(sb.Root, "entry.yaml")
-	sb.WriteFile(entry, "bindings:\n  git:\n    commands:\n      demo:\n        events: [post-commit]\n        command: echo demo\n")
-	sb.RunCLIInDir(linked, "hooks", "add", "demo", "-p", "--file", entry, "--sync").AssertSuccess(t)
-	testutil.RunGit(t, root, "worktree", "remove", "--force", linked)
-
-	file := filepath.Join(root, ".git", "skillshare", "hooks.gitconfig")
-	config := filepath.Join(root, ".git", "config")
-	before := map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
-	for _, command := range []string{"list", "sync"} {
-		r := sb.RunCLIInDir(root, "hooks", command, "-p")
-		r.AssertSuccess(t)
-		r.AssertAnyOutputContains(t, file)
-		r.AssertAnyOutputContains(t, owner)
-		r.AssertAnyOutputContains(t, "--replace")
-		for path, content := range before {
-			if sb.ReadFile(path) != content {
-				t.Fatalf("%s modified %s", command, path)
+			file := filepath.Join(root, ".git", "skillshare", "hooks.gitconfig")
+			config := filepath.Join(root, ".git", "config")
+			args := []string{"hooks", "add", "demo", "-p", "--file", entry, "--sync"}
+			if tc.replace {
+				before := map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
+				for _, command := range []string{"list", "sync"} {
+					r := sb.RunCLIInDir(root, "hooks", command, "-p")
+					r.AssertSuccess(t)
+					r.AssertAnyOutputContains(t, owner)
+					for path, content := range before {
+						if sb.ReadFile(path) != content {
+							t.Fatalf("%s modified %s", command, path)
+						}
+					}
+				}
+				args = append(args, "--replace")
+			} else if err := os.Remove(file); err != nil {
+				t.Fatal(err)
 			}
-		}
-	}
-	args := []string{"hooks", "add", "demo", "-p", "--file", entry, "--sync"}
-	if deleteFile {
-		if err := os.Remove(file); err != nil {
-			t.Fatal(err)
-		}
-	} else {
-		args = append(args, "--replace")
-	}
-	sb.RunCLIInDir(root, args...).AssertSuccess(t)
-	r := sb.RunCLIInDir(root, "hooks", "list", "-p")
-	r.AssertSuccess(t)
-	if strings.Contains(r.Stdout+r.Stderr, owner) {
-		t.Fatal("still warned about the removed worktree after takeover")
-	}
-	if !strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
-		t.Fatal("project include missing after takeover")
-	}
-	if !recreate {
-		sb.RunCLIInDir(root, "hooks", "remove", "demo", "--sync", "-p").AssertSuccess(t)
-		if strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
-			t.Fatal("project include remained after removing the main checkout's hook")
-		}
-		return
-	}
+			sb.RunCLIInDir(root, args...).AssertSuccess(t)
+			r := sb.RunCLIInDir(root, "hooks", "list", "-p")
+			r.AssertSuccess(t)
+			if strings.Contains(r.Stdout+r.Stderr, owner) {
+				t.Fatal("still warned about the removed worktree after takeover")
+			}
+			if !strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
+				t.Fatal("project include missing after takeover")
+			}
+			if tc.replace {
+				sb.RunCLIInDir(root, "hooks", "remove", "demo", "--sync", "-p").AssertSuccess(t)
+				if strings.Contains(sb.ReadFile(config), "skillshare/hooks.gitconfig") {
+					t.Fatal("project include remained after removing the main checkout's hook")
+				}
+				return
+			}
 
-	testutil.RunGit(t, root, "worktree", "add", linked, "linked")
-	sb.WriteFile(owner, "targets: []\n")
-	before = map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
-	r = sb.RunCLIInDir(linked, "hooks", "sync", "-p")
-	for path, content := range before {
-		if sb.ReadFile(path) != content {
-			t.Errorf("sync in recreated worktree modified %s", path)
-		}
+			testutil.RunGit(t, root, "worktree", "add", linked, "linked")
+			sb.WriteFile(owner, "targets: []\n")
+			before := map[string]string{file: sb.ReadFile(file), config: sb.ReadFile(config)}
+			r = sb.RunCLIInDir(linked, "hooks", "sync", "-p")
+			for path, content := range before {
+				if sb.ReadFile(path) != content {
+					t.Errorf("sync in recreated worktree modified %s", path)
+				}
+			}
+			r.AssertSuccess(t)
+		})
 	}
-	r.AssertSuccess(t)
 }

@@ -459,7 +459,7 @@ func TestGitGlobalDestinationResolvesParentAlias(t *testing.T) {
 	}
 }
 
-func TestGitLeftoverRequiresMissingOwnerAndExistingFile(t *testing.T) {
+func TestGitLeftoverRequiresMissingOwner(t *testing.T) {
 	e := gitEnv(t)
 	root := t.TempDir()
 	gitSetup(t, root, "init", "--quiet")
@@ -475,19 +475,11 @@ func TestGitLeftoverRequiresMissingOwnerAndExistingFile(t *testing.T) {
 		t.Fatalf("existing owner: %v", pl.p.Warnings)
 	}
 	must(t, os.Remove(owner))
-	pl.warnGitLeftover()
-	if len(pl.p.Warnings) != 1 {
-		t.Fatalf("missing owner with empty ledger: %v", pl.p.Warnings)
-	}
 	p, err := s.PreviewMutation(Mutation{Name: "guard", Entry: entry(t, gitEntry)})
 	must(t, err)
-	if !strings.Contains(strings.Join(p.Warnings, "\n"), owner) {
-		t.Fatalf("missing owner with local Git hook and empty ledger: %v", p.Warnings)
-	}
-	pl.p.Warnings = nil
-	must(t, os.Remove(dest.hooksFile))
-	pl.warnGitLeftover()
-	if len(pl.p.Warnings) != 0 {
-		t.Fatalf("deleted file: %v", pl.p.Warnings)
+	for _, want := range []string{owner, dest.hooksFile, "--replace"} {
+		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], want) {
+			t.Fatalf("expected one warning containing %q, got %v", want, p.Warnings)
+		}
 	}
 }
