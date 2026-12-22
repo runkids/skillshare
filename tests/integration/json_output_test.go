@@ -1356,12 +1356,10 @@ func TestCollect_Project_Agents_JSON_PureJSON(t *testing.T) {
 func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
 	for _, scope := range []string{"-g", "-p"} {
 		t.Run(scope, func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
+			sb, checkout := linkSandbox(t)
 			defer sb.Cleanup()
 			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 			dir := filepath.Join(sb.Root, "work")
-			box := filepath.Join(dir, "box")
-			sb.WriteFile(filepath.Join(box, "notes", "SKILL.md"), "# Notes")
 			sb.WriteFile(filepath.Join(dir, "journal", "SKILL.md"), "# Journal")
 			run := func(args ...string) *testutil.Result {
 				r := sb.RunCLIInDir(dir, append(args, scope)...)
@@ -1371,8 +1369,8 @@ func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
 			if scope == "-p" {
 				run("init", "--targets", "claude")
 			}
-			run("link", "./box", "--name", "_box", "--enable")
-			if err := os.Rename(box, box+"-old"); err != nil {
+			run("link", checkout, "--name", "_box", "--enable")
+			if err := os.Rename(checkout, checkout+"-old"); err != nil {
 				t.Fatal(err)
 			}
 			check := func(want string, args ...string) {
@@ -1391,12 +1389,14 @@ func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
 			run("install", "./diary")
 			check("_box", "--all")
 			check("missingnote", "journal", "diary", "missingnote")
-			if err := os.Rename(box+"-old", box); err != nil {
+			if err := os.Rename(checkout+"-old", checkout); err != nil {
 				t.Fatal(err)
 			}
 			if out := parseJSON(t, run("update", "--all", "--json").Stdout); out["warnings"] != nil {
 				t.Fatalf("unexpected warnings after restoring link: %v", out)
 			}
+			testutil.RunGit(t, checkout, "init")
+			check("_box: followed source link, not updated by --all", "--all")
 		})
 	}
 }
