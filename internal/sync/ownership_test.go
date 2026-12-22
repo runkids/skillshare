@@ -352,6 +352,26 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, other) {
 		t.Errorf("link was replaced: %q (%v), want a link to %q", got, err, other)
 	}
+
+	for _, dryRun := range []bool{true, false} {
+		result, err := PruneOrphanCopies(tgt, src, nil, []string{"alpha"}, "test", "", dryRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Removed) != 0 {
+			t.Errorf("dryRun=%v: unexpected removals: %v", dryRun, result.Removed)
+		}
+		if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, other) {
+			t.Errorf("dryRun=%v: got link %q (%v), want %q", dryRun, got, err, other)
+		}
+		manifest, err := ReadManifest(tgt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manifest.Records("alpha") != dryRun {
+			t.Errorf("dryRun=%v: expected only real prune to forget alpha", dryRun)
+		}
+	}
 }
 
 // OrphanLink is the one rule prune and its previews share. Each row is a link

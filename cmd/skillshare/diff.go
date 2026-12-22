@@ -780,7 +780,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] && !r.keepOrphans {
+		if !sourceSkills[name] && !manifest.ForgetReplacedCopy(name, filepath.Join(targetPath, name), source) && !r.keepOrphans {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}

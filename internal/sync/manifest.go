@@ -78,6 +78,16 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Origins, name)
 }
 
+// ForgetReplacedCopy drops a stale copy record in memory so prune and diff
+// treat the foreign link that replaced it like any other untracked link.
+func (m *Manifest) ForgetReplacedCopy(name, path, sourcePath string) bool {
+	if !utils.IsSymlinkOrJunction(path) || m.OwnsLink(name, path, sourcePath) {
+		return false
+	}
+	m.Remove(name)
+	return true
+}
+
 // CopyUnchanged reports whether the copy at name was made from the skill at
 // origin when its newest file had modified time mtime, so it needs no checksum.
 // A copy recorded before origins were kept counts as the skill's own.
