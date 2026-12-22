@@ -1123,25 +1123,23 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 			return nil
 		}
 
-		destRel := rel
-		matches := byName[rel]
-		if len(matches) > 0 {
-			destRel = matches[0] // Flatten keeps the first path in source order.
+		destRel, syncedRel := rel, rel
+		if target.Flatten {
+			destRel = filepath.Base(rel)
 		}
-		if target.Flatten && contentEqual(filepath.Join(sourceDir, destRel), path) {
+		matches := byName[destRel]
+		if rel == destRel && len(matches) > 0 {
+			syncedRel = matches[0] // Flatten keeps the first path in source order.
+		}
+		switch {
+		case target.Flatten && contentEqual(filepath.Join(sourceDir, syncedRel), path),
+			len(matches) == 0 && !filter.keeps(destRel):
 			result.Skipped++
 			return nil
-		}
-		if len(matches) == 0 {
-			if target.Flatten {
-				destRel = filepath.Base(rel)
-			}
-			if !filter.keeps(destRel) {
-				result.Skipped++
-				return nil
-			}
-		} else if len(matches) > 1 && destRel != rel {
-			result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: several source files have this name: %s", rel, strings.Join(matches, ", ")))
+		case len(matches) > 0 && rel == destRel && (len(matches) == 1 || matches[0] == rel):
+			destRel = matches[0]
+		case len(matches) > 0:
+			result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: name conflicts with source: %s", rel, strings.Join(matches, ", ")))
 			return nil
 		}
 		destPath := filepath.Join(sourceDir, destRel)

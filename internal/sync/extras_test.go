@@ -1147,16 +1147,41 @@ func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
 }
 
 func TestCollectExtraFiles_FlattenNestedTarget(t *testing.T) {
-	src, dst := setupExtrasTest(t, map[string]string{"writing/guide.md": "original"})
-	writeFile(t, filepath.Join(dst, "guide.md"), "original")
-	writeFile(t, filepath.Join(dst, "z", "guide.md"), "unrelated")
-	result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
-	if err != nil || result.Collected != 1 || result.Skipped != 1 || len(result.Errors) != 0 {
-		t.Fatalf("collect = %+v, %v", result, err)
-	}
-	for rel, want := range map[string]string{"guide.md": "unrelated", "writing/guide.md": "original"} {
-		if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != want {
-			t.Errorf("%s = %q, %v", rel, data, err)
-		}
+	for _, tc := range []struct {
+		name, source, nested       string
+		collected, skipped, errors int
+	}{
+		{"nested source", "writing/guide.md", "guide.md", 0, 1, 1},
+		{"root source", "guide.md", "guide.md", 0, 0, 1},
+		{"new file", "writing/guide.md", "new.md", 1, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := map[string]string{tc.source: "original"}
+			if tc.source == "guide.md" {
+				want[tc.source] = "root"
+			}
+			src, dst := setupExtrasTest(t, want)
+			if tc.skipped > 0 {
+				writeFile(t, filepath.Join(dst, "guide.md"), "original")
+			}
+			writeFile(t, filepath.Join(dst, "z", tc.nested), "unrelated")
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
+			if err != nil || result.Collected != tc.collected || result.Skipped != tc.skipped || len(result.Errors) != tc.errors {
+				t.Errorf("collect = %+v, %v", result, err)
+			}
+			if tc.collected > 0 {
+				want["new.md"] = "unrelated"
+			}
+			if tc.source != "guide.md" {
+				if _, err := os.Stat(filepath.Join(src, "guide.md")); !os.IsNotExist(err) {
+					t.Errorf("unexpected root guide.md: %v", err)
+				}
+			}
+			for rel, content := range want {
+				if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != content {
+					t.Errorf("%s = %q, %v", rel, data, err)
+				}
+			}
+		})
 	}
 }
