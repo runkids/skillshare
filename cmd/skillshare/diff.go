@@ -180,19 +180,16 @@ type copyDiffEntry struct {
 
 // ensureFiles lazily populates file-level diffs on first access.
 // Works for items with srcDir (full diff) or only dstDir (file listing).
-func (e *copyDiffEntry) ensureFiles() {
+func (e *copyDiffEntry) ensureFiles() error {
 	if e.files != nil {
-		return
+		return nil
 	}
 	if e.srcDir == "" && e.dstDir == "" {
-		return
+		return nil
 	}
-	files, err := sync.DiffCopyFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
-	if err != nil {
-		// Preserve the raw preview when the name cannot be rewritten.
-		files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
-	}
-	e.files = files
+	var err error
+	e.files, err = sync.DiffCopyFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
+	return err
 }
 
 // label is the item's name, plus the old name a kept skill stays at.
@@ -1279,7 +1276,10 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 			if item == nil {
 				continue
 			}
-			item.ensureFiles()
+			if err := item.ensureFiles(); err != nil {
+				fmt.Println(fileIndent + "Preview unavailable: " + err.Error())
+				continue
+			}
 			for _, line := range strings.Split(strings.TrimRight(renderFileStat(item.files), "\n"), "\n") {
 				if line = strings.TrimSpace(line); line != "" {
 					fmt.Println(fileIndent + ui.DimText(line))

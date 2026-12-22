@@ -229,24 +229,32 @@ func TestDiffPrefixedCopy(t *testing.T) {
 	const generated = "---\nname: library-notes\n---\nbefore\n"
 	writeTestFile(t, src, "SKILL.md", raw)
 	writeTestFile(t, src, "reference.md", "after\n")
-	preview := func() diffExpandMsg {
+	preview := func() targetDiffResult {
 		t.Helper()
 		var result targetDiffResult
 		collectCopyDiff(&result, "test", dst, src, []sync.ResolvedTargetSkill{skill}, map[string]bool{skill.TargetName: true}, nil, &sync.Manifest{Managed: map[string]string{skill.TargetName: "old"}}, nil, nil)
 		if len(result.items) != 1 {
 			t.Fatalf("unexpected entries: %+v", result.items)
 		}
-		return expandDiffCmd(&result.items[0])().(diffExpandMsg)
+		return result
 	}
 	copyDir := filepath.Join(dst, skill.TargetName)
 	writeTestFile(t, copyDir, "SKILL.md", generated)
 	writeTestFile(t, copyDir, "reference.md", "before\n")
-	if got := preview(); len(got.files) != 1 || got.files[0].RelPath != "reference.md" {
+	result := preview()
+	if got := expandDiffCmd(&result.items[0])().(diffExpandMsg); len(got.files) != 1 || got.files[0].RelPath != "reference.md" {
 		t.Fatalf("expected only reference.md: %+v", got)
 	}
 	// Switching from standard naming changes even a byte-identical source and copy.
 	writeTestFile(t, copyDir, "SKILL.md", raw)
-	got := preview()
+	result = preview()
+	patch := captureStdout(t, func() {
+		renderDiffGroup(result, diffRenderOpts{showPatch: true}, &diffNext{}, 12)
+	})
+	if !strings.Contains(patch, "+ name: library-notes") {
+		t.Fatalf("missing generated name in patch: %s", patch)
+	}
+	got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
 	if len(got.files) != 2 || got.files[0].SrcSize != int64(len(generated)) || !strings.Contains(got.diff, "+ name: library-notes") {
 		t.Fatalf("missing generated name or size: %+v", got)
 	}

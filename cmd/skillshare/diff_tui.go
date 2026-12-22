@@ -848,7 +848,9 @@ func (m diffTUIModel) buildDiffDetail() string {
 // For items with only dstDir (local only), populates file list without diff.
 func expandDiffCmd(entry *copyDiffEntry) tea.Cmd {
 	return func() tea.Msg {
-		entry.ensureFiles()
+		if err := entry.ensureFiles(); err != nil {
+			return diffExpandMsg{skill: entry.name, diff: "Preview unavailable: " + err.Error()}
+		}
 
 		// For remove/local-only items without srcDir, just return file list (no diff)
 		if entry.srcDir == "" {

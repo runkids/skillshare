@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -118,6 +119,21 @@ func TestDiffSkillFiles_NestedDir(t *testing.T) {
 }
 
 // A link left by merge mode stands for no copy: sync replaces it with a full copy.
+func TestCopyChanges_PrefixedNameOnly(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	for _, dir := range []string{src, dst} {
+		mustWrite(t, filepath.Join(dir, "SKILL.md"), "---\nname: notes\n---\nbefore\n")
+	}
+	changes, err := CopyChanges(src, dst, "library-notes", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Path != "SKILL.md" || changes[0].Status != "modified" ||
+		!strings.Contains(changes[0].Diff, "+ name: library-notes") {
+		t.Fatalf("expected prefixed name change, got %+v", changes)
+	}
+}
+
 func TestCopyChanges_LinkListsEveryFileAsAdded(t *testing.T) {
 	src := t.TempDir()
 	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
