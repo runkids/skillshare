@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/skillpkg"
+	syncpkg "skillshare/internal/sync"
 )
 
 func TestHandleGetConfig(t *testing.T) {
@@ -27,6 +29,9 @@ func TestHandleGetConfig(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if resp["raw"] == nil || resp["raw"] == "" {
 		t.Error("expected non-empty raw config")
+	}
+	if resp["revision"] != skillpkg.Digest([]byte(resp["raw"].(string))) {
+		t.Error("revision does not match raw config")
 	}
 	if resp["config"] == nil {
 		t.Error("expected config object in response")
@@ -396,4 +401,73 @@ func TestHandlePutConfig_RefusesAMisplacedSharedServer(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})
+}
+
+func TestHandlePutConfig_StaleRevision(t *testing.T) {
+	s, _ := newTestServer(t)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	var loaded struct{ Raw, Revision string }
+	if err := json.Unmarshal(rr.Body.Bytes(), &loaded); err != nil {
+		t.Fatal(err)
+	}
+	newer := strings.Replace(loaded.Raw, "targets: {}", "targets:\n  second:\n    path: "+t.TempDir(), 1)
+	if err := os.WriteFile(s.configPath(), []byte(newer), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"raw": loaded.Raw + "# edit\n", "revision": loaded.Revision})
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Code string `json:"error_code"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || resp.Code != "config_changed" {
+		t.Fatalf("unexpected conflict: %s", rr.Body.String())
+	}
+	if got, err := os.ReadFile(s.configPath()); err != nil || string(got) != newer {
+		t.Fatalf("config changed: %q, %v", got, err)
+	}
+}
+
+func TestHandlePutConfig_CurrentRevision(t *testing.T) {
+	for _, name := range []string{"regular", "symlink"} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTestServer(t)
+			path := s.configPath()
+			if name == "symlink" {
+				path = filepath.Join(t.TempDir(), "linked.yaml")
+				if err := os.Rename(s.configPath(), path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(path, s.configPath()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := string(original) + "# edit\n"
+			body, _ := json.Marshal(map[string]string{"raw": edited, "revision": skillpkg.Digest(original)})
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body))))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != edited {
+				t.Fatalf("saved config: %q, %v", got, err)
+			}
+			versions, err := syncpkg.FileBackupVersions(path)
+			if err != nil || len(versions) != 1 || versions[0].Reason != syncpkg.BackupReasonEdit {
+				t.Fatalf("versions: %+v, %v", versions, err)
+			}
+			got, _, err := syncpkg.ReadFileBackupVersion(path, versions[0].ID)
+			if err != nil || string(got) != string(original) {
+				t.Fatalf("backup: %q, %v", got, err)
+			}
+		})
+	}
 }
