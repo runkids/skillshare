@@ -159,11 +159,11 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		if len(matches) == 0 {
 			continue
 		}
-		// Multiple source aliases can point to one checkout. A flat link
-		// identifies which alias the sharing target delivered.
+		// The recorded destination distinguishes aliases of the same checkout.
+		dest, _ := utils.ResolveLinkTarget(path)
 		skill := discovered[matches[0]]
-		for _, i := range matches {
-			if discovered[i].FlatName == e.Name() {
+		for _, i := range matches[1:] {
+			if utils.PathsEqual(dest, discovered[i].SourcePath) || utils.PathsEqual(dest, linkSourcePath(discovered[i].SourcePath, []string{sourcePath})) {
 				skill = discovered[i]
 				break
 			}

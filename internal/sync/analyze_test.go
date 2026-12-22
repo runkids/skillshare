@@ -146,6 +146,34 @@ func TestTargetSkills_SkillsOffPreservesFlatAliases(t *testing.T) {
 	assertFlatNames(t, got, []string{"alpha__notes", "beta__notes"})
 }
 
+func TestTargetSkills_SkillsOffPreservesStandardAlias(t *testing.T) {
+	src, tgt, checkout := t.TempDir(), t.TempDir(), t.TempDir()
+	createTempSkill(t, checkout, "notes", "notes")
+	for _, alias := range []string{"alpha", "beta"} {
+		root := filepath.Join(src, alias)
+		if err := createLink(root, checkout, false); err != nil {
+			t.Skip("links unavailable:", err)
+		}
+	}
+	// Only beta is included by the sharing target, under standard naming.
+	if err := createLink(filepath.Join(tgt, "notes"), filepath.Join(src, "beta", "notes"), true, src); err != nil {
+		t.Fatal(err)
+	}
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	target := skillTarget(tgt, "merge")
+	target.Skills.Enabled = &off
+	got, err := TargetSkills("cursor", target, "merge", src, discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, got, []string{"beta__notes"})
+}
+
 // With skills off nothing is synced, but links a sharing target keeps and
 // copies left from copy mode are still in the folder, so the tool loads them.
 func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
