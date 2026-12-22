@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -641,6 +642,76 @@ func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
 	out, err := exec.Command("git", "-C", dir, "ls-files", "skills/SKILL.md").Output()
 	if err != nil || strings.TrimSpace(string(out)) == "" {
 		t.Errorf("skills/SKILL.md must be tracked as a file after disabling, got %q (err %v)", out, err)
+	}
+}
+
+// A repo disabled by hand after it was committed as a gitlink looks clean to
+// git. The preview must show what the real run stages, and change nothing.
+func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
+	for name, gitignore := range map[string]string{"no gitignore": "", "other rules": "*.log\n", "already ignored": ".git.disabled\n"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			gitExec(t, dir, "init")
+			gitExec(t, dir, "config", "user.email", "t@t.com")
+			gitExec(t, dir, "config", "user.name", "t")
+			if gitignore != "" {
+				if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			subs := []string{"plain", "with space", filepath.Join("group", "inner")}
+			for _, rel := range subs {
+				sub := filepath.Join(dir, rel)
+				if err := os.MkdirAll(sub, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				gitExec(t, sub, "init")
+				gitExec(t, sub, "config", "user.email", "t@t.com")
+				gitExec(t, sub, "config", "user.name", "t")
+				if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# skill\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitExec(t, sub, "add", "-A")
+				gitExec(t, sub, "commit", "-m", "nested")
+			}
+			gitExec(t, dir, "add", "-A")
+			gitExec(t, dir, "commit", "-m", "gitlinks")
+			for _, rel := range subs {
+				if err := os.Rename(filepath.Join(dir, rel, ".git"), filepath.Join(dir, rel, ".git.disabled")); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			before, err := GetStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := PreviewStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after, _ := GetStatus(dir); after != before {
+				t.Errorf("the preview changed the repo: %q, was %q", after, before)
+			}
+			if err := SettleDisabledRepos(dir); err != nil {
+				t.Fatal(err)
+			}
+			want, err := GetStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := func(s string) []string {
+				list := strings.Split(s, "\n")
+				for i := range list {
+					list[i] = strings.TrimSpace(list[i])
+				}
+				slices.Sort(list)
+				return list
+			}
+			if !slices.Equal(lines(got), lines(want)) {
+				t.Errorf("preview:\n%s\nafter settling:\n%s", got, want)
+			}
+		})
 	}
 }
 

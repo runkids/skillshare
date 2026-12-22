@@ -75,14 +75,19 @@ func checkGitRepo(sourcePath string, spinner *ui.Spinner) error {
 }
 
 // getGitChanges returns uncommitted changes
-func getGitChanges(sourcePath string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
-	cmd.Dir = sourcePath
-	output, err := cmd.Output()
+func getGitChanges(sourcePath string, dryRun bool) (string, error) {
+	status := gitops.PreviewStatus
+	if !dryRun {
+		if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+			return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+		}
+		status = gitops.GetStatus
+	}
+	changes, err := status(sourcePath)
 	if err != nil {
 		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	return changes, nil
 }
 
 // stageAndCommit stages all changes and commits
@@ -267,14 +272,7 @@ func cmdPush(args []string) (err error) {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	if !opts.dryRun {
-		if err := gitops.SettleDisabledRepos(source); err != nil {
-			spinner.Fail("Failed to prepare disabled repositories")
-			return err
-		}
-	}
-
-	changes, err := getGitChanges(source)
+	changes, err := getGitChanges(source, opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err

@@ -339,6 +339,43 @@ func TestHandleGitCommit_NestedRepo_Blocked(t *testing.T) {
 	}
 }
 
+// Git reports no change after a committed gitlink's .git is renamed by hand. The
+// page enables its buttons from the status, so both must count the files.
+func TestHandleGit_ManuallyDisabledRepoIsAChange(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	if err := os.WriteFile(filepath.Join(src, ".gitignore"), []byte(".git.disabled\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(src, "helper")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# h\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sub, src} {
+		testutil.RunGit(t, dir, "init")
+		testutil.ConfigureGitUser(t, dir)
+		testutil.RunGit(t, dir, "add", "-A")
+		testutil.RunGit(t, dir, "commit", "-m", "x")
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/git/status", nil))
+	if body := rr.Body.String(); !strings.Contains(body, `"isDirty":true`) || !strings.Contains(body, "?? helper/") {
+		t.Errorf("status = %s", body)
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x","dryRun":true}`)))
+	if body := rr.Body.String(); !strings.Contains(body, "would stage and commit") {
+		t.Errorf("dry run = %s", body)
+	}
+}
+
 // A root-scope dry-run must be strictly read-only — it must not untrack
 // config.yaml (no `git rm --cached`). Regression for the guard mutating the
 // repo before the dry-run branch.

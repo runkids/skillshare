@@ -84,12 +84,10 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Branch = branch
 	}
 
-	if dirty, err := git.IsDirty(src); err == nil {
-		resp.IsDirty = dirty
-	}
-
-	if files, err := git.GetDirtyFiles(src); err == nil && len(files) > 0 {
-		resp.Files = files
+	// What a commit would include, so that disabling a repo by hand counts too.
+	if status, err := git.PreviewStatus(src); err == nil && status != "" {
+		resp.IsDirty = true
+		resp.Files = strings.Split(status, "\n")
 	}
 
 	if url, err := git.GetRemoteURL(src); err == nil {
@@ -389,7 +387,11 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, err := git.GetStatus(src)
+	getStatus := git.GetStatus
+	if body.DryRun {
+		getStatus = git.PreviewStatus
+	}
+	status, err := getStatus(src)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
@@ -475,7 +477,11 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, err := git.GetStatus(src)
+	getStatus := git.GetStatus
+	if body.DryRun {
+		getStatus = git.PreviewStatus
+	}
+	status, err := getStatus(src)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"skillshare/internal/config"
-	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
@@ -61,14 +60,7 @@ func cmdCommit(args []string) error {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	if !opts.dryRun {
-		if err := gitops.SettleDisabledRepos(source); err != nil {
-			spinner.Fail("Failed to prepare disabled repositories")
-			return err
-		}
-	}
-
-	changes, err := getGitChanges(source)
+	changes, err := getGitChanges(source, opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err

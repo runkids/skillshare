@@ -621,6 +621,18 @@ func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 		}
 	}
 
+	before := testutil.RunGit(t, sb.SourcePath, "status", "--porcelain")
+	for _, cmd := range []string{"push", "commit"} {
+		preview := sb.RunCLI(cmd, "--dry-run")
+		preview.AssertSuccess(t)
+		preview.AssertOutputContains(t, "+ committed/")
+		preview.AssertOutputContains(t, "+ fresh/")
+		preview.AssertOutputNotContains(t, ".git.disabled")
+	}
+	if after := testutil.RunGit(t, sb.SourcePath, "status", "--porcelain"); after != before {
+		t.Errorf("a dry run changed the repo: %s", after)
+	}
+
 	sb.RunCLI("push", "-m", "x").AssertSuccess(t)
 	files := testutil.RunGit(t, sb.SourcePath, "ls-tree", "-r", "--name-only", "HEAD")
 	if !strings.Contains(files, "committed/SKILL.md") || !strings.Contains(files, "fresh/SKILL.md") || strings.Contains(files, ".git.disabled") {

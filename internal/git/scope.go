@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -674,20 +675,93 @@ func DisableNestedRepo(dir, sub string) error {
 // disabled by renaming .git, as the CLI tells them to. Run it before staging:
 // otherwise the files stay missing and .git.disabled is committed.
 func SettleDisabledRepos(dir string) error {
-	root := utils.ResolveSymlink(filepath.Clean(dir))
-	subs, err := subdirsHolding(root, ".git.disabled")
+	root, subs, err := disabledRepos(dir)
 	if err != nil {
 		return err
 	}
 	for _, sub := range subs {
-		if _, err := os.Stat(filepath.Join(root, sub, ".git")); err == nil {
-			continue // enabled again
-		}
 		if err := settleDisabledRepo(root, sub); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// disabledRepos returns the resolved dir and the subdirectories whose .git was
+// renamed to .git.disabled, leaving out those enabled again.
+func disabledRepos(dir string) (root string, subs []string, err error) {
+	root = utils.ResolveSymlink(filepath.Clean(dir))
+	subs, err = subdirsHolding(root, ".git.disabled")
+	return root, slices.DeleteFunc(subs, func(sub string) bool {
+		_, err := os.Stat(filepath.Join(root, sub, ".git"))
+		return err == nil
+	}), err
+}
+
+// PreviewStatus returns what GetStatus would after SettleDisabledRepos, without
+// changing the repo: the gitlinks are dropped from a copy of the index.
+func PreviewStatus(dir string) (string, error) {
+	root, subs, err := disabledRepos(dir)
+	if err != nil || len(subs) == 0 {
+		return GetStatus(dir)
+	}
+	env := []string{}
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = root
+		cmd.Env = append(cmd.Env, env...)
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 {
+		index, err := run("rev-parse", "--git-path", "index")
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(index) {
+			index = filepath.Join(root, index)
+		}
+		data, err := os.ReadFile(index)
+		if err != nil {
+			return "", err
+		}
+		tmp, err := os.MkdirTemp("", "skillshare-index-*")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(tmp)
+		copied := filepath.Join(tmp, "index")
+		if err := os.WriteFile(copied, data, 0o600); err != nil {
+			return "", err
+		}
+		env = append(env, "GIT_INDEX_FILE="+copied)
+		if _, err := run(append([]string{"rm", "--cached", "-q", "--"}, links...)...); err != nil {
+			return "", err
+		}
+	}
+	status, err := run("status", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	var kept []string
+	gitignoreListed := false
+	for _, line := range strings.Split(status, "\n") {
+		path, untracked := strings.CutPrefix(line, "?? ")
+		if line == "" || untracked && slices.Contains(strings.Split(strings.Trim(path, `"`), "/"), ".git.disabled") {
+			continue
+		}
+		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
+		kept = append(kept, line)
+	}
+	content, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if !gitignoreListed && !gitignoreHasEntry(string(content), ".git.disabled") {
+		if err != nil {
+			kept = append(kept, "?? .gitignore")
+		} else {
+			kept = append(kept, " M .gitignore")
+		}
+	}
+	return strings.Join(kept, "\n"), nil
 }
 
 func settleDisabledRepo(dir, sub string) error {
