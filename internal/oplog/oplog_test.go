@@ -109,6 +109,66 @@ func TestReadEmptyFile(t *testing.T) {
 	}
 }
 
+func TestReadSkipsMalformedLine(t *testing.T) {
+	cfgPath := tempConfigPath(t)
+	e1 := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "install", Status: "ok"}
+	e2 := Entry{Timestamp: "2026-01-01T10:02:00Z", Command: "update", Status: "ok"}
+
+	if err := Write(cfgPath, OpsFile, e1); err != nil {
+		t.Fatalf("Write e1: %v", err)
+	}
+	logPath := filepath.Join(LogDir(cfgPath), OpsFile)
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		t.Fatalf("open log: %v", err)
+	}
+	if _, err := f.WriteString("{corrupted json line\n"); err != nil {
+		f.Close()
+		t.Fatalf("write corrupt line: %v", err)
+	}
+	f.Close()
+	if err := Write(cfgPath, OpsFile, e2); err != nil {
+		t.Fatalf("Write e2: %v", err)
+	}
+
+	entries, err := Read(cfgPath, OpsFile, 0)
+	if err != nil {
+		t.Fatalf("Read() error: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("Read() got %d entries, want 2: %+v", len(entries), entries)
+	}
+	if entries[0].Command != "update" || entries[1].Command != "install" {
+		t.Errorf("Read() order = [%s, %s], want [update, install]", entries[0].Command, entries[1].Command)
+	}
+}
+
+func TestReadLargeRecordOver1MiB(t *testing.T) {
+	cfgPath := tempConfigPath(t)
+	largeMsg := strings.Repeat("x", 1100*1024)
+	e1 := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "install", Status: "ok", Message: largeMsg}
+	e2 := Entry{Timestamp: "2026-01-01T10:01:00Z", Command: "sync", Status: "ok"}
+
+	if err := Write(cfgPath, OpsFile, e1); err != nil {
+		t.Fatalf("Write e1: %v", err)
+	}
+	if err := Write(cfgPath, OpsFile, e2); err != nil {
+		t.Fatalf("Write e2: %v", err)
+	}
+
+	entries, err := Read(cfgPath, OpsFile, 0)
+	if err != nil {
+		t.Fatalf("Read() error: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("Read() got %d entries, want 2", len(entries))
+	}
+	if entries[0].Command != "sync" || entries[1].Command != "install" || len(entries[1].Message) != len(largeMsg) {
+		t.Errorf("Read() got [%s, %s (msg len %d)], want [sync, install (msg len %d)]",
+			entries[0].Command, entries[1].Command, len(entries[1].Message), len(largeMsg))
+	}
+}
+
 func TestClear(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 
@@ -304,6 +364,21 @@ func TestWrite_ProjectFirstLogCreationAddsLogsToGitignore(t *testing.T) {
 	}
 	if strings.Count(string(content2), "logs/") != 1 {
 		t.Fatalf("expected logs/ to appear exactly once, got:\n%s", string(content2))
+	}
+}
+
+// A command that fails in a folder that is not a project must not create the
+// project directory just to log the failure.
+func TestWrite_ProjectWithoutDirectoryWritesNothing(t *testing.T) {
+	root := t.TempDir()
+	cfgPath := filepath.Join(root, ".skillshare", "config.yaml")
+	entry := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "sync", Status: "error"}
+
+	if err := Write(cfgPath, OpsFile, entry); err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Fatalf("Write() created %v (%v) in a folder with no project", entries, err)
 	}
 }
 
@@ -665,6 +740,9 @@ func TestLogDir_SelectedGlobalConfigRoundTrip(t *testing.T) {
 				}
 			}
 			project := filepath.Join(home, "app", "skillshare", "config.yaml")
+			if err := os.MkdirAll(filepath.Dir(project), 0755); err != nil {
+				t.Fatal(err)
+			}
 			if err := Write(project, OpsFile, Entry{Command: "sync", Status: "ok"}); err != nil {
 				t.Fatal(err)
 			}

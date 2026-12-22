@@ -37,6 +37,9 @@ func optionError(agent, key string, value any) error {
 	if slices.Contains(additionalManagedFields(agent), key) || slices.Contains(portableFields, key) {
 		return fmt.Errorf("options.%s cannot set %s; Skillshare writes that field from the server's own settings", agent, key)
 	}
+	if agent == "openclaw" && slices.Contains(openClawRejected, key) {
+		return fmt.Errorf("options.openclaw cannot set %s; OpenClaw refuses that name and would not start", key)
+	}
 	if !optionValue(value, false) {
 		return fmt.Errorf("options.%s.%s must be a string, number, boolean, list of those, or a mapping of them", agent, key)
 	}

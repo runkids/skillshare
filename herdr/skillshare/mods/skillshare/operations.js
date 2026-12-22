@@ -54,6 +54,7 @@ const OPS = {
       if (r.code !== 0 && !j) return error(failure(r, "skillshare update"));
       const failed = [...(j?.items ?? []), ...(j?.agents ?? [])].filter((i) => i.status === "failed");
       if (failed.length) return error(`Could not update ${failed.map((i) => i.name).join(", ")}: ${failed[0].error ?? failed[0].message ?? "see skillshare update"}`);
+      if (r.code !== 0 && j?.error) return error(j.error);
       updated += j?.updated ?? (j?.agents ?? []).filter((a) => a.status === "updated").length ?? 0;
     }
     return done(updated ? `Updated ${updated}. Targets get it on the next sync.` : "Already up to date");

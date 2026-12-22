@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidate } from '../../lib/queryEvents';
-import { queryKeys } from '../../lib/queryKeys';
-import { bindingVersion, byPlugin, pluginsApi, syncAction, targetMap } from '../../api/plugins';
+import { queryKeys, staleTimes } from '../../lib/queryKeys';
+import {
+  bindingVersion,
+  byPlugin,
+  manageableTargets,
+  ompTarget,
+  pluginsApi,
+  syncAction,
+  targetMap,
+} from '../../api/plugins';
 import type {
   PluginCheckEvent,
   PluginInventory,
   PluginOutcome,
+  PluginPackage,
   PluginPlan,
   PluginRequest,
   PluginResult,
@@ -41,12 +50,20 @@ export function bulkActions(inventory: PluginInventory, names: string[], pending
     picks: pending.filter((p) => names.includes(p.name)),
   };
 }
-/** Where a package was added from, read the way its row reads it. */
+/** Keep source, ref, entry and plugin together. A missing ref means the default branch. */
+export function packageRecipe(pack: PluginPackage) {
+  // A Claude release folder may be just one distribution in the recorded catalog.
+  return (
+    Object.values(pack.bindings).find(
+      (b) =>
+        b?.source && !(pack.source && b.source.includes('/tree/HEAD/') && b.source !== pack.source),
+    ) ?? pack
+  );
+}
+
 export function packageSource(inventory: PluginInventory, name: string) {
-  const pack = inventory.packages[name];
-  const from = Object.values(pack.bindings).find((b) => b?.source);
-  const source = from?.source ?? pack.source;
-  return source ? { source, ref: from?.sourceRef ?? pack.sourceRef ?? '' } : undefined;
+  const { source, sourceRef } = packageRecipe(inventory.packages[name]);
+  return source ? { source, ref: sourceRef ?? '' } : undefined;
 }
 /**
  * The packages grouped by the source and ref they were added from, in the order they first appear.
@@ -89,9 +106,14 @@ export function importPackageNames(inventory: PluginInventory | undefined, targe
     .sort();
 }
 
-export function importRequest(from: string, plugin: string, selected?: string): PluginRequest {
+export function importRequest(
+  from: string,
+  plugin: string,
+  selected?: string,
+  share = false,
+): PluginRequest {
   const name = selected ?? '';
-  return { action: 'import', from, plugin, ...(name ? { name } : {}) };
+  return { action: 'import', from, plugin, ...(name ? { name } : {}), ...(share ? { share } : {}) };
 }
 
 /** What is still to update after the last check: the Agents it found behind that are still bound, still ticked, and can be updated from here, per plugin. */
@@ -107,6 +129,10 @@ export function updatesPending(updates: Updates, inventory?: PluginInventory): U
     }))
     .filter((p) => p.targets.length > 0);
 }
+
+/** A change a check could not settle: the Agent checks for itself, or the user has a step to take there. */
+export const unverified = (c: PluginPlan['changes'][number]) =>
+  c.action === 'native-check' || (c.action === 'noop' && !!c.guidance);
 
 /** The server joins each failed target's English text; show the translated messages once each instead. */
 export function failureText(t: T, response: PluginResult) {
@@ -223,8 +249,12 @@ function completedUpdate(
   response: PluginResult,
 ) {
   const operations = plan.changes.filter((p) => p.name === c.name && p.target === c.target);
+  // The line saying why the Herdr panel was not added is about the layout, not this change.
   const outcomes = (response.result?.results ?? []).filter(
-    (r) => r.name === c.name && r.target === c.target,
+    (r) =>
+      r.name === c.name &&
+      r.target === c.target &&
+      !(plan.herdrNote && r.status === 'skipped' && r.message === plan.herdrNote),
   );
   return (
     c === operations.at(-1) &&
@@ -251,22 +281,30 @@ export function syncTodo(inventory?: PluginInventory) {
 }
 
 /**
- * A package Pi installs itself (no source Skillshare copies from) and bound only to Pi targets
- * is a Pi package: it gets its own list, in the same rows. A plugin Skillshare installs stays above.
+ * A Pi package gets its own list, in the same rows; a plugin Skillshare installs stays above. It
+ * is a package Pi installs itself (no source Skillshare copies from) bound only to Pi targets, or
+ * an npm: package, which Oh My Pi may install too.
  */
 export function piPackageTest(inventory: PluginInventory | undefined) {
   const piTargets = new Set(
-    (inventory?.targetDefinitions ?? []).filter((d) => d.npm).map((d) => d.target),
+    (inventory?.targetDefinitions ?? [])
+      .filter((d) => d.npm && !ompTarget(inventory?.targetDefinitions, d.target))
+      .map((d) => d.target),
   );
+  const npm = (source?: string) => !!source?.startsWith('npm:');
   return (name: string) => {
     // A run can name a package config no longer has, such as one it just removed.
     const pack = inventory?.packages[name];
     if (!pack) return false;
     const bound = Object.entries(pack.bindings);
     return (
-      !pack.source &&
+      (!pack.source || npm(pack.source)) &&
       bound.length > 0 &&
-      bound.every(([target, b]) => piTargets.has(target) && !b?.source)
+      bound.every(
+        ([target, b]) =>
+          (piTargets.has(target) && !b?.source) ||
+          (ompTarget(inventory?.targetDefinitions, target) && npm(b?.source)),
+      )
     );
   };
 }
@@ -326,7 +364,7 @@ export function reviewChanges(plan: PluginPlan | undefined, inventory?: PluginIn
       .map((c) => ({
         name: c.name,
         target: c.target,
-        version: c.binding?.version ?? installedVersion(inventory, c.name, c.target),
+        version: installedVersion(inventory, c.name, c.target) ?? c.binding?.version,
       })),
   };
 }
@@ -369,45 +407,65 @@ export function usePluginsFlow({
     updates: Updates;
     answers: Record<string, PluginCheckEvent>;
     done: number;
+    /** The Agents this check asks, each true once it answered. */
+    agents: Record<string, boolean>;
   };
   const total = Object.keys(inventory?.packages ?? {}).length;
-  const query = useQuery({
+  const fallback = cache.getDefaultOptions().queries?.staleTime;
+  const usual = typeof fallback === 'number' ? fallback : 0;
+  const query = useQuery<Snapshot>({
     queryKey: key,
     enabled: total > 0,
+    // Kept past leaving the page too, so a revisit within the day shows it without asking again.
+    // One where an Agent or source did not answer (an error, a blocked plan such as a CLI timeout,
+    // an Agent it could not read) keeps the usual freshness: asked again soon, but not on every
+    // visit while a plugin keeps failing.
+    staleTime: ({ state }) =>
+      Object.values(state.data?.answers ?? {}).some(
+        ({ error, plan }) => error || plan?.blocked || plan?.changes.some((c) => c.failed),
+      )
+        ? usual
+        : staleTimes.pluginCheck,
+    gcTime: staleTimes.pluginCheck,
     retry: false,
     queryFn: async ({ signal }): Promise<Snapshot> => {
       const before = cache.getQueryData<Snapshot>(key);
       let updates = before?.updates ?? {};
       const answers: Snapshot['answers'] = {};
       let done = 0;
-      // An invalidation before the first answer must replace this stream, not join it.
-      cache.setQueryData<Snapshot>(
-        key,
-        { updates, answers: before?.answers ?? {}, done },
-        { updatedAt: 1 },
-      );
-      await pluginsApi.check((answer) => {
-        if (signal.aborted) return;
-        const { name, plan } = answer;
-        updates = withChecked(updates, name, plan);
-        answers[name] = answer;
-        // Partial streams remain stale; only a completed check starts the freshness window.
+      let agents: Snapshot['agents'] = {};
+      // Partial streams remain stale; only a completed check starts the freshness window.
+      const show = () =>
         cache.setQueryData<Snapshot>(
           key,
-          {
-            updates,
-            answers: { ...before?.answers, ...answers },
-            done: ++done,
-          },
+          { updates, answers: { ...before?.answers, ...answers }, done, agents },
           { updatedAt: 1 },
         );
-      }, signal);
+      // An invalidation before the first answer must replace this stream, not join it.
+      show();
+      await pluginsApi.check(
+        (answer) => {
+          if (signal.aborted) return;
+          const { name, plan } = answer;
+          updates = withChecked(updates, name, plan);
+          answers[name] = answer;
+          done++;
+          show();
+        },
+        signal,
+        ({ target, done: answered }) => {
+          if (signal.aborted) return;
+          agents = { ...agents, [target]: answered };
+          show();
+        },
+      );
       return {
         updates: Object.fromEntries(
           Object.entries(updates).filter(([name]) => Object.hasOwn(answers, name)),
         ),
         answers,
         done,
+        agents,
       };
     },
   });
@@ -428,12 +486,35 @@ export function usePluginsFlow({
     else if (plan?.blocked) checkFailures[name] = blockedText(t, plan);
   }
   const checking = query.isFetching;
-  const checkProgress = { done: query.data?.done ?? 0, total };
-  const check = async () => {
+  const checkProgress = { done: query.data?.done ?? 0, total, agents: query.data?.agents ?? {} };
+
+  /**
+   * Runs a check and tells what it came back with: `review` when it found an update, a failure, a
+   * block or an Agent it could not verify, `current` when it found none of those.
+   */
+  const check = async (): Promise<'failed' | 'current' | 'imported' | 'review'> => {
     setFailure('');
     const result = await query.refetch({ cancelRefetch: false });
-    if (result.error) setFailure(result.error.message);
-    return !result.error;
+    if (result.error) {
+      setFailure(result.error.message);
+      return 'failed';
+    }
+    const changes = Object.values(result.data?.answers ?? {}).flatMap(
+      ({ plan }) => plan?.changes ?? [],
+    );
+    // An import its own Agent keeps does not open the dialog by itself; one Skillshare could
+    // install from the plugin's source instead does, since the dialog offers that switch.
+    const imported = (c: PluginPlan['changes'][number]) =>
+      c.messageKey === 'plugins.note.nativeCheck' &&
+      !(inventory && manageableTargets(inventory, c.name).includes(c.target));
+    const review =
+      updatesPending(result.data?.updates ?? {}, inventory).length > 0 ||
+      Object.values(result.data?.answers ?? {}).some(
+        ({ plan, error }) => !!error || plan?.blocked,
+      ) ||
+      changes.some((c) => c.action === 'blocked' || (unverified(c) && !imported(c)));
+    if (review) return 'review';
+    return changes.some(imported) ? 'imported' : 'current';
   };
   const [batch, setBatch] = useState<BatchItem[] | null>(null);
 
@@ -495,30 +576,33 @@ export function usePluginsFlow({
       const failed = failureText(t, response);
       const failedTargets = results.filter((r) => r.status === 'failed').map((r) => r.target);
       const skipped = results.filter((r) => r.status === 'skipped');
+      const guidance = results
+        .filter((r) => r.guidance && r.status !== 'failed' && r.status !== 'skipped')
+        .map((r) => keyedMessage(t, r))
+        .join(' ');
+      const withGuidance = (message: string | undefined) =>
+        [message, guidance].filter(Boolean).join(' ') || undefined;
       if (failed)
         set(e.name, {
           status: 'failed',
-          note: failed,
+          note: withGuidance(failed),
           failed: failedTargets.length ? failedTargets : targets,
         });
       else if (skipped.length)
         set(e.name, {
           status: 'skipped',
-          note:
+          note: withGuidance(
             skipped
               .map((r) => keyedMessage(t, r))
               .filter(Boolean)
               .join(' ') || undefined,
+          ),
           failed: skipped.map((r) => r.target),
         });
       else
         set(e.name, {
           status: 'done',
-          note:
-            results
-              .filter((r) => r.guidance)
-              .map((r) => keyedMessage(t, r))
-              .join(' ') || undefined,
+          note: guidance || undefined,
           failed: undefined,
         });
     };
@@ -568,7 +652,12 @@ export function usePluginsFlow({
   };
 
   // `key` names the control that started this, so only it shows a spinner.
-  const preview = async (request: PluginRequest, key = '') => {
+  const preview = async (asked: PluginRequest, key = '') => {
+    // Nothing here applies before the review, so a sync or update may plan a native install.
+    const request: PluginRequest =
+      asked.action === 'sync' || asked.action === 'update'
+        ? { ...asked, acceptNative: true }
+        : asked;
     setBusy(true);
     setWorking(key);
     setFailure('');
@@ -608,43 +697,46 @@ export function usePluginsFlow({
     }
   };
   /**
-   * A tick on a row is its own preview and apply, with no review in between. Several names, from a
-   * group, go as one request; without a target every Agent of each package turns on or off.
+   * Each request is its own preview and apply, one after another, with no review in between. A tick on a
+   * row is one request; several names, from a group, go as one; without a target every Agent of each
+   * package turns on or off. Resolves to whether every request saved.
    */
-  const setSync = async (
-    names: string[],
-    target: PluginTarget | undefined,
-    selected: boolean,
-    key: string,
-  ): Promise<boolean> => {
+  const saveSelections = async (requests: PluginRequest[], key: string): Promise<boolean> => {
     setBusy(true);
     setWorking(key);
     setFailure('');
     setResult(null);
     try {
-      const request: PluginRequest = {
-        action: selected ? 'enable' : 'disable',
-        ...(names.length === 1 ? { name: names[0] } : { names }),
-        ...(target && { targets: [target] }),
-      };
-      const plan = await pluginsApi.preview(request);
-      const response = await pluginsApi.apply(request, plan.revision);
-      if (response.failure) setFailure(failureText(t, response));
-      else {
+      for (const request of requests) {
+        const plan = await pluginsApi.preview(request);
+        const response = await pluginsApi.apply(request, plan.revision);
+        if (response.failure) {
+          setFailure(failureText(t, response));
+          return false;
+        }
         // Show the tick at once. The refetch below asks every Agent's CLI and takes seconds, and until
         // it answers the row would show the old state again.
         // Only what the plan saved: a skipped Agent, as when Herdr app's home is absent, keeps its state.
+        // The plan's binding says whether this machine now has its own selection, so a tag shows or goes at once.
         const saved = plan.changes.filter((c) => c.action === 'selection');
         const tick = (inv?: PluginInventory) => {
           if (!inv) return inv;
           const packages = { ...inv.packages };
-          for (const { name, target: at } of saved) {
+          for (const { name, target: at, binding: now } of saved) {
             const pkg = packages[name];
             const binding = pkg?.bindings[at];
             if (!pkg || !binding) continue;
             packages[name] = {
               ...pkg,
-              bindings: { ...pkg.bindings, [at]: { ...binding, sync: selected } },
+              bindings: {
+                ...pkg.bindings,
+                [at]: {
+                  ...binding,
+                  sync: now?.sync ?? request.action === 'enable',
+                  machineLocal: now?.machineLocal,
+                  sharedSync: now?.sharedSync,
+                },
+              },
             };
           }
           return { ...inv, packages };
@@ -652,22 +744,53 @@ export function usePluginsFlow({
         cache.setQueryData<PluginInventory>(queryKeys.plugins, tick);
         cache.setQueryData<PluginInventory>(queryKeys.pluginPackages, tick);
       }
-      // Not refresh(): that reruns the update check, which asks every Agent again for nothing.
-      void invalidate(cache, 'pluginTargetsToggled');
-      return !response.failure;
+      return true;
     } catch (e) {
       setFailure((e as Error).message);
       return false;
     } finally {
+      // Not refresh(): that reruns the update check, which asks every Agent again for nothing.
+      void invalidate(cache, 'pluginTargetsToggled');
       setBusy(false);
       setWorking('');
     }
   };
+  const setSync = (
+    names: string[],
+    target: PluginTarget | undefined,
+    selected: boolean,
+    key: string,
+  ) =>
+    saveSelections(
+      [
+        {
+          action: selected ? 'enable' : 'disable',
+          ...(names.length === 1 ? { name: names[0] } : { names }),
+          ...(target && { targets: [target] }),
+        },
+      ],
+      key,
+    );
   const selectTarget = (name: string, target: PluginTarget, selected: boolean) =>
     setSync([name], target, selected, `${name}:${target}`);
   /** Turns every Agent of these packages on or off; `key` is the group's spinner. Resolves to whether it saved. */
   const selectMany = (names: string[], selected: boolean, key: string) =>
     setSync(names, undefined, selected, key);
+  /**
+   * Saves what this machine selects, apart from shared config. A target whose pick equals the shared
+   * value is sent too: that is how the server drops this machine's own selection.
+   */
+  const selectLocal = (name: string, picks: { target: PluginTarget; selected: boolean }[]) => {
+    const requests = (['enable', 'disable'] as const)
+      .map((action) => ({
+        action,
+        name,
+        targets: picks.filter((p) => p.selected === (action === 'enable')).map((p) => p.target),
+        machineLocal: true,
+      }))
+      .filter((r) => r.targets.length > 0);
+    return saveSelections(requests, name);
+  };
 
   /**
    * Each import is its own preview and apply, as a tick is: every write moves the revision, so a batch has
@@ -720,6 +843,7 @@ export function usePluginsFlow({
     apply,
     selectTarget,
     selectMany,
+    selectLocal,
     check,
     updateMany,
     importMany,

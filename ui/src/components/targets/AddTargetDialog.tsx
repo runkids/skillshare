@@ -15,7 +15,6 @@ import {
   Search,
   SquareTerminal,
   Users,
-  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, type AvailableTarget, type Target } from '../../api/client';
@@ -25,12 +24,16 @@ import { useAppContext } from '../../context/AppContext';
 import { shortenHome } from '../../lib/paths';
 import { useI18n, plural } from '../../i18n';
 import AgentIcon from '../AgentIcon';
+import AgentStack from '../AgentStack';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Checkbox } from '../Input';
 import { setupPathProblem } from '../instructions/instructionsView';
 import { mcpClient } from '../mcp/mcpView';
 import { useMcpQuery } from '../../hooks/useSharedQueries';
+import { SwitchMark } from '../Switch';
 
 const PREVIEW_COUNT = 5;
 const SHARED_ICONS = 5;
@@ -39,6 +42,14 @@ const SHARED_ICONS = 5;
 // depend on where skillshare runs, and nothing goes through a shell to split arguments.
 const cliProblem = (cli: string) =>
   /[\\/]/.test(cli) ? !/^(\/|~[\\/]|[A-Za-z]:[\\/])/.test(cli) : /\s/.test(cli);
+
+// Muse reads its plugins from $XDG_DATA_HOME/muse, so the folder is absolute (or under ~) and named muse.
+const dataDirProblem = (dir: string) =>
+  !/^(\/|~[\\/]|[A-Za-z]:[\\/])/.test(dir) ||
+  dir
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop() !== 'muse';
 
 function FolderField({
   id,
@@ -109,6 +120,7 @@ export default function AddTargetDialog({
     dir: '',
     named: false,
     cli: '',
+    dataDir: '',
   });
   const [draft, setDraft] = useState(() => {
     const first =
@@ -159,12 +171,15 @@ export default function AddTargetDialog({
   const accountSkills = dir && accountAgent ? moved(accountAgent.path) || `${dir}/skills` : '';
   const cli = account.cli.trim();
   const cliInvalid = mode === 'account' && cliProblem(cli);
+  const isMuse = mode === 'account' && account.agent === 'muse';
+  const dataDir = isMuse ? account.dataDir.trim() : '';
+  const dataDirInvalid = Boolean(dataDir) && dataDirProblem(dataDir);
   const canAdd =
     Boolean(draft.name.trim()) &&
     !taken &&
     !instructionsProblem &&
     (mode === 'account'
-      ? Boolean(dir && accountAgent) && !cliInvalid
+      ? Boolean(dir && accountAgent) && !cliInvalid && !dataDirInvalid
       : Boolean(draft.path.trim()) && (custom || Boolean(known)));
   const add = async () => {
     const name = draft.name.trim();
@@ -172,7 +187,13 @@ export default function AddTargetDialog({
     setError('');
     try {
       if (mode === 'account')
-        await api.addAgentConfigDir(name, account.agent, dir, cli || undefined);
+        await api.addAgentConfigDir(
+          name,
+          account.agent,
+          dir,
+          cli || undefined,
+          dataDir || undefined,
+        );
       else
         await api.addTarget(
           name,
@@ -195,21 +216,27 @@ export default function AddTargetDialog({
     setDraft({ name: '', path: '', agentPath: '' });
     setSkills(true);
     setInstructions({ path: '', import: false });
-    setAccount({ agent: accountAgents[0]?.name ?? '', dir: '', named: false, cli: '' });
+    setAccount({
+      agent: accountAgents[0]?.name ?? '',
+      dir: '',
+      named: false,
+      cli: '',
+      dataDir: '',
+    });
   };
-  // The name follows the folder (~/.claude-work gives claude-work) until it is typed.
+  // The name follows the folder (~/.claude-work gives claude-work) until it is typed. A
+  // folder named like the Agent's own (Muse's muse) takes the name of the one above it.
   const setDir = (value: string) => {
     setAccount({ ...account, dir: value });
-    if (!account.named)
-      setDraft({
-        ...draft,
-        name: value
-          .trim()
-          .replace(/[\\/]+$/, '')
-          .split(/[\\/]/)
-          .pop()!
-          .replace(/^\.+/, ''),
-      });
+    if (!account.named) {
+      const parts = value
+        .trim()
+        .replace(/[\\/]+$/, '')
+        .split(/[\\/]/);
+      const own = accountAgent?.configDir?.split(/[\\/]/).pop();
+      if (parts.length > 1 && parts[parts.length - 1] === own) parts.pop();
+      setDraft({ ...draft, name: parts.pop()!.replace(/^\.+/, '') });
+    }
   };
 
   const readsHint = (a: AvailableTarget) => {
@@ -269,9 +296,7 @@ export default function AddTargetDialog({
           }}
           disabled={busy}
         >
-          <span className="ss-at">
-            <AgentIcon target={a.name} size={17} />
-          </span>
+          <AgentTile target={a.name} />
           <span className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2">
               <span className="font-semibold">{a.name}</span>
@@ -340,9 +365,7 @@ export default function AddTargetDialog({
                   onClick={() => setSkills(!skills)}
                   disabled={busy}
                 >
-                  <span className={`ss-sw ${skills ? 'on' : ''}`}>
-                    <i />
-                  </span>
+                  <SwitchMark checked={skills} />
                 </button>
               </span>,
             )}
@@ -449,21 +472,7 @@ export default function AddTargetDialog({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">{subtitle}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader title={title} subtitle={subtitle} onClose={onClose} closeDisabled={busy} />
       <form
         id="add-target"
         className="db"
@@ -505,7 +514,14 @@ export default function AddTargetDialog({
               label={t('targets.add.accountFolder')}
               value={account.dir}
               onChange={setDir}
-              placeholder={accountAgent ? `${shortenHome(accountAgent.configDir!)}-work` : ''}
+              placeholder={
+                // Muse reads only a folder named muse, under $XDG_CONFIG_HOME.
+                accountAgent?.name === 'muse'
+                  ? '~/.muse-work/muse'
+                  : accountAgent
+                    ? `${shortenHome(accountAgent.configDir!)}-work`
+                    : ''
+              }
               hint={t('targets.add.accountFolderHint', { name: account.agent })}
               disabled={busy}
             />
@@ -530,6 +546,29 @@ export default function AddTargetDialog({
                   : t('targets.add.accountCliHint', { name: account.agent })}
               </span>
             </div>
+            {isMuse && (
+              <div className="ss-fld">
+                <label htmlFor="target-data-dir">{t('targets.add.accountDataDir')}</label>
+                <span className={`ss-inp ${dataDirInvalid ? 'err' : ''}`}>
+                  <Folder size={15} className="shrink-0 text-ink-3" />
+                  <input
+                    id="target-data-dir"
+                    className="font-mono"
+                    value={account.dataDir}
+                    onChange={(e) => setAccount({ ...account, dataDir: e.target.value })}
+                    placeholder={`~/.local/share/${draft.name || 'muse-work'}/muse`}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={busy}
+                  />
+                </span>
+                <span className={`hp ${dataDirInvalid ? '!text-bad' : ''}`}>
+                  {dataDirInvalid
+                    ? t('targets.add.accountDataDirInvalid')
+                    : t('targets.add.accountDataDirHint')}
+                </span>
+              </div>
+            )}
             {nameField}
             {dir && (
               <div className="ss-note inf">
@@ -544,6 +583,12 @@ export default function AddTargetDialog({
                     <>
                       <span className="mt-1">{t('targets.add.accountCliRuns')}</span>
                       <span className="break-all font-mono text-[12px]">{cli}</span>
+                    </>
+                  )}
+                  {dataDir && !dataDirInvalid && (
+                    <>
+                      <span className="mt-1">{t('targets.add.accountPluginsIn')}</span>
+                      <span className="break-all font-mono text-[12px]">{dataDir}</span>
                     </>
                   )}
                 </span>
@@ -655,18 +700,14 @@ export default function AddTargetDialog({
                       {(shared.readBy?.length ?? 0) > 0 && (
                         <span className="flex flex-wrap items-center gap-2">
                           {t('targets.add.sharedReadBy')}
-                          <span
-                            className="ss-stack"
+                          <AgentStack
+                            targets={shared.readBy!}
+                            max={SHARED_ICONS}
+                            size="sm"
                             role="img"
                             aria-label={shared.readBy!.join(', ')}
                             title={shared.readBy!.join(', ')}
-                          >
-                            {shared.readBy!.slice(0, SHARED_ICONS).map((name) => (
-                              <span key={name} className="ss-at !h-5 !w-5">
-                                <AgentIcon target={name} size={11} />
-                              </span>
-                            ))}
-                          </span>
+                          />
                           {shared.readBy!.length > SHARED_ICONS && (
                             <span className="text-[12.5px] text-ink-3">
                               {t('targetDetail.skillsOff.readers.more', {

@@ -88,7 +88,7 @@ skillshare sync
 
 **npx lock の自動インポートや管理権の自動移行はありません。** Collect はローカルの skill ファイルを保存しますが、取得元の追跡情報は引き継ぎません。リポジトリから再インストールすると Skillshare の追跡情報が作られますが、既存インストールとは内容が異なる場合があります。
 
-以下のパスと lock フィールドは **skills v1.8.1** に基づきます：[グローバル lock のソース](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/skill-lock.ts)、[プロジェクト lock のソース](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/local-lock.ts)、[CLI リファレンス](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/docs/commands.md)。
+以下のパスと lock フィールドは **skills v1.10.0** に基づきます：[グローバル lock のソース](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/global.ts)、[プロジェクト lock のソース](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/local.ts)、[CLI リファレンス](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/docs/commands.md)。
 
 | 項目 | Global | Project |
 |------|--------|---------|
@@ -96,7 +96,7 @@ skillshare sync
 | Agent ディレクトリ | 通常は共通 skills へのリンク。`--copy` は独立したコピーを作成 | 同じ |
 | Lock ファイル | 設定されていれば `$XDG_STATE_HOME/skills/.skill-lock.json`、それ以外は `~/.agents/.skill-lock.json` | `skills-lock.json` |
 
-`experimental_sync` が作る skills は、実ディレクトリではなく npm 依存関係へのリンクの場合があります。収集前に実際のパスを確認してください。
+`skills sync` が作る skills は、実ディレクトリではなく npm 依存関係へのリンクの場合があります。収集前に実際のパスを確認してください。
 
 ### ステップ 1: 範囲を決め、元の構成を保存する
 
@@ -180,7 +180,7 @@ Force は設定済み targets 全体に作用し、skill 単位の移行スイ�
 
 結果のファイル／リンクを確認し、各 AI ツールで期待した skills が読み込まれることを確かめます。`skillshare status -g` を実行し、保持されたローカル skills や警告を確認してください。Sync の成功だけでは全 skills の移行を証明できません。
 
-Skillshare は古い npx lock の項目を削除しません。引き継ぎ後は移行済み skills に `npx skills update`、`remove`、`experimental_install`、`experimental_sync` を使わないでください。一部移行の場合は、それらを含む無指定の一括コマンドを避けてください。
+Skillshare は古い npx lock の項目を削除しません。引き継ぎ後は移行済み skills に `npx skills update`、`remove`、`install`、`sync` を使わないでください。一部移行の場合は、それらを含む無指定の一括コマンドを避けてください。
 
 元に戻す場合は両ツールを停止し、保存した元ファイル、リンク構成、lock をまとめて復元します。Skillshare の target バックアップはローカルファイルの復旧に役立ちますが、元の npx symlink や lock を単独では再現できません。
 
@@ -188,7 +188,7 @@ Skillshare は古い npx lock の項目を削除しません。引き継ぎ後�
 
 変更前に、未コミット・無視対象のローカル編集も含めてプロジェクトファイルと lock を保存します。`skillshare init -p` で初期化し、プロジェクト targets を設定してから、上記のグローバルコマンドではなく `collect`、`install`、`sync` に `-p` を付けて使います。追跡情報と symlink の制約は同じです。プロジェクトモードでは skill-target のバックアップを作成しないため、検証済みスナップショットか、必要なファイルを実際に含むバージョン管理を使ってください。
 
-`package.json` の scripts や CI が `experimental_sync` を呼び出す場合、重複する skills を引き継ぐ前にジョブと skill 宣言を調整します。そうしないと次の依存関係インストールで再リンクされる可能性があります。npm の skills を npx skills に任せ続けても構いません。リンクを `.skillshare/skills/` にコピーするだけで独立した管理になったと思わないでください。
+`package.json` の scripts や CI が `skills sync` / `experimental_sync` を呼び出す場合、重複する skills を引き継ぐ前にジョブと skill 宣言を調整します。そうしないと次の依存関係インストールで再リンクされる可能性があります。npm の skills を npx skills に任せ続けても構いません。リンクを `.skillshare/skills/` にコピーするだけで独立した管理になったと思わないでください。
 
 ---
 

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.33.0 — dashboard を自分好みに。**Settings → Appearance** のカスタムテーマエディタで、14 種類のプリセットから選ぶか、アクセントカラー、背景の色味、角丸、フォントを自分で決められます。ダークモードは自動で導き出され、すべての文字色は 4.5:1 以上で読みやすく保たれます。テーマはリンクや JSON ファイルで共有できます。Clean と Playful のデザインも見直しました。`skillshare hooks sync -p --trust` は project の hook についても Codex の trust を記録するようになり、MiniMax Code が組み込み target に加わりました。 [テーマガイド →](https://skillshare.runkids.cc/ja/docs/reference/commands/ui#テーマシステム) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.8 — Claude プラグインは同じ GitHub リポジトリ内のリリースブランチを追跡できます。Codex プラグインがフックを宣言している場合は `/hooks` での確認を促します。監査では、検出したメタデータアドレスが同じファイル内のどこで使われているかを表示します。Crow にも対応しました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 
@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # ガイド付き：ソース、plugin、target、確認
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin の同期は sync --all とは別
+skillshare sync plugins --dry-run     # sync --all に plugin が含まれるのは --plugins を付けたときのみ
 ```
 
 ツールにインストール済みの plugin は `plugin import` で管理下に置けます。

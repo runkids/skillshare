@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Why skillshare treats installed skills as untrusted input, covering the threat model, the built-in audit scanner, defense in depth, supply chain risks and audit configuration.
 ---
 
 # Security-First Design

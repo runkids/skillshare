@@ -25,7 +25,7 @@ func withLintRulesData(t *testing.T, data []byte) {
 
 func lintSkillOrFail(t *testing.T, name, description string, bodyChars int) []LintIssue {
 	t.Helper()
-	issues, err := LintSkill(name, description, bodyChars, 0)
+	issues, err := LintSkill(LintInput{Name: name, Description: description, BodyChars: bodyChars})
 	if err != nil {
 		t.Fatalf("LintSkill failed: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestLintSkill_EmptyBody(t *testing.T) {
 }
 
 func TestLintSkill_BodyTooLong(t *testing.T) {
-	issues, err := LintSkill("my-skill", "Use this skill when testing", 100, 501)
+	issues, err := LintSkill(LintInput{Name: "my-skill", Description: "Use this skill when testing", BodyChars: 100, BodyLines: 501})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestLintSkill_BodyTooLong(t *testing.T) {
 }
 
 func TestLintSkill_BodyAtLineLimit(t *testing.T) {
-	issues, err := LintSkill("my-skill", "Use this skill when testing", 100, 500)
+	issues, err := LintSkill(LintInput{Name: "my-skill", Description: "Use this skill when testing", BodyChars: 100, BodyLines: 500})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ rules:
 `))
 
 	for i := 0; i < 2; i++ {
-		_, err := LintSkill("my-skill", "Use this skill when testing", 100, 0)
+		_, err := LintSkill(LintInput{Name: "my-skill", Description: "Use this skill when testing", BodyChars: 100})
 		if err == nil {
 			t.Fatal("expected lint rule load error")
 		}
@@ -189,7 +189,7 @@ Body
 		t.Fatal(err)
 	}
 
-	_, err := DiscoverSourceSkillsForAnalyze(dir)
+	_, err := DiscoverSourceSkillsForAnalyze(dir, nil)
 	if err == nil {
 		t.Fatal("expected discovery to return lint rule load error")
 	}
@@ -218,4 +218,155 @@ func assertNoIssue(t *testing.T, issues []LintIssue, rule string) {
 			t.Errorf("unexpected issue %s found: %s", rule, issue.Message)
 		}
 	}
+}
+
+func TestLintSkill_TokenBudgets(t *testing.T) {
+	in := LintInput{Name: "my-skill", Description: "Use this skill when testing", BodyChars: 100, DescTokens: 300, BodyTokens: 5000}
+	issues, err := LintSkill(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNoIssue(t, issues, "description-over-token-budget")
+	assertNoIssue(t, issues, "body-over-token-budget")
+
+	in.DescTokens, in.BodyTokens = 301, 5001
+	issues, err = LintSkill(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHasIssue(t, issues, "description-over-token-budget", LintWarning)
+	assertHasIssue(t, issues, "body-over-token-budget", LintWarning)
+	for _, issue := range issues {
+		if issue.Rule == "body-over-token-budget" && !strings.Contains(issue.Message, "5001 tokens") {
+			t.Errorf("expected the token count in the message, got: %s", issue.Message)
+		}
+	}
+}
+
+func TestLintSkill_FileRulesNameTheEntries(t *testing.T) {
+	issues, err := LintSkill(LintInput{
+		Name: "my-skill", Description: "Use this skill when testing", BodyChars: 100,
+		HiddenFiles: []string{".DS_Store", ".env"}, Symlinks: []string{"shared"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHasIssue(t, issues, "hidden-files", LintWarning)
+	assertHasIssue(t, issues, "symlinks", LintWarning)
+	for _, issue := range issues {
+		if issue.Rule == "hidden-files" && !strings.Contains(issue.Message, ".DS_Store, .env") {
+			t.Errorf("expected the hidden files in the message, got: %s", issue.Message)
+		}
+		if issue.Rule == "symlinks" && !strings.Contains(issue.Message, "shared") {
+			t.Errorf("expected the link in the message, got: %s", issue.Message)
+		}
+	}
+}
+
+func lintIssuesOf(t *testing.T, skills []DiscoveredSkill, relPath string) []LintIssue {
+	t.Helper()
+	for _, s := range skills {
+		if s.RelPath == relPath {
+			return s.LintIssues
+		}
+	}
+	t.Fatalf("skill %s not discovered", relPath)
+	return nil
+}
+
+func TestDiscoverSourceSkillsForAnalyze_LintsSkillFolderEntries(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skillMD := "---\nname: demo\ndescription: Use this skill when the user needs a demonstration of the lint rules\n---\nBody\n"
+	write("clean/SKILL.md", skillMD)
+	write("clean/.gitignore", "tmp\n")        // git's own file
+	write("clean/scripts/.cache", "nested\n") // below the skill folder's top level
+	write("messy/SKILL.md", skillMD)
+	write("messy/.env", "TOKEN=x\n")
+	write("messy/zz.txt", "sorts after SKILL.md\n")
+	write("outside.txt", "target\n")
+	if err := os.Symlink(filepath.Join(dir, "outside.txt"), filepath.Join(dir, "messy", "zlink")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issues := lintIssuesOf(t, skills, "clean"); len(issues) != 0 {
+		t.Errorf("clean skill should have no issues, got %v", issues)
+	}
+	messy := lintIssuesOf(t, skills, "messy")
+	assertHasIssue(t, messy, "hidden-files", LintWarning)
+	assertHasIssue(t, messy, "symlinks", LintWarning)
+	for _, issue := range messy {
+		if issue.Rule == "hidden-files" && !strings.Contains(issue.Message, "(.env)") {
+			t.Errorf("hidden-files should name only .env, got: %s", issue.Message)
+		}
+		if issue.Rule == "symlinks" && !strings.Contains(issue.Message, "(zlink)") {
+			t.Errorf("symlinks should name only zlink, got: %s", issue.Message)
+		}
+	}
+}
+
+func TestDiscoverSourceSkillsForAnalyze_HiddenFilesSkipsWhatSyncSkips(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, "demo")
+	if err := os.MkdirAll(skillDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"SKILL.md":      "---\nname: demo\ndescription: Use this skill when the user needs a demonstration of the lint rules\n---\nBody\n",
+		".DS_Store":     "finder\n", // OS metadata, and a built-in sync ignore
+		".editorconfig": "root = true\n",
+		".env":          "TOKEN=x\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(skillDir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, EffectiveFileIgnorePatterns([]string{".editorconfig"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues := lintIssuesOf(t, skills, "demo")
+	assertHasIssue(t, issues, "hidden-files", LintWarning)
+	for _, issue := range issues {
+		if issue.Rule == "hidden-files" && !strings.Contains(issue.Message, "(.env)") {
+			t.Errorf("hidden-files should name only .env, got: %s", issue.Message)
+		}
+	}
+}
+
+func TestDiscoverSourceSkillsForAnalyze_UnreadableSkillFileIsAnError(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, "broken")
+	if err := os.MkdirAll(skillDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "missing.md"), filepath.Join(skillDir, "SKILL.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues := lintIssuesOf(t, skills, "broken")
+	assertHasIssue(t, issues, "unreadable-skill-file", LintError)
+	assertHasIssue(t, issues, "symlinks", LintWarning)
+	// The content rules would only repeat that nothing was read.
+	assertNoIssue(t, issues, "missing-name")
+	assertNoIssue(t, issues, "empty-body")
 }

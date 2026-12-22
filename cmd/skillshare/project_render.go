@@ -20,6 +20,8 @@ type projectSyncJSON struct {
 	Failed          []ssync.TargetFailure          `json:"failed"`
 	FolderConflicts []config.SkillsFolderConflict  `json:"folder_conflicts"`
 	PathOverlap     int                            `json:"path_overlap"`
+	PathOverlaps    []ssync.PathOverlap            `json:"path_overlaps"`
+	Extras          []syncExtrasJSONEntry          `json:"extras"`
 	ssync.IgnoreReport
 }
 type projectResultJSON struct {
@@ -54,12 +56,12 @@ func projectSlice[T any](v []T) []T {
 	}
 	return v
 }
-func projectSyncPayload(r *ssync.ExecuteResult, agentsSource string) *projectSyncJSON {
+func projectSyncPayload(r *projectSyncRun, agentsSource string) *projectSyncJSON {
 	if r == nil {
 		return nil
 	}
 	// Mirror the dashboard sync envelope from the agents the sync discovered.
-	p := &projectSyncJSON{Results: projectSlice(r.Results), Warnings: projectSlice(r.Warnings), Unmatched: projectSlice(r.Unmatched), Failed: projectSlice(r.Failed), FolderConflicts: projectSlice(r.FolderConflicts), PathOverlap: r.PathOverlap, IgnoreReport: ssync.NewIgnoreReport(r.IgnoreStats, agentsSource, r.AllAgents)}
+	p := &projectSyncJSON{Results: projectSlice(r.Results), Warnings: projectSlice(r.Warnings), Unmatched: projectSlice(r.Unmatched), Failed: projectSlice(r.Failed), FolderConflicts: projectSlice(r.FolderConflicts), PathOverlap: r.PathOverlap, PathOverlaps: projectSlice(r.PathOverlaps), Extras: projectSlice(r.Extras), IgnoreReport: ssync.NewIgnoreReport(r.IgnoreStats, agentsSource, r.AllAgents)}
 	for i := range p.Results {
 		row := &p.Results[i]
 		row.Linked = projectSlice(row.Linked)
@@ -144,7 +146,7 @@ func renderProjectResult(o projectOptions, r projectResult, err error, start tim
 }
 
 // renderProjectSync prints one project's sync, as project sync does.
-func renderProjectSync(synced *ssync.ExecuteResult, expanded *config.Config) {
+func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	for _, unmatched := range synced.Unmatched {
 		for _, pattern := range unmatched.Patterns {
 			ui.Warning("%s: %s", unmatched.Target, (ssync.UnmatchedInclude{Pattern: pattern, Suggestions: unmatched.Suggestions}).Warning())
@@ -163,10 +165,22 @@ func renderProjectSync(synced *ssync.ExecuteResult, expanded *config.Config) {
 	for _, failure := range synced.Failed {
 		ui.Row(ui.MarkFail, failure.Target, failure.Error, ui.RowWidth(failure.Target))
 	}
+	if len(synced.NoAgentsFolder) > 0 {
+		ui.Note(noAgentsFolder(synced.NoAgentsFolder))
+	}
+	for _, extra := range synced.Extras {
+		for _, t := range extra.Targets {
+			if t.Error != "" {
+				ui.Row(ui.MarkFail, extra.Name, shortenPath(t.Path)+" "+t.Error, ui.RowWidth(extra.Name))
+				continue
+			}
+			ui.Row(ui.MarkOK, extra.Name, fmt.Sprintf("%s %d synced, %d skipped, %d pruned", shortenPath(t.Path), t.Synced, t.Skipped, t.Pruned), ui.RowWidth(extra.Name))
+		}
+	}
 }
 
 func renderProjectItem(item projects.Item) {
-	width := ui.RowWidth("Project", "Root", "Origin", "Origin file", "Targets", "Skills", "Agents")
+	width := ui.RowWidth("Project", "Root", "Origin", "Origin file", "Targets", "Skills", "Agents", "Git exclude", "Extra")
 	ui.Row(ui.MarkNone, "Project", item.Name, width)
 	ui.Row(ui.MarkNone, "Root", item.Root, width)
 	origin := item.Origin
@@ -189,6 +203,18 @@ func renderProjectItem(item projects.Item) {
 			}
 		}
 		ui.Row(ui.MarkNone, kind, value, width)
+	}
+	gitExclude := map[bool]string{true: "on", false: "off"}[item.GitExcludeOn]
+	if item.GitExclude == nil {
+		gitExclude += " (projects_git_exclude)"
+	}
+	ui.Row(ui.MarkNone, "Git exclude", gitExclude, width)
+	for _, extra := range item.Extras {
+		what := extra.Name
+		if extra.File != "" {
+			what += " (" + extra.File + ")"
+		}
+		ui.Row(ui.MarkNone, "Extra", what+" → "+strings.Join(extra.Targets, ", "), width)
 	}
 	if item.Missing {
 		ui.Warning("Project folder is missing: %s", item.Path)

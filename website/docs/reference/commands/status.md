@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: Reference for skillshare status, which shows the source, tracked repositories, targets, audit policy and version state.
 ---
 
 # status
@@ -57,6 +58,8 @@ Shows the skills folder and how many skills it holds. When an agents folder exis
 
 Source and tracked-repository counts are logical: matching agent-specific copies count as one skill. When the physical count differs, text output shows both, for example `2 skills, 4 variants`. Target linked/copied counts still describe physical entries selected for that target.
 
+When a skill is installed more than once from the same repository and path, the source line adds the count, for example `9 skills · 3 installed twice`, and `duplicate_count` in JSON output gives it. Run [`doctor`](./doctor.md#duplicate-installs) to see the copies.
+
 ### Tracked Repositories
 
 Lists git repositories installed with `--track`, each with its skill count. `✓` means the repository is clean; `!` adds `uncommitted changes`, or the git error when its status cannot be read.
@@ -79,7 +82,7 @@ Targets                     skills                agents
 |-------|---------|
 | `✓ 8 linked` / `✓ 8 copied` | Every expected skill is in place. Merge and copy targets count the skills left after `include`/`exclude` |
 | `· 2 local` | Skills of your own in that folder, which sync leaves alone |
-| `! 6/8 linked` | Some skills are not synced yet; status ends with how many and the `sync` command. Skills that `sync` skips on purpose (an invalid name under `standard` or `prefixed` naming, or a name collision) are not counted, because running `sync` again cannot add them; `sync` names them |
+| `! 6/8 linked` | Some skills are not synced yet; status ends with how many and the `sync` command. Skills that `sync` skips on purpose (an invalid name under `standard` or `prefixed` naming) are not counted, because running `sync` again cannot add them; `sync` names them |
 | `✓ symlinked` | Symlink mode: the whole folder links to the source |
 | `! needs sync` | The mode changed; run `sync` to apply it |
 | `! has files` / `! not synced yet` | The target has never been synced |
@@ -140,6 +143,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}
@@ -176,6 +180,8 @@ skillshare status --json
 `skill_count` counts logical skills; `variant_count` counts physical source entries. Both fields appear at the top level and in each tracked repository. Target `synced_count` remains a physical count.
 
 A target can have a `warning` string for a configuration error, such as `prefixed` naming outside copy mode, or for the symlink-mode agent-routing limitation. The text explains how to address it.
+
+A target in `targets` or `agents.targets` can have `filter_warnings`, the include/exclude problems `sync` reports for it: an include filter that matches nothing in the source, or an exclude filter that removes everything the include filter selects. Text output prints them under the targets table. They are left out in symlink mode, which ignores filters, and when the source could not be read in full. An `include` list with an `exclude` made only of `*` is invalid config that sync skips; it is reported here in any mode, as `invalid config, sync skips this target: ...`.
 
 A tracked repo whose git status cannot be read has `"status": "unknown"` and `message` holding the error; `dirty` is then false and not meaningful.
 

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare update, which updates installed skills, groups, agents or tracked repositories to their latest version, optionally merging local edits.
 ---
 
 # update
@@ -38,11 +39,11 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. Check for uncommitted changes"]
+    S1["1. Check the branch and uncommitted changes"]
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -62,13 +63,17 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### For HTTPS Archive Skills
+
+`update` downloads the recorded URL and reinstalls the selected member only when its files differ from those it was installed with. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into an archive skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
+
 ## Options
 
 | Flag | Description |
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit |
+| `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip the security audit gate |
@@ -76,12 +81,13 @@ flowchart TD
 | `--diff` | Show file-level change summary after skill/repo update |
 | `--audit-verbose` | Show detailed per-skill audit findings in batch mode |
 | `--prune` | Remove stale skills (deleted upstream) instead of warning |
+| `--discover` | Also install skills added to a source repository since you last installed or updated from it; see [Install New Skills](#discover). Cannot be combined with `--dry-run` |
 | `--project, -p` | Use project-level config in current directory |
 | `--global, -g` | Use global config (`~/.config/skillshare`) |
 | `--json` | Output as JSON |
 | `--help, -h` | Show help |
 
-`update agents` supports: `--all`, `--group`, `--force`, `--merge`, `--dry-run`, `--skip-audit`, `--audit-threshold` / `--threshold` / `-T`, `--json`, plus `--project` / `--global`. It does **not** support `--diff`, `--audit-verbose`, or `--prune`.
+`update agents` supports: `--all`, `--group`, `--force`, `--merge`, `--dry-run`, `--skip-audit`, `--audit-threshold` / `--threshold` / `-T`, `--json`, plus `--project` / `--global`. It does **not** support `--diff`, `--audit-verbose`, `--prune`, or `--discover`.
 
 ## JSON Output
 
@@ -102,13 +108,18 @@ skillshare update --all --json
     {"name": "my-skill", "type": "skill", "status": "updated"},
     {"name": "another-skill", "type": "skill", "status": "updated"},
     {"name": "local-only", "type": "skill", "status": "skipped"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
 
-Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped.
+Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, and `installed` for a new skill that `--discover` installed. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped. A tracked repo whose own commits conflict with upstream is a `conflict` item too, with or without `--force`.
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
+
+`new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
 When tracked repos are declared in metadata but missing on disk, each is reported as a skipped `repo` item with a concise `error` (`clone directory absent`), and an aggregated `missing_tracked_repos` summary carries the names plus a one-shot rehydration hint:
 
@@ -128,6 +139,8 @@ When tracked repos are declared in metadata but missing on disk, each is reporte
 
 The `missing_tracked_repos` field is omitted when no tracked repos are missing.
 
+When the update fails as a whole, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p --dry-run` in a folder with no project, prints only `{"error": "..."}`.
+
 ### Agent JSON Output
 
 ```bash
@@ -145,7 +158,7 @@ skillshare update agents --all --json
 }
 ```
 
-Possible agent `status` values include `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, and `error`. An `error` agent could not be checked, for example because its remote is unreachable or its metadata is unreadable. The command then exits with a non-zero code instead of reporting the agents as up to date.
+Possible agent `status` values include `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, and `error`. An `error` agent could not be checked, for example because its remote is unreachable or its metadata is unreadable. The command then exits with a non-zero code instead of reporting the agents as up to date. As with skills, an agent update that fails adds a top-level `error` field with the message.
 
 ## Updating Agents
 
@@ -243,6 +256,19 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
+When an update finds skills that were added to a source repository and are not installed, it says so above the summary and leaves them alone. The update records them as seen, so `check` and a later `update --discover` no longer list them; Next names an `install` command for each, by its path in the repository:
+
+```
+  2 new skills upstream were not installed
+
+✓ Updated 4, 12 up to date · 6.2s
+
+Next
+  skillshare sync                                          link the changes into your targets
+  skillshare install github.com/acme/skills/skills/review  install review
+  skillshare install github.com/acme/skills/skills/deploy  install deploy
+```
+
 ### Missing Tracked Repositories
 
 If `.metadata.json` declares a tracked repo (`tracked: true`) but its clone directory is absent on disk — common on a fresh machine, since clone directories live in the managed `.gitignore` block — `update --all` no longer skips it silently. It reports each missing repo and points you to rehydrate:
@@ -256,6 +282,38 @@ If `.metadata.json` declares a tracked repo (`tracked: true`) but its clone dire
 This applies to both global and project (`-p`) mode. To recreate the clones from metadata, run no-argument [install](/docs/reference/commands/install) (see [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)).
 
 In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. Project mode suggests `skillshare install -p` and does not support declaration-only removal.
+
+## Unpacked Plugin Skills
+
+A skill that an unpacked plugin added (listed under `bundles:`) is updated with its plugin, by `skillshare plugin update <name>`. `skillshare update` and `skillshare check` leave it alone: `--all` and `--group` skip it, and naming it, or naming the plugin, fails with a hint that gives the `plugin update` (or `plugin check`) command. A skill, group or tracked repo of the same name as a plugin is resolved first. Its SKILL.md cannot be saved from the dashboard either: an edited skill no longer updates with its plugin.
+
+## Install New Skills (`--discover`) {#discover}
+
+`update` only moves the skills you already have. With `--discover` it also installs the skills that were added to their source repository since you last installed or updated from it:
+
+```bash
+skillshare check                      # See what is new upstream
+skillshare update --all --discover    # Update everything and install the new skills
+skillshare update my-skill --discover # Scan only the source of my-skill
+```
+
+```text
+$ skillshare update --all --discover
+...
+
+New upstream
+✓ pptx  anthropics/skills · skills/pptx
+✓ xlsx  anthropics/skills · skills/xlsx
+! docx  anthropics/skills · skills/docx · name already in use
+```
+
+- **Which skills.** The same ones [`check`](/docs/reference/commands/check#new-skills-upstream) lists. With `--all` or `--group`, every source of the skills being updated is scanned; with names, only the sources of those skills.
+- **Where they go.** Each skill installs beside the skills already installed from its source, in their folder when they share one, otherwise at the top level of the skills source.
+- **Security.** Each one goes through the same install and audit as `skillshare install`. In a terminal, findings at or above the threshold ask whether to install anyway; without a terminal, or with `--json`, they block the skill, which is listed as `✗` with its first finding (every finding with `--audit-verbose`) and makes the command exit non-zero. Findings below the threshold are listed under the rows, named by skill. `--skip-audit` and `-T` apply as for an update. `--force` does not override the audit for these skills; Next names a `skillshare install` for each blocked one, which shows the findings and asks again in a terminal, or installs with `--force` once you have read them.
+- **Name already in use.** A skill whose name is taken by a skill you already have is skipped and listed; nothing is overwritten.
+- **Once.** The update moves the repository's record, so a skill that was installed, skipped or blocked is not offered again by the next `check` or `update --discover`. Next names the install for a blocked skill or one whose install failed; install a skipped one by hand with `skillshare install`.
+
+`--discover` cannot be combined with `--dry-run`. It applies to skills; agents and tracked repositories are not scanned.
 
 ## Stale Skill Cleanup (`--prune`)
 
@@ -296,23 +354,24 @@ Before publishing tracked updates, `update` audits an isolated candidate. The ac
 → risk: LOW (12/100)
 ```
 
-### Interactive Mode (TTY, tracked repos)
+### Interactive Mode (TTY) {#interactive-mode}
 
-When findings are detected at or above the active threshold, you're prompted to decide:
+When findings are detected at or above the active threshold, you're prompted to decide. This applies to tracked repos, to regular skills and to agents, including each skill of `update --all` and `update --group`:
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at or above active threshold detected.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — Accept the update despite findings
-- **No** (default) — Discard the candidate; the active checkout stays unchanged
+- **Yes** — Accept the update despite findings. The findings are recorded as accepted (see [Accepted Findings](#accepted-findings)), so the next update of that skill does not ask about them again
+- **No** (default) — Discard the candidate and print `Cancelled. Nothing was applied.`. The installed skill or checkout stays as it was. The command still exits with a non-zero code. The closing summary of `update --all` and `update --group` counts the skill as declined instead of listing it again under the blocked skills
+
+`--force` still overrides without asking, and `--skip-audit` still skips the scan.
 
 ### Non-Interactive Mode (CI/CD)
 
-In non-interactive environments, blocking findings reject the candidate and the command exits with a non-zero code. Scan errors also leave the active checkout and metadata unchanged, even with `--force`. Publication is not an atomic multi-file switch.
+Without a terminal, and with `--json`, nothing is asked: blocking findings reject the candidate and the command exits with a non-zero code. Scan errors also leave the active checkout and metadata unchanged, even with `--force`. Publication is not an atomic multi-file switch.
 
 ```bash
 # Bypass the audit gate when you trust the source
@@ -383,7 +442,21 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` does not apply here: a repo with changes of its own is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through. It keeps commits you made in the repo and have not pushed, and merges upstream into them, as `update` does without it. If both changed the same lines, `update` changes nothing, names the files, and exits with an error, also with `--all`; merge them with git in the checkout. Without such commits, `--force` moves the repo to upstream even when upstream rewrote its history.
+
+Uncommitted changes that already are the upstream files do not stop the update. This happens when a file sync such as Syncthing carries the repo's files to another machine but not its `.git`. `update` fetches and compares the whole checkout with upstream. If every file matches, nothing is staged, and the checkout has no commits of its own, it audits the new commit, moves the branch to it without writing any file, and reports the repo as updated. Otherwise the refusal lists your own changes first and marks the rest `(already matches upstream)`. `--dry-run` does not fetch, so it reports such a repo as having uncommitted changes. If the audit blocks, the files stay in the checkout, because the other tool put them there.
+
 If skillshare cannot read the repo's git status, the update fails for that repo with `failed to check git status`; `--force` skips the check.
+
+A tracked repo records the branch it was cloned on: the one named with `--branch`, or the remote's default branch. When its checkout is on another branch or a detached HEAD, `update` does not pull, because the pull would merge upstream into the branch you have checked out. It skips the repo with the reason, such as `checked out feature, tracking main`, and exits with an error. This holds with `--all` and with `--force`, and `--dry-run` reports the repo the same way. Switch back and update again:
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update` refuses the repo the same way, the dashboard's **Updates** tab skips it with the same reason, and [`check`](./check.md) reports it as an error. The dashboard's tracked repositories list shows the branch each repo records and marks such a repo **On another branch**. A repo whose metadata records no branch keeps following the branch it has checked out.
 
 A skill installed from a repository is protected the same way. When its files no longer match the ones recorded at install time, `update` skips it and reports `local changes since install`; `skillshare check` lists it as modified, and `skillshare check <name> --diff` shows what you changed. Copy your edits elsewhere if you want to keep them, then discard them:
 
@@ -456,7 +529,7 @@ The `_` prefix is optional, on the last path segment too — `skillshare update 
 
 ### Handling Conflicts
 
-Tracked repos with uncommitted changes are blocked by default:
+Tracked repos with uncommitted changes are blocked by default, unless every file already matches upstream, as in global mode:
 
 ```bash
 # Option 1: Commit changes first
@@ -469,6 +542,8 @@ skillshare update team-skills -p --force
 ```
 
 If skillshare cannot read the repo's git status, the update fails for that repo with `failed to check git status`; `--force` skips the check.
+
+A tracked repo checked out on another branch than the one it records is skipped, as in [global mode](#handling-conflicts).
 
 ### Typical Workflow
 

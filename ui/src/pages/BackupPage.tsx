@@ -6,8 +6,11 @@ import { api } from '../api/client';
 import { ApiError } from '../api/http';
 import type { BackupInfo, RestoreValidateResponse } from '../api/client';
 import AgentIcon from '../components/AgentIcon';
+import AgentStack from '../components/AgentStack';
+import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
@@ -103,7 +106,7 @@ export default function BackupPage() {
       />
       <SettingsTabs current="backup" />
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
         <nav ref={segSlide} className="ss-seg" aria-label={t('backup.tabs')}>
           {TABS.map((k) => (
             <Link
@@ -333,7 +336,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
               {t('backup.actions.deleteAll')}
             </button>
           </div>
-          <div className="ss-list">
+          <div className="ss-list @container">
             {rows.length === 0 && (
               <div className="ss-r text-[13px] text-ink-3">{t('backup.filter.empty')}</div>
             )}
@@ -358,11 +361,11 @@ function FolderBackups({ creating }: { creating: boolean }) {
                     <div key={b.timestamp} style={ri ? { borderTop: 'var(--sep)' } : undefined}>
                       <button
                         type="button"
-                        className="ss-r link w-full text-left"
+                        className="ss-r link w-full flex-wrap gap-y-2 text-left @md:flex-nowrap"
                         aria-expanded={expanded}
                         onClick={() => setOpen(expanded ? null : b.timestamp)}
                       >
-                        <span className="flex w-[120px] shrink-0 flex-col gap-px">
+                        <span className="flex min-w-0 flex-1 flex-col gap-px @md:w-[120px] @md:flex-none">
                           <span className="font-mono text-[13px] font-semibold">
                             {formatDateTime(b.date, locale, { timeStyle: 'short' })}
                           </span>
@@ -370,17 +373,16 @@ function FolderBackups({ creating }: { creating: boolean }) {
                             {formatRelativeTime(b.date, locale)}
                           </span>
                         </span>
-                        <span className="ss-stack shrink-0">
-                          {icons.map((target) => (
-                            <span key={target} className="ss-at">
-                              <AgentIcon target={target} size={14} />
-                            </span>
-                          ))}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
-                          {shown
-                            .map((it) => (it.kind === 'agents' ? `${it.target} agents` : it.target))
-                            .join(', ')}
+                        {/* Narrow: a second line under the time. */}
+                        <span className="order-last flex w-full min-w-0 items-center gap-3 @md:order-none @md:w-auto @md:flex-1">
+                          <AgentStack targets={icons} iconSize={14} className="shrink-0" />
+                          <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
+                            {shown
+                              .map((it) =>
+                                it.kind === 'agents' ? `${it.target} agents` : it.target,
+                              )
+                              .join(', ')}
+                          </span>
                         </span>
                         <span className="w-[80px] shrink-0 text-right font-mono text-[13px] text-ink-2">
                           {b.sizeBytes > 0 ? formatSize(b.sizeBytes, locale) : '—'}
@@ -392,25 +394,24 @@ function FolderBackups({ creating }: { creating: boolean }) {
                         )}
                       </button>
                       {expanded && (
-                        <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 !pl-[148px]">
+                        <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 @2xl:!pl-[148px]">
                           {shown.map((it) => {
                             const e = entries.get(it.name);
                             return (
                               <div key={it.name} className="flex items-center gap-2.5 py-1.5">
-                                <span className="ss-at">
-                                  <AgentIcon target={it.target} size={14} />
+                                <AgentTile target={it.target} iconSize={14} />
+                                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                  <span className="font-mono text-[13px]">{it.target}</span>
+                                  <span className="ss-tag">{it.kind}</span>
+                                  {e && (
+                                    <span className="text-xs text-ink-3">
+                                      {t(plural('backup.item.files', e.files), {
+                                        count: e.files,
+                                        size: formatSize(e.sizeBytes, locale),
+                                      })}
+                                    </span>
+                                  )}
                                 </span>
-                                <span className="font-mono text-[13px]">{it.target}</span>
-                                <span className="ss-tag">{it.kind}</span>
-                                {e && (
-                                  <span className="text-xs text-ink-3">
-                                    {t(plural('backup.item.files', e.files), {
-                                      count: e.files,
-                                      size: formatSize(e.sizeBytes, locale),
-                                    })}
-                                  </span>
-                                )}
-                                <span className="flex-1" />
                                 <Button
                                   variant="secondary"
                                   size="sm"
@@ -465,9 +466,9 @@ function FolderBackups({ creating }: { creating: boolean }) {
         </>
       )}
 
-      <div className="ss-note">
+      <div className="ss-note flex-wrap">
         <Trash2 size={15} />
-        <span className="flex-1">{t('backup.trashNote')}</span>
+        <span className="flex-1 basis-52">{t('backup.trashNote')}</span>
         <Link to="/skills?tab=trash" className="font-semibold text-ink-2 hover:text-ink">
           {t('backup.trashNote.skills')}
         </Link>
@@ -568,14 +569,11 @@ function RestoreDialog({
       preventClose={run.isPending}
       ariaLabel={t('backup.restore.title')}
     >
-      <div className="dh">
-        <div>
-          <h2 className="ss-h2">{t('backup.restore.title')}</h2>
-          <p className="mt-1 text-[13px] text-ink-3">
-            {t('backup.restore.taken', { date: taken })}
-          </p>
-        </div>
-      </div>
+      <DialogHeader
+        title={t('backup.restore.title')}
+        subtitle={t('backup.restore.taken', { date: taken })}
+        subtitleProps={{ className: 'text-[13px] text-ink-3' }}
+      />
 
       <div className="db">
         <div className="ss-r !min-h-0 !px-0">
@@ -643,9 +641,7 @@ function ItemLabel({ name }: { name: string }) {
   const it = backupItem(name);
   return (
     <>
-      <span className="ss-at">
-        <AgentIcon target={it.target} size={16} />
-      </span>
+      <AgentTile target={it.target} iconSize={16} />
       <span className="nm">{it.target}</span>
       <span className="ss-tag">{it.kind}</span>
       <span className="flex-1" />

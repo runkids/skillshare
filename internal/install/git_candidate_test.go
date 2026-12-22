@@ -185,7 +185,7 @@ func TestInstallTrackedUpdatePublishesExactCandidate(t *testing.T) {
 	approved := testutil.RunGit(t, filepath.Join(filepath.Dir(repo), "seed-main"), "rev-parse", "HEAD")
 	barrier := false
 	result := &TrackedRepoResult{}
-	_, err := updateTrackedRepo(repo, result, InstallOptions{
+	_, err := updateTrackedRepo(source, repo, result, InstallOptions{
 		SourceDir: source, AuditOverride: true,
 		OnProgress: func(message string) {
 			if message != "Auditing update candidate..." {
@@ -241,7 +241,7 @@ func TestInstallTrackedUpdateAcceptsSparseDanglingSymlink(t *testing.T) {
 	testutil.RunGit(t, seed, "commit", "-am", "update skill")
 	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
 
-	if _, err := updateTrackedRepo(repo, &TrackedRepoResult{}, InstallOptions{SourceDir: source}); err != nil {
+	if _, err := updateTrackedRepo(source, repo, &TrackedRepoResult{}, InstallOptions{SourceDir: source}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := testutil.RunGit(t, repo, "rev-parse", "HEAD"), testutil.RunGit(t, seed, "rev-parse", "HEAD"); got != want {
@@ -274,5 +274,41 @@ func TestPrepareCandidateAuditRejectsEscapingSymlinks(t *testing.T) {
 				t.Error("escaping symlink was accepted")
 			}
 		})
+	}
+}
+
+// The candidate's remote-tracking refs must be the checkout's own, not its
+// local branches: under pull.rebase, git drops a local commit it finds in
+// the upstream's history, so a commit the user has not pushed would be lost.
+func TestGitUpdateCandidateKeepsUnpushedCommitUnderPullRebase(t *testing.T) {
+	source, sourceDir, dest, _ := gitSkillClone(t)
+	t.Setenv("GIT_COMMITTER_NAME", "test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "test@test.com")
+	runGit(t, dest, "config", "pull.rebase", "true")
+	if err := os.WriteFile(filepath.Join(dest, "local.md"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitAdd(t, dest, "local.md")
+	gitCommit(t, dest, "local")
+
+	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, Update: true, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dest, "local.md")); err != nil {
+		t.Fatalf("unpushed commit lost: %v", err)
+	}
+}
+
+func TestGitUpdateCandidateDoesNotPublishLocalBranchesAsRemote(t *testing.T) {
+	source, sourceDir, dest, _ := gitSkillClone(t)
+	runGit(t, dest, "branch", "wip")
+
+	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, Update: true, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := testutil.RunGit(t, dest, "branch", "-r", "--list", "origin/wip"); got != "" {
+		t.Fatalf("remote-tracking branches = %q, want no origin/wip", got)
 	}
 }

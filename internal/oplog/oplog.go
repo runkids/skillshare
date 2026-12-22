@@ -4,7 +4,10 @@ package oplog
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -81,6 +84,14 @@ func Write(configPath, filename string, e Entry) error {
 		}
 	}
 
+	// A command that failed in a folder that is not a project must not create
+	// the project directory just to log the failure.
+	if projectDir, ok := projectConfigDir(configPath); ok {
+		if _, err := os.Stat(projectDir); os.IsNotExist(err) {
+			return nil
+		}
+	}
+
 	dir := LogDir(configPath)
 	dirInfo, statErr := os.Stat(dir)
 	logsDirMissing := os.IsNotExist(statErr)
@@ -114,7 +125,7 @@ func ensureProjectLogGitignore(configPath string) {
 	if !ok {
 		return
 	}
-	_ = install.UpdateGitIgnore(configDir, "logs")
+	_ = install.UpdateGitIgnore(configDir, "/logs")
 }
 
 // WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
@@ -153,19 +164,22 @@ func readAllEntries(path string) ([]Entry, error) {
 	defer f.Close()
 
 	var all []Entry
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if len(line) == 0 {
-			continue
+	reader := bufio.NewReader(f)
+	for {
+		line, err := reader.ReadBytes('\n')
+		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
+			var e Entry
+			if jsonErr := json.Unmarshal(trimmed, &e); jsonErr == nil {
+				all = append(all, e)
+			}
 		}
-		var e Entry
-		if err := json.Unmarshal(line, &e); err != nil {
-			continue // skip malformed lines
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return all, nil
+			}
+			return all, err
 		}
-		all = append(all, e)
 	}
-	return all, scanner.Err()
 }
 
 // rewriteEntries atomically replaces the log file with the given entries.
@@ -207,27 +221,9 @@ func rewriteEntries(path string, entries []Entry) error {
 func Read(configPath, filename string, limit int) ([]Entry, error) {
 	path := filepath.Join(LogDir(configPath), filename)
 
-	f, err := os.Open(path)
+	all, err := readAllEntries(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
-	}
-	defer f.Close()
-
-	var all []Entry
-	dec := json.NewDecoder(f)
-	for dec.More() {
-		var e Entry
-		if err := dec.Decode(&e); err != nil {
-			// Skip malformed entries — advance past the bad line
-			if dec.More() {
-				continue
-			}
-			break
-		}
-		all = append(all, e)
 	}
 
 	// Reverse to newest-first

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: Reference for skillshare version, which prints the installed version and explains how update notifications detect Homebrew, Nix and PyPI installs.
 ---
 
 # version

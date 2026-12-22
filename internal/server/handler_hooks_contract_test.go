@@ -433,3 +433,44 @@ func TestHooksUIContract_EditUnmanagedHook(t *testing.T) {
 		})
 	}
 }
+
+// hooksApi.matchExternal, addExternal and removeExternal on a project dashboard: the rule
+// goes to the project's config and names the project's hooks.
+func TestHooksUIExternalRulesInProjectMode(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	hooksTestHome(t)
+	settings := filepath.Join(root, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}]}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rule := `{"command":"*/moshi-hook *"}`
+	match := hooksPost(s, s.handleHooksExternalMatch, "/api/hooks/external/match", `{"rules":[`+rule+`]}`)
+	var found struct {
+		Matches [][]struct {
+			Path  string   `json:"path"`
+			Names []string `json:"names"`
+		} `json:"matches"`
+	}
+	if match.Code != http.StatusOK || json.Unmarshal(match.Body.Bytes(), &found) != nil || len(found.Matches) != 1 || len(found.Matches[0]) != 1 || found.Matches[0][0].Path != settings {
+		t.Fatalf("match: %d %s", match.Code, match.Body)
+	}
+	if w := hooksPost(s, s.handleHooksExternal, "/api/hooks/external", `{"add":`+rule+`}`); w.Code != http.StatusOK {
+		t.Fatalf("add: %d %s", w.Code, w.Body)
+	}
+	if len(hooksUIList(t, s).Unmanaged) != 0 {
+		t.Fatal("the project's hook is still listed as not managed")
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if err != nil || !strings.Contains(string(data), "moshi-hook") {
+		t.Fatalf("project config: %v\n%s", err, data)
+	}
+	if w := hooksPost(s, s.handleHooksExternal, "/api/hooks/external", `{"remove":`+rule+`}`); w.Code != http.StatusOK {
+		t.Fatalf("remove: %d %s", w.Code, w.Body)
+	}
+	if len(hooksUIList(t, s).Unmanaged) != 1 {
+		t.Fatal("removing the rule did not list the hook again")
+	}
+}

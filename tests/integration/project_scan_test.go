@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -235,5 +236,15 @@ func TestProjectScan_Folders(t *testing.T) {
 	}
 	if r := sb.RunCLI("project", "edit", suite, "--scan", "."); r.ExitCode == 0 {
 		t.Fatal("--scan accepted by project edit")
+	}
+}
+
+func TestProjectScan_NoAgentsWarningWhenNothingRegistered(t *testing.T) {
+	sb, root := projectFixture(t)
+	sb.RunCLI("project", "add", root, "--target", "claude").AssertSuccess(t)
+	r := sb.RunCLI("project", "add", root, "--scan", ".", "--target", "codex", "--no-skills", "--agents", "--json")
+	r.AssertSuccess(t)
+	if warnings := projectJSON(t, r)["warnings"]; slices.Contains(warnings.([]any), any("No agents folder: codex")) {
+		t.Fatalf("warned about settings nothing was registered with: %v", warnings)
 	}
 }

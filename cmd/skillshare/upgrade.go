@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
@@ -378,6 +379,7 @@ func doSkillDownload(skillshareSkillDir, sourceDir string, follow *sourcewalk.Fo
 	}
 	source.Name = "skillshare"
 
+	localOnly, dropRecord := builtinSkillLocalOnly(sourceDir, skillshareSkillDir)
 	// Update stages the download, so a failed audit keeps the installed skill.
 	_, err = install.Install(source, skillshareSkillDir, install.InstallOptions{
 		Force:        true,
@@ -385,6 +387,7 @@ func doSkillDownload(skillshareSkillDir, sourceDir string, follow *sourcewalk.Fo
 		DryRun:       false,
 		SourceDir:    sourceDir, // records a skill in a folder under its full path
 		SourceFollow: follow,
+		NoMetadata:   localOnly && !dropRecord,
 	})
 	spinner.Stop()
 	if err != nil {
@@ -393,17 +396,68 @@ func doSkillDownload(skillshareSkillDir, sourceDir string, follow *sourcewalk.Fo
 	}
 
 	newVersion := strings.TrimPrefix(versionpkg.ParseMetadataVersion(filepath.Join(skillshareSkillDir, "SKILL.md")), "v")
+	var status string
 	switch {
 	case newVersion != "" && fromVersion != "" && fromVersion != newVersion:
-		printUpgradeRow(ui.MarkOK, "Skill", fmt.Sprintf("v%s → v%s", fromVersion, newVersion), start)
+		status = fmt.Sprintf("v%s → v%s", fromVersion, newVersion)
 	case newVersion != "" && fromVersion == "":
-		printUpgradeRow(ui.MarkOK, "Skill", "installed v"+newVersion, start)
+		status = "installed v" + newVersion
 	case newVersion != "":
-		printUpgradeRow(ui.MarkOK, "Skill", "v"+newVersion+", downloaded again", start)
+		status = "v" + newVersion + ", downloaded again"
 	default:
-		printUpgradeRow(ui.MarkOK, "Skill", "upgraded", start)
+		status = "upgraded"
+	}
+	if localOnly {
+		status += ui.DimText(" · local to this machine")
+	}
+	printUpgradeRow(ui.MarkOK, "Skill", status, start)
+	if dropRecord {
+		if err := dropBuiltinSkillRecord(sourceDir, skillshareSkillDir); err != nil {
+			ui.Note("Couldn't remove its entry from .metadata.json: " + err.Error())
+		} else {
+			ui.Note("Removed its entry from .metadata.json. Commit that change once; later updates leave the repository alone.")
+		}
 	}
 	return nil
+}
+
+// builtinSkillLocalOnly reports whether the built-in skill at skillDir is local
+// to this machine: Git ignores it without tracking it, while .metadata.json is
+// shared. Installing it then leaves .metadata.json alone, so a Git-shared
+// source stays clean (#1041). dropRecord reports that the tracked
+// .metadata.json still records the skill: upgrade installs as before, which
+// keeps that entry current, then removes it once; init leaves it as it is. A record outside
+// Git, as in a dotfiles repo that ignores the whole source, is kept current as
+// before. The checks run in sourceDir, so they work whether the repo is the
+// source or a folder above it.
+func builtinSkillLocalOnly(sourceDir, skillDir string) (localOnly, dropRecord bool) {
+	rel, err := filepath.Rel(sourceDir, skillDir)
+	// SKILL.md, not the folder: a folder that does not exist yet never matches
+	// a "skillshare/" rule.
+	if err != nil || !gitops.IsIgnoredUntracked(sourceDir, filepath.Join(rel, "SKILL.md")) {
+		return false, false
+	}
+	if install.LoadMetadataOrNew(sourceDir).GetExact(rel) == nil {
+		return !gitops.IsIgnoredUntracked(sourceDir, install.MetadataFileName), false
+	}
+	if gitops.IsTracked(sourceDir, install.MetadataFileName) {
+		return true, true
+	}
+	return false, false
+}
+
+// dropBuiltinSkillRecord removes the built-in skill's entry from .metadata.json.
+func dropBuiltinSkillRecord(sourceDir, skillDir string) error {
+	rel, err := filepath.Rel(sourceDir, skillDir)
+	if err != nil {
+		return err
+	}
+	store, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	store.ForgetEntry(rel)
+	return store.Save(sourceDir)
 }
 
 // skillPermissionHint adds the command that gives the skills source back to the user when

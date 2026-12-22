@@ -35,6 +35,9 @@ type record struct {
 	// Adopted marks a registration an import claimed without syncing; the next sync
 	// reports it as adopted once, then as unchanged.
 	Adopted bool `json:"adopted,omitempty"`
+	// RetiredSource marks an unmanaged native file adopted by an import whose sync
+	// writes Skillshare's own file and deletes this original file.
+	RetiredSource bool `json:"retiredSource,omitempty"`
 }
 
 type ledger struct {
@@ -171,7 +174,7 @@ func (s *Service) render(source *Source) (*desired, error) {
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
-	if err := s.renderScope(d, "", source.Entries); err != nil {
+	if err := s.renderScope(d, "", source.renderable("", source.Entries)); err != nil {
 		return nil, err
 	}
 	for _, root := range sortedKeys(source.Projects) {
@@ -179,7 +182,7 @@ func (s *Service) render(source *Source) (*desired, error) {
 			d.notes = append(d.notes, Change{Path: root, Root: root, Action: "conflict", Message: "project has its own Skillshare config; manage its hooks there with -p"})
 			continue
 		}
-		if err := s.scoped(root).renderScope(d, root, source.Projects[root].Entries); err != nil {
+		if err := s.scoped(root).renderScope(d, root, source.renderable(root, source.Projects[root].Entries)); err != nil {
 			return nil, err
 		}
 	}
@@ -434,6 +437,8 @@ type planner struct {
 	order   []string
 	// events is each change's event detail: event -> added, updated or removed.
 	events map[string]map[string]string
+	// commands is each change's commands per event, as its registrations write them.
+	commands map[string]map[string][]string
 }
 
 func changeKey(target, path, root, entry string) string {
@@ -448,6 +453,19 @@ func (pl *planner) event(target, path, root, entry, event, kind string) {
 	}
 	if pl.events[key][event] != "updated" {
 		pl.events[key][event] = kind
+	}
+}
+
+// command records the commands one registration of a change runs.
+func (pl *planner) command(target, path, root, entry, event string, element any) {
+	key := changeKey(target, path, root, entry)
+	for _, h := range hookHandlers(element) {
+		if commands := handlerCommands(h); len(commands) > 0 {
+			if pl.commands[key] == nil {
+				pl.commands[key] = map[string][]string{}
+			}
+			pl.commands[key][event] = append(pl.commands[key][event], commands...)
+		}
 	}
 }
 
@@ -520,8 +538,8 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{SourcePath: source.ConfigPath, Changes: []Change{}, Warnings: append([]string{}, d.warnings...), source: source, stateBytes: stateBytes, state: ledger{Version: 1, Records: maps.Clone(state.Records), Created: maps.Clone(state.Created), NewFiles: maps.Clone(state.NewFiles), Dirs: maps.Clone(state.Dirs)}}
-	pl := &planner{s: s, source: source, p: p, replace: replace, adopt: adopt, parked: map[string]bool{}, changes: map[string]*Change{}, events: map[string]map[string]string{}}
+	p := &Plan{SourcePath: source.ConfigPath, Changes: []Change{}, Warnings: append([]string{}, d.warnings...), source: source, stateBytes: stateBytes, adoptedFiles: map[string]record{}, state: ledger{Version: 1, Records: maps.Clone(state.Records), Created: maps.Clone(state.Created), NewFiles: maps.Clone(state.NewFiles), Dirs: maps.Clone(state.Dirs)}}
+	pl := &planner{s: s, source: source, p: p, replace: replace, adopt: adopt, parked: map[string]bool{}, changes: map[string]*Change{}, events: map[string]map[string]string{}, commands: map[string]map[string][]string{}}
 	for _, name := range sortedKeys(source.Entries) {
 		p.Warnings = append(p.Warnings, eventWarnings(name, source.Entries[name], s.agentOf)...)
 	}
@@ -556,6 +574,9 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	}
 	parked := map[string]*parkedGroup{}
 	owner := source.ConfigPath
+	if err := pl.adoptSourceFiles(d, state); err != nil {
+		return nil, err
+	}
 	pl.collectGitRetired(d, state)
 	// A file the source no longer writes still needs a plan, to remove what it left there.
 	for key, r := range state.Records {
@@ -601,10 +622,12 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		return nil, err
 	}
 	proposal, _ := json.Marshal(struct {
-		Entries  map[string]Entry
-		Projects map[string]Project
-		Replace  []string
-	}{source.Entries, source.Projects, sortedKeys(replace)})
+		Entries      map[string]Entry
+		Projects     map[string]Project
+		Replace      []string
+		Adopt        []string
+		AdoptSources map[string]string
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)
@@ -666,6 +689,7 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	for _, key := range pl.order {
 		c := pl.changes[key]
 		c.Events = pl.eventChanges(key)
+		c.Commands = pl.commands[key]
 		// The reason is reported once in Warnings, not repeated in every row's message.
 		if c.Target == "git" && c.Action != "conflict" && p.gitInactive[c.Root] != "" {
 			c.InactiveReason = p.gitInactive[c.Root]
@@ -684,6 +708,108 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 func (pl *planner) replaces(root, entry string) bool { return pl.replace[root+"\x00"+entry] }
 
 func (pl *planner) adopts(root, entry string) bool { return pl.adopt[root+"\x00"+entry] }
+
+func (pl *planner) adoptSourceFiles(d *desired, state ledger) error {
+	s, p, owner := pl.s, pl.p, pl.source.ConfigPath
+	for _, key := range sortedKeys(pl.source.adoptSources) {
+		srcFile := pl.source.adoptSources[key]
+		root, name, _ := strings.Cut(key, "\x00")
+		entries := pl.source.Entries
+		if root != "" {
+			entries = pl.source.Projects[root].Entries
+		}
+		entry, ok := entries[name]
+		if !ok {
+			return fmt.Errorf("hook %q not found", name)
+		}
+		if len(entry.Bindings) != 1 {
+			return fmt.Errorf("hook %s: adoptSource applies only to a single binding", name)
+		}
+		var target string
+		var b Binding
+		for k, v := range entry.Bindings {
+			target, b = k, v
+		}
+		scope := s.scopedFor(root)
+		sc, agent := scope.forTarget(target)
+		if agent == "antigravity" {
+			continue
+		}
+		def, _ := targetDef(agent)
+		if !((def.Kind == KindCode && b.Package == nil) || agent == "copilot") {
+			return fmt.Errorf("hook %s: adoptSource applies only to code or Copilot file bindings", name)
+		}
+		rendered := false
+		for _, w := range d.files {
+			if w.root == root && w.entry == name && w.target == target {
+				rendered = true
+				break
+			}
+		}
+		if !rendered {
+			return fmt.Errorf("hook %s: target %s has no active output to adopt %q into", name, target, srcFile)
+		}
+		ext := filepath.Ext(srcFile)
+		validExt := (agent == "copilot" && ext == ".json") || (agent != "copilot" && (ext == ".ts" || ext == ".js"))
+		if srcFile != filepath.Base(srcFile) || !validExt {
+			return fmt.Errorf("invalid hook source file %q", srcFile)
+		}
+		dir, err := sc.nativePath(agent)
+		if err != nil {
+			return err
+		}
+		base, err := s.base(target, root)
+		if err != nil {
+			return err
+		}
+		srcPath := filepath.Join(dir, srcFile)
+		if err := checkPath(base, srcPath); err != nil {
+			return err
+		}
+		inPlacePath := ""
+		for _, w := range d.files {
+			if w.root == root && w.entry == name && w.target == target && sameExistingFile(w.path, srcPath) {
+				inPlacePath = w.path
+				break
+			}
+		}
+		alreadyOwned := false
+		for _, r := range state.Records {
+			if r.Event == "" && sameExistingFile(r.Path, srcPath) {
+				if r.Owner == owner && r.Root == root && r.Entry == name {
+					alreadyOwned = true
+					break
+				}
+				return fmt.Errorf("%s is managed by Skillshare; edit that hook instead", srcPath)
+			}
+		}
+		if alreadyOwned {
+			continue
+		}
+		data, exists, _, err := safeRead(srcPath)
+		if err != nil {
+			return err
+		}
+		matches := exists && string(data) == b.Code
+		if agent == "copilot" && exists {
+			hooks, err := copilotHooks(srcPath, data)
+			matches = err == nil && elementHash(hooks) == elementHash(b.Events)
+		}
+		if !matches {
+			return fmt.Errorf("%s changed since it was read: %w", srcPath, ErrStaleRevision)
+		}
+		recPath := srcPath
+		if inPlacePath != "" {
+			recPath = inPlacePath
+		}
+		recKey := fileKey(recPath)
+		srcRec := record{Owner: owner, Target: target, Path: recPath, Root: root, Entry: name, Hash: digest(data), Adopted: true, RetiredSource: inPlacePath == ""}
+		p.adoptedFiles[recKey] = srcRec
+		state.Records[recKey] = srcRec
+		p.state.Records[recKey] = srcRec
+	}
+	return nil
+}
 
 func (pl *planner) planShared(path, target, root string, want []wantElement, state ledger) (*filePlan, error) {
 	s, p, owner := pl.s, pl.p, pl.source.ConfigPath
@@ -786,6 +912,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 	for _, w := range want {
 		key := elementKey(owner, w.root, path, w.event, w.entry, w.ordinal)
 		wanted[key] = true
+		pl.command(target, path, w.root, w.entry, w.event, w.value)
 		wantHash := elementHash(w.value)
 		next := record{Owner: owner, Target: target, Path: path, Root: w.root, Entry: w.entry, Event: w.event, Ordinal: w.ordinal, Hash: wantHash}
 		items := doc.events[w.event]
@@ -906,6 +1033,11 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			continue
 		}
 		if i, ok := located[key]; ok {
+			if len(wantEvents[r.Root+"\x00"+r.Entry]) == 0 {
+				// Only an entry leaving the file reports what it takes out; one that
+				// stays reports only what it writes.
+				pl.command(target, path, r.Root, r.Entry, r.Event, doc.events[r.Event][i])
+			}
 			f.ops = append(f.ops, elementOp{Key: key, Event: r.Event, Index: i, Before: doc.events[r.Event][i]})
 			delete(p.state.Records, key)
 			touch(r.Root, r.Entry, r.Event, doc.events[r.Event][i], nil)
@@ -920,7 +1052,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		pl.note(target, path, r.Root, r.Entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare, so it is not removed; explicitly replace to stop managing it")
 	}
 	f.created = p.state.Created[path] || !doc.hasSection && slices.ContainsFunc(f.ops, func(op elementOp) bool { return op.Value != nil })
-	after, positions, err := doc.edit(f.ops, track, f.created)
+	after, positions, err := doc.edit(path, f.ops, track, f.created)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -999,6 +1131,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		return f, nil
 	}
 	replace := pl.replaces(w.root, w.entry)
+	adopt := pl.adopts(w.root, w.entry)
 	if has && r.Owner != owner {
 		if !ownerGone(r.Owner) || !replace || w.content == nil {
 			pl.note(w.target, w.path, w.root, w.entry, "conflict", "managed by another Skillshare config: "+r.Owner)
@@ -1018,7 +1151,11 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 	case w.content == nil && current == r.Hash:
 		f.remove, f.keys = true, []string{key}
 		delete(p.state.Records, key)
-		pl.note(w.target, w.path, w.root, w.entry, "remove", "")
+		msg := ""
+		if r.RetiredSource {
+			msg = "retires the imported original " + filepath.Base(w.path)
+		}
+		pl.note(w.target, w.path, w.root, w.entry, "remove", msg)
 	case w.content == nil && replace:
 		delete(p.state.Records, key)
 		pl.note(w.target, w.path, w.root, w.entry, "release", "left in place; Skillshare no longer manages it")
@@ -1028,6 +1165,8 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		if w.target == "git" && s.platform() != "windows" && mode.Perm() != f.mode.Perm() {
 			f.write = w.content
 			set("update", "restore Git helper permissions")
+		} else if r.Adopted {
+			set("adopt", "")
 		} else {
 			set("unchanged", "")
 		}
@@ -1039,7 +1178,10 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 	case !has && !exists:
 		f.write = w.content
 		set("add", "")
-	case !has && current == next.Hash && replace:
+	case !has && current == next.Hash && (replace || adopt):
+		if adopt {
+			p.adopted = append(p.adopted, key)
+		}
 		set("adopt", "")
 	case !has && !replace:
 		pl.note(w.target, w.path, w.root, w.entry, "conflict", "a file Skillshare does not manage already exists here; import it or explicitly replace it")

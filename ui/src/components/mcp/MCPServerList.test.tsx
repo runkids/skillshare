@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { MCPServer } from '../../api/mcp';
 import { I18nProvider } from '../../i18n';
 import MCPServerList from './MCPServerList';
 
@@ -106,5 +107,79 @@ describe('MCP server list', () => {
     renderList();
     await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+describe('MCP server list targets mode', () => {
+  const renderRow = (targets: string[] | undefined, onInherit = vi.fn()) =>
+    render(
+      <I18nProvider>
+        <MCPServerList
+          rows={[{ name: 'docs', server: { url: 'https://docs.example/mcp', targets }, cells: {} }]}
+          targets={['claude', 'codex']}
+          targetsOf={() => targets ?? ['claude']}
+          onToggle={vi.fn()}
+          onMenu={vi.fn()}
+          defaults={['claude']}
+          onInherit={onInherit}
+        />
+      </I18nProvider>,
+    );
+
+  it("asks before dropping a row's own targets for the defaults", async () => {
+    const user = userEvent.setup();
+    const onInherit = vi.fn();
+    renderRow(['codex'], onInherit);
+    await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
+    await user.click(screen.getByRole('button', { name: 'Use default targets' }));
+    expect(onInherit).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Use default targets' }),
+    );
+    expect(onInherit).toHaveBeenCalledWith('docs');
+  });
+
+  it('returns a row with every Agent cleared to the defaults without asking', async () => {
+    const user = userEvent.setup();
+    const onInherit = vi.fn();
+    renderRow([], onInherit);
+    await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
+    await user.click(screen.getByRole('button', { name: 'Use default targets' }));
+    expect(onInherit).toHaveBeenCalledWith('docs');
+  });
+});
+
+describe('MCP server list Pi exposure', () => {
+  const renderPi = (server: Partial<MCPServer>, selected = ['claude', 'pi']) =>
+    render(
+      <I18nProvider>
+        <MCPServerList
+          rows={[
+            { name: 'docs', server: { url: 'https://docs.example/mcp', ...server }, cells: {} },
+          ]}
+          targets={['claude', 'pi']}
+          targetsOf={() => selected}
+          onToggle={vi.fn()}
+          onMenu={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+  it('shows an exposure other than the default without opening the row', () => {
+    renderPi({ piOptions: { exposure: 'direct' } });
+    expect(screen.getByText('Pi: direct')).toHaveAttribute(
+      'title',
+      'Declare tools to the model for direct calls',
+    );
+  });
+
+  it.each([
+    ['the default exposure', { piOptions: { exposure: 'codemode' } }, ['pi']],
+    ['no exposure', {}, ['pi']],
+    ['a server Pi does not get', { piOptions: { exposure: 'direct' } }, ['claude']],
+    ['a server that is off', { piOptions: { exposure: 'direct' }, disabled: true }, ['pi']],
+  ])('shows no exposure tag for %s', (_, server, selected) => {
+    renderPi(server, selected);
+    expect(screen.queryByText(/^Pi: /)).not.toBeInTheDocument();
   });
 });

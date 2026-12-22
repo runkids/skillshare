@@ -735,6 +735,40 @@ func TestUninstall_Project_JSON_PureOnFirstRun(t *testing.T) {
 	assertPureJSON(t, strings.TrimSpace(result.Stdout))
 }
 
+// Auto-initialization keeps the setup banner off JSON stdout, including when a shared project regenerates its local config.
+func TestProject_JSON_PureOnFirstRun(t *testing.T) {
+	for _, args := range [][]string{
+		{"status", "-p", "--json"},
+		{"list", "-p", "--json"},
+		{"diff", "-p", "--json"},
+		{"diff", "agents", "-p", "--json"},
+		{"target", "list", "-p", "--json"},
+		{"sync", "-p", "--json"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Join(sb.Root, "fresh")
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			if args[0] != "sync" {
+				sb.WriteFile(filepath.Join(root, ".skillshare", ".gitignore"), "/config.yaml\n")
+			}
+
+			result := sb.RunCLIInDir(root, args...)
+			result.AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(root, ".skillshare", "config.yaml")) {
+				t.Fatal("expected project config to be generated")
+			}
+			if out := strings.TrimSpace(result.Stdout); !json.Valid([]byte(out)) {
+				t.Fatalf("stdout is not pure JSON:\n%s", out)
+			}
+		})
+	}
+}
+
 func TestUninstall_Project_JSON_FailureReportsError(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a directory the test user cannot write")

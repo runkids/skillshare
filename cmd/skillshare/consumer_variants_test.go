@@ -93,7 +93,7 @@ func TestConsumerVariantSymlinkDiagnostics(t *testing.T) {
 				if project {
 					err = cmdStatusProject(root)
 				} else {
-					err = printTargetsStatus(cfg, mustDiscoverConsumerVariants(t, source))
+					err = printTargetsStatus(cfg, mustDiscoverConsumerVariants(t, source), true)
 				}
 				if err != nil {
 					t.Fatal(err)

@@ -5,7 +5,7 @@ import { ChevronRight, Plus, Target as TargetIcon } from 'lucide-react';
 import { api, type Target } from '../api/client';
 import { isPiTarget } from '../api/piExtensions';
 import { isOmpTarget } from '../api/ompExtensions';
-import AgentIcon from '../components/AgentIcon';
+import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
@@ -159,8 +159,8 @@ export default function TargetsPage() {
           action={addButton}
         />
       ) : (
-        <div className="ss-list">
-          <div className="ss-lh">
+        <div className="ss-list @container">
+          <div className="ss-lh hidden @4xl:flex">
             <span className="w-[30px]" />
             <span className="flex-1">{t('targets.col.target')}</span>
             <span className="w-[92px]">{t('targets.col.mode')}</span>
@@ -172,23 +172,27 @@ export default function TargetsPage() {
             const { state, pending } = targetHealth(tg);
             return (
               // The name opens the page; each door opens the tab for that one thing, so a row can't be a single link.
-              <div key={tg.name} className="ss-r !min-h-[56px]">
+              <div key={tg.name} className="ss-r !min-h-[56px] flex-wrap gap-y-1 @4xl:flex-nowrap">
                 <Link
                   to={`/targets/${encodeURIComponent(tg.name)}`}
-                  className="ss-rl -mx-4 -my-2 flex min-w-0 flex-1 items-center gap-3 self-stretch px-4 py-2"
+                  className="ss-rl -mx-4 -mt-2 flex min-w-0 flex-1 items-center gap-3 self-stretch px-4 pt-2 @4xl:-mb-2 @4xl:pb-2"
                   aria-label={tg.name}
                 >
-                  <span className="ss-at">
-                    <AgentIcon target={tg.name} size={17} />
-                  </span>
+                  <AgentTile target={tg.name} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex items-center gap-2">
+                    <span className="flex flex-wrap items-center gap-x-2">
                       <span className="font-semibold">{tg.name}</span>
                       {tg.name === 'universal' && (
-                        <span className="ss-tag">{t('targets.sharedPath')}</span>
+                        <span className="ss-tag max-w-full">
+                          <span className="truncate leading-[17px]">{t('targets.sharedPath')}</span>
+                        </span>
                       )}
                       {tg.agentExtension && (
-                        <span className="ss-tag">extension: {tg.agentExtension}</span>
+                        <span className="ss-tag max-w-full">
+                          <span className="truncate leading-[17px]">
+                            extension: {tg.agentExtension}
+                          </span>
+                        </span>
                       )}
                     </span>
                     <span className="truncate font-mono text-[12px] text-ink-3" title={tg.path}>
@@ -196,23 +200,26 @@ export default function TargetsPage() {
                     </span>
                   </span>
                 </Link>
-                <span className="w-[92px] shrink-0">
-                  {tg.skillsEnabled === false ? (
-                    <span className="ss-tag !text-ink-3">{t('targets.skillsOff')}</span>
-                  ) : (
-                    <span className="ss-tag">{tg.mode}</span>
-                  )}
+                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                <span className="order-last flex w-full items-start gap-3 pl-[42px] @4xl:order-none @4xl:w-auto @4xl:shrink-0 @4xl:items-center @4xl:pl-0">
+                  <span className="shrink-0 @4xl:w-[92px]">
+                    {tg.skillsEnabled === false ? (
+                      <span className="ss-tag !text-ink-3">{t('targets.skillsOff')}</span>
+                    ) : (
+                      <span className="ss-tag">{tg.mode}</span>
+                    )}
+                  </span>
+                  {/* -ml-2 lines a door's label up with the header; the extra 8px of width keeps the columns before it in place. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 -ml-2 @4xl:w-[348px] @4xl:flex-none">
+                    {doors(tg, state, pending).map((d) => (
+                      <Link key={d.key} to={d.to} className="ss-door" title={d.title}>
+                        {d.label}
+                        {d.count !== undefined && <b>{d.count}</b>}
+                      </Link>
+                    ))}
+                  </span>
                 </span>
-                {/* -ml-2 lines a door's label up with the header; the extra 8px of width keeps the columns before it in place. */}
-                <span className="flex w-[348px] shrink-0 flex-wrap items-center gap-0.5 -ml-2">
-                  {doors(tg, state, pending).map((d) => (
-                    <Link key={d.key} to={d.to} className="ss-door" title={d.title}>
-                      {d.label}
-                      {d.count !== undefined && <b>{d.count}</b>}
-                    </Link>
-                  ))}
-                </span>
-                <span className="w-[110px] shrink-0">
+                <span className="shrink-0 @4xl:w-[110px]">
                   <span className={`ss-st ${TONE[state]}`}>
                     {state === 'pending'
                       ? t('targets.state.pending', { count: pending })
@@ -237,9 +244,7 @@ export default function TargetsPage() {
           <div className="ss-list">
             {found.map((a) => (
               <div key={a.name} className="ss-r">
-                <span className="ss-at">
-                  <AgentIcon target={a.name} size={17} />
-                </span>
+                <AgentTile target={a.name} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold">{a.name}</span>
                   <span className="truncate font-mono text-[12px] text-ink-3">

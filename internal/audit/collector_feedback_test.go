@@ -53,7 +53,7 @@ func TestCollectorNonTextAndDanglingLink(t *testing.T) {
 					t.Skipf("symlink unavailable: %v", err)
 				}
 			}
-			result, err := scanSkillImpl(dir, []rule{}, nil, nil)
+			result, err := scanSkillImpl(dir, nil, []rule{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

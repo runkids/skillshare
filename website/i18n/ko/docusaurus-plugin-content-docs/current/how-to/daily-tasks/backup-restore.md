@@ -179,7 +179,7 @@ Project mode에서는 agent만 백업하거나 복원할 수 있습니다 — `s
 
 ### 파일의 이전 버전 되돌리기
 
-skillshare는 `AGENTS.md`, `CLAUDE.md`, 공유 파일의 위치처럼 자신이 다시 쓰는 단일 파일의 이전 버전도 보관합니다.
+skillshare는 `AGENTS.md`, `CLAUDE.md`, 공유 파일의 위치, 대시보드나 MCP `apply_skill_edit`로 변경한 skill 또는 agent 파일처럼 자신이 다시 쓰는 단일 파일의 이전 버전도 보관합니다.
 
 ```bash
 skillshare backup files                               # Files with saved versions

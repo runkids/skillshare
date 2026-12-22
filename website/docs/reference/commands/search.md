@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Reference for skillshare search, which finds skills in GitHub repositories and hub indexes by keyword or browses popular ones before installing.
 ---
 
 # search

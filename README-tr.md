@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.33.0 — Kontrol panelini kendinize göre özelleştirin: **Settings → Appearance** bölümünde 14 hazır ayara sahip Özel tema düzenleyicisi bulunur; dilerseniz kendi vurgu renginizi, arka plan tonunuzu, köşe yuvarlaklığınızı ve yazı tipinizi seçebilirsiniz. Koyu mod sizin için otomatik türetilir, her metin rengi 4.5:1 okunabilirlik oranını korur ve bir tema bağlantı veya JSON dosyası olarak paylaşılabilir. Clean ve Playful temaları da yenilendi. `skillshare hooks sync -p --trust` artık bir projenin kancaları için Codex güvenini kaydeder ve MiniMax Code yerleşik bir hedeftir. [Tema kılavuzu →](https://skillshare.runkids.cc/docs/reference/commands/ui#theme-system) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.8 — Claude eklentileri artık aynı GitHub deposundaki bir sürüm dalını izleyebilir. Codex eklentisi kancalar tanımlıyorsa Skillshare bunları `/hooks` ile incelemenizi hatırlatır. Denetim, işaretlenen meta veri adresinin aynı dosyada nerede kullanıldığını gösterir. Crow desteği de eklendi. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 
@@ -264,7 +264,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # rehberli: kaynak, eklenti, hedefler, inceleme
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # eklentiler sync --all komutundan ayrı eşitlenir
+skillshare sync plugins --dry-run     # sync --all eklentileri yalnızca --plugins ile içerir
 ```
 
 Mevcut yerel kurulumlar `plugin import` ile devralınabilir.

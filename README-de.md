@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.33.0 — Gestalte das Dashboard nach deinem Geschmack: Unter **Settings → Appearance** gibt es einen Editor für eigene Themes mit 14 Vorlagen, oder du wählst Akzentfarbe, Hintergrundton, Ecken und Schrift selbst. Der Dark Mode wird automatisch abgeleitet, jede Textfarbe bleibt mit 4.5:1 lesbar, und ein Theme lässt sich als Link oder JSON-Datei teilen. Clean und Playful wurden ebenfalls überarbeitet. `skillshare hooks sync -p --trust` speichert jetzt auch Codex-Trust für die Hooks eines Projekts, und MiniMax Code ist ein eingebautes Target. [Theme-Anleitung →](https://skillshare.runkids.cc/docs/reference/commands/ui#theme-system) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.38.8 — Claude-Plugins können jetzt einem Release-Branch im selben GitHub-Repository folgen. Bei Codex-Plugins mit Hooks erinnert Skillshare an die Prüfung in `/hooks`. Das Audit zeigt, wo eine markierte Metadatenadresse in derselben Datei verwendet wird. Crow wird jetzt unterstützt. [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 
@@ -262,7 +262,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # geführt: Quelle, Plugin, Targets, Prüfung
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # Plugins werden getrennt von sync --all synchronisiert
+skillshare sync plugins --dry-run     # sync --all enthält Plugins nur mit --plugins
 ```
 
 Bestehende native Installationen lassen sich mit `plugin import` übernehmen.

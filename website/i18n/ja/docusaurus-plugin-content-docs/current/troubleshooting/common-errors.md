@@ -148,6 +148,13 @@ skillshare target codex --skills=false
 
 ダッシュボードの **Sync** ページにも同じ警告が表示され、その Target の Skill の Sync を停止するボタンがあります。両方の Target に同じフィルター、mode、target naming を設定する方法でも解決できます。
 
+そのうち一方が Skill を宣言していない登録済みプロジェクトの Target の場合、何も書き込みませんが sync のたびにフォルダーを prune するため、`sync` はそのことを示します。解決策は他の Target を止めることです：
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 登録済みプロジェクトの Target（`<project>@<tool>`）には個別の Skill スイッチがありません。プロジェクトの skills 設定がすべての Target に適用されるためです。その場合のコマンドは、そのツールだけをプロジェクトから外す `skillshare project edit <root> --target <残りのツール>` か、それがプロジェクト唯一の Target なら `skillshare project edit <root> --no-skills` です。
 
 ### `sync seems stuck or slow`
@@ -463,6 +470,21 @@ SSL 検証を無効化するのはセキュリティリスクです。オプシ�
 [環境変数 — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls) を
 参照してください。
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**原因:** このリポジトリは動画などの大きなファイルを [Git LFS](https://git-lfs.com) で保存しています。Git の設定がそれらを Git LFS でダウンロードするよう求めていますが、`git-lfs` がインストールされていないため、ダウンロードが止まります。
+
+**解決策:** Git LFS をインストールしてから、もう一度インストールしてください。
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows には Git LFS が含まれています。
+
+メッセージが *could not be downloaded* の場合は、Git LFS はインストール済みですが、リポジトリのストレージがダウンロードを拒否しています。たとえば所有者の Git LFS 容量が上限に達している場合です。時間をおいて再試行するか、リポジトリの所有者に連絡してください。
+
 ### `invalid skill: SKILL.md not found`
 
 **原因:** Source に有効な SKILL.md ファイルがない。
@@ -487,6 +509,17 @@ cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
+
+**原因:** Tracked リポジトリのチェックアウトが、記録されているブランチとは別のブランチ、または detached HEAD になっている。pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` はそのリポジトリをスキップし、`--force` を付けてもエラーで終了する。`check` も同じ理由を報告する。
+
+**解決策:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" の後ろのブランチ
+skillshare update _repo-name
 ```
 
 :::tip
@@ -515,7 +548,7 @@ skillshare install <source> --force
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
-Unicode 文字が含まれている。
+Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
 
 **解決策:** 隠し文字を表示できるエディタでファイルを開いて削除するか、Source を信頼する場合は
 強制インストールしてください。
@@ -604,10 +637,10 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 
 **原因:** 複数の Skill が同じ `name` フィールドを持ち、同じ Target に配置されている。
 
-**解決策:** SKILL.md で一方の名前を変更するか、`include`/`exclude` フィルターを使って異なる
+**解決策:** 一方の名前（フォルダ名と SKILL.md の名前）を変更するか、`include`/`exclude` フィルターを使って異なる
 Target にルーティングしてください。
 ```yaml
-# オプション1: SKILL.md で名前空間を分ける
+# オプション1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-skill-name
 
 # オプション2: フィルターでルーティングする（グローバル Config）
@@ -640,9 +673,8 @@ targets:
 
 ### 警告: `No agents folder: <targets>`
 
-**原因:** `skillshare sync`（または `skillshare sync agents`）を実行したが、設定済みの
-Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
-Claude、Cursor、Augment、OpenCode のみで、他の Target は黙ってスキップされます。
+**原因:** `skillshare sync`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
+[Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target のみで、他の Target はスキップされます。
 
 **解決策:**
 
@@ -659,6 +691,8 @@ targets:
 ```
 
 その後 `skillshare sync agents` を再実行してください。
+
+3. [`skillshare project`](/docs/reference/commands/project) に登録したプロジェクトでは、警告は、どのツールにもプロジェクトの agents フォルダーがなく、agents の配置先がないことを意味します。それらのフォルダーは組み込みのため、`config.yaml` で追加することはできません。警告をそのままにするか、`skillshare project edit <name> --target ...` でそのツールを外すか、`--no-agents` で agents をオフにしてください。
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -735,7 +769,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。
+このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
 
 ---
 

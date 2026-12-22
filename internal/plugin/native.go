@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"skillshare/internal/gitenv"
+	"skillshare/internal/opencode"
 )
 
 // ErrCLIMissing marks the one host failure fixed by installing something rather than
@@ -85,8 +86,13 @@ func missingPath(bin string, err error) bool {
 	return errors.Is(statErr, os.ErrNotExist)
 }
 
+// CommandTimeout bounds one Agent CLI call. Codex's plugin list refreshes its remote
+// plugin catalog (over 100 MB) when the cached copy is stale, which took 90 seconds, so the
+// limit leaves room for that while staying well inside the dashboard's 10-minute reply limit.
+const CommandTimeout = 3 * time.Minute
+
 func runCommand(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, CommandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	// A CLI that is a shim leaves the real client holding its output after it is killed; stop
@@ -161,6 +167,11 @@ func (s *Service) run(ctx context.Context, target string, args ...string) ([]byt
 		if account.CLI != "" {
 			bin, explicit = account.CLI, true
 		}
+	}
+	// OpenCode Desktop keeps its CLI outside PATH, so the default opencode is searched for
+	// the same way hooks search for it. An account's cli, even "opencode", is kept.
+	if bin == "opencode" && !explicit {
+		return run(ctx, dir, env, opencode.FindCLI(), args...)
 	}
 	// Only the default codex is searched for; an account's cli, even "codex", is kept.
 	if bin != "codex" || explicit {
@@ -299,10 +310,17 @@ func (s *Service) Packages() (*Inventory, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.markMissingHerdrPanels(cfg)
 	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.packages, Hosts: []Host{}}, nil
 }
 
 func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
+	return s.InventoryEach(ctx, nil)
+}
+
+// InventoryEach is Inventory that also passes each Agent to answered as soon as it answers, one
+// call at a time, so a page can show the Agents that answered while it waits on the others.
+func (s *Service) InventoryEach(ctx context.Context, answered func(Host)) (*Inventory, error) {
 	result, err := s.Packages()
 	if err != nil {
 		return nil, err
@@ -311,9 +329,18 @@ func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
 	// one sets the wait instead of the sum of all of them.
 	targets := s.targets()
 	result.Hosts = make([]Host, len(targets))
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, target := range targets {
-		wg.Go(func() { result.Hosts[i] = s.host(ctx, target) })
+		wg.Go(func() {
+			h := s.readHost(ctx, target)
+			result.Hosts[i] = h
+			if answered != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				answered(h)
+			}
+		})
 	}
 	wg.Wait()
 	d, err := s.load()
@@ -328,6 +355,7 @@ func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
 		}
 		return Host{Error: "inventory unavailable"}
 	})
+	s.markMissingHerdrPanels(d)
 	result.Packages = d.packages
 	return result, nil
 }

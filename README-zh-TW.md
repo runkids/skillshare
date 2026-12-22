@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.33.0 — 把 dashboard 改成你喜歡的樣子：**Settings → Appearance** 新增自訂主題編輯器，可以從 14 個預設開始，也可以自己選強調色、背景色調、圓角和字型。深色模式會自動推導，所有文字顏色都維持 4.5:1 以上的可讀性，主題還能用連結或 JSON 檔分享。Clean 和 Playful 的設計也重新調整了。`skillshare hooks sync -p --trust` 現在也能為 project 的 hook 記錄 Codex trust，MiniMax Code 也成為內建 target。 [主題指南 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/ui#主題系統) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 外掛現在能追蹤同一個 GitHub 儲存庫裡的發佈分支。若 Codex 外掛宣告 hooks，Skillshare 會提醒你到 `/hooks` 檢查。稽核結果會列出標記的中繼資料位址在同一檔案中的使用位置。新增 Crow 支援。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 
@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # 引導式：來源、plugin、target、確認
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin 的同步獨立於 sync --all
+skillshare sync plugins --dry-run     # sync --all 僅在加 --plugins 時包含 plugin
 ```
 
 工具裡已經裝好的 plugin 可以用 `plugin import` 納入管理。

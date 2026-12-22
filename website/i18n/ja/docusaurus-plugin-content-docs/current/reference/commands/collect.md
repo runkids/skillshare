@@ -26,7 +26,7 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。
+スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。
 
 ## 何が起きるか
 
@@ -72,6 +72,8 @@ skillshare collect claude --json
 }
 ```
 
+読み取れないターゲット（Skill フォルダの場所にファイルがある場合など）は、`scan_errors` にターゲット名ごとに記録されます。すべて読み取れた場合、このフィールドは出力されません。ほかのターゲットの収集は続行されます。
+
 `--dry-run` と組み合わせて、変更せずにプレビューできます。
 
 ```bash
@@ -98,6 +100,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## 失敗した場合
+
+ターゲットを読み取れなかった場合やアイテムのコピーに失敗した場合、`collect` は `--json` の有無にかかわらず終了ステータス 1 で終了します。スキップされたアイテムは失敗に含まれません。
+
+コピーに失敗してもソースは元のままです。新しいアイテムは何も追加されず、`--force` を付けた場合も既存のアイテムが残ります。原因を直してから、もう一度 `collect` を実行してください。
 
 ## 競合の処理
 

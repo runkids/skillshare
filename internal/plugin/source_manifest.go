@@ -16,11 +16,27 @@ import (
 type manifestSpec struct{ path, target string }
 
 func inspect(root string, explicit ...string) (Candidate, error) {
+	return inspectPackage(root, true, explicit...)
+}
+
+func inspectPackage(root string, repositoryRoot bool, explicit ...string) (Candidate, error) {
 	c := Candidate{Targets: []string{}, Components: []string{}, TargetInfo: map[string]TargetPackage{}}
 	var claudeFields map[string]json.RawMessage
-	specs := []manifestSpec{{".codex-plugin/plugin.json", "codex"}, {".claude-plugin/plugin.json", "claude"}, {".omp-plugin/plugin.json", "omp"}, {".cursor-plugin/plugin.json", "cursor"}, {".antigravity-plugin/plugin.json", "antigravity"}, {".gemini-plugin/plugin.json", "antigravity"}, {"package.json", "pi"}, {"package.json", "opencode"}, {".plugin/plugin.json", "copilot"}, {".github/plugin/plugin.json", "copilot"}, {".grok-plugin/plugin.json", "grok"}, {"kimi.plugin.json", "kimi"}, {".kimi-plugin/plugin.json", "kimi"}, {".devin-plugin/plugin.json", "devin"}, {".hermes-plugin/plugin.yaml", "hermes"}, {"plugin.json", "codex"}, {"package.json", "omp"}}
+	var rootSchema string
+	specs := []manifestSpec{{".codex-plugin/plugin.json", "codex"}, {".claude-plugin/plugin.json", "claude"}, {".omp-plugin/plugin.json", "omp"}, {".cursor-plugin/plugin.json", "cursor"}, {".antigravity-plugin/plugin.json", "antigravity"}, {".gemini-plugin/plugin.json", "antigravity"}, {"package.json", "pi"}, {"package.json", "opencode"}, {".plugin/plugin.json", "copilot"}, {".github/plugin/plugin.json", "copilot"}, {".grok-plugin/plugin.json", "grok"}, {".muse-plugin/plugin.json", "muse"}, {"kimi.plugin.json", "kimi"}, {".kimi-plugin/plugin.json", "kimi"}, {".devin-plugin/plugin.json", "devin"}, {".hermes-plugin/plugin.yaml", "hermes"}, {"plugin.json", "codex"}, {"package.json", "omp"}}
 	for _, spec := range specs {
-		data, err := os.ReadFile(filepath.Join(root, spec.path))
+		manifest := filepath.Join(root, spec.path)
+		var data []byte
+		var err error
+		// An escaping manifest is omitted from snapshots. Reject only that Agent.
+		if spec.target == "claude" {
+			if _, err = os.Lstat(manifest); err == nil {
+				_, err = resolveSourcePath(root, manifest)
+			}
+		}
+		if err == nil {
+			data, err = os.ReadFile(manifest)
+		}
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -48,6 +64,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		_ = json.Unmarshal(m["description"], &desc)
 		_ = json.Unmarshal(m["$schema"], &schema)
 		if spec.path == "plugin.json" {
+			rootSchema = schema
 			switch schema {
 			case "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json":
 			case "", "https://antigravity.google/schemas/v1/plugin.json":
@@ -62,7 +79,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 			info.Logo = codexLogo(root, m["interface"])
 		}
 		if spec.path == "package.json" {
-			name = strings.ReplaceAll(strings.TrimPrefix(name, "@"), "/", "-")
+			name = packagePluginName(name)
 			if spec.target == "omp" {
 				if !ompExtensions(root) {
 					continue
@@ -157,18 +174,21 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 			}
 		}
 	}
-	if id, desc, info, found := inspectTern(root); found {
-		if ternID.MatchString(id) {
-			if c.Name == "" {
-				c.Name, c.Description = id, desc
-			} else if c.Name != id {
-				info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
+	if repositoryRoot {
+		if id, desc, info, found := inspectTern(root); found {
+			if info.Problem == "" {
+				if c.Name == "" {
+					c.Name, c.Description = id, desc
+				} else if c.Name != id {
+					info.block("plugins.problem.nameDiffers", "Native manifest name differs from "+c.Name, map[string]string{"name": c.Name})
+				}
 			}
+			c.TargetInfo["tern"] = info
 		}
-		c.TargetInfo["tern"] = info
 	}
 	// Codex reads a Claude manifest when none of its own comes first, but only the fields it
 	// understands, so Claude's other components (agents, for example) are not offered to it.
+	modOnly := claudeModHooksOnly(root, claudeFields)
 	if claude, ok := c.TargetInfo["claude"]; ok && claude.Problem == "" && claudeFields != nil {
 		if codexUsesClaudeManifest(root) {
 			fields := map[string]json.RawMessage{}
@@ -178,15 +198,30 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 				}
 			}
 			// A package with nothing Codex reads, such as agents only, is not offered to it.
-			if components := manifestComponents(root, "codex", fields, []string{}); len(components) > 0 {
+			components := manifestComponents(root, "codex", fields, []string{})
+			if modOnly {
+				components = withoutHooks(components)
+			}
+			if len(components) > 0 {
 				c.TargetInfo["codex"] = TargetPackage{Manifest: claude.Manifest, Version: claude.Version, Logo: codexLogo(root, claudeFields["interface"]), Components: components}
 			}
 		}
 	}
-	if info, ok := c.TargetInfo["claude"]; ok && info.Problem == "" {
+	// Other Agents that read Claude packages are offered what they can run, never a mod's
+	// hooks. A package that is only the mod is blocked for them with the reason.
+	claudeShared, sharesClaude := c.TargetInfo["claude"]
+	sharesClaude = sharesClaude && claudeShared.Problem == ""
+	if sharesClaude && modOnly {
+		claudeShared.Components = withoutHooks(claudeShared.Components)
+		if len(claudeShared.Components) == 0 {
+			claudeShared = TargetPackage{Manifest: claudeShared.Manifest, Components: []string{}}
+			claudeShared.block("plugins.problem.claudeMod", "This is a Claude Code mod, which only Claude Code runs", nil)
+		}
+	}
+	if sharesClaude {
 		for _, target := range []string{"copilot", "grok", "antigravity-cli", "omp"} {
 			if _, exists := c.TargetInfo[target]; !exists {
-				c.TargetInfo[target] = info
+				c.TargetInfo[target] = claudeShared
 			}
 		}
 	}
@@ -194,8 +229,8 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	// install records the version it finds itself, never the one in .omp-plugin/plugin.json.
 	if info, ok := c.TargetInfo["omp"]; ok && info.Problem == "" {
 		info.Components = slices.Clone(info.Components)
-		if claude, ok := c.TargetInfo["claude"]; ok && claude.Problem == "" {
-			for _, component := range claude.Components {
+		if sharesClaude {
+			for _, component := range claudeShared.Components {
 				if !slices.Contains(info.Components, component) {
 					info.Components = append(info.Components, component)
 				}
@@ -214,8 +249,16 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	if info, ok := c.TargetInfo["antigravity"]; ok {
 		c.TargetInfo["antigravity-cli"] = info
 	}
+	if info, ok := museInfo(c.TargetInfo, rootSchema, claudeShared, sharesClaude); ok {
+		c.TargetInfo["muse"] = info
+	} else {
+		delete(c.TargetInfo, "muse")
+	}
 	c.collectTargets()
 	if c.Name == "" {
+		if info, ok := c.TargetInfo["tern"]; ok {
+			return c, errors.New(info.Problem)
+		}
 		return c, agentError{
 			key:     "plugins.error.noPluginSource",
 			message: "No plugin found here. Paste a link to the package folder, or a Herdr mod's main.js link.",
@@ -252,6 +295,15 @@ func claudeEntryFields(fields map[string]json.RawMessage) map[string]json.RawMes
 		}
 	}
 	return entry
+}
+
+// Folder snapshots cannot replay components defined only in the parent catalog.
+func claudeCatalogComponents(fields map[string]json.RawMessage) bool {
+	entry := claudeEntryFields(fields)
+	delete(entry, "version")
+	delete(entry, "description")
+	delete(entry, "strict")
+	return len(entry) != 0
 }
 
 func isDirectory(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }
@@ -296,12 +348,84 @@ func codexUsesClaudeManifest(root string) bool {
 	return false
 }
 
+// claudeModHooksOnly reports whether a Claude package's hooks are only a mod: hooks/hooks.json
+// lists modules, which run inside Claude Code, and no hook events another Agent could run.
+func claudeModHooksOnly(root string, claudeFields map[string]json.RawMessage) bool {
+	if claudeFields == nil {
+		return false
+	}
+	var file struct {
+		Modules []string                   `json:"modules"`
+		Hooks   map[string]json.RawMessage `json:"hooks"`
+	}
+	data, err := os.ReadFile(filepath.Join(root, "hooks", "hooks.json"))
+	if err != nil || json.Unmarshal(data, &file) != nil || len(file.Modules) == 0 || len(file.Hooks) > 0 {
+		return false
+	}
+	raw, named := claudeFields["hooks"]
+	var path string
+	return !named || json.Unmarshal(raw, &path) == nil && filepath.ToSlash(filepath.Clean(path)) == "hooks/hooks.json"
+}
+
+// museInfo is the package Muse installs. Muse reads one manifest, never falling back when it
+// is invalid: an Agent Plugins root plugin.json, then .muse-plugin, .claude-plugin and
+// .codex-plugin. Of another Agent's package it runs only some components, and a package
+// with none of them is not offered to it.
+func museInfo(infos map[string]TargetPackage, rootSchema string, claudeShared TargetPackage, sharesClaude bool) (TargetPackage, bool) {
+	runs := func(info TargetPackage, kinds ...string) (TargetPackage, bool) {
+		if info.Problem != "" {
+			return info, true
+		}
+		info.Components = slices.DeleteFunc(slices.Clone(info.Components), func(kind string) bool { return !slices.Contains(kinds, kind) })
+		return info, len(info.Components) > 0
+	}
+	// Muse reads a root plugin.json only under an Agent Plugins schema; it skips one it
+	// cannot parse or with another schema and reads the nested manifests instead.
+	if codex, ok := infos["codex"]; ok && codex.Manifest == "plugin.json" && strings.HasPrefix(rootSchema, "https://agent-plugins.org/schemas/") {
+		return runs(codex, "skills")
+	}
+	if native, ok := infos["muse"]; ok {
+		return native, true
+	}
+	if claude, ok := infos["claude"]; ok && claude.Manifest == ".claude-plugin/plugin.json" {
+		if !sharesClaude {
+			return claude, true
+		}
+		return runs(claudeShared, "skills", "commands", "hooks", "mcpServers")
+	}
+	if codex, ok := infos["codex"]; ok && codex.Manifest == ".codex-plugin/plugin.json" {
+		return runs(codex, "skills", "hooks", "mcpServers")
+	}
+	return TargetPackage{}, false
+}
+
+func withoutHooks(components []string) []string {
+	return slices.DeleteFunc(slices.Clone(components), func(kind string) bool { return kind == "hooks" })
+}
+
+func manifestValuePresent(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null"
+}
+
 func manifestComponents(root, target string, m map[string]json.RawMessage, components []string) []string {
 	if target == "pi" || target == "opencode" {
 		return components
 	}
+	// A native Muse manifest lists every capability; Muse scans no folders for it.
+	if target == "muse" {
+		var capabilities map[string]json.RawMessage
+		_ = json.Unmarshal(m["capabilities"], &capabilities)
+		for _, kind := range []string{"commands", "hooks", "mcpServers", "skills"} {
+			var entries []json.RawMessage
+			if json.Unmarshal(capabilities[kind], &entries) == nil && len(entries) > 0 && !slices.Contains(components, kind) {
+				components = append(components, kind)
+			}
+		}
+		slices.Sort(components)
+		return components
+	}
 	for _, key := range []string{"rules", "themes", "contextFileName", "skills", "commands", "agents", "hooks", "mcpServers", "lspServers", "apps", "sessionStart", "systemPromptPath", "provides_hooks"} {
-		if raw, ok := m[key]; ok && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null" {
+		if raw, ok := m[key]; ok && manifestValuePresent(raw) {
 			kind := key
 			switch key {
 			case "sessionStart", "provides_hooks":
@@ -328,8 +452,23 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 	_ = json.Unmarshal(m["$schema"], &schema)
 	if schema == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {"mcp.json", "mcpServers"}}
+		var extensions, declaration map[string]json.RawMessage
+		_ = json.Unmarshal(m["extensions"], &extensions)
+		if raw, ok := extensions["com.openai"]; ok {
+			_ = json.Unmarshal(raw, &declaration)
+		} else if data, err := os.ReadFile(filepath.Join(root, ".codex-plugin", "plugin.json")); err == nil {
+			_ = json.Unmarshal(data, &declaration)
+		}
+		if manifestValuePresent(declaration["hooks"]) && !slices.Contains(components, "hooks") {
+			components = append(components, "hooks")
+		} else {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
+		}
 	} else if target == "codex" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {".mcp.json", "mcpServers"}, {".app.json", "apps"}}
+		if !manifestValuePresent(m["hooks"]) {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
+		}
 	}
 	for _, entry := range entries {
 		if _, err := os.Stat(filepath.Join(root, entry.path)); err == nil && !slices.Contains(components, entry.kind) {

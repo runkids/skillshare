@@ -250,11 +250,13 @@ export default function AuditRulesYaml({ isProjectMode, onSaveStateChange }: Aud
     />
   );
 
-  // The file can be long, so the panel stays where the eye is.
+  // The file can be long, so the panel stays where the eye is. With too little room for both, it goes below.
   const layout = (content: React.ReactNode) => (
-    <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6">
-      <div className="flex min-w-0 flex-col gap-3">{content}</div>
-      <div className="sticky top-6">{panel}</div>
+    <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-3">{content}</div>
+        <div className="top-6 min-w-0 @3xl:sticky">{panel}</div>
+      </div>
     </div>
   );
 
@@ -302,8 +304,10 @@ export default function AuditRulesYaml({ isProjectMode, onSaveStateChange }: Aud
           }}
         />
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <span className="font-mono text-[13px] text-ink-3">{rawQuery.data!.path}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 @3xl:flex-nowrap">
+        <span className="min-w-0 break-all font-mono text-[13px] text-ink-3">
+          {rawQuery.data!.path}
+        </span>
         <span className="text-[13px] text-ink-3">{t('config.saveShortcutHint')}</span>
       </div>
     </>,

@@ -78,37 +78,55 @@ describe('InstallDialog', () => {
     );
   });
 
-  it('leaves a skill unselected when it is installed under the source the server records for its host', async () => {
-    vi.mocked(api.listSkills).mockResolvedValue({
-      resources: [
-        {
-          name: 'pdf',
-          kind: 'skill',
-          flatName: 'pdf',
-          relPath: 'pdf',
-          sourcePath: '/s/pdf',
-          isInRepo: false,
-          source: 'https://gitlab.com/team/skills.git/pdf',
-        },
-      ],
-    });
-    vi.mocked(api.discover).mockResolvedValue({
-      needsSelection: true,
-      skills: [
-        { name: 'pdf', path: 'pdf' },
-        { name: 'docx', path: 'docx' },
-      ],
-      agents: [],
-    });
-    const user = userEvent.setup();
-    renderDialog('url');
+  it.each([
+    ['https://gitlab.com/team/skills', 'https://gitlab.com/team/skills.git/pdf', 'pdf'],
+    ['https://host/pack.zip?dl=1', 'https://host/pack.zip?dl=1#skill=legal%2Fpdf', 'legal/pdf'],
+    [
+      'https://host/pack.zip?dl=1',
+      'https://host/pack.zip?dl=1#skill=legal%28v1%29%2Fpdf',
+      'legal(v1)/pdf',
+    ],
+    ['https://host/pack.zip?dl=1', 'https://host/pack.zip?dl=1#skill=.', '.'],
+    ['https://host/pack.tar.gz', 'https://host/pack.tar.gz#skill=legal%2Fpdf', 'legal/pdf'],
+    [
+      'https://host/pack.zip?dl=1#skill=.',
+      'https://host/pack.zip?dl=1#skill=legal%2Fpdf',
+      'legal/pdf',
+    ],
+  ])(
+    'leaves an installed member unselected for source %s and recorded source %s',
+    async (source, recorded, member) => {
+      vi.mocked(api.listSkills).mockResolvedValue({
+        resources: [
+          {
+            name: 'pdf',
+            kind: 'skill',
+            flatName: 'pdf',
+            relPath: 'pdf',
+            sourcePath: '/s/pdf',
+            isInRepo: false,
+            source: recorded,
+          },
+        ],
+      });
+      vi.mocked(api.discover).mockResolvedValue({
+        needsSelection: true,
+        skills: [
+          { name: 'pdf', path: member },
+          { name: 'docx', path: 'docx' },
+        ],
+        agents: [],
+      });
+      const user = userEvent.setup();
+      renderDialog('url');
 
-    await user.type(screen.getByLabelText(/git url/i), 'https://gitlab.com/team/skills');
-    await user.click(screen.getByRole('button', { name: /find skills/i }));
+      await user.type(screen.getByLabelText(/git url/i), source);
+      await user.click(screen.getByRole('button', { name: /find skills/i }));
 
-    expect(await screen.findByRole('checkbox', { name: 'pdf' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'docx' })).toBeChecked();
-  });
+      expect(await screen.findByRole('checkbox', { name: 'pdf' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'docx' })).toBeChecked();
+    },
+  );
 
   it('reports a kept skill as already installed, not as installed', async () => {
     vi.mocked(api.discover).mockResolvedValue({
@@ -381,5 +399,60 @@ describe('InstallDialog', () => {
 
     expect(await screen.findByRole('combobox', { name: /into folder/i })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe('sources installed before', () => {
+    beforeEach(() => {
+      // jsdom has no scrollIntoView, which the list calls on its highlighted row.
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+      vi.mocked(api.listSkills).mockResolvedValue({
+        resources: [
+          {
+            name: 'deploy',
+            kind: 'skill',
+            flatName: 'deploy',
+            relPath: 'deploy',
+            sourcePath: '/s/deploy',
+            isInRepo: false,
+            source: 'acme/team/skills/deploy',
+            repoUrl: 'https://github.com/acme/team.git',
+            branch: 'dev',
+          },
+        ],
+      });
+      vi.mocked(api.install).mockResolvedValue({ skillName: 'team' } as Awaited<
+        ReturnType<typeof api.install>
+      >);
+    });
+
+    it('installs a picked source at the branch it was installed from', async () => {
+      const user = userEvent.setup();
+      renderDialog('url');
+
+      await user.click(screen.getByLabelText(/git url/i));
+      await user.click(await screen.findByRole('option', { name: /github\.com\/acme\/team/ }));
+      await user.click(screen.getByRole('switch', { name: /track this repo/i }));
+      await user.click(screen.getByRole('button', { name: /install repo/i }));
+
+      await waitFor(() =>
+        expect(api.install).toHaveBeenCalledWith(
+          expect.objectContaining({ source: 'github.com/acme/team', branch: 'dev', track: true }),
+        ),
+      );
+    });
+
+    it('keeps the default branch for a pasted source that was installed before', async () => {
+      const user = userEvent.setup();
+      renderDialog('url');
+
+      await user.click(screen.getByLabelText(/git url/i));
+      await user.paste('github.com/acme/team');
+      expect(screen.queryByRole('listbox')).toBeNull();
+      await user.click(screen.getByRole('switch', { name: /track this repo/i }));
+      await user.click(screen.getByRole('button', { name: /install repo/i }));
+
+      await waitFor(() => expect(api.install).toHaveBeenCalled());
+      expect(vi.mocked(api.install).mock.calls[0][0]).not.toHaveProperty('branch', 'dev');
+    });
   });
 });

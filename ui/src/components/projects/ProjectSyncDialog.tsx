@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CircleCheck, TriangleAlert } from 'lucide-react';
-import { type SyncResponse, type Target } from '../../api/client';
+import type { SyncResponse, Target } from '../../api/client';
 import { hookLabel } from '../hooks/hooksView';
+import { HooksPausedNote } from '../hooks/HookFixDialog';
 import { describeMessage, targetLabel } from '../mcp/mcpView';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import SyncResultList, { SyncUpToDate } from '../SyncResultList';
 import {
   countChanges,
+  extraGroups,
   HOOKS_CHANGED,
   reviewSyncConfig,
   MCP_CHANGED,
@@ -20,10 +23,16 @@ import {
   type SyncFailure,
 } from '../sync/syncView';
 import SyncResult from '../sync/SyncResult';
+import SharedNameNotices from '../sync/SharedNameNotices';
 import UnmatchedNotices from '../sync/UnmatchedNotices';
 import { useT } from '../../i18n';
-import type { ProjectRow } from './projectView';
-import { useDiffQuery, useHooksQuery, useMcpQuery } from '../../hooks/useSharedQueries';
+import { projectExtrasDiff, type ProjectRow } from './projectView';
+import {
+  useDiffQuery,
+  useExtrasDiffQuery,
+  useHooksQuery,
+  useMcpQuery,
+} from '../../hooks/useSharedQueries';
 import { invalidate } from '../../lib/queryEvents';
 
 interface Props {
@@ -34,11 +43,12 @@ interface Props {
   targets: Target[] | undefined;
 }
 
-/** Previews and syncs one project: its skills, agents and MCP, nothing else. */
+/** Previews and syncs one project: its skills, agents, extras, MCP and hooks, nothing else. */
 export default function ProjectSyncDialog({ open, onClose, project, targets }: Props) {
   const t = useT();
   const queryClient = useQueryClient();
   const diff = useDiffQuery({ enabled: open });
+  const extras = useExtrasDiffQuery({ enabled: open });
   const mcp = useMcpQuery({ enabled: open });
   const hooks = useHooksQuery({ enabled: open });
   const [running, setRunning] = useState(false);
@@ -51,6 +61,8 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
   const names = new Set(mine.map((tg) => tg.name));
   const diffs = (diff.data?.diffs ?? []).filter((d) => names.has(d.target));
   const ignored = { skill: diff.data?.ignored_skills, agent: diff.data?.agent_ignored_skills };
+  const projectExtras = projectExtrasDiff(project, extras.data?.extras);
+  const extraRows = extraGroups(projectExtras, false);
   const plan = mcp.data?.plan;
   const config = reviewSyncConfig(plan, hooks.data?.plan, project.path);
   const { conflicts, mcpBlocked, hookChanges, hooksBlocked } = config;
@@ -66,11 +78,20 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
   ];
   const sections = [
     ...resourceSections,
+    { label: 'Extras', groups: extraRows },
     { label: 'MCP', groups: config.mcpRows },
     { label: 'Hooks', groups: config.hookRows },
   ].filter((s) => s.groups.length);
-  const count = resourceSections.reduce((n, s) => n + countChanges(s.groups), 0) + config.count;
-  const loading = diff.isPending || mcp.isPending || (hooks.isPending && !hooks.error) || !targets;
+  const count =
+    resourceSections.reduce((n, s) => n + countChanges(s.groups), 0) +
+    countChanges(extraRows) +
+    config.count;
+  const loading =
+    diff.isPending ||
+    (extras.isPending && !extras.error) ||
+    mcp.isPending ||
+    (hooks.isPending && !hooks.error) ||
+    !targets;
 
   const close = () => {
     onClose();
@@ -84,7 +105,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
     try {
       const { resources, failures: failed } = await runSync({
         resources: project.declared ? 'both' : null,
-        extras: false,
+        extras: projectExtras.length > 0,
         ...config.run,
         force: false,
         project: { root: project.root, path: project.path },
@@ -121,12 +142,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       preventClose={running}
       ariaLabel={title}
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">{t('projects.sync.subtitle')}</p>
-        </div>
-      </div>
+      <DialogHeader title={title} subtitle={t('projects.sync.subtitle')} />
       <div className="db">
         {done !== undefined ? (
           <>
@@ -139,6 +155,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
             {/* No Force switch here, so a symlink conflict offers Open target only. */}
             <SyncResult failures={failures} warnings={otherWarnings(done)} synced={synced} />
             <UnmatchedNotices items={done?.unmatched} />
+            <SharedNameNotices items={done?.shared_names} />
           </>
         ) : (
           <>
@@ -165,12 +182,19 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
                 </span>
               </div>
             )}
+            {extras.error && (
+              <div className="ss-note bad">
+                <AlertCircle size={16} />
+                <span className="flex-1">{extras.error.message}</span>
+              </div>
+            )}
             {hooks.error && (
               <div className="ss-note bad">
                 <AlertCircle size={16} />
                 <span className="flex-1">{hooks.error.message}</span>
               </div>
             )}
+            <HooksPausedNote problems={hooks.data?.source.problems ?? []} />
             {hooksBlocked && (
               <div className="ss-note warn">
                 <TriangleAlert size={16} />

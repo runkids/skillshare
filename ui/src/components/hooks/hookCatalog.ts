@@ -21,12 +21,23 @@ export const catalogEvent = (catalog: HookCatalog | undefined, agent: string, ev
 export const eventHasMatcher = (catalog: HookCatalog | undefined, agent: string, event: string) =>
   catalogEvent(catalog, agent, event)?.matcher ?? true;
 
+export const usesInterruptSource = (agent: string, event: string) =>
+  agent === 'claude' && event === 'Interrupt';
+
 /** An event's description in the dashboard's language; the catalog's English one when there is no translation. */
 export const eventDescription = (
   t: (key: string, params?: undefined, fallback?: string) => string,
+  agent: string,
   name: string,
   fallback: string,
-) => t(`hooks.events.${name.toLowerCase()}`, undefined, fallback);
+) =>
+  t(
+    usesInterruptSource(agent, name)
+      ? 'hooks.events.claudeInterrupt'
+      : `hooks.events.${name.toLowerCase()}`,
+    undefined,
+    fallback,
+  );
 export const timeoutUnit = (catalog: HookCatalog | undefined, agent: string) =>
   catalog?.[agent]?.timeoutUnit ?? 'seconds';
 
@@ -46,6 +57,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PreToolUse',
     qwen: 'PreToolUse',
     antigravity: 'PreToolUse',
+    muse: 'PreToolUse',
   },
   {
     claude: 'PostToolUse',
@@ -56,6 +68,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PostToolUse',
     qwen: 'PostToolUse',
     antigravity: 'PostToolUse',
+    muse: 'PostToolUse',
   },
   {
     claude: 'UserPromptSubmit',
@@ -65,6 +78,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'beforeSubmitPrompt',
     droid: 'UserPromptSubmit',
     qwen: 'UserPromptSubmit',
+    muse: 'UserPromptSubmit',
   },
   {
     claude: 'Stop',
@@ -75,6 +89,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'Stop',
     qwen: 'Stop',
     antigravity: 'Stop',
+    muse: 'Stop',
   },
   {
     claude: 'SessionStart',
@@ -84,6 +99,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionStart',
     droid: 'SessionStart',
     qwen: 'SessionStart',
+    muse: 'SessionStart',
   },
   {
     claude: 'SessionEnd',
@@ -93,6 +109,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionEnd',
     droid: 'SessionEnd',
     qwen: 'SessionEnd',
+    muse: 'SessionEnd',
   },
   {
     claude: 'SubagentStop',
@@ -101,6 +118,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'subagentStop',
     droid: 'SubagentStop',
     qwen: 'SubagentStop',
+    muse: 'SubagentStop',
   },
   {
     claude: 'PreCompact',
@@ -110,6 +128,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'preCompact',
     droid: 'PreCompact',
     qwen: 'PreCompact',
+    muse: 'PreCompact',
   },
   {
     claude: 'Notification',
@@ -117,7 +136,10 @@ const EQUIVALENTS: Record<string, string>[] = [
     copilot: 'notification',
     droid: 'Notification',
     qwen: 'Notification',
+    muse: 'Notification',
   },
+  { gemini: 'BeforeModel', antigravity: 'PreInvocation', muse: 'PreLLMCall' },
+  { gemini: 'AfterModel', antigravity: 'PostInvocation', muse: 'PostLLMCall' },
 ];
 
 /** `same`: the target has this event; `closest`: another name for the same moment; `none`: nothing close. */
@@ -171,22 +193,34 @@ export function copyDraft(
   from: string,
   to: string,
   source: BindingDraft,
-): { draft: BindingDraft; notes: CopyNote[] } {
+): { draft: BindingDraft; notes: CopyNote[]; sourceEvents: string[]; droppedMatchers: string[] } {
   const files = source.files.map((f) => ({ ...f, id: `${f.id}-${to}` }));
   const rows = draftRows(source);
   if (!rows)
     return {
       draft: { ...emptyBinding(to), mode: 'native', native: source.native, files },
       notes: [],
+      sourceEvents: [],
+      droppedMatchers: [],
     };
   const notes: CopyNote[] = [];
+  const droppedMatchers = new Set<string>();
   const copied = rows.map((r) => {
     const match = matchEvent(catalog, to, r.event);
     if (match.kind !== 'same' && !notes.some((n) => n.from === r.event))
       notes.push({ from: r.event, to: match.event, kind: match.kind });
+    const next = newRow(to, match.event);
+    const keepMatcher =
+      r.shape === 'group' &&
+      next.shape === 'group' &&
+      match.event &&
+      eventHasMatcher(catalog, to, match.event);
+    // Flat native rows keep the matcher inside the handler rather than on the row.
+    const matcher = r.shape === 'flat' ? r.handler.matcher : r.matcher;
+    if (!keepMatcher && typeof matcher === 'string' && matcher.trim()) droppedMatchers.add(r.event);
     return {
-      ...newRow(to, match.event),
-      matcher: match.event && eventHasMatcher(catalog, to, match.event) ? r.matcher : '',
+      ...next,
+      matcher: keepMatcher ? r.matcher : '',
       command: r.command,
       timeout: convertTimeout(r.timeout, timeoutUnit(catalog, from), timeoutUnit(catalog, to)),
     };
@@ -194,6 +228,8 @@ export function copyDraft(
   return {
     draft: { ...emptyBinding(to), rows: copied.length > 0 ? copied : [newRow(to)], files },
     notes,
+    sourceEvents: [...new Set(rows.map((r) => r.event))],
+    droppedMatchers: [...droppedMatchers],
   };
 }
 
@@ -530,19 +566,231 @@ const slugPart = (s: string) =>
     .replace(/[^a-z0-9_.-]+/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '');
 
+const INTERPRETER =
+  /^(?:env|sh|bash|zsh|dash|ksh|fish|py|pythonw?|pypy|node(?:js)?|bun|deno|tsx|ts-node|uv|ruby|perl|php|pwsh|powershell|cmd)(?:[-@]?\d+(?:\.\d+)*[a-z]?)?$/i;
+
+interface InterpSpec {
+  inline: (arg: string) => boolean;
+  takesValue: (arg: string) => boolean;
+}
+
+function interpreterSpec(base: string): InterpSpec {
+  const name = base.replace(/[-@]?\d+(?:\.\d+)*[a-z]?$/i, '').toLowerCase();
+  switch (name) {
+    case 'env':
+      return {
+        inline: () => false,
+        takesValue: (a) =>
+          a === '-u' ||
+          a === '-C' ||
+          a === '-P' ||
+          /^--(?:unset|chdir|default-signal|ignore-signal|block-signal)$/.test(a),
+      };
+    case 'sh':
+    case 'bash':
+    case 'zsh':
+    case 'dash':
+    case 'ksh':
+    case 'fish':
+      return {
+        inline: (a) => a === '-c' || a === '--command' || /^-[a-z]+c$/.test(a),
+        takesValue: (a) =>
+          a === '-o' ||
+          a === '+o' ||
+          a === '--rcfile' ||
+          a === '--init-file' ||
+          a === '-C' ||
+          a === '--init-command',
+      };
+    case 'py':
+    case 'python':
+    case 'pythonw':
+    case 'pypy':
+      return {
+        inline: (a) => a === '-c' || a === '-m',
+        takesValue: (a) => a === '-W' || a === '-X' || a === '--check-hash-based-pycs',
+      };
+    case 'uv':
+      return {
+        inline: (a) => a === '-m' || a === '--module',
+        takesValue: (a) =>
+          a === '-p' ||
+          /^--(?:python|directory|project|config-file|env-file|with|with-requirements|with-editable|index|default-index)$/.test(
+            a,
+          ),
+      };
+    case 'node':
+    case 'nodejs':
+    case 'tsx':
+    case 'ts-node':
+      return {
+        inline: (a) => a === '-e' || a === '--eval' || a === '-p' || a === '--print',
+        takesValue: (a) =>
+          a === '-r' ||
+          a === '-C' ||
+          (name === 'ts-node' && (a === '-P' || a === '-O')) ||
+          /^--(?:require|import|loader|experimental-loader|env-file|env-file-if-exists|tsconfig|project|conditions|compiler|compiler-options|watch-path)$/.test(
+            a,
+          ),
+      };
+    case 'bun':
+      return {
+        inline: (a) => a === '-e' || a === '--eval' || a === '-p' || a === '--print',
+        takesValue: (a) =>
+          a === '-r' ||
+          a === '-c' ||
+          /^--(?:preload|require|import|env-file|config|cwd|tsconfig-override|conditions)$/.test(a),
+      };
+    case 'deno':
+      return {
+        inline: (a) => a === 'eval',
+        takesValue: (a) =>
+          a === '-c' ||
+          /^--(?:config|import-map|lock|cert|env-file|location|seed|v8-flags)$/.test(a),
+      };
+    case 'ruby':
+      return {
+        inline: (a) => a === '-e' || /^-[a-z]*e$/.test(a),
+        takesValue: (a) =>
+          a === '-r' || a === '-I' || a === '-C' || a === '-E' || a === '--encoding',
+      };
+    case 'perl':
+      return {
+        inline: (a) => a === '-e' || a === '-E',
+        takesValue: (a) => a === '-I' || a === '-M' || a === '-m',
+      };
+    case 'php':
+      return {
+        inline: (a) => a === '-r' || a === '--run',
+        takesValue: (a) =>
+          a === '-c' || a === '-d' || a === '-z' || /^--(?:php-ini|define|zend-extension)$/.test(a),
+      };
+    case 'pwsh':
+    case 'powershell':
+      return {
+        inline: (a) => /^-(?:c|command|ec|encodedcommand)$/i.test(a),
+        takesValue: (a) =>
+          /^-(?:executionpolicy|ep|configurationname|workingdirectory|wd|settingsfile|inputformat|outputformat)$/i.test(
+            a,
+          ),
+      };
+    default:
+      return { inline: () => false, takesValue: () => false };
+  }
+}
+
+const basename = (token: string) => token.split(/[\\/]/).pop() ?? '';
+
+const interpreterBase = (token: string) => basename(token).replace(/\.(?:exe|cmd|bat)$/i, '');
+
+const fileStem = (token: string) =>
+  slugPart(basename(token).replace(/\.[A-Za-z][A-Za-z0-9]*$/, '')).slice(0, 60);
+
+const isInterpreter = (token: string) => INTERPRETER.test(interpreterBase(token));
+
+const tokenizeCommand = (command: string) =>
+  (command.match(/(?:"[^"]*"|'[^']*'|[^\s"']+)+/g) ?? [])
+    .map((t) => t.replace(/["']/g, ''))
+    .filter(Boolean);
+
+const interpreterName = (base: string) =>
+  base.replace(/[-@]?\d+(?:\.\d+)*[a-z]?$/i, '').toLowerCase();
+
+/**
+ * Extracts a hook script's stem when the command runs a file by path (`~/.claude/guard.sh` → `guard`,
+ * `/opt/homebrew/bin/python3.14 ~/.local/tool/check.py` → `check`), ignoring bare shells and interpreters.
+ */
+export function commandScriptStem(command: string) {
+  const tokens = tokenizeCommand(command);
+  let i = 0;
+  while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++;
+  const first = tokens[i] ?? '';
+  if (isInterpreter(first)) {
+    let name = interpreterName(interpreterBase(first));
+    let spec = interpreterSpec(interpreterBase(first));
+    let sawRun = false;
+    for (let j = i + 1; j < tokens.length; j++) {
+      const arg = tokens[j];
+      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg) || /^\/[a-z?]$/i.test(arg)) continue;
+      if (name === 'env') {
+        if (arg === '-S' || arg === '--split-string') {
+          const split = tokenizeCommand(tokens[j + 1] ?? '');
+          tokens.splice(j, 2, ...split);
+          j--;
+          continue;
+        }
+        if (arg.startsWith('-S') && arg.length > 2) {
+          tokens.splice(j, 1, ...tokenizeCommand(arg.slice(2)));
+          j--;
+          continue;
+        }
+        if (arg.startsWith('--split-string=')) {
+          tokens.splice(j, 1, ...tokenizeCommand(arg.slice('--split-string='.length)));
+          j--;
+          continue;
+        }
+      }
+      if (isInterpreter(arg)) {
+        const base = interpreterBase(arg);
+        name = interpreterName(base);
+        spec = interpreterSpec(base);
+        sawRun = false;
+        continue;
+      }
+      if (spec.inline(arg)) return '';
+      if (spec.takesValue(arg)) {
+        j++;
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      if (!sawRun && (name === 'uv' || name === 'deno' || name === 'bun') && arg === 'run') {
+        sawRun = true;
+        continue;
+      }
+      return /[\\/]/.test(arg) || /\.[A-Za-z][A-Za-z0-9]*$/.test(arg) ? fileStem(arg) : '';
+    }
+    return '';
+  }
+  return /[\\/]/.test(first) ? fileStem(first) : '';
+}
+
 /**
  * An import's default name: the script's basename when the command runs a file by path (`~/.claude/guard.sh` → guard),
- * otherwise the CLI's candidate name, `<target>-<event>` (claude-stop). Numbered when taken.
+ * otherwise the CLI's candidate name, `<target>-<event>` (claude-stop). Falls back to `<target>-<event>` when the
+ * script stem is already taken, and numbers when `<target>-<event>` is also taken.
  */
 export function suggestName(candidate: string, command: string, taken: (name: string) => boolean) {
-  const first = command.trim().split(/\s+/)[0] ?? '';
-  const script = /[\\/]/.test(first)
-    ? slugPart((first.split(/[\\/]/).pop() ?? '').replace(/\.[A-Za-z0-9]+$/, ''))
-    : '';
-  const stem = script.slice(0, 60) || candidate;
+  const script = commandScriptStem(command);
+  const stem = script && !taken(script) ? script : candidate;
   let name = stem;
   for (let n = 2; taken(name); n++) name = `${stem}-${n}`;
   return name;
+}
+
+/**
+ * Computes default import names for a batch of rows. When multiple rows invoke the same script or
+ * dispatcher binary (e.g. `~/.local/bin/hyp hook <agent> <event>`), each row falls back to its own
+ * `<target>-<event>` candidate name instead of collapsing into `<stem>`, `<stem>-2`, `<stem>-3`, …
+ */
+export function defaultImportNames(
+  items: { id: string; candidate: string; command: string }[],
+  taken: (name: string) => boolean,
+) {
+  const stems = items.map((item) => commandScriptStem(item.command));
+  const used = new Set<string>();
+  const out: Record<string, string> = {};
+  items.forEach((item, idx) => {
+    const unique =
+      Boolean(stems[idx]) && stems.indexOf(stems[idx]) === stems.lastIndexOf(stems[idx]);
+    const name = suggestName(
+      item.candidate,
+      unique ? item.command : '',
+      (n) => taken(n) || used.has(n),
+    );
+    used.add(name);
+    out[item.id] = name;
+  });
+  return out;
 }
 
 // ---- Diff ---------------------------------------------------------------------------------------

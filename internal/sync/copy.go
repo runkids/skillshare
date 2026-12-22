@@ -92,8 +92,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	if err != nil {
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
-	naming := resolution.Naming
-
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
@@ -117,20 +115,28 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// refreshed even when the source is unchanged. A legacy entry kept
 		// under its old name keeps its old naming.
 		onDesiredName := activeName == resolved.TargetName
+		naming := resolved.Naming
 		recordedNaming := manifest.Naming[activeName]
 		namingChanged := onDesiredName && recordedNaming != "" && recordedNaming != naming
 		// Under prefixed naming the copy's name: becomes the entry name, so it
 		// matches its folder. A legacy entry kept under its old name is copied as is.
 		rewriteName := ""
-		if naming == "prefixed" && onDesiredName && resolved.TargetName != resolved.SkillName {
-			rewriteName = resolved.TargetName
+		if onDesiredName {
+			rewriteName = resolved.CopyName()
 		}
 		recordNaming := func() {
-			if onDesiredName && !dryRun {
+			if dryRun {
+				return
+			}
+			if manifest.Origins == nil {
+				manifest.Origins = make(map[string]string)
+			}
+			manifest.Origins[activeName] = skill.RelPath
+			if onDesiredName {
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if mtimeErr == nil && isManaged && !force && !namingChanged && oldMtime > 0 && currentMtime == oldMtime {
+		if mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -396,13 +402,7 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
 	for _, entry := range entries {
-		if utils.IsHidden(entry.Name()) {
-			continue
-		}
-		if !entry.IsDir() {
-			continue
-		}
-		if _, isManaged := manifest.Managed[entry.Name()]; !isManaged {
+		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}
@@ -485,12 +485,37 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
+	return hashSortedChecksumEntries(entries)
+}
+
+func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	h := sha256.New()
+	separator := []byte{0}
+	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
-		h.Write([]byte{0}) // separator
-		h.Write(e.content)
-		h.Write([]byte{0}) // separator
+		h.Write(separator)
+
+		f, err := os.Open(e.path)
+		if err != nil {
+			return "", err
+		}
+		for {
+			n, readErr := f.Read(buf[:])
+			if n > 0 {
+				h.Write(buf[:n])
+			}
+			if readErr == io.EOF {
+				break
+			}
+			if readErr != nil {
+				_ = f.Close()
+				return "", readErr
+			}
+		}
+		_ = f.Close()
+
+		h.Write(separator)
 	}
 
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
@@ -498,18 +523,14 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 
 type checksumEntry struct {
 	relPath string
-	content []byte
+	path    string
 }
 
 // collectChecksumEntries recursively collects file entries for checksumming.
 // Directory symlinks are dereferenced to hash effective copied content.
 func collectChecksumEntries(root, relPrefix string, entries *[]checksumEntry, active map[string]bool, ignore *skillignore.Matcher) error {
 	return walkCopiedFiles(root, relPrefix, active, ignore, func(relPath, path string) error {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		*entries = append(*entries, checksumEntry{relPath: relPath, content: content})
+		*entries = append(*entries, checksumEntry{relPath: relPath, path: path})
 		return nil
 	})
 }

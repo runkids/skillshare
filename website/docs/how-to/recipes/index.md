@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Lists copy-paste skillshare recipes for CI validation, Git hooks, private enterprise repos, project mode, cross-machine sync, team onboarding, and session start commands.
 ---
 
 # Recipes

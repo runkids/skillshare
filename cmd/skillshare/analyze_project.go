@@ -1,15 +1,16 @@
 package main
 
 import (
-	"fmt"
-
 	ssync "skillshare/internal/sync"
 )
 
 // cmdAnalyzeProject runs the analyze command in project mode.
 func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 	if !projectConfigExists(root) {
-		return fmt.Errorf("no project config found in %s", root)
+		if opts.json {
+			return writeJSONError(errProjectNotInitialized)
+		}
+		return errProjectNotInitialized
 	}
 
 	runtime, err := loadProjectRuntime(root)
@@ -22,7 +23,7 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, nil) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(runtime.sourcePath, runtime.skillsWalk())
+			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(runtime.sourcePath, ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.skillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -30,10 +31,11 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
-			return analyzeLoadResult{targets: entries}
+			attachUsage(entries, runtime.targets, root, false)
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, runtime.targets, true, nil)}
 		}
 		return runAnalyzeTUI(loadFn, "project", opts.filter)
 	}
 
-	return runAnalyzeCore(runtime.sourcePath, runtime.skillsWalk(), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
+	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
 }

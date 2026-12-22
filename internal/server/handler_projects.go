@@ -24,6 +24,8 @@ type projectBody struct {
 	Targets []string         `json:"targets"`
 	Skills  *projectResource `json:"skills"`
 	Agents  *projectResource `json:"agents"`
+	// GitExclude is sent back as listed, so an edit keeps it.
+	GitExclude *bool `json:"gitExclude"`
 	// Create refuses a root that is already declared.
 	Create bool `json:"create"`
 	// Storage is "shared" or "local" for a new project; empty follows
@@ -93,7 +95,7 @@ func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
 	// storagePaths names the file each storage choice writes, so the add
 	// dialog can say where a new project is saved.
 	storagePaths := map[string]string{projects.OriginShared: s.configPath(), projects.OriginLocal: localPath}
-	writeJSON(w, map[string]any{"projects": items, "convertible": offers, "tools": tools, "storage": s.cfg.NewProjectOrigin(), "storagePaths": storagePaths})
+	writeJSON(w, map[string]any{"projects": items, "convertible": offers, "tools": tools, "storage": s.cfg.NewProjectOrigin(), "storagePaths": storagePaths, "gitExclude": s.cfg.ProjectsGitExclude})
 }
 
 // handleSaveProject adds a project or replaces the one declared under the same root.
@@ -136,7 +138,10 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 		}
 		root = body.Root
 	}
-	result, err := s.projectService().Put(root, config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config()}, projects.PutOptions{Create: body.Create, Storage: body.Storage})
+	entry := config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config(), GitExclude: body.GitExclude}
+	// The dashboard does not edit extras; an edit keeps the declared ones.
+	entry.Extras = s.cfg.Projects[root].Extras
+	result, err := s.projectService().Put(root, entry, projects.PutOptions{Create: body.Create, Storage: body.Storage})
 	if err != nil {
 		status := http.StatusBadRequest
 		switch {
@@ -156,6 +161,8 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 	if body.Create {
 		action = "add"
 	}
+	// The saved key can be spelled differently from the one sent.
+	root = result.Item.Root
 	s.writeOpsLog("project", "ok", start, map[string]any{"action": action, "root": root, "scope": "ui"}, "")
 	writeJSON(w, map[string]any{"success": true, "root": root, "origin": result.Item.Origin, "originPath": result.Item.OriginPath})
 }
@@ -198,7 +205,7 @@ func (s *Server) handleScanProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	entry := config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config()}
+	entry := config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config(), GitExclude: body.GitExclude}
 	result, err := s.projectService().Scan(body.Root, entry, body.Scan, projects.PutOptions{DryRun: body.DryRun, Storage: body.Storage})
 	if err != nil {
 		status := http.StatusBadRequest

@@ -33,6 +33,10 @@ export const ALIVE = '[ -s "$1/code" ] || { p=$(cat "$1/pid" 2>/dev/null); kill 
 // The longest the panel waits for one job (jobs.js), and so how old a job folder must be before
 // SWEEP may remove it.
 export const JOB_MINUTES = 15;
+// The code a call resolves with when Herdr did not run it at all (it refused, or the machine is out
+// of reach): not 127, which the shell gives when skillshare is missing, and not 1, which ALIVE
+// gives when a job has died.
+export const NOT_RUN = -1;
 // sh -c SWEEP: removes job folders nobody will read: a panel that closed mid-job never collects
 // its result. Keeps a job that still runs and any folder changed in the last JOB_MINUTES.
 export const SWEEP = `for d in "\${TMPDIR:-/tmp}"/skillshare-panel.*; do
@@ -126,6 +130,20 @@ export function mergeMetadata(base, ours, theirs) {
   }
   for (const name of Object.keys(th.entries)) {
     if (!(name in o.entries) && b.entries[name] != null && same(th.entries[name], b.entries[name])) delete merged.entries[name];
+  }
+  // A source's upstream baseline only grows: the union of both sides. Clone URLs match the way
+  // normalizeCloneURL does in Go: HTTPS and SSH forms of one repository are one source.
+  const cloneKey = (u) => {
+    u = String(u ?? "").trim().replace(/\.git$/, "").replace(/\/$/, "");
+    const at = u.indexOf("@");
+    if (at > 0 && !u.includes("://")) u = u.slice(at + 1).replace(":", "/");
+    return u.replace(/^https?:\/\//, "").toLowerCase();
+  };
+  for (const mine of o.source_baselines ?? []) {
+    merged.source_baselines ??= [];
+    const have = merged.source_baselines.find((x) => cloneKey(x.repo_url) === cloneKey(mine.repo_url) && (x.branch ?? "") === (mine.branch ?? ""));
+    if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
+    else merged.source_baselines.push(mine);
   }
   return JSON.stringify(merged, null, 2) + "\n";
 }
@@ -555,15 +573,17 @@ export function previewTargets(item, names = []) {
 }
 
 // sh -c READ_SKILL <name> <dir>: its files (40 at most), "@@", then SKILL.md's first 60 kB.
+// Names sort by byte (LC_ALL=C), so every machine lists the same 40 in the same order whatever
+// its locale.
 export const READ_SKILL = `cd "$1" 2>/dev/null || exit 3
-find . -type f -not -path './.git/*' | sed 's|^\\./||' | sort | head -40
+find . -type f -not -path './.git/*' | sed 's|^\\./||' | LC_ALL=C sort | head -40
 echo @@
 head -c 60000 SKILL.md 2>/dev/null`;
 // sh -c READ_EXTRA <name> <dir>: a folder extra's files as extras sync sees them (41 at most, one
 // past the 40 shown, so a preview knows the list goes on), then as READ_SKILL.
 // DiscoverExtraFiles (internal/sync/extras.go) skips every .git folder and every .metadata.json.
 export const READ_EXTRA = `cd "$1" 2>/dev/null || exit 3
-find . -type d -name .git -prune -o -type f ! -name .metadata.json -print | sed 's|^\\./||' | sort | head -41
+find . -type d -name .git -prune -o -type f ! -name .metadata.json -print | sed 's|^\\./||' | LC_ALL=C sort | head -41
 echo @@
 head -c 60000 SKILL.md 2>/dev/null`;
 // sh -c READ_FILE <name> <path>: a file's first 60 kB.
@@ -655,10 +675,43 @@ export function sourceGroups(items) {
   return { groups: groups.sort(byLabel), rows: rows.sort(byLabel) };
 }
 
+// Page only visible item rows. Source headers keep their full counts and don't consume slots.
+const PAGE_SIZE = 150;
+export function inSyncPage(items, bySource, query, expanded, requested = 0) {
+  const { groups, rows } = bySource ? sourceGroups(items) : { groups: [], rows: items };
+  let total = 0;
+  const sources = groups.map((group) => {
+    const start = total, open = Boolean(query) || expanded.has(group.key);
+    if (open) total += group.items.length;
+    return { group, open, start };
+  });
+  const singlesStart = total;
+  total += rows.length;
+  const page = Math.max(0, Math.min(requested, Math.ceil(total / PAGE_SIZE) - 1));
+  const start = page * PAGE_SIZE, end = Math.min(start + PAGE_SIZE, total);
+  const slice = (list, offset) => list.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+  return {
+    page, start, end, total, rows: slice(rows, singlesStart),
+    sources: sources.filter((s) => !s.open || (s.start < end && s.start + s.group.items.length > start))
+      .map((s) => ({ group: s.group, firstPage: Math.floor(s.start / PAGE_SIZE), rows: s.open ? slice(s.group.items, s.start) : [] })),
+  };
+}
+
 export function counts(items) {
   const c = { all: 0, project: 0, global: 0, skills: 0, agents: 0, mcp: 0, plugins: 0, hooks: 0, extras: 0 };
   for (const i of items) { if (!i.notice && i.state !== "note") { c.all++; c[i.scope]++; c[i.kind]++; } }
   return c;
+}
+
+// The tab-bar button copies the buttons of the tab bar it sits beside. Herdr's current main
+// layout draws that bar with sheet-tabs: borderless Files and Changes buttons centred in the
+// bottom 35 px (strip) of a 46 px bar. Other layouts, the complete Layout package's included,
+// use tabs.
+export function toggleLook(root) {
+  const row = (node) => (node?.children?.some((c) => c?.id === "skillshare-toggle") ? node : (node?.children ?? []).reduce((found, c) => found ?? row(c), null));
+  return row(root)?.children.some((c) => c?.content?.mod === "sheet-tabs")
+    ? { strip: 35, pad: 12, h: 28, px: 9, gap: 6, rounded: 7, text: 12.5, icon: 14 }
+    : { strip: 0, pad: 10, h: 26, px: 8, gap: 5, rounded: 6, text: 12, icon: 16 };
 }
 
 // "owner/repo", "github.com/owner/repo" or a URL → something git can clone, and whether the
@@ -717,9 +770,12 @@ export const panelUpdate = (version, latest) => (latest && newerVersion(version,
 // replaces are copied once to .bak-update-<from> inside the folder (hidden, so Herdr does not load
 // it), so a retry keeps the first copy. Herdr reloads the panel on every file it saves, so
 // main.js goes after the modules it imports and version.js last: the build that reads the new
-// version has every new file.
+// version has every new file. A panel Skillshare's plugin manager installed (its marker sits in
+// Herdr's home) is updated by that manager instead, which would refuse files changed behind it;
+// it fetches release <tag> too, and follows that tag from then on.
 export const PANEL_UPDATE = `set -e
-tag=$2; from=$3; repo=\${4:-${REPO}.git}; dest="\${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/skillshare"
+tag=$2; from=$3; repo=\${4:-${REPO}.git}; home="\${HERDR_APP_HOME:-$HOME/.config/herdr-app}"; dest="$home/mods/skillshare"
+if [ -f "$home/.skillshare-skillshare.json" ]; then exec skillshare plugin update skillshare -g --no-tui --source-ref "$tag"; fi
 grep -qsF '"'"$from"'"' "$dest/version.js" || { echo "The panel is not in $dest; update it by hand" >&2; exit 1; }
 t=$(mktemp -d "\${TMPDIR:-/tmp}/skillshare-panel.XXXXXX"); trap 'rm -rf "$t"' EXIT
 export GIT_TERMINAL_PROMPT=0

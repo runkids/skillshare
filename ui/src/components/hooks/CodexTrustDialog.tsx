@@ -5,6 +5,7 @@ import { hooksApi, type CodexTrustPlan } from '../../api/hooks';
 import { useT, plural } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 
@@ -63,18 +64,16 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
       preventClose={running}
       ariaLabel={t('hooks.codexTrust.title')}
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{t('hooks.codexTrust.title')}</h2>
-          {!done && (
-            <p className="text-[13px] text-ink-2">
-              {plan?.project
-                ? t('hooks.codexTrust.project', { project: plan.project })
-                : t('hooks.codexTrust.subtitle')}
-            </p>
-          )}
-        </div>
-      </div>
+      <DialogHeader
+        title={t('hooks.codexTrust.title')}
+        subtitle={
+          !done
+            ? plan?.project
+              ? t('hooks.codexTrust.project', { project: plan.project })
+              : t('hooks.codexTrust.subtitle')
+            : null
+        }
+      />
       <div className="db">
         {done && result?.failed?.length ? (
           <div className="ss-note warn" role="status">
@@ -127,7 +126,7 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
                       </span>
                     )}
                   </span>
-                  <pre className="m-0 whitespace-pre-wrap break-all rounded-[10px] border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink">
+                  <pre className="m-0 whitespace-pre-wrap break-all rounded-[var(--r-inner)] border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink">
                     {h.command}
                   </pre>
                 </div>
@@ -148,7 +147,7 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
         {(previewError || error) && (
           <div className="ss-note bad" role="alert">
             <AlertCircle size={16} />
-            <span className="flex-1">{previewError?.message ?? error}</span>
+            <span className="flex-1 whitespace-pre-wrap">{previewError?.message ?? error}</span>
           </div>
         )}
       </div>

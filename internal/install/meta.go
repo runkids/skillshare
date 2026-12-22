@@ -29,6 +29,9 @@ type SkillMeta struct {
 	Branch      string            `json:"branch,omitempty"`      // Git branch (when non-default)
 	Commit      string            `json:"commit,omitempty"`      // Full commit SHA, what the lockfile records
 	Layout      string            `json:"layout,omitempty"`      // Files a local install copied
+	// ContentHash digests an archive skill's installed file hashes. Carried
+	// FileHashes may change; this stays the upstream baseline.
+	ContentHash string `json:"content_hash,omitempty"`
 
 	// Locked is set when Commit came from a lockfile; that commit is recorded
 	// even when the files match what is installed.
@@ -159,10 +162,7 @@ func NewMetaFromSource(source *Source) *SkillMeta {
 		Branch:      source.Branch,
 		Commit:      source.Commit,
 		Locked:      source.Locked,
-	}
-
-	if source.IsGit() {
-		meta.RepoURL = source.CloneURL
+		RepoURL:     source.recordedRepoURL(),
 	}
 
 	if source.HasSubdir() {

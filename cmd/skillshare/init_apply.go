@@ -78,7 +78,8 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 	cfg := buildInitConfig(p)
 	res := &initResult{cfg: cfg}
 
-	for _, dir := range []string{p.base, p.source(), cfg.Sources.Agents} {
+	// The agents folder is left for the first agent to create.
+	for _, dir := range []string{p.base, p.source()} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return res, fmt.Errorf("failed to create %s: %w", dir, err)
 		}
@@ -201,7 +202,10 @@ func installBuiltinSkill(sourcePath string) (fallback bool, err error) {
 	source, err := install.ParseSource(skillshareSkillSource)
 	if err == nil {
 		source.Name = "skillshare"
-		_, err = install.Install(source, dir, install.InstallOptions{Force: true})
+		// init commits what it writes, so a leftover entry is left as it is for
+		// upgrade to remove rather than becoming an unpushed commit here.
+		localOnly, _ := builtinSkillLocalOnly(sourcePath, dir)
+		_, err = install.Install(source, dir, install.InstallOptions{Force: true, NoMetadata: localOnly})
 	}
 	if err == nil {
 		return false, nil

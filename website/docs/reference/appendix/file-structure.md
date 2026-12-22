@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Directory layout and file locations skillshare uses, including config.yaml, the skills source, metadata, backups, trash, logs, targets and per-platform paths.
 ---
 
 # File Structure
@@ -57,11 +58,16 @@ Directory layout and file locations for skillshare.
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
 ├── plugins/<config-path-hash>/
-│   ├── state.json           # Machine-local plugin receipts and migration hints
+│   ├── state.json           # Machine-local plugin receipts, migration hints and selections
 │   └── .operation.lock      # Serializes plugin mutations for this config
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── listing/
+│   ├── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
+│   ├── operation.lock       # Lets one sync write these keys at a time
+│   ├── pending.json         # Journal of a write not recorded yet (finished by the next sync)
+│   └── backups/             # Values each write replaced (newest 20 per file)
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
@@ -71,6 +77,7 @@ Directory layout and file locations for skillshare.
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # Version check cache (24h TTL)
+├── usage/                   # Skill usage counts from analyze (cache)
 └── ui/                      # Web UI dist cache
     └── 0.13.0/              # Per-version cached assets
         ├── index.html
@@ -154,7 +161,10 @@ Stores metadata about installed and tracked skills. Lives inside the source dire
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -166,9 +176,11 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `kind`, `tracked`, `group` | `kind` is `agent` for agent entries and omitted for skills; `tracked` marks a tracked repo (prefixed with `_`); `group` is the folder an entry was installed into |
 | `version`, `commit`, `tree_hash` | The installed revision; `commit` is the full SHA, which project mode pins in `skills.lock.json` |
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
+| `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
-| `target_overrides` | Targets set from the dashboard for skills inside a tracked repo, so the repo's `SKILL.md` stays untouched |
+| `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
+| `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---
 
@@ -273,7 +285,7 @@ When active, `sync -v`, `status`, and `doctor` display a `.local active` indicat
 
 ## Agent Files
 
-Agents are a separate resource kind from skills. They live in a sibling source directory and are synced to agent-capable targets (Claude, Cursor, Augment, OpenCode).
+Agents are a separate resource kind from skills. They live in a sibling source directory and are synced to the [targets that take agents](/docs/understand/agents#supported-targets).
 
 ### Agent source directory
 
@@ -282,7 +294,7 @@ Agents are a separate resource kind from skills. They live in a sibling source d
 .skillshare/agents/               # Project mode
 ```
 
-The agents source is created automatically by `skillshare init` alongside `skills/`. You can override the global location with the `agents_source` config field; project mode always uses `.skillshare/agents/`.
+The agents source is created by the first command that adds an agent, not by `skillshare init`. You can override the global location with the `agents_source` config field; project mode always uses `.skillshare/agents/`.
 
 ### Agent file format
 

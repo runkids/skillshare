@@ -20,6 +20,7 @@ import {
   FolderOpen,
   Github,
   Globe,
+  Package,
   Pencil,
   Power,
   RefreshCw,
@@ -27,7 +28,6 @@ import {
   ShieldCheck,
   Trash2,
   TriangleAlert,
-  X,
 } from 'lucide-react';
 import {
   api,
@@ -37,6 +37,7 @@ import {
   type Skill,
   type SyncMatrixEntry,
 } from '../api/client';
+import RelatedLocations from '../components/audit/RelatedLocations';
 import { gitRefs } from '../api/hubDrafts';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
@@ -46,15 +47,17 @@ import { formatVersion } from '../lib/format';
 import { isMarkdown } from '../lib/highlight';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { resourceHref } from '../lib/resourceNames';
-import { repoOf, sourceLinkOf } from '../lib/resourceGrouping';
+import { canUninstall, repoOf, sourceLinkOf } from '../lib/resourceGrouping';
 import { targetFilterPatch } from '../lib/targetFilter';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
+import Switch from '../components/Switch';
 import { projectUrl } from '../components/projects/projectView';
 import { receivesSkill } from '../components/sync/syncView';
 import { formatDateTime, formatNumber, formatRelativeTime, useI18n, useT, plural } from '../i18n';
-import AgentIcon from '../components/AgentIcon';
+import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import FindingList from '../components/FindingList';
@@ -72,17 +75,20 @@ import { useToast } from '../components/Toast';
 import { SkillEditor } from '../components/skill-editor';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { MoveDialog } from '../components/resources/MoveDialog';
+import { useBundles } from '../components/bundles/useBundles';
 import { canMove } from '../lib/moveFolders';
 import {
   checkKey,
   hasUpdate,
   isForceRetryable,
   isMergeable,
+  offBranchReason,
   updateUnits,
   useCheckStatuses,
 } from './UpdatePage';
 import { useDiffQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
+import Tabs, { TabLink } from '../components/Tabs';
 
 type Tab = 'doc' | 'files' | 'audit';
 
@@ -287,7 +293,10 @@ export default function ResourceDetailPage() {
         setCanMerge(isMergeable(item.message));
         setModified(true);
       } else {
-        toast(item?.message ?? t('resourceDetail.toast.skipped'), 'warning');
+        toast(
+          offBranchReason(item?.message, t) ?? item?.message ?? t('resourceDetail.toast.skipped'),
+          'warning',
+        );
       }
     } catch (e) {
       setSwitchTo(null);
@@ -357,7 +366,7 @@ export default function ResourceDetailPage() {
       icon: <FolderOpen size={14} />,
       onSelect: openInEditor,
     },
-    ...(unit && !updateAvailable && !updating
+    ...(unit && !resource.bundle && !updateAvailable && !updating
       ? [
           {
             key: 'update',
@@ -385,17 +394,21 @@ export default function ResourceDetailPage() {
           },
         ]
       : []),
-    {
-      key: 'uninstall',
-      label: t(
-        resource.isInRepo && !isAgent && !sourceLinkOf(resource)
-          ? 'resourceDetail.actions.uninstallRepo'
-          : 'resourceDetail.actions.uninstall',
-      ),
-      icon: <Trash2 size={14} />,
-      danger: true,
-      onSelect: () => setUninstalling(true),
-    },
+    ...(canUninstall(resource)
+      ? [
+          {
+            key: 'uninstall',
+            label: t(
+              resource.isInRepo && !isAgent && !sourceLinkOf(resource)
+                ? 'resourceDetail.actions.uninstallRepo'
+                : 'resourceDetail.actions.uninstall',
+            ),
+            icon: <Trash2 size={14} />,
+            danger: true,
+            onSelect: () => setUninstalling(true),
+          },
+        ]
+      : []),
   ];
 
   const resolveSkillRef = (ref: string) =>
@@ -426,20 +439,23 @@ export default function ResourceDetailPage() {
 
   const findingCount = audit?.findings.filter((f) => !f.acknowledged).length ?? 0;
   const tabs = (
-    <nav className="ss-tabs" aria-label={t('resourceDetail.tabs.label')}>
-      <Link to={tabSearch('doc')} className={tab === 'doc' ? 'on' : ''}>
+    <Tabs aria-label={t('resourceDetail.tabs.label')} className="!border-b-0">
+      <TabLink to={tabSearch('doc')} on={tab === 'doc'}>
         {docName}
-      </Link>
+      </TabLink>
       {!isAgent && (
-        <Link to={tabSearch('files')} className={tab === 'files' ? 'on' : ''}>
-          {t('resourceDetail.tabs.files')} <span className="ss-cnt">{files.length}</span>
-        </Link>
+        <TabLink to={tabSearch('files')} on={tab === 'files'} count={files.length}>
+          {t('resourceDetail.tabs.files')}
+        </TabLink>
       )}
-      <Link to={tabSearch('audit')} className={tab === 'audit' ? 'on' : ''}>
-        {t('resourceDetail.tabs.audit')}{' '}
-        {findingCount > 0 && <span className="ss-cnt">{findingCount}</span>}
-      </Link>
-    </nav>
+      <TabLink
+        to={tabSearch('audit')}
+        on={tab === 'audit'}
+        count={findingCount > 0 ? findingCount : undefined}
+      >
+        {t('resourceDetail.tabs.audit')}
+      </TabLink>
+    </Tabs>
   );
 
   const description = str(frontmatter.description);
@@ -470,12 +486,20 @@ export default function ResourceDetailPage() {
               >
                 <Ellipsis size={16} />
               </button>
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                <Pencil size={15} />
-                {t('resourceDetail.actions.edit')}
-              </Button>
+              {/* A plugin's skill changes from Plugins: an edited skill no longer updates with it. */}
+              {resource.bundle ? (
+                <Link to="/plugins" className="ss-tag inline-flex items-center gap-1">
+                  <Package size={12} />
+                  {t('bundle.manage.managedBy', { name: resource.bundle })}
+                </Link>
+              ) : (
+                <Button variant="secondary" onClick={() => setEditing(true)}>
+                  <Pencil size={15} />
+                  {t('resourceDetail.actions.edit')}
+                </Button>
+              )}
               {/* Also shown while an update started from the menu runs, so it has visible progress */}
-              {unit && (updateAvailable || updating) && (
+              {unit && !resource.bundle && (updateAvailable || updating) && (
                 <Button variant="primary" loading={updating} onClick={() => runUpdate(false)}>
                   {!updating && <CircleArrowUp size={15} />}
                   {t('resourceDetail.actions.update')}
@@ -500,7 +524,7 @@ export default function ResourceDetailPage() {
         {tab === 'doc' ? (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_330px]">
             <div className="flex min-w-0 flex-col gap-[18px]">
-              <div className="ss-tabbar">
+              <div className="ss-tabbar !border-b-0">
                 {tabs}
                 {skillMdContent.trim() && <ViewToggle raw={raw} onChange={setRaw} />}
               </div>
@@ -707,6 +731,7 @@ function MetaBox({
 }) {
   const t = useT();
   const { locale } = useI18n();
+  const { bundles } = useBundles({ check: false });
   const isAgent = resource.kind === 'agent';
   const remote = parseRemoteURL(resource.repoUrl ?? resource.source);
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
@@ -729,6 +754,22 @@ function MetaBox({
 
   const rows: [string, React.ReactNode][] = [];
   const addRow = (label: string, value: React.ReactNode) => rows.push([label, value]);
+  if (resource.bundle) {
+    const bundle = bundles.find((b) => b.bundle.name === resource.bundle);
+    addRow(
+      t('resourceDetail.metadata.source'),
+      <span className="inline-flex items-center gap-1.5">
+        <Package size={14} className="shrink-0" />
+        <span className="font-mono">{resource.bundle}</span>
+        <span className="text-ink-3">plugin</span>
+      </span>,
+    );
+    if (bundle?.state.version)
+      addRow(
+        t('resourceDetail.metadata.version'),
+        <span className="font-mono">{bundle.state.version}</span>,
+      );
+  }
   if (resource.metadataVersion)
     addRow(
       t('resourceDetail.metadata.version'),
@@ -755,7 +796,7 @@ function MetaBox({
     );
   }
   addRow(
-    t('resourceDetail.metadata.source'),
+    resource.bundle ? t('bundle.manage.from') : t('resourceDetail.metadata.source'),
     remote ? (
       <a
         href={remote.webURL ?? undefined}
@@ -778,7 +819,7 @@ function MetaBox({
     ),
   );
   // A tracked repo changes branch on the Git Sync page; other remote skills reinstall from the branch picked here.
-  if (!isAgent && remote && resource.source && !resource.isInRepo) {
+  if (!isAgent && remote && resource.source && !resource.isInRepo && !resource.bundle) {
     addRow(
       t('resourceDetail.meta.branch'),
       <BranchPicker resource={resource} busy={branchBusy} onPick={onBranch} />,
@@ -864,13 +905,21 @@ function MetaBox({
   return (
     <div className="ss-box">
       <dl className="ss-kv">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
+        {rows.map(([label, value], i) => (
+          <div key={`${i}:${label}`} className="contents">
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
+      {resource.bundle && (
+        <p className="mt-3 text-xs text-ink-3">
+          {t('bundle.manage.detailNote', { name: resource.bundle })}{' '}
+          <Link to="/plugins" className="text-link hover:underline">
+            {t('bundle.manage.openInPlugins')}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -964,9 +1013,7 @@ function TargetsSection({ resource }: { resource: Skill }) {
           if (!row.entry) {
             return (
               <div key={row.target.name} className="ss-r !min-h-11 opacity-55">
-                <span className="ss-at">
-                  <AgentIcon target={row.target.name} />
-                </span>
+                <AgentTile target={row.target.name} iconSize={16} />
                 <span className="min-w-0 flex-1 truncate">{row.target.name}</span>
                 <span className="text-xs text-ink-3">
                   {t('resourceDetail.targets.noAgentSupport')}
@@ -978,24 +1025,18 @@ function TargetsSection({ resource }: { resource: Skill }) {
           const text = label(row);
           return (
             <div key={row.target.name} className="ss-r !min-h-[50px]">
-              <span className="ss-at">
-                <AgentIcon target={row.target.name} />
-              </span>
+              <AgentTile target={row.target.name} iconSize={16} />
               <div className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="truncate font-semibold">{row.target.name}</span>
                 {text && <span className="text-xs text-ink-3">{text}</span>}
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={row.on}
+              <Switch
+                checked={row.on}
                 aria-label={row.target.name}
                 disabled={!patch || pending !== null}
-                className={`ss-sw ${row.on ? 'on' : ''} disabled:cursor-not-allowed disabled:opacity-50`}
-                onClick={() => toggle(row)}
-              >
-                <i />
-              </button>
+                className="disabled:cursor-not-allowed"
+                onChange={() => toggle(row)}
+              />
             </div>
           );
         })}
@@ -1085,9 +1126,7 @@ export function ProjectsList({
             >
               <span className="ss-stack shrink-0">
                 {p.rows.map((r) => (
-                  <span key={r.target} className="ss-at" title={r.target}>
-                    <AgentIcon target={r.target} size={14} />
-                  </span>
+                  <AgentTile key={r.target} target={r.target} iconSize={14} title={r.target} />
                 ))}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-px">
@@ -1421,6 +1460,9 @@ function AuditTab({
                     </span>
                   )}
                   {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
+                  {open && !!f.relatedLocations?.length && (
+                    <RelatedLocations locations={f.relatedLocations} inline />
+                  )}
                 </span>
                 {!open && <ChevronDown size={16} className="mt-0.5 shrink-0 text-ink-3" />}
               </button>
@@ -1472,21 +1514,13 @@ function BlockedDialog({
       ariaLabel={title}
       preventClose={loading}
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="font-mono text-[13px] text-ink-2">{name}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={loading}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={name}
+        subtitleProps={{ className: 'font-mono text-[13px] text-ink-2' }}
+        onClose={onClose}
+        closeDisabled={loading}
+      />
       <div className="db">
         <div className="ss-note bad">
           <TriangleAlert size={16} />

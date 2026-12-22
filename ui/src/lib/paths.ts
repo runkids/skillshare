@@ -27,3 +27,9 @@ export function relativeTo(root: string, path = ''): string {
 export function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
+
+/** <folder>/<file>, for a single-file extra's source or target file, with the separator the folder already uses (a backslash on Windows). */
+export const joinFile = (dir: string, file: string) => {
+  const sep = dir.lastIndexOf('\\') > dir.lastIndexOf('/') ? '\\' : '/';
+  return `${dir.replace(/[\\/]+$/, '')}${sep}${file}`;
+};

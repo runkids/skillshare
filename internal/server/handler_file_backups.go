@@ -39,14 +39,17 @@ type fileBackupVersionJSON struct {
 }
 
 // fileBackupInScope reports whether path may be shown in the current mode:
-// every file in global mode; project files and its configured memory source in project mode.
+// every file in global mode; in project mode, project files and its skills,
+// agents and configured memory sources, which may live outside the project.
 // Callers must hold s.mu through the authorized read or write.
 func (s *Server) fileBackupInScope(path string) bool {
 	if !s.IsProjectMode() {
 		return true
 	}
-	if syncpkg.PathInside(s.projectRoot, path) {
-		return true
+	for _, dir := range []string{s.projectRoot, s.skillsSource(), s.agentsSource()} {
+		if syncpkg.PathInside(dir, path) {
+			return true
+		}
 	}
 	if _, found, err := memory.Extra(s.extrasConfig()); !found || err != nil {
 		return false

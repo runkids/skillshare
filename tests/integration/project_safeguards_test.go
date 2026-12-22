@@ -19,6 +19,212 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestProject_ReadOnlyCommandsRequireInit(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, args := range [][]string{
+		{"status"},
+		{"list"},
+		{"diff"},
+		{"diff", "agents"},
+		{"target", "list"},
+		{"target", "claude"},
+		{"target", "claude", "--skills=false", "--dry-run"},
+		{"sync", "--dry-run"},
+		{"sync", "-n", "agents"},
+		{"sync", "skills", "--dry-run"},
+		{"sync", "--all", "--dry-run"},
+		{"sync", "extras", "--dry-run"},
+		{"sync", "--dry-run", "mcp"},
+		{"sync", "hooks", "--dry-run"},
+		{"hooks", "sync", "--dry-run"},
+		{"sync", "plugins", "--dry-run"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			for _, jsonOutput := range []bool{false, true} {
+				root := t.TempDir()
+				command := append(append([]string(nil), args...), "-p")
+				if jsonOutput {
+					command = append(command, "--json")
+				}
+				result := sb.RunCLIInDir(root, command...)
+				if result.ExitCode != 1 {
+					t.Errorf("%v: exit %d, stdout=%q, stderr=%q", command, result.ExitCode, result.Stdout, result.Stderr)
+				}
+				if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+					t.Errorf("%v changed the project directory: %v (%v)", command, entries, err)
+				}
+				const want = "project not initialized: run 'skillshare init -p' first"
+				if jsonOutput {
+					if got := projectJSON(t, result)["error"]; got != want {
+						t.Errorf("%v: JSON error = %q, want %q", command, got, want)
+					}
+				} else if !strings.Contains(result.Stdout+result.Stderr, want) {
+					t.Errorf("%v: missing init hint in stdout=%q, stderr=%q", command, result.Stdout, result.Stderr)
+				}
+			}
+		})
+	}
+}
+
+// Every sync kind writes, so like plain sync it initializes a fresh folder and
+// then succeeds.
+func TestProject_SyncKindsInitializeFreshFolder(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, args := range [][]string{
+		{"sync"}, {"sync", "agents"}, {"sync", "extras"}, {"sync", "--all"},
+		{"sync", "mcp"}, {"sync", "hooks"}, {"sync", "plugins"},
+	} {
+		root := t.TempDir()
+		sb.RunCLIInDir(root, append(args, "-p")...).AssertSuccess(t)
+		if !sb.FileExists(filepath.Join(root, ".skillshare", "config.yaml")) {
+			t.Errorf("%v -p did not initialize the project", args)
+		}
+	}
+}
+
+// A --dry-run of a command that writes is a preview, so it refuses a fresh
+// folder like the read-only commands do, and leaves nothing behind.
+func TestProject_WriteCommandPreviewsRequireInit(t *testing.T) {
+	sb, _ := projectFixture(t)
+	skill := filepath.Join(t.TempDir(), "demo")
+	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: demo\n---\n# Demo")
+	for _, args := range [][]string{
+		{"install", skill, "--dry-run"},
+		{"update", "--all", "--dry-run"},
+		{"update", "agents", "--all", "--dry-run"},
+		{"uninstall", "demo", "--dry-run", "--force"},
+		{"target", "remove", "claude", "--dry-run"},
+		{"move", "demo", "other", "--dry-run"},
+	} {
+		root := t.TempDir()
+		result := sb.RunCLIInDir(root, append(args, "-p")...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "project not initialized: run 'skillshare init -p' first")
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%v -p changed the folder: %v (%v)", args, entries, err)
+		}
+	}
+}
+
+// Under --json a refused preview prints only the error, as there is no result.
+func TestProject_WriteCommandPreviewsJSONReportOnlyTheError(t *testing.T) {
+	sb, _ := projectFixture(t)
+	skill := filepath.Join(t.TempDir(), "demo")
+	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: demo\n---\n# Demo")
+	for _, args := range [][]string{
+		{"install", skill, "--dry-run"},
+		{"install", "--frozen"},
+		{"update", "--all", "--dry-run"},
+		{"update", "agents", "--all", "--dry-run"},
+	} {
+		result := sb.RunCLIInDir(t.TempDir(), append(args, "-p", "--json")...)
+		result.AssertFailure(t)
+		if got := projectJSON(t, result); len(got) != 1 || got["error"] == nil {
+			t.Errorf("%v -p --json = %v, want only an error", args, got)
+		}
+	}
+}
+
+// link and unlink check their arguments before they initialize a project.
+func TestProject_LinkUsageErrorsLeaveFreshFolder(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, args := range [][]string{{"link", "--bogus"}, {"link"}, {"unlink"}, {"link", "missing"}} {
+		root := t.TempDir()
+		sb.RunCLIInDir(root, append(args, "-p")...).AssertFailure(t)
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%v -p changed the folder: %v (%v)", args, entries, err)
+		}
+	}
+}
+
+// Commands that need an existing project report it the same way under --json.
+func TestProject_ChecksReportInitHint(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, cmd := range []string{"audit", "check", "analyze", "doctor"} {
+		root := t.TempDir()
+		result := sb.RunCLIInDir(root, cmd, "-p", "--json")
+		result.AssertFailure(t)
+		if got := projectJSON(t, result)["error"]; got != "project not initialized: run 'skillshare init -p' first" {
+			t.Errorf("%s -p --json: error = %q, want the init hint", cmd, got)
+		}
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%s -p changed the folder: %v (%v)", cmd, entries, err)
+		}
+	}
+}
+
+func TestProject_ReadOnlyCommandsProjectControls(t *testing.T) {
+	sb, _ := projectFixture(t)
+
+	t.Run("configured project", func(t *testing.T) {
+		root := sb.SetupProjectDir("claude")
+		sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+		for _, args := range [][]string{
+			{"status", "--json"}, {"list", "--json"}, {"diff", "--json"},
+			{"diff", "agents", "--json"}, {"target", "list", "--json"},
+			{"target", "claude"}, {"sync", "--dry-run", "--json"},
+			{"sync", "hooks", "--dry-run", "--json"}, {"hooks", "sync", "--dry-run", "--json"},
+		} {
+			sb.RunCLIInDir(root, append(args, "-p")...).AssertSuccess(t)
+		}
+		if sb.FileExists(filepath.Join(root, ".claude", "skills", "alpha")) {
+			t.Fatal("sync preview installed the skill")
+		}
+	})
+
+	t.Run("target add initializes", func(t *testing.T) {
+		root := t.TempDir()
+		sb.RunCLIInDir(root, "target", "add", "claude", "-p").AssertSuccess(t)
+		result := sb.RunCLIInDir(root, "target", "list", "-p", "--json")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "claude")
+	})
+
+	t.Run("authored skills without config", func(t *testing.T) {
+		root := t.TempDir()
+		sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+		before := projectTree(t, root)
+		for _, args := range [][]string{{"diff"}, {"sync", "--dry-run"}, {"target", "claude"}} {
+			result := sb.RunCLIInDir(root, append(args, "-p", "--json")...)
+			result.AssertFailure(t)
+			message, _ := projectJSON(t, result)["error"].(string)
+			if !strings.Contains(message, "Restore it from version control") {
+				t.Errorf("%v: missing recovery guidance in %q", args, message)
+			}
+		}
+		if !reflect.DeepEqual(before, projectTree(t, root)) {
+			t.Fatal("missing-config checks changed the existing project")
+		}
+	})
+
+	// A failed write can leave .skillshare/ with only its log, and a project
+	// whose config was lost can keep empty skills/ and agents/ folders. Neither
+	// is a shared repo that ignores config.yaml, so a read-only command must
+	// not initialize it.
+	for name, files := range map[string][]string{
+		"log left by a failed command":   {".skillshare/logs/operations.log"},
+		"empty folders without a config": {".skillshare/skills/.keep", ".skillshare/agents/.keep"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, rel := range files {
+				sb.WriteFile(filepath.Join(root, rel), "")
+			}
+			before := projectTree(t, root)
+			for _, args := range [][]string{{"status"}, {"list"}, {"diff"}, {"target", "list"}, {"sync", "--dry-run"}} {
+				result := sb.RunCLIInDir(root, append(args, "-p", "--json")...)
+				result.AssertFailure(t)
+				if got := projectJSON(t, result)["error"]; got != "project not initialized: run 'skillshare init -p' first" {
+					t.Errorf("%v: JSON error = %q, want the init hint", args, got)
+				}
+			}
+			if !reflect.DeepEqual(before, projectTree(t, root)) {
+				t.Fatal("a read-only command initialized the partial project")
+			}
+		})
+	}
+}
+
 // projectLockPath is where projects.LockConfig locks the sandbox config: the
 // state dir, keyed by the resolved config file.
 func projectLockPath(t *testing.T, sb *testutil.Sandbox) string {

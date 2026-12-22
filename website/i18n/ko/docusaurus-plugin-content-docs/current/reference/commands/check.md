@@ -47,13 +47,15 @@ result=$(skillshare check --json)
 
 `check`는 source 디렉터리를 검사하여 다음 항목의 업데이트 상태를 보고합니다.
 
-1. **추적 중인 저장소** — origin에서 fetch하고, 몇 커밋 뒤처져 있는지 표시
+1. **추적 중인 저장소** — origin에서 fetch하고, 몇 커밋 뒤처져 있는지 표시. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 저장소는 [`update`](./update.md#충돌-처리)가 건너뛰기 때문에 `checked out feature, tracking main` 같은 메시지와 함께 `"status": "error"`로 보고됩니다
 2. **메타데이터가 있는 설치된 skill** — 설치된 버전을 remote HEAD와 비교. 서로 달라도 저장소 하위 폴더에서 설치한 skill은 그 폴더가 바뀌지 않았다면 up to date입니다
 3. **오래된(stale) skill** — 업스트림 저장소에서 하위 디렉터리가 삭제된 skill 감지
 4. **로컬에서 수정된 skill** — 저장소에서 설치한 skill의 파일을 설치 시 기록된 파일과 비교하고, 파일을 편집·추가·삭제했다면 `"status": "modified"`로 보고
 5. **로컬 경로 설치** — 설치한 경로의 파일을 설치 시 기록된 파일과 비교([로컬 경로 설치](#local-path-installs) 참고)
 6. **로컬 skill** — 설치 메타데이터가 없는 skill을 "local source"로 표시(비교할 대상 없음)
 7. **skill 수준 `targets` 검증** — SKILL.md의 `targets` frontmatter 필드에 있는 알 수 없는 target 이름에 대해 경고
+8. **upstream에 새로 추가된 skill** — 마지막으로 설치하거나 업데이트한 뒤 소스 저장소에 추가된 skill을 나열합니다([upstream에 새로 추가된 Skill](#new-skills-upstream) 참고)
+9. **HTTPS 아카이브 skill** — 기록된 URL마다 한 번만 다운로드하여 각 skill을 설치할 때의 파일을 해당 멤버의 현재 파일과 비교합니다. 아카이브를 다시 패킹하거나 다른 멤버가 바뀐 것은 보고하지 않으며, 아카이브에 없는 멤버는 오류입니다. `check <name> --diff`는 줄 단위 차이 없이 변경된 파일을 나열합니다. 쿼리가 있는 URL로 설치한 skill은 기록된 URL이 없으므로 확인하지 않습니다
 
 `update`와 달리 `check`는 어떤 파일도 수정하지 않습니다.
 
@@ -80,20 +82,39 @@ skillshare sync
 
 대시보드에서 하위 skill이 있는 디렉터리의 루트를 설치하면 그 루트의 `SKILL.md`만 복사합니다. 이 경우 `check`는 `SKILL.md`만 비교하고, `update`도 `SKILL.md`만 다시 복사합니다.
 
+## upstream에 새로 추가된 Skill {#new-skills-upstream}
+
+skill이 지금 소스 저장소에 있고, 설치되어 있지 않으며, 마지막으로 그 소스에서 설치하거나 업데이트했을 때 저장소에 없었다면 새로운 skill로 봅니다. `check`는 이런 skill을 **New upstream** 섹션에 나열하고 마지막 줄에도 셉니다. `skillshare update --all --discover`가 이를 설치합니다([새 Skill 설치](/docs/reference/commands/update#discover) 참고).
+
+skill을 설치하거나 업데이트할 때마다 그 시점에 저장소에 있던 skill이 기록됩니다. `check`는 저장소의 현재 목록을 이 기록과 비교하므로 다음과 같습니다.
+
+- skill이 여러 개인 저장소에서 설치할 때 고르지 않은 skill은 새로운 것이 아닙니다. 저장소에 이미 있었기 때문입니다.
+- 이 기록이 생기기 전에 설치한 소스는 다음에 설치하거나 업데이트할 때까지 아무것도 보고하지 않습니다.
+- `--discover` 없이 업데이트하면 기록이 앞으로 이동하므로 그 skill들은 다시 나열되지 않습니다.
+- Tracked 저장소(`_repo`)와 agent는 해당하지 않습니다. tracked 저장소는 안의 모든 skill을 체크아웃합니다.
+- symlink로만 닿을 수 있는 skill은 `check`와 `--discover` 모두 보고하지 않습니다.
+
+`check`는 업데이트 확인을 위해 이미 가져온 저장소 목록으로 찾으므로 추가 요청이 없고, 아무것도 설치하지 않습니다. 새 skill은 `--exit-code`에 포함되지 않습니다.
+
 ## 출력 예시
 
 ```
 $ skillshare check
 ! _shared-rules   3 commits behind
-! _design-system  uncommitted changes
+! _design-system  uncommitted changes · 2 commits behind
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 특정 skill 확인
@@ -164,9 +185,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills`는 [upstream에 새로 추가된 skill](#new-skills-upstream)을 나열하며, 없으면 `[]`입니다. 각 항목에는 skill의 `name`, 저장소의 clone URL(`source`), 저장소 안의 폴더(`path`, 저장소 루트이면 `.`)가 있고, 소스가 기본 branch가 아니면 `branch`가 추가됩니다.
 
 `"status": "error"`인 skill에는 원인을 알 수 있을 때 `message` 필드가 포함됩니다. 예: `"message": "local source not found: /path/to/skill"`.
 

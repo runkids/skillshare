@@ -290,7 +290,7 @@ func getRemoteHeadCommit(cloneURL string, extraEnv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitCommandTimeout)
 	defer cancel()
 
-	cmd := gitCommand(ctx, "ls-remote", cloneURL, "HEAD")
+	cmd := gitCommand(ctx, "ls-remote", "--", cloneURL, "HEAD")
 	cmd.Env = append(cmd.Env, extraEnv...)
 	out, err := cmd.Output()
 	if err != nil {

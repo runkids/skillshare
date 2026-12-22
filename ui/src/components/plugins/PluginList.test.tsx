@@ -34,6 +34,45 @@ const show = (inventory: PluginInventory, onAdd = vi.fn()) => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'mcp.chooseAgents' }));
 };
+it('adds Codex from the catalog, not the previously installed Claude release folder', async () => {
+  const source = 'https://github.com/example/plugins.git';
+  vi.mocked(pluginsApi.discover).mockResolvedValue({
+    source,
+    digest: 'abc',
+    candidates: [
+      { name: 'demo', targets: ['codex'], description: '', version: '', components: [] },
+    ],
+  });
+  const onAdd = vi.fn();
+  show(
+    {
+      targetDefinitions: [
+        { target: 'claude', label: 'Claude', project: true, operations: ['add'] },
+        { target: 'codex', label: 'Codex', project: true, operations: ['add'] },
+      ],
+      packages: {
+        demo: {
+          source,
+          bindings: {
+            claude: {
+              id: 'demo@market',
+              source: 'https://github.com/example/plugins/tree/HEAD/plugins/claude',
+              sourceRef: 'release/claude',
+            },
+          },
+        },
+      },
+      hosts: [],
+    },
+    onAdd,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, undefined, undefined, 'demo');
+  expect(onAdd).toHaveBeenCalledWith(
+    expect.objectContaining({ source, targets: ['codex'] }),
+    'demo:codex',
+  );
+});
 it('adds another Pi account from an explicit npm recipe without Git discovery', () => {
   const onAdd = vi.fn();
   show(

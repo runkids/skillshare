@@ -1,8 +1,8 @@
-import { Ellipsis } from 'lucide-react';
+import { AlertCircle, ArrowRight, Ellipsis } from 'lucide-react';
 import { useState } from 'react';
-import type { HookEntry, HookPlan } from '../../api/hooks';
+import type { HookEntry, HookPlan, HookProblem } from '../../api/hooks';
 import { useT } from '../../i18n';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
 import { bindingLines } from './hookCatalog';
 import {
   boundAgents,
@@ -12,6 +12,7 @@ import {
   syncState,
   type SyncState,
 } from './hooksView';
+import { SwitchMark } from '../Switch';
 
 interface Props {
   entries: Record<string, HookEntry>;
@@ -23,6 +24,53 @@ interface Props {
   disabled?: boolean;
   /** One row per hook in a single list, its first line only, for a project's tab. */
   compact?: boolean;
+  /** Hooks sync refuses, by name; their rows offer the fix. */
+  problems?: Record<string, HookProblem>;
+  onFix?: (name: string) => void;
+}
+
+/** In place of a broken hook's sync state: what is wrong and the way to the fix. */
+/** The bar under a hook sync refuses: what is wrong, and the way to its fix. */
+function FixBar({
+  name,
+  problem,
+  accounts,
+  onFix,
+  className = '',
+}: {
+  name: string;
+  problem: HookProblem;
+  accounts: Record<string, string>;
+  onFix?: (name: string) => void;
+  className?: string;
+}) {
+  const t = useT();
+  const where = problem.fix
+    ? [keyLabel(accounts, problem.fix.binding), ...Object.keys(problem.fix.events)]
+    : [];
+  return (
+    <button
+      type="button"
+      className={`flex items-center gap-2 bg-[var(--bad-bg)] px-4 py-2.5 text-left text-[13px] text-bad hover:brightness-[0.97] ${className}`}
+      aria-label={t('hooks.fix.showFor', { name })}
+      onClick={() => onFix?.(name)}
+    >
+      <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-semibold">{t('hooks.fix.needed')}</span>
+        {where.map((w) => (
+          <span key={w} className="text-ink-2">
+            {' · '}
+            {w}
+          </span>
+        ))}
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1 font-semibold">
+        {t('hooks.fix.show')}
+        <ArrowRight size={14} aria-hidden="true" />
+      </span>
+    </button>
+  );
 }
 
 /**
@@ -49,23 +97,27 @@ function summaryLines(entry: HookEntry, accounts: Record<string, string>) {
   return [...rows.values()];
 }
 
+// Without a plan (sync paused or its preview failed) the sync state is unknown, so it is left out.
 const hookStatus = (
   t: ReturnType<typeof useT>,
   enabled: boolean,
   agentCount: number,
   states: SyncState[],
+  planned: boolean,
 ) =>
   !enabled
     ? t('hooks.disabled')
     : agentCount === 0
       ? t('plugins.noAgentsYet')
-      : states.includes('conflict')
-        ? t('hooks.status.conflict')
-        : states.includes('inactive')
-          ? t('hooks.status.inactive')
-          : states.includes('pending')
-            ? t('plugins.pending')
-            : t('hooks.sync.synced');
+      : !planned
+        ? ''
+        : states.includes('conflict')
+          ? t('hooks.status.conflict')
+          : states.includes('inactive')
+            ? t('hooks.status.inactive')
+            : states.includes('pending')
+              ? t('plugins.pending')
+              : t('hooks.sync.synced');
 
 const STACK = 3;
 
@@ -77,7 +129,9 @@ function CompactList({
   onMenu,
   disabled,
   accounts,
-}: Required<Omit<Props, 'compact'>>) {
+  problems,
+  onFix,
+}: Required<Omit<Props, 'compact' | 'onFix'>> & Pick<Props, 'onFix'>) {
   const t = useT();
   return (
     <div className="ss-list">
@@ -94,6 +148,7 @@ function CompactList({
             .filter(Boolean)
             .join(' → ');
         const first = lines[0];
+        const status = hookStatus(t, enabled, agents.length, states, plan !== null);
         return (
           <article
             key={name}
@@ -107,9 +162,9 @@ function CompactList({
               >
                 {name}
               </span>
-              {!synced && (
+              {!synced && status && !problems[name] && (
                 <span className={`ss-tag shrink-0 !font-sans ${conflict ? 'bad' : ''}`}>
-                  {hookStatus(t, enabled, agents.length, states)}
+                  {status}
                 </span>
               )}
               <span
@@ -120,9 +175,13 @@ function CompactList({
               </span>
               <span className={`ss-stack shrink-0 ${enabled ? '' : 'opacity-45 grayscale'}`}>
                 {agents.slice(0, STACK).map((a) => (
-                  <span key={a} className="ss-at" title={keyLabel(accounts, a)} aria-hidden="true">
-                    <AgentIcon target={agentOfKey(accounts, a)} size={13} />
-                  </span>
+                  <AgentTile
+                    key={a}
+                    target={agentOfKey(accounts, a)}
+                    iconSize={13}
+                    title={keyLabel(accounts, a)}
+                    aria-hidden="true"
+                  />
                 ))}
                 {agents.length > STACK && (
                   <span className="ss-at text-[11px] font-semibold text-ink-2" aria-hidden="true">
@@ -142,12 +201,10 @@ function CompactList({
                 aria-checked={enabled}
                 aria-label={t('hooks.enableSwitch', { name })}
                 className="grid h-7 shrink-0 place-items-center disabled:opacity-50"
-                disabled={disabled}
+                disabled={disabled || Boolean(problems[name])}
                 onClick={() => onToggle(name, !enabled)}
               >
-                <span className={`ss-sw ${enabled ? 'on' : ''}`}>
-                  <i />
-                </span>
+                <SwitchMark checked={enabled} />
               </button>
               <button
                 type="button"
@@ -182,6 +239,15 @@ function CompactList({
                 )}
               </div>
             )}
+            {problems[name] && (
+              <FixBar
+                name={name}
+                problem={problems[name]}
+                accounts={accounts}
+                onFix={onFix}
+                className="-mx-4 -mb-3 mt-1.5"
+              />
+            )}
           </article>
         );
       })}
@@ -201,6 +267,8 @@ export default function HooksList({
   disabled = false,
   accounts = {},
   compact = false,
+  problems = {},
+  onFix,
 }: Props) {
   const t = useT();
   // The line under the pointer lights up its own targets in the header; the rest fade.
@@ -214,6 +282,8 @@ export default function HooksList({
         onMenu={onMenu}
         disabled={disabled}
         accounts={accounts}
+        problems={problems}
+        onFix={onFix}
       />
     );
   }
@@ -223,40 +293,44 @@ export default function HooksList({
         const agents = boundAgents(entry, accounts);
         const enabled = entry.enabled !== false;
         const states = agents.map((a) => syncState(plan, name, a));
-        const status = hookStatus(t, enabled, agents.length, states);
+        const status = hookStatus(t, enabled, agents.length, states, plan !== null);
         const lines = summaryLines(entry, accounts);
         // Each line names its targets unless every line runs on all of them.
         const perLine = lines.some((l) => l.agents.length < agents.length);
         return (
           <article key={name} aria-label={name} className="ss-box flex flex-col gap-2.5 !p-4">
             <div className="flex items-center gap-2.5">
-              <span
-                title={name}
-                className={`min-w-0 truncate font-mono font-semibold ${enabled ? '' : 'text-ink-3'}`}
-              >
-                {name}
-              </span>
-              <span
-                className={`ss-tag !font-sans ${states.includes('conflict') && enabled ? 'bad' : ''}`}
-              >
-                {enabled && states.includes('pending') && !states.includes('conflict') && (
-                  <span className="h-[5px] w-[5px] rounded-full bg-ink" aria-hidden="true" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span
+                  title={name}
+                  className={`min-w-0 truncate font-mono font-semibold ${enabled ? '' : 'text-ink-3'}`}
+                >
+                  {name}
+                </span>
+                {status && !problems[name] && (
+                  <span
+                    className={`ss-tag !font-sans ${states.includes('conflict') && enabled ? 'bad' : ''}`}
+                  >
+                    {enabled && states.includes('pending') && !states.includes('conflict') && (
+                      <span className="h-[5px] w-[5px] rounded-full bg-ink" aria-hidden="true" />
+                    )}
+                    {status}
+                  </span>
                 )}
-                {status}
               </span>
-              <span className="flex-1" />
               <span className={`ss-stack ${enabled ? '' : 'opacity-45 grayscale'}`}>
                 {agents.map((a, i) => (
-                  <span
+                  <AgentTile
                     key={a}
+                    target={agentOfKey(accounts, a)}
+                    iconSize={14}
                     title={`${keyLabel(accounts, a)} · ${t(`hooks.sync.${states[i]}`)}`}
-                    className={`ss-at transition-opacity ${hovered?.name === name && !hovered.agents.includes(a) ? 'opacity-25' : ''}`}
+                    className={`transition-opacity ${hovered?.name === name && !hovered.agents.includes(a) ? 'opacity-25' : ''}`}
                   >
-                    <AgentIcon target={agentOfKey(accounts, a)} size={14} />
                     <span className="sr-only">
                       {keyLabel(accounts, a)} · {t(`hooks.sync.${states[i]}`)}
                     </span>
-                  </span>
+                  </AgentTile>
                 ))}
               </span>
               <button
@@ -265,12 +339,10 @@ export default function HooksList({
                 aria-checked={enabled}
                 aria-label={t('hooks.enableSwitch', { name })}
                 className="grid h-7 shrink-0 place-items-center disabled:opacity-50"
-                disabled={disabled}
+                disabled={disabled || Boolean(problems[name])}
                 onClick={() => onToggle(name, !enabled)}
               >
-                <span className={`ss-sw ${enabled ? 'on' : ''}`}>
-                  <i />
-                </span>
+                <SwitchMark checked={enabled} />
               </button>
               <button
                 type="button"
@@ -325,6 +397,15 @@ export default function HooksList({
                   </div>
                 ))}
               </div>
+            )}
+            {problems[name] && (
+              <FixBar
+                name={name}
+                problem={problems[name]}
+                accounts={accounts}
+                onFix={onFix}
+                className="-mx-4 -mb-4 rounded-b-[inherit]"
+              />
             )}
           </article>
         );

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Folder, Folders, HardDrive, Plus } from 'lucide-react';
 import { api, type ProjectList } from '../api/client';
-import AgentIcon from '../components/AgentIcon';
+import AgentStack from '../components/AgentStack';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
@@ -20,7 +20,12 @@ import {
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { shortenHome } from '../lib/paths';
 import { useT, plural } from '../i18n';
-import { useAvailableTargetsQuery, useHooksQuery, useMcpQuery } from '../hooks/useSharedQueries';
+import {
+  useAvailableTargetsQuery,
+  useExtrasDiffQuery,
+  useHooksQuery,
+  useMcpQuery,
+} from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 const TONE = {
@@ -49,6 +54,7 @@ export default function ProjectsPage() {
   });
   const mcp = useMcpQuery();
   const hooks = useHooksQuery();
+  const extras = useExtrasDiffQuery();
   const available = useAvailableTargetsQuery();
   const [adding, setAdding] = useState(false);
   const [converting, setConverting] = useState<ProjectList['convertible'][number] | null>(null);
@@ -82,6 +88,8 @@ export default function ProjectsPage() {
           (servers > 0 ? t('projects.content.mcp', { count: servers }) : 'MCP'),
         hooks.data?.source.projects?.[p.path] &&
           (hookCount > 0 ? t('projects.content.hooks', { count: hookCount }) : 'Hooks'),
+        p.extras?.length &&
+          t(plural('projects.content.extras', p.extras.length), { count: p.extras.length }),
       ]
         .filter(Boolean)
         .join(' · ') || t('projects.content.none')
@@ -130,8 +138,8 @@ export default function ProjectsPage() {
           action={addButton}
         />
       ) : (
-        <div className="ss-list">
-          <div className="ss-lh">
+        <div className="ss-list @container">
+          <div className="ss-lh hidden @4xl:flex">
             <span className="w-[30px]" />
             <span className="flex-1">{t('projects.col.project')}</span>
             <span className="w-[120px]">{t('projects.targets')}</span>
@@ -145,6 +153,7 @@ export default function ProjectsPage() {
               targets.data?.targets ?? [],
               mcp.data,
               hooks.data,
+              extras.data?.extras,
             );
             const tools =
               p.targets.length > 0
@@ -161,7 +170,7 @@ export default function ProjectsPage() {
                       ? 'hooks'
                       : 'mcp',
                 )}
-                className="ss-r link !min-h-[56px]"
+                className="ss-r link !min-h-[56px] flex-wrap gap-y-1 @4xl:flex-nowrap"
               >
                 <span className="ss-cat target">
                   <Folder size={16} />
@@ -170,9 +179,11 @@ export default function ProjectsPage() {
                   <span className="font-semibold">
                     {p.name}{' '}
                     {p.origin === 'local' && (
-                      <span className="ss-tag" title={p.originPath}>
-                        <HardDrive size={11} aria-hidden="true" />
-                        {t('projects.origin.local')}
+                      <span className="ss-tag max-w-full" title={p.originPath}>
+                        <HardDrive size={11} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate leading-[17px]">
+                          {t('projects.origin.local')}
+                        </span>
                       </span>
                     )}
                   </span>
@@ -180,21 +191,18 @@ export default function ProjectsPage() {
                     {shortenHome(p.path)}
                   </span>
                 </span>
-                <span className="w-[120px] shrink-0">
-                  {tools.length > 0 && (
-                    <span className="ss-stack" title={tools.join(', ')}>
-                      {tools.slice(0, STACK).map((tool) => (
-                        <span key={tool} className="ss-at">
-                          <AgentIcon target={tool} size={13} />
-                        </span>
-                      ))}
-                    </span>
-                  )}
+                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                <span className="order-last flex w-full items-center gap-3 pl-[42px] @4xl:order-none @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
+                  <span className="shrink-0 empty:hidden @4xl:w-[120px] @4xl:empty:block">
+                    {tools.length > 0 && (
+                      <AgentStack targets={tools} max={STACK} title={tools.join(', ')} />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2 @4xl:w-[270px] @4xl:flex-none">
+                    {content(p)}
+                  </span>
                 </span>
-                <span className="w-[270px] shrink-0 truncate text-[13px] text-ink-2">
-                  {content(p)}
-                </span>
-                <span className="w-[130px] shrink-0">
+                <span className="shrink-0 @4xl:w-[130px]">
                   <span className={`ss-st ${TONE[state]}`}>
                     {t(
                       state === 'conflict'
@@ -231,13 +239,7 @@ export default function ProjectsPage() {
                     {t('projects.convert.from', { targets: c.targets.join(', ') })}
                   </span>
                 </span>
-                <span className="ss-stack" title={c.tools.join(', ')}>
-                  {c.tools.slice(0, STACK).map((tool) => (
-                    <span key={tool} className="ss-at">
-                      <AgentIcon target={tool} size={13} />
-                    </span>
-                  ))}
-                </span>
+                <AgentStack targets={c.tools} max={STACK} title={c.tools.join(', ')} />
                 <Button variant="secondary" size="sm" onClick={() => setConverting(c)}>
                   <ArrowRight size={14} />
                   {t('projects.convert.button')}
@@ -265,7 +267,7 @@ export default function ProjectsPage() {
             setAdding(false);
             void invalidate(queryClient, 'projectAdded');
             toast(t('projects.added', { name: shortenHome(root) }), 'success');
-            // The server answers with the key as typed; the page is addressed by the absolute folder.
+            // The server answers with the saved key; the page is addressed by the absolute folder.
             void api.listProjects().then((fresh) => {
               const added = fresh.projects.find((p) => p.root === root);
               if (added) void navigate(projectUrl(added.path));

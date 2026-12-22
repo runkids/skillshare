@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -133,15 +134,31 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	// Check if already exists
 	replacing := false
 	if _, err := os.Stat(destPath); err == nil {
+		// Tracked repos store a git remote; read it for comparison.
+		existingURL := getRemoteURL(destPath)
+		// A sparse checkout of the same repo holds only the subdirectories
+		// installed with it, so the same URL does not mean the requested part is
+		// here (#1262). An update only pulls, so it cannot add the part either.
+		sameRepo := existingURL != "" && repoURLsMatch(existingURL, source.CloneURL)
+		var held []string
+		if sameRepo {
+			held = sparseCheckoutPaths(destPath)
+		}
+		missing := len(held) > 0 && !sparseHolds(held, source.Subdir)
+		if missing && (opts.Update || !opts.Force) {
+			return nil, otherSubdirError(source, opts.Into, trackedName, held)
+		}
+		if missing {
+			if dropped := droppedSparsePaths(held, source.Subdir); len(dropped) > 0 {
+				result.Warnings = append(result.Warnings, fmt.Sprintf("replacing tracked repo '%s' removes %s from it", trackedName, strings.Join(dropped, ", ")))
+			}
+		}
 		if opts.Update {
-			return updateTrackedRepo(destPath, result, opts)
+			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
-			hint := buildForceHint(source.Raw, opts.Into) // includes --into if set
-			hint = strings.Replace(hint, " --force", " --track --force", 1)
-			// Tracked repos store a git remote; read it for comparison.
-			existingURL := getRemoteURL(destPath)
-			if existingURL != "" && repoURLsMatch(existingURL, source.CloneURL) {
+			hint := trackForceHint(source.Raw, opts.Into)
+			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
 			if existingURL != "" {
@@ -192,7 +209,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		if IsCommitSHA(cloneBranch) {
 			return nil, errTrackedNeedsBranch(cloneBranch)
 		}
-		return nil, fmt.Errorf("failed to clone repository: %w", err)
+		return nil, downloadError(source, err)
 	}
 	if isDetachedHead(clonePath) {
 		return nil, errTrackedNeedsBranch(cloneBranch)
@@ -250,7 +267,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	if replacing {
-		// Keep the old repo until the new one is in place, as swapStagedIntoSource does.
+		// Keep the old repo until the new one is in place, as SwapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)
 		if err := src.Rename(destRel, backup); err != nil {
 			return nil, fmt.Errorf("failed to move the existing repo aside: %w", err)
@@ -282,14 +299,124 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	return result, nil
 }
 
+// sparseCheckoutPaths lists the paths a sparse checkout holds, or nil when the
+// checkout is complete.
+func sparseCheckoutPaths(repoPath string) []string {
+	// Unquoted, so a non-ASCII path compares equal to the subdir.
+	out, err := gitBytesOutput(repoPath, nil, "-c", "core.quotePath=false", "sparse-checkout", "list")
+	if err != nil {
+		return nil // "this worktree is not sparse"
+	}
+	var paths []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if p := sparseRel(strings.TrimSpace(line)); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+// sparseHolds reports whether a sparse checkout of the held paths has subdir.
+// It reads the paths, not the disk: a checkout of skills/a also creates
+// skills, and an update can remove a held folder upstream dropped.
+func sparseHolds(held []string, subdir string) bool {
+	subdir = sparseRel(subdir)
+	if subdir == "" {
+		return false // never the whole repository
+	}
+	for _, p := range held {
+		if sparseCovers(p, subdir) {
+			return true
+		}
+	}
+	return false
+}
+
+// sparseCovers reports whether a checkout of dir holds p.
+func sparseCovers(dir, p string) bool {
+	return p == dir || strings.HasPrefix(p, dir+"/")
+}
+
+// sparseRel puts a subdirectory in one form for comparing, the form git
+// lists sparse paths in; empty for the whole repository.
+func sparseRel(subdir string) string {
+	s := strings.Trim(strings.ReplaceAll(subdir, "\\", "/"), "/")
+	if s == "" {
+		return ""
+	}
+	return path.Clean(s)
+}
+
+// droppedSparsePaths lists the held paths a checkout of subdir would not hold;
+// a checkout of the whole repository holds them all.
+func droppedSparsePaths(held []string, subdir string) []string {
+	subdir = sparseRel(subdir)
+	if subdir == "" {
+		return nil
+	}
+	var dropped []string
+	for _, p := range held {
+		if !sparseCovers(subdir, p) {
+			dropped = append(dropped, p)
+		}
+	}
+	return dropped
+}
+
+// TrackedPartMissingError refuses to track a part of a repository that the
+// existing sparse checkout of it does not hold (#1262). Skipping it as already
+// installed would install nothing, and the --force that message suggested
+// drops what the checkout held.
+type TrackedPartMissingError struct {
+	Repo    string   // the tracked repo folder, such as _owner-repo
+	Held    []string // the subdirectories the checkout holds
+	Want    string   // the requested subdirectory; empty for the whole repository
+	Dropped []string // the held subdirectories replacing the checkout removes
+	plain   string   // the command that installs Want without --track
+	force   string   // the command that replaces the tracked repo
+}
+
+func (e *TrackedPartMissingError) Error() string {
+	want := e.Want
+	if want == "" {
+		want = "the whole repository"
+	}
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run it without --track: %s. To replace the tracked repo with it: %s",
+		e.Repo, strings.Join(e.Held, ", "), want, want, e.plain, e.force)
+	if len(e.Dropped) > 0 {
+		msg += fmt.Sprintf(" (it will no longer hold %s)", strings.Join(e.Dropped, ", "))
+	}
+	return msg
+}
+
+func otherSubdirError(source *Source, into, trackedName string, held []string) error {
+	return &TrackedPartMissingError{
+		Repo:    trackedName,
+		Held:    held,
+		Want:    sparseRel(source.Subdir),
+		Dropped: droppedSparsePaths(held, source.Subdir),
+		plain:   strings.TrimSuffix(buildForceHint(source.Raw, into), " --force"),
+		force:   trackForceHint(source.Raw, into),
+	}
+}
+
+// trackForceHint is the command that replaces a tracked repo.
+func trackForceHint(rawSource, into string) string {
+	return strings.Replace(buildForceHint(rawSource, into), " --force", " --track --force", 1)
+}
+
 func errTrackedNeedsBranch(ref string) error {
 	return fmt.Errorf("tracked repos must follow a branch; %q is a tag or commit — install without --track to pin it", ref)
 }
 
 // updateTrackedRepo performs git pull on an existing tracked repo
-func updateTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
+func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
 	if !IsGitRepo(repoPath) {
 		return nil, fmt.Errorf("'%s' is not a git repository", repoPath)
+	}
+	// A pull would merge upstream into the checked-out branch (#1172).
+	if branch, tracked, off := OffTrackedBranch(sourceDir, repoPath); off {
+		return nil, fmt.Errorf("'%s' is not on its tracked branch (%s); switch back to update it", result.RepoName, OffBranchReason(branch, tracked))
 	}
 
 	if opts.DryRun {
@@ -353,7 +480,7 @@ func cloneRepoFull(url, destPath, branch string, onProgress ProgressCallback) er
 	if branch != "" {
 		args = append(args, "--branch", branch)
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 	return runGitCommandWithProgress(args, "", authEnv(url), onProgress)
 }
 
@@ -453,7 +580,7 @@ func cloneTrackedRepoWithEnv(url, subdir, destPath, branch string, extraEnv []st
 	} else {
 		args = append(args, "--quiet")
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 
 	err := runGitCommandWithProgress(args, "", extraEnv, onProgress)
 	if err == nil {

@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mcpApi, type MCPMutation } from '../../api/mcp';
-import { Folder, Lock, TriangleAlert, X } from 'lucide-react';
+import { Folder, Lock, TriangleAlert } from 'lucide-react';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import CodeView from '../CodeView';
 import CopyButton from '../CopyButton';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import IconButton from '../IconButton';
 import Spinner from '../Spinner';
 import { useT, plural } from '../../i18n';
 import { inside, targetLabel, toolGapKey } from './mcpView';
@@ -25,11 +25,32 @@ const formatOf = (path: string) =>
     path.split('.').pop()?.toLowerCase() ?? ''
   ];
 
+/** Says the view is read-only; a dialog puts it in its footer, beside its buttons. */
+export function MCPConfigHint() {
+  const t = useT();
+  return (
+    <span className="flex flex-1 items-center gap-1.5 text-xs text-ink-3">
+      <Lock size={13} aria-hidden="true" className="shrink-0" />
+      {t('mcp.viewConfigHint')}
+    </span>
+  );
+}
+
 /**
  * What Sync would write for one server, per Agent. Read only on purpose: the source keeps
  * secrets as references, and an editable native view would invite pasting them back in as plain text.
  */
-export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
+export default function MCPConfigView({
+  mutation,
+  fill = false,
+}: {
+  mutation: MCPMutation;
+  /**
+   * Takes the height of its sized dialog body: the list and the file stretch to it and scroll
+   * inside, and the dialog's footer carries MCPConfigHint.
+   */
+  fill?: boolean;
+}) {
   const t = useT();
   const { isProjectMode, projectRoot } = useAppContext();
   const sourcePath = useMcpQuery().data?.source.path;
@@ -155,9 +176,9 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
           <span className="flex-1">{(view.error as Error).message}</span>
         </div>
       )}
-      <div className="flex items-start gap-4">
+      <div className={`flex gap-4 ${fill ? 'min-h-0 flex-1 !shrink' : 'items-start'}`}>
         <div
-          className="mt-2 flex max-h-[420px] w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto"
+          className={`mt-2 flex w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto ${fill ? '' : 'max-h-[420px]'}`}
           onKeyDown={move}
         >
           {item(
@@ -179,8 +200,8 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
             ),
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <div className="flex min-h-8 items-center gap-2.5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex min-h-8 shrink-0 items-center gap-2.5">
             {shown === SOURCE ? (
               <Folder size={16} className="shrink-0 text-ink-2" aria-hidden="true" />
             ) : (
@@ -217,15 +238,12 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
             <CodeView
               content={content}
               lang={shown === SOURCE ? 'json' : (path ?? '')}
-              className="max-h-[420px]"
+              className={fill ? 'min-h-0 flex-1' : 'max-h-[420px]'}
             />
           )}
         </div>
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-ink-3">
-        <Lock size={13} aria-hidden="true" className="shrink-0" />
-        {t('mcp.viewConfigHint')}
-      </p>
+      {!fill && <MCPConfigHint />}
     </>
   );
 }
@@ -247,17 +265,18 @@ export function MCPConfigDialog({
       ariaLabel={t('mcp.viewConfig')}
       className="!max-w-[880px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{t('mcp.viewConfig')}</h2>
-          <p className="truncate font-mono text-xs text-ink-3">{mutation.name}</p>
-        </div>
-        <IconButton icon={<X size={16} />} label={t('common.close')} onClick={onClose} />
-      </div>
-      <div className="db">
-        <MCPConfigView mutation={mutation} />
+      <DialogHeader
+        title={t('mcp.viewConfig')}
+        subtitle={mutation.name}
+        subtitleProps={{ className: 'truncate font-mono text-xs text-ink-3' }}
+        onClose={onClose}
+      />
+      {/* The server dialog's height, so the file has the same room wherever the view opens. */}
+      <div className="db h-[600px]">
+        <MCPConfigView mutation={mutation} fill />
       </div>
       <div className="df">
+        <MCPConfigHint />
         <Button variant="ghost" onClick={onClose}>
           {t('common.close')}
         </Button>

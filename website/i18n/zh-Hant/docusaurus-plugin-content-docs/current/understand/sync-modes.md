@@ -187,7 +187,9 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode 建立且未被編輯的副本，會在這次 sync 中被替換為連結，不需要 `--force`。其他項目會保留，直到執行 `sync --force`：自建的資料夾（manifest 沒有記錄），以及 copy mode 建立後被編輯過的副本。為 `prefixed` naming 而被 copy mode 改寫 `name:` 的副本，也視為已編輯。若在同一次 sync 中同時變更 `target_naming`，副本會有新的項目名稱，因此不論是否編輯過，都會被當成孤兒項目移除；一般 `sync` 的備份中會保留它。
+copy mode 建立且未被編輯的副本，會在這次 sync 中被替換為連結，不需要 `--force`。其他項目會保留，直到執行 `sync --force`：自建的資料夾（manifest 沒有記錄），以及 copy mode 建立後被編輯過，或被放入 `.git` 資料夾的副本。為 `prefixed` naming 而被 copy mode 改寫 `name:` 的副本，也視為已編輯。若在同一次 sync 中同時變更 `target_naming`，副本會有新的項目名稱，因此不論是否編輯過，都會被當成孤兒項目移除；一般 `sync` 的備份中會保留它。
+
+切換到 symlink mode 時，整個 target 資料夾會被替換為連結。skillshare 建立的連結和未被編輯的副本會被移除，你自己的檔案會移入 source。如果 target 中的檔案與 source 的版本不同，或有已被移動或解除安裝的 skill 的已編輯副本，或有連結指向 source 以外的資料夾，sync 會在做任何變更之前停止，並列出它們的名稱。請把你的修改複製到 source 後再次 sync，或執行 `sync --force` 保留 source 的版本。source 中沒有對應項目的連結需要手動刪除。copy mode 為 `prefixed` naming 改寫的 `name:` 不算編輯，除非 source 的 skill 在建立該副本後有變更。副本中的 `.git` 資料夾是你自己的檔案：它會移入 source；如果 source 的相同位置已有 `.git`，sync 會停止。
 
 ### 依 target 覆寫（建議做法）
 
@@ -260,13 +262,13 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** 遵循 [Agent Skills specification](https://agentskills.io/specification)，該規範要求 SKILL.md 的 `name` 欄位須與父層目錄名稱相符。合法的名稱最多 64 個字元，只能包含小寫字母（任何文字系統皆可）、數字與單一連字號，且不能以 `-` 開頭或結尾；不允許底線。名稱不合法或有名稱衝突的 skills 會顯示警告並被略過。
+**Standard mode** 遵循 [Agent Skills specification](https://agentskills.io/specification)，該規範要求 SKILL.md 的 `name` 欄位須與父層目錄名稱相符。合法的名稱最多 64 個字元，只能包含小寫字母（任何文字系統皆可）、數字與單一連字號，且不能以 `-` 開頭或結尾；不允許底線。名稱不合法的 skills 會顯示警告並被略過。同名的 skills 會改用完整路徑名稱同步，與 `flat` 相同（`_team-a__ui`、`_team-b__ui`），所以不會有任何一個被丟掉；位於 source 最上層的 skill 會保留原名，因為那就是它的完整路徑。少數情況下完整路徑名稱剛好是另一個 skill 的名稱，sync 會發出警告並略過那個 skill。依 `name:` 載入 skills 的工具仍會看到兩個 `ui`，因此請為其中一個改名（資料夾和 `SKILL.md` 中的名稱一起改），或調整 filters，讓每個都有自己的名稱。
 
-**Prefixed mode** 適用於含有同名 skill 的 tracked repo。在 `standard` 下，來自不同 repo 的兩個 `prototype` skill 會衝突而都被略過；在 `prefixed` 下，tracked repo 內的每個 skill 都會變成 `<repo>-<name>`，因此兩者都能送達工具。`<repo>` 是 tracked repo 資料夾名稱去掉開頭的 `_`、轉為小寫，並把字母與數字（任何文字系統）以外的字元替換為 `-` 的結果。加上前綴的名稱既用作資料夾名稱，也會寫入複製出的 `SKILL.md` 的 `name:`；source 不會被修改。
+**Prefixed mode** 適用於含有同名 skill 的 tracked repo。在 `standard` 下，來自不同 repo 的兩個 `prototype` skill 名稱相同，因此兩者都會改用完整路徑名稱；在 `prefixed` 下，tracked repo 內的每個 skill 都會變成 `<repo>-<name>`，因此兩者都能送達工具。`<repo>` 是 tracked repo 資料夾名稱去掉開頭的 `_`、轉為小寫，並把字母與數字（任何文字系統）以外的字元替換為 `-` 的結果。加上前綴的名稱既用作資料夾名稱，也會寫入複製出的 `SKILL.md` 的 `name:`；source 不會被修改。
 
 - 名稱已經以 repo 名稱開頭時，不會重複加前綴：`_bmad/skills/bmad-ux` 仍是 `bmad-ux`。
 - 不在 tracked repo 內的 skill 維持原名。
-- source skill 的 `name:` 必須符合 `standard` 的命名規則，但不必與資料夾名稱相同，因為複本的 `name:` 會被改寫：本身就是 skill 的 tracked repo（`_ooux`，`name: ooux`）會以 `ooux` 同步。sync 會列出以這種方式命名的 skill。加上前綴後的名稱超過 64 個字元時會顯示警告並被略過，仍然衝突的名稱與 `standard` 一樣被略過。tracked skill 無法在 `SKILL.md` 中改名，因此 sync 會建議重新命名另一個 skill，或以 `--name` 重新 track 該 repo。
+- source skill 的 `name:` 必須符合 `standard` 的命名規則，但不必與資料夾名稱相同，因為複本的 `name:` 會被改寫：本身就是 skill 的 tracked repo（`_ooux`，`name: ooux`）會以 `ooux` 同步。sync 會列出以這種方式命名的 skill。加上前綴後的名稱超過 64 個字元時會顯示警告並被略過，仍然衝突的名稱與 `standard` 一樣改用完整路徑名稱。tracked skill 無法在 `SKILL.md` 中改名，因此 sync 會建議重新命名另一個 skill，或以 `--name` 重新 track 該 repo。
 - 想要更短的前綴，可以用較短的名稱 track repo：`skillshare install <repo> --track --name mp` 會得到 `mp-prototype`。
 - 指向同層 skill 的相對連結（`../other-skill/`）不會被改寫，與 copy mode 下的 `flat` 相同。
 - 該名稱就是工具中顯示的名稱；在 Claude Code 中它是 slash command，例如 `/mattpocock-skills-prototype`。
@@ -319,7 +321,7 @@ $ skillshare sync
 ```
 
 :::info Agents 遵循相同的模式
-所有三種模式（merge、copy、symlink）同樣適用於 agent 同步。Agent 的孤兒清理、依 target 的 include/exclude 過濾，以及 mode 轉換的行為都與 skills 相同 — 唯一的差別是 agents 是單一 `.md` 檔案，而非目錄。支援 agent 的 targets（Claude、Cursor、Augment、OpenCode）在各自的 `agents:` 子欄位中遵循相同的 `mode` 設定。詳情請見 [Agents](./agents.md)。
+所有三種模式（merge、copy、symlink）同樣適用於 agent 同步。Agent 的孤兒清理、依 target 的 include/exclude 過濾，以及 mode 轉換的行為都與 skills 相同 — 唯一的差別是 agents 是單一 `.md` 檔案，而非目錄。[支援 agent 的 targets](/docs/understand/agents#supported-targets)在各自的 `agents:` 子欄位中遵循相同的 `mode` 設定。詳情請見 [Agents](./agents.md)。
 :::
 
 ---

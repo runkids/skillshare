@@ -30,6 +30,7 @@ import { messagesByLocale, useT, plural } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import { fileName, shortenHome } from '../../lib/paths';
 import { bulkGhost } from '../../lib/exitGhost';
+import { SwitchMark } from '../Switch';
 
 type T = ReturnType<typeof useT>;
 type Pending = Record<string, boolean>;
@@ -163,35 +164,35 @@ function ExtensionsView({
           </span>
         </div>
       )}
-      {view.readOnly && (
-        <div className="ss-note warn">
-          <Lock size={16} />
-          <div className="min-w-0 flex-1">
-            {t('targetDetail.ompExtensions.readOnly', { name })}
-            {view.reasons.length > 0 && (
-              <ul className="mt-1 list-disc pl-4">
-                {view.reasons.map((r) => (
-                  <li key={r}>{guidance(r, t)}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
       {view.warnings.map((w) => (
         <div key={w} className="ss-note warn" role="alert">
           <AlertCircle size={16} />
           <span className="flex-1">{guidance(w, t)}</span>
         </div>
       ))}
+      {/* Read-only is a normal state here, so it is one quiet line; the reasons wait in the tooltip. */}
       <p className="flex items-center gap-1.5 text-[13px] text-ink-2">
+        {view.readOnly && <Lock size={14} className="shrink-0 text-ink-3" aria-hidden />}
         <span>
-          {t('targetDetail.ompExtensions.hint', { name, path: shortenHome(view.settingsPath) })}
+          {t(
+            view.readOnly
+              ? 'targetDetail.ompExtensions.readOnly'
+              : 'targetDetail.ompExtensions.hint',
+            { name, path: shortenHome(view.settingsPath) },
+          )}
         </span>
+        {/* The tooltip shows only on hover or focus; screen readers get the reasons here. */}
+        {view.readOnly && (
+          <span className="sr-only">{view.reasons.map((r) => guidance(r, t)).join(' ')}</span>
+        )}
         <Tooltip
           content={
             <span className="flex flex-col gap-2">
-              <span>{t('targetDetail.ompExtensions.switchHint')}</span>
+              {view.readOnly ? (
+                view.reasons.map((r) => <span key={r}>{guidance(r, t)}</span>)
+              ) : (
+                <span>{t('targetDetail.ompExtensions.switchHint')}</span>
+              )}
               <span>{t('targetDetail.ompExtensions.footer')}</span>
             </span>
           }
@@ -377,7 +378,8 @@ function ExtensionGroup({
         <span className="shrink-0 text-[13px] text-ink-2">
           {t('targetDetail.piExtensions.summary', { on, total: group.rows.length })}
         </span>
-        {locked && (
+        {/* The page already says when everything is read-only. */}
+        {locked && !readOnly && (
           <span className="ss-tag shrink-0">
             <Lock size={11} />
             {t('targetDetail.ompExtensions.readOnlyTag')}
@@ -495,9 +497,7 @@ function Row({
           className="grid h-8 w-[38px] shrink-0 place-items-center"
           onClick={onFlip}
         >
-          <span className={`ss-sw ${on ? 'on' : ''}`}>
-            <i />
-          </span>
+          <SwitchMark checked={on} />
         </button>
       ) : (
         <span

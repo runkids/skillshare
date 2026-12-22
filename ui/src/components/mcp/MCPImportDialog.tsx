@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { Braces, Check, Download, FileUp, Info, Plus, X } from 'lucide-react';
+import { Braces, Check, Download, FileUp, Info, Plus } from 'lucide-react';
 import {
   mcpApi,
   mcpTargets,
@@ -15,6 +15,7 @@ import { piOptionsError } from './mcpServerDraft';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import CodeEditor from '../CodeEditor';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import { Checkbox, Select } from '../Input';
@@ -30,6 +31,7 @@ import {
   otherConflicts,
   targetLabel,
   parsePiOptions,
+  sameTargets,
 } from './mcpView';
 import { MCPTargetOrder } from './targetOrder';
 import type { AddMode } from './mcpServerDraft';
@@ -162,10 +164,7 @@ function importSelection({
     candidates.some((c) => c.problems.length || c.warnings.length || exists(c));
 
   // An import that matches the inherited targets keeps inheriting them, like the server dialog
-  const inherited =
-    targets.length > 0 &&
-    targets.length === defaultTargets.length &&
-    targets.every((x) => defaultTargets.includes(x));
+  const inherited = targets.length > 0 && sameTargets(targets, defaultTargets);
   // A pasted snippet is a new server and may stay in Skillshare only. Importing from an Agent
   // takes over the entry that Agent has, so it still needs somewhere to write.
   const needsTarget = tab === 'target' && targets.length === 0;
@@ -695,23 +694,12 @@ export default function MCPImportDialog(props: Props) {
       ariaLabel={title}
       className="!max-w-[880px]"
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">
-            {t(adding ? 'mcp.pasteSubtitle' : 'mcp.importSubtitle')}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={saving}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={t(adding ? 'mcp.pasteSubtitle' : 'mcp.importSubtitle')}
+        onClose={onClose}
+        closeDisabled={saving}
+      />
       <div className="db">
         {onMode && (
           <SegmentedControl<AddMode>

@@ -210,6 +210,31 @@ func TestScanSkill_NonExistent(t *testing.T) {
 	}
 }
 
+func TestScanSkill_DynamicCodeExecRegexVariable(t *testing.T) {
+	dir := t.TempDir()
+	writeFile := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("SKILL.md", "---\nname: css\n---\n# CSS\n")
+	writeFile("live.mjs", "const urlRe = /url\\((.+?)\\)/g;\nwhile ((m = urlRe.exec(css))) urls.add(m[1]);\n")
+	writeFile("run.mjs", "const re = /x/;\nfunction run(re) { return re.exec(cmd) }\n")
+	result, err := ScanSkill(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]bool{}
+	for _, f := range result.Findings {
+		if f.RuleID == "dynamic-code-exec-0" {
+			files[f.File] = true
+		}
+	}
+	if files["live.mjs"] || !files["run.mjs"] {
+		t.Errorf("dynamic-code-exec-0 in %v, want run.mjs only", files)
+	}
+}
+
 func TestIsScannable(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -223,6 +248,12 @@ func TestIsScannable(t *testing.T) {
 		{"python", "script.py", true},
 		{"go", "main.go", true},
 		{"swift", "ViewModel.swift", true},
+		{"es module", "run.mjs", true},
+		{"commonjs module", "run.cjs", true},
+		{"typescript module", "run.mts", true},
+		{"typescript commonjs", "run.cts", true},
+		{"jsx", "App.jsx", true},
+		{"tsx", "App.tsx", true},
 		{"no extension", "Makefile", true},
 		{"png", "image.png", false},
 		{"jpg", "photo.jpg", false},

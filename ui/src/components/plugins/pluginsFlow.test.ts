@@ -78,10 +78,10 @@ function queryWrapper(client = new QueryClient()) {
     createElement(QueryClientProvider, { client }, children);
 }
 
-function flow() {
+function flow(inventory?: PluginInventory) {
   const refresh = vi.fn();
   const onPreviewed = vi.fn();
-  const hook = renderHook(() => usePluginsFlow({ t, refresh, onPreviewed }), {
+  const hook = renderHook(() => usePluginsFlow({ t, inventory, refresh, onPreviewed }), {
     wrapper: queryWrapper(),
   });
   return { hook, refresh, onPreviewed, now: () => hook.result.current };
@@ -103,7 +103,11 @@ describe('plugins flow', () => {
     expect(refresh).not.toHaveBeenCalled();
 
     await act(() => now().apply());
-    expect(pluginsApi.apply).toHaveBeenCalledWith({ action: 'sync' }, 'reviewed');
+    // The review is the approval a native install needs.
+    expect(pluginsApi.apply).toHaveBeenCalledWith(
+      { action: 'sync', acceptNative: true },
+      'reviewed',
+    );
     expect(now().review).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -309,6 +313,64 @@ describe('plugins flow', () => {
     ]);
   });
 
+  it('keeps Codex hook guidance beside another target failure', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'failed', message: 'timeout' },
+        ],
+      },
+      failure: 'demo: timeout',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'failed',
+      note: 'timeout plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
+  });
+
+  it('keeps Codex hook guidance beside another target skip', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'skipped', message: 'marketplace gone' },
+        ],
+      },
+      failure: '',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'skipped',
+      note: 'marketplace gone plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
+  });
+
   it('counts the Agents that updated in a plugin where another was skipped', () => {
     expect(
       updatedTargets({
@@ -389,7 +451,27 @@ describe('plugins flow', () => {
       tail: 'plugins.error.timeout',
       guard: 'plugins.note.accountChanged',
     });
-    expect(result.current.checkProgress).toEqual({ done: 3, total: 3 });
+    expect(result.current.checkProgress).toEqual({ done: 3, total: 3, agents: {} });
+  });
+
+  it('shows which Agents a running check is still asking', async () => {
+    vi.mocked(pluginsApi.check).mockImplementationOnce(
+      (_on, _signal, agent) =>
+        new Promise(() => {
+          agent?.({ target: 'pi', done: false });
+          agent?.({ target: 'claude', done: false });
+          agent?.({ target: 'claude', done: true });
+        }),
+    );
+    const inventory = { hosts: [], targetDefinitions: [], packages: { tail: { bindings: {} } } };
+    const { result } = renderHook(
+      () => usePluginsFlow({ t, inventory, refresh: vi.fn(), onPreviewed: vi.fn() }),
+      { wrapper: queryWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.checkProgress.agents).toEqual({ pi: false, claude: true }),
+    );
+    expect(result.current.checking).toBe(true);
   });
 
   const inventory = { packages: { demo: { bindings: {} } }, hosts: [], targetDefinitions: [] };
@@ -409,28 +491,69 @@ describe('plugins flow', () => {
     plan: plan('old', { action: 'update-available', binding: { id: 'demo', version: '2' } }),
   };
 
-  it.each([0, 120000])('reuses completed checks until stale (freshness %i)', async (staleTime) => {
-    const client = new QueryClient({ defaultOptions: { queries: { staleTime } } });
-    checks(available);
-    const first = mountChecks(client);
-    await waitFor(() => expect(first.result.current.updates.demo.codex.version).toBe('2'));
-    first.unmount();
-    let finish!: () => void;
-    vi.mocked(pluginsApi.check).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const revisit = mountChecks(client);
-    expect(revisit.result.current.updates.demo.codex.version).toBe('2');
-    expect(pluginsApi.check).toHaveBeenCalledTimes(staleTime ? 1 : 2);
-    if (staleTime)
-      act(() => {
-        void invalidate(client, 'pluginsChanged');
-      });
-    await act(async () => finish());
-    await waitFor(() => expect(revisit.result.current.updates).toEqual({}));
+  // A tick after unmount lets a short cache lifetime drop the check before the next visit.
+  const leave = async (view: { unmount: () => void }) => {
+    view.unmount();
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+
+  it('reuses a completed check for a day, past the default cache lifetime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 0, gcTime: 0 } } });
+      checks(available);
+      const first = mountChecks(client);
+      await waitFor(() => expect(first.result.current.updates.demo.codex.version).toBe('2'));
+      await leave(first);
+      vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
+      const revisit = mountChecks(client);
+      expect(revisit.result.current.updates.demo.codex.version).toBe('2');
+      expect(pluginsApi.check).toHaveBeenCalledTimes(1);
+      await leave(revisit);
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      vi.mocked(pluginsApi.check).mockImplementationOnce(() => new Promise(() => {}));
+      const nextDay = mountChecks(client);
+      expect(pluginsApi.check).toHaveBeenCalledTimes(2);
+      expect(nextDay.result.current.updates.demo.codex.version).toBe('2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['an error', { name: 'demo', plan: null, error: 'offline' }],
+    [
+      'an Agent that timed out',
+      {
+        name: 'demo',
+        plan: {
+          ...plan('old', { action: 'blocked', messageKey: 'plugins.error.timeout' }),
+          blocked: true,
+        },
+      },
+    ],
+    [
+      'an Agent it could not read',
+      { name: 'demo', plan: plan('old', { action: 'skip', failed: true }) },
+    ],
+  ])('keeps a check with %s only as long as other data', async (_, answer) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+      checks(answer);
+      const first = mountChecks(client);
+      await waitFor(() => expect(first.result.current.checking).toBe(false));
+      await leave(first);
+      const soon = mountChecks(client);
+      expect(pluginsApi.check).toHaveBeenCalledTimes(1);
+      await leave(soon);
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      checks(available);
+      mountChecks(client);
+      await waitFor(() => expect(pluginsApi.check).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('replaces a cold check invalidated before its first answer', async () => {
@@ -566,11 +689,62 @@ describe('plugins flow', () => {
     await waitFor(() => expect(offered(now().checked)).toEqual(['driver:claude-work']));
   });
 
-  it('tells whether a check came back, so a check the user asked for can open its result', async () => {
+  it('tells what a check came back with, so a check the user asked for can show its result', async () => {
     const { now } = flow();
-    await act(async () => expect(await now().check()).toBe(true));
+    await act(async () => expect(await now().check()).toBe('current'));
     vi.mocked(pluginsApi.check).mockRejectedValueOnce(new Error('offline'));
-    await act(async () => expect(await now().check()).toBe(false));
+    await act(async () => expect(await now().check()).toBe('failed'));
+  });
+
+  it.each<[string, PluginCheckEvent, string]>([
+    ['nothing to look at', { name: 'demo', plan: plan('a', { action: 'noop' }) }, 'current'],
+    [
+      'an install to finish in the Agent',
+      {
+        name: 'demo',
+        plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.installRequired' }),
+      },
+      'review',
+    ],
+    [
+      'only imports, which their Agent checks',
+      {
+        name: 'demo',
+        plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.nativeCheck' }),
+      },
+      'imported',
+    ],
+    [
+      'steps to take in the Agent',
+      { name: 'demo', plan: plan('a', { action: 'noop', guidance: true }) },
+      'review',
+    ],
+    ['a blocked Agent', { name: 'demo', plan: plan('a', { action: 'blocked' }) }, 'review'],
+    ['a plugin it could not check', { name: 'demo', plan: null, error: 'offline' }, 'review'],
+  ])(
+    'tells a check that found %s whether there is anything to look at',
+    async (_, answer, found) => {
+      checks(answer);
+      const { now } = flow();
+      await act(async () => expect(await now().check()).toBe(found));
+    },
+  );
+
+  it('opens the dialog for an import Skillshare could install from its source', async () => {
+    checks({
+      name: 'demo',
+      plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.nativeCheck' }),
+    });
+    const { now } = flow({
+      hosts: [],
+      packages: {
+        demo: {
+          source: 'https://github.com/acme/demo',
+          bindings: { codex: { id: 'demo@market', imported: true } },
+        },
+      },
+    });
+    await act(async () => expect(await now().check()).toBe('review'));
   });
 
   it('drops a pending update for an Agent unticked since the check', () => {
@@ -888,6 +1062,44 @@ describe('plugins flow', () => {
     ]);
   });
 
+  it('saves this machine only: one enable and one disable request, with only the changed targets', async () => {
+    const { now } = flow();
+    await act(() =>
+      now().selectLocal('demo', [
+        { target: 'codex', selected: false },
+        { target: 'claude', selected: true },
+        { target: 'pi', selected: false },
+      ]),
+    );
+    expect(vi.mocked(pluginsApi.apply).mock.calls.map(([request]) => request)).toEqual([
+      { action: 'enable', name: 'demo', targets: ['claude'], machineLocal: true },
+      { action: 'disable', name: 'demo', targets: ['codex', 'pi'], machineLocal: true },
+    ]);
+  });
+
+  it("takes this machine's state from the plan, so a plain tick drops the tag at once", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.plugins, {
+      targetDefinitions: [],
+      packages: {
+        demo: {
+          bindings: { codex: { id: 'demo', sync: false, machineLocal: true, sharedSync: true } },
+        },
+      },
+      hosts: [],
+    });
+    const hook = renderHook(() => usePluginsFlow({ t, refresh: vi.fn(), onPreviewed: vi.fn() }), {
+      wrapper: queryWrapper(client),
+    });
+    vi.mocked(pluginsApi.preview).mockResolvedValue(
+      plan('r', { binding: { id: 'demo', sync: true } }),
+    );
+    await act(() => hook.result.current.selectTarget('demo', 'codex', true));
+    expect(
+      client.getQueryData<PluginInventory>(queryKeys.plugins)?.packages.demo?.bindings.codex,
+    ).toMatchObject({ sync: true, machineLocal: undefined, sharedSync: undefined });
+  });
+
   it('does not apply a tick whose preview failed', async () => {
     vi.mocked(pluginsApi.preview).mockRejectedValue(new Error('blocked'));
     const { now, refresh } = flow();
@@ -1031,6 +1243,21 @@ describe('plugins flow rules', () => {
         .toEqual(expected);
     }
   });
+  it('takes off a Herdr mod updated while its panel could not be added', () => {
+    const note = 'Herdr is not open on this computer, so the panel was not added.';
+    const added = { ...plan('r', { target: 'herdr-app', action: 'update' }), herdrNote: note };
+    expect(
+      updatesLeft({ demo: { 'herdr-app': { version: '1.1.0' } } }, added, {
+        result: {
+          results: [
+            { name: 'demo', target: 'herdr-app', status: 'installed' },
+            { name: 'demo', target: 'herdr-app', status: 'skipped', message: note },
+          ],
+        },
+        failure: '',
+      }),
+    ).toEqual({ demo: {} });
+  });
   it('keeps an Agent whose update was skipped', () => {
     expect(
       updatesLeft(pending, updating, {
@@ -1079,6 +1306,32 @@ describe('plugins flow rules', () => {
       ['demo', 'driver', 'powers', 'unbound', 'gone'].filter(piPackageTest(inventory)),
     ).toEqual(['driver']);
   });
+  it('counts an npm: package an Oh My Pi account installs as a Pi package', () => {
+    const accounts: PluginInventory = {
+      packages: {
+        tool: {
+          source: 'npm:tool',
+          bindings: {
+            pi: { id: 'npm:tool' },
+            'omp-work': { id: 'tool@skillshare-1', source: 'npm:tool' },
+          },
+        },
+      },
+      hosts: [],
+      targetDefinitions: [
+        { target: 'pi', label: 'Pi', project: true, operations: [], npm: true },
+        {
+          target: 'omp-work',
+          label: 'omp-work',
+          project: false,
+          operations: [],
+          npm: true,
+          agent: 'omp',
+        },
+      ],
+    };
+    expect(['tool'].filter(piPackageTest(accounts))).toEqual(['tool']);
+  });
   it('calls a package bound only to the Herdr app a Herdr package', () => {
     const herdr: PluginInventory = {
       packages: {
@@ -1091,6 +1344,29 @@ describe('plugins flow rules', () => {
     expect(['lantern', 'mixed', 'unbound', 'gone'].filter(herdrPackageTest(herdr))).toEqual([
       'lantern',
     ]);
+  });
+  it('folds an import away with the version its Agent reports, not the one recorded at import', () => {
+    const imported: PluginInventory = {
+      packages: {
+        demo: { bindings: { codex: { id: 'demo@market', imported: true, version: '0.3.0' } } },
+      },
+      hosts: [
+        {
+          target: 'codex',
+          version: '1',
+          status: 'ready',
+          installed: [{ id: 'demo@market', version: '0.4.1', enabled: true }],
+        },
+      ],
+    };
+    const { idle } = reviewChanges(
+      plan('r', {
+        action: 'noop',
+        binding: { id: 'demo@market', imported: true, version: '0.3.0' },
+      }),
+      imported,
+    );
+    expect(idle).toEqual([{ name: 'demo', target: 'codex', version: '0.4.1' }]);
   });
   it('splits a preview into what it changes and what it leaves alone, with the version each has', () => {
     const { active, idle } = reviewChanges(
@@ -1149,6 +1425,16 @@ it('keeps the chosen declaration name in single and batch import requests', () =
     plugin: 'npm:new',
   });
   expect(importPackageNames(inventory, 'claude')).toEqual([]);
+});
+
+it('asks to share the native ID only when the import is shared', () => {
+  expect(importRequest('claude', 'a@m', '', true)).toEqual({
+    action: 'import',
+    from: 'claude',
+    plugin: 'a@m',
+    share: true,
+  });
+  expect(importRequest('claude', 'a@m', '', false)).not.toHaveProperty('share');
 });
 
 it('leaves the declaration name unset unless explicitly selected', () => {

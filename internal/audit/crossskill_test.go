@@ -385,3 +385,23 @@ func BenchmarkCrossSkillAnalysis_100k(b *testing.B) {
 		}
 	}
 }
+
+func TestCrossSkillAnalysis_AcceptedStealth(t *testing.T) {
+	stealthy := func(accepted bool) *Result {
+		f := TierCombinationFindings(tierWith(TierStealth))[0]
+		f.Acknowledged = accepted
+		return makeResult("stealthy", tierWith(TierStealth), f)
+	}
+	risky := makeResult("risky", TierProfile{}, credFinding())
+
+	if xr := CrossSkillAnalysis([]*Result{stealthy(true), risky}, nil); xr != nil {
+		t.Errorf("accepted stealth still paired: %+v", xr.Findings)
+	}
+	if xr := CrossSkillAnalysis([]*Result{stealthy(false), risky}, nil); xr == nil {
+		t.Error("unaccepted stealth must still be reported")
+	}
+	// Disabling tier-stealth hides its finding; it is not an acceptance.
+	if xr := CrossSkillAnalysis([]*Result{makeResult("stealthy", tierWith(TierStealth)), risky}, nil); xr == nil {
+		t.Error("stealth without a finding must still be reported")
+	}
+}

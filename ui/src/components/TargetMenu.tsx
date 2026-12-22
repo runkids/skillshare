@@ -1,10 +1,6 @@
 import { Fragment, useEffect, useRef, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight, Target } from 'lucide-react';
-import { useT } from '../i18n';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../api/client';
-import { queryKeys, staleTimes } from '../lib/queryKeys';
+import { Check, ChevronRight } from 'lucide-react';
 import { useHeldWhileClosing, useMenuPresence } from '../hooks/usePresence';
 
 /* ------------------------------------------------------------------ */
@@ -34,6 +30,10 @@ export interface ContextMenuItem {
   items?: ContextMenuSubItem[];
   /** Destructive action: red text, separated from the items above. */
   danger?: boolean;
+  /** An on/off option: announced as a checkbox in the menu. */
+  checked?: boolean;
+  /** A line above this item, for a group that is not destructive. */
+  separatorBefore?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -91,13 +91,33 @@ export function SkillContextMenu({
     });
   }, [open, anchorPoint, align]);
 
-  // Close on Escape (submenu first, then parent)
+  // Keyboard users land on the first item, and focus goes back to the trigger once the menu closes.
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    const node = menuRef.current;
+    node?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
+    return () => {
+      if (!node?.isConnected || node.contains(document.activeElement)) back?.focus();
+    };
+  }, [open]);
+
+  // Close on Escape (submenu first, then parent); arrows move between items
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (expandedKey) setExpandedKey(null);
         else onClose();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const list = [
+          ...(menuRef.current?.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]') ?? []),
+        ];
+        if (list.length === 0) return;
+        e.preventDefault();
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        list[(at + step + list.length) % list.length].focus();
       }
     };
     document.addEventListener('keydown', handler);
@@ -142,7 +162,9 @@ export function SkillContextMenu({
       >
         {shownItems.map((item, i) => (
           <Fragment key={item.key}>
-            {item.danger && !shownItems[i - 1]?.danger && i > 0 && <hr />}
+            {((item.danger && !shownItems[i - 1]?.danger) || item.separatorBefore) && i > 0 && (
+              <hr />
+            )}
             {item.items ? (
               <SubmenuTrigger
                 item={item}
@@ -158,9 +180,16 @@ export function SkillContextMenu({
               <button
                 type="button"
                 className={`${item.danger ? 'dng' : ''} ${item.description ? '!h-auto max-w-[340px] py-1.5' : ''}`}
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked}
                 onMouseDown={(e) => {
                   e.preventDefault();
+                  item.onSelect?.();
+                  onClose();
+                }}
+                // Enter or Space on a focused item: a mouse press already acted on mousedown.
+                onClick={(e) => {
+                  if (e.detail !== 0) return;
                   item.onSelect?.();
                   onClose();
                 }}
@@ -307,80 +336,4 @@ function SubmenuTrigger({
         )}
     </>
   );
-}
-
-/* ------------------------------------------------------------------ */
-/*  TargetMenu — convenience wrapper for "Set Target" action          */
-/* ------------------------------------------------------------------ */
-
-interface TargetMenuProps {
-  currentTargets: string[] | null; // null = All
-  isUniform?: boolean; // for folders
-  showTargets?: boolean;
-  /** Menu item label. Defaults to "Available in...". */
-  label?: string;
-  /** Additional flat action items appended after the target submenu (e.g. Uninstall). */
-  extraItems?: ContextMenuItem[];
-  /** List the targets directly instead of behind an "Available in" submenu. */
-  flat?: boolean;
-  onSelect: (target: string | null) => void;
-  anchorPoint?: { x: number; y: number };
-  open: boolean;
-  onClose: () => void;
-}
-
-export default function TargetMenu({
-  currentTargets,
-  isUniform = true,
-  showTargets = true,
-  label = 'Available in...',
-  extraItems,
-  flat = false,
-  onSelect,
-  anchorPoint,
-  open,
-  onClose,
-}: TargetMenuProps) {
-  const t = useT();
-  // The configured targets, not the known tools: a custom target is in no built-in list.
-  const { data } = useQuery({
-    queryKey: queryKeys.targets.all,
-    queryFn: () => api.listTargets(),
-    staleTime: staleTimes.targets,
-    enabled: open,
-  });
-
-  const targets = [...(data?.targets ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-  const isAllSelected = isUniform && (!currentTargets || currentTargets.length === 0);
-
-  const targetItems: ContextMenuSubItem[] = [
-    {
-      key: '__all__',
-      label: t('targetMenu.allTargets'),
-      selected: isAllSelected,
-      onSelect: () => onSelect(null),
-    },
-    ...targets.map((t) => ({
-      key: t.name,
-      label: t.name,
-      selected: isUniform && currentTargets?.length === 1 && currentTargets[0] === t.name,
-      onSelect: () => onSelect(t.name),
-    })),
-  ];
-
-  const items: ContextMenuItem[] = flat
-    ? targetItems.map((sub) => ({
-        key: sub.key,
-        label: sub.label,
-        icon: sub.selected ? <Check size={14} /> : <span />,
-        onSelect: sub.onSelect,
-      }))
-    : showTargets
-      ? [{ key: 'set-target', label, icon: <Target size={14} />, items: targetItems }]
-      : [];
-  items.push(...(extraItems ?? []));
-
-  if (items.length === 0) return null;
-
-  return <SkillContextMenu items={items} anchorPoint={anchorPoint} open={open} onClose={onClose} />;
 }

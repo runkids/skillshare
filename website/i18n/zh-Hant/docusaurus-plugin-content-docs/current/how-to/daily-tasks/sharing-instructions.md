@@ -48,6 +48,7 @@ skillshare 知道這些指示檔案：
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| crow | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | cursor | 無：User Rules 存在 Cursor 的設定裡 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
@@ -58,6 +59,7 @@ skillshare 知道這些指示檔案：
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | 是 |
+| jazz | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | 否 |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | 否 |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
@@ -74,6 +76,8 @@ skillshare 知道這些指示檔案：
 | warp | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 個字元） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
+
+設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移動；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config)。
 
 Claude、Codex 或 Pi 的[第二個帳號](../../reference/targets/configuration.md#agent-config-dir)
 會讀取自己 config 目錄中的同名檔案，例如 `~/.claude-work/CLAUDE.md`。至於其他 target，你可以
@@ -184,7 +188,7 @@ flowchart LR
 
 - antigravity 與 gemini 讀取同一個 `~/.gemini/GEMINI.md`。兩者都是 target 時，antigravity 那一列
   會跟著 gemini，無法單獨變更。
-- cline 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
+- cline、crow、jazz 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
   它們那一列會跟著 universal。
 - cursor 不會列出：它的 User Rules 存在 Cursor 的設定裡，不是檔案。
 

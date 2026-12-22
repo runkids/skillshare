@@ -480,3 +480,38 @@ func TestSyncExtraFile_ChangingPrependToAppendMovesTheBlock(t *testing.T) {
 		t.Errorf("status = %q, want synced", got)
 	}
 }
+
+func TestExtraFileChanges_AppendShowsTheBlockSyncWrites(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "v1")
+	target := filepath.Join(tgt, "CLAUDE.md")
+	os.WriteFile(target, []byte("# Mine\n"), 0644)
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("v2\n"), 0644)
+
+	got, err := ExtraFileChanges(f, "", "CLAUDE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Status != "modified" || !strings.Contains(got[0].Diff, "- v1") || !strings.Contains(got[0].Diff, "+ v2") {
+		t.Fatalf("want the block changing from v1 to v2, got %+v", got)
+	}
+	if readFile(t, target) == "" || strings.Contains(readFile(t, target), "v2") {
+		t.Fatal("showing the changes must not write the target")
+	}
+}
+
+func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "rule")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ExtraFileChanges(f, "", "CLAUDE.md")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("want no changes for a synced import, got %+v, %v", got, err)
+	}
+}

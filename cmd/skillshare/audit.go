@@ -245,6 +245,12 @@ func cmdAudit(args []string) (err error) {
 			}
 		}
 	} else if mode == modeProject {
+		if !projectConfigExists(cwd) {
+			if opts.Format == formatJSON {
+				return writeJSONError(errProjectNotInitialized)
+			}
+			return errProjectNotInitialized
+		}
 		rt, err := loadProjectRuntime(cwd)
 		if err != nil {
 			return err

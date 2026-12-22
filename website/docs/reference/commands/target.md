@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare target, which adds, removes, lists and configures sync targets, including sync mode, naming and include or exclude filters.
 ---
 
 # target
@@ -67,7 +68,13 @@ If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plu
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`). A Codex, OpenCode, Pi or OMP account syncs its skills to `<config_dir>/skills`; Claude and OpenCode also have an agents directory. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
+A Muse account keeps its plugins apart from yours only with `--data-dir`, the folder that account's Muse reads as `$XDG_DATA_HOME/muse`. With it, the account is also a [plugin target](./plugin.md#accounts):
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
 
 Removing such a target never fails because of MCP: if `mcp.targets` or a server's `targets` still names it, `skillshare target remove` removes the target and warns you to take the name out there too.
 
@@ -94,6 +101,8 @@ If another target writes to the same skills folder, such as `codex` and `univers
 If the skills folder is another tool's link (a dotfiles manager), the link stays and step 2 runs in the directory it leads to. A target whose folder leads to the same directory as another target's counts as sharing it.
 
 A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its folder is left as is.
+
+If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 
 ### target list
 
@@ -198,7 +207,7 @@ skillshare sync  # Apply changes
 | `standard` | Uses SKILL.md `name` field directly (e.g. `dev`). Follows the [Agent Skills spec](https://agentskills.io/specification). |
 | `prefixed` | Copy mode only. Like `standard`, but `name:` need not match the folder, and a skill inside a tracked repo is named `<repo>-<name>`, in the folder and in the copy's `name:` (e.g. `mattpocock-skills-prototype`). |
 
-`target --target-naming` controls how skill directories are named in targets. In `standard` and `prefixed` mode, skills with invalid or colliding names are warned and skipped. `flat` and `standard` are ignored in symlink mode. `--target-naming prefixed` is refused unless the target syncs skills in copy mode, and `--mode` refuses to leave copy mode while the target uses `prefixed`. To switch both at once, pass them together: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode` and `--target-naming` can be combined this way: they are checked together and saved once, and a value the target already has is reported as unchanged. They cannot be combined with `--skills` or the include/exclude flags; run those as separate commands. See [Target Naming](/docs/understand/sync-modes#target-naming).
+`target --target-naming` controls how skill directories are named in targets. In `standard` and `prefixed` mode, skills with invalid names are warned and skipped, and skills that share a name sync under their full path name. `flat` and `standard` are ignored in symlink mode. `--target-naming prefixed` is refused unless the target syncs skills in copy mode, and `--mode` refuses to leave copy mode while the target uses `prefixed`. To switch both at once, pass them together: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode` and `--target-naming` can be combined this way: they are checked together and saved once, and a value the target already has is reported as unchanged. They cannot be combined with `--skills` or the include/exclude flags; run those as separate commands. See [Target Naming](/docs/understand/sync-modes#target-naming).
 
 ```bash
 # Set target to copy mode (for Cursor, Copilot CLI, etc.)
@@ -282,7 +291,8 @@ Turning skills off saves `skills.enabled: false` in the config, then cleans the 
     Agents, MCP servers and instructions are still managed
   ```
 
-- **Shared folder:** if an enabled target writes to the same folder, nothing is removed.
+- **Linked folder:** if the skills folder is your own symlink to another directory, the symlink stays and the links into the source are removed from that directory.
+- **Shared folder:** if an enabled target writes to the same folder, directly or through a symlink, nothing is removed.
 
 From then on, `sync`, `diff`, `status` and `doctor` skip the target's skills; `status` and `sync` show it as `skills off`. Turn skills back on with `--skills=true`; the next `skillshare sync` syncs them again.
 
@@ -299,6 +309,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
 | `--cli <executable>` | Runs that account's plugin commands with this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
+| `--data-dir <dir>` | For a Muse account: the folder its Muse reads as `$XDG_DATA_HOME/muse`, named `muse`. Makes the account a plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
 ### target remove

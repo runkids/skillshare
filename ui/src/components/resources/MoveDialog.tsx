@@ -44,6 +44,7 @@ const KNOWN_CODES = new Set([
   'overlapping_sources',
   'same_folder',
   'name_collision',
+  'bundle_skill',
 ]);
 const known = (code?: string) => (code && KNOWN_CODES.has(code) ? code : undefined);
 const codeOf = (err: unknown) => known(err instanceof ApiError ? err.code : undefined);

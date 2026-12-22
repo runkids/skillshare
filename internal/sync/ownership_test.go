@@ -386,7 +386,7 @@ func TestOrphanLinkVerdict(t *testing.T) {
 		{link: "live-in-source", inManifest: true, remove: true},
 		{link: "live-in-source", force: true, remove: true},
 		{link: "broken-in-source", remove: true},
-		{link: "live-external", warn: true},
+		{link: "live-external"},
 		{link: "live-external", inManifest: true, warn: true},
 		{link: "live-external", force: true, remove: true},
 		{link: "broken-external", warn: true},

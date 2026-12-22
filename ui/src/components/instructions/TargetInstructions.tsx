@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
 import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,14 +12,15 @@ import {
   Link2,
   Lock,
   TriangleAlert,
-  X,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { TargetInstructions as Data } from '../../api/client';
 import AgentIcon from '../AgentIcon';
+import AgentStack from '../AgentStack';
 import Button from '../Button';
 import CodeEditor from '../CodeEditor';
 import ConfirmDialog from '../ConfirmDialog';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import EmptyState from '../EmptyState';
 import { Checkbox, Input } from '../Input';
@@ -45,6 +46,7 @@ import {
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 import { useMenuPresence } from '../../hooks/usePresence';
+import { useDismiss } from '../../hooks/useDismiss';
 
 // The page's bottom padding, and the least height the tab keeps on a short window.
 const PAGE_BOTTOM = 40;
@@ -312,21 +314,12 @@ function PathDialog({ data, onClose }: { data: Data; onClose: () => void }) {
       ariaLabel={f.title}
       className="!max-w-[540px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{f.title}</h2>
-          <p className="text-[13px] text-ink-2">{f.description}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={f.busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={f.title}
+        subtitle={f.description}
+        onClose={onClose}
+        closeDisabled={f.busy}
+      />
       <div className="db flex flex-col gap-4">{f.fields}</div>
       <div className="df">
         {f.resetButton}
@@ -570,7 +563,7 @@ function SourceCard({
       '',
     );
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-4 py-3">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-4 py-3">
       <div className="flex min-h-8 flex-wrap items-center gap-2.5">
         {source ? (
           <Link2 size={15} className="shrink-0 text-ink-3" />
@@ -596,18 +589,14 @@ function SourceCard({
         {others.length > 0 && (
           <>
             <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-            <span
-              className="ss-stack"
+            <AgentStack
+              targets={others}
+              max={5}
+              size="sm"
               role="img"
               aria-label={others.join(', ')}
               title={others.join(', ')}
-            >
-              {others.slice(0, 5).map((n) => (
-                <span key={n} className="ss-at !h-5 !w-5">
-                  <AgentIcon target={n} size={11} />
-                </span>
-              ))}
-            </span>
+            />
             <span className="text-[12.5px] text-ink-3">
               {t(plural('instructions.card.alsoUsed', others.length), { count: others.length })}
             </span>
@@ -686,21 +675,7 @@ function ChangeMenu({
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
 
   const switchTo = async (name: string) => {
     setBusy(true);

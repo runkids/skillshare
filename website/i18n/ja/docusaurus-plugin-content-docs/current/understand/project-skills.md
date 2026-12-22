@@ -134,8 +134,7 @@ skillshare init -p --visible
 <project-root>/
 ├── skillshare/
 │   ├── config.yaml
-│   ├── skills/
-│   └── agents/
+│   └── skills/
 └── src/
 ```
 
@@ -155,9 +154,11 @@ skillshare init -p --visible
 
 ### Config が見つからない場合
 
-Project 系コマンドは、プロジェクトがまだ存在しない場合は自動的に初期化し、`--config local` を使用する[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)も同様に gitignore された `config.yaml` を再生成します。
+skillshare プロジェクトがないディレクトリで `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（target の詳細表示）、`sync --dry-run`（`sync mcp --dry-run` や `hooks sync --dry-run` など、種類ごとの実行も含む）を project モードで実行すると、`skillshare init -p` を実行するように案内し、ディレクトリには何も書き込みません。`--json` を指定すると、`error` フィールドを持つ JSON オブジェクトを返します。`config.yaml` も Skill や Agent もなく、ログや空のフォルダだけが残ったプロジェクトディレクトリも同じ扱いです。
 
-ただし 1 つのケースだけは対応しません。プロジェクトディレクトリにすでに skill や agent が存在するのに `config.yaml` が見つからない場合、再初期化すると空の config が書き込まれ、設定済みの target がすべて失われてしまいます。この場合、これらのコマンドは処理を実行する代わりに問題を報告するので、バージョン管理から `config.yaml` を復元するか、意図的に `skillshare init -p` を実行してください。
+`install`、`sync`、`update`、`uninstall`、`target add`、`target remove` などの書き込みコマンドは、引き続きプロジェクトを自動で初期化します。これらの `--dry-run` はプレビューなので、代わりに `skillshare init -p` の実行を案内します。`--config local` で作成した[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)では、`.skillshare/.gitignore` に `config.yaml` が記載されているため、読み取り専用のコマンドを含むどのコマンドでも `config.yaml` を再生成します。
+
+プロジェクトディレクトリに skill や agent があり、gitignore されていない `config.yaml` が見つからない場合は、バージョン管理からファイルを復元するか、`skillshare init -p` を明示的に実行して新しい config を作成してください。
 
 ---
 
@@ -234,6 +235,7 @@ skills:
 | `skillshare install <source> -p` | 新しい skill を、インストール元のコミットに固定します |
 | `skillshare install -p` | すべての skill をそれぞれの固定コミットでインストールします。別のコミットで既にインストール済みの skill は、固定されたコミットへ移動します |
 | `skillshare install -p --json` | `--json` を使用すると、プロジェクトのロックファイルが別のコミットを指していても既存のコピーはスキップされます。その固定コミットに合わせるには `--force` を追加してください。 |
+| `skillshare install -p --frozen` | ロックファイルに書き込まず、すべての skill がロックと一致するか検証します。[CI 向け frozen インストール](/docs/reference/commands/install#frozen-install)を参照してください |
 | `skillshare update <name> -p` | skill を最新コミットへ移動し、固定を書き換えます。これによりコードレビューで変更が確認できます |
 | `skillshare uninstall <name> -p` | 固定を解除します |
 

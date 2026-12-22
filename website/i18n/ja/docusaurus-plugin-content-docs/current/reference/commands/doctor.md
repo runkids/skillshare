@@ -132,19 +132,21 @@ Source link の確認はグローバルモードとプロジェクトモード�
 
 各 Target には **skills** と **agents**（Agent が設定されている場合）のサブ項目が表示されます。
 - Skills: パス、sync モード、sync 状態、共有/ローカルの件数
-  - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前、または名前の衝突）は含みません
+  - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前）は含みません
 - Agents: sync モード、リンク済み件数、drift の検出。Developer Mode がオフの Windows では `merge` が `copy` と表示され、最新の管理対象コピーはリンク済みとして数えられます。skillshare が所有していない、内容が同じローカルファイルは保持されます。copy fallback では agent の件数に `local preserved` として別に表示されます（例：`0/1 linked, 1 local preserved`）。
 - 壊れたシンボリックリンクがないこと
 - 意図しないローカルの衝突を検出する Skill 重複チェック:
   - `merge` モード: スキップ（ローカルの Skill は想定内のため）
   - `copy` モード: マニフェストで管理されているコピーは無視され、ローカルで衝突しているコピーのみ警告
-- 有効な include/exclude glob パターン
+- 共有されたスキル名：`standard` または `prefixed` の命名で、Target が sync する 2 つの Skill が同じ `name:` を持つ場合。sync はそれぞれをフルパス名にしますが、名前で Skill を読み込むツールは片方しか読み込まないことがあるため、doctor は警告して一覧を表示します
+- Skills と Agents の include/exclude フィルター: 無効な glob パターンはエラーです。ソースのどれにも一致しない `include` パターンと、`include` が選んだものをすべて除外してしまう `exclude`（`include: [tdd]` と `exclude: ["t*"]` の組み合わせなど）は警告となり、Target には何も残らないため Target 名が示されます。`--json` ではこれらが `skills_filter_<target>` と `agents_filter_<target>` のチェックとして報告されます
+- `include` と、`*` だけでできた `exclude` パターン（`exclude: ["*"]` など）の組み合わせは、sync がその Target を拒否するためエラーになります
 - Naming と mode：copy 以外の mode で `prefixed` に解決される Target はエラーになります。sync がスキップするためです
 - 該当する場合、Target ごとの情報レベルの互換性ヒント（Target の優先順位の例: `cursor` → `antigravity` → `copilot` → `opencode`。これらの Target が存在しない場合はヒントなし）
 
 ### パスの重複
 
-Doctor は、ランタイムのピッカーに到達する前に、Skill 重複のリスクを 2 種類のクラスとしてフラグ付けします。
+Doctor は、ランタイムのピッカーに到達する前に、Skill 重複のリスクを 3 種類のクラスとしてフラグ付けします。
 
 **`shared_target_paths`** — 2 つ以上の有効な Target が同じプライマリパスに解決される場合に発生します。よくある原因: `universal` と、`~/.agents/skills` に書き込むツール（例: `warp`、`witsy`）の両方を有効にしている場合。
 
@@ -165,6 +167,8 @@ Doctor は、ランタイムのピッカーに到達する前に、Skill 重複�
 
 登録済みプロジェクトの Target（`<project>@<tool>`）には個別の Skill スイッチがありません。プロジェクトの skills 設定がすべての Target に適用されるためです。その場合のコマンドは、そのツールだけをプロジェクトから外す `skillshare project edit <root> --target <残りのツール>` か、それがプロジェクト唯一の Target なら `skillshare project edit <root> --no-skills` です。
 
+Skill を宣言していないプロジェクトにも各ツールの Target があり、sync のたびに他の Target がそのフォルダーに張ったリンクを prune します。そうした Target がフォルダーを共有すると、doctor は「different settings」の代わりにそのことを示し、プロジェクトの Target を残して他を止めるよう提案します。共有パスがこの種類だけなら、メッセージは重複 Skill を警告しません。
+
 **`cross_target_discovery`** — ある有効な Target のランタイムが、別の有効な Target が書き込むディレクトリもスキャンすると文書化されている場合に発生します。例えば、以前のセットアップから残った設定では `codex` がレガシーな `~/.codex/skills` を指したままになっている一方、`universal` は `~/.agents/skills` に書き込みます — このディレクトリは Codex も読み込みます。両方を有効にすると、Codex は自身のコンテンツに加えて universal のコンテンツも見ることになります。
 
 ```text
@@ -183,7 +187,7 @@ OpenCode は `~/.claude/skills`、`~/.agents/skills`、自分のフォルダの�
 
 `claude` などの書き込み側が symlink mode で `opencode` がそうでない場合、そのフォルダは source そのものなので、OpenCode がそこからどの skill を読み込むかを判断できず、通常の警告を表示します。
 
-対処：その skill を `opencode` にも同期するか、OpenCode を実行する環境で `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（`.agents/skills` も読まない場合は `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`）を設定します。skillshare が見えるのは自分の環境だけです。skillshare を実行する環境でもこの変数を設定すると、`doctor`、`sync`、dashboard はそのフォルダを読まれないものとして扱い、`doctor` はその旨を表示します：
+対処：`opencode` が受け取る skill がすべて、それが読むフォルダーにも同期されている場合は、その Skills の同期をオフにします（`skillshare target opencode --skills=false`、またはダッシュボードのターゲットページの **opencode に Skills を同期** スイッチ）。するとそのフォルダーの skill を使います。suggestion もそう表示します。そうでない場合は、その skill を `opencode` にも同期します。どちらの場合も、代わりに OpenCode を実行する環境で `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（`.agents/skills` も読まない場合は `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`）を設定します。skillshare が見えるのは自分の環境だけです。skillshare を実行する環境でもこの変数を設定すると、`doctor`、`sync`、dashboard はそのフォルダを読まれないものとして扱い、`doctor` はその旨を表示します：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -191,13 +195,49 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OpenCode を別の環境（デスクトップのランチャーなど）から起動する場合は、そちらでも変数を設定してください。
 
-`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode` については各 target が受け取る skill も確認します。
+OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。OMP が `~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフのため、skillshare はそのフォルダを数えません。
+
+JCode（`jcode`）も `~/.agents/skills`、project の `.agents/skills` と `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。
+
+`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
+
+グローバルモードでは、`cross_target_discovery` は[登録済みプロジェクト](./project.md)の各 Target も、そのツールがそのプロジェクト内で読むフォルダーと照らし合わせて確認します。たとえば `app@goose` は `app@claude` が書き込む `.claude/skills` を読みます。グローバルの `sync` とダッシュボードもこれらの重複を数えます。フォルダーを共有するツールは 1 つの Target になり、その Target はそれぞれのツールが読むものをすべて読みます。名前ごとに 1 つの Skill だけを保持するとみなされるのは、すべてのツールがそうする場合だけです。プロジェクトの Target は単独では削除できないため、提案は上で説明したとおり、そのツールをプロジェクトから外す方法を示します。
+
+**`cross_scope_skill_names`** — プロジェクトのフォルダが、あるツールに対して、そのツールが読むグローバルフォルダ内の別の Skill と同じ名前（フォルダ名または `name:`）の Skill を提供している場合に発生します。例: `~/.claude/skills` とプロジェクトの `.claude/skills`。skillshare は両方に書き込みます。どちらを読み込むかはツール自身のルールで決まるため、片方のコピーを編集しても、実行されるのはそのコピーとは限りません。グローバルモードでは、[登録済みプロジェクト](./project.md)とグローバル target を比較します。`doctor -p` はプロジェクトをグローバル config と比較し、グローバル config がない場合はこのチェックをスキップします。両方のスコープに同期された Skill や、同一内容のコピーは報告されません。symlink モードの target はスキップされます。[別アカウントの target](../targets/configuration.md#agent-config-dir) は自身の名前でチェックされます。Agent と同じフォルダーを読みますが、既定アカウントの Skill フォルダーの代わりに自身の config ディレクトリーの Skill フォルダーを読み、プロジェクトのフォルダーは Agent と同じです。
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+解決方法: 各ペアの片方の名前（フォルダ名と SKILL.md の `name:`）を変更するか、include/exclude フィルターで片方をそのフォルダから外してください。
+
+**`project_git_exclude`** — グローバルモードで、[登録済みプロジェクト](./project.md)の [`git_exclude`](./project.md#git-exclude) がオンのときに実行されます。Git 作業ツリーの外にある project フォルダーと、リポジトリがすでに追跡していて `info/exclude` では隠せない配置先のパスについて警告します。該当する project がなければ、このチェックは実行されません。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解決方法: そのファイルをコミットしないなら追跡をやめ（`git rm --cached`）、残すなら変更が `git status` に表示されることを受け入れてください。
 
 ### バージョン
 
 - CLI のバージョン
 - skillshare skill のバージョン（新しい skill が公開されていれば警告。`skillshare upgrade --skill`。`.skillignore` で無効になっている場合も警告。`skillshare enable skillshare`）
 - 利用可能な更新のチェック
+
+### 重複インストール {#duplicate-installs}
+
+同じ repository とパスから（branch を問わず）同じ skill が複数回インストールされている場合に警告します。たとえば、トップレベルに一つ、グループフォルダ内に一つ、というケースです。各コピーは別々のフォルダと名前を持つため、すべてのコピーがすべての target に同期され、あるコピーの名前に対して書いた target の exclude は他のコピーには効きません。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+提案される `skillshare disable` は、各 skill の最初のコピーを残します。フォルダ内のコピーがある場合は、そのコピーを残します。無効化済みのコピー、tracked repository、ローカル skill は数えないため、各 skill のコピーが一つだけ有効な状態になれば警告は消えます。ダッシュボードの Skills ページでも skill ごとに同じ選択ができ、先にコピー間のファイルを比較できます。
 
 ### Skill の整合性
 
@@ -255,6 +295,7 @@ plugin sync をプレビューします。ローカルインストールがな�
 - Skill レベルの `targets:` フィールド検証（未知の Target 名について警告）
 - 最後のバックアップのタイムスタンプ（グローバルモード）
 - Trash の状態（アイテム数、合計サイズ、最も古いアイテムの経過日数）
+- Skill 一覧の上限（グローバルモード）：state ディレクトリの `listing/pending.json` ジャーナルまたは `listing/state.json` レコードが読み取れない場合はエラーになり、修復するまで、すべてのグローバル `sync` が Agent の[一覧キー](./sync.md#skill-listing-limits)を書き込めなくなります。それ以外の場合は、skillshare がキーを書き込んだときに、その数を表示します
 - Target 内の壊れたシンボリックリンク。リンク先が利用できない source リンク（マウントされていないドライブ）の背後にある Target リンクは、警告 `N links behind an unavailable source link, kept until it is back` として別に報告され、prune の提案はありません。`sync` は意図的にそれらを保持し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。
 
 :::note Project mode
@@ -303,6 +344,8 @@ skillshare sync  # 孤立したシンボリックリンクを削除します
 ```
 
 代わりに行に `behind an unavailable source link, kept until it is back` と表示される場合、その Skill はリンク先が利用できない[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にあります。prune するものはありません。ドライブをマウントするかチェックアウトを復元して、`skillshare sync` を実行してください。
+
+たどる source リンクが利用できない間、`sync` は何も prune しません。そのため、本来 prune される壊れたリンクは `broken symlink kept while a source link is unavailable` としてエラーではなく警告で報告されます。リンクが戻ると `sync` が削除します。
 
 行に `broken link skillshare did not create, kept` と表示される場合、そのリンクは source の外を指していてマニフェストに記録がないため、他のツールかユーザー自身が作ったものです。`sync` はこれを残し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。不要なリンクであれば自分で削除してください。マニフェストに記録がある名前の壊れたリンクは、source のどの Skill もその名前を使わなくなると、`sync` が刈り取るため broken symlink として報告されます。
 
@@ -391,6 +434,8 @@ skillshare doctor --json
 
 一部の warning チェック（例: `shared_target_paths`、`cross_target_discovery`）には、実行可能な改善手順を示す任意の `suggestions` 配列も含まれます。提案することがない場合、このフィールドは省略されます。
 
+`cross_target_discovery` は、重なりを任意の `overlaps` 配列にも並べます。ターゲットが追加で読むフォルダーごとに 1 件で、`scanner`、書き込む側の `targets`、`path`、そこから読み込む `skills`、それが判別できないときの `unknown`、scanner の Skills の同期をオフにしても skill が欠けないときの `turn_off_skills`、環境変数でツールがそのフォルダーを読まなくなるときの `skip_var` を持ちます。`details` の末尾の行は、同じ重なりを 1 件ずつ説明します。
+
 ### 終了コード
 
 | 状態 | 終了コード |
@@ -409,7 +454,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-Web ダッシュボードの **Health Check** ページ（`skillshare ui`）は、`doctor --json` のビジュアル版で、フィルタの切り替えと展開可能な詳細を提供します。
+Web ダッシュボード（`skillshare ui`）の **Settings** にある **Health** タブは、`doctor --json` と同じチェックを分野ごとに並べ、フィルタの切り替えを提供します。リンク切れごとに bundled reference が報告されるなど、何度も報告されるチェックは 1 項目にまとめて表示され、選択するとすべての結果をファイルごとに確認できます。このページは結果ではなくチェックの数を数えるため、合計が `doctor` の集計より少なくなることがあります。
 :::
 
 ## 関連項目

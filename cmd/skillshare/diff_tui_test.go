@@ -165,3 +165,12 @@ func TestDiffTUI_KeptOnlyTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffTUI_RowNamesAnotherToolsSkill(t *testing.T) {
+	r := targetDiffResult{name: "universal", mode: "merge", items: []copyDiffEntry{
+		{name: "ext", action: "remove", reason: "skill from another tool", foreign: true},
+	}}
+	if _, desc := (diffTargetItem{result: r}).row(); !strings.Contains(desc, "1 from another tool") {
+		t.Errorf("row = %q, want 1 from another tool", desc)
+	}
+}

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
+  ompTarget,
   pluginsApi,
   targetMap,
   type PluginBinding,
@@ -12,16 +13,27 @@ import {
   type PluginTargetDefinition,
   npmDefaultName,
 } from '../../api/plugins';
-import { AlertCircle, Check, ChevronRight, Package, Search, TriangleAlert, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronRight,
+  Info,
+  Package,
+  Search,
+  TriangleAlert,
+} from 'lucide-react';
 import AgentIcon from '../AgentIcon';
+import AgentStack from '../AgentStack';
 import { agentReasons } from './agentReasons';
 import { keyedText } from './outcomeText';
 import SourceHint from './SourceHint';
 import { pluginErrorMessage } from './pluginError';
 import PluginDocsLink from './PluginDocsLink';
 import Button from '../Button';
+import BundleAddDialog from './BundleAddDialog';
+import SegmentedControl from '../SegmentedControl';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import IconButton from '../IconButton';
 import Spinner from '../Spinner';
 import { Checkbox, Input } from '../Input';
 import { useT, plural } from '../../i18n';
@@ -39,8 +51,10 @@ interface Props {
   definitions?: PluginTargetDefinition[];
   /** What the plugin is bound to already. With it the dialog adds Agents to that plugin: the source is known, so it opens on discovery's answer. */
   bound?: Partial<Record<PluginTarget, PluginBinding>>;
-  /** What was recorded when the plugin was added, for a plugin that has no Agent yet. */
+  /** The recipe selected alongside initialSource when extending a plugin. */
   recorded?: Pick<PluginPackage, 'sourceRef' | 'entry' | 'plugin'>;
+  /** The page's packages, for the note that a plugin is also installed as one. */
+  packages?: Record<string, PluginPackage>;
 }
 
 // What pi.dev offers to copy, `pi install npm:<package>` or the page's own address, is an npm source.
@@ -62,6 +76,15 @@ function isHerdrOnly(candidate: PluginCandidate | undefined) {
   return candidate?.targets.length === 1 && candidate.targets[0] === 'herdr-app';
 }
 
+function ClaudeFolder({ candidate }: { candidate: PluginCandidate }) {
+  const folder = candidate.targetInfo?.claude?.gitSubdir;
+  return folder ? (
+    <span className="break-all font-mono text-xs text-ink-2">
+      {folder.repo} · {folder.path} · {folder.ref || 'HEAD'}
+    </span>
+  ) : null;
+}
+
 // The tag beside a plugin's name: what kind of Herdr package it is, or its version.
 function candidateTag(candidate: PluginCandidate) {
   if (isHerdrOnly(candidate))
@@ -81,13 +104,13 @@ export default function PluginAddDialog({
   definitions = [],
   bound,
   recorded,
+  packages,
 }: Props) {
   const t = useT();
   const { isProjectMode } = useAppContext();
-  const known = [...Object.values(bound ?? {}), recorded];
   const extending = !!bound && !!initialSource;
-  const [sourceRef, setSourceRef] = useState(known.find((b) => b?.sourceRef)?.sourceRef ?? '');
-  const [entry, setEntry] = useState(known.find((b) => b?.entry)?.entry ?? '');
+  const [sourceRef, setSourceRef] = useState(recorded?.sourceRef ?? '');
+  const [entry, setEntry] = useState(recorded?.entry ?? '');
   // Its own field, apart from the OpenCode entry asked later: a path here is what makes this a launcher.
   const [launcherEntry, setLauncherEntry] = useState('');
   const [attachPanel, setAttachPanel] = useState(true);
@@ -102,17 +125,23 @@ export default function PluginAddDialog({
   const [targets, setTargets] = useState<PluginTarget[]>([]);
   const [busy, setBusy] = useState(extending);
   const [error, setError] = useState('');
+  // The other way to add a plugin's source: its skills and MCP servers as ordinary ones.
+  const [bundleMode, setBundleMode] = useState(false);
   const id = useId();
   const sourceHelpId = `${id}-source-help`;
   const launcherHelpId = `${id}-launcher-help`;
   const chooseId = `${id}-choose`;
   const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
   const launcherMode = showLauncher && !!launcherEntry.trim();
-  // An npm: source is installed by Pi, which downloads it: there is nothing to discover first.
+  // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
+  // there is nothing to discover first.
   const [npmSource, setNpmSource] = useState('');
   const npmTargets = definitions.filter(
     (d) => d.npm && d.operations.includes('add') && (!isProjectMode || d.project),
   );
+  // Each note follows the Agents ticked: Pi runs install scripts, Oh My Pi does not.
+  const npmPi = targets.some((target) => !ompTarget(definitions, target));
+  const npmOmp = targets.some((target) => ompTarget(definitions, target));
   const pluginTargets = targetMap(discovery?.targetDefinitions);
   const selected = discovery?.candidates.find((c) => c.name === name);
   const herdrOnly = isHerdrOnly(selected);
@@ -179,7 +208,7 @@ export default function PluginAddDialog({
         return;
       }
       setDiscovery(d);
-      const plugin = known.find((b) => b?.plugin)?.plugin;
+      const plugin = recorded?.plugin;
       // A blocked row cannot be chosen, so it is never chosen for the user either.
       const open = d.candidates.filter((c) => !c.problem);
       if (!keep) {
@@ -221,7 +250,7 @@ export default function PluginAddDialog({
           source: discovery.source,
           sourceRef: discovery.sourceRef || undefined,
           ...(canAttachPanel && attachPanel && placementCandidate
-            ? { plugin: placementCandidate.name, herdrPanel: true }
+            ? { plugin: placementCandidate.name, herdrAuto: true }
             : { plugins: chosenMods.map((mod) => mod.name) }),
           targets: ['herdr-app'],
         });
@@ -231,7 +260,7 @@ export default function PluginAddDialog({
           source: discovery!.source,
           sourceRef: discovery!.sourceRef || undefined,
           entry: (launcherMode ? launcherEntry : entry).trim() || undefined,
-          herdrPanel: (canAttachPanel && attachPanel) || undefined,
+          herdrAuto: (canAttachPanel && attachPanel) || undefined,
           plugin: name,
           name: packageName.trim() || undefined,
           targets: chosen,
@@ -242,6 +271,36 @@ export default function PluginAddDialog({
       setBusy(false);
     }
   };
+  const reset = () => {
+    setDiscovery(null);
+    setNpmSource('');
+    setError('');
+    setEntry('');
+    setEntryOpen(false);
+    setBlockedOpen(false);
+    setBundleMode(false);
+  };
+  if (bundleMode && discovery)
+    return (
+      <BundleAddDialog
+        source={source.trim()}
+        sourceRef={sourceRef.trim()}
+        plugin={name}
+        packages={packages}
+        definitions={definitions}
+        onPlugin={() => setBundleMode(false)}
+        onBack={reset}
+        onClose={onClose}
+      />
+    );
+  // Only a source Skillshare can read as an Agent Plugin offers the second way.
+  const canBundle =
+    !!discovery &&
+    !extending &&
+    !canBatchMods &&
+    !herdrOnly &&
+    !launcherMode &&
+    (!selected?.targetInfo?.claude?.gitSubdir || selected.targets.includes('codex'));
   return (
     <DialogShell
       open
@@ -251,31 +310,44 @@ export default function PluginAddDialog({
       maxWidth="2xl"
       padding="none"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{t(extending ? 'plugins.addAgents' : 'plugins.add')}</h2>
-          {npmSource ? (
-            <p className="truncate font-mono text-xs text-ink-3" title={npmSource}>
-              {npmSource}
-            </p>
-          ) : discovery ? (
-            <p className="truncate font-mono text-xs text-ink-3" title={discovery.source}>
+      <DialogHeader
+        title={t(extending ? 'plugins.addAgents' : 'plugins.add')}
+        subtitle={
+          npmSource ||
+          (discovery ? (
+            <>
               {shortenPath(discovery.source)}
               {discovery.commit && ` · ${discovery.commit.slice(0, 7)}`}
-            </p>
+            </>
+          ) : extending && busy ? (
+            initialName
           ) : (
-            <p id={sourceHelpId} className="text-[13px] text-ink-2">
-              {extending && busy ? initialName : t('plugins.sourceHelp')}
-            </p>
-          )}
+            t('plugins.sourceHelp')
+          ))
+        }
+        subtitleProps={
+          npmSource || discovery
+            ? {
+                className: 'truncate font-mono text-xs text-ink-3',
+                title: npmSource || discovery?.source,
+              }
+            : { id: sourceHelpId }
+        }
+        onClose={onClose}
+        closeDisabled={busy}
+      />
+      {canBundle && (
+        <div className="shrink-0 border-b border-line px-[22px] pt-1 pb-3.5">
+          <SegmentedControl<'plugin' | 'bundle'>
+            value="plugin"
+            onChange={(value) => value === 'bundle' && setBundleMode(true)}
+            options={[
+              { value: 'plugin', label: t('bundle.add.tabPlugin') },
+              { value: 'bundle', label: t('bundle.add.tabBundle'), disabled: busy },
+            ]}
+          />
         </div>
-        <IconButton
-          icon={<X size={16} />}
-          label={t('common.close')}
-          disabled={busy}
-          onClick={onClose}
-        />
-      </div>
+      )}
       <div className={`db overflow-y-auto ${discovery || npmSource ? 'gap-[22px]' : 'gap-3.5'}`}>
         {!discovery && extending && busy ? (
           <div className="flex flex-col gap-1.5">
@@ -287,10 +359,18 @@ export default function PluginAddDialog({
           </div>
         ) : npmSource ? (
           <>
-            <div role="note" className="ss-note warn">
-              <TriangleAlert size={16} aria-hidden="true" />
-              <span className="flex-1">{t('plugins.npmNotice')}</span>
-            </div>
+            {npmPi && (
+              <div role="note" className="ss-note warn">
+                <TriangleAlert size={16} aria-hidden="true" />
+                <span className="flex-1">{t('plugins.npmNotice')}</span>
+              </div>
+            )}
+            {npmOmp && (
+              <div role="note" className="ss-note">
+                <Info size={16} aria-hidden="true" />
+                <span className="flex-1">{t('plugins.npmOmpNotice')}</span>
+              </div>
+            )}
             <Input
               label={t('resources.col.name')}
               value={packageName}
@@ -484,7 +564,7 @@ export default function PluginAddDialog({
                 const text = keyedText(t, c.problemKey, c.problem, c.problemArgs) || c.description;
                 return (
                   <div
-                    className={`flex gap-3 rounded-xl bg-sunken px-4 ${extending || !text ? 'items-center py-3' : 'items-start py-3.5'}`}
+                    className={`flex gap-3 rounded-lg bg-sunken px-4 ${extending || !text ? 'items-center py-3' : 'items-start py-3.5'}`}
                   >
                     {isHerdrOnly(c) ? (
                       <span className="ss-cat size-8 rounded-lg bg-surface">
@@ -502,6 +582,7 @@ export default function PluginAddDialog({
                         </span>
                         {tag && <span className="ss-tag bg-surface">{tag}</span>}
                       </span>
+                      <ClaudeFolder candidate={c} />
                       {!extending && text && (
                         <span
                           className={`text-[13px] leading-normal ${c.problem ? 'text-bad' : 'text-ink-2'}`}
@@ -546,6 +627,7 @@ export default function PluginAddDialog({
                             </span>
                             {tag && <span className="ss-tag">{tag}</span>}
                           </span>
+                          <ClaudeFolder candidate={c} />
                           {text && (
                             <span
                               className={`text-[13px] leading-[1.45] ${c.problem ? 'text-bad' : 'text-ink-2'}`}
@@ -555,13 +637,12 @@ export default function PluginAddDialog({
                           )}
                         </span>
                         {c.targets.length > 0 && (
-                          <span className="ss-stack shrink-0 pt-px" aria-hidden="true">
-                            {c.targets.map((target) => (
-                              <span key={target} className="ss-at !size-[22px]">
-                                <AgentIcon target={target} size={13} />
-                              </span>
-                            ))}
-                          </span>
+                          <AgentStack
+                            targets={c.targets}
+                            tileClassName="!size-[22px]"
+                            className="shrink-0 pt-px"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     );
@@ -773,19 +854,7 @@ export default function PluginAddDialog({
       </div>
       <div className="df !bg-transparent">
         {(discovery || npmSource) && !extending && (
-          <Button
-            variant="ghost"
-            className="mr-auto"
-            disabled={busy}
-            onClick={() => {
-              setDiscovery(null);
-              setNpmSource('');
-              setError('');
-              setEntry('');
-              setEntryOpen(false);
-              setBlockedOpen(false);
-            }}
-          >
+          <Button variant="ghost" className="mr-auto" disabled={busy} onClick={reset}>
             {t('common.back')}
           </Button>
         )}

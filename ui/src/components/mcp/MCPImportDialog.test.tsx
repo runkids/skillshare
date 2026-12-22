@@ -88,7 +88,7 @@ describe('MCP import dialog', () => {
     const imported = vi.fn();
     renderDialog({ onImported: imported });
     expect(await screen.findByText('Already added')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Import 1 server' }));
+    await user.click(screen.getByRole('button', { name: 'Import 1 MCP' }));
     await waitFor(() => expect(imported).toHaveBeenCalled());
     expect(mcpApi.import).toHaveBeenCalledWith({ from: 'claude' });
     expect(mcpApi.save).toHaveBeenCalledOnce();
@@ -108,7 +108,7 @@ describe('MCP import dialog', () => {
     });
     const user = userEvent.setup();
     renderDialog({ conflict: { target: 'claude', name: 'github' } });
-    await user.click(await screen.findByRole('button', { name: 'Import 1 server' }));
+    await user.click(await screen.findByRole('button', { name: 'Import 1 MCP' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'github', replace: true }),
@@ -125,14 +125,14 @@ describe('MCP import dialog', () => {
     });
     const user = userEvent.setup();
     renderDialog({ source: 'paste', defaultTargets: [] });
-    await user.click(screen.getByLabelText('Server snippet'));
+    await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste('{"mcpServers":{"docs":{"url":"https://example.com/mcp"}}}');
     expect(
       await screen.findByText(
         'With no Agent selected, it is only kept in Skillshare, not written to any config file',
       ),
     ).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Add 1 server' }));
+    await user.click(await screen.findByRole('button', { name: 'Add 1 MCP' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -159,7 +159,7 @@ describe('MCP import dialog', () => {
     const user = userEvent.setup();
     renderDialog({ source: 'paste', servers: {} });
     const snippet = '{"mcpServers":{"docs":{"command":"docs","alwaysLoad":true}}}';
-    await user.click(screen.getByLabelText('Server snippet'));
+    await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste(snippet);
     expect(
       await screen.findByText(
@@ -183,13 +183,13 @@ describe('MCP import dialog', () => {
     });
     const user = userEvent.setup();
     renderDialog({ source: 'paste', servers: {} });
-    await user.click(screen.getByLabelText('Server snippet'));
+    await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste('{"mcpServers":{"docs":{"command":"docs"}}}');
     await user.click(await screen.findByRole('combobox', { name: 'From' }));
     await user.click(screen.getByRole('option', { name: 'VS Code' }));
     expect(
       await screen.findByText(
-        'No VS Code servers found in it. Pick the Agent it comes from, or Any Agent.',
+        'No VS Code MCPs found in it. Pick the Agent it comes from, or Any Agent.',
       ),
     ).toBeInTheDocument();
   });
@@ -204,7 +204,7 @@ describe('MCP import dialog', () => {
     });
     const user = userEvent.setup();
     renderDialog({ source: 'paste', servers: {}, defaultTargets: ['pi'] });
-    await user.click(screen.getByLabelText('Server snippet'));
+    await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste('{"mcpServers":{"docs":{"command":"docs"}}}');
     const exposure = await screen.findByRole('combobox', { name: 'Tool exposure' });
     expect(exposure).toHaveTextContent('hidden');
@@ -219,7 +219,7 @@ describe('MCP import dialog', () => {
         expect.objectContaining({ server: expect.objectContaining(saved) }),
       ),
     );
-    await user.click(screen.getByRole('button', { name: 'Add 1 server' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 MCP' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({ server: expect.objectContaining(saved) }),
@@ -233,23 +233,23 @@ describe('MCP import dialog', () => {
     });
     const user = userEvent.setup();
     renderDialog({ source: 'paste', servers: {}, defaultTargets: ['pi'] });
-    await user.click(screen.getByLabelText('Server snippet'));
+    await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste('{"mcpServers":{"docs":{"command":"docs"}}}');
     await user.click(await screen.findByLabelText('Other Pi settings'));
     await user.paste('{"exposure":"loud"}');
-    expect(screen.getByRole('button', { name: 'Add 1 server' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add 1 MCP' })).toBeDisabled();
   });
 
   it('reports a file read failure and retains the snippet', async () => {
     const user = userEvent.setup();
     renderDialog({ source: 'paste' });
-    await user.type(screen.getByLabelText('Server snippet'), 'previous snippet');
+    await user.type(screen.getByLabelText('MCP snippet'), 'previous snippet');
     const file = new File(['new snippet'], 'mcp.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', {
       value: vi.fn().mockRejectedValue(new Error('File unreadable')),
     });
     await user.upload(screen.getByLabelText('Load a file'), file);
     expect(await screen.findByText('File unreadable')).toBeInTheDocument();
-    expect(screen.getByLabelText('Server snippet')).toHaveValue('previous snippet');
+    expect(screen.getByLabelText('MCP snippet')).toHaveValue('previous snippet');
   });
 });

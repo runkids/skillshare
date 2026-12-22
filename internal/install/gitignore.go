@@ -85,24 +85,13 @@ func addGitIgnoreEntries(dir string, entries []string) error {
 
 	existing := make(map[string]struct{}, len(managed))
 	for _, line := range managed {
-		existing[strings.TrimSpace(line)] = struct{}{}
+		existing[gitignoreKey(line)] = struct{}{}
 	}
 
 	var newEntries []string
 	for _, entry := range entries {
-		// Check both with and without trailing slash to handle either form.
-		entryNoSlash := strings.TrimSuffix(entry, "/")
-		if _, ok := existing[entry]; ok {
+		if _, ok := existing[gitignoreKey(entry)]; ok {
 			continue
-		}
-		if entry != entryNoSlash {
-			if _, ok := existing[entryNoSlash]; ok {
-				continue
-			}
-		} else {
-			if _, ok := existing[entry+"/"]; ok {
-				continue
-			}
 		}
 		newEntries = append(newEntries, entry)
 	}
@@ -147,8 +136,7 @@ func RemoveFromGitIgnore(dir, entry string) (bool, error) {
 
 	found := false
 	for i := startIdx + 1; i < endIdx; i++ {
-		trimmed := strings.TrimSpace(lines[i])
-		if trimmed == entry || trimmed == strings.TrimSuffix(entry, "/") {
+		if gitignoreKey(lines[i]) == gitignoreKey(entry) {
 			found = true
 			continue
 		}
@@ -161,8 +149,7 @@ func RemoveFromGitIgnore(dir, entry string) (bool, error) {
 	updated := make([]string, 0, len(lines))
 	updated = append(updated, lines[:startIdx+1]...)
 	for i := startIdx + 1; i < endIdx; i++ {
-		trimmed := strings.TrimSpace(lines[i])
-		if trimmed == entry || trimmed == strings.TrimSuffix(entry, "/") {
+		if gitignoreKey(lines[i]) == gitignoreKey(entry) {
 			continue
 		}
 		updated = append(updated, lines[i])
@@ -194,23 +181,16 @@ func RemoveFromGitIgnoreBatch(dir string, entries []string) (int, error) {
 		return 0, nil
 	}
 
-	// Build set of entries to remove (both with and without trailing slash).
-	removeSet := make(map[string]struct{}, len(entries)*2)
+	removeSet := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
-		entry = strings.ReplaceAll(entry, "\\", "/")
-		if !strings.HasSuffix(entry, "/") {
-			entry += "/"
-		}
-		removeSet[entry] = struct{}{}
-		removeSet[strings.TrimSuffix(entry, "/")] = struct{}{}
+		removeSet[gitignoreKey(strings.ReplaceAll(entry, "\\", "/"))] = struct{}{}
 	}
 
 	removed := 0
 	updated := make([]string, 0, len(lines))
 	updated = append(updated, lines[:startIdx+1]...)
 	for i := startIdx + 1; i < endIdx; i++ {
-		trimmed := strings.TrimSpace(lines[i])
-		if _, ok := removeSet[trimmed]; ok {
+		if _, ok := removeSet[gitignoreKey(lines[i])]; ok {
 			removed++
 			continue
 		}
@@ -239,13 +219,9 @@ func GitignoreContains(path, entry string) (bool, error) {
 	}
 	defer f.Close()
 
-	// Also check without trailing slash
-	entryNoSlash := strings.TrimSuffix(entry, "/")
-
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == entry || line == entryNoSlash {
+		if gitignoreKey(scanner.Text()) == gitignoreKey(entry) {
 			return true, nil
 		}
 	}
@@ -319,12 +295,17 @@ func ensureMarkerBlock(lines []string) ([]string, int, int) {
 }
 
 func containsGitignoreEntry(lines []string, entry string) bool {
-	entryNoSlash := strings.TrimSuffix(entry, "/")
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == entry || trimmed == entryNoSlash {
+		if gitignoreKey(line) == gitignoreKey(entry) {
 			return true
 		}
 	}
 	return false
+}
+
+// gitignoreKey is the path an entry names, so one path has one entry: a
+// leading slash only anchors it (older versions wrote "logs/", newer ones
+// "/logs/") and a trailing slash only marks a directory.
+func gitignoreKey(entry string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(entry), "/"), "/")
 }

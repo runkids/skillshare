@@ -39,10 +39,23 @@ type checkSkillResult struct {
 	UpstreamChanged bool `json:"upstream_changed,omitempty"`
 }
 
+// checkNewSkill is a skill added to a source repository since the user last
+// installed or updated from it, and not installed.
+type checkNewSkill struct {
+	Name string `json:"name"`
+	// Source is the repository's clone URL, with Branch when it is not the default.
+	Source string `json:"source"`
+	Branch string `json:"branch,omitempty"`
+	// Path is the skill's folder in the repository, "." for its root.
+	Path string `json:"path"`
+}
+
 // checkOutput is the JSON output structure
 type checkOutput struct {
 	TrackedRepos []checkRepoResult  `json:"tracked_repos"`
 	Skills       []checkSkillResult `json:"skills"`
+	// NewSkills are the skills added upstream that are not installed.
+	NewSkills []checkNewSkill `json:"new_skills"`
 	// Agents is set only by --all, so check --json keeps its shape.
 	Agents *[]check.AgentCheckResult `json:"agents,omitempty"`
 	// Warnings names the requested names and groups that were skipped.
@@ -76,6 +89,7 @@ func collectCheckItems(sourceDir, projectRoot string, repos []string, skills []s
 		repoInputs = append(repoInputs, check.RepoCheckInput{
 			Name:         repo,
 			RepoPath:     filepath.Join(sourceDir, repo),
+			SourceDir:    sourceDir,
 			ParseOptions: parseOpts,
 		})
 	}
@@ -88,12 +102,15 @@ func collectCheckItems(sourceDir, projectRoot string, repos []string, skills []s
 		checkSkills[i] = check.Skill{Name: skill, Entry: store.GetByPath(skill), Dir: filepath.Join(sourceDir, skill), Follow: follow}
 	}
 
-	return repoInputs, check.Plan(checkSkills, projectRoot)
+	plan := check.Plan(checkSkills, projectRoot)
+	plan.FindNew(store)
+	return repoInputs, plan
 }
 
 // resolveCheckSkills asks the remotes of a planned skill check in parallel,
 // reporting the skill count of each finished remote to progressBar (may be nil).
-func resolveCheckSkills(plan *check.Resolution, progressBar *ui.ProgressBar, parseOpts install.ParseOptions) []checkSkillResult {
+// It also returns the skills found added upstream.
+func resolveCheckSkills(plan *check.Resolution, progressBar *ui.ProgressBar, parseOpts install.ParseOptions) ([]checkSkillResult, []checkNewSkill) {
 	// Without a context the check runs to completion, so the error is always nil.
 	resolved, _ := plan.Run(context.Background(), check.Options{
 		ParseOptions: parseOpts,
@@ -116,7 +133,11 @@ func resolveCheckSkills(plan *check.Resolution, progressBar *ui.ProgressBar, par
 			UpstreamChanged: r.UpstreamChanged,
 		})
 	}
-	return results
+	var fresh []checkNewSkill
+	for _, n := range plan.NewSkills() {
+		fresh = append(fresh, checkNewSkill{Name: n.Name, Source: n.RepoURL, Branch: n.Branch, Path: n.Path})
+	}
+	return results, fresh
 }
 
 // parseCheckArgs parses command line arguments for the check command.
@@ -339,7 +360,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
 			ui.Next("skillshare install <repo> --track", "add a tracked repository")
 		}
-		return finishCheck(nil, nil, agentsDir, opts)
+		return finishCheck(nil, nil, nil, agentsDir, opts)
 	}
 
 	// Collect & group
@@ -365,7 +386,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 	}
 
 	repoOutputs := check.ParallelCheckRepos(repoInputs, repoOnDone)
-	skillResults := resolveCheckSkills(plan, progressBar, parseOpts)
+	skillResults, newSkills := resolveCheckSkills(plan, progressBar, parseOpts)
 
 	if progressBar != nil {
 		progressBar.Stop()
@@ -385,17 +406,20 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		// Display results + summary, with unknown target names in skill-level
 		// targets fields among the warnings
 		warnings := unknownSkillTargetWarnings(sourceDir, extraTargetNames, walk)
-		renderCheckResults(repoResults, skillResults, false, warnings, start)
+		renderCheckResults(repoResults, skillResults, newSkills, false, warnings, start)
 	}
-	return finishCheck(repoResults, skillResults, agentsDir, opts)
+	return finishCheck(repoResults, skillResults, newSkills, agentsDir, opts)
 }
 
 // finishCheck closes a whole-source check: it checks the agents when agentsDir
 // is set (--all), writes the JSON result, and decides the exit status from
 // everything that was checked.
-func finishCheck(repos []checkRepoResult, skills []checkSkillResult, agentsDir string, opts *checkOptions) error {
+func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
-	output := checkOutput{TrackedRepos: repos, Skills: skills}
+	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
+	if output.NewSkills == nil {
+		output.NewSkills = []checkNewSkill{}
+	}
 	if output.TrackedRepos == nil {
 		output.TrackedRepos = []checkRepoResult{}
 	}
@@ -433,8 +457,8 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, agentsDir s
 // renderCheckResults lists the repos and skills that need attention, then
 // closes with what was found. up_to_date items are counted, not listed;
 // local skills get their own rows only when showDetails is true (filtered
-// check).
-func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkillResult, showDetails bool, warnings []string, start time.Time) {
+// check). Skills added upstream follow in their own section.
+func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkillResult, newSkills []checkNewSkill, showDetails bool, warnings []string, start time.Time) {
 	type checkRow struct{ mark, name, value string }
 	var rows []checkRow
 	upToDateRepos, upToDateSkills, updatableRepos, updatableSkills, local, stale, modified, failed := 0, 0, 0, 0, 0, 0, 0, 0
@@ -448,7 +472,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
 		case "dirty":
-			rows = append(rows, checkRow{ui.MarkWarn, r.Name, "uncommitted changes"})
+			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
 			rows = append(rows, checkRow{ui.MarkFail, r.Name, r.Message})
@@ -497,6 +521,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if len(rows)+len(warnings) > 0 {
 		fmt.Println()
 	}
+	renderNewUpstream(newSkills)
 
 	upToDate := upToDateRepos + upToDateSkills
 	var mark, text string
@@ -528,6 +553,9 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if failed > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d failed to check", text, failed)
 	}
+	if len(newSkills) > 0 {
+		text += fmt.Sprintf(", %d new upstream", len(newSkills))
+	}
 	ui.Done(mark, text, time.Since(start))
 
 	var next []string
@@ -540,6 +568,9 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if mergeable > 0 {
 		next = append(next, "skillshare update <name> --merge", "keep local changes and merge upstream changes")
 	}
+	if len(newSkills) > 0 {
+		next = append(next, "skillshare update --all --discover", fmt.Sprintf("also install the %s", plural(len(newSkills), "new skill")))
+	}
 	if modified > 0 {
 		next = append(next, "skillshare check <name> --diff", "see the local changes")
 		if mergeable == 0 {
@@ -549,6 +580,24 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if len(next) > 0 {
 		ui.Next(next...)
 	}
+}
+
+// renderNewUpstream lists the skills added upstream, each with its repository
+// and folder dim beside the name. It prints nothing when there are none.
+func renderNewUpstream(newSkills []checkNewSkill) {
+	if len(newSkills) == 0 {
+		return
+	}
+	ui.Section("New upstream")
+	names := make([]string, len(newSkills))
+	for i, n := range newSkills {
+		names[i] = n.Name
+	}
+	width := ui.RowWidth(names...)
+	for _, n := range newSkills {
+		ui.Row(ui.MarkNone, n.Name, ui.DimText(check.RepoLabel(n.Source)+" · "+n.Path), width)
+	}
+	fmt.Println()
 }
 
 // repoSkillCounts names how many repos and skills, leaving out zeros.
@@ -601,6 +650,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
+	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -611,7 +661,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 				continue
 			}
 			if len(groupMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 				continue
 			}
 			if !opts.json {
@@ -626,9 +676,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
+		// A bundle skill is checked with its unpacked plugin.
+		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+			resolveWarnings = append(resolveWarnings, bErr.Error())
+			continue
+		}
+
 		match, err := resolveByBasename(sourceDir, name, walks...)
 		if err != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
 		}
 		if !seen[match.name] {
@@ -724,7 +780,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	repoOutputs := check.ParallelCheckRepos(repoInputs, repoOnDone)
-	skillResults := resolveCheckSkills(plan, progressBar, opts.parseOpts)
+	skillResults, newSkills := resolveCheckSkills(plan, progressBar, opts.parseOpts)
 
 	if progressBar != nil {
 		progressBar.Stop()
@@ -739,7 +795,11 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		output := checkOutput{
 			TrackedRepos: repoResults,
 			Skills:       skillResults,
+			NewSkills:    newSkills,
 			Warnings:     resolveWarnings,
+		}
+		if output.NewSkills == nil {
+			output.NewSkills = []checkNewSkill{}
 		}
 		if output.TrackedRepos == nil {
 			output.TrackedRepos = []checkRepoResult{}
@@ -761,7 +821,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	// Display results + summary (filtered: show local skills individually)
-	renderCheckResults(repoResults, skillResults, true, nil, start)
+	renderCheckResults(repoResults, skillResults, newSkills, true, nil, start)
 
 	return checkResultsError(repoResults, skillResults, opts.exitCode)
 }
@@ -835,6 +895,14 @@ type singleCheckResult struct {
 	next, why  string
 }
 
+// dirtyRepoText is the row of a tracked repo with uncommitted changes.
+func dirtyRepoText(r checkRepoResult) string {
+	if r.Behind > 0 {
+		return "uncommitted changes · " + plural(r.Behind, "commit") + " behind"
+	}
+	return "uncommitted changes"
+}
+
 // singleCheckStatus derives the row for a single-target check.
 func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
 	// Repo results
@@ -845,7 +913,10 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 		case "behind":
 			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
 		case "dirty":
-			return singleCheckResult{mark: ui.MarkWarn, text: "uncommitted changes"}
+			if r.Behind > 0 {
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}
+			}
+			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: r.Message}
 		default:
@@ -1022,7 +1093,7 @@ func printCheckHelp() {
 			{"-G, --group <name>", "Check all updatable skills in a group (repeatable)"},
 			{"-p, --project", "Check project-level skills (.skillshare/)"},
 			{"-g, --global", "Check global skills (~/.config/skillshare)"},
-			{"--json", "Output results as JSON"},
+			{"--json", "Output results as JSON, with new_skills for skills added upstream"},
 			{"--diff", "Show what changed in named skills since install"},
 			{"--exit-code", "Exit 1 when anything is not up to date (for CI)"},
 		}},

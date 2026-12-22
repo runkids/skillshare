@@ -5,7 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProject, loadResources, loadMachine, loadLatestRelease, loadPreview, loadFile } from "../skillshare/mods/skillshare/loader.js";
-import { GIT_STATUS, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE } from "../skillshare/mods/skillshare/model.js";
+import { createRunner, AT_ONCE } from "../skillshare/mods/skillshare/jobs.js";
+import { GIT_STATUS, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, START, NOT_RUN } from "../skillshare/mods/skillshare/model.js";
 
 // A fake machine answering by command: `jobs` and `runs` keyed by skillshare args joined by
 // spaces, `scripts` by script. `seen` records each call's options.
@@ -106,6 +107,43 @@ test("a scope whose list did not parse carries the CLI's error", async () => {
   assert.equal((await loadResources(io, null, null, false)).error, "global list: config not found");
 });
 
+// Another machine as Herdr reaches it: each exec and each file read is a call into that machine,
+// and Herdr refuses a call while 16 run. A refused exec reaches the runner as main.js's adapter
+// passes it on; a refused read as a rejection. Each call takes 5 ms, each job 5 ms.
+function remoteMachine() {
+  const LIMIT = "`herdr.exec`: 16 execs are running already";
+  const answers = { ...resources("-g"), ...resources("-p"), "status --json -g": { stdout: '{"source":{"path":"/src"}}' }, "status --json -p": emptyStatus };
+  const out = (args) => answers[args.join(" ")]?.stdout ?? "";
+  const files = new Map(), state = { running: 0, most: 0, jobs: 0 };
+  const call = (answer) => new Promise((resolve, reject) => {
+    if (state.running >= 16) return reject(new Error(LIMIT));
+    state.most = Math.max(state.most, ++state.running);
+    setTimeout(() => { state.running--; resolve(answer()); }, 5);
+  });
+  const exec = (script, [, ...args]) => call(() => {
+    if (script === START) {
+      const d = `/tmp/skillshare-panel.${++state.jobs}`;
+      setTimeout(() => { files.set(`${d}/out`, out(args)); files.set(`${d}/err`, ""); files.set(`${d}/code`, "0\n"); }, 5);
+      return { code: 0, stdout: `${d}\n`, stderr: "" };
+    }
+    if (script.includes("exec skillshare")) return { code: 0, stdout: out(args), stderr: "" };
+    return { code: 0, stdout: script === GIT_STATUS ? "norepo\n" : "", stderr: "" };
+  }).catch((e) => ({ code: NOT_RUN, stdout: "", stderr: String(e.message ?? e) }));
+  const readText = (path) => call(() => files.get(path) ?? null);
+  // One view task's session, as main.js's machineIO gives it.
+  const io = createRunner({ exec, readText, pollMs: 20 }).session();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  return { state, io: { sh: io.sh, run: io.run, job: (args, opt) => io.job(args, { ...opt, sleep }) } };
+}
+
+test("one view's load on another machine keeps at most AT_ONCE calls in flight there", async () => {
+  const { io, state } = remoteMachine();
+  const res = await loadResources(io, "spark", "/work/app", false);
+  assert.equal(res.error, null);
+  assert.deepEqual([res.raw.project.list, res.raw.global.list, res.git], [[], [], { repo: false }]);
+  assert.ok(state.most <= AT_ONCE, `${state.most} calls ran at once`);
+});
+
 test("a machine card counts targets that take skills and the source's git state", async () => {
   const { io } = machine({
     jobs: { "doctor --json -g": { stdout: JSON.stringify({ version: { current: "0.28.4", latest: "0.28.5", update_available: true } }) } },
@@ -114,6 +152,21 @@ test("a machine card counts targets that take skills and the source's git state"
   });
   const m = await loadMachine(io, "mini");
   assert.deepEqual([m.label, m.version, m.update, m.targets, m.git.behind], ["mini", "0.28.4", true, 1, 2]);
+});
+
+test("a machine card says why Herdr did not read it, and only the shell's 127 means skillshare is missing", async () => {
+  const refused = { code: NOT_RUN, stdout: "", stderr: "`herdr.exec`: 16 execs are running already" };
+  const withSource = { "status --json -g": { stdout: JSON.stringify({ source: { path: "/src" } }) } };
+  for (const fake of [{ runs: { "status --json -g": refused } }, { runs: { ...withSource, "diff --json -g": refused } }, { runs: withSource, scripts: { [GIT_STATUS]: refused } }]) {
+    await assert.rejects(loadMachine(machine(fake).io, "spark"), /16 execs are running already/);
+  }
+  const { io } = machine({ runs: { "status --json -g": { code: 127, stdout: "", stderr: "sh: 1: exec: skillshare: not found" } } });
+  assert.equal((await loadMachine(io, "spark")).missing, true);
+});
+
+test("a machine card shows why its status failed, rather than that skillshare is missing", async () => {
+  const { io } = machine({ runs: { "status --json -g": { code: 1, stdout: "", stderr: "✗ config not found: run 'skillshare init' first" } } });
+  await assert.rejects(loadMachine(io, "spark"), /config not found: run 'skillshare init' first/);
 });
 
 test("each scope's target names and folders come from its own status", async () => {

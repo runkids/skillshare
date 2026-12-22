@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare list, which lists installed skills in the source through a TUI, verbose text or JSON, with search, filtering, directory grouping and global versus project views.
 ---
 
 # list

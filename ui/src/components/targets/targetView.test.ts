@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { SyncMatrixEntry, Target } from '../../api/client';
 import {
   joinList,
+  isValidPattern,
+  liveEntry,
+  mergeablePrefix,
   patternMatches,
   previewChange,
   previewReason,
   rowAction,
   searchEntries,
+  suggestRules,
   targetHealth,
   targetSkipHints,
   targetWarning,
@@ -224,24 +228,112 @@ it('keeps diagnostic paths while localizing selection and naming warnings separa
   expect(
     targetWarning("Target 'codex': skipped broken because SKILL.md name could not be read: error"),
   ).toEqual({ key: 'sync.skipped.hintNaming', path: 'broken' });
+  expect(
+    targetWarning(
+      "Target 'codex': skipped bar because its name and its full path name bar are both taken",
+    ),
+  ).toEqual({ key: 'sync.skipped.hintSharedName', path: 'bar' });
 });
 
 describe('targetSkipHints', () => {
-  it('keeps ambiguity separate from naming and collisions', () => {
+  it('keeps ambiguity separate from naming', () => {
     expect(
       targetSkipHints(
         target({
-          skippedSkillCount: 5,
+          skippedSkillCount: 3,
           namingSkippedSkillCount: 1,
           selectionSkippedSkillCount: 2,
-          collisionCount: 1,
         }),
       ),
-    ).toEqual(['sync.skipped.hintMixed', 'sync.skipped.hintSelection']);
+    ).toEqual(['sync.skipped.hintNaming', 'sync.skipped.hintSelection']);
     expect(
       targetSkipHints(
         target({ targetNaming: 'standard', skippedSkillCount: 2, selectionSkippedSkillCount: 2 }),
       ),
     ).toEqual(['sync.skipped.hintSelection']);
+    expect(
+      targetSkipHints(target({ skippedSkillCount: 1, sharedNameSkippedSkillCount: 1 })),
+    ).toEqual(['sync.skipped.hintSharedName']);
+  });
+});
+
+describe('mergeablePrefix', () => {
+  const names = [
+    'audit-demo-clean',
+    'security__audit-demo-ci-release',
+    'security__audit-demo-debug-exfil',
+    'security__audit-demo-external-link',
+    'skillshare',
+  ];
+
+  it('finds the longest start three or more exact rules share', () => {
+    expect(mergeablePrefix(names.slice(0, 4), names)).toEqual({
+      prefix: 'security__audit-demo-',
+      count: 3,
+      next: ['audit-demo-clean', 'security__audit-demo-*'],
+    });
+  });
+
+  it('offers nothing when the pattern would also catch a row no rule names', () => {
+    expect(mergeablePrefix(names.slice(1, 3).concat('security__audit-demo-old'), names)).toBeNull();
+  });
+
+  it('offers nothing when fewer than three share a start', () => {
+    expect(mergeablePrefix(['team-a', 'team-b', 'other-c'], ['team-a', 'team-b'])).toBeNull();
+  });
+
+  it('leaves wildcard rules out', () => {
+    expect(mergeablePrefix(['team-*', 'team-a', 'team-b'], ['team-a', 'team-b'])).toBeNull();
+  });
+});
+
+describe('liveEntry', () => {
+  it('excludes a row by the first exclude rule it matches', () => {
+    expect(liveEntry(row('team-a', 'synced'), [], ['other', 'team-*'])).toMatchObject({
+      status: 'excluded',
+      reason: 'team-*',
+    });
+  });
+
+  it('checks include before exclude', () => {
+    expect(liveEntry(row('team-a', 'synced'), ['other'], ['team-a']).status).toBe('not_included');
+  });
+
+  it('syncs a row once its rule is gone', () => {
+    expect(liveEntry(row('team-a', 'excluded'), [], []).status).toBe('synced');
+  });
+
+  it('keeps a row that declares its own targets', () => {
+    expect(liveEntry(row('team-a', 'skill_target_mismatch'), [], []).status).toBe(
+      'skill_target_mismatch',
+    );
+  });
+});
+
+describe('isValidPattern', () => {
+  it('accepts names and wildcards', () => {
+    expect(['team-a', 'team-*', 'a?c', '[ab]*'].every(isValidPattern)).toBe(true);
+  });
+
+  it('rejects an unclosed class or a trailing escape', () => {
+    expect(['team-[', 'a\\'].some(isValidPattern)).toBe(false);
+  });
+});
+
+describe('suggestRules', () => {
+  const names = ['eslint-config', 'team-a', 'team-b'];
+
+  it('offers a pattern for a start two or more names share, then the names', () => {
+    expect(suggestRules('team', names, []).map((s) => s.value)).toEqual([
+      'team*',
+      'team-a',
+      'team-b',
+    ]);
+  });
+
+  it('leaves out rules already there', () => {
+    expect(suggestRules('team', names, ['team*', 'team-a']).map((s) => s.value)).toEqual([
+      'team-b',
+    ]);
   });
 });

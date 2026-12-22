@@ -15,9 +15,11 @@ type updateResult struct {
 	upToDate            int // grouped skills already at the upstream commit
 	skipped             int
 	securityFailed      int
+	newBlocked          int // new skills `--discover` left out for the audit; reported with securityFailed in --json
 	pruned              int
 	items               []updateJSONItem
-	missingTrackedRepos []string // names of tracked repos declared in metadata but absent on disk
+	missingTrackedRepos []string        // names of tracked repos declared in metadata but absent on disk
+	newSkills           []checkNewSkill // new upstream skills the update left uninstalled; see newSkillsLeft
 }
 
 // batchBlockedEntry records a skill that was blocked by security audit during batch update.

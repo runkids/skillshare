@@ -27,17 +27,21 @@ import {
   type CustomTheme,
   type PresetId,
 } from '../lib/customTheme';
+import Switch from './Switch';
 
 function Choice<T extends string>({
   label,
   value,
   options,
   onChange,
+  part,
 }: {
   label: string;
   value: T | null;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** The preview's own control: the names it answers to in the change hint. */
+  part?: string;
 }) {
   return (
     <div
@@ -45,6 +49,7 @@ function Choice<T extends string>({
       className="ss-seg max-w-full shrink-0 overflow-x-auto"
       role="radiogroup"
       aria-label={label}
+      data-part={part}
     >
       {options.map((o) => (
         <button
@@ -291,6 +296,7 @@ function MiniPreview({
             { value: 'dark', label: t('theme.dark') },
           ]}
           onChange={onMode}
+          part="button"
         />
       </div>
       <div inert className="sd">
@@ -513,7 +519,7 @@ export default function CustomThemeSettings() {
           />
         </div>
         <div
-          className={`ss-ministick z-20 mb-3 bg-bg md:sticky md:top-0 md:-mt-3 md:pt-3 ${stuck ? 'stuck' : ''}`}
+          className={`ss-ministick z-20 mb-3 md:sticky md:top-0 md:-mt-3 md:pt-3 ${stuck ? 'stuck' : ''}`}
         >
           <MiniPreview
             mode={previewMode}
@@ -663,16 +669,11 @@ export default function CustomThemeSettings() {
           </Row>
           {theme.font !== 'system' && isCjkLanguage(locale) && (
             <Row label={t('settings.custom.cjk')} hint={t('settings.custom.cjkHint')}>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!!theme.cjk}
+              <Switch
+                checked={!!theme.cjk}
                 aria-label={t('settings.custom.cjk')}
-                className={`ss-sw ${theme.cjk ? 'on' : ''}`}
-                onClick={() => change({ cjk: theme.cjk ? undefined : true }, fontPart)}
-              >
-                <i />
-              </button>
+                onChange={() => change({ cjk: theme.cjk ? undefined : true }, fontPart)}
+              />
             </Row>
           )}
           <Row
@@ -708,13 +709,10 @@ export default function CustomThemeSettings() {
                   }}
                 />
               )}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={derive}
+              <Switch
+                checked={derive}
                 aria-label={t('settings.custom.deriveDark')}
-                className={`ss-sw ${derive ? 'on' : ''}`}
-                onClick={() => {
+                onChange={() => {
                   // Dark colours are what this changes, so the preview shows them.
                   setPreviewMode('dark');
                   change(
@@ -724,9 +722,7 @@ export default function CustomThemeSettings() {
                     accentPart,
                   );
                 }}
-              >
-                <i />
-              </button>
+              />
             </div>
           </Row>
           <Row label={t('settings.custom.share')} hint={t('settings.custom.shareHint')}>
@@ -871,7 +867,7 @@ export default function CustomThemeSettings() {
               <Choice
                 label={t('settings.custom.glass')}
                 value={theme.glass}
-                options={(['frosted', 'solid'] as const).map((v) => ({
+                options={(['frosted', 'surfaces', 'solid'] as const).map((v) => ({
                   value: v,
                   label: t(`settings.custom.glass.${v}`),
                 }))}

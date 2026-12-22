@@ -8,6 +8,7 @@ export const queryKeys = {
     all: ['skills'] as const,
     detail: (name: string) => ['skills', name] as const,
     detailOfKind: (name: string, kind?: string) => ['skills', name, kind] as const,
+    files: ['skill-file'] as const,
     file: (name: string, path: string) => ['skill-file', name, path] as const,
     localChanges: (relPath: string) => ['skill-local-changes', relPath] as const,
     upstreamChanges: (relPath: string) => ['skill-upstream-changes', relPath] as const,
@@ -29,6 +30,8 @@ export const queryKeys = {
   projects: ['projects'] as const,
 
   diff: (target?: string) => ['diff', target ?? '__all'] as const,
+  diffChanges: (kind: string, name: string, file: string, targets: string[]) =>
+    ['diff-changes', kind, name, file, ...targets] as const,
   // Prefix: every target's diff, where `diff()` is only the all-targets one.
   diffAll: ['diff'] as const,
   collectScan: (target?: string) => ['collect-scan', target ?? '__all'] as const,
@@ -68,6 +71,8 @@ export const queryKeys = {
   missingConfigEntries: ['missing-config-entries'] as const,
   // Last update check, kept client-side (see UpdatePage) and shared by the Updates tab and its count.
   updateCheck: ['update-check'] as const,
+  // Skills the last full check found added upstream, kept client-side (see UpdatePage).
+  updateNewSkills: ['update-new-skills'] as const,
   // The default branch of each remote a check reached, kept client-side (see UpdatePage).
   defaultBranches: ['default-branches'] as const,
   syncMatrix: (target?: string) => ['sync-matrix', target ?? '__all'] as const,
@@ -132,9 +137,10 @@ export const queryKeys = {
   hooksCatalog: ['hooks', 'catalog'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
+  hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
-  hooksSyncPreview: (project: string, takeover: string) =>
-    ['hooks-sync-preview', project, takeover] as const,
+  hooksSyncPreview: (project: string, replacing: readonly string[]) =>
+    ['hooks-sync-preview', project, replacing] as const,
   hooksRemovePreview: (project: string | undefined, name: string) =>
     ['hooks-remove-preview', project, name] as const,
   hooksRestorePreview: (id: string) => ['hooks-restore-preview', id] as const,
@@ -145,6 +151,12 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
+  bundles: ['bundles'] as const,
+  bundleCheck: ['bundles', 'check'] as const,
+  bundleDiscover: (...parts: unknown[]) => ['bundle-discover', ...parts] as const,
+  // Not under `bundles`: the dry run must not refetch once the real removal has run.
+  bundleRemovePreview: (name: string) => ['bundle-remove-preview', name] as const,
   hubConfig: ['hub-config'] as const,
   // Everything under `hub`, so invalidating `hub.drafts` also refreshes each draft.
   hub: {
@@ -179,6 +191,7 @@ export const staleTimes = {
   audit: 5 * 60 * 1000, // 5min — full audit scan, expensive
   auditSkill: 5 * 60 * 1000, // 5min — per-skill audit, rarely changes
   check: 60 * 1000, // 1min
+  pluginCheck: 24 * 60 * 60 * 1000, // 1 day — asks every Agent's CLI and the network; a change or the button checks sooner
   missingConfigEntries: 60 * 1000, // 1min
   syncMatrix: 30 * 1000, // 30s — changes after filter edits
   extras: 30 * 1000, // 30s — fast-changing like diff

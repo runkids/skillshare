@@ -32,14 +32,18 @@ func validateRuleFiles(files []string) error {
 // (root: Path = Path("."), root: Repository root ...), which no value pattern
 // can tell from prose, so the built-in prompt-injection-1 matches only
 // uppercase labels there; a custom regex under that ID is used as written.
-// The extension decides, never a shebang: a text file must not be able to
-// switch the check off.
-func rulesForFile(rules []rule, filename string) []rule {
+// The extension decides that, never a shebang: a text file must not be able to
+// switch the check off. text is the file's content; in a JavaScript or
+// TypeScript file the built-in dynamic-code-exec-0 reads it for RegExp constants.
+func rulesForFile(rules []rule, filename, text string) []rule {
 	name := strings.ToLower(filepath.ToSlash(filename))
 	sourceFile := metadataCodeFile(filename)
 	filtered := make([]rule, 0, len(rules))
 	for _, r := range rules {
 		r.upperLabelOnly = sourceFile && r.upperLabelInSource
+		if r.regexReceivers && jsSourceFile(filename) {
+			r.fileExclude = regexReceiverExclude(text)
+		}
 		if len(r.Files) == 0 {
 			filtered = append(filtered, r)
 			continue

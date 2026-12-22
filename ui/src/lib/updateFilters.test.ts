@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
 import {
   compareUrl,
+  failedRowShows,
   foldsAway,
   hasUpstreamPreview,
   matchesFilters,
@@ -56,6 +57,11 @@ describe('matchesFilters', () => {
     ]).toEqual([true, true]);
   });
 
+  it('lists a repo on another branch under Failed, as the CLI check reports it', () => {
+    const f = { ...NO_FILTERS, status: 'failed' as const };
+    expect(matchesFilters(repo('_team'), f, 'off-branch')).toBe(true);
+  });
+
   it('ignores the filter a chip counts for', () => {
     const f = { ...NO_FILTERS, source: 'tracked' as const };
     expect(matchesFilters(unit('a'), f, 'up-to-date', 'source')).toBe(true);
@@ -63,6 +69,24 @@ describe('matchesFilters', () => {
 
   it('places a tracked repo in a folder of its own name', () => {
     expect(matchesFilters(repo('_team'), { ...NO_FILTERS, folder: '_team' }, 'behind')).toBe(true);
+  });
+});
+
+describe('failedRowShows', () => {
+  const updates = { ...NO_FILTERS, status: 'updates' as const };
+
+  it('keeps a retried row under a Status filter after the retry brings it up to date', () => {
+    expect(failedRowShows(unit('a/x'), updates, 'up-to-date', true)).toBe(true);
+  });
+
+  it('hides a row that was not retried when its status does not match', () => {
+    expect(failedRowShows(unit('a/x'), updates, 'up-to-date', false)).toBe(false);
+  });
+
+  it('still applies the search to a retried row', () => {
+    expect(failedRowShows(unit('a/x'), { ...NO_FILTERS, query: 'zzz' }, 'up-to-date', true)).toBe(
+      false,
+    );
   });
 });
 

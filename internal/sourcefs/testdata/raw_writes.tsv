@@ -19,7 +19,6 @@ cmd/skillshare/helpers.go	removeEmptyDir	os.Remove	dir	extras
 cmd/skillshare/init_apply.go	applyInitPlan	os.MkdirAll	dir	source-root
 cmd/skillshare/init_project.go	createProjectTargetDirs	os.MkdirAll	absPath	target
 cmd/skillshare/init_project.go	ensureProjectGitignore	os.WriteFile	gitignorePath	project
-cmd/skillshare/init_project.go	performProjectInit	os.MkdirAll	filepath.Join(projectDir, "agents")	agents
 cmd/skillshare/init_project.go	performProjectInit	os.MkdirAll	filepath.Join(projectDir, "skills")	source-root
 cmd/skillshare/init_remote.go	inspectRemote	os.MkdirTemp	""	tmp
 cmd/skillshare/init_remote.go	inspectRemote	os.RemoveAll	tmp	tmp
@@ -81,6 +80,23 @@ internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
 internal/backup/restore.go	RestoreToPath	os.Remove	destPath	target
 internal/backup/restore.go	RestoreToPath	os.RemoveAll	destPath	target
+internal/bundle/config.go	(*Service).lock	os.MkdirAll	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveBundles	os.MkdirAll	filepath.Dir(writePath)	config
+internal/bundle/config.go	(*Service).saveBundles	os.CreateTemp	filepath.Dir(writePath)	config
+internal/bundle/config.go	(*Service).saveBundles	os.Remove	f.Name()	config
+internal/bundle/config.go	(*Service).saveBundles	os.Rename	f.Name(), writePath	config
+internal/bundle/config.go	(*Service).saveState	os.MkdirAll	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveState	os.CreateTemp	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveState	os.Remove	f.Name()	config
+internal/bundle/config.go	(*Service).saveState	os.Rename	f.Name(), p	config
+internal/bundle/service.go	(*Service).stageAndAuditSkills	os.MkdirTemp	""	tmp
+internal/bundle/service.go	(*Service).stageAndAuditSkills	os.RemoveAll	tmpParent	tmp
+internal/bundle/spec.go	acquireSource	os.MkdirTemp	""	clone
+internal/bundle/spec.go	acquireSource	os.RemoveAll	tmpDir	clone
+internal/bundle/spec.go	copySkillDir	os.MkdirAll	dest	tmp
+internal/bundle/spec.go	copySkillDir	os.MkdirAll	to	tmp
+internal/bundle/spec.go	copySkillDir	os.Symlink	link, to	tmp
+internal/bundle/spec.go	copySkillDir	os.WriteFile	to	tmp
 internal/check/checktest/fixture.go	Seed	os.WriteFile	filepath.Join(seed, "skills", "changed", "SKILL.md")	test-helper
 internal/check/checktest/fixture.go	Seed	os.RemoveAll	filepath.Join(seed, "skills", "doomed")	test-helper
 internal/check/checktest/fixture.go	Seed	os.MkdirAll	dir	test-helper
@@ -106,6 +122,7 @@ internal/config/registry.go	MigrateRegistryToSource	os.Remove	oldPath	source-unm
 internal/config/registry.go	MigrateRegistryToSource	os.WriteFile	newPath	source-unmigrated
 internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	dir	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	dest	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	tmp.Name()	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Rename	tmp.Name(), dest	config
 internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
@@ -121,6 +138,11 @@ internal/git/scope.go	removeCheckedOut	os.RemoveAll	path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.Chmod	path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.Symlink	target, path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.WriteFile	path	source-unmigrated
+internal/gitexclude/gitexclude.go	writeBlock	os.Chmod	tmp.Name()	project
+internal/gitexclude/gitexclude.go	writeBlock	os.CreateTemp	filepath.Dir(file)	project
+internal/gitexclude/gitexclude.go	writeBlock	os.MkdirAll	filepath.Dir(file)	project
+internal/gitexclude/gitexclude.go	writeBlock	os.Remove	tmp.Name()	project
+internal/gitexclude/gitexclude.go	writeBlock	os.Rename	tmp.Name(), file	project
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	f.path	plugin
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	s.journalPath()	plugin
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	s.journalPath()	plugin
@@ -147,6 +169,16 @@ internal/hub/drafts.go	(DraftStore).persist	os.Remove	tmp.Name()	config
 internal/hub/drafts.go	(DraftStore).persist	os.Rename	tmp.Name(), path	config
 internal/hub/index.go	WriteIndex	os.MkdirAll	filepath.Dir(path)	source-unmigrated
 internal/hub/index.go	WriteIndex	os.WriteFile	path	source-unmigrated
+internal/install/archive.go	ArchiveContentHashes	os.RemoveAll	filepath.Dir(file)	tmp
+internal/install/archive.go	DiscoverArchive	os.RemoveAll	filepath.Dir(file)	tmp
+internal/install/archive.go	downloadArchive	os.Create	file	tmp
+internal/install/archive.go	downloadArchive	os.MkdirTemp	""	tmp
+internal/install/archive.go	downloadArchive	os.RemoveAll	dir	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	dest	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	filepath.Dir(dest)	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.OpenFile	dest	tmp
+internal/install/archive.go	memberContentHash	os.MkdirTemp	""	tmp
+internal/install/archive.go	memberContentHash	os.RemoveAll	dir	tmp
 internal/install/copy.go	copyDirWithState	os.MkdirAll	dstPath	source-unmigrated
 internal/install/copy.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/install/git_candidate.go	(*GitUpdateCandidate).Close	os.RemoveAll	c.tempDir	tmp
@@ -166,9 +198,9 @@ internal/install/github_download.go	writeDownloadedFile	os.OpenFile	destPath	clo
 internal/install/gitignore.go	writeGitignoreLines	os.WriteFile	path	source-unmigrated
 internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
 internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
+internal/install/install_apply.go	copyDiscoveredSkill	os.MkdirAll	dest	source-unmigrated
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirAll	workDest	source-unmigrated
 internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.MkdirTemp	""	tmp
@@ -176,6 +208,7 @@ internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
 internal/install/install_apply.go	installFromLocal	os.MkdirAll	destPath	source-unmigrated
 internal/install/install_audit.go	cleanEmptyInstallParents	os.Remove	dir	agents
+internal/install/install_config.go	discoverConfigGroup	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
@@ -216,6 +249,15 @@ internal/instructions/convert.go	WriteFile	os.MkdirAll	filepath.Dir(path)	plugin
 internal/instructions/convert.go	WriteFile	os.WriteFile	path	plugin
 internal/instructions/project.go	ApplyShim	os.MkdirAll	filepath.Dir(own)	plugin
 internal/instructions/project.go	ApplyShim	os.Symlink	rel, own	plugin
+internal/listing/journal.go	commit	os.Remove	pendingPath(dir)	config
+internal/listing/journal.go	commit	os.Remove	pendingPath(dir)	config
+internal/listing/journal.go	lockWrites	os.MkdirAll	dir	config
+internal/listing/journal.go	pruneBackups	os.Remove	filepath.Join(backupDir(dir), name)	config
+internal/listing/journal.go	recoverPending	os.Remove	pendingPath(dir)	config
+internal/listing/plan.go	atomicWrite	os.CreateTemp	filepath.Dir(path)	plugin
+internal/listing/plan.go	atomicWrite	os.MkdirAll	filepath.Dir(path)	plugin
+internal/listing/plan.go	atomicWrite	os.Remove	file.Name()	plugin
+internal/listing/plan.go	atomicWrite	os.Rename	file.Name(), path	plugin
 internal/mcp/backups.go	(*Service).pruneBackups	os.Remove	filepath.Join(dir, name)	plugin
 internal/mcp/service.go	(*Service).lock	os.MkdirAll	dir	plugin
 internal/mcp/write.go	(*Service).applyScoped	os.Remove	journalPath	plugin
@@ -268,6 +310,7 @@ internal/plugin/config.go	(*Service).save	os.Rename	f.Name(), path	plugin
 internal/plugin/lifecycle.go	(*Service).Lock	os.MkdirAll	filepath.Dir(path)	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.OpenFile	path	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.Remove	path	config
+internal/plugin/lifecycle.go	(*Service).applyPlan	os.RemoveAll	s.snapshotPath(replacement.Binding, c.Target) + ".previous"	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.MkdirAll	root	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.MkdirTemp	layout.scratch	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.Remove	marker	plugin
@@ -281,8 +324,17 @@ internal/plugin/local_bundle.go	atomicNativeWrite	os.CreateTemp	filepath.Dir(pat
 internal/plugin/local_bundle.go	atomicNativeWrite	os.MkdirAll	filepath.Dir(path)	plugin
 internal/plugin/local_bundle.go	atomicNativeWrite	os.Remove	f.Name()	plugin
 internal/plugin/local_bundle.go	atomicNativeWrite	os.Rename	f.Name(), path	plugin
+internal/plugin/npm_fetch.go	acquireNpm	os.MkdirTemp	""	clone
+internal/plugin/npm_fetch.go	acquireNpm	os.Remove	archive	clone
+internal/plugin/npm_fetch.go	acquireNpm	os.RemoveAll	dir	clone
+internal/plugin/npm_fetch.go	npmDownload	os.OpenFile	dest	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.Mkdir	dest	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.MkdirAll	filepath.Dir(path)	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.MkdirAll	path	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.OpenFile	path	clone
 internal/plugin/omp_extensions_write.go	(*Service).ApplyOMPExtensions	os.MkdirAll	parent	plugin
 internal/plugin/omp_extensions_yaml.go	(*Service).ompBackup	os.MkdirAll	dir	plugin
+internal/plugin/omp_prune.go	(*Service).ompPruneOne	os.RemoveAll	path	plugin
 internal/plugin/package_config.go	(*Service).applyOpenCode	os.MkdirAll	filepath.Dir(path)	plugin
 internal/plugin/pi_extensions_lock.go	(*piNativeLock).release	os.Remove	l.path	plugin
 internal/plugin/pi_extensions_lock.go	acquirePiNativeLock	os.Mkdir	path	plugin
@@ -296,6 +348,7 @@ internal/plugin/source.go	acquireRef	os.RemoveAll	root	plugin
 internal/plugin/source.go	copyTree	os.MkdirAll	to	plugin
 internal/plugin/source.go	copyTree	os.Symlink	link, to	plugin
 internal/plugin/source.go	copyTree	os.WriteFile	to	plugin
+internal/projects/extras.go	(*Service).EditExtras	os.MkdirAll	out.After[i].Source	extras
 internal/projects/lock.go	lockPath	os.MkdirAll	dir	config
 internal/resource/agent.go	(AgentKind).CreateLink	os.Symlink	src, dst	target
 internal/resource/skill.go	(SkillKind).CreateLink	os.Symlink	src, dst	target
@@ -333,8 +386,6 @@ internal/sourcefs/sourcefs.go	(*Root).MoveIn	os.Rename	src, filepath.Join(r.dir,
 internal/sourcefs/sourcefs.go	(*Root).moveInAnchored	os.RemoveAll	src	sourcefs
 internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
 internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
-internal/sync/agent_sync.go	PullAgent	os.RemoveAll	destPath	agents
-internal/sync/agent_sync.go	PullAgent	os.WriteFile	destPath	agents
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	targetDir	target
@@ -398,9 +449,9 @@ internal/sync/extras_backup.go	recordExtraAttach	os.WriteFile	filepath.Join(dir,
 internal/sync/extras_backup.go	recordExtraImportBase	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	recordExtraImportBase	os.WriteFile	filepath.Join(dir, extraImportBase)	backup
 internal/sync/extras_backup.go	recordExtraWritten	os.WriteFile	filepath.Join(extraBackupDir(path), extraWritten)	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, "path")	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.MkdirAll	dir	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, "path")	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, name)	backup
 internal/sync/extras_block.go	applyExtraBlock	os.MkdirAll	filepath.Dir(f.Target)	target
 internal/sync/extras_block.go	applyExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	applyExtraBlock	os.WriteFile	f.Target	target
@@ -432,7 +483,6 @@ internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
 internal/sync/manifest.go	WriteManifest	os.WriteFile	filepath.Join(targetPath, ManifestFile)	target
-internal/sync/pull.go	PullSkill	os.RemoveAll	destPath	source-unmigrated
 internal/sync/relative.go	reformatLink	os.Remove	linkPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
@@ -447,7 +497,7 @@ internal/sync/symlink_windows.go	canCreateRelativeLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	canCreateRelativeLink	os.Symlink	"t", link	tmp
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
-internal/sync/symlink_windows.go	createLink	os.Symlink	rel, linkPath	target
+internal/sync/symlink_windows.go	createLink	os.Symlink	rel, filepath.Join(linkDir, filepath.Base(absTarget))	target
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.MkdirTemp	""	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.Symlink	target, filepath.Join(dir, "l")	tmp
@@ -532,8 +582,11 @@ internal/uidist/uidist.go	extractTarGz	os.MkdirAll	target	config
 internal/uidist/uidist.go	extractTarGz	os.OpenFile	target	config
 internal/uninstall/uninstall.go	restoreMetadata	os.Remove	file	trash
 internal/uninstall/uninstall.go	saveMetadata	os.WriteFile	trash.MetadataFile(trashPath)	trash
+internal/usage/scan.go	writeCache	os.MkdirAll	filepath.Dir(path)	config
+internal/usage/scan.go	writeCache	os.Remove	tmp	config
+internal/usage/scan.go	writeCache	os.Rename	tmp, path	config
+internal/usage/scan.go	writeCache	os.WriteFile	tmp	config
 internal/utils/frontmatter_write.go	SetFrontmatterList	os.WriteFile	filePath	source-unmigrated
-internal/utils/frontmatter_write.go	SetFrontmatterValue	os.WriteFile	filePath	target
 internal/utils/frontmatter_write.go	SetFrontmatterValue	os.WriteFile	filePath	target
 internal/utils/frontmatter_write.go	ToggleFrontmatterFlag	os.WriteFile	filePath	source-unmigrated
 internal/utils/frontmatter_write.go	ToggleFrontmatterFlag	os.WriteFile	filePath	source-unmigrated

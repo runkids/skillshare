@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { AlertCircle, CircleCheck, TriangleAlert } from 'lucide-react';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { useT, plural } from '../../i18n';
-import { failureExplanation, type SyncFailure } from './syncView';
+import { failureExplanation, forceFixes, type SyncFailure } from './syncView';
 import SyncError from './SyncError';
 
 const PART_TAG: Record<SyncFailure['part'], string> = {
@@ -20,7 +20,7 @@ interface Props {
   /** Targets that synced */
   synced: number;
   force?: boolean;
-  /** Turns on Force; left out where there is no Force switch, so a symlink conflict offers Open target */
+  /** Turns on Force; left out where there is no Force switch, so a failure Force would fix offers Open target */
   onForce?: () => void;
 }
 
@@ -44,9 +44,7 @@ export default function SyncResult({ failures, warnings, synced, force, onForce 
           </div>
           {failures.map((f) => (
             <div key={`${f.part}/${f.extra ?? ''}/${f.target}`} className="ss-r">
-              <span className="ss-at">
-                <AgentIcon target={f.target} size={17} />
-              </span>
+              <AgentTile target={f.target} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold">{f.target}</span>
@@ -57,7 +55,7 @@ export default function SyncResult({ failures, warnings, synced, force, onForce 
                 <Explanation failure={f} />
                 <SyncError error={f.error} />
               </div>
-              {f.conflict && !force && onForce ? (
+              {forceFixes(f) && !force && onForce ? (
                 <Button size="sm" variant="secondary" onClick={onForce} title={t('sync.forceHint')}>
                   {t('sync.result.useForce')}
                 </Button>

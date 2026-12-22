@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Download, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Download, EyeOff, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { hookAgents, hooksApi } from '../../api/hooks';
 import { ApiError } from '../../api/http';
 import type { HookCandidate, HookInventory, HookPreview } from '../../api/hooks';
@@ -11,10 +11,14 @@ import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CodeEditor from '../CodeEditor';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Spinner from '../Spinner';
-import { bindingLines, suggestName } from './hookCatalog';
+import { bindingLines, defaultImportNames } from './hookCatalog';
+import { ruleFile, ruleKind, scopeHooks } from './hooksExternal';
+import HooksExternalDialog from './HooksExternalDialog';
+import HooksExternalRules from './HooksExternalRules';
 import HooksImportEditor from './HooksImportEditor';
 import HooksImportRow from './HooksImportRow';
 import { nativeEdits, rowEvents, rowPath, rowTitle, sameEvents } from './hooksImport';
@@ -44,6 +48,7 @@ interface Props {
 }
 
 const PASTE = 'paste';
+const EXTERNAL = 'external';
 
 /**
  * Reads the hooks each target has that Skillshare does not manage yet, or pasted text, one target at a
@@ -67,7 +72,7 @@ export default function HooksImportDialog({
   const agentOf = (key: string) => agentOfKey(accounts, key);
   const labelOf = (key: string) => keyLabel(accounts, key);
   const available = [...hookAgents.filter((a) => a !== 'git'), ...Object.keys(accounts).sort()];
-  const targets = available.filter((a) => unmanaged.some((u) => u.target === a));
+  const targets = available.filter((a) => unmanaged.some((u) => u.target === a && u.importable));
   const reads = useQueries({
     queries: targets.map((from) => ({
       queryKey: queryKeys.hooksImport(project ?? '', from),
@@ -89,6 +94,8 @@ export default function HooksImportDialog({
   // Per target, the only rows still picked for import after a write to its file went through.
   const [kept, setKept] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState('');
+  // The row whose hook is being named another tool's.
+  const [marking, setMarking] = useState('');
   const [footerHost, setFooterHost] = useState<HTMLElement | null>(null);
   const [plan, setPlan] = useState<HookPreview | null>(null);
   const [saving, setSaving] = useState(false);
@@ -111,19 +118,20 @@ export default function HooksImportDialog({
       adopt: false,
     })),
   ];
-  // Prefilled names never repeat a saved hook or each other.
-  const defaults: Record<string, string> = {};
-  for (const row of rows) {
-    const line = bindingLines(row.candidate.entry.bindings[row.target])[0];
-    const taken = (n: string) => n in existing || Object.values(defaults).includes(n);
-    defaults[row.id] = suggestName(
-      row.candidate.name,
-      isCodeAgent(agentOf(row.target)) ? '' : (line?.command ?? ''),
-      taken,
-    );
-  }
   // An Antigravity hook is the block of that name, so taking one over keeps the block's name.
   const fixedName = (row: ImportRow) => row.adopt && row.target === 'antigravity';
+  // Prefilled names never repeat a saved hook or each other; shared dispatchers keep <target>-<event>.
+  const defaults = defaultImportNames(
+    rows.map((row) => ({
+      id: row.id,
+      candidate: row.candidate.name,
+      command:
+        fixedName(row) || isCodeAgent(agentOf(row.target))
+          ? ''
+          : (bindingLines(row.candidate.entry.bindings[row.target])[0]?.command ?? ''),
+    })),
+    (name) => name in existing,
+  );
   const nameOf = (row: ImportRow) =>
     fixedName(row) ? row.candidate.name : (names[row.id] ?? defaults[row.id]);
   const nameError = (row: ImportRow) => {
@@ -176,12 +184,12 @@ export default function HooksImportDialog({
       target: r.target,
       root: project,
       source: r.candidate.source,
-      before: rowEvents(r),
       change: changeOf(r)!,
     })),
   );
   // The hook being edited, while its target still has it.
   const row = rows.find((r) => r.id === editing);
+  const marked = rows.find((r) => r.id === marking);
   const undo = (id: string) =>
     setChanges((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
 
@@ -229,7 +237,10 @@ export default function HooksImportDialog({
           ...(project && { project }),
           name: nameOf(row).trim(),
           entry: row.candidate.entry,
-          ...(row.adopt && { adopt: true }),
+          ...(row.adopt && {
+            adopt: true,
+            ...(row.candidate.source && { adoptSource: row.candidate.source }),
+          }),
         });
       }
       onImported(chosen.length, edits.length);
@@ -270,7 +281,7 @@ export default function HooksImportDialog({
   const failure = error && (
     <div className="ss-note bad" role="alert">
       <TriangleAlert size={16} />
-      <span className="flex-1">{error}</span>
+      <span className="flex-1 whitespace-pre-wrap">{error}</span>
     </div>
   );
 
@@ -308,21 +319,13 @@ export default function HooksImportDialog({
         ariaLabel={title}
         className="!max-w-[720px] !bg-bg"
       >
-        <div className="dh sep">
-          <div className="flex flex-col gap-1">
-            <h2 className="ss-h2">{title}</h2>
-            <p className="text-[13px] text-ink-2">{t('hooks.importReviewHint')}</p>
-          </div>
-          <button
-            type="button"
-            className="ss-ib"
-            aria-label={t('common.close')}
-            onClick={onClose}
-            disabled={busy}
-          >
-            <X size={16} />
-          </button>
-        </div>
+        <DialogHeader
+          className="sep"
+          title={title}
+          subtitle={t('hooks.importReviewHint')}
+          onClose={onClose}
+          closeDisabled={busy}
+        />
         <div className="db !gap-5">
           <div className="ss-list">
             {chosen.length > 0 && (
@@ -404,6 +407,7 @@ export default function HooksImportDialog({
         <HooksImportRow
           key={row.id}
           row={row}
+          agent={agentOf(row.target)}
           targetLabel={labelOf(row.target)}
           change={changeOf(row)}
           checked={checked(row)}
@@ -419,17 +423,34 @@ export default function HooksImportDialog({
           onEdit={editable ? () => setEditing(row.id) : undefined}
           onRemove={
             editable
-              ? () => setChanges((prev) => ({ ...prev, [row.id]: { remove: true } }))
+              ? () =>
+                  setChanges((prev) => ({
+                    ...prev,
+                    [row.id]: { remove: true, before: rowEvents(row) },
+                  }))
               : undefined
           }
           onUndo={() => undo(row.id)}
+          onExternal={
+            // A file-based hook without a file name (a file that did not parse) gives a rule nothing.
+            row.adopt &&
+            !changeOf(row) &&
+            (ruleKind(agentOf(row.target)) === 'command' || ruleFile(row) !== '')
+              ? () => setMarking(row.id)
+              : undefined
+          }
         />
       );
     });
 
   const pending = changed.length;
   const sources = new Set(chosen.map((r) => (r.adopt ? r.target : PASTE))).size;
-  const active = picked === PASTE || targets.includes(picked) ? picked : PASTE;
+  // A target whose last hook became another tool's is gone: show the next one.
+  const active =
+    picked === PASTE || picked === EXTERNAL || targets.includes(picked)
+      ? picked
+      : (targets[0] ?? PASTE);
+  const externalCount = scopeHooks(data, data.external ?? [], project).length;
   const at = targets.indexOf(active);
   const found = rows.filter((r) => r.adopt && r.target === active);
   const ready = found.filter((r) => importable(r) && !changeOf(r));
@@ -443,21 +464,12 @@ export default function HooksImportDialog({
       ariaLabel={title}
       className="!max-w-[1120px] !bg-bg"
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">{t('hooks.importHint')}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={t('hooks.importHint')}
+        onClose={onClose}
+        closeDisabled={busy}
+      />
       <div className="flex h-[620px] max-h-[calc(100vh-240px)] min-h-0 gap-5 px-[22px] pt-[18px]">
         <nav
           aria-label={t('hooks.importTargets')}
@@ -496,6 +508,18 @@ export default function HooksImportDialog({
               </button>
             );
           })}
+          <span className="mx-2.5 my-2 h-px shrink-0 bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            className={`ss-nv shrink-0 text-left transition-colors duration-150 ${active === EXTERNAL ? 'on' : ''}`}
+            aria-current={active === EXTERNAL || undefined}
+            disabled={Boolean(row)}
+            onClick={() => setPicked(EXTERNAL)}
+          >
+            <EyeOff size={16} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{t('hooks.external.title')}</span>
+            <span className="shrink-0 font-mono text-xs text-ink-3">{externalCount}</span>
+          </button>
           {!row && (
             <>
               <span className="flex-1" />
@@ -523,17 +547,34 @@ export default function HooksImportDialog({
               const change = changeOf(row);
               return change && 'events' in change ? change.events : rowEvents(row);
             })()}
-            original={rowEvents(row)}
+            original={changeOf(row)?.before ?? rowEvents(row)}
             onCancel={() => setEditing('')}
             onDone={(events) => {
-              if (events) setChanges((prev) => ({ ...prev, [row.id]: { events } }));
+              if (events)
+                setChanges((prev) => ({
+                  ...prev,
+                  // A second edit keeps what the first was made from, unless the file now holds it.
+                  [row.id]: { events, before: changeOf(row)?.before ?? rowEvents(row) },
+                }));
               else undo(row.id);
               setEditing('');
             }}
             onRemove={() => {
-              setChanges((prev) => ({ ...prev, [row.id]: { remove: true } }));
+              setChanges((prev) => ({
+                ...prev,
+                [row.id]: { remove: true, before: changeOf(row)?.before ?? rowEvents(row) },
+              }));
               setEditing('');
             }}
+          />
+        ) : active === EXTERNAL ? (
+          <HooksExternalRules
+            data={data}
+            project={project}
+            labelOf={labelOf}
+            agentOf={agentOf}
+            pending={changed.length > 0}
+            onChanged={onChanged}
           />
         ) : active === PASTE ? (
           <section
@@ -696,6 +737,23 @@ export default function HooksImportDialog({
           </>
         )}
       </div>
+      {marked && (
+        <HooksExternalDialog
+          row={marked}
+          path={rowPath(marked, paths[marked.target])}
+          data={data}
+          project={project}
+          labelOf={labelOf}
+          agentOf={agentOf}
+          pending={changed.length > 0}
+          onCancel={() => setMarking('')}
+          onAdded={() => {
+            setMarking('');
+            // The rule is saved: the inventory and each target's hooks are read again.
+            onChanged();
+          }}
+        />
+      )}
     </DialogShell>
   );
 }

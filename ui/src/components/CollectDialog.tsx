@@ -8,7 +8,6 @@ import {
   CircleX,
   Puzzle,
   RefreshCw,
-  X,
 } from 'lucide-react';
 import { api, type LocalSkillInfo } from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
@@ -17,6 +16,7 @@ import { formatAgentDisplayName } from '../lib/resourceNames';
 import { useT, plural } from '../i18n';
 import AgentIcon from './AgentIcon';
 import Button from './Button';
+import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
 import { Checkbox } from './Input';
 import SegmentedControl from './SegmentedControl';
@@ -26,7 +26,23 @@ import { useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 type Kind = 'skill' | 'agent';
-type Outcome = { item: LocalSkillInfo; outcome: 'pulled' | 'skipped' | 'failed'; error?: string };
+type Outcome = {
+  item: LocalSkillInfo;
+  outcome: 'pulled' | 'skipped' | 'failed';
+  error?: string;
+  reason?: string;
+};
+
+function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT>) {
+  switch (reason) {
+    case 'already in source; collect cannot copy it onto itself':
+      return t('collectDialog.skipReason.selfCopy');
+    case 'followed source link preserved; collect cannot replace it':
+      return t('collectDialog.skipReason.sourceLink');
+    default:
+      return reason;
+  }
+}
 
 const keyOf = (i: LocalSkillInfo) => `${i.targetName}/${i.kind ?? 'skill'}/${i.name}`;
 const displayName = (i: LocalSkillInfo) =>
@@ -101,7 +117,11 @@ export default function CollectDialog({
           outcomes.push(
             failure
               ? { item, outcome: 'failed', error: failure }
-              : { item, outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped' },
+              : {
+                  item,
+                  outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped',
+                  reason: res.warnings?.[item.name],
+                },
           );
         }
       }
@@ -128,24 +148,18 @@ export default function CollectDialog({
         ariaLabel={t('collectDialog.results')}
         className="!max-w-[560px]"
       >
-        <div className="dh">
-          <div className="flex flex-col gap-1">
-            <h2 className="ss-h2">{t('collectDialog.results')}</h2>
-            <p className="text-[13px] text-ink-2">
-              {t('collectDialog.resultsSummary', {
-                pulled,
-                skipped: count('skipped'),
-                failed: count('failed'),
-              })}
-            </p>
-          </div>
-          <button type="button" className="ss-ib" aria-label={t('common.close')} onClick={onClose}>
-            <X size={16} />
-          </button>
-        </div>
+        <DialogHeader
+          title={t('collectDialog.results')}
+          subtitle={t('collectDialog.resultsSummary', {
+            pulled,
+            skipped: count('skipped'),
+            failed: count('failed'),
+          })}
+          onClose={onClose}
+        />
         <div className="db">
           <div className="ss-list !shadow-none">
-            {results.map(({ item, outcome, error: why }) => (
+            {results.map(({ item, outcome, error: why, reason }) => (
               <div key={keyOf(item)} className="ss-r !min-h-11">
                 {outcome === 'pulled' ? (
                   <CircleCheck size={16} className="shrink-0 text-ok" />
@@ -160,12 +174,12 @@ export default function CollectDialog({
                 </span>
                 <span
                   className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why}
+                  title={why ?? collectSkipReason(reason, t)}
                 >
                   {outcome === 'pulled'
                     ? t('collectDialog.pulled')
                     : outcome === 'skipped'
-                      ? t('collectDialog.skipped')
+                      ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
                       : t('collectDialog.failed', { error: why ?? '' })}
                 </span>
               </div>
@@ -200,21 +214,12 @@ export default function CollectDialog({
       ariaLabel={title}
       className="!max-w-[620px]"
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">{t(`collectDialog.subtitle.${kind ?? 'all'}`)}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={t(`collectDialog.subtitle.${kind ?? 'all'}`)}
+        onClose={onClose}
+        closeDisabled={busy}
+      />
       <div className="db">
         {!kind && (
           <div className="flex items-center gap-2.5">

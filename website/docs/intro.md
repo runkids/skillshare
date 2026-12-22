@@ -1,6 +1,7 @@
 ---
 sidebar_position: 1
 slug: /
+description: An overview of skillshare, which manages skills, agents, rules, MCP connections and hooks from one source across AI tools, machines and projects, with quick start and supported platforms.
 ---
 
 # Introduction

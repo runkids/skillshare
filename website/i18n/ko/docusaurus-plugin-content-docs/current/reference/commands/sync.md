@@ -97,10 +97,10 @@ sync가 수동으로 이동한 선언된 skill을 인계받으면 해당 skill�
 
 Project config는 경로가 아니라 target 이름을 저장하므로, 각 target은 자신의 built-in 기본 경로를 따라갑니다. 어떤 도구가 그 기본값을 변경하면 — goose와 openhands가 `.agents/skills`를 채택했을 때처럼 — skillshare가 이전 디렉터리에 썼던 skill이 그대로 남고, 그 도구는 두 위치를 모두 읽어 모든 skill을 두 번씩 나열합니다.
 
-Project sync는 이를 제거합니다. 명시적인 `path:`가 없는 각 target에 대해 해당 target의 runtime이 함께 scan하는 디렉터리를 살펴보고, 그중 구성된 어떤 target도 쓰지 않는 디렉터리에서 skillshare가 만든 항목을 제거합니다. 사용자가 직접 만든 폴더와 project 바깥을 가리키는 symlink는 절대 건드리지 않습니다.
+Project sync는 이를 제거합니다. 명시적인 `path:`가 없는 각 target에 대해 해당 target의 runtime이 함께 scan하는 디렉터리를 살펴보고, 그중 구성된 어떤 target도 쓰지 않는 디렉터리에서 skillshare가 만든 항목을 제거합니다. 사용자가 직접 만든 폴더와 project 바깥을 가리키는 symlink는 절대 건드리지 않습니다. 다른 target이 읽는 폴더를 가진 target을 `.skillshare/config.yaml`에서 삭제할 때도 같은 정리가 실행됩니다. 예를 들어 `claude`를 제거하고 `goose`를 남기면, goose의 sync가 skillshare가 `.claude/skills`에 남긴 링크를 제거합니다. `target remove`는 그 링크를 복사본으로 바꾸므로 이 정리의 대상이 아니며, 대신 아직 그 복사본을 읽는 target을 경고로 알려 줍니다.
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 target에 명시적인 `path:`를 설정하면 해당 target은 이 정리에서 제외되며, `--dry-run`은 아무것도 변경하지 않고 제거될 항목만 미리 보여줍니다.
@@ -123,7 +123,7 @@ skillshare sync -f           # 축약형
 
 | Flag | 축약형 | 설명 |
 |------|-------|-------------|
-| `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 제외) |
+| `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
 | `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode) |
 | `--json` | | JSON으로 출력 |
@@ -179,7 +179,28 @@ skillshare sync --json
 
 `ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 어떤 target에도 도달하지 않습니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
-`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우에만 나타납니다([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고). 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다.
+`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시되며, sync는 계속 진행됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
+
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목 등입니다.
+
+`sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
 
 ### 동작 방식
 
@@ -197,6 +218,8 @@ flowchart TD
     S2 --> COPY --> S3
     S2 --> SYMLINK --> S3
 ```
+
+[`git_exclude`](./project.md#git-exclude)가 켜진 [project](./project.md)는 sync가 그 폴더에 배치한 항목도 해당 checkout의 `.git/info/exclude`에 나열됩니다. dry run은 이 파일을 건드리지 않습니다.
 
 ### target이 실패하는 경우 {#when-a-target-fails}
 
@@ -354,6 +377,8 @@ targets:
 
 - 매칭은 flat target 이름(예: `team__frontend__ui`)을 기준으로 합니다
 - 어떤 skill에도 일치하지 않는 `include` 패턴은 보고됩니다. 그런 target은 아무것도 동기화하지 못하고 이전 패턴이 링크한 항목을 제거하기 때문입니다. `target_naming: standard`나 `prefixed`로 target 폴더 이름이 SKILL.md 이름을 따라도 filter는 flat 이름을 기준으로 합니다
+- `include`가 고른 skill을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["t*"]`)도 보고됩니다. 그런 target은 skill을 하나도 받지 못하기 때문입니다. Agent filter에는 두 경고가 모두 적용됩니다
+- `include`와 `*`로만 이루어진 `exclude` 패턴(예: `exclude: ["*"]`)을 함께 쓰면 아무것도 sync되지 않으므로 잘못된 설정입니다. `sync`는 그 target을 건너뛰고 오류를 보고하며, `status`와 `doctor`도 이를 표시합니다. `target`과 `project` 명령, target list TUI, 대시보드는 이 설정을 저장하지 않습니다. `include` 없는 `exclude: ["*"]`는 계속 사용할 수 있습니다
 - `include`가 먼저 적용되고, 그다음 `exclude`가 적용됩니다
 - `diff`, `status`, `doctor`, 그리고 UI drift는 모두 필터링된 expected set을 사용합니다
 - symlink mode에서는 filter가 무시됩니다
@@ -553,7 +578,7 @@ skillshare sync agents       # agent만 sync
 skillshare sync --all        # skill + agent + extras + MCP + hooks를 sync
 ```
 
-agent sync는 세 가지 mode(merge, copy, symlink) 모두를 지원하며, target에 설정된 mode와 일치합니다. Developer Mode가 없는 Windows에서는 merge mode가 agent 파일을 링크하는 대신 복사하고 `! <target>: agents file links need Windows Developer Mode; copying instead`를 출력합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요. `agents` path 정의가 있는 target만 agent sync를 받습니다 — 현재는 Claude, Cursor, OpenCode, Augment입니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
+agent sync는 세 가지 mode(merge, copy, symlink) 모두를 지원하며, target에 설정된 mode와 일치합니다. Developer Mode가 없는 Windows에서는 merge mode가 agent 파일을 링크하는 대신 복사하고 `! <target>: agents file links need Windows Developer Mode; copying instead`를 출력합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요. `agents` path 정의가 있는 target만 agent sync를 받습니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
 
 Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 모두 skill과 동일하게 동작합니다.
 
@@ -562,7 +587,7 @@ Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 �
 ## Sync Plugins
 
 `sync plugins [name]`은 [`plugin sync`](./plugin.md)의 alias입니다. Plugin은
-`sync --all`에서 **제외**되며 skill sync mode 대신 native installation
+`sync --all`에서 **제외**되며(`--plugins`를 추가하면 포함) skill sync mode 대신 native installation
 작업을 사용합니다.
 
 ```bash
@@ -574,9 +599,13 @@ skillshare sync plugins demo --target claude --no-tui
 sync는 선택된 binding을 설치하고 선택 해제된 binding을 제거하되 그 정의는
 유지합니다. 관리되지 않는 plugin은 영향을 받지 않습니다. Plugin sync는
 `--target`, `--dry-run`, `--json`, `--no-tui`, `--revision`, mode flag를
-받습니다. `--force`, `--quiet`, `--all` 같은 일반 sync 옵션은 적용되지
-않습니다. native client 요구 사항, project scope, 부분 실패 복구에
+받습니다. `--force`와 `--quiet`는 적용되지 않으며, `sync plugins` 자체는 `--all`을
+받지 않습니다(`sync --all --plugins`를 사용하세요). native client 요구 사항, project scope, 부분 실패 복구에
 대해서는 [plugin](./plugin.md)을 참고하세요.
+
+`plugin sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뛰고 Agent마다 `skipped: <agent> (not installed here)` 한 줄을 출력하며, `--json`에서는 `skippedTargets`에 나열합니다. `--target`으로 지정하면 계속 실패합니다. 설치되어 있지만 실패하는 CLI는 계속 sync를 차단합니다.
+
+Plugin을 `--all`에 포함하려면 `--plugins`를 추가합니다(`skillshare sync --all --plugins`). Skills, agents, extras, MCP, hooks는 파일만 쓰지만 plugin sync는 각 Agent의 native installer를 실행하므로 네트워크를 사용하고, source 스냅샷 준비로 더 오래 걸리며, 실패할 수 있는 경로도 많습니다. 그래서 opt-in입니다. plugin sync는 다른 모든 단계 뒤에 마지막으로 실행되며 `--target` 없는 `sync plugins`와 같게 동작하고 plugin TUI를 열지 않습니다. `--force`와 `--quiet`는 이 단계에 적용되지 않습니다. plugin이 실패하면 명령은 0이 아닌 코드로 종료하고, extras를 포함해 앞 단계 중 하나라도 실패하면 plugin 단계는 실행되지 않으며, `--json`에서는 결과가 `plugins`에 추가됩니다. `--all` 없이 `--plugins`만 쓰면 오류입니다.
 
 ## Sync Extras {#sync-extras}
 
@@ -597,7 +626,7 @@ skillshare sync --all             # skill + agent + extras + MCP + hooks를 sync
 extras sync에 오류가 있으면 `--json`은 0이 아닌 종료 코드를 반환합니다. `sync --all`도 `--json` 여부와 관계없이 extras target이 실패하면 0이 아닌 코드로 종료합니다. source 디렉터리가 없는 extra는 생성되지 않고 힌트와 함께 건너뜁니다. single-file extra에서는 `--dry-run`이 교체 전에 백업할 편집 내용도 알려 줍니다.
 
 :::info 두 mode 모두 지원
-`sync extras`는 global mode와 project mode 양쪽에서 작동합니다. skill·agent·extras·MCP + hooks를 함께 sync하려면 `sync --all`을, extras만 sync하려면 `sync extras`를 사용하세요. project mode에서 extras source는 `.skillshare/extras/<name>/`입니다.
+`sync extras`는 global mode와 project mode 양쪽에서 작동합니다. skill·agent·extras·MCP + hooks를 함께 sync하려면 `sync --all`을, extras만 sync하려면 `sync extras`를 사용하세요. project mode에서 extras source는 `.skillshare/extras/<name>/`입니다. global mode에서는 [`projects:`](/docs/reference/targets/configuration#projects) 항목 안에 선언된 extras도 `<project>@<extra>`라는 이름으로 sync됩니다.
 :::
 
 ### 설정
@@ -704,16 +733,38 @@ context_budget:
   warn_mcp_tool_tokens: 30000        # 기본값; 0 = 비활성화
 ```
 
-임계값이 초과되면 상위 3개 원인과 함께 경고가 표시됩니다.
+임계값이 초과되면 예산마다 경고가 하나 표시됩니다. 초과한 target을 나열하되 토큰 수가 같은 target은 한 줄로 묶고, 그 target들에서 가장 큰 skill 3개를 보여 줍니다.
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
 ```
+
+`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi, OMP target과 이들이 읽는 `universal` 같은 target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
+
+### Skill 목록 한도 {#skill-listing-limits}
+
+Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 Claude Code, Copilot, Qwen Code는 문자 수이고 나머지는 추정 token 수입니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 해당 Agent의 현재 모델이 가진 윈도우를 기준으로 비교합니다. Claude Code는 1M이며, 그 1%는 30,000자입니다. 200K 세션(이전 모델 또는 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`)은 6,000자뿐이므로, `sync`의 경고 없이 Claude Code가 설명을 숨길 수 있습니다. Codex의 2%는 5,440 token으로 비교합니다. 현재 모델 중 가장 작은 272K 윈도우에 대한 비율입니다. Claude Code 자체 skill이 그 문자 수 중 약 7,000자를 쓰고 skillshare는 자신이 동기화하는 skill만 세므로, 한도보다 다소 적어도 Claude Code가 설명을 줄일 수 있습니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. universal target은 Codex가 자신의 폴더로 읽는 `~/.agents/skills`에 쓰므로 Codex의 한도와 비교됩니다. codex target이 같은 폴더에 쓰면 한 번만 비교합니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Claude Code와 VS Code는 `disable-model-invocation: true`인 skill을 목록에 넣지 않으므로 그런 skill은 claude와 copilot target에서 세지 않습니다. Claude Code의 skill별 상한 1,536자는 `description`과 `when_to_use`를 합한 것이며 `skillListingMaxDescChars`로 바꿀 수 있습니다. skillshare는 `description`만 기본 상한으로 셉니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+이 경고는 `warn_always_loaded_tokens` 경고에 더해 표시되며, `warn_always_loaded_tokens`는 모든 Agent에서 동일하게 유지됩니다. 한도는 target의 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget)이 적용되면 그 값, 아니면 Agent 자체 설정에 이미 있는 값, 그것도 없으면 문서화된 기본값입니다. 경고는 이 중 앞의 두 가지를 이름으로 표시합니다. 전역 target의 `listing_budget`은 `sync`가 쓸 수 있을 때 적용됩니다. 값이 유효하지 않거나, 키에 skillshare 밖에서 설정한 값이 있거나, codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정하면 Agent는 자체 값을 유지하고 비교에도 그 값을 사용합니다. 전역 target의 한도가 Agent 설정에 이미 있는 값이면 `sync`가 그 값을 바꾸지 않으므로, 경고는 `listing_budget` 대신 그 설정에서 올리라고 안내합니다. 전역 `sync`는 Agent 자체 설정이 있는 경우 그곳에 `listing_budget`을 씁니다:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync`는 쓴 다음에 비교하므로 경고에는 Agent가 그 이후 읽는 값이 쓰입니다. `--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않으며, 썼을 때 남을 값과 비교합니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 주며, Agent가 계속 적용하는 그 값과 비교합니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. 각 쓰기 전에 `sync`는 바꾸는 값을 state 디렉터리 아래 `listing/backups/`에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다. 실패하면 500 응답에도 그 실행에서 동기화된 내용이 `listing_error`와 함께 담깁니다.
 
 ### MCP Tool Definitions
 
@@ -733,7 +784,7 @@ token summary와 budget warning을 표시하지 않으려면 `--quiet` 또는 `-
 skillshare sync --quiet
 ```
 
-JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다.
+JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다. `context_cost.skill_listing`은 Agent의 목록 한도를 넘은 target을 나열하고(`target`, `agent`, `unit`, `listing`, `limit`, `limit_source`(`default`, `listing_budget` 또는 `agent setting`), 윈도우 비율인 경우 `fraction`과 `window`, `shared`와 `pool_tokens`(`listing`에 포함된 MCP 도구 정의), `pool_uncounted`(아직 세지 않은 MCP 서버), `reader`와 `others`(한도를 적용하는 프로그램, 그리고 같은 폴더를 읽는 다른 프로그램이 skill을 나열하는 방식), `overflow`, `setting`, 여러 Agent가 폴더를 공유할 때 `target`이 속한 분석 대상인 `group`, 같은 Agent 설정으로 같은 폴더에 쓰며 이 한 번의 비교가 대신하는 다른 대상인 `also`, 한도를 정하는 `skills.listing_budget`이 있는 전역 대상인 `budget_target`. `budget_target`은 대상 자신(자체 `config_dir`이 있는 계정 대상 포함)이고, 프로젝트 대상이면 Agent의 전역 대상입니다. Agent에 skillshare가 쓰는 설정이 없을 때, 비교만 바꾸는 프로젝트 대상 자체의 `skills.listing_budget`이 한도를 정할 때, `sync`가 거부하거나 쓸 수 없어 대상의 budget이 적용되지 않을 때, 그리고 전역 대상의 한도가 Agent 설정에 이미 있는 값일 때는 없습니다), `context_cost.listing_settings`는 `sync`가 Agent의 native 키에 한 작업을(`changes`와 그 안의 `targets`, `file`, `key`, `action`(`add`, `update`, `remove`, `unchanged` 또는 `conflict`), `value`, `current`, `message`), `context_cost.listing_settings_error`는 키를 읽거나 쓸 수 없었던 이유를 담습니다.
 
 ---
 

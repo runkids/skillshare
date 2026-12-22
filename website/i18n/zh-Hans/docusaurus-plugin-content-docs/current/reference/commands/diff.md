@@ -97,8 +97,9 @@ cursor
 | Renamed | 受管理的条目仍使用之前 `target_naming` 给出的名称 | `sync` 会重命名它 |
 | Local only, skill kept under old name | 本地文件夹占用了当前 `target_naming` 给 skill 的名称，skill 保留在旧的受管理条目，显示为 `name (stays at old-name)` | 重命名或删除该文件夹后 `sync` |
 | Local override | 本地副本而非 symlink（包含被编辑过的 copy mode 副本） | 使用 `sync --force` 替换 |
-| Orphan | 存在于 manifest 中，但不在 Source 中 | `sync` 会清理它 |
-| Local only | 仅存在于 Target 中，不在 Source 中 | 使用 `collect` 导入 |
+| Orphan | 存在于 manifest 中，但不在 Source 中。被跟随的 Source 链接不可用时不会列出，因为那时 sync 不会清理任何内容 | `sync` 会清理它 |
+| Local only | 仅存在于 Target 中、不在 Source 中的技能文件夹（含 `SKILL.md`） | 使用 `collect` 导入 |
+| From another tool | 指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的） | 无：sync 和 `collect` 不会处理它 |
 
 ## 文件级详情
 
@@ -147,6 +148,7 @@ claude
 - 列出 Source 中尚未 symlink 到 Target 的 Skill
 - 显示以本地副本形式存在（而非 symlink）的 Skill
 - 识别 Target 中仅本地存在的 Skill（不在 Source 中 — sync 会保留它们）
+- 列出指向其他工具的 Skill 的链接（sync 和 `collect` 不会处理）
 - 显示指向 Source 中已不存在的 Skill 的链接（sync 时会被清理）
 
 ### Copy Mode 的 Target
@@ -156,6 +158,7 @@ claude
 - 通过 checksum 比对显示内容变更
 - 显示不再存在于 Source 中的孤立托管副本（sync 时会被清理）
 - 识别仅本地存在的 Skill（既不在 Source 中，也未被管理）
+- 列出指向其他工具的 Skill 的链接（sync 和 `collect` 不会处理）
 
 ### Symlink Mode 的 Target
 
@@ -217,7 +220,7 @@ skillshare diff agents claude      # 指定 Target
 skillshare diff agents --json      # JSON 输出
 ```
 
-Agent diff 会显示缺失的 Agent（需要 sync）、sync 会清理的孤立 symlink，以及仅本地存在的 Agent 文件。只有配置了 `agents` 路径的 Target 才会被包含在内。完整列表参见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
+Agent diff 会显示缺失的 Agent（需要 sync）、sync 会清理的孤立链接与 agent 副本，以及仅本地存在的 Agent 文件。只有配置了 `agents` 路径的 Target 才会被包含在内。完整列表参见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 
 ---
 

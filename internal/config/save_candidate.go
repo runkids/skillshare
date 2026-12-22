@@ -104,6 +104,13 @@ func (c *SaveCandidate) write() error {
 	if err != nil {
 		return fmt.Errorf("failed to resolve config path: %w", err)
 	}
+	if c.private && len(c.Bytes) == 0 {
+		// An empty machine-local registry is deleted; a missing file reads as empty.
+		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("failed to remove %s: %w", dest, err)
+		}
+		return nil
+	}
 	dir := filepath.Dir(dest)
 	dirMode, fileMode := os.FileMode(0755), os.FileMode(0644)
 	if c.private {

@@ -26,7 +26,7 @@ skillshare collect agents claude    # 收集 agents 而不是 skills
 - Skills：`~/.claude/skills/my-skill/`
 - Agents：`~/.claude/agents/tutor.md`
 
-技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。
+技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。
 
 ## 会发生什么
 
@@ -72,6 +72,8 @@ skillshare collect claude --json
 }
 ```
 
+无法读取的 target（例如 skill 文件夹的位置是一个文件）会按 target 名称列在 `scan_errors` 中；所有 target 都能读取时不会输出该字段。其他 target 仍会继续收集。
+
 结合 `--dry-run` 预览而不做更改：
 
 ```bash
@@ -98,6 +100,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## 失败时的行为
+
+只要有 target 无法读取，或有项目复制失败，无论是否使用 `--json`，`collect` 都会以状态码 1 退出。被跳过的项目不算失败。
+
+复制失败时，source 保持原样：新项目不会留下任何内容，使用 `--force` 时也会保留现有项目。解决问题后重新运行 `collect` 即可。
 
 ## 处理冲突
 

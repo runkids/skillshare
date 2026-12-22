@@ -85,6 +85,7 @@ skillshare のコマンド早見表です。
 | `plugin enable [name] --target codex` | 次回の Sync 対象として Target を選択 |
 | `plugin disable [name] --target codex` | 次回の Sync 対象から Target を除外 |
 | `plugin remove [name]` | 管理下のバインディングをアンインストールし、定義を削除 |
+| `plugin prune --target omp` | 以前の更新で残り、どこからも使われていない OMP のマーケットプレイスとキャッシュを削除 |
 | `sync plugins [name]` | plugin の Sync 選択を適用。`plugin sync` のエイリアス |
 
 対応 Target: Claude Code、Codex、Cursor、Antigravity（`agy`）、Pi、OpenCode。
@@ -92,7 +93,7 @@ Project mode が対応するのは Claude、Antigravity、Pi、OpenCode です�
 
 enable / disable は選択を保存するだけです。次回の plugin sync で、選択されたバインディングが
 インストールされ、選択を外されたバインディングは定義を残したままアンインストールされます。
-plugin は `sync --all` の対象外です。変更内容を事前確認するには `--dry-run --json` を、
+plugin は `--plugins` を付けない限り `sync --all` の対象外です。変更内容を事前確認するには `--dry-run --json` を、
 自動化には明示的な入力とあわせて `--no-tui` を使ってください。ネイティブクライアントの要件と
 対応 Target については [plugin](/docs/reference/commands/plugin) を参照してください。
 
@@ -102,7 +103,7 @@ plugin は `sync --all` の対象外です。変更内容を事前確認する�
 |---------|-------------|
 | `sync extras` | Skill 以外のリソース（rules、commands など）を同期 |
 | `sync mcp` | MCP の接続設定を同期 |
-| `sync --all` | Skill + Agent + extras + MCP + hooks を同期（plugin は除く） |
+| `sync --all` | Skill + Agent + extras + MCP + hooks を同期（plugin は `--plugins` を付けたときのみ） |
 | `collect <target>` | Target から Source へ Skill を collect |
 | `collect --all` | すべての Target から collect |
 | `backup [target]` | バックアップを作成 |
@@ -121,6 +122,7 @@ plugin は `sync --all` の対象外です。変更内容を事前確認する�
 | `analyze` | コンテキストウィンドウの使用量を分析（対話式 TUI） |
 | `analyze --filter <text>` | 名前・パスの部分一致で Skill を絞り込み |
 | `analyze --json` | コンテキスト使用量を JSON で出力 |
+| `analyze --fail-on <severity>` | 指定した重大度（`error` または `warning`）以上の lint 問題があれば終了コード 1 |
 | `doctor` | 問題を診断 |
 | `doctor --json` | 問題を診断（CI 向け JSON 出力） |
 | `log` | 操作ログと監査ログを表示 |

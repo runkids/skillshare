@@ -70,15 +70,15 @@ npm view ${PKG#npm:}@1.1.0 version scripts
 ss plugin discover $PKG --json -g; echo "exit=$?"
 ```
 
-**Expected**: `npm packages can't be previewed: Pi downloads them when it installs them. Add
-one to a Pi target with: skillshare plugin add npm:@evoclock/pi-agentic-driver --target pi`,
-then `exit=1`.
+**Expected**: a JSON `error` object reading `npm packages are listed when you add them. Add one
+with: skillshare plugin add npm:@evoclock/pi-agentic-driver --target pi (or --target omp for Oh
+My Pi)`, then `exit=1`.
 
 ### 3. Targets and flags that can't take npm packages are refused
 
 ```bash
-ss plugin add $PKG --target opencode --dry-run --json -g | head -1 | jq -c '.changes[] | {action, messageKey, message}'
-ss plugin add $PKG --target pi-omo --dry-run --json -g | head -1 | jq -c '.changes[] | {action, messageKey, message}'
+ss plugin add $PKG --target opencode --dry-run --json -g | jq -c '.changes[] | {action, messageKey, message}'
+ss plugin add $PKG --target pi-omo --dry-run --json -g | jq -c '.changes[] | {action, messageKey, message}'
 ss plugin add $PKG --dry-run --json -g; echo "exit=$?"
 ss plugin add $PKG --target pi --entry x --dry-run --json -g; echo "exit=$?"
 ls -A $PI_CODING_AGENT_DIR $HOME/.pi-omo/agent
@@ -86,15 +86,15 @@ ls -A $PI_CODING_AGENT_DIR $HOME/.pi-omo/agent
 
 **Expected**:
 - opencode is `blocked` with key `plugins.error.npmPiOnly` and the message `npm packages are
-  installed by Pi; choose a Pi target.`, even though opencode is not installed here.
+  installed by Pi or Oh My Pi; choose one of their targets.`, even though opencode is not installed here.
 - pi-omo is `blocked` with key `plugins.error.npmOtherCli` and a message naming `omo`, without
   running `omo`.
-- No target: `npm packages are installed by Pi; choose a Pi target`, `exit=1`.
-- `--entry`: `an npm source takes no source ref, entry or plugin selector`, `exit=1`.
+- No target: `{"error": "npm packages are installed by Pi or Oh My Pi; choose one of their targets"}`, `exit=1`.
+- `--entry`: `{"error": "an npm source takes no source ref, entry or plugin selector"}`, `exit=1`.
 - Both directories are empty.
 
-A blocked `--json` preview also prints `✗ plugin changes are blocked` on stdout after the JSON,
-hence `head -1`.
+A blocked `--json` preview prints only the plan on stdout; `✗ plugin changes are blocked`
+goes to stderr.
 
 ### 4. A preview writes nothing
 
@@ -211,7 +211,7 @@ cd /tmp/pi-npm-e2e
 ```
 
 **Expected**:
-- An account is not a project target: `unsupported plugin target "pi-work"`, `exit=1`.
+- An account is not a project target: `{"error": "unsupported plugin target \"pi-work\""}`, `exit=1`.
 - `init -p` created `.pi/skills`, so Pi treats the project as having local config and the
   first install fails with `project packages require trust established in Pi`, `exit=1`;
   `ls .pi` shows only `skills`. Skillshare does not pass `--approve`.

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -71,9 +72,15 @@ func TestHerdrDockInstallRemoveReinstall(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i == 0 {
+			// The window back on main reuses the clone, which already has the dock.
+			active = "main"
+			if p, err := s.Preview(context.Background(), add); err != nil || p.HerdrPanel != nil {
+				t.Fatalf("a second clone or a duplicate dock was planned: %+v %v", p, err)
+			}
 			// Previewing a panel for an already-installed mod still binds the
 			// new placement hint, even when the native action is a no-op.
-			active = "main"
+			writePluginFile(t, home, "layouts/mine.json", herdrLayoutFixture)
+			active = "mine"
 			before, err := s.Preview(context.Background(), add)
 			if err != nil || before.HerdrPanel == nil {
 				t.Fatalf("preview existing mod's dock: %+v %v", before, err)
@@ -87,13 +94,13 @@ func TestHerdrDockInstallRemoveReinstall(t *testing.T) {
 			active = "main-skillshare"
 			applyPluginRequest(t, s, Request{Action: "disable", Name: "demo"})
 			applyPluginRequest(t, s, Request{Action: "sync", Name: "demo"})
-			if active != "main" {
-				t.Fatal("pausing did not hide the managed dock")
+			if data, _ := os.ReadFile(copy); bytes.Contains(data, []byte(`"demo"`)) || active != "main-skillshare" {
+				t.Fatalf("pausing did not take the dock out in place: %s %s", active, data)
 			}
 			applyPluginRequest(t, s, Request{Action: "enable", Name: "demo"})
 			applyPluginRequest(t, s, Request{Action: "sync", Name: "demo"})
-			if active != "main-skillshare" {
-				t.Fatal("resuming did not restore the managed dock")
+			if data, _ := os.ReadFile(copy); !bytes.Contains(data, []byte(`"demo"`)) || active != "main-skillshare" {
+				t.Fatalf("resuming did not put the dock back: %s %s", active, data)
 			}
 			applyPluginRequest(t, s, Request{Action: "remove", Name: "demo"})
 			if _, err := os.Stat(copy); !os.IsNotExist(err) || active != "main" {

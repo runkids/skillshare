@@ -158,6 +158,8 @@ skillshare install D:\skills\my-skill
 
 本地安装是**复制**文件（而非符号链接），且无法通过 `skillshare update` 更新。
 
+以 `-` 开头或包含控制字符的 source 会被拒绝；user 或 host 以 `-` 开头的 `ssh://` URL 也会被拒绝，因为 git 会把它当成选项。若本地文件夹名称以 `-` 开头，请加上 `./` 前缀，例如 `skillshare install ./-my-skill`。
+
 ## Authentication
 
 ### SSH Keys (Recommended for Private Repos)

@@ -169,6 +169,7 @@
         "antigravity": {"$ref": "#/$defs/commandBinding"},
         "antigravity-cli": {"$ref": "#/$defs/commandBinding"},
         "agy": {"$ref": "#/$defs/commandBinding"},
+        "muse": {"$ref": "#/$defs/commandBinding"},
         "pi": {"$ref": "#/$defs/codeBinding"},
         "omp": {"$ref": "#/$defs/codeBinding"},
         "amp": {"$ref": "#/$defs/codeBinding"},
@@ -191,13 +192,14 @@
         "antigravity": {"$ref": "#/$defs/commandBinding"},
         "antigravity-cli": {"$ref": "#/$defs/commandBinding"},
         "agy": {"$ref": "#/$defs/commandBinding"},
+        "muse": {"$ref": "#/$defs/commandBinding"},
         "pi": {"$ref": "#/$defs/codeBinding"},
         "omp": {"$ref": "#/$defs/codeBinding"},
         "amp": {"$ref": "#/$defs/codeBinding"},
         "opencode": {"$ref": "#/$defs/openCodeBinding"}
       },
       "patternProperties": {
-        "^(?!(claude|codex|gemini|qwen|copilot|cursor|droid|factory|antigravity|antigravity-cli|agy|pi|omp|amp|opencode|git)$)[A-Za-z0-9][A-Za-z0-9._-]*$": {
+        "^(?!(claude|codex|gemini|qwen|copilot|cursor|droid|factory|antigravity|antigravity-cli|agy|muse|pi|omp|amp|opencode|git)$)[A-Za-z0-9][A-Za-z0-9._-]*$": {
           "description": "Account keys are declared under targets with agent and config_dir and are valid in global config only.",
           "anyOf": [{"$ref": "#/$defs/commandBinding"}, {"$ref": "#/$defs/openCodeBinding"}]
         }
@@ -225,14 +227,27 @@
       }
     },
     "entries": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/entry"}},
+    "external": {
+      "type": "array",
+      "description": "Native hooks another tool owns. They are listed as external, never counted as unmanaged or offered for import. * matches any run of characters.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "command": {"type": "string", "minLength": 1, "description": "Matches the command of a hook in an Agent's settings file; every handler of the hook must match."},
+          "file": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$", "description": "Matches the name of a hook file or folder, such as an OMP extension."}
+        },
+        "oneOf": [{"required": ["command"]}, {"required": ["file"]}]
+      }
+    },
     "configuration": {
       "type": "object", "additionalProperties": false,
-      "properties": {"entries": {"$ref": "#/$defs/entries"}}
+      "properties": {"entries": {"$ref": "#/$defs/entries"}, "external": {"$ref": "#/$defs/external"}}
     },
     "globalConfiguration": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "entries": {"$ref": "#/$defs/globalEntries"},
+        "external": {"$ref": "#/$defs/external"},
         "projects": {
           "type": "object",
           "description": "Project roots this global config publishes hooks into, keyed by absolute path or ~ path. A root with its own Skillshare config is managed there instead.",

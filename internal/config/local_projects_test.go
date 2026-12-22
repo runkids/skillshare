@@ -389,3 +389,176 @@ func TestProjectLayerStateSeesOwnershipChange(t *testing.T) {
 		t.Fatalf("state unchanged after the project moved to config.yaml: %+v", after)
 	}
 }
+
+// saveLocal registers root on this machine only and returns the reloaded config.
+func saveLocal(t *testing.T, path string, cfg *Config, root string) *Config {
+	t.Helper()
+	c, err := prepareLocal(path, cfg, map[string]ManagedProject{root: {Targets: []string{"claude"}, Skills: &ResourceTargetConfig{}}})
+	if err == nil {
+		err = c.Write()
+	}
+	if err == nil {
+		cfg, err = LoadReadOnlyPath(path)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+// Removing the last machine-local project deletes the registry file, since a
+// missing file already reads as an empty registry. Before, a file holding only
+// "version: 1" stayed behind for every config that ever had a local project.
+func TestLocalProjectsRemoveLastDeletesRegistry(t *testing.T) {
+	cfg, root, err := loadWithProjects(t, "", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, app := ConfigPath(), filepath.Join(root, "app")
+	registry, err := LocalProjectsPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg = saveLocal(t, path, cfg, app)
+
+	c, err := PrepareProjectLayers(path, cfg, func(l *ProjectLayers) error { l.ClearLocal(app); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(registry); err != nil || !bytes.Contains(data, []byte(app)) {
+		t.Fatalf("preparing the removal touched the registry (%v):\n%s", err, data)
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(registry); !os.IsNotExist(err) {
+		data, _ := os.ReadFile(registry)
+		t.Fatalf("empty registry left behind (%v):\n%s", err, data)
+	}
+	if cfg, err = LoadReadOnlyPath(path); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Projects) != 0 {
+		t.Fatalf("projects after removal: %v", cfg.Projects)
+	}
+	c, err = PrepareProjectLayers(path, cfg, func(*ProjectLayers) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Changed() {
+		t.Fatal("an edit that changes nothing reports a change once the registry is gone")
+	}
+}
+
+// A registry that still hides a shared project is not empty and stays. No
+// command adds exclusions now, but registries saved by older versions hold them.
+func TestLocalProjectsRegistryWithOnlyExclusionsStays(t *testing.T) {
+	cfg, root, err := loadWithProjects(t, "  $ROOT/app:\n    targets: [claude]\n    skills: {}\n", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, app := ConfigPath(), filepath.Join(root, "app")
+	c, err := PrepareProjectLayers(path, cfg, func(l *ProjectLayers) error {
+		l.Excluded = append(l.Excluded, app)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	registry, _ := LocalProjectsPath(path)
+	if data, err := os.ReadFile(registry); err != nil || !bytes.Contains(data, []byte(app)) {
+		t.Fatalf("registry with an exclusion (%v):\n%s", err, data)
+	}
+}
+
+// One edit that changes config.yaml and empties the registry writes config.yaml
+// first, then deletes the registry.
+func TestLocalProjectsSharedEditDeletesEmptiedRegistry(t *testing.T) {
+	cfg, root, err := loadWithProjects(t, "  $ROOT/web:\n    targets: [claude]\n    skills: {}\n", "app", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, app, web := ConfigPath(), filepath.Join(root, "app"), filepath.Join(root, "web")
+	cfg = saveLocal(t, path, cfg, app)
+	c, err := PrepareProjectLayers(path, cfg, func(l *ProjectLayers) error {
+		l.ClearLocal(app)
+		l.DeleteShared(web)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	if shared, _ := os.ReadFile(path); bytes.Contains(shared, []byte(web)) {
+		t.Fatalf("config.yaml kept the shared project:\n%s", shared)
+	}
+	registry, _ := LocalProjectsPath(path)
+	if _, err := os.Stat(registry); !os.IsNotExist(err) {
+		t.Fatalf("emptied registry left behind: %v", err)
+	}
+}
+
+// A "version: 1" stub left by an older version is not rewritten or deleted by
+// an edit that leaves the registry as it was; the next local change removes it.
+func TestLocalProjectsLeftoverStubIsNoChange(t *testing.T) {
+	cfg, _, err := loadWithProjects(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := ConfigPath()
+	registry, err := LocalProjectsPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(registry), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(registry, []byte("version: 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err = LoadReadOnlyPath(path); err != nil {
+		t.Fatal(err)
+	}
+	c, err := PrepareProjectLayers(path, cfg, func(*ProjectLayers) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Changed() {
+		t.Fatal("an edit that changes nothing reports a change for a leftover stub")
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(registry); err != nil {
+		t.Fatalf("a no-op edit removed the stub: %v", err)
+	}
+}
+
+// The delete refuses a registry that changed after the edit was prepared, as
+// the write does, so another process's project is never lost.
+func TestLocalProjectsStaleRegistryIsNotDeleted(t *testing.T) {
+	cfg, root, err := loadWithProjects(t, "", "app", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, app := ConfigPath(), filepath.Join(root, "app")
+	cfg = saveLocal(t, path, cfg, app)
+	c, err := PrepareProjectLayers(path, cfg, func(l *ProjectLayers) error { l.ClearLocal(app); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := filepath.Join(root, "web")
+	saveLocal(t, path, cfg, web) // another process registers web meanwhile
+	if err := c.Write(); err == nil {
+		t.Fatal("deleted a registry that changed after the removal was prepared")
+	}
+	registry, _ := LocalProjectsPath(path)
+	if data, err := os.ReadFile(registry); err != nil || !bytes.Contains(data, []byte(web)) {
+		t.Fatalf("the other process's project is gone (%v):\n%s", err, data)
+	}
+}

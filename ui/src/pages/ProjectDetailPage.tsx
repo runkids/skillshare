@@ -15,6 +15,7 @@ import HooksScope from '../components/hooks/HooksScope';
 import MCPProjectView from '../components/mcp/MCPProjectView';
 import ProjectSyncDialog from '../components/projects/ProjectSyncDialog';
 import RemoveProjectDialog from '../components/projects/RemoveProjectDialog';
+import ProjectExtrasTab from '../components/projects/ProjectExtrasTab';
 import ProjectResourceTab from '../components/projects/ProjectResourceTab';
 import { removeProject } from '../components/projects/projectActions';
 import TargetOmpExtensions from '../components/targets/TargetOmpExtensions';
@@ -23,19 +24,28 @@ import { projectHealth, projectRows, type ProjectRow } from '../components/proje
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { shortenHome } from '../lib/paths';
 import { useT, plural } from '../i18n';
-import { useAvailableTargetsQuery, useHooksQuery, useMcpQuery } from '../hooks/useSharedQueries';
+import {
+  useAvailableTargetsQuery,
+  useExtrasDiffQuery,
+  useHooksQuery,
+  useMcpQuery,
+} from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
+import Tabs, { TabLink } from '../components/Tabs';
 
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
-type Tab = 'skills' | 'agents' | 'mcp' | 'hooks' | 'extensions';
-const TABS: Tab[] = ['skills', 'agents', 'mcp', 'hooks', 'extensions'];
+type Tab = 'skills' | 'agents' | 'extras' | 'mcp' | 'hooks' | 'extensions';
+const TABS: Tab[] = ['skills', 'agents', 'extras', 'mcp', 'hooks', 'extensions'];
 const LABEL = {
   skills: 'Skills',
   agents: 'Agents',
+  extras: 'Extras',
   mcp: 'MCP',
   hooks: 'Hooks',
   extensions: 'Extensions',
 };
+/** Tabs that are not the skills or agents form: they have their own content and no Save. */
+const OTHER_TABS: Tab[] = ['extras', 'mcp', 'hooks', 'extensions'];
 const EVERYTHING: ProjectResource = { mode: 'merge', include: [], exclude: [] };
 
 export default function ProjectDetailPage() {
@@ -76,6 +86,7 @@ export default function ProjectDetailPage() {
       key={`${root}:${project.origin}`}
       project={project}
       tools={list.data.tools}
+      gitExcludeDefault={list.data.gitExclude ?? false}
       mcp={mcp.data}
       hooks={hooks.data}
       hooksError={hooks.error?.message}
@@ -86,18 +97,21 @@ export default function ProjectDetailPage() {
 function ProjectEditor({
   project,
   tools,
+  gitExcludeDefault,
   mcp,
   hooks,
   hooksError,
 }: {
   project: ProjectRow;
   tools: ProjectList['tools'];
+  gitExcludeDefault: boolean;
   mcp: MCPList | undefined;
   hooks: HookInventory | undefined;
   hooksError?: string;
 }) {
   const t = useT();
   const navigate = useNavigate();
+  const extras = useExtrasDiffQuery();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [params] = useSearchParams();
@@ -123,14 +137,20 @@ function ProjectEditor({
     .filter((a) => a.installed || a.detected)
     .map((a) => a.name);
 
-  const saved = { targets: project.targets, skills: project.skills, agents: project.agents };
+  const saved = {
+    targets: project.targets,
+    skills: project.skills,
+    agents: project.agents,
+    gitExclude: project.gitExclude ?? null,
+  };
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const canSave = dirty && draft.targets.length > 0 && Boolean(draft.skills || draft.agents);
+  // Skills and agents may both be off: the project still holds its extras, MCP and hooks.
+  const canSave = dirty && draft.targets.length > 0;
 
   const agent = tab === 'agents';
   const resource = agent ? draft.agents : draft.skills;
@@ -161,7 +181,7 @@ function ProjectEditor({
         filters.agents?.exclude ?? [],
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(previewTool) && tab !== 'mcp' && tab !== 'hooks' && tab !== 'extensions',
+    enabled: Boolean(previewTool) && Boolean(resource) && !OTHER_TABS.includes(tab),
   });
   const entries = (preview.data?.entries ?? []).filter(
     (e) => (e.kind === 'agent') === agent && e.status !== 'na',
@@ -177,7 +197,13 @@ function ProjectEditor({
   const save = async () => {
     setSaving(true);
     try {
-      await api.saveProject({ root: project.root, ...draft, create: !project.declared });
+      // The save replaces the whole entry, so the custom name this page does not edit goes back too.
+      await api.saveProject({
+        root: project.root,
+        name: project.customName ?? '',
+        ...draft,
+        create: !project.declared,
+      });
       refresh();
       toast(t('projects.saved', { name: project.name }), 'success');
     } catch (e) {
@@ -239,21 +265,21 @@ function ProjectEditor({
   };
 
   const tabs = (
-    <nav className="ss-tabs" aria-label={project.name}>
+    <Tabs aria-label={project.name}>
       {shownTabs.map((x) => (
-        <Link
-          key={x}
-          to={x === 'skills' ? '?' : `?tab=${x}`}
-          replace
-          className={tab === x ? 'on' : ''}
-          aria-current={tab === x}
-        >
+        <TabLink key={x} to={x === 'skills' ? '?' : `?tab=${x}`} replace on={tab === x}>
           {LABEL[x]}
-        </Link>
+        </TabLink>
       ))}
-    </nav>
+    </Tabs>
   );
-  const health = projectHealth(project, targets.data?.targets ?? [], mcp, hooks);
+  const health = projectHealth(
+    project,
+    targets.data?.targets ?? [],
+    mcp,
+    hooks,
+    extras.data?.extras,
+  );
 
   return (
     <div className="animate-page-in">
@@ -276,7 +302,7 @@ function ProjectEditor({
                 />
               )}
             </Button>
-            {tab === 'skills' && previewTool && (
+            {tab === 'skills' && project.skills && previewTool && (
               <Link
                 to={`/context?target=${encodeURIComponent(`${project.name}@${previewTool}`)}`}
                 className="ss-btn ghost"
@@ -287,7 +313,7 @@ function ProjectEditor({
             <Button variant="ghost" onClick={() => setRemoving(true)}>
               {t('projects.remove')}
             </Button>
-            {tab !== 'mcp' && tab !== 'hooks' && tab !== 'extensions' && (
+            {!OTHER_TABS.includes(tab) && (
               <Button variant="primary" onClick={save} loading={saving} disabled={!canSave}>
                 {t('common.save')}
               </Button>
@@ -330,10 +356,12 @@ function ProjectEditor({
             <TargetPiExtensions name={`${project.name}@pi`} />
           )}
         </div>
+      ) : tab === 'extras' ? (
+        <ProjectExtrasTab project={project} />
       ) : tab === 'hooks' ? (
         hooksError ? (
           <div className="ss-note bad">
-            <span className="flex-1">{hooksError}</span>
+            <span className="flex-1 whitespace-pre-wrap">{hooksError}</span>
           </div>
         ) : hooks && hooksEntry ? (
           <HooksScope
@@ -407,6 +435,14 @@ function ProjectEditor({
           common={common}
           targets={draft.targets}
           onTargets={(next) => setDraft({ ...draft, targets: next })}
+          gitExclude={draft.gitExclude ?? gitExcludeDefault}
+          onGitExclude={(on) =>
+            // Back at the default with nothing saved, the project keeps following it.
+            setDraft({
+              ...draft,
+              gitExclude: on === gitExcludeDefault && saved.gitExclude === null ? null : on,
+            })
+          }
           health={health}
           dirty={dirty}
           onSync={() => setSyncing(true)}

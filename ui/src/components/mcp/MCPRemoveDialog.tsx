@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Info, X } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { mcpApi } from '../../api/mcp';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import { useI18n, plural } from '../../i18n';
@@ -81,18 +82,7 @@ export default function MCPRemoveDialog({
       ariaLabel={title}
       className="!max-w-[600px]"
     >
-      <div className="dh">
-        <h2 className="ss-h2">{title}</h2>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
       <div className="db">
         <p className="text-[13px]">{t('mcp.removeDesc')}</p>
         {users.length > 0 && (
@@ -109,9 +99,7 @@ export default function MCPRemoveDialog({
           <div className="ss-list !shadow-none">
             {changes.map((c) => (
               <div key={c.path} className="ss-r !min-h-10">
-                <span className="ss-at">
-                  <AgentIcon target={c.target} size={17} />
-                </span>
+                <AgentTile target={c.target} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-mono text-[13px]" title={c.path}>
                     {shortenHome(c.path)}

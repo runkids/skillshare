@@ -28,10 +28,8 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		return writeJSONError(err)
 	}
 
-	if _, err := os.Stat(agentsDir); err != nil {
-		if os.IsNotExist(err) {
-			return fail(fmt.Errorf("agents source directory does not exist: %s", agentsDir))
-		}
+	// A missing folder has no agents: init leaves it for the first agent.
+	if _, err := os.Stat(agentsDir); err != nil && !os.IsNotExist(err) {
 		return fail(fmt.Errorf("cannot access agents source: %w", err))
 	}
 

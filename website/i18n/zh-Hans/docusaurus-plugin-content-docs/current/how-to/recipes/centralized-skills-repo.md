@@ -78,7 +78,7 @@ flowchart TD
 
 ```bash
 cat .skillshare/.gitignore
-# 应包含：config.yaml
+# 应包含：/config.yaml
 ```
 
 队友克隆并执行 `init -p` 后：

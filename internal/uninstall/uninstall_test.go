@@ -678,3 +678,30 @@ func TestRun_MetadataOnlySaveFailure(t *testing.T) {
 		t.Fatalf("false success after save failure: %+v", out)
 	}
 }
+
+// A skill a declared unpacked plugin bundle owns stays, even forced; once the
+// bundle is no longer declared the skill is an ordinary one.
+func TestRun_RefusesBundleSkillWhileItsBundleIsDeclared(t *testing.T) {
+	f := newFixture(t)
+	owned, kept := f.skill(t, "aws/owned"), f.skill(t, "aws/plain")
+	f.opts.Store.Set("aws/owned", &install.MetadataEntry{Source: "x", Bundle: "demo"})
+	f.opts.Force = true
+	declared := true
+	f.opts.BundleDeclared = func(string) bool { return declared }
+
+	group := Item{Name: "aws", Path: filepath.Dir(owned.Path), TrashName: "aws"}
+	for _, item := range []Item{owned, group} {
+		var bErr *BundleSkillError
+		if pre, run := Preflight([]Item{item}, f.opts)[0], Run([]Item{item}, f.opts).Results[0].Err; !errors.As(pre, &bErr) || !errors.As(run, &bErr) || bErr.Bundle != "demo" {
+			t.Fatalf("%s: got preflight %v, run %v; want BundleSkillError for demo", item.Name, pre, run)
+		}
+	}
+	if !exists(owned.Path) || !exists(kept.Path) {
+		t.Fatal("a refused item must stay in the source")
+	}
+
+	declared = false
+	if err := Run([]Item{owned}, f.opts).Results[0].Err; err != nil {
+		t.Fatalf("bundle no longer declared: %v", err)
+	}
+}

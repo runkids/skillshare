@@ -29,6 +29,32 @@ func TestDirChecksum_Deterministic(t *testing.T) {
 	}
 }
 
+func TestDirChecksum_StableEncoding(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string][]byte{
+		"a.bin":                          {0x00, 0xff, 'x'},
+		filepath.Join("nested", "b.txt"): []byte("text\x00value"),
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	checksum, err := DirChecksum(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "3127884dfc609a08274125e9473a307c9023d09ea67030be548a4235a32efdbd"
+	if checksum != want {
+		t.Fatalf("unexpected checksum encoding: got %q, want %q", checksum, want)
+	}
+}
+
 func TestDirChecksum_DifferentContent(t *testing.T) {
 	dir1 := t.TempDir()
 	dir2 := t.TempDir()

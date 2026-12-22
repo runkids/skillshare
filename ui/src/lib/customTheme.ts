@@ -54,7 +54,8 @@ export interface CustomTheme {
   depth: 'flat' | 'default' | 'lifted';
   borders: 'default' | 'bold';
   icons: 'light' | 'default' | 'bold';
-  glass: 'frosted' | 'solid';
+  /** Frosted: menus and the sticky toolbar. Surfaces: cards, lists and the sidebar too. */
+  glass: 'frosted' | 'surfaces' | 'solid';
 }
 
 export const ACCENT_SWATCHES = [
@@ -272,7 +273,7 @@ const ENUMS = {
   depth: ['flat', 'default', 'lifted'],
   borders: ['default', 'bold'],
   icons: ['light', 'default', 'bold'],
-  glass: ['frosted', 'solid'],
+  glass: ['frosted', 'surfaces', 'solid'],
 } as const;
 
 function hex(value: unknown): string | null {
@@ -456,6 +457,29 @@ function guard(color: string, backgrounds: string[], dark: boolean): string {
     out = fromOklch([l, c, h]);
   }
   return out;
+}
+
+/** `a` moved toward `b` by `t`, in sRGB as `color-mix(in srgb, …)` mixes. */
+function mix(a: string, b: string, t: number): string {
+  const [x, y] = [rgbOf(a), rgbOf(b)];
+  return `#${x
+    .map((v, i) =>
+      Math.round((v + (y[i] - v) * t) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/** Peak opacity of the white light behind dark Glass: Everywhere. The stylesheet reads it as
+ *  --gs-pool, so the contrast check and the page use the same light. */
+export const GLASS_POOL = 0.14;
+
+/** The lightest places dark glass can put text on: the light's peak on the page, under the
+ *  sidebar's 3% ink, and under a card's 5% ink on the inset panel's 18% page colour. */
+export function glassBackdrops(bg: string, ink: string): string[] {
+  const lit = mix(bg, '#ffffff', GLASS_POOL);
+  return [lit, mix(lit, ink, 0.03), mix(mix(lit, bg, 0.18), ink, 0.05)];
 }
 
 function alpha(h: string, a: number) {
@@ -711,7 +735,11 @@ function deriveMode(theme: CustomTheme, mode: Mode, out: Derived): Record<string
   for (const [role, [l, k]] of Object.entries(NEUTRALS[mode])) {
     v[role] = fromOklch([l, tintC * k, tintH]);
   }
-  const surfaces = [v.bg, v.side, v.surface, v.sunken, v.sel];
+  // Dark Glass: Everywhere puts text over light the solid surfaces do not have.
+  const glass = dark && theme.base === 'clean' && theme.glass === 'surfaces';
+  const lit = glass ? glassBackdrops(v.bg, v.ink) : [];
+  if (glass) v['gs-pool'] = String(GLASS_POOL);
+  const surfaces = [v.bg, v.side, v.surface, v.sunken, v.sel, ...lit];
   v['ink-2'] = guard(v['ink-2'], surfaces, dark);
   v['ink-3'] = guard(v['ink-3'], surfaces, dark);
   v['sel-ink'] = v.ink;
@@ -744,7 +772,7 @@ function deriveMode(theme: CustomTheme, mode: Mode, out: Derived): Record<string
 
   for (const [name, [lt, lb, dt, db]] of Object.entries(STATUS)) {
     v[`${name}-bg`] = fromOklch(dark ? db : lb);
-    v[name] = guard(fromOklch(dark ? dt : lt), [v.bg, v.surface, v[`${name}-bg`]], dark);
+    v[name] = guard(fromOklch(dark ? dt : lt), [v.bg, v.surface, v[`${name}-bg`], ...lit], dark);
   }
 
   const checks: [string, string, string[]][] = [
@@ -754,7 +782,7 @@ function deriveMode(theme: CustomTheme, mode: Mode, out: Derived): Record<string
     ['accent', v.accent, [...surfaces, v['accent-bg']]],
     ['on-pri', v['on-pri'], [v.pri]],
     ...(['ok', 'warn', 'bad'] as const).map(
-      (s) => [s, v[s], [v.bg, v.surface, v[`${s}-bg`]]] as [string, string, string[]],
+      (s) => [s, v[s], [v.bg, v.surface, v[`${s}-bg`], ...lit]] as [string, string, string[]],
     ),
   ];
   for (const [token, fg, bgs] of checks) {
@@ -765,7 +793,11 @@ function deriveMode(theme: CustomTheme, mode: Mode, out: Derived): Record<string
   v['line-soft'] = v.line;
   v.sep = `1px solid ${v.sep}`;
   v.frame = `${clean && theme.borders === 'bold' ? BOLD_BORDER : '1px'} solid ${v.frame}`;
-  if (clean && theme.depth !== 'default') v['sh-box'] = DEPTH[theme.depth][mode];
+  if (clean && theme.depth !== 'default') {
+    v['sh-box'] = DEPTH[theme.depth][mode];
+    // Glass cards list their rim before this shadow, where `none` would be invalid.
+    v['gs-shadow'] = theme.depth === 'flat' ? '0 0 transparent' : v['sh-box'];
+  }
   v.shell = v.side;
   v['glass-bar'] = alpha(v.bg, 0.74);
   v['glass-menu'] = dark
@@ -822,17 +854,19 @@ function block(selector: string, vars: Record<string, string>) {
 }
 
 /** The <html> attributes a style needs; `null` removes one. `data-theme` names the base style,
- *  `data-custom` turns on the generated stylesheet, and `data-layout` opts out of Clean's inset panel. */
+ *  `data-custom` turns on the generated stylesheet, `data-layout` opts out of Clean's inset panel,
+ *  and `data-glass` frosts cards, lists and the sidebar too. */
 export function rootAttributes(
   style: CustomBase | 'custom',
   custom: CustomTheme,
-): Record<'data-theme' | 'data-custom' | 'data-layout', string | null> {
+): Record<'data-theme' | 'data-custom' | 'data-layout' | 'data-glass', string | null> {
   const isCustom = style === 'custom';
   const base = isCustom ? custom.base : style;
   return {
     'data-theme': base === 'playful' ? 'playful' : null,
     'data-custom': isCustom ? '' : null,
     'data-layout': isCustom && base === 'clean' && custom.layout === 'full' ? 'full' : null,
+    'data-glass': isCustom && base === 'clean' && custom.glass === 'surfaces' ? 'surfaces' : null,
   };
 }
 
@@ -840,6 +874,7 @@ export function rootAttributes(
 // is 0,2,0 and its .dark rule 0,3,0), so the result does not depend on stylesheet order.
 const LIGHT = ':root[data-custom]:not(.dark)';
 const DARK = ':root[data-custom][data-custom].dark';
+const PREVIEW = (mode: 'light' | 'dark') => `:root[data-custom] .ss-mini[data-mode='${mode}']`;
 
 /** The stylesheet that applies a theme, with the attributes from `rootAttributes` on <html>. The
  *  font loads separately from `fontUrl`, so an unreachable Google Fonts never holds up paint. */
@@ -881,6 +916,15 @@ export function themeCss(theme: CustomTheme): string {
         `${DARK} .ss-btn.pri ${dark}`,
         `:root[data-custom] .ss-mini[data-mode='light'] .ss-btn.pri ${light}`,
         `:root[data-custom] .ss-mini[data-mode='dark'] .ss-btn.pri ${dark}`,
+        // The selected segment is a button too: same lit top edge, solid or glass. Unlayered, so
+        // it wins over the pills in materials.css; the preview's rules come last, as above.
+        ...[LIGHT, DARK, PREVIEW('light'), PREVIEW('dark')].map((scope, i) => {
+          const lit =
+            i % 2 === 0
+              ? `{\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(20, 19, 18, 0.14);\n}`
+              : `{\n  background-image: linear-gradient(rgba(255, 255, 255, 0.05), transparent);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.4);\n}`;
+          return `${scope} .ss-seg[data-slide]::before,\n${scope} .ss-seg:not([data-slide]) > .on ${lit}`;
+        }),
       );
     }
     if (theme.texture === 'dots') {

@@ -12,6 +12,8 @@ type TargetDefinition struct {
 	ReasonKey string `json:"reasonKey,omitempty"`
 	// Npm marks a target that installs npm: packages (see pi_npm.go).
 	Npm bool `json:"npm,omitempty"`
+	// Agent names the Agent an account is another config directory of; a built-in target is its own.
+	Agent string `json:"agent,omitempty"`
 }
 
 func TargetDefinitions() []TargetDefinition {
@@ -28,6 +30,7 @@ func TargetDefinitions() []TargetDefinition {
 		{Target: "antigravity-cli", Label: "Antigravity CLI", Operations: all},
 		{Target: "tern", Label: "Tern", Operations: all},
 		{Target: "copilot", Label: "GitHub Copilot CLI", Operations: all},
+		{Target: "muse", Label: "Muse Code", Operations: all},
 		{Target: "grok", Label: "Grok Build", Operations: []string{"import", "sync", "check", "remove", "enable", "disable"}, Reason: "Install or update in Grok to complete native trust, then import.", ReasonKey: "plugins.reason.grok"},
 		{Target: "kimi", Label: "Kimi Code", Operations: []string{}, Reason: automationProblem("kimi"), ReasonKey: "plugins.problem.kimi"},
 		{Target: "hermes", Label: "Hermes", Operations: []string{}, Reason: automationProblem("hermes"), ReasonKey: "plugins.problem.hermes"},

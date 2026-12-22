@@ -50,6 +50,7 @@ export function statusGroup(status: string): UpdateStatus | null {
     case 'dirty':
       return 'modified';
     case 'error':
+    case 'off-branch':
       return 'failed';
     case 'up-to-date':
       return 'current';
@@ -82,6 +83,19 @@ export function matchesFilters(
   if (skip !== 'folder' && filters.folder !== null && unitFolder(unit) !== filters.folder)
     return false;
   return true;
+}
+
+/**
+ * Whether a row of the failed section passes the filters. A retried row skips the Status filter:
+ * a successful retry marks it up to date, and it stays to show how the retry went.
+ */
+export function failedRowShows(
+  unit: FilterUnit,
+  filters: UpdateFilters,
+  status: string,
+  retried: boolean,
+): boolean {
+  return matchesFilters(unit, filters, status, retried ? 'status' : undefined);
 }
 
 /**

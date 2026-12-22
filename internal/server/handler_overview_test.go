@@ -254,3 +254,27 @@ func TestHandleOverview_DeclarationWithoutCheckout(t *testing.T) {
 		t.Fatalf("nil/project store listed declarations: %+v", got)
 	}
 }
+
+// The overview names each repo's recorded branch, and the checkout only when it differs.
+func TestBuildTrackedRepos_Branches(t *testing.T) {
+	s, src := newTestServer(t)
+	store := install.NewMetadataStore()
+	for _, repo := range []struct{ name, checkout string }{{"_team", "feature"}, {"_docs", "main"}} {
+		dir := filepath.Join(src, repo.name)
+		os.MkdirAll(dir, 0755)
+		initGitRepo(t, dir)
+		runGit(t, dir, "checkout", "-b", repo.checkout)
+		store.Set(repo.name, &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	}
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, repo := range buildTrackedRepos(src, nil, s.skillsWalk(), store) {
+		got = append(got, repo.Name+" "+repo.TrackedBranch+" "+repo.Branch)
+	}
+	if want := []string{"_docs main ", "_team main feature"}; strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("repos = %q; want %q", got, want)
+	}
+}

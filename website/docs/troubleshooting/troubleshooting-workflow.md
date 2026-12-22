@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: A step-by-step process for diagnosing skillshare problems with doctor and status, identifying the cause, applying a fix, verifying it, and recovering from backups.
 ---
 
 # Troubleshooting Workflow

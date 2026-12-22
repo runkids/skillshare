@@ -181,6 +181,16 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			},
 		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
+		var dirtyRepo *dirtyRepoError
+		if errors.As(err, &dirtyRepo) {
+			for _, m := range members {
+				items = append(items, agentUpdateItem{Name: m.Name, Source: m.Source, Status: "skipped", Message: err.Error()})
+				if verbose {
+					ui.Warning("%s: %v", m.Name, err)
+				}
+			}
+			continue
+		}
 		if err != nil {
 			for _, m := range members {
 				items = append(items, agentUpdateItem{
@@ -288,6 +298,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				AuditThreshold:   opts.threshold,
 				AuditProjectRoot: projectRoot,
 				SourceDir:        agentsDir,
+				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
 			if m.UpstreamChanged {
 				installOpts.MergeBase = store.GetByPath(m.Name)
@@ -434,6 +445,7 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		AuditThreshold:   opts.threshold,
 		AuditProjectRoot: projectRoot,
 		SourceDir:        agentsDir,
+		AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 	}
 	_, installErr := install.UpdateAgentFromDiscovery(discovery, *targetAgent, destDir, installOpts)
 	return installErr
@@ -664,10 +676,14 @@ func updateAgentsOutputJSON(items []agentUpdateItem, dryRun bool, start time.Tim
 		Agents   []agentUpdateItem `json:"agents"`
 		DryRun   bool              `json:"dry_run"`
 		Duration string            `json:"duration"`
+		Error    string            `json:"error,omitempty"`
 	}{
 		Agents:   items,
 		DryRun:   dryRun,
 		Duration: formatDuration(start),
+	}
+	if err != nil {
+		output.Error = err.Error()
 	}
 	return writeJSONResult(&output, err)
 }
@@ -701,7 +717,7 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return err
 	}
 
-	if err := ensureProjectConfig(projectRoot); err != nil {
+	if err := ensureProjectConfigFor(projectRoot, opts.dryRun); err != nil {
 		return failJSON(err)
 	}
 

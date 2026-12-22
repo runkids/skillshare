@@ -41,3 +41,13 @@ it('preserves omitted and cleared settings and sends the target path on DELETE',
     ['DELETE', '/api/extras/my%20notes/targets', { path: 'out' }],
   ]);
 });
+
+it('sends prune only when a project extra asks for it, under its project@name', async () => {
+  const requests = recordRequests();
+  await extrasApi.deleteExtra('rules');
+  await extrasApi.deleteExtra('shop-web@instructions', true);
+  expect(requests).toEqual([
+    ['DELETE', '/api/extras/rules', undefined],
+    ['DELETE', '/api/extras/shop-web%40instructions', { prune: true }],
+  ]);
+});

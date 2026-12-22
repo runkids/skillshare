@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: Set up project mode skills scoped to one repository and shared through Git, including when to use it, onboarding, custom target paths and coexistence with global mode.
 ---
 
 # Project Setup

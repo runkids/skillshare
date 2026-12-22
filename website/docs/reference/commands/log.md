@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare log, which browses and filters the operations and audit logs in a TUI or as plain text or JSONL, by command, status, or time range.
 ---
 
 # log

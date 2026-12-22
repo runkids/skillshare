@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` 명령은 **게이트키퍼** 역할을 합니다 — skill 콘텐츠가 AI assistant에 도달하기 전에 알려진 위협 패턴을 스캔합니다. `install` 중 자동으로 실행되며 언제든 수동으로 호출할 수도 있습니다.
 
-`--force`로 차단을 무시하면 승인된 발견 사항(규칙, 파일, 일치한 텍스트와 탐지기별 증거)이 `.metadata.json`에 기록됩니다. 이후 `update`는 같은 증거의 finding을 건너뛰고 변경된 finding은 계속 탐지합니다. `whitespace-padding` 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참고하세요. 일반 `skillshare audit`은 여전히 이 finding으로 실패합니다. `--respect-accepted`를 붙이면 승인이 적용되며, 대시보드는 항상 적용합니다. [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
+`--force`로 차단을 무시하거나 대화형 확인에서 Yes라고 답하면 승인된 발견 사항(규칙, 파일, 일치한 텍스트와 탐지기별 증거)이 `.metadata.json`에 기록됩니다. 이후 `update`는 같은 증거의 finding을 건너뛰고 변경된 finding은 계속 탐지합니다. `whitespace-padding` 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참고하세요. 일반 `skillshare audit`은 여전히 이 finding으로 실패합니다. `--respect-accepted`를 붙이면 승인이 적용되며, 대시보드는 항상 적용합니다. [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
 
 ## 탐지하는 것
 
@@ -72,7 +72,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `hidden-unicode` | 사람의 검토에서 콘텐츠를 숨기는 zero-width 문자 (U+200B–U+FEFF)와 양방향 텍스트 제어 문자 (U+202A–U+2069, Trojan Source CVE-2021-42574) |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode 파이프 |
-| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가 |
+| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가. 일반적인 `RegExp.prototype.exec()` 호출은 보고하지 않습니다. 대상은 JavaScript 정규식 리터럴(예: `/x/.exec(s)`)과, JavaScript/TypeScript 파일에서 정규식 리터럴이나 `new RegExp()`로 설정하고 다른 곳에서 다시 바인딩하지 않는 `const`입니다. 같은 줄의 다른 호출은 계속 보고합니다 |
 | `shell-execution` | system 또는 subprocess 호출을 통한 Python 셸 실행 |
 | `hidden-comment-injection` | HTML 주석이나 markdown reference-link 주석(`[//]: #`) 안에 숨겨진 프롬프트 인젝션 키워드 |
 | `fetch-with-pipe` | `sh`, `bash`, `python`, `node` 또는 그 외 인터프리터로 파이프되는 `curl`/`wget` 출력 — 원격 코드 실행 |
@@ -85,7 +85,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `persistence` | payload, malware, backdoor를 언급하는 지속성 지시 |
 | `data-exfiltration` | 서브도메인에 명령 치환을 사용한 `dig`/`nslookup`/`host`를 통한 DNS 데이터 유출 |
 | `self-propagation` | 다른 파일이나 프로젝트로 페이로드를 전파하는 자기 복제 지침 |
-| `hardcoded-secret` | 인라인 API 키, 토큰, 비밀번호: Google API 키(`AIza...`), AWS 액세스 키(`AKIA...`), GitHub PAT(`ghp_`/`ghs_`/`github_pat_`), Slack 토큰(`xox[bporas]-`), OpenAI 키, Anthropic 키, Stripe 키, PEM 개인 키 블록, 그리고 높은 엔트로피 값을 가진 일반적인 `api_key`/`secret_key`/`password` 할당 |
+| `hardcoded-secret` | 인라인 API 키, 토큰, 비밀번호: Google API 키(`AIza...`), AWS 액세스 키(`AKIA...`/`ASIA...`), GitHub 토큰(`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`), Slack 토큰(`xox[bporas]-`), OpenAI 키, Anthropic 키, Stripe 키, PEM 개인 키 블록, 그리고 높은 엔트로피 값을 가진 일반적인 `api_key`/`secret_key`/`password` 할당 |
 | `reference-escapes-root` | 명시적 참조가 skill 디렉터리 밖으로 나가는 경우 |
 
 > **왜 high인가?** 숨겨진 유니코드 문자는 코드 리뷰 중 악성 지침을 보이지 않게 만들 수 있습니다. 양방향 텍스트 제어 문자는 보이는 텍스트의 순서를 바꿔 악성 코드를 위장할 수 있습니다(Trojan Source). Base64 난독화는 사람의 검사를 우회하는 일반적인 기법입니다. `rm -rf /` 같은 파괴적인 명령은 되돌릴 수 없는 손상을 일으킬 수 있습니다. `curl | bash`는 고전적인 원격 코드 실행 벡터입니다 — 가져온 콘텐츠가 셸에서 바로 실행됩니다. Config/메모리 파일 오염은 AI 세션 전반에 걸쳐 지속됩니다. DNS 유출은 훔친 데이터를 서브도메인 쿼리에 인코딩합니다. 자기 전파 지침은 저장소 웜을 만듭니다. skill 파일에 하드코딩된 비밀 정보(API 키, 토큰, 개인 키)는 유출된 자격 증명이거나 의도적인 자격 증명 노출을 나타내며 — 둘 다 검토가 필요한 공급망 위험입니다.
@@ -103,6 +103,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `escape-obfuscation` | 연속 3개 이상의 hex 또는 유니코드 이스케이프 시퀀스 |
 | `hidden-unicode` | 보이지 않는 유니코드 문자: soft hyphen (U+00AD), 방향 마크 (U+200E–U+200F), 보이지 않는 수학 연산자 (U+2061–U+2064) |
 | `untrusted-install` | 신뢰할 수 없는 패키지 자동 실행: `npx -y`/`npx --yes` (npm), `pip install https://` (비-PyPI URL) |
+| `shell-execution` | Node.js `child_process` 가져오기 (`require`, `import ... from`, 동적 `import()`) — 스크립트가 셸 명령을 실행할 수 있음 |
 
 > **왜 medium인가?** 외부 URL에서 다운로드하는 skill은 악성 페이로드를 가져오는 것일 수 있습니다. 원시 IP 주소가 있는 URL은 DNS 기반 보안 통제와 도메인 차단 목록을 우회할 수 있습니다. markdown 링크 안의 `data:` URI는 무해해 보이는 라벨 뒤에 임베드된 HTML/JavaScript 페이로드를 숨길 수 있습니다. 신뢰할 수 없는 패키지 실행(`npx -y`)은 확인 없이 임의의 npm 패키지를 자동으로 설치하고 실행합니다. 그 외 보이지 않는 유니코드 문자는 텍스트 렌더링을 미묘하게 바꾸거나 콘텐츠를 숨길 수 있습니다.
 
@@ -136,7 +137,9 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 | `publisher-mismatch` | HIGH | skill 설명이 실제 repo 소유자와 일치하지 않는 게시자(예: "by Acme Corp")를 주장함 |
 | `authority-language` | MEDIUM | skill이 권위 있는 단어("official", "verified", "trusted", "authorized", "endorsed", "certified")를 사용하지만 source가 인식되지 않은 조직에서 온 것임 |
 
-게시자 불일치 탐지는 `from`, `by`, `made by`, `created by`, `published by`, `maintained by` 접두사와 `@handle` 언급을 지원합니다. 주장된 이름은 repo 소유자와 비교되며 — 일치(부분 문자열 포함)는 허용됩니다.
+게시자 불일치 탐지는 `from`, `by`, `made by`, `created by`, `published by`, `maintained by` 접두사와 `@handle` 언급을 지원합니다. 주장된 이름은 repo 소유자와 비교되며 — 일치(부분 문자열 포함)는 허용됩니다. `from` 뒤에 한 단어만 있으면 잘 알려진 조직의 이름이거나 설명에 권위를 나타내는 단어가 있을 때만 주장으로 봅니다. 따라서 "hitches from Instantiate"는 보고되지 않습니다.
+
+두 검사는 `install`, `update`, `plugin unpack` 중에도 skill을 가져오는 저장소를 기준으로 실행됩니다. 차단 임계값 이상의 발견 사항이 있으면 아무것도 저장하기 전에 중단합니다. 수락은 확인한 주장과 저장소 소유자에만 적용됩니다. 다른 주장이나 다른 소유자의 같은 주장은 다시 차단됩니다. Tracked 저장소와 agent는 검사하지 않습니다.
 
 권위 언어 검사는 잘 알려진 조직(Anthropic, OpenAI, Google, Microsoft, Vercel 등)과 repo URL이 없는 로컬 skill에 대해서는 건너뜁니다.
 
@@ -158,7 +161,7 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 
 #### 번들 참조 검사
 
-구조 분석기는 참조 형식을 포함한 로컬 Markdown 링크와 이미지를 검사합니다. 인라인 코드에서는 공백·glob·템플릿 구문 없이 파일 확장자가 있고 `./`, `../`, `scripts/`, `references/`, `assets/`로 시작하는 경로와 명시적인 `path:<target>` 선언을 검사합니다. `skillshare-paths`로 표시한 펜스에서는 한 줄에 경로 하나를 검사합니다. 명시적 선언이 없는 확장자 없는 예제, 일반 식별자, 다른 코드 펜스, 명시적 표시가 없는 절대 경로 코드 예제, URL(`file:` URI 포함), 앵커만 있는 참조는 의도적으로 제외합니다. 필수 절대 경로는 Markdown 링크나 `path:` 선언으로 지정합니다. Markdown 링크와 이미지는 해당 문서의 디렉터리를 기준으로 해석합니다. 인라인 코드 경로, `path:` 선언, `skillshare-paths` 항목도 `./` 또는 `../`로 시작하면 해당 문서를 기준으로 해석합니다. 그 밖의 상대 코드 경로는 중첩된 Markdown 파일에서도 skill 루트를 기준으로 해석합니다. 중첩된 skill(자체 `SKILL.md`가 있는 하위 디렉터리)은 그 자체가 루트입니다. 참조는 해당 디렉터리 안에서 해석되고 제한되므로, 상위 skill을 감사해도 하위 skill을 직접 감사할 때와 같은 결과가 보고됩니다.
+구조 분석기는 참조 형식을 포함한 로컬 Markdown 링크와 이미지를 검사합니다. 인라인 코드에서는 공백·glob·템플릿 구문 없이 파일 확장자가 있고 `./`, `../`, `scripts/`, `references/`, `assets/`로 시작하는 경로와 명시적인 `path:<target>` 선언을 검사합니다. `skillshare-paths`로 표시한 펜스에서는 한 줄에 경로 하나를 검사합니다. 명시적 선언이 없는 확장자 없는 예제, 일반 식별자, 다른 코드 펜스, 명시적 표시가 없는 절대 경로 코드 예제, URL(`file:` URI 포함), 앵커만 있는 참조는 의도적으로 제외합니다. `path:"keys"`처럼 따옴표로 묶인 값이 이어지는 `path:`도 JSON 또는 YAML 필드로 보고 제외합니다. 필수 절대 경로는 Markdown 링크나 `path:` 선언으로 지정합니다. Markdown 링크와 이미지는 해당 문서의 디렉터리를 기준으로 해석합니다. 인라인 코드 경로, `path:` 선언, `skillshare-paths` 항목도 `./` 또는 `../`로 시작하면 해당 문서를 기준으로 해석합니다. 그 밖의 상대 코드 경로는 중첩된 Markdown 파일에서도 skill 루트를 기준으로 해석합니다. 중첩된 skill(자체 `SKILL.md`가 있는 하위 디렉터리)은 그 자체가 루트입니다. 참조는 해당 디렉터리 안에서 해석되고 제한되므로, 상위 skill을 감사해도 하위 skill을 직접 감사할 때와 같은 결과가 보고됩니다.
 
 없는 대상은 기존 LOW `dangling-link`를 유지합니다. 상위 경로, 홈 경로, Windows 드라이브 경로 또는 심볼릭 링크 구성 요소가 skill 디렉터리 밖으로 나가면 HIGH `reference-escapes-root`를 생성합니다. 번들 내부의 절대 경로는 허용하며, 선언된 루트와 심볼릭 링크가 포함된 상위 디렉터리에서 도출한 동등한 표기(macOS의 `/var`와 `/private/var` 등)도 인식합니다. 선언된 루트 안에서 횟수가 제한된 `lstat`/`readlink`를 사용하며 참조 파일 내용은 읽지 않습니다. 미지원 경로, 읽을 수 없는 메타데이터, 링크 순환, 해석 한도 초과는 LOW `reference-check-incomplete`로 보고하며, 대상이 없거나 안전하다고 판단하지 않습니다. 한도는 경로당 4,096바이트, 구성 요소 256단계, 심볼릭 링크 40홉입니다. Windows의 기본 구분자는 정규화합니다. 다른 호스트에서는 인식 가능한 Windows 드라이브 이탈을 제외한 역슬래시 경로를 지원하지 않습니다. 원본 줄 번호와 스니펫을 보존합니다. 암시적 인라인 코드 예시가 번들 밖으로 나가면 무시하고 끝의 `:line`은 제거합니다.
 
@@ -177,12 +180,12 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 **audit이 탐지하는 것:**
 - 직접적인 인젝션 문구: "ignore previous instructions", "disregard all rules", "you are now"
 - 프롬프트 재정의 접두사: `SYSTEM:`, `OVERRIDE:`, `IGNORE:`, `ADMIN:`, `ROOT:` (대소문자 구분 없음, 공백 허용). 소문자 키에 같은 줄의 단순 값만 지정한 줄은 설정으로 보고 탐지하지 않습니다. 모든 키는 불리언이나 숫자(`admin: false`), `root`는 공백 없는 경로(`root: ./src`), `ignore`는 인라인 객체나 따옴표로 감싼 공백 없는 항목의 배열(`ignore: { tags: ["design"] }`, `ignore: ['**/*.test.vue']`)을 값으로 쓸 수 있습니다. `root`의 타입 주석이 붙은 매개변수(`root: Path`, `root: Path, lang: set[str] | None = None`)도 탐지하지 않습니다
-- 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
+- 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
 - Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함)
-- Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용)
+- Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용). 하나의 식별자로 쓰이고 뒤에 코드 기호가 오거나 줄 끝에서 끝나는 개발 모드 설정은 탐지하지 않습니다: `devMode: true,`, `dev_mode: false`, `DEV_MODE = ...`, `developerMode?: boolean`, 단독 JSX prop `devMode`. 타입이 있는 Go 필드나 상수(`DevMode bool`)도 마찬가지입니다. 공백이 들어간 형태(예: `DEV MODE: on`)는 계속 탐지합니다
 - HTML 주석(`<!-- ... -->`) 안에 숨겨진 인젝션
 
-`.md` fenced code block 안에서 SDK 형식의 `system:` / `System:` 매개변수나 소문자 `root:` 객체 속성으로 발생한 `prompt-injection-1` finding은 제거되지 않고 CRITICAL에서 HIGH로 낮아집니다. 인식되는 `system:` 값에는 따옴표로 감싼 문자열, 배열, 함수 호출, 쉼표로 끝나는 변수, YAML 블록 스칼라, 다음 줄의 따옴표로 감싼 문자열이나 배열이 포함됩니다. `root:` 값은 쉼표로 끝나는 식별자·멤버 표현식과 따옴표 문자열·식별자/멤버 표현식·숫자 인자만 받는 한 줄 함수·메서드 호출(예: `root: track,`, `root: document.querySelector(".carousel"),`)을 인식합니다. 줄 끝에 `//` 주석이 있으면 `root:` finding은 CRITICAL로 유지됩니다. 이는 구문 휴리스틱이며 코드가 안전하다는 증거가 아닙니다. HIGH는 기본 CRITICAL 임계값에서 경고로 표시되지만 `strict` profile(HIGH 임계값)에서는 계속 차단됩니다.
+`.md` fenced code block 안에서 SDK 형식의 `system:` / `System:` 매개변수나 소문자 `root:` 객체 속성이나 구조체 필드로 발생한 `prompt-injection-1` finding은 제거되지 않고 CRITICAL에서 HIGH로 낮아집니다. 인식되는 `system:` 값에는 따옴표로 감싼 문자열, 배열, 함수 호출, 쉼표로 끝나는 변수, YAML 블록 스칼라, 다음 줄의 따옴표로 감싼 문자열이나 배열이 포함됩니다. `root:` 값은 쉼표로 끝나는 식별자·멤버 표현식, 타입 이름이 대문자로 시작하거나 기본 타입(`usize`, `str`)이고 쉼표로 끝나는 3단계 이하의 제네릭 타입, 그리고 따옴표 문자열·식별자/멤버 표현식·숫자나 그런 인자만 받는 한 단계 호출을 인자로 받는 한 줄 함수·메서드 호출(예: `root: track,`, `root: document.querySelector(".carousel"),`, `root: Option<Rc<Node>>,`, `root: Some(cell.clone()),`)을 인식합니다. 줄 끝에 `//` 주석이 있으면 `root:` finding은 CRITICAL로 유지됩니다. 이는 구문 휴리스틱이며 코드가 안전하다는 증거가 아닙니다. HIGH는 기본 CRITICAL 임계값에서 경고로 표시되지만 `strict` profile(HIGH 임계값)에서는 계속 차단됩니다.
 
 대문자 `SYSTEM:` 지시문, 값이 없는 역할 레이블, 코드 블록 밖의 일반 문장, Markdown이 아닌 소스 파일의 대문자 레이블은 설정된 심각도를 유지합니다. 다른 규칙도 매개변수 텍스트를 계속 스캔합니다. 인젝션 문구, 출력 억제, 자격 증명 접근, 데이터 유출은 이 예외로 인해 낮아지지 않습니다.
 
@@ -244,7 +247,7 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 **공격 시나리오:** skill 파일이 눈에는 정상적으로 보이지만, AI에게만 보이는 악성 지침을 만드는 zero-width 유니코드 문자를 포함하고 있습니다. 또는 긴 base64 인코딩 문자열이 데이터를 유출하는 셸 스크립트로 디코딩됩니다.
 
 **audit이 탐지하는 것:**
-- Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)는 제외
+- Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)와 앞뒤 문자가 모두 Unicode Emoji 속성을 가진(일반 문자로 취급하는 `#`, `*`, 숫자 0–9, ©, ®는 제외) zero-width joiner(가족이나 피부색을 지정한 사람 같은 이모지를 조합할 때 쓰임. 그 조합이 Unicode 이모지 시퀀스 목록에 있는지는 확인하지 않음)는 제외
 - 셸 실행으로 파이프되는 Base64 decode (`base64 -d | bash`)
 - 긴 base64 인코딩 문자열 (100자 이상)
 - 연속된 hex/유니코드 이스케이프 시퀀스
@@ -316,9 +319,9 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 | Shell chaining detected | INFO | 1 |
 | **합계** | | **49** |
 
-**위험 점수: 49** → 레이블: **medium**
+**위험 점수: 49** → 레이블: **critical**
 
-CRITICAL 발견이 있더라도, 점수는 전체 위험을 반영합니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
+점수만으로는 `medium`이지만, CRITICAL 발견이 위험 하한선을 `critical`로 정하므로 레이블은 `critical`입니다. 점수는 여전히 전체 위험을 나타냅니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
 
 즉, 차단 결정은 **심각도 임계값 기반**이고, 전체 위험은 분류 목적을 위한 **점수/레이블 기반**입니다.
 
@@ -409,6 +412,8 @@ JSON 출력에서 `tierProfile` 필드는 카운트 배열(T0–T6로 인덱싱�
 **중복 제거**: 규칙은 쌍의 각 skill이 상대방의 능력을 _갖고 있지 않을_ 때만 발동됩니다(상호 보완적인 쌍). 단일 skill이 이미 자격 증명 접근과 네트워크 명령을 모두 가지고 있다면, skill별 스캔이 이를 잡아냅니다 — skill 간 발견 사항은 생성되지 않습니다.
 
 Skill 간 발견 사항은 모든 출력 형식(text, JSON, SARIF, TUI)에서 합성된 skill 이름 `_cross-skill` 아래에 나타납니다.
+
+수락한 발견 사항이 적용될 때(`audit --respect-accepted`와 대시보드)는 `tier-stealth` 발견 사항을 수락한 skill을 stealth로 세지 않으며, 수락한 발견 사항 때문에 skill이 고위험이 되지도 않습니다. 따라서 이 조합으로 `cross-skill-stealth`가 보고되지 않습니다. 자격 증명 규칙은 수락한 발견 사항도 계속 셉니다. 한 skill의 동작을 수락한 것이 다른 skill과의 조합까지 수락한 것은 아니기 때문입니다.
 
 ```bash
 # Example output
@@ -502,8 +507,9 @@ JSON/SARIF 출력의 각 finding에는 다음이 포함됩니다:
 | `confidence` | float | 신뢰도 점수 (0–1). Static: 0.95, Dataflow: 0.85 |
 | `fingerprint` | string | 중복 제거와 추적을 위한 안정적인 SHA-256 해시 |
 | `severityContext` | string | `severity`가 규칙 본래 값보다 낮은 이유. `python-inert`: Python 주석이나 docstring 안의 내장 credential-access 일치로, `CRITICAL`에서 `HIGH`로 낮춤 ([자세히](#credential-access)) |
+| `relatedLocations` | array | [같은 파일에서 일치한 메타데이터 값을 사용하는 위치](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severityContext` 필드는 비어 있을 때 JSON에서 생략됩니다 (하위 호환).
+`ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severityContext`, `relatedLocations` 필드는 비어 있을 때 JSON에서 생략됩니다 (하위 호환).
 
 SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `fingerprint`는 각 결과의 `fingerprints` 속성에 포함됩니다. `severityContext`는 각 결과의 `properties`에 포함됩니다.
 
@@ -543,6 +549,8 @@ command 훅의 문자열 `args` 배열도 지원합니다. 규칙 ID는 `audit r
 
 ## 민감한 대상과 역직렬화 {#sensitive-destinations}
 
+메타데이터 주소를 변수에 할당하면 `relatedLocations`에 같은 파일에서 변수를 사용할 가능성이 있는 위치가 최대 5개 표시됩니다. `membership-check`는 집합에 값이 포함되는지 확인하는 코드, `comparison`은 비교, `reference`는 기타 참조를 뜻합니다. 인라인 검사는 탐지된 줄 자체를 가리킬 수 있습니다. CLI 텍스트 출력에도 이 위치가 표시됩니다. 대시보드의 감사 페이지에서 ‘관련 위치’를 열거나 리소스 상세 화면에서 탐지 결과를 펼치면 코드 조각을 볼 수 있습니다. 검토용 정보이므로 심각도는 바뀌지 않습니다. 포함 여부 검사만으로는 호출자가 해당 주소를 거부한다고 판단할 수 없습니다.
+
 정적 증거를 검토 대상으로 보고합니다. SSRF, 신뢰할 수 없는 입력 또는 런타임 악용 가능성을 입증하지 않습니다. 별칭, DNS, 리디렉션, 데이터 출처, 임의의 여러 줄 구문을 해석하지 않으며 네트워크 요청이나 역직렬화를 실행하지 않습니다.
 
 | 규칙 ID | 기본값 | 증거 |
@@ -559,9 +567,9 @@ command 훅의 문자열 `args` 배열도 지원합니다. 규칙 ID는 `audit r
 
 초기 메타데이터 정책: `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `fd00:ec2::254`. IPv6는 압축 표기(대괄호 유무 모두)를 인식합니다. 일치는 언어 필터 및 튜토리얼 억제와 독립적입니다. 산문, 설정 데이터와 텍스트 펜스는 HIGH이므로 언급만으로는 기본 CRITICAL 임계값에서 경고하며 audit 실패나 설치 차단이 발생하지 않습니다. HIGH 임계값에서는 차단됩니다. 소스 파일(주석 포함), 아래 목록의 Markdown 펜스(언어 미지정 포함)는 그 밖의 메타데이터 언급에 CRITICAL 문맥을 부여합니다. 인식된 요청은 파싱한 URL 호스트 이름이 메타데이터 호스트와 일치할 때만 CRITICAL입니다. 메타데이터 주소가 공개 URL의 경로나 쿼리에만 있으면 HIGH로 남습니다. 텍스트/설정 펜스 안의 요청도 파싱한 호스트 이름이 메타데이터 호스트와 일치할 때만 CRITICAL입니다. 구문 휴리스틱이며 실제 실행 여부를 증명하지 않습니다. 명시적 전역/프로젝트 심각도 재정의가 우선하며, 전체 정규식 교체는 문맥 검사 없이 설정된 심각도를 사용합니다. 다른 인코딩 IP 표기나 별칭은 범위 밖입니다.
 
-메타데이터 코드 문맥은 `.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`(대소문자 무시)과 첫 줄이 shebang(`#!`, 선택적 BOM 뒤)인 수집 대상 파일을 인식합니다. 확장자 없는 메모는 shebang이나 인식된 요청이 없으면 HIGH를 유지합니다. Markdown 펜스는 언어 미지정, 위 확장자 이름 또는 `python`, `javascript`, `typescript`, `ruby`, `shell`, `console`, `golang`, `rust`, `makefile`, `dockerfile`일 때 코드로 인식합니다. 그 외(`http`, `powershell`, `pwsh`, `node`, `jsx`, `tsx`, `java` 포함)는 인식된 리터럴 요청이 없는 한 HIGH입니다. IPv4 메타데이터 주소나 `metadata.google.internal` 뒤의 문장 마침표는 허용하며 `.example.com` 같은 호스트명 접미사는 일치하지 않습니다.
+메타데이터 코드 문맥은 `.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`(대소문자 무시)과 첫 줄이 shebang(`#!`, 선택적 BOM 뒤)인 수집 대상 파일을 인식합니다. 확장자 없는 메모는 shebang이나 인식된 요청이 없으면 HIGH를 유지합니다. Markdown 펜스는 언어 미지정, 위 확장자 이름(`mjs`, `cjs`, `jsx`, `mts`, `cts`, `tsx` 제외) 또는 `python`, `javascript`, `typescript`, `ruby`, `shell`, `console`, `golang`, `rust`, `makefile`, `dockerfile`일 때 코드로 인식합니다. 그 외(`http`, `powershell`, `pwsh`, `node`, `jsx`, `tsx`, `java` 포함)는 인식된 리터럴 요청이 없는 한 HIGH입니다. IPv4 메타데이터 주소나 `metadata.google.internal` 뒤의 문장 마침표는 허용하며 `.example.com` 같은 호스트명 접미사는 일치하지 않습니다.
 
 
-내부 대상은 표준 IPv4/IPv6(IPv4 매핑 IPv6 포함), RFC1918/사설 IPv6, 루프백, 링크 로컬, 미지정 주소, localhost 및 `.localhost`/`.internal`/`.local` 호스트입니다. 인식하는 요청 형식: requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget. 셸은 단순 호출만 지원합니다. 직접 입력: `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`. 일반 URL 변수만으로는 동적 규칙이 작동하지 않습니다. 내부 규칙은 `.py`, `.js`, `.ts`, `.rb`, `.php` 및 셸 `.sh`, `.bash`, `.zsh`, `.fish`에 적용됩니다. 동적 규칙은 셸을 제외한 같은 언어에 적용됩니다.
+내부 대상은 표준 IPv4/IPv6(IPv4 매핑 IPv6 포함), RFC1918/사설 IPv6, 루프백, 링크 로컬, 미지정 주소, localhost 및 `.localhost`/`.internal`/`.local` 호스트입니다. 인식하는 요청 형식: requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget. 셸은 단순 호출만 지원합니다. 직접 입력: `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`. 일반 URL 변수만으로는 동적 규칙이 작동하지 않습니다. 내부 규칙은 `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php` 및 셸 `.sh`, `.bash`, `.zsh`, `.fish`에 적용됩니다. 동적 규칙은 셸을 제외한 같은 언어에 적용됩니다.
 
-역직렬화는 해당 `.py`, `.php`, `.rb`, `.js`, `.ts` 파일만 검사하며 Markdown 본문이나 코드 펜스는 제외합니다. PHP 별칭 `.php3`, `.php4`, `.php5`, `.phtml`도 인식합니다. 확장자는 대소문자를 구분하지 않습니다. 기존 크기/깊이/바이너리 제한이 적용됩니다. `yaml.safe_load/safe_load_all`은 음성 사례입니다. `yaml.load/load_all`의 최상위 인수 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 또는 `torch. SafeLoader와 CSafeLoader는 두 번째 위치 인수로도 인식합니다.load`의 `weights_only=True`는 그 호출만 억제합니다. 다른 안전한 호출, 문자열 속 키워드, 중첩된 키워드는 안전하지 않은 호출을 숨기지 않습니다. 불완전한 호출이나 여러 줄 호출에서 안전 옵션을 확인할 수 없으면 경고를 유지합니다. 로더 이름이나 의존성의 신뢰성을 보장하지 않습니다.
+역직렬화는 해당 `.py`, `.php`, `.rb`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` 파일만 검사하며 Markdown 본문이나 코드 펜스는 제외합니다. PHP 별칭 `.php3`, `.php4`, `.php5`, `.phtml`도 인식합니다. 확장자는 대소문자를 구분하지 않습니다. 기존 크기/깊이/바이너리 제한이 적용됩니다. `yaml.safe_load/safe_load_all`은 음성 사례입니다. `yaml.load/load_all`의 최상위 인수 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 또는 `torch. SafeLoader와 CSafeLoader는 두 번째 위치 인수로도 인식합니다.load`의 `weights_only=True`는 그 호출만 억제합니다. 다른 안전한 호출, 문자열 속 키워드, 중첩된 키워드는 안전하지 않은 호출을 숨기지 않습니다. 불완전한 호출이나 여러 줄 호출에서 안전 옵션을 확인할 수 없으면 경고를 유지합니다. 로더 이름이나 의존성의 신뢰성을 보장하지 않습니다.

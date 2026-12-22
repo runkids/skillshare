@@ -51,7 +51,7 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 を参照してください。
 
 `_dev-skills` のようにリンクされた Tracked リポジトリでは、`skillshare update _dev-skills` は
-実際のチェックアウトの中で git を実行し、`--force` はそのチェックアウトをリセットします。
+実際のチェックアウトで git を実行し、`--force` はその中の未コミットの変更も破棄します。
 `skillshare unlink _dev-skills` はリンクのみを削除し、チェックアウトは決して削除しません。
 
 ### Skill を外部ドライブに置けますか？
@@ -455,9 +455,8 @@ install、sync、audit、check、backup、trash に対応しています。
 
 ### どの Target が Agent に対応していますか？
 
-標準で対応しているのは `claude`、`cursor`、`augment`、`opencode`（および `universal` エイリアス）
-です。他の Target は Agent の Sync 中に `No agents folder: <targets>` 警告
-とともに黙ってスキップされます。`config.yaml` を編集して手動で Agent パスを追加できます。
+標準で対応しているのは [Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target です。他の Target は Agent の Sync 中に `No agents folder: <targets>` 警告
+とともにスキップされます。`config.yaml` を編集して手動で Agent パスを追加できます。
 
 ```yaml
 targets:
@@ -517,8 +516,10 @@ Skill は AI Agent への指示であり、悪意のある Skill は AI にシ�
 
 ### audit がインストールをブロックした場合は？
 
-Skill が CRITICAL の検出結果をトリガーすると、インストールがブロックされます。2つの選択肢が
-あります。
+Skill に監査のしきい値以上の検出結果があると、インストールがブロックされます。ターミナルでは、
+`skillshare install` がまず検出結果を一覧表示し、**Install anyway?** と確認します（デフォルトは No）。
+Yes と答えると Skill がインストールされ、検出結果は受け入れ済みとして記録されます。ターミナルがない場合や
+`--json` を使う場合は、2つの選択肢があります。
 
 1. **検出結果を確認する** — 誤検知（例: ドキュメントの例）かどうかを確認する
 2. **強制インストールする** — Source を信頼する場合は `--force` を使ってチェックをバイパスする

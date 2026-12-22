@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/listing"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -59,7 +60,10 @@ func (r *doctorResult) addCheck(name, status, message string, details []string) 
 }
 
 func (r *doctorResult) addCheckWithSuggestions(name, status, message string, details []string, suggestions []string) {
-	check := doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions}
+	r.add(doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions})
+}
+
+func (r *doctorResult) add(check doctorCheck) {
 	r.checks = append(r.checks, check)
 	if r.stream != nil {
 		r.stream(check)
@@ -233,11 +237,13 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	}
 
 	runDoctorChecks(cfg, result, false)
-	checkExtras(cfg.Extras, result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
+	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)
+	checkProjectGitExclude(cfg, result)
 	ui.Section("Storage")
 	checkBackupStatus(result, false, backup.BackupDir())
 	checkTrashStatus(result, trash.TrashDir())
+	checkSkillListingState(result, listing.StatePath())
 	checkVersionDoctor(cfg, result, false, skillCh)
 
 	if jsonMode {
@@ -269,9 +275,9 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
 		if jsonMode {
 			restoreUI()
-			return writeJSONError(fmt.Errorf("project config not found: run 'skillshare init -p' first"))
+			return writeJSONError(errProjectNotInitialized)
 		}
-		ui.Error("Project config not found: run 'skillshare init -p' first")
+		ui.Error("Project not initialized: run 'skillshare init -p' first")
 		return nil
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)
@@ -336,7 +342,8 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
-	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered)
+	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
+	checkDuplicateInstalls(cfg.EffectiveSkillsSource(), discovered, isProject, result)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {
@@ -344,13 +351,17 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
-	targetCache := checkTargets(cfg, result, isProject)
+	// A failed or partial discovery would call every include filter unmatched.
+	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
+	targetCache := checkTargets(cfg, result, isProject, discovered, sourceComplete)
 	printSymlinkCompatHint(cfg.Targets, cfg.Mode, isProject)
 	checkSharedTargetPaths(cfg, result, isProject)
-	checkCrossTargetDiscovery(cfg, result, isProject, discovered)
+	checkCrossTargetDiscovery(cfg, result, projectRoot, discovered)
 	checkSyncDrift(cfg, result, discovered, targetCache)
 	checkBrokenSymlinks(cfg, walk.Follow, result, discovered, discoverErr == nil)
 	checkDuplicateSkills(cfg, result, discovered)
+	checkSharedSkillNames(cfg, result, discovered, discoverErr == nil)
+	checkCrossScopeSkillNames(cfg, result, isProject, projectRoot, discovered, discoverErr == nil)
 }
 
 func printDoctorSummary(result *doctorResult) {
@@ -633,7 +644,9 @@ type cachedTargetStatus struct {
 	needsSync   bool
 }
 
-func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[string]cachedTargetStatus {
+// checkTargets checks each target. With sourceComplete, skills is the whole
+// source, and include/exclude filters that select nothing from it are reported.
+func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skills []sync.DiscoveredSkill, sourceComplete bool) map[string]cachedTargetStatus {
 	ui.Section("Targets")
 	cache := make(map[string]cachedTargetStatus)
 
@@ -687,6 +700,16 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[
 			hasError = true
 			continue
 		}
+		if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil {
+			row(ui.MarkFail, "skills", "invalid include/exclude config: "+err.Error())
+			result.addError()
+			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
+			hasError = true
+			if agentsExist {
+				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			}
+			continue
+		}
 		if err := target.NamingModeConfigError(mode); err != nil {
 			row(ui.MarkFail, "skills", err.Error()+ui.DimText(" · "+mode))
 			result.addError()
@@ -700,6 +723,8 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[
 		if mode == "symlink" && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			row(ui.MarkWarn, "skills", "include/exclude ignored in symlink mode")
 			result.addWarning()
+		} else if sourceComplete {
+			addFilterWarnings(result, row, "skills", name, sync.SkillFilterWarnings(skills, sc.Include, sc.Exclude))
 		}
 
 		targetIssues := checkTargetIssues(target, cfg.EffectiveSkillsSource(), mode)
@@ -981,16 +1006,25 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	)
 }
 
-func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill) {
+func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill, stats *skillignore.IgnoreStats) {
 	entries, err := sourcewalk.ReadDir(source, walk)
 	if err != nil {
 		return
 	}
 
 	hasNestedSkills := make(map[string]bool)
+	markGroup := func(relPath string) {
+		if idx := strings.Index(relPath, "/"); idx > 0 {
+			hasNestedSkills[relPath[:idx]] = true
+		}
+	}
 	for _, skill := range discovered {
-		if idx := strings.Index(skill.RelPath, "/"); idx > 0 {
-			hasNestedSkills[skill.RelPath[:idx]] = true
+		markGroup(skill.RelPath)
+	}
+	// A group whose skills are all disabled in .skillignore is still a group.
+	if stats != nil {
+		for _, relPath := range stats.IgnoredSkills {
+			markGroup(relPath)
 		}
 	}
 
@@ -1177,9 +1211,10 @@ func checkSkillTargetsField(result *doctorResult, discovered []sync.DiscoveredSk
 // broken and are kept by sync, so they are reported as waiting, not as errors.
 // So are broken links skillshare did not create: sync keeps those too, and only
 // the user can say whether they should go. A broken link that sync would prune
-// is an error either way, so the split follows what sync does.
+// is an error either way, so the split follows what sync does, except while a
+// source link is unavailable: sync prunes nothing then, so it is kept too.
 func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *doctorResult, discovered []sync.DiscoveredSkill, discoveredOK bool) {
-	var allBroken, allWaiting, allForeign []string
+	var allBroken, allWaiting, allForeign, allKept []string
 	unavailable := follow.Unavailable()
 	names := targetNamesFromConfig(cfg.Targets)
 	sort.Strings(names)
@@ -1189,7 +1224,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		var broken, waiting, foreign []string
+		var broken, waiting, foreign, kept []string
 		manifest, _ := sync.ReadManifest(target.SkillsConfig().Path)
 		orphan := orphanNames(name, target, cfg.Mode, manifest, discovered, discoveredOK)
 		for _, b := range findBrokenSymlinks(target.SkillsConfig().Path) {
@@ -1198,7 +1233,11 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				waiting = append(waiting, b)
 			} else if manifest.OwnsLink(b, link, cfg.EffectiveSkillsSource()) ||
 				(orphan != nil && orphan(b) && sync.OrphanLink(link, cfg.EffectiveSkillsSource(), manifest.Records(b), false).RemoveReason != "") {
-				broken = append(broken, b)
+				if len(unavailable) > 0 {
+					kept = append(kept, b)
+				} else {
+					broken = append(broken, b)
+				}
 			} else {
 				foreign = append(foreign, b)
 			}
@@ -1218,6 +1257,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				allWaiting = append(allWaiting, fmt.Sprintf("%s/%s", name, b))
 			}
 		}
+		if len(kept) > 0 {
+			ui.Row(ui.MarkWarn, name, plural(len(kept), "broken symlink")+" kept while a source link is unavailable: "+strings.Join(kept, ", ")+" (sync removes them once it is back)", width)
+			result.addWarning()
+			for _, b := range kept {
+				allKept = append(allKept, fmt.Sprintf("%s/%s", name, b))
+			}
+		}
 		if len(foreign) > 0 {
 			ui.Row(ui.MarkWarn, name, plural(len(foreign), "broken link")+" skillshare did not create, kept: "+strings.Join(foreign, ", ")+" (delete by hand if stale)", width)
 			result.addWarning()
@@ -1230,15 +1276,18 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 	case len(allBroken) > 0:
 		result.addCheck("broken_symlinks", checkError,
 			fmt.Sprintf("%d broken symlink(s) found", len(allBroken)), append(allBroken, allForeign...))
-	case len(allWaiting)+len(allForeign) > 0:
+	case len(allWaiting)+len(allKept)+len(allForeign) > 0:
 		var parts []string
 		if len(allWaiting) > 0 {
 			parts = append(parts, fmt.Sprintf("%d link(s) behind an unavailable source link", len(allWaiting)))
 		}
+		if len(allKept) > 0 {
+			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
+		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
 		}
-		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), append(allWaiting, allForeign...))
+		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allForeign))
 	default:
 		result.addCheck("broken_symlinks", checkPass, "No broken symlinks", nil)
 	}
@@ -1570,6 +1619,22 @@ func checkBackupStatus(result *doctorResult, isProject bool, backupDir string) {
 	} else {
 		ui.Row(ui.MarkNone, "Backups", "none found", doctorWidth)
 		result.addCheck("backup", checkPass, "Backups: none found", nil)
+	}
+}
+
+// checkSkillListingState reports a skill listing record or recovery journal
+// that sync cannot read, which stops every global sync from writing the
+// Agents' listing keys until it is repaired.
+func checkSkillListingState(result *doctorResult, statePath string) {
+	owned, err := listing.Health(statePath)
+	switch {
+	case err != nil:
+		ui.Row(ui.MarkFail, "Listing", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("skill_listing", checkError, "Skill listing limits: "+err.Error(), nil)
+	case owned > 0:
+		ui.Row(ui.MarkNone, "Listing", plural(owned, "key")+" written", doctorWidth)
+		result.addCheck("skill_listing", checkPass, fmt.Sprintf("Skill listing limits: %d key(s) written", owned), nil)
 	}
 }
 

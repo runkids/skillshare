@@ -546,13 +546,23 @@ func SetFrontmatterValue(filePath, key, value string) error {
 	if err != nil {
 		return err
 	}
-	fm := splitFrontmatterLines(string(data))
+	out, err := WithFrontmatterValue(string(data), key, value)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filePath, []byte(out), 0644)
+}
+
+// WithFrontmatterValue returns content with a top-level frontmatter key set as
+// SetFrontmatterValue sets it in a file.
+func WithFrontmatterValue(content, key, value string) (string, error) {
+	fm := splitFrontmatterLines(content)
 	line := key + ": " + value + fm.cr
 	if fm.end < 0 {
 		// The one caller renames a fresh copy in a target. Refusing would fail the whole sync,
 		// so the copy gets a new header holding only the name; a header only readers accept
 		// (see hidesHeader) stays below it as body text.
-		return os.WriteFile(filePath, []byte(fm.prepend(line)), 0644)
+		return fm.prepend(line), nil
 	}
 
 	lines := fm.lines
@@ -562,7 +572,7 @@ func SetFrontmatterValue(filePath, key, value string) error {
 		setMappingScalar(m, key, value)
 		out, err := yaml.Marshal(m)
 		if err != nil {
-			return err
+			return "", err
 		}
 		block := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
 		for i := range block {
@@ -570,18 +580,31 @@ func SetFrontmatterValue(filePath, key, value string) error {
 		}
 		lines = append(lines[:fm.open+1], append(block, lines[fm.end:]...)...)
 	} else if i, j := fm.keySpan(m, key, fm.end); i >= 0 {
-		if v := mappingValue(m, key); v != nil {
+		if v := mappingValue(m, key); v != nil && fm.open+v.Line < j {
 			// Keep everything before the value as written (the key, its anchor, quoting,
 			// spacing and indent) and replace only the value, keeping its own anchor for
 			// aliases elsewhere. Column counts characters and points at an anchor or tag.
-			i = fm.open + v.Line
-			before := []rune(lines[i])
+			vi := fm.open + v.Line
+			before := []rune(lines[vi])
 			before = before[:min(v.Column-1, len(before))]
-			anchor := ""
-			if v.Anchor != "" {
-				anchor = "&" + v.Anchor + " "
+			implicitEmpty := v.Kind == yaml.ScalarNode && v.Tag == "!!null" && v.Value == "" && v.Style == 0 && v.Anchor == ""
+			if !implicitEmpty || (len(before) > 0 && before[len(before)-1] == ':') {
+				if len(before) > 0 && before[len(before)-1] == ':' {
+					before = append(before, ' ')
+				}
+				anchor := ""
+				if v.Anchor != "" {
+					anchor = "&" + v.Anchor + " "
+				}
+				i = vi
+				line = string(before) + anchor + value + fm.cr
+			} else {
+				indent := lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " \t"))]
+				line = indent + line
 			}
-			line = string(before) + anchor + value + fm.cr
+		} else {
+			indent := lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " \t"))]
+			line = indent + line
 		}
 		lines = append(lines[:i], append([]string{line}, lines[j:]...)...)
 	} else if m != nil && len(m.Content) > 0 {
@@ -594,7 +617,7 @@ func SetFrontmatterValue(filePath, key, value string) error {
 	} else {
 		lines = append(lines[:fm.end], append([]string{line}, lines[fm.end:]...)...)
 	}
-	return os.WriteFile(filePath, []byte(fm.join(lines)), 0644)
+	return fm.join(lines), nil
 }
 
 // frontmatterLines is a file split on "\n" only, so CRLF files keep their "\r"

@@ -100,7 +100,11 @@ func TestUpdateSkillsFromRepo_TreeMatchKeepsStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeSkill(t, repo, "skills/other", "# unrelated")
+	// A commit that adds no skill: one that did would move the upstream
+	// baseline, which is recorded in the store.
+	writeRepoFile(t, repo, "README.md", "# unrelated")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "unrelated")
 
 	result, err := UpdateSkillsFromRepo("file://"+repo, "", targets, opts)
 	if err != nil {

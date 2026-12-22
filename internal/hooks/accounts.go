@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"skillshare/internal/utils"
 )
 
 // Account is a target that is another config directory of a built-in Agent.
@@ -14,7 +16,7 @@ type Account struct {
 	Dir   string `json:"configDir"`
 }
 
-var accountAgents = []string{"claude", "codex", "opencode", "pi", "omp"}
+var accountAgents = []string{"claude", "codex", "opencode", "pi", "omp", "muse"}
 
 func (s *Service) lookupAccount(target string) (Account, bool) {
 	if target == "git" {
@@ -65,7 +67,7 @@ func (s *Service) envShadow(agent string) string {
 		return ""
 	}
 	for _, key := range sortedKeys(s.Accounts) {
-		if a, ok := s.lookupAccount(key); ok && a.Agent == agent && samePath(s.ConfigDirs[agent], a.Dir) {
+		if a, ok := s.lookupAccount(key); ok && a.Agent == agent && utils.SameDir(s.ConfigDirs[agent], a.Dir) {
 			return key
 		}
 	}

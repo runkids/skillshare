@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare collect, which copies local skills or agents from one or all targets back into the source, with dry-run, JSON output and conflict handling.
 ---
 
 # collect
@@ -26,7 +27,7 @@ Examples:
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected.
+A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**.
 
 ## What Happens
 
@@ -72,6 +73,8 @@ skillshare collect claude --json
 }
 ```
 
+A target that cannot be read, such as a file where its skills folder should be, is listed by name in `scan_errors`; the field is left out when every target was read. The other targets are still collected.
+
 Combine with `--dry-run` to preview without changes:
 
 ```bash
@@ -98,6 +101,12 @@ Next
   skillshare sync    link them into every target
   skillshare commit  save them in git
 ```
+
+## When Something Fails
+
+`collect` exits with status 1 when a target could not be read or an item failed to copy, with or without `--json`. Items that were skipped do not count as failures.
+
+A failed copy leaves the source as it was: nothing is added for a new item, and `--force` keeps the existing one. Fix the cause and run `collect` again.
 
 ## Handling Conflicts
 

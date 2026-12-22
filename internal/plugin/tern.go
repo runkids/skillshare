@@ -30,9 +30,9 @@ func inspectTern(root string) (string, string, TargetPackage, bool) {
 	reason := ""
 	switch {
 	case err != nil:
-		reason = "Invalid plugin.toml"
-	case !ternID.MatchString(m.ID):
-		reason = "plugin.toml requires a valid Tern id"
+		reason = "Invalid plugin.toml: " + err.Error()
+	case !validTargetID("tern", m.ID):
+		reason = "plugin.toml requires an id matching ^[a-z][a-z0-9-]{0,31}$ other than tern"
 	}
 	if reason != "" {
 		info.block("plugins.problem.invalidManifest", reason, map[string]string{"manifest": info.Manifest})
@@ -52,7 +52,7 @@ func parseTernInventory(data []byte) ([]Installed, error) {
 	}
 	result := []Installed{}
 	for _, row := range envelope.Plugins {
-		if row.ID == "tern" || !ternID.MatchString(row.ID) {
+		if !validTargetID("tern", row.ID) {
 			continue
 		}
 		result = append(result, Installed{ID: row.ID, Name: row.ID, Version: row.Version, Installed: true, Scope: "user"})

@@ -239,9 +239,9 @@ export default function HubPage() {
   }
 
   return (
-    <div className="ss-wrap animate-page-in">
+    <div className="ss-wrap @container animate-page-in">
       <PageHeader title={t('hubs.title')} subtitle={t('hubs.subtitle')} backTo="/skills" />
-      <div className="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-7">
+      <div className="grid grid-cols-1 items-start gap-7 @4xl:grid-cols-[280px_minmax(0,1fr)]">
         <HubList
           items={items}
           selected={selected}

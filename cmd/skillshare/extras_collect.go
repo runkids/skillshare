@@ -59,6 +59,11 @@ func cmdExtrasCollect(args []string) error {
 		return fmt.Errorf("extras name is required: skillshare extras collect <name> --from <target-path>")
 	}
 
+	if project, extra, ok, err := parseProjectExtra(mode, name); err != nil {
+		return err
+	} else if ok {
+		return extrasCollectProjectExtra(project, extra, fromPath, dryRun, force, start)
+	}
 	if mode == modeProject {
 		return extrasCollectProject(cwd, name, fromPath, dryRun, force, start)
 	}
@@ -160,9 +165,9 @@ func runCollect(sourceDir, targetPath, name string, target config.ExtraTargetCon
 
 	switch {
 	case result.Collected > 0 && dryRun:
-		ui.Done(ui.MarkNone, fmt.Sprintf("Would collect %s from %s into extras/%s/", plural(result.Collected, "file"), shortenPath(targetPath), name), 0)
+		ui.Done(ui.MarkNone, fmt.Sprintf("Would collect %s from %s into %s", plural(result.Collected, "file"), shortenPath(targetPath), shortenPath(sourceDir)), 0)
 	case result.Collected > 0:
-		ui.Done(ui.MarkOK, fmt.Sprintf("Collected %s from %s into extras/%s/", plural(result.Collected, "file"), shortenPath(targetPath), name), time.Since(start))
+		ui.Done(ui.MarkOK, fmt.Sprintf("Collected %s from %s into %s", plural(result.Collected, "file"), shortenPath(targetPath), shortenPath(sourceDir)), time.Since(start))
 	default:
 		ui.Done(ui.MarkNone, "No local files to collect from "+shortenPath(targetPath), 0)
 	}
@@ -198,7 +203,7 @@ func runCollect(sourceDir, targetPath, name string, target config.ExtraTargetCon
 func printExtrasCollectHelp() {
 	printHelp("skillshare extras collect <name> [options]", "Collect local files from a target back into the extras source directory.\nFiles are copied to source and replaced with symlinks in the target\n(copy-mode targets keep their files).",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name", "Name of the extra to collect for"},
+			{"name", "Name of the extra to collect for, or <project>@<name> for an extra of a project"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--from <path>", "Target directory to collect from (required if multiple targets)"},

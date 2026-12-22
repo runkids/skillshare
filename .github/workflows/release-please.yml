@@ -30,8 +30,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged \
-            --label 'autorelease: pending' --limit 2 --json number,mergeCommit > "$RUNNER_TEMP/pending.json"
+          # The pulls API, not search: search can keep a merged PR as only closed.
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "autorelease: pending")) | {number, mergeCommit: {oid: .merge_commit_sha}}][:2]' \
+            > "$RUNNER_TEMP/pending.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -46,7 +48,7 @@ jobs:
       - name: Create or update the Release PR
         id: release_pr
         if: steps.pending.outputs.sha == ''
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
@@ -102,8 +104,10 @@ jobs:
         run: |
           VERSION=$(python3 scripts/release/release.py check --sha "$APPROVED_SHA")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged \
-            --label 'autorelease: pending' --limit 2 --json number,mergeCommit > "$RUNNER_TEMP/pending.json"
+          # The pulls API, not search: search can keep a merged PR as only closed.
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "autorelease: pending")) | {number, mergeCommit: {oid: .merge_commit_sha}}][:2]' \
+            > "$RUNNER_TEMP/pending.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -115,7 +119,7 @@ jobs:
 
       - name: Create the tag and draft release after tests pass
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json

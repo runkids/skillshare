@@ -1,23 +1,27 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Extra, ExtraEditResult, ExtraTarget } from '../../api/client';
 import { queryKeys } from '../../lib/queryKeys';
 import { buildSyncToast, sumEntry, syncToastType } from '../../lib/extrasSyncToast';
-import { shortenHome } from '../../lib/paths';
+import { joinFile, shortenHome } from '../../lib/paths';
 import { useToast } from '../Toast';
 import { useT, plural } from '../../i18n';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import FilterSection from '../targets/FilterSection';
-
-/** <folder>/<file>, for a single-file extra's source or target file, with the separator the folder already uses (a backslash on Windows). */
-export const joinFile = (dir: string, file: string) => {
-  const sep = dir.lastIndexOf('\\') > dir.lastIndexOf('/') ? '\\' : '/';
-  return `${dir.replace(/[\\/]+$/, '')}${sep}${file}`;
-};
+import Switch from '../Switch';
+import MonoText, { marked } from './MonoText';
+import {
+  bareExtraName,
+  cleanRelPath,
+  fullExtraName,
+  leavesProject,
+  projectDest,
+  relPathOf,
+} from './projectExtras';
 
 export const MODES = ['merge', 'copy', 'symlink'] as const;
 // A single file can't be a directory symlink; import writes an @ line instead.
@@ -99,21 +103,13 @@ function DialogFrame({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="truncate text-[13px] text-ink-2">{subtitle}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={saving}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={subtitle}
+        subtitleProps={{ className: 'truncate text-[13px] text-ink-2' }}
+        onClose={onClose}
+        closeDisabled={saving}
+      />
       <div className="db">{children}</div>
       <div className="df">
         <span className="flex-1" />
@@ -148,7 +144,10 @@ export function EditTargetDialog({
   const { toast } = useToast();
   const report = useSaveToast();
   const single = Boolean(extra.file);
-  const [path, setPath] = useState(target.path);
+  // A project's target is edited relative to the project folder.
+  const project = extra.project;
+  const original = project ? relPathOf(target) : target.path;
+  const [path, setPath] = useState(original);
   const [fields, setFields] = useState<TargetFields>({
     mode: target.mode,
     flatten: target.flatten,
@@ -170,30 +169,32 @@ export function EditTargetDialog({
     placeholderData: keepPreviousData,
     enabled: filtered && extra.source_exists,
   });
+  const trimmed = path.trim();
+  const next = project ? cleanRelPath(trimmed) : trimmed;
   const files = preview.data?.files ?? [];
   const entries = files.map((f) => ({
     skill: f.file,
-    target: path,
+    target: project ? projectDest(project, next) : path,
     status: f.status,
     reason: f.reason ?? '',
   }));
   const dropped = files.filter((f) => f.status !== 'synced').length;
   const unmatched = preview.data?.unmatched ?? [];
 
-  const trimmed = path.trim();
-  const moved = trimmed !== target.path || as.trim() !== (target.as ?? '');
+  const outside = project !== undefined && leavesProject(trimmed);
+  const moved = next !== original || as.trim() !== (target.as ?? '');
   const patterns = (target.include?.length ?? 0) + (target.exclude?.length ?? 0);
   const flat = flatten && mode !== 'symlink';
   const filtersChanged =
     filters.include.join('\n') !== (target.include ?? []).join('\n') ||
     filters.exclude.join('\n') !== (target.exclude ?? []).join('\n');
-  const canSave = trimmed !== '' && !saving;
+  const canSave = trimmed !== '' && !outside && !saving;
 
   const save = async () => {
     setSaving(true);
     try {
       const res = await api.editExtraTarget(extra.name, target.path, {
-        path: trimmed,
+        path: next,
         mode: extension ? 'copy' : mode,
         flatten: flat,
         extension,
@@ -218,7 +219,12 @@ export function EditTargetDialog({
       title={t('extras.edit.targetTitle')}
       subtitle={
         <>
-          <Mono>{extra.name}</Mono> → <Mono>{shortenHome(target.path)}</Mono>
+          <Mono>{bareExtraName(extra)}</Mono> →{' '}
+          <Mono>
+            {project
+              ? projectDest(project, original, single ? target.as || extra.file : undefined)
+              : shortenHome(target.path)}
+          </Mono>
         </>
       }
       saving={saving}
@@ -228,19 +234,26 @@ export function EditTargetDialog({
       onSave={() => void save()}
     >
       <div className="flex items-start gap-3">
-        <span className="mt-[27px]">{markFor(trimmed)}</span>
+        <span className="mt-[27px]">{markFor(project ? '' : trimmed)}</span>
         <div className="ss-fld min-w-0 flex-1">
           <label htmlFor="edit-target-path">{t('extras.modal.colPath')}</label>
-          <span className="ss-inp">
+          <span className={`ss-inp ${outside ? 'err' : ''}`}>
+            {project && (
+              <span className="shrink-0 font-mono text-[13px] text-ink-3">{project}/</span>
+            )}
             <input
               id="edit-target-path"
               className="font-mono"
               value={path}
               onChange={(e) => setPath(e.target.value)}
+              aria-invalid={outside}
               disabled={saving}
             />
           </span>
-          {trimmed !== target.path && was(target.path)}
+          {outside && (
+            <span className="hp text-bad">{t('extras.project.outside', { project })}</span>
+          )}
+          {next !== original && was(original)}
         </div>
       </div>
       <div className="flex flex-wrap items-start gap-3">
@@ -291,17 +304,12 @@ export function EditTargetDialog({
           <div className="ss-fld w-[110px]">
             <span className="text-[13px] font-semibold">{t('extras.flatten')}</span>
             <span className="flex h-9 items-center gap-2">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={flat}
+              <Switch
+                checked={flat}
                 aria-label={t('extras.flatten')}
-                className={`ss-sw ${flat ? 'on' : ''} disabled:opacity-50`}
-                onClick={() => change({ flatten: !flatten })}
+                onChange={() => change({ flatten: !flatten })}
                 disabled={saving || mode === 'symlink'}
-              >
-                <i />
-              </button>
+              />
               <span className="text-xs text-ink-2">
                 {t(flat ? 'extras.flattenOn' : 'extras.flattenOff')}
               </span>
@@ -312,10 +320,31 @@ export function EditTargetDialog({
       {moved && (
         <div className="ss-note inf">
           <span className="flex-1">
-            {t(target.mode === 'copy' ? 'extras.edit.moveCopyNote' : 'extras.edit.moveNote', {
-              from: shortenHome(target.path),
-              to: shortenHome(trimmed),
-            })}
+            {project ? (
+              <MonoText
+                text={t(
+                  target.mode === 'copy'
+                    ? 'extras.project.moveCopyNote'
+                    : 'extras.project.moveNote',
+                  marked(
+                    {
+                      from: projectDest(
+                        project,
+                        original,
+                        single ? target.as || extra.file : undefined,
+                      ),
+                      to: projectDest(project, next, single ? as.trim() || extra.file : undefined),
+                    },
+                    ['from', 'to'],
+                  ),
+                )}
+              />
+            ) : (
+              t(target.mode === 'copy' ? 'extras.edit.moveCopyNote' : 'extras.edit.moveNote', {
+                from: shortenHome(target.path),
+                to: shortenHome(trimmed),
+              })
+            )}
           </span>
         </div>
       )}
@@ -334,7 +363,7 @@ export function EditTargetDialog({
           ) : (
             <>
               <FilterSection
-                name={shortenHome(trimmed)}
+                name={project ? projectDest(project, next) : shortenHome(trimmed)}
                 include={filters.include}
                 exclude={filters.exclude}
                 onChange={setFilters}
@@ -390,15 +419,18 @@ export function EditExtraDialog({
   const t = useT();
   const { toast } = useToast();
   const report = useSaveToast();
-  const [name, setName] = useState(extra.name);
-  const wasCustom = extra.source_type === 'per-extra';
+  // A project's extra is renamed by its own name; the project stays.
+  const project = extra.project;
+  const ownName = bareExtraName(extra);
+  const [name, setName] = useState(ownName);
+  const wasCustom = !project && extra.source_type === 'per-extra';
   const [custom, setCustom] = useState(wasCustom);
   const [source, setSource] = useState(wasCustom ? shortenHome(extra.source_dir) : '');
   const [saving, setSaving] = useState(false);
 
   const trimmedName = name.trim();
   const trimmedSource = source.trim();
-  const renamed = trimmedName !== extra.name;
+  const renamed = trimmedName !== ownName;
   // Back to the shared folder means the folder named after the extra there.
   const sourceChanged = custom
     ? trimmedSource !== '' && trimmedSource !== shortenHome(extra.source_dir)
@@ -416,7 +448,7 @@ export function EditExtraDialog({
         ...(renamed && { name: trimmedName }),
         ...(sourceChanged && { source: custom ? trimmedSource : '' }),
       });
-      report(trimmedName, res);
+      report(project ? fullExtraName(project, trimmedName) : trimmedName, res);
       onSaved();
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -453,46 +485,49 @@ export function EditExtraDialog({
           />
         </span>
         {renamed && (
-          <span className="hp font-mono">{t('extras.edit.was', { value: extra.name })}</span>
+          <span className="hp font-mono">{t('extras.edit.was', { value: ownName })}</span>
         )}
       </div>
-      <div className="ss-fld">
-        <span className="text-[13px] font-semibold">{t('extras.modal.source')}</span>
-        <Select
-          value={custom ? 'custom' : 'shared'}
-          onChange={(v) => setCustom(v === 'custom')}
-          options={[
-            { value: 'shared', label: t('extras.sourceType.shared') },
-            { value: 'custom', label: t('extras.sourceType.custom') },
-          ]}
-          disabled={saving}
-        />
-        {custom ? (
-          <span className="ss-inp">
-            <input
-              className="font-mono"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              placeholder={t('extras.modal.sourcePathPlaceholder')}
-              aria-label={t('extras.sourceType.custom')}
-              disabled={saving}
-            />
-          </span>
-        ) : (
-          <span className="hp truncate font-mono">{sharedPath}</span>
-        )}
-        {sourceChanged && (
-          <span className="hp font-mono">
-            {t('extras.edit.was', { value: shortenHome(extra.source_dir) })}
-          </span>
-        )}
-      </div>
+      {project ? null : (
+        <div className="ss-fld">
+          <span className="text-[13px] font-semibold">{t('extras.modal.source')}</span>
+          <Select
+            value={custom ? 'custom' : 'shared'}
+            onChange={(v) => setCustom(v === 'custom')}
+            options={[
+              { value: 'shared', label: t('extras.sourceType.shared') },
+              { value: 'custom', label: t('extras.sourceType.custom') },
+            ]}
+            disabled={saving}
+          />
+          {custom ? (
+            <span className="ss-inp">
+              <input
+                className="font-mono"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                placeholder={t('extras.modal.sourcePathPlaceholder')}
+                aria-label={t('extras.sourceType.custom')}
+                disabled={saving}
+              />
+            </span>
+          ) : (
+            <span className="hp truncate font-mono">{sharedPath}</span>
+          )}
+          {sourceChanged && (
+            <span className="hp font-mono">
+              {t('extras.edit.was', { value: shortenHome(extra.source_dir) })}
+            </span>
+          )}
+        </div>
+      )}
       {sourceChanged ? (
         <div className="ss-note inf">
           <span className="flex-1">{t('extras.edit.relinkNote', { path: newPath })}</span>
         </div>
       ) : (
-        renamed && (
+        renamed &&
+        !project && (
           <div className="ss-note">
             <span className="flex-1">
               {t('extras.edit.renameNote', { path: shortenHome(extra.source_dir) })}

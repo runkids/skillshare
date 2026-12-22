@@ -21,8 +21,19 @@ type Binding struct {
 	ImportRetained bool `json:"importRetained,omitempty" yaml:"-"`
 	RefChanged     bool `json:"refChanged,omitempty" yaml:"-"`
 	Imported       bool `json:"imported,omitempty" yaml:"-"`
-	Cleanup        bool `json:"cleanup,omitempty" yaml:"-"`
-	ContextChanged bool `json:"contextChanged,omitempty" yaml:"-"`
+	// Native is the native ID the shared declaration asks this target to install
+	// from the Agent's own marketplace.
+	Native         string `json:"native,omitempty" yaml:"-"`
+	Cleanup        bool   `json:"cleanup,omitempty" yaml:"-"`
+	ContextChanged bool   `json:"contextChanged,omitempty" yaml:"-"`
+	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
+	// to the layout in use but has not, such as one added while Herdr was closed.
+	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
+	// MachineLocal marks a Sync value this machine's plugin state sets, in place of
+	// the shared declaration's.
+	MachineLocal bool `json:"machineLocal,omitempty" yaml:"-"`
+	// SharedSync is what the shared declaration selects, given only with MachineLocal.
+	SharedSync *bool `json:"sharedSync,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`
@@ -51,18 +62,37 @@ type Package struct {
 }
 
 type Request struct {
-	HerdrPanel bool     `json:"herdrPanel,omitempty"`
-	Entry      string   `json:"entry,omitempty"`
-	SourceRef  string   `json:"sourceRef,omitempty"`
-	Action     string   `json:"action"`
-	Name       string   `json:"name,omitempty"`
-	Source     string   `json:"source,omitempty"`
-	Plugin     string   `json:"plugin,omitempty"`
-	Plugins    []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
-	Names      []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
-	Targets    []string `json:"targets,omitempty"`
-	From       string   `json:"from,omitempty"`
-	All        bool     `json:"all,omitempty"`
+	HerdrPanel bool `json:"herdrPanel,omitempty"`
+	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
+	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it
+	// by default and the Dashboard from its checkbox; HerdrPanel (--place) fails instead.
+	HerdrAuto bool     `json:"herdrAuto,omitempty"`
+	Entry     string   `json:"entry,omitempty"`
+	SourceRef string   `json:"sourceRef,omitempty"`
+	Action    string   `json:"action"`
+	Name      string   `json:"name,omitempty"`
+	Source    string   `json:"source,omitempty"`
+	Plugin    string   `json:"plugin,omitempty"`
+	Plugins   []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
+	Names     []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
+	Targets   []string `json:"targets,omitempty"`
+	From      string   `json:"from,omitempty"`
+	All       bool     `json:"all,omitempty"`
+	// Share records an import's native ID in shared config, so a machine without
+	// it installs it from the Agent's own marketplace.
+	Share bool `json:"share,omitempty"`
+	// MachineLocal saves enable or disable in this machine's plugin state instead of
+	// shared config, overriding the shared selection here only.
+	MachineLocal bool `json:"machineLocal,omitempty"`
+	// AcceptNative lets sync and update install a declared native ID. Its content
+	// comes from the Agent's marketplace, unreviewed, so a run that shows no plan
+	// first must ask for it.
+	AcceptNative bool `json:"acceptNative,omitempty"`
+	// replacing names the target whose existing binding a source replacement is about to
+	// remove. Only manageChanges sets it, so a request body cannot.
+	replacing string
+	// Replaying shared intent must not silently switch to a different source.
+	reconciling bool
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
@@ -76,6 +106,7 @@ func (r Request) isolatesTargets() bool {
 // ProblemKey names the sentence the dashboard can translate and ProblemArgs fill its
 // {placeholders}. Problem stays the English the CLI prints, and is the fallback.
 type TargetPackage struct {
+	GitSubdir       *GitSubdir `json:"gitSubdir,omitempty"`
 	openCodeV1Error string
 	openCodeV2Error string
 	Manifest        string     `json:"manifest"`
@@ -178,6 +209,8 @@ type Installed struct {
 	Installed    bool   `json:"installed"`
 	Filtered     bool   `json:"filtered,omitempty"`
 	Importable   bool   `json:"importable,omitempty"`
+	// path is the folder Muse installed the plugin from.
+	path string
 }
 
 // What a caller would do about a host, so the dashboard can group Agents by the
@@ -249,25 +282,35 @@ type Inventory struct {
 type Change struct {
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
+	herdrPlacement     *herdrPlacementChange
 
 	Guidance       bool `json:"guidance,omitempty"`
 	sourceVersion  *string
 	PreservedKeys  []string `json:"preservedKeys,omitempty"`
 	recipe         *declaration
+	catalog        *declaration // Other Agents may use a different distribution in this catalog.
 	piRecord       []byte
 	piSettingsHash string
 	piRestores     map[string]piRestoreReceipt
 	ompRemoval     *ompRemoval
+	// keepDisabled installs a Muse plugin that replaces one the user disabled, and
+	// disables it again.
+	keepDisabled   bool
 	ompRuntimePath string
+	// nativeMarket is where a declared native ID's marketplace is added from.
+	nativeMarket string
+	// nativeShare records an import's native ID in shared config.
+	nativeShare string
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
-	piRecordAfter bool
-	Failed        bool   `json:"failed,omitempty"`
-	ompRefresh    bool   // either half of an OMP update's removal and fresh reinstall
-	Name          string `json:"name"`
-	Target        string `json:"target"`
-	ID            string `json:"id"`
-	Action        string `json:"action"`
-	Message       string `json:"message,omitempty"`
+	piRecordAfter   bool
+	Failed          bool   `json:"failed,omitempty"`
+	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
+	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs
+	Name            string `json:"name"`
+	Target          string `json:"target"`
+	ID              string `json:"id"`
+	Action          string `json:"action"`
+	Message         string `json:"message,omitempty"`
 	// MessageKey names Message for the dashboard to translate, with MessageArgs.
 	MessageKey  string            `json:"messageKey,omitempty"`
 	MessageArgs map[string]string `json:"messageArgs,omitempty"`
@@ -278,11 +321,16 @@ type Change struct {
 }
 
 type Plan struct {
-	hosts      map[string]Host
-	HerdrPanel *HerdrPanelPlan `json:"herdrPanel,omitempty"`
-	Revision   string          `json:"revision"`
-	Blocked    bool            `json:"blocked"`
-	Changes    []Change        `json:"changes"`
+	hosts         map[string]Host
+	HerdrPanel    *HerdrPanelPlan   `json:"herdrPanel,omitempty"`
+	HerdrNote     string            `json:"herdrNote,omitempty"`
+	HerdrNoteKey  string            `json:"herdrNoteKey,omitempty"`
+	HerdrNoteArgs map[string]string `json:"herdrNoteArgs,omitempty"`
+	Revision      string            `json:"revision"`
+	Blocked       bool              `json:"blocked"`
+	Changes       []Change          `json:"changes"`
+	// SkippedTargets lists the Agents a sync left alone because their CLI is not installed here.
+	SkippedTargets []string `json:"skippedTargets,omitempty"`
 }
 
 type Outcome struct {
@@ -297,7 +345,8 @@ type Outcome struct {
 }
 
 type Result struct {
-	Results []Outcome `json:"results"`
+	Results        []Outcome `json:"results"`
+	SkippedTargets []string  `json:"skippedTargets,omitempty"`
 }
 
 // Runner runs one native CLI: a working directory, environment entries on top of the
@@ -318,6 +367,8 @@ type Service struct {
 	// extra links into Pi's folder is shown as that extra's file.
 	ExtrasSources map[string]string
 	Run           Runner
+	// HostReads shares an Agent's read between requests that ask for it at the same time.
+	HostReads *HostReads
 	// findCodex stands in for the Codex CLI search in tests; nil searches this machine.
 	findCodex func() (string, []string)
 	// reads keeps what one operation read, so its plugins share one copy (see reads).

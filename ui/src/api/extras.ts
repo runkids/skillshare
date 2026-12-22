@@ -20,9 +20,12 @@ export const extrasApi = {
       `/extras/diff${name ? '?name=' + encodeURIComponent(name) : ''}`,
     ),
   createExtra: (input: CreateExtraRequest) => http.post<SuccessResponse>('/extras', input),
-  syncExtras: (options: { name?: string; dry_run?: boolean; force?: boolean } = {}) =>
-    http.post<{ extras: ExtrasSyncResult[] }>('/extras/sync', options),
-  deleteExtra: (name: string) => http.delete<SuccessResponse>(extraPath(name)),
+  syncExtras: (
+    options: { name?: string; dry_run?: boolean; force?: boolean; project?: string } = {},
+  ) => http.post<{ extras: ExtrasSyncResult[] }>('/extras/sync', options),
+  // prune: a project extra also takes what sync delivered out of the project folder.
+  deleteExtra: (name: string, prune?: boolean) =>
+    http.delete<SuccessResponse>(extraPath(name), prune ? { prune } : undefined),
 
   // undefined leaves the extension unchanged; '' clears it; a name forces copy mode.
   setExtraMode: (

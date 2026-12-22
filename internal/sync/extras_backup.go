@@ -34,7 +34,7 @@ const (
 	BackupReasonConvert = "convert" // before a file is converted to or renamed as AGENTS.md
 	BackupReasonShim    = "shim"    // before @AGENTS.md is added to a project file
 	BackupReasonImport  = "import"  // before an @import line is added
-	BackupReasonEdit    = "edit"    // before a dashboard edit
+	BackupReasonEdit    = "edit"    // before a dashboard or MCP edit
 	BackupReasonDelete  = "delete"  // before a memory note is deleted
 	BackupReasonCollect = "collect" // before a target's edit is collected into the shared file
 	BackupReasonAttach  = "attach"  // the file replaced when a target was first attached
@@ -71,6 +71,11 @@ func storeExtraBackup(path, reason string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
+	return storeExtraBackupData(path, data, reason)
+}
+
+// storeExtraBackupData stores data, already read from path, as its backup.
+func storeExtraBackupData(path string, data []byte, reason string) (string, error) {
 	if latest, ok, _ := latestExtraBackup(path); ok && bytes.Equal(latest, data) {
 		return "", nil
 	}

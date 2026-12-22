@@ -137,17 +137,9 @@ Agents 是與 skills 平行的一種資源類型。它們有自己獨立的 sour
     └── auditor.md
 ```
 
-同一次 `skillshare init` 執行會同時建立這兩個目錄。Agents 是單一 `.md` 檔案（沒有巢狀目錄），透過 `skillshare sync`（或 `skillshare sync agents` 只針對 agents）同步。
+`skillshare init` 會建立 `skills/`；`agents/` 會在你新增第一個 agent 時建立。Agents 是單一 `.md` 檔案（沒有巢狀目錄），透過 `skillshare sync`（或 `skillshare sync agents` 只針對 agents）同步。
 
-**支援 agents 的 targets。** 並非每個 AI CLI 都提供 agents 目錄。支援的 targets 有：
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-其他 targets 在 agent sync 時會被靜默略過（並顯示 `No agents folder: <targets>` 警告）。適用於 skills 的 merge / copy / symlink 三種模式，同樣適用於 agents。
+**支援 agents 的 targets。** 並非每個 AI CLI 都提供 agents 目錄。支援的 targets 請見 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。其他 targets 在 agent sync 時會被略過（並顯示 `No agents folder: <targets>` 警告）。適用於 skills 的 merge / copy / symlink 三種模式，同樣適用於 agents。
 
 完整的 agent 檔案格式、`.agentignore` 規則與探索機制，請見 [Agents](/docs/understand/agents)。
 
@@ -215,7 +207,7 @@ Targets 是 skillshare 會同步過去的 AI CLI skill 目錄。
 - `~/.gemini/config/skills/` — Antigravity（app）
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- 以及[共 80 個 targets](/docs/reference/targets/supported-targets)
+- 以及[共 85 個 targets](/docs/reference/targets/supported-targets)
 
 **自動偵測：** 執行 `skillshare init` 時，會自動偵測已安裝的 AI CLI 並將它們加入 targets。
 
@@ -238,6 +230,8 @@ skillshare sync
 ```
 ~/.claude/skills/my-skill → ~/.config/skillshare/skills/my-skill
 ```
+
+sync 決定哪些 skill 放進哪個資料夾。當工具讀取的兩個資料夾裡有同名 skill 時（例如 `~/.claude/skills` 與專案的 `.claude/skills`），sync 不決定載入哪一份：每個工具有自己的規則。[`skillshare doctor`](../reference/commands/doctor.md#path-overlap) 會回報 skillshare 能看到的情況，包括兩個 targets 寫入同一個資料夾、某個工具讀取另一個 target 的資料夾、同一個資料夾裡兩個 skill 同名，以及專案 skill 與不同的 global skill 同名。
 
 ### Target → Source（`collect`）
 

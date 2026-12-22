@@ -155,7 +155,7 @@ func TestPrintSyncOverlapHint_NamesConflictAndFix(t *testing.T) {
 		"universal": {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills", Exclude: []string{"feature-radar*"}}},
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 	}
-	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, true, false, "", nil) })
+	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, "/tmp/project", false, "", nil) })
 
 	for _, want := range []string{
 		"codex and universal sync skills to " + filepath.FromSlash("/tmp/agents/skills") + " with different settings, so each sync undoes the other",
@@ -170,12 +170,27 @@ func TestPrintSyncOverlapHint_NamesConflictAndFix(t *testing.T) {
 	}
 }
 
+func TestPrintSyncFolderConflicts_KeptProjectTargetWithoutSkillsPrunes(t *testing.T) {
+	keepPathsUnfolded(t)
+	targets := map[string]config.TargetConfig{
+		"mine": {Skills: &config.ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
+	}
+	// Real conflict paths are native; only the target config is written with slashes.
+	conflicts := []config.SkillsFolderConflict{{Path: filepath.FromSlash("/tmp/app/.claude/skills"), Targets: []string{"app@claude", "mine"}, Keep: "app@claude", Stop: []string{"mine"}, KeepWritesNoSkills: true}}
+	out := captureStdout(t, func() { printSyncFolderConflicts(conflicts, 0, false, targets, nil) })
+
+	want := "app@claude syncs no skills to " + filepath.FromSlash("/tmp/app/.claude/skills") + ", so each sync prunes what mine links there"
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q:\n%s", want, out)
+	}
+}
+
 func TestPrintSyncOverlapHint_SameSettingsKeepsGenericLine(t *testing.T) {
 	targets := map[string]config.TargetConfig{
 		"universal": {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 	}
-	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, false, false, "", nil) })
+	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, "", false, "", nil) })
 
 	if !strings.Contains(out, "2 targets share skill folders") {
 		t.Errorf("expected generic overlap line:\n%s", out)
@@ -188,7 +203,7 @@ func TestPrintSyncOverlapHint_SameSettingsKeepsGenericLine(t *testing.T) {
 func TestPrintSyncOverlapHint_OpenCodeSameSkillsIsQuiet(t *testing.T) {
 	cfg := opencodeAndClaude(t)
 	discovered := []sync.DiscoveredSkill{{FlatName: "shared"}}
-	out := captureStdout(t, func() { printSyncOverlapHint(cfg.Targets, cfg.Projects, false, false, cfg.Mode, discovered) })
+	out := captureStdout(t, func() { printSyncOverlapHint(cfg.Targets, cfg.Projects, "", false, cfg.Mode, discovered) })
 
 	if strings.Contains(out, "share skill folders") {
 		t.Errorf("opencode loads nothing extra from claude's folder, expected no hint:\n%s", out)

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.33.0 — dashboard를 내 취향대로 꾸미세요. **Settings → Appearance**의 커스텀 테마 편집기에서 14가지 프리셋을 고르거나 강조 색, 배경 색조, 모서리, 글꼴을 직접 정할 수 있습니다. 다크 모드는 자동으로 만들어지고, 모든 글자 색은 4.5:1 이상으로 읽기 쉽게 유지되며, 테마는 링크나 JSON 파일로 공유할 수 있습니다. Clean과 Playful 디자인도 다듬었습니다. `skillshare hooks sync -p --trust`는 이제 project의 hook에 대해서도 Codex trust를 기록하고, MiniMax Code가 내장 target으로 추가되었습니다. [테마 가이드 →](https://skillshare.runkids.cc/ko/docs/reference/commands/ui#테마-시스템) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.8 — Claude 플러그인이 같은 GitHub 저장소의 릴리스 브랜치를 추적할 수 있습니다. Codex 플러그인이 훅을 선언하면 `/hooks`에서 검토하도록 안내합니다. 감사 결과에는 감지된 메타데이터 주소가 같은 파일의 어디에서 쓰이는지 표시됩니다. Crow도 지원합니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # 안내형: 소스, plugin, target, 확인
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin 동기화는 sync --all과 별도
+skillshare sync plugins --dry-run     # sync --all은 --plugins를 붙일 때만 plugin을 포함
 ```
 
 도구에 이미 설치된 plugin은 `plugin import`로 관리 대상에 포함할 수 있습니다.

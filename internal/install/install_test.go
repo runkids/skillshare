@@ -497,6 +497,25 @@ func TestResolveSubdir(t *testing.T) {
 	})
 }
 
+func TestWrapGitErrorLocalizedProgress(t *testing.T) {
+	stderr := "remote: Enumerating objects: 10, done.\n" +
+		"remote: Counting objects:  10% (1/10)\rremote: Counting objects: 100% (10/10), done.\n" +
+		"remote: Total 10 (delta 2), reused 0 (delta 0)\n" +
+		"接收物件中:  50% (5/10), 10 MiB | 2 MiB/秒\n處理 delta 中: 100% (2/2), 完成.\n" +
+		"git-lfs filter-process: git-lfs: command not found\n致命錯誤: bg-pattern.mp4：smudge 過濾器 lfs 失敗"
+	got := WrapGitError(stderr, errors.New("exit status 128"), false).Error()
+	for _, noise := range []string{"remote:", "接收物件中", "處理 delta 中"} {
+		if strings.Contains(got, noise) {
+			t.Errorf("progress %q in error: %s", noise, got)
+		}
+	}
+	for _, want := range []string{"git-lfs: command not found", "bg-pattern.mp4", "install Git LFS"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in error: %s", want, got)
+		}
+	}
+}
+
 func TestWrapGitError(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -574,16 +593,34 @@ func TestWrapGitError(t *testing.T) {
 			wantSubstr: "GIT_SSL_NO_VERIFY",
 		},
 		{
-			name:       "other stderr",
+			name:       "other stderr — quotes git",
 			stderr:     "fatal: repository not found",
 			err:        errors.New("exit status 128"),
-			wantSubstr: "repository not found",
+			wantSubstr: "git said: repository not found",
 		},
 		{
 			name:       "ssh publickey denied — suggests ssh -T",
 			stderr:     "git@git.company.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
 			err:        errors.New("exit status 128"),
 			wantSubstr: "Permission denied (publickey).\n       check your SSH key: ssh -T git@git.company.com",
+		},
+		{
+			name:       "git-lfs missing (filter-process) — asks to install Git LFS",
+			stderr:     "git-lfs filter-process: 1: git-lfs: not found\nfatal: the remote end hung up unexpectedly\nwarning: Clone succeeded, but checkout failed.\nYou can inspect what was checked out with 'git status'\nand retry with 'git restore --source=HEAD :/'\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "Git LFS, which is not installed",
+		},
+		{
+			name:       "git-lfs missing (smudge, macOS shell) — asks to install Git LFS",
+			stderr:     "git-lfs smudge -- 'skills/demo/assets/a.mp4': git-lfs: command not found\nerror: external filter 'git-lfs smudge -- %f' failed 127\nerror: external filter 'git-lfs smudge -- %f' failed\nfatal: skills/demo/assets/a.mp4: smudge filter lfs failed\nwarning: Clone succeeded, but checkout failed.\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "https://git-lfs.com",
+		},
+		{
+			name:       "git-lfs download fails — says LFS files could not be downloaded",
+			stderr:     "Error downloading object: assets/a.mp4 (1a2b3c4): Smudge error: Error downloading assets/a.mp4 (1a2b3c4d): batch response: This repository is over its data quota.\n\nErrors logged to '/tmp/repo/.git/lfs/logs/20261128T141500.log'.\nUse `git lfs logs last` to view the log.\nerror: external filter 'git-lfs filter-process' failed\nfatal: assets/a.mp4: smudge filter lfs failed\nwarning: Clone succeeded, but checkout failed.\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "could not be downloaded",
 		},
 		{
 			name:       "empty stderr falls back to err",
@@ -727,7 +764,7 @@ func TestUpdateTrackedRepo_BeforeHashFailure_FailsClosed(t *testing.T) {
 		RepoPath: repoPath,
 	}
 
-	_, err := updateTrackedRepo(repoPath, result, InstallOptions{})
+	_, err := updateTrackedRepo("", repoPath, result, InstallOptions{})
 	if err == nil {
 		t.Fatal("expected error when rollback commit cannot be determined")
 	}
@@ -914,5 +951,14 @@ func TestDiscoverSkillsByDirectory_DoesNotFollowLinks(t *testing.T) {
 	got := skillPaths(discoverSkillsByDirectory(repo, true))
 	if want := []string{"skills/c", "skills/x", "store/a", "store/b"}; !slices.Equal(got, want) {
 		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDownloadErrorNamesSourceWithoutCredentials(t *testing.T) {
+	for _, raw := range []string{"heygen-com/hyperframes", "https://user:s3cret@github.com/heygen-com/hyperframes"} {
+		got := downloadError(&Source{Raw: raw}, errors.New("git said: x")).Error()
+		if !strings.HasPrefix(got, "could not download ") || !strings.Contains(got, "heygen-com/hyperframes") || strings.Contains(got, "s3cret") {
+			t.Errorf("downloadError(%q) = %q", raw, got)
+		}
 	}
 }

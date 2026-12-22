@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The everyday edit, sync, commit, push and pull cycle for global skills, including Git checkpoints and keeping skills in step across machines.
 ---
 
 # Daily Workflow
@@ -136,6 +137,7 @@ skillshare sync
 Agents are single `.md` files in `~/.config/skillshare/agents/`. Create or edit them directly with your editor:
 
 ```bash
+mkdir -p ~/.config/skillshare/agents   # first agent only
 $EDITOR ~/.config/skillshare/agents/reviewer.md
 skillshare sync agents
 ```

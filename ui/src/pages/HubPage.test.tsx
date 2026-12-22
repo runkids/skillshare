@@ -221,3 +221,137 @@ it('keeps a GitLab repo root apart from the skill paths added under it', async (
   await user.click(await within(dialog).findByRole('button', { name: 'Add 1' }));
   expect(screen.getByDisplayValue('https://gitlab.com/g/r.git/skills/lint')).toBeInTheDocument();
 });
+
+it('shows the source picked last when an earlier pick finishes later', async () => {
+  vi.mocked(api.listSkills).mockResolvedValue({
+    resources: [
+      { source: 'acme/slow/a', repoUrl: 'https://github.com/acme/slow.git', branch: 'dev' },
+      { source: 'acme/fast/b', repoUrl: 'https://github.com/acme/fast.git' },
+    ].map((r, i) => ({
+      ...r,
+      name: `s${i}`,
+      kind: 'skill',
+      flatName: `s${i}`,
+      relPath: `s${i}`,
+      sourcePath: `/s/s${i}`,
+      isInRepo: false,
+    })),
+  } as unknown as Awaited<ReturnType<typeof api.listSkills>>);
+  const refs = { pinnable: false, current: '', defaultBranch: 'main', branches: [], tags: [] };
+  let releaseSlow = () => {};
+  vi.mocked(hubRefs).mockImplementation((source) =>
+    source.includes('slow')
+      ? new Promise((resolve) => (releaseSlow = () => resolve(refs)))
+      : Promise.resolve(refs),
+  );
+  vi.mocked(api.discover).mockImplementation(async (source) => ({
+    needsSelection: true,
+    skills: [{ name: source.includes('slow') ? 'slow-skill' : 'fast-skill', path: 'x' }],
+    agents: [],
+  }));
+
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  await user.click(screen.getByRole('button', { name: 'Add skill' }));
+  const dialog = screen.getByRole('dialog');
+  const field = within(dialog).getByLabelText('Git URL');
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /acme\/slow/ }));
+  await user.clear(field);
+  await user.type(field, 'fast');
+  await user.click(await screen.findByRole('option', { name: /acme\/fast/ }));
+  expect(await within(dialog).findAllByText('fast-skill')).not.toHaveLength(0);
+
+  releaseSlow();
+  await waitFor(() => expect(api.discover).toHaveBeenCalledWith('github.com/acme/slow', undefined));
+  expect(within(dialog).queryAllByText('slow-skill')).toHaveLength(0);
+});
+
+it('drops a picked source still being found once the field is changed', async () => {
+  vi.mocked(api.listSkills).mockResolvedValue({
+    resources: [
+      {
+        name: 's0',
+        kind: 'skill',
+        flatName: 's0',
+        relPath: 's0',
+        sourcePath: '/s/s0',
+        isInRepo: false,
+        source: 'acme/slow/a',
+        repoUrl: 'https://github.com/acme/slow.git',
+      },
+    ],
+  } as unknown as Awaited<ReturnType<typeof api.listSkills>>);
+  const refs = { pinnable: false, current: '', defaultBranch: 'main', branches: [], tags: [] };
+  let releaseSlow = () => {};
+  vi.mocked(hubRefs).mockImplementation(
+    () => new Promise((resolve) => (releaseSlow = () => resolve(refs))),
+  );
+  vi.mocked(api.discover).mockResolvedValue({
+    needsSelection: true,
+    skills: [{ name: 'slow-skill', path: 'x' }],
+    agents: [],
+  });
+
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  await user.click(screen.getByRole('button', { name: 'Add skill' }));
+  const dialog = screen.getByRole('dialog');
+  const field = within(dialog).getByLabelText('Git URL');
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /acme\/slow/ }));
+  await user.clear(field);
+  await user.type(field, 'acme/other');
+
+  releaseSlow();
+  await waitFor(() => expect(api.discover).toHaveBeenCalled());
+  expect(within(dialog).queryAllByText('slow-skill')).toHaveLength(0);
+});
+
+it('adds skills from a picked source pinned to the branch it was installed from', async () => {
+  vi.mocked(api.listSkills).mockResolvedValue({
+    resources: [
+      {
+        name: 'lint',
+        kind: 'skill',
+        flatName: 'lint',
+        relPath: 'lint',
+        sourcePath: '/s/lint',
+        isInRepo: false,
+        source: 'acme/skills/skills/lint',
+        repoUrl: 'https://github.com/acme/skills.git',
+        branch: 'dev',
+      },
+    ],
+  } as unknown as Awaited<ReturnType<typeof api.listSkills>>);
+  const refs = {
+    pinnable: true,
+    current: '',
+    defaultBranch: 'main',
+    branches: ['main', 'dev'],
+    tags: [],
+  };
+  vi.mocked(hubRefs).mockImplementation(async (_source, ref) =>
+    ref === undefined ? refs : { ...refs, source: `github.com/acme/skills/tree/${ref}` },
+  );
+  vi.mocked(api.discover).mockResolvedValue({
+    needsSelection: true,
+    skills: [{ name: 'review', path: 'skills/review' }],
+    agents: [],
+  });
+
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  await user.click(screen.getByRole('button', { name: 'Add skill' }));
+  const dialog = screen.getByRole('dialog');
+  await user.click(within(dialog).getByLabelText('Git URL'));
+  await user.click(await screen.findByRole('option', { name: /acme\/skills/ }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Add 1' }));
+
+  expect(
+    screen.getByDisplayValue('github.com/acme/skills/tree/dev/skills/review'),
+  ).toBeInTheDocument();
+});

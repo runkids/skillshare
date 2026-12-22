@@ -26,7 +26,7 @@ func globalSplitMarkdownLinkRules(rules []rule) (contentRules []rule, linkRules 
 
 var (
 	mdAutoLinkRe       = regexp.MustCompile(`<((?:https?://)[^>\s]+)>`)
-	mdRefLinkRe        = regexp.MustCompile(`\[([^\]]+)\](?:\[([^\]]*)\])?`)
+	mdRefLinkRe        = regexp.MustCompile(`\[((?:\\.|[^\\\[\]])+)\](?:\[([^\]]*)\])?`)
 	mdHTMLAnchorRe     = regexp.MustCompile(`(?i)<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>`)
 	mdHTMLTagStrip     = regexp.MustCompile(`(?s)<[^>]*>`)
 	mdTutorialMarkerRe = regexp.MustCompile(`(?i)(for\s+example|e\.g\.|example:|examples:|sample:|original:|attacker:|safe:|unsafe:|vulnerable:|pattern:|ruleid:|ok:|sink:|message:)`)
@@ -70,7 +70,7 @@ func checkMarkdownLinkRules(files []mdFileInfo, mdLinks map[string][]markdownLin
 		} else {
 			links = extractMarkdownLinks(f.data)
 		}
-		fileRules := rulesForFile(markdownLinkRules, f.relPath)
+		fileRules := rulesForFile(markdownLinkRules, f.relPath, "")
 		for _, link := range links {
 			canonical := fmt.Sprintf("[%s](%s)", link.label, link.target)
 			canonicalLower := ""
@@ -220,6 +220,9 @@ func normalizeReferenceLabel(label string) string {
 	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(label)), " "))
 }
 
+// extractInlineLinksFromLine returns every inline link in the line, also one
+// inside another link or image: in CommonMark the inner link is the live one.
+// The spans cover the destinations.
 func extractInlineLinksFromLine(line string, lineNum int, codeSpans []span) ([]markdownLink, []span) {
 	var links []markdownLink
 	var inlineLinkSpans []span
@@ -239,21 +242,18 @@ func extractInlineLinksFromLine(line string, lineNum int, codeSpans []span) ([]m
 
 		j := labelEnd + 1
 		if j >= len(line) || line[j] != '(' {
-			i = labelEnd
 			continue
 		}
 
 		inside, linkEnd := readParenthesized(line, j)
 		if linkEnd == -1 {
-			i = labelEnd
 			continue
 		}
 
 		if !isEscapedMarkdownAt(line, i) {
-			inlineLinkSpans = append(inlineLinkSpans, span{start: i, end: linkEnd + 1})
+			inlineLinkSpans = append(inlineLinkSpans, span{start: j, end: linkEnd + 1})
 		}
 		if isImage {
-			i = linkEnd
 			continue
 		}
 
@@ -267,8 +267,6 @@ func extractInlineLinksFromLine(line string, lineNum int, codeSpans []span) ([]m
 				snippet: strings.TrimSpace(line),
 			})
 		}
-
-		i = linkEnd
 	}
 
 	return links, inlineLinkSpans

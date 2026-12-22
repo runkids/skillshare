@@ -139,6 +139,13 @@ skillshare target codex --skills=false
 
 대시보드의 **Sync** 페이지에도 같은 경고가 표시되며, 해당 target의 skill 동기화를 중지하는 버튼이 함께 제공됩니다. 두 target에 같은 filter, mode, target naming을 지정해도 해결됩니다.
 
+그중 하나가 skill을 선언하지 않은 등록된 프로젝트의 target이면, 아무것도 쓰지 않지만 sync할 때마다 폴더를 prune하므로 `sync`는 이를 알립니다. 해결 방법은 다른 target을 멈추는 것입니다:
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 등록된 프로젝트의 target(`<project>@<tool>`)에는 개별 skill 스위치가 없습니다. 프로젝트의 skills 설정이 모든 target에 적용되기 때문입니다. 이 경우 명령은 해당 도구만 프로젝트에서 빼는 `skillshare project edit <root> --target <나머지 도구>`이며, 그 target이 프로젝트의 유일한 target이면 `skillshare project edit <root> --no-skills`입니다.
 
 ### `sync seems stuck or slow`
@@ -427,6 +434,21 @@ SSL 검증 비활성화는 보안 위험입니다. Option 1 또는 2를 사용�
 
 [Environment Variables — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls)를 참고하세요.
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**Cause:** 이 저장소는 동영상 같은 큰 파일을 [Git LFS](https://git-lfs.com)로 저장합니다. Git 설정이 이 파일들을 Git LFS로 내려받도록 요구하지만 `git-lfs`가 설치되어 있지 않아 다운로드가 멈춥니다.
+
+**Solution:** Git LFS를 설치한 뒤 다시 설치하세요.
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows에는 Git LFS가 포함되어 있습니다.
+
+메시지가 *could not be downloaded*라면 Git LFS는 설치되어 있지만 저장소의 스토리지가 다운로드를 거부한 것입니다. 예를 들어 소유자의 Git LFS 용량이 소진된 경우입니다. 나중에 다시 시도하거나 저장소 소유자에게 문의하세요.
+
 ### `invalid skill: SKILL.md not found`
 
 **Cause:** Source에 유효한 SKILL.md 파일이 없습니다.
@@ -453,6 +475,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>` (tracked 저장소)
+
+**Cause:** tracked 저장소의 체크아웃이 기록된 브랜치가 아닌 다른 브랜치이거나 detached HEAD 상태입니다. pull하면 upstream이 현재 체크아웃한 브랜치에 병합되므로, `update`는 해당 저장소를 건너뛰고 `--force`를 써도 오류로 종료합니다. `check`도 같은 이유를 보고합니다.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 뒤에 나온 브랜치
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update`와 `skillshare install`은 이제 원시 종료 코드 대신 git 실패(인증, SSL, 갈라진 브랜치)에 대한 실행 가능한 오류 메시지를 보여줍니다.
 :::
@@ -476,7 +509,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** skill에 보이지 않는 유니코드 문자가 포함되어 있으며, 이는 복사-붙여넣기 흔적이거나 의도적인 난독화일 수 있습니다.
+**Cause:** skill에 보이지 않는 유니코드 문자가 포함되어 있으며, 이는 복사-붙여넣기 흔적이거나 의도적인 난독화일 수 있습니다. 두 이모지 사이의 zero-width joiner(가족 같은 이모지를 조합할 때 쓰임)는 보고하지 않습니다([Audit Engine](/docs/understand/audit-engine) 참고).
 
 **Solution:** 숨겨진 문자를 표시하는 에디터에서 파일을 열어 제거하거나, Source를 신뢰한다면 강제 설치하세요.
 
@@ -557,9 +590,9 @@ Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ A
 
 **Cause:** 여러 skill이 동일한 `name` 필드를 가지고 있으며 같은 Target에 도달합니다.
 
-**Solution:** SKILL.md에서 하나의 이름을 바꾸거나, `include`/`exclude` 필터로 서로 다른 Target으로 라우팅하세요.
+**Solution:** 하나의 이름(폴더와 SKILL.md의 이름)을 바꾸거나, `include`/`exclude` 필터로 서로 다른 Target으로 라우팅하세요.
 ```yaml
-# 옵션 1: SKILL.md에서 네임스페이스 지정
+# 옵션 1: 폴더와 SKILL.md의 이름을 함께 변경
 name: team-a-skill-name
 
 # 옵션 2: 필터로 라우팅 (global config)
@@ -590,7 +623,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** `skillshare sync` (또는 `skillshare sync agents`)를 실행했는데, 설정된 Target 중 하나 이상이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 Claude, Cursor, Augment, OpenCode뿐이며, 다른 Target은 조용히 건너뜁니다.
+**Cause:** `skillshare sync`, `skillshare sync agents` 또는 `skillshare project add`, `edit`, `sync`를 실행했는데, 하나 이상의 Target이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target뿐이며, 다른 Target은 건너뜁니다.
 
 **Solutions:**
 
@@ -606,6 +639,8 @@ targets:
 ```
 
 그런 다음 `skillshare sync agents`를 다시 실행하세요.
+
+3. [`skillshare project`](/docs/reference/commands/project)로 등록한 프로젝트에서는 경고는 어떤 도구에도 project agents 폴더가 없어 agents가 갈 곳이 없다는 뜻입니다. 이 도구들의 폴더는 내장되어 있어 `config.yaml`로 추가할 수 없습니다. 경고를 그대로 두거나, `skillshare project edit <name> --target ...`로 해당 도구를 제외하거나, `--no-agents`로 agents를 끄세요.
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -671,7 +706,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요.
+이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요. Claude 또는 Codex plugin은 대신 [네이티브 ID를 공유](/docs/reference/commands/plugin#native-ids)하면 sync가 각 머신에 설치합니다.
 
 ---
 

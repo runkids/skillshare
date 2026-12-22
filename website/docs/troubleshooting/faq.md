@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Answers to frequent skillshare questions about how it differs from plain symlinks, installation, sync, targets, tracked repos, performance, backups, agents and security.
 ---
 
 # FAQ
@@ -40,7 +41,7 @@ No. A symlinked source root or target directory is resolved and preserved; see [
 
 Links **inside** the skills source are different. By default, discovery ignores first-level links and `skillshare doctor` reports them as not followed. Set `follow_source_links: true` in the global or project config to discover skills through directory links directly under that source, one level only. [`skillshare link <path>`](../reference/commands/link.md) creates such a link and checks it first. Deeper links are not followed for discovery. See [Configuration — `follow_source_links`](../reference/targets/configuration.md#follow_source_links) for safety guards, writes through the link, and Windows junction guidance.
 
-For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills` runs git in the real checkout, and `--force` resets that checkout. `skillshare unlink _dev-skills` removes only the link, never the checkout.
+For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills` runs git in the real checkout, and `--force` also discards its uncommitted changes. `skillshare unlink _dev-skills` removes only the link, never the checkout.
 
 ### Can I keep skills on an external drive?
 
@@ -390,7 +391,7 @@ See [Agents](/docs/understand/agents) for the full comparison and the agent file
 
 ### Which targets support agents?
 
-Out of the box: `claude`, `cursor`, `augment`, `opencode` (plus the `universal` alias). Other targets are silently skipped during agent sync with a `No agents folder: <targets>` warning. You can add an agent path manually by editing `config.yaml`:
+Out of the box: the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets). Other targets are skipped during agent sync with a `No agents folder: <targets>` warning. You can add an agent path manually by editing `config.yaml`:
 
 ```yaml
 targets:
@@ -438,7 +439,7 @@ See [audit command](/docs/reference/commands/audit) for the full list of detecti
 
 ### What if audit blocks my install?
 
-If a skill triggers a CRITICAL finding, installation is blocked. You have two options:
+If a skill has findings at or above the audit threshold, installation is blocked. On a terminal, `skillshare install` first lists the findings and asks **Install anyway?** (default No); answering yes installs the skill and records the findings as accepted. Without a terminal, or with `--json`, you have two options:
 
 1. **Review the finding** — Check if it's a false positive (e.g., a documentation example)
 2. **Force install** — Use `--force` to bypass the check if you trust the source

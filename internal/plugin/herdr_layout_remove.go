@@ -12,11 +12,15 @@ import (
 
 // A layout copy is owned only by the local installation that made it. It
 // survives sync exclusion, but is never shared in the plugin declaration.
+// Placed receipts record nodes added to a layout in place (see herdr_place.go);
+// the others are whole copies that earlier versions made of the active layout.
 type herdrLayoutReceipt struct {
 	Home      string `json:"home"`
-	From      string `json:"from"`
+	From      string `json:"from,omitempty"`
 	Name      string `json:"name"`
-	Digest    string `json:"digest"`
+	Digest    string `json:"digest,omitempty"`
+	Placed    bool   `json:"placed,omitempty"`
+	Base      string `json:"base,omitempty"`
 	Clicks    string `json:"clicks,omitempty"`
 	DockMod   string `json:"dockMod,omitempty"`
 	Suspended bool   `json:"suspended,omitempty"`
@@ -25,8 +29,9 @@ type herdrLayoutReceipt struct {
 	Left string `json:"left,omitempty"`
 }
 
+// valid tells whether this is a layout copy receipt; placed receipts use placedValid.
 func (r herdrLayoutReceipt) valid() bool {
-	return filepath.IsAbs(r.Home) && herdrLayoutName.MatchString(r.From) && herdrLayoutName.MatchString(r.Name) &&
+	return !r.Placed && filepath.IsAbs(r.Home) && herdrLayoutName.MatchString(r.From) && herdrLayoutName.MatchString(r.Name) &&
 		strings.HasPrefix(r.Name, r.From+"-skillshare") && r.Digest != "" && (r.DockMod == "" || namePattern.MatchString(r.DockMod))
 }
 
@@ -115,7 +120,7 @@ func orderHerdrLayoutChanges(changes []Change, plan *herdrLayoutPlan, picked, le
 
 // removing names the packages this request also takes off Herdr app.
 func (s *Service) prepareHerdrLayoutCleanup(ctx context.Context, c *Change, d *document, removing map[string]bool) error {
-	records := d.state.Bindings[c.Name][c.Target].HerdrLayouts
+	records := slices.DeleteFunc(slices.Clone(d.state.Bindings[c.Name][c.Target].HerdrLayouts), func(r herdrLayoutReceipt) bool { return r.Placed })
 	if len(records) == 0 {
 		return nil
 	}
@@ -168,13 +173,13 @@ func (s *Service) prepareHerdrLayoutCleanup(ctx context.Context, c *Change, d *d
 	}
 	switch {
 	case len(remove) != 0 && len(keep) != 0:
-		c.Message, c.MessageKey = "Also remove unchanged Herdr layouts: "+strings.Join(remove, ", ")+". Keep edited or unverified layouts: "+strings.Join(keep, ", ")+".", "plugins.note.herdrLayoutDeleteKeep"
+		c.Message, c.MessageKey = "Also remove unchanged Herdr layouts: "+strings.Join(remove, ", ")+". Keep edited or unverified layouts: "+strings.Join(keep, ", ")+", taking this mod's panel out of the edited ones.", "plugins.note.herdrLayoutDeleteKeep"
 		c.MessageArgs = map[string]string{"remove": strings.Join(remove, ", "), "keep": strings.Join(keep, ", ")}
 	case len(remove) != 0:
 		c.Message, c.MessageKey = "Also remove the Skillshare layout copies: "+strings.Join(remove, ", ")+". If a copy is active, switch to its original first.", "plugins.note.herdrLayoutDelete"
 		c.MessageArgs = map[string]string{"remove": strings.Join(remove, ", ")}
 	case len(keep) != 0:
-		c.Message, c.MessageKey = "Keep edited or unverified Herdr layouts: "+strings.Join(keep, ", ")+".", "plugins.note.herdrLayoutKeep"
+		c.Message, c.MessageKey = "Keep edited or unverified Herdr layouts: "+strings.Join(keep, ", ")+". Take this mod's panel out of the edited ones.", "plugins.note.herdrLayoutKeep"
 		c.MessageArgs = map[string]string{"keep": strings.Join(keep, ", ")}
 	}
 	return nil

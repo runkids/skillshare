@@ -10,8 +10,8 @@ MCP は、Agent が別のプログラムやサービスが提供するツール�
 
 対応する MCP クライアントには Claude Code、Codex（CLI、IDE 拡張機能、ChatGPT デスクトップアプリは
 1つの設定を共有します）、Cursor、VS Code、OpenCode、Kilo Code、Grok CLI、Antigravity (AGY)、
-Amp、Claude Desktop、Cline、Copilot CLI、Factory、Gemini CLI、Goose、Junie、Kiro、LM Studio、
-Warp、Windsurf、そして[内蔵 MCP](/docs/reference/commands/mcp#pi) を通じた Pi ≥ 0.99.0 が含まれます。
+Amp、Claude Desktop、Cline、Copilot CLI、Factory、Gemini CLI、Goose、Hermes Agent、Junie、Kiro、LM Studio、
+Muse Code、OpenClaw、Warp、Windsurf、そして[内蔵 MCP](/docs/reference/commands/mcp#pi) を通じた Pi ≥ 0.99.0 が含まれます。
 [送信先と認証の制限](/docs/reference/commands/mcp#native-destinations)を参照してください。ダッシュボードには、
 現在の scope で利用可能なクライアントが表示されます。
 
@@ -50,12 +50,13 @@ MCP プロバイダーから提供された URL または JSON を貼り付け�
 レビューします。**Save and sync** はすぐに設定を適用します。**Save only** は定義を保存し、後で
 `skillshare sync mcp` を実行するために取っておきます。
 
-ダッシュボードでは、**Add server** はどちらの形式にも対応しています。フィールドに入力するか、設定を
-貼り付けるかです。貼り付け側はファイルの読み込みにも対応しており、これはブラウザ版の
+ダッシュボードでは、**Add MCP** はどちらの形式にも対応しています。フィールドに入力するか、設定を
+貼り付けるかです。フォームは左側にセクションを一覧表示し、必須なのは **接続** だけです。
+**コマンドまたは URL** の欄にはコマンドか `https://` の URL を入力でき、入力内容から接続方式が決まります。貼り付け側はファイルの読み込みにも対応しており、これはブラウザ版の
 `mcp import --file` に相当します。貼り付けられた JSON は自動的に認識されます。その Agent だけが読むフィールド（Claude Code の `alwaysLoad` など）を残すには、
 **From** でその Agent を選択します。TOML の場合は、
 Codex 由来か Grok 由来かを選択します。貼り付けた内容がサーバー 1 つだけで Pi にチェックが入っている場合は、
-ダイアログにフォームの Pi 設定（ツールの公開方法、その他の Pi 設定）も表示されます。フォームの **その他の Agent 設定** では、Codex の承認モードなど、ほかの Agent のネイティブフィールドを JSON で入力できます（[`options`](../../reference/commands/mcp.md#agent-options) を参照）。**Skillshare** タブは `skillshare mcp serve` を追加します。これは sync で Skill を受け取らない Agent に
+ダイアログにフォームの Pi 設定（説明、ツールの公開方法、その他の Pi 設定）も表示されます。チェックを入れた各 Agent と、チェックを外していてもフィールドが設定されている各 Agent には、フォーム内に専用のセクションがあり、Codex の承認モードなど、その Agent のネイティブフィールドを JSON で入力できます（[`options`](../../reference/commands/mcp.md#agent-options) を参照）。**Skillshare** タブは `skillshare mcp serve` を追加します。これは sync で Skill を受け取らない Agent に
 [MCP で Skill を提供します](/docs/reference/commands/mcp#serve-skills-over-mcp)。Skill を選び、Agent にチェックを入れます。すでに Skill を sync していて
 Skill が二重に表示される Agent には印が付きます。プロジェクトの **MCP** タブでは、**From another project** で別のプロジェクトにあるサーバーをフォームに読み込めます。コピーは元のプロジェクトではなく、このプロジェクトの Agent を使います。一覧はサーバー名やプロジェクトのフォルダーで検索でき、複数のプロジェクトが同じ名前・同じ設定で持つサーバーは、それを持つフォルダーとともに 1 件にまとめて表示されます。**Import from a target** は別の機能で、すでにインストールされて
 いる Agent が持つサーバーを読み込みます。いずれの方法でも、ダッシュボードは CLI と同じ source、検証、
@@ -269,7 +270,7 @@ skillshare mcp add company-docs --disabled --target opencode
 skillshare sync mcp
 ```
 
-ダッシュボードでは、`skillshare ui` でプロジェクトフォルダから開き、**サーバーを追加** の
+ダッシュボードでは、`skillshare ui` でプロジェクトフォルダから開き、**MCP を追加** の
 横にある **名前でオフにする** ボタンを選びます。
 
 これは Claude Code、OpenCode、Kilo Code、Pi 1.0.1 以降で動作します。他の Agent は拒否されます。各 Agent に対して

@@ -324,4 +324,17 @@ func TestCheckAgents_TrackedRepoComparedAtItsBranch(t *testing.T) {
 	if len(results) != 1 || results[0].Status != "up_to_date" || results[0].Branch != "dev" {
 		t.Fatalf("expected the tracked agent up to date on dev, got %+v", results)
 	}
+
+	// Off the branch its metadata records, update skips the repo, so check
+	// says why instead of comparing the checked-out branch (#1172).
+	store := install.NewMetadataStore()
+	store.Set("_repo", &install.MetadataEntry{Source: origin, Tracked: true, Branch: "main"})
+	if err := store.Save(agentsDir); err != nil {
+		t.Fatal(err)
+	}
+	results = CheckAgents(agentsDir)
+	EnrichAgentResultsWithRemote(results, nil, install.ParseOptions{})
+	if len(results) != 1 || results[0].Status != "error" || results[0].Message != "checked out dev, tracking main" {
+		t.Fatalf("expected the off-branch agent repo reported, got %+v", results)
+	}
 }

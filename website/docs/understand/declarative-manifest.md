@@ -1,5 +1,6 @@
 ---
 sidebar_position: 8
+description: How the skills manifest in .skillshare/config.yaml or the global .metadata.json lets skillshare install reproduce a skill collection, with its entry fields, use cases and extras configuration.
 ---
 
 # Declarative Skill Manifest

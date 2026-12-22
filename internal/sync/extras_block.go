@@ -302,6 +302,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		return nil, fmt.Errorf("%s has lines that read as skillshare block markers; change them before syncing it as a block", f.Source)
 	}
 	if dryRun {
+		result.planned = &updated
 		return result, nil
 	}
 

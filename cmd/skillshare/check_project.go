@@ -8,7 +8,7 @@ import (
 
 func cmdCheckProject(root string, opts *checkOptions) error {
 	if !projectConfigExists(root) {
-		return fmt.Errorf("no project config found in %s", root)
+		return errProjectNotInitialized
 	}
 
 	projectCfg, err := config.LoadProject(root)

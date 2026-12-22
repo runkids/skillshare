@@ -67,7 +67,13 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent`는 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`, `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용)를 받습니다. Codex, OpenCode, Pi, OMP 계정은 skill을 `<config_dir>/skills`로 동기화하며, Claude와 OpenCode는 agents 디렉터리도 함께 가집니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin 명령은 지원하지 않습니다. 디렉터리는 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리여서는 안 되며, 두 target이 함께 사용할 수 없습니다.
+Muse 계정은 `--data-dir`(그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더)를 지정해야만 plugin을 사용자 자신의 것과 분리해 보관합니다. 지정하면 그 계정은 [plugin target](./plugin.md#accounts)도 됩니다.
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent`는 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`, `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)를 받습니다. Codex, OpenCode, Pi, OMP, Muse 계정은 skill을 `<config_dir>/skills`로 동기화하며, Claude, OpenCode, Muse는 agents 디렉터리도 함께 가집니다. Muse 계정은 skills, agents, MCP, hooks를 지원하며, `--data-dir`이 있으면 plugin도 지원합니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin 명령은 지원하지 않습니다. 디렉터리는 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리여서는 안 되며, 두 target이 함께 사용할 수 없습니다.
 
 이런 target을 제거할 때 MCP 때문에 실패하는 일은 없습니다. `mcp.targets`나 어떤 서버의 `targets`가 여전히 그 이름을 가리키고 있어도, `skillshare target remove`는 target을 제거하고 그쪽에서도 이름을 빼라고 경고합니다.
 
@@ -94,6 +100,8 @@ skillshare target remove cursor --dry-run # Preview
 skills 폴더가 다른 도구의 링크(dotfiles manager)인 경우 링크는 그대로 남고, 2단계는 그 링크가 가리키는 디렉터리에서 실행됩니다. 폴더가 가리키는 디렉터리가 다른 target과 같으면 그 target과 공유하는 것으로 봅니다.
 
 [skills를 끈](#skills-off) target은 동기화된 것이 없으므로 이 경우에도 2단계를 건너뛰고 폴더를 그대로 둡니다.
+
+다른 target의 도구도 그 폴더를 읽는 경우(예: goose는 project의 `.claude/skills`를 읽음), 그 도구는 2단계에서 남은 skill을 계속 불러오지만, 그 skill은 더 이상 source를 따라가지 않습니다. `target remove`는 그것을 읽는 target을 경고로 알려 주며, `--dry-run`에서도 같은 경고를 미리 보여 줍니다. 그 도구가 불러오지 않아야 한다면 삭제하세요.
 
 ### target list
 
@@ -198,7 +206,7 @@ skillshare sync  # Apply changes
 | `standard` | SKILL.md의 `name` 필드를 그대로 사용합니다(예: `dev`). [Agent Skills spec](https://agentskills.io/specification)을 따릅니다. |
 | `prefixed` | Copy mode 전용. `standard`와 같지만(`name:`이 폴더 이름과 같을 필요는 없음) tracked repo 안의 skill은 폴더 이름과 복사본의 `name:` 모두 `<repo>-<name>`으로 이름이 지정됩니다(예: `mattpocock-skills-prototype`). |
 
-`target --target-naming`은 target에서 skill 디렉터리의 이름 지정 방식을 제어합니다. `standard` 및 `prefixed` mode에서는 이름이 유효하지 않거나 충돌하는 skill에 대해 경고가 표시되고 건너뜁니다. `flat`과 `standard`는 symlink mode에서 무시됩니다. target이 copy mode로 skills를 sync하지 않으면 `--target-naming prefixed`는 거부되며, target이 `prefixed`를 사용하는 동안 `--mode`로 copy mode를 벗어나는 것도 거부됩니다. 둘을 한 번에 바꾸려면 함께 지정하세요: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode`, `--target-naming`은 이렇게 함께 쓸 수 있으며, 함께 검사되어 한 번에 저장됩니다. target이 이미 가진 값은 변경되지 않음으로 표시됩니다. `--skills`나 include/exclude 플래그와는 함께 쓸 수 없으니 별도 명령으로 실행하세요. [Target Naming](/docs/understand/sync-modes#target-naming) 참고.
+`target --target-naming`은 target에서 skill 디렉터리의 이름 지정 방식을 제어합니다. `standard` 및 `prefixed` mode에서는 이름이 유효하지 않은 skill에 대해 경고가 표시되고 건너뛰며, 이름이 같은 skill은 전체 경로 이름으로 sync됩니다. `flat`과 `standard`는 symlink mode에서 무시됩니다. target이 copy mode로 skills를 sync하지 않으면 `--target-naming prefixed`는 거부되며, target이 `prefixed`를 사용하는 동안 `--mode`로 copy mode를 벗어나는 것도 거부됩니다. 둘을 한 번에 바꾸려면 함께 지정하세요: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode`, `--target-naming`은 이렇게 함께 쓸 수 있으며, 함께 검사되어 한 번에 저장됩니다. target이 이미 가진 값은 변경되지 않음으로 표시됩니다. `--skills`나 include/exclude 플래그와는 함께 쓸 수 없으니 별도 명령으로 실행하세요. [Target Naming](/docs/understand/sync-modes#target-naming) 참고.
 
 ```bash
 # Set target to copy mode (for Cursor, Copilot CLI, etc.)
@@ -282,7 +290,8 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
     Agents, MCP servers and instructions are still managed
   ```
 
-- **공유 폴더:** skills가 켜진 다른 target이 같은 폴더에 쓰고 있으면 아무것도 제거하지 않습니다.
+- **링크된 폴더:** skills 폴더 자체가 다른 디렉터리를 가리키는 사용자의 symlink이면, 그 symlink는 남기고 해당 디렉터리에서 source를 가리키는 링크를 제거합니다.
+- **공유 폴더:** skills가 켜진 다른 target이 직접 또는 symlink를 통해 같은 폴더에 쓰고 있으면 아무것도 제거하지 않습니다.
 
 이후 `sync`, `diff`, `status`, `doctor`는 해당 target의 skills를 건너뛰며, `status`와 `sync`는 이를 `skills off`로 표시합니다. `--skills=true`로 skills를 다시 켜면 다음 `skillshare sync`에서 다시 동기화됩니다.
 
@@ -299,6 +308,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 | `--agent <agent>` | 경로 대신 이 Agent의 [다른 계정](#another-account)을 추가합니다. `--config-dir`과 함께 사용 |
 | `--config-dir <dir>` | 해당 계정이 사용하는 config 디렉터리 |
 | `--cli <executable>` | 해당 계정의 plugin 명령을 Agent 자체 대신 이 호환 CLI로 실행. `PATH`에 있는 이름이나 절대 경로 |
+| `--data-dir <dir>` | Muse 계정용. 그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로, 이름은 `muse`. 계정을 plugin target으로 만듦 |
 | `--no-skills` | [skills를 끈](#skills-off) 상태로 target 추가 |
 
 ### target remove

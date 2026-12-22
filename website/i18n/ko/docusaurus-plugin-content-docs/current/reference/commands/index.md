@@ -38,7 +38,7 @@ sidebar_position: 1
 | **Core** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
 | **Skill Management** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
-| **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`) |
+| **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
 | **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
@@ -76,7 +76,7 @@ sidebar_position: 1
 | 명령어 | 설명 |
 |---------|-------------|
 | [target](./target.md) | target 관리 |
-| [project](/docs/reference/commands/project) | 프로젝트 폴더와 skill 및 agent 동기화 관리 |
+| [project](/docs/reference/commands/project) | 프로젝트 폴더와 skill, agent, extras 동기화 관리 |
 | [diff](./diff.md) | Source와 target 간 차이 표시 |
 
 ## Extras Management

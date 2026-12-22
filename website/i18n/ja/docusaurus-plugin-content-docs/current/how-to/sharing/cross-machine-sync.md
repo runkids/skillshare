@@ -164,7 +164,7 @@ skillshare push --pull -m "Update my-skill"
 ```bash
 skillshare pull
 skillshare sync --all              # agents、extras、MCP、hooks も同期
-skillshare sync plugins --no-tui   # plugins は --all に含まれない
+skillshare sync plugins --no-tui   # plugins は --plugins を付けた場合のみ --all に含まれる
 ```
 
 ### MCP サーバー {#mcp-servers}
@@ -186,10 +186,13 @@ Skillshare は認証情報を `fromEnv` 参照として保存し、値そのも�
 ### Plugins {#plugins}
 
 共有設定の `plugins:` セクションに version 2 のソース、ref、ターゲット選択を保存できます。StateDir は各マシンに保持してください。設定を別々に管理する場合は、**Plugins → Share** から add コマンドをコピーできます。
+特定のマシンだけで plugin を外す、または 1 台だけにインストールするには、そのマシンで [`--machine-local`](/docs/reference/commands/plugin#machine-local) か plugin の **このマシンだけ設定…** メニューを使ってターゲットを選びます。共有の選択はそのまま残ります。
 
 新しいマシンでは `skillshare plugin sync` でソースを確認し、ローカルの snapshot パスにインストールします。確認と commit 固定はマシンごとです。ブランチ ref はインストールや更新時に解決され、非対話 sync が別のマシンで確認した版より新しい commit を使う場合があります。同じ版が必要なら `source_ref` に commit SHA を指定してください。ローカルソースのパスは各マシンに存在する必要があります。
 
 native-only 宣言は「このマシンでインポートが必要」と表示され、sync はスキップします。各マシンのネイティブクライアントでインストール後、`skillshare plugin import LOCAL-ID --from TARGET --name NAME` を実行してください。既存のソース宣言へのインポートはローカルの記録だけを作り、他のマシンのソース設定やインストールを変更しません。
+
+Claude または Codex の plugin は、Agent 自身の marketplace にあるものであれば、ネイティブ ID で共有することもできます。`--share` を付けて一度インポートすると、他のマシンは次回の sync でその marketplace からインストールします。Skillshare はその内容をレビューしないため、ターミナルなしの sync は `skillshare plugin sync --accept-native` を待ちます。詳しくは[マシン間で共有するネイティブ ID](/docs/reference/commands/plugin#native-ids)を参照してください。
 
 **最初の v2 編集前に全 writer を更新し、共有 YAML が旧形式のうちに各マシンで `skillshare plugin list` を実行してください。** ローカルの移行情報を保存できます。[プラグインの状態と移行](/docs/reference/commands/plugin#host-state)を参照してください。
 
@@ -204,6 +207,7 @@ Hooks には別ファイルがありません。`config.yaml` の `hooks:` セ�
 - plugin をインストールする native CLI（`claude`、`codex` など）は、Skillshare を実行する環境にインストールされ、`PATH` 上にある必要があります。スケジュールされたジョブの `PATH` は、ターミナルより短いことがよくあります。Codex は Codex デスクトップ app と Homebrew のフォルダーからも探されます。別の場所にあるマシンでは [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) を設定してください。
 - サインイン、OAuth トークン、native の信頼確認、有効/無効の状態は各 Agent に残ります。
 - MCP サーバーが参照する環境変数の値。
+- 組み込みの `skillshare` Skill（リポジトリから外した場合）。[各マシンのローカルに置く](/docs/reference/commands/upgrade#local-only)を参照してください。
 
 ---
 

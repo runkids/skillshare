@@ -97,6 +97,26 @@ func TestInspectRemote_FindsSkillsFolder(t *testing.T) {
 	}
 }
 
+func TestInspectRemote_AnchoredConfigRuleMeansRootScope(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "skills", "pdf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "skills", "pdf", "SKILL.md"), []byte("# pdf"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte("/config.yaml\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "root scope")
+
+	if r := inspectRemote(repo); !r.rootScope {
+		t.Error("rootScope = false; want a repo ignoring /config.yaml read as the whole skillshare folder")
+	}
+}
+
 func TestSameNameAsRemote_ListsImportsTheRepoAlsoHas(t *testing.T) {
 	p := &initPlan{
 		pull:    true,
@@ -125,6 +145,29 @@ func TestSameTree_ComparesContent(t *testing.T) {
 	}
 	if sameTree(filepath.Join(src, "edited"), filepath.Join(dst, "edited")) {
 		t.Error("edited folders should not match")
+	}
+}
+
+func TestDetectCLIDirectories_CrowUsesUniversal(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, dir := range []string{"skills", "crow"} {
+		if err := os.MkdirAll(filepath.Join(home, ".agents", dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, d := range detectCLIDirectories() {
+			if d.name == "crow" {
+				t.Fatal("Crow would sync the shared directory twice")
+			}
+			if d.name == "universal" {
+				found = slices.Contains(d.via, "crow")
+			}
+		}
+		if found != (dir == "crow") {
+			t.Fatalf("after creating .agents/%s, detected Crow via universal = %t", dir, found)
+		}
 	}
 }
 

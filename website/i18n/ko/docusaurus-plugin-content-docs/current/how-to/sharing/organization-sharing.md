@@ -159,16 +159,17 @@ _org-skills/
 **충돌이 동일한 Target에 도달함** — 조치가 필요한 경고:
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+두 skill 모두 `_team-a__ui`와 `_team-b__ui`로 target에 전달됩니다.
 
 **해결 방법:** 네임스페이스가 적용된 이름을 사용하거나 필터로 라우팅하세요:
 
 ```yaml
-# 옵션 1: SKILL.md에서 네임스페이스 지정
+# 옵션 1: 폴더와 SKILL.md의 이름을 함께 변경
 name: team-a-ui
 
 # 옵션 2: 필터로 라우팅 (Global config)
@@ -309,7 +310,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-팀원이 `skillshare install github.com/your-org/org-shared --track`을 실행하면 두 디렉터리 모두 자동으로 수집됩니다. `skillshare update --all`은 둘 다 동기화 상태로 유지하며, `skillshare sync`(또는 `skillshare sync agents`)는 agent를 지원하는 Target(Claude, Cursor, Augment, OpenCode)에 agent를 전파합니다.
+팀원이 `skillshare install github.com/your-org/org-shared --track`을 실행하면 두 디렉터리 모두 자동으로 수집됩니다. `skillshare update --all`은 둘 다 동기화 상태로 유지하며, `skillshare sync`(또는 `skillshare sync agents`)는 [agent를 지원하는 Target](/docs/understand/agents#supported-targets)에 agent를 전파합니다.
 
 Org repo 내부의 `.agentignore` 파일은 디스크에서 존중되지만, 각 머신이 업스트림 저장소를 편집하지 않고도 opt-out할 수 있도록 일반적으로 소비자의 Source 루트(또는 `.agentignore.local`)에 두는 것이 좋습니다. 전체 발견 규칙은 [Agents](/docs/understand/agents)를 참고하세요.
 

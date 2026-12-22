@@ -74,7 +74,7 @@ func cmdMove(args []string) error {
 	quiet := newJSONUISuppressor(opts.json)
 	var m *moveMode
 	if mode == modeProject {
-		m, err = projectMoveMode(cwd)
+		m, err = projectMoveMode(cwd, opts.dryRun)
 	} else {
 		m, err = globalMoveMode()
 	}

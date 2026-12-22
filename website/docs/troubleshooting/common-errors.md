@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: skillshare error messages with their causes and fixes, grouped by config, target, sync, extras, Git, install, update, audit, upgrade, skill, agent and plugin errors.
 ---
 
 # Common Errors
@@ -138,6 +139,13 @@ skillshare target codex --skills=false
 ```
 
 In the dashboard, the **Sync** page shows the same warning with a button that stops syncing skills for that target. Giving both targets the same filters, mode and target naming also works.
+
+When one of them belongs to a registered project that declares no skills, it writes nothing but still prunes the folder on every sync, so `sync` says that instead and the fix is to stop the other targets:
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
 
 A target from a registered project (`<project>@<tool>`) has no skills switch of its own, because a project's skills setting covers all its targets. For one, the command drops only that tool from the project, `skillshare project edit <root> --target <other tools>`, or turns skills off with `skillshare project edit <root> --no-skills` when it is the project's only target.
 
@@ -457,6 +465,21 @@ Disabling SSL verification is a security risk. Prefer Option 1 or 2.
 
 See [Environment Variables — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls).
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**Cause:** The repository stores large files, such as videos, with [Git LFS](https://git-lfs.com). Your Git setup asks Git LFS to download them, but the `git-lfs` program is not installed, so the download stops.
+
+**Solution:** Install Git LFS, then install again:
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows includes Git LFS.
+
+If the message says the files *could not be downloaded* instead, Git LFS is installed but the repository's storage refused the download, for example because the owner's Git LFS quota is used up. Try again later, or ask the repository owner.
+
 ### `invalid skill: SKILL.md not found`
 
 **Cause:** The source doesn't have a valid SKILL.md file.
@@ -489,6 +512,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>` (tracked repository)
+
+**Cause:** The tracked repository's checkout is on another branch, or on a detached HEAD, than the branch it records. Pulling would merge upstream into the checked-out branch, so `update` skips the repository and exits with an error, also with `--force`. `check` reports the same reason.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # the branch after "tracking"
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` and `skillshare install` now show actionable error messages for git failures (authentication, SSL, divergent branches) instead of raw exit codes.
 :::
@@ -512,7 +546,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation.
+**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
 **Solution:** Open the file in an editor that shows hidden characters and remove them, or force install if you trust the source.
 
@@ -593,9 +627,9 @@ Either way, restart Antigravity to reload skills.
 
 **Cause:** Multiple skills have the same `name` field and land on the same target.
 
-**Solution:** Rename one in SKILL.md or use `include`/`exclude` filters to route them to different targets:
+**Solution:** Rename one of them (its folder and the name in its SKILL.md) or use `include`/`exclude` filters to route them to different targets:
 ```yaml
-# Option 1: Namespace in SKILL.md
+# Option 1: Rename the folder and the name in its SKILL.md
 name: team-a-skill-name
 
 # Option 2: Route with filters (global config)
@@ -626,7 +660,7 @@ See [Target Filters](/docs/reference/targets/configuration#include--exclude-targ
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** You ran `skillshare sync` (or `skillshare sync agents`) and one or more configured targets don't define an agents directory. Only Claude, Cursor, Augment, and OpenCode have built-in agent paths; other targets are silently skipped.
+**Cause:** You ran `skillshare sync`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
 
 **Solutions:**
 
@@ -642,6 +676,8 @@ targets:
 ```
 
 Then re-run `skillshare sync agents`.
+
+3. For a project registered with [`skillshare project`](/docs/reference/commands/project), the warning means none of its tools has a project agents folder, so its agents go nowhere. Their folders are built in, so `config.yaml` cannot add one: leave the warning, drop the tools with `skillshare project edit <name> --target ...`, or turn agents off with `--no-agents`.
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -714,7 +750,7 @@ skillshare install <repo> --kind agent --all --force
 1. Restore the marketplace and install or update the plugin in the native client. Import its local ID into the declared package if it needs rebinding.
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
-A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name.
+A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
 
 ---
 

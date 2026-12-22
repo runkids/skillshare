@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: How to consolidate skills scattered across Claude, Cursor and other AI CLI directories into one skillshare source, replace the originals with symlinks, verify, and roll back.
 ---
 
 # From Existing Skills

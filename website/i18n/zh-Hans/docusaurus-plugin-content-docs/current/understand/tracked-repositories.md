@@ -38,7 +38,7 @@ flowchart TD
 
 ---
 
-## 安装 Tracked Repo
+## 安装 Tracked Repo {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track
@@ -53,6 +53,8 @@ skillshare sync
 5. 嵌套 Skill 会为 AI CLI 扁平化处理
 
 如果发现的问题达到阈值，安装会被阻止，除非使用 `--force`。扫描无法运行时同样会被阻止，即使使用了 `--force`。被阻止时，skillshare 会自动移除已克隆的仓库；若清理失败，命令会报告确切路径以便手动清理。
+
+带子目录的来源（例如 `github.com/team/shared-skills/skills/pdf`）只会 clone 该子目录（sparse checkout），仍然放在 `_team-shared-skills` 中。一个仓库只有一个被跟踪的文件夹，因此再跟踪同一仓库的第二个子目录会被拒绝：错误信息会说明如何不使用 `--track` 安装该 skill。`--track --force` 会用新的子目录替换现有 checkout，并警告被丢弃的是哪个子目录。若要从同一仓库保留多个 skill，请不使用 `--track` 安装，例如 `skillshare install team/shared-skills --skill pdf,docx`。
 
 ---
 
@@ -153,8 +155,10 @@ skillshare sync
 
 **发生了什么：**
 ```text
-隔离候选 → git pull → 审计 → 发布获批 commit
+检查分支 → 隔离候选 → git pull → 审计 → 发布获批 commit
 ```
+
+检出分支与所记录分支不同、或处于 detached HEAD 的仓库会被跳过：pull 会把 upstream 合并进该分支。参见 [update — 处理冲突](/docs/reference/commands/update#处理冲突)。
 
 **更新过程中的安全行为：**
 - 在隔离候选中拉取并审计；已有 target 链接继续读取正式 checkout。
@@ -209,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# 强制更新（丢弃本地变更）
+# 强制更新（丢弃未提交的变更）
 skillshare update team-skills -p --force
 
 # 卸载
@@ -221,7 +225,7 @@ skillshare uninstall team-skills -p
 ```
 <project-root>/
 └── .skillshare/
-    ├── .gitignore           # Contains: logs/, trash/, skills/.metadata.json, and skills/_team-skills
+    ├── .gitignore           # Contains: /logs/, /trash/, skills/.metadata.json, and skills/_team-skills
     └── skills/
         └── _team-skills/    # Tracked repo with .git/ preserved
             ├── .git/
@@ -257,7 +261,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时会自动从该分支拉取。
+Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时，只要该分支处于检出状态，就会从该分支拉取；如果你把检出切换到其他分支，`update` 会跳过该仓库，直到你切换回来。不带 `--branch` 时，仓库会记录远程的默认分支。
 
 如果要在多个分支上安装同一个仓库，请使用 `--name` 避免名称冲突：
 
@@ -294,18 +298,19 @@ Tag 和 commit SHA 不能与 `--track` 组合使用：tracked 仓库从分支 pu
 **冲突落到了同一个 Target** —— 需要处理的警告：
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+两个 skill 仍会到达 target，分别是 `_team-a__ui` 和 `_team-b__ui`。
 
 使用 `target_naming: prefixed` 时，tracked skill 也可能与已使用该前缀名称的 skill 冲突（`_alpha/prototype` 会变成 `alpha-prototype`）。tracked skill 不能在 `SKILL.md` 中改名，因此 Sync 会建议重命名另一个 skill，或用 `--name` 重新 track 该 repo。
 
 **最佳实践** —— 为 Skill 命名空间化，或使用过滤器：
 
 ```yaml
-# Option 1: Namespace in SKILL.md
+# 选项 1：文件夹和 SKILL.md 中的名称一起改
 name: team-a-ui
 
 # Option 2: Route with filters (global config)

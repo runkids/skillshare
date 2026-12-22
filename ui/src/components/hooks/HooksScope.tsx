@@ -26,9 +26,10 @@ import Tooltip from '../Tooltip';
 import { SkillContextMenu, type ContextMenuItem } from '../TargetMenu';
 import { useToast } from '../Toast';
 import ProjectSectionHead, { InfoTip } from '../mcp/ProjectSectionHead';
-import { AgentStack } from '../mcp/TargetPicker';
+import AgentStack from '../AgentStack';
 import { targetLabel } from '../mcp/mcpView';
 import HookDialog from './HookDialog';
+import HookFixDialog, { HooksPausedNote } from './HookFixDialog';
 import { HooksConfigDialog } from './HooksConfigView';
 import HooksImportDialog from './HooksImportDialog';
 import HooksList from './HooksList';
@@ -47,6 +48,7 @@ import {
   scopeEntries,
   scopePaths,
   scopePlan,
+  scopeProblems,
   scopeUnmanaged,
   writes,
 } from './hooksView';
@@ -78,6 +80,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const [removing, setRemoving] = useState('');
   const [takingOver, setTakingOver] = useState('');
   const [viewing, setViewing] = useState('');
+  const [fixing, setFixing] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [allTargets, setAllTargets] = useState(false);
@@ -95,6 +98,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   };
 
   const entries = scopeEntries(data, project);
+  const problems = scopeProblems(data, project);
   const names = Object.keys(entries);
   const plan = scopePlan(data, project);
   // Global sync writes the whole plan, projects included, so the global rail shows all of it; a project's rail stays its root.
@@ -103,6 +107,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const targets = data.targets;
   const accounts = project ? {} : hookAccounts(targets);
   const unmanaged = scopeUnmanaged(data, project);
+  // Another tool's hooks stay in their files too, so previews list them as left as is.
+  const untouched = [
+    ...unmanaged,
+    ...scopeUnmanaged({ ...data, unmanaged: data.external ?? [] }, project),
+  ];
   const backups = scopeBackups(data, project);
   // A conflict of one of this scope's own hooks opens the same take-over preview as the row menu.
   const ownConflicts = new Set(
@@ -209,7 +218,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </>
   );
   const actions = (
-    <span className="flex flex-wrap items-center justify-end gap-2.5">
+    <span className="flex flex-wrap items-center gap-2.5">
       {!project && (
         <SourcePathButton
           path={data.source.path}
@@ -237,14 +246,16 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   return (
     <>
       {header?.(actions)}
-      {data.previewError && (
+      {/* A broken hook anywhere holds every sync, so the note lists them all; rows show only this scope's. */}
+      <HooksPausedNote problems={data.source.problems ?? []} className="mb-4" />
+      {!data.source.problems?.length && data.previewError && (
         <div className="ss-note bad mb-4">
           <AlertCircle size={16} />
           <span className="flex-1">{data.previewError}</span>
         </div>
       )}
       <RailLayout
-        className="max-[900px]:grid-cols-1 max-[900px]:[&>*]:static max-[900px]:[&>*]:max-h-none [&>aside]:static [&>aside]:max-h-none"
+        className="[&>aside]:static"
         rail={
           <>
             {/* Removing the last hook leaves native changes pending, so the box also shows without a source entry. */}
@@ -294,9 +305,12 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                         className="flex min-h-9 items-center gap-2.5 text-[13px] text-ink-3"
                         title={noHooks.map(targetLabel).join(', ')}
                       >
-                        <span className="ss-stack shrink-0 opacity-55">
-                          <AgentStack targets={noHooks} max={3} />
-                        </span>
+                        <AgentStack
+                          targets={noHooks}
+                          max={3}
+                          showRest
+                          className="shrink-0 opacity-55"
+                        />
                         <span className="min-w-0 flex-1">
                           {t(plural('projects.hooks.unsupported', noHooks.length), {
                             count: noHooks.length,
@@ -388,6 +402,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                 disabled={busy}
                 onToggle={(n, on) => void toggle(n, on)}
                 onMenu={openMenu}
+                problems={problems}
+                onFix={setFixing}
               />
             ) : (
               <p className="text-[13px] text-ink-3">{t('hooks.emptyHint')}</p>
@@ -410,6 +426,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
             disabled={busy}
             onToggle={(n, on) => void toggle(n, on)}
             onMenu={openMenu}
+            problems={problems}
+            onFix={setFixing}
           />
         ) : (
           <EmptyState
@@ -432,13 +450,27 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         )}
       </RailLayout>
 
+      {fixing && problems[fixing] && (
+        <HookFixDialog
+          name={fixing}
+          problem={problems[fixing]}
+          entry={entries[fixing]}
+          project={project}
+          accounts={accounts}
+          onClose={() => setFixing('')}
+          onFixed={() => {
+            setFixing('');
+            refresh();
+          }}
+        />
+      )}
       {editing !== null && (
         <HookDialog
           accounts={accounts}
           initial={editing ? { name: editing, entry: entries[editing] } : undefined}
           existingNames={names}
           project={project}
-          unmanaged={unmanaged}
+          unmanaged={untouched}
           onClose={() => setEditing(null)}
           onSaved={(synced) => done(t(synced ? 'hooks.toast.savedSynced' : 'hooks.toast.saved'))}
         />
@@ -480,6 +512,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         <HooksSyncDialog
           project={project}
           takeover={{ name: takingOver, entry: entries[takingOver] }}
+          canTakeOver={canTakeOver}
           onClose={() => {
             setTakingOver('');
             refresh();

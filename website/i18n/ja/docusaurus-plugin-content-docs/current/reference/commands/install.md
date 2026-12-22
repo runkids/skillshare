@@ -8,6 +8,18 @@ GitHub リポジトリ、git URL、またはローカルパスから Skill を�
 
 Tracked repo の Agent 別コピーが少数の論理 Skill を表す場合、`Found N skills, M variants` と表示します。すべての物理バリアントを Source に保持し、merge/copy Sync は一致する Agent の指示を選択します。
 
+### HTTPS アーカイブ {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+URL のパスは `.zip`、`.tar`、`.tar.gz`、`.tgz` のいずれかで終わる必要があります。形式はダウンロードしたバイト列で判定するため、URL の拡張子と実際の形式が一致していなくてもかまいません。アーカイブは通常の Skill 探索・選択（`-s`、`--name`、`--into`）・セキュリティ監査を通ります。ダウンロードは 10 MiB、展開は 25 MiB と 1,000 エントリが上限で、[環境変数](../appendix/environment-variables.md#archive-limits)でこれらの上限を引き上げられます。安全でないパス、リンク、`.git` エントリを含むアーカイブは拒否します。URL またはアーカイブ内のメンバーから取った既定名は有効な Skill 名に変換します（`brief-1.0.0` は `brief-1-0-0`）。
+
+メタデータには URL、`#skill=<path>` 形式の選択メンバー、インストールしたファイル全体のハッシュを記録します。[`check`](./check.md) と [`update`](./update.md) は新たにダウンロードしたメンバーのファイルから同じハッシュを求めて比較するため、アーカイブの再パックや他のメンバーの変更は更新とみなしません。アーカイブソースは Skill のみをインストールし、Git の追跡や参照指定には対応しません。新しいファイル名で公開されたバージョンは、その新しい URL からインストールします。
+
+署名付きダウンロードリンクのようにクエリ（`?…`）を含む URL はトークンを含むことがあるため、メタデータにもプロジェクト設定にも書き込みません。Skill は警告付きで、管理対象外のコピーとしてインストールされます。そのパスにあった以前の記録やプロジェクト設定のエントリは削除され、`check` と `update` はスキップし、ダッシュボードもこの URL を Skill のソースとして保存しません。更新するには、その URL を `--force` と同じ `--name`・`--into` を付けて再インストールしてください。
+
 ## 概要
 
 ```mermaid
@@ -235,6 +247,26 @@ skillshare sync
 
 引数なしの install では、`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes`、`--update` はサポートされません（これらはソース引数が必要です）。`--dry-run`、`--force`、`--skip-audit`、および閾値の上書き（`--audit-threshold` / `--threshold` / `-T`）は通常どおり動作します。
 
+### CI 向け frozen インストール {#frozen-install}
+
+`-p` と併用すると、`--frozen` は引数なしの install を `.skillshare/skills.lock.json` との照合に変えます。ロックファイルにも `config.yaml` にも書き込みません。`config.yaml` のリモート skill が次のいずれかに該当すると、終了コード 1 で失敗します。
+
+- ロックのエントリがない、またはエントリが別のソースで作られている。
+- エントリに完全なコミット SHA がなく、検証できない。
+- 別のコミットでインストールされている。`--frozen` はインストール済みのコピーを動かさないため、`skillshare install -p` でロックされたコミットに合わせてください。
+- ローカルに変更がある。ロックされた `tree_hash` やインストール時の内容と異なるファイルがある、または tracked リポジトリのチェックアウトにコミットされていない変更がある。
+
+信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+最初のコマンドは、ロックと config が食い違うとジョブを失敗させます。2 つ目は、ロックにまだ含まれていないコミットが upstream にある場合に失敗させます。`--frozen` はソース引数、`--dry-run`、`--force` と併用できず、プロジェクトに `.skillshare/config.yaml` がない場合は作成せずに失敗します。プロジェクトモードでのみ動作します（`-p` を付けるか、プロジェクト内で実行します。グローバルモードにはロックファイルがありません）。自動的に有効になることはありません。
+
+`--json` を付けると、不一致の skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
+
 ## プロジェクトモード
 
 プロジェクトの `.skillshare/skills/` ディレクトリに Skill をインストールします。
@@ -295,14 +327,15 @@ skillshare sync
 | `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
 | `--skill` | `-s` | 複数 Skill リポジトリから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
-| `--all` | | プロンプトなしで検出されたすべての Skill をインストール |
-| `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け） |
+| `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
+| `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
 | `--skip-audit` | | このインストールでセキュリティ監査をスキップ |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | このコマンドの監査ブロック閾値を上書き（`critical|high|medium|low|info`。省略形: `c|h|m|l|i`、加えて `crit`、`med`） |
 | `--audit-verbose` | | Skill ごとの完全な監査結果を表示（デフォルト: コンパクトな要約） |
 | `--project` | `-p` | プロジェクトの `.skillshare/skills/` へインストール |
 | `--global` | `-g` | グローバルの `~/.config/skillshare/skills/` へインストール |
 | `--dry-run` | `-n` | プレビューのみ |
+| `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と一致しない場合は失敗し、ロックファイルは書き込みません（[CI 向け frozen インストール](#frozen-install)） |
 | `--json` | | 非インタラクティブな JSON 出力。`--skill`/`--agent` フィルターがなければ全選択。既存の skill や agent の上書きには `--force` が必要。監査によるブロックは引き続き適用 |
 
 ## JSON 出力
@@ -311,7 +344,7 @@ skillshare sync
 skillshare install anthropics/skills --json
 ```
 
-JSON 出力だけでは既存の skill や agent を上書きしません。上書きするには `--force` を明示してください。重複チェックでスキップされた名前は `skipped` 配列に入り、その他の競合は `error` または `failed` で報告されます。`skills` 配列にはインストールされた名前だけが入ります。
+JSON 出力だけでは既存の skill や agent を上書きしません。上書きするには `--force` を明示してください。重複チェックでスキップされた名前は `skipped` 配列に入り、その他の競合は `error` または `failed` で報告されます。`skills` 配列にはインストールされた名前だけが入ります。プロジェクトのないフォルダーでの `install -p --dry-run` のように、プロジェクトを見つけることも作ることもできない場合は、`{"error": "..."}` だけを出力します。
 
 明示的に指定した非追跡の skill ソースでは、`--dry-run --json` を追加すると、インストールせずに `{name, path}` の `planned` 配列を取得できます。名前は CLI のインストール名です。Git のパスはリポジトリのルートからの相対パス（選択したサブディレクトリを含む）で、ローカル skill は `.` を使用します。検出、`.skillignore`、選択のルールが適用され、JSON モードではフィルターがなければ全選択になります。`skills` は引き続きインストール済みの名前のみを報告し、dry-run では空です。検出後に選択された skill がなければ `planned: []` を返します。追跡および設定ファイルからのインストールでは、このフィールドは提供されません。 既存のインストール先や別パスの重複は、この読み取り専用プレビューを妨げません。
 
@@ -364,7 +397,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。
+tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
 
 ```json
 {
@@ -398,6 +431,8 @@ skillshare install anthropics/skills/skills/pdf
 更新するには `--update`、上書きするには `--force` を使用します。
 
 スキップされるのは、同じリポジトリの同じ Skill だけです。`--name` などで同じリポジトリの別の Skill が同じフォルダを使う場合は、[下記](#conflict-with-different-repo)と同様に競合として失敗します。
+
+`--update` を使った tracked repo が、記録されたブランチとは別のブランチをチェックアウトしている場合は、[`update`](./update.md#コンフリクトの処理) と同様に pull を拒否します。
 
 [たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にある tracked repo への `--update` は、checkout に未コミットの変更がある場合 pull を拒否します。先に commit または stash してください。
 
@@ -441,7 +476,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` は、インストールが単一の Skill に解決される場合にのみ機能します。
 `--track` モードでは、カスタム名はトラック対象リポジトリのディレクトリ名として保存され（自動的に `_` がプレフィックスされます）、パスセパレータや `..` を含んではいけません。
-`--track` は、パスが git リポジトリのルートであればローカルパスも受け付けます（`file:///path` と同様に clone されます）。それ以外のローカルフォルダは `--track` なしでインストールしてください。`--track --force` では、新しい clone が成功した後にのみ既存のトラッキングリポジトリを置き換えるため、再インストールに失敗しても既存のリポジトリは残ります。そのトラッキングリポジトリ自体、またはその中にあるローカルソース（パスまたは `file://` URL）は拒否されます。
+`--track` は、パスが git リポジトリのルートであればローカルパスも受け付けます（`file:///path` と同様に clone されます）。それ以外のローカルフォルダは `--track` なしでインストールしてください。`--track --force` では、新しい clone が成功した後にのみ既存のトラッキングリポジトリを置き換えるため、再インストールに失敗しても既存のリポジトリは残ります。そのトラッキングリポジトリ自体、またはその中にあるローカルソース（パスまたは `file://` URL）は拒否されます。サブディレクトリからインストールしたトラッキングリポジトリには、そのサブディレクトリだけが含まれます。同じリポジトリの別のサブディレクトリを追跡しようとすると、インストール済みとしてスキップされるのではなく拒否されます（[追跡リポジトリ](../../understand/tracked-repositories.md#installing-a-tracked-repo)を参照）。
 
 ```bash
 # ✅ 単一 Skill（動作する）
@@ -624,7 +659,7 @@ install-skills:
 
 すべての Skill は、インストール時に自動的にセキュリティ脅威をスキャンされます。
 
-- `audit.block_threshold` 以上の検出結果は **インストールをブロック** します（デフォルト: `CRITICAL`）
+- `audit.block_threshold` 以上の検出結果は **インストールをブロック** します（デフォルト: `CRITICAL`）。ターミナルでは先に確認されます: [対話式の確認](#interactive-confirmation) を参照
 - スキャンを実行できない場合（例えば `audit-rules.yaml` に無効な正規表現がある）、インストールはブロックされ削除されます。`--force` では上書きできません。原因を修正するか `--skip-audit` を使用してください
 - それより低い検出結果は警告として表示され、リスクスコアのコンテキストも含まれます
 - `audit.block_threshold` はブロックのレベルのみを制御し、スキャン自体を無効化するものでは **ありません**
@@ -656,6 +691,21 @@ skillshare install suspicious-skill -T h
 ```
 
 検出結果によるブロック判定を上書きするには `--force`、スキャンを完全にバイパスするには `--skip-audit` を使用します。スキャンの詳細は [audit](/docs/reference/commands/audit) を参照してください。
+
+### 対話式の確認 {#interactive-confirmation}
+
+ターミナルでは、検出結果が閾値に達した skill や agent は、すぐにはブロックされません。`install` は検出結果を一覧表示し、確認します。デフォルトは **No** です。これは `--all` や複数 skill のインストールのすべての skill と、config からのインストールにも適用されます。
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes** は skill をインストールし、`--force` と同様に、受け入れた検出結果を `.metadata.json` に記録します。そのため、以降の `skillshare update` ではそれらの検出結果で再びブロックされません
+- **No** は `Cancelled. Nothing was installed.` と表示し、何も書き込みません。すでにインストール済みの skill はそのまま残ります。コマンドはセキュリティ監査によるブロックとして報告し、非ゼロのコードで終了します
+
+ターミナルがない場合と `--json` を使う場合は、何も確認されません。インストールはブロックされ、コマンドは従来どおり非ゼロのコードで終了します。`--force` と `--skip-audit` の意味は変わりません。スキャンを実行できない場合は、確認の対象になりません。`--yes` はすべての skill を選ぶだけで、この確認には答えません。`--track` でインストールする tracked repository は確認されず、`--force` を使わない限りブロックされたままです。ロックファイルで固定されたコミットへ移動するチェックアウトは同じように確認されます。ただし `--frozen` では確認されません。
 
 インストールの判定は **検出結果の重大度 vs 閾値** で行われます。リスクスコア／ラベルは参考情報として報告されるだけで、それ単体でインストールをブロックすることはありません。デフォルトでは、監査結果は（重大度とメッセージでグルーピングされた）コンパクトな要約として表示されます。完全なリストを見るには `--audit-verbose` を使用してください。
 

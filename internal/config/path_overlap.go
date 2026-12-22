@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -67,74 +68,61 @@ func WithSharedSkillsTargets(targets map[string]TargetConfig, defaultMode string
 	return out
 }
 
-// DetectPathOverlap returns the set of target names whose configured skill
-// paths overlap with another enabled target — either by sharing the same
-// primary path or by being scanned via cross-runtime discovery (also_scans).
-//
-// Used by `sync` (CLI hint) and the Web UI sync handler to surface a brief
-// warning that points users at `doctor` for the full breakdown. A non-nil
-// harmless leaves out a scanner reading a writer's folder when it reports true.
-func DetectPathOverlap(targets map[string]TargetConfig, isProject bool, harmless func(scanner, writer string) bool) []string {
-	if len(targets) < 2 {
-		return nil
-	}
+// SkillsFolderOverlap is a folder enabled targets' skills meet in: with Scanner
+// empty, Writers all sync to Path; otherwise Scanner's runtime also reads Path,
+// which Writers sync to.
+type SkillsFolderOverlap struct {
+	Scanner string
+	Writers []string
+	Path    string
+}
 
+// SkillsFolderOverlaps lists the folders two or more enabled targets sync
+// skills to, sorted by path, then each folder a target's runtime also reads
+// (cross-runtime discovery via also_scans) that other targets sync to, sorted
+// by scanner and path. Writers are sorted. projectRoot is "" in global mode.
+func SkillsFolderOverlaps(targets map[string]TargetConfig, projectRoot string) []SkillsFolderOverlap {
 	primaryByName := make(map[string]string, len(targets))
+	writersByPath := make(map[string][]string, len(targets))
 	for name, target := range targets {
-		// A target with skills off neither writes nor counts as a scanner.
-		raw := target.SkillsConfig().Path
-		if raw == "" || !target.SkillsConfig().IsEnabled() {
+		// A target that syncs no skills neither writes nor counts as a scanner.
+		if !target.WritesSkills() {
 			continue
 		}
-		primaryByName[name] = filepath.Clean(ExpandPath(raw))
-	}
-
-	writersByPath := make(map[string][]string, len(primaryByName))
-	for name, p := range primaryByName {
+		p := filepath.Clean(ExpandPath(target.SkillsConfig().Path))
+		primaryByName[name] = p
 		writersByPath[p] = append(writersByPath[p], name)
 	}
 
-	involved := make(map[string]struct{})
-	for _, names := range writersByPath {
-		if len(names) < 2 {
-			continue
-		}
-		for _, n := range names {
-			involved[n] = struct{}{}
+	var shared, scans []SkillsFolderOverlap
+	for p, names := range writersByPath {
+		if len(names) >= 2 {
+			shared = append(shared, SkillsFolderOverlap{Writers: slices.Sorted(slices.Values(names)), Path: p})
 		}
 	}
-
-	for scanner := range primaryByName {
-		for _, p := range TargetScanPaths(scanner, targets[scanner], isProject) {
-			resolved := filepath.Clean(p)
-			if resolved == primaryByName[scanner] {
-				// The scanner's own write path — the shared-primary pass above
-				// already covers anyone else writing there.
+	for scanner, own := range primaryByName {
+		for _, folder := range TargetScanFolders(scanner, targets[scanner], projectRoot) {
+			if folder == own {
+				// The scanner's own write path: the shared folders cover anyone else writing there.
 				continue
 			}
-			writers, ok := writersByPath[resolved]
-			if !ok {
-				continue
-			}
-			for _, w := range writers {
-				if w == scanner || (harmless != nil && harmless(scanner, w)) {
-					continue
+			var writers []string
+			for _, w := range writersByPath[folder] {
+				if w != scanner {
+					writers = append(writers, w)
 				}
-				involved[scanner] = struct{}{}
-				involved[w] = struct{}{}
+			}
+			if len(writers) > 0 {
+				slices.Sort(writers)
+				scans = append(scans, SkillsFolderOverlap{Scanner: scanner, Writers: writers, Path: folder})
 			}
 		}
 	}
-
-	if len(involved) == 0 {
-		return nil
-	}
-
-	out := make([]string, 0, len(involved))
-	for n := range involved {
-		out = append(out, n)
-	}
-	return out
+	slices.SortFunc(shared, func(a, b SkillsFolderOverlap) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(scans, func(a, b SkillsFolderOverlap) int {
+		return cmp.Or(strings.Compare(a.Scanner, b.Scanner), strings.Compare(a.Path, b.Path))
+	})
+	return append(shared, scans...)
 }
 
 // SkillsPathKeptBy returns a target, other than name, those in leaving and those
@@ -160,19 +148,22 @@ func SkillsPathKeptBy(targets map[string]TargetConfig, name string, leaving map[
 
 // SkillsFolderConflict is a skills folder that two or more targets with skills
 // on sync into with different settings, so each sync undoes the others'
-// links. Keep is the target to leave on; Stop the rest.
+// links. Keep is the target to leave on; Stop the rest. KeepWritesNoSkills
+// marks a Keep from a project that declares no skills: it only prunes.
 type SkillsFolderConflict struct {
-	Path    string   `json:"path"`
-	Targets []string `json:"targets"`
-	Keep    string   `json:"keep"`
-	Stop    []string `json:"stop"`
+	Path               string   `json:"path"`
+	Targets            []string `json:"targets"`
+	Keep               string   `json:"keep"`
+	Stop               []string `json:"stop"`
+	KeepWritesNoSkills bool     `json:"keep_writes_no_skills,omitempty"`
 }
 
 // SkillsFolderConflicts returns the shared skills folders whose targets'
 // settings differ, sorted by path. defaultMode is the global mode a target
 // without its own inherits. Targets with identical settings agree on the
 // folder's contents and are not a conflict. universal is kept when it is in
-// the group, otherwise the alphabetically first target.
+// the group, otherwise the alphabetically first target. A project target that
+// syncs no skills is kept before either.
 func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) []SkillsFolderConflict {
 	byFolder := make(map[string][]string)
 	for name, tc := range targets {
@@ -203,7 +194,11 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 			continue
 		}
 		keep := names[0]
-		if slices.Contains(names, "universal") {
+		if i := slices.IndexFunc(names, func(n string) bool { return !targets[n].WritesSkills() }); i >= 0 {
+			// A project target that syncs no skills cannot have its skills
+			// turned off, so the others are the ones to stop.
+			keep = names[i]
+		} else if slices.Contains(names, "universal") {
 			keep = "universal"
 		}
 		var stop []string
@@ -212,7 +207,7 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 				stop = append(stop, n)
 			}
 		}
-		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop})
+		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop, KeepWritesNoSkills: !targets[keep].WritesSkills()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out

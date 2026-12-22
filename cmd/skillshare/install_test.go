@@ -357,3 +357,15 @@ func TestNormalizeInstallAuditThreshold(t *testing.T) {
 		}
 	}
 }
+
+func TestParseInstallArgs_FrozenRefusals(t *testing.T) {
+	for _, args := range [][]string{
+		{"--frozen", "--dry-run"},
+		{"--frozen", "--force"},
+		{"--frozen", "owner/repo"},
+	} {
+		if _, _, err := parseInstallArgs(args); err == nil || !strings.Contains(err.Error(), "--frozen") {
+			t.Errorf("parseInstallArgs(%v) error = %v, want a --frozen usage error", args, err)
+		}
+	}
+}

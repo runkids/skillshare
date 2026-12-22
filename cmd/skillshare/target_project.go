@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ func targetRemoveProject(args []string, root string) error {
 		return err
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return err
 	}
 
@@ -159,13 +160,21 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
 	}
 
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
+			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
 			if _, err := unlinkTarget(target, sourcePath); err != nil {
 				ui.Warning("%s: %v", name, err)
+			} else if warning != "" {
+				copyWarnings = append(copyWarnings, warning)
 			}
 		}
 	}
@@ -174,14 +183,22 @@ func targetRemoveProject(args []string, root string) error {
 	if err := cfg.Save(root); err != nil {
 		return err
 	}
+	for _, warning := range copyWarnings {
+		ui.Warning("%s", warning)
+	}
 
 	ui.Done(ui.MarkOK, "Removed "+plural(len(toRemove), "target"), 0)
 	ui.Next("skillshare sync", "update target links")
 	return nil
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
 	width := ui.RowWidth(toRemove...)
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var warnings []string
 	for _, name := range toRemove {
 		target, ok := targets[name]
 		if !ok {
@@ -211,6 +228,13 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		default:
 			ui.Row(ui.MarkNone, name, "would remove from config", width)
 		}
+		// Targets sharing a folder give the same warning; the real run prints it once.
+		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" && !slices.Contains(warnings, warning) {
+			warnings = append(warnings, warning)
+		}
+	}
+	for _, warning := range warnings {
+		ui.Warning("%s", warning)
 	}
 
 	fmt.Println()
@@ -259,10 +283,6 @@ func targetListProject(root string) error {
 }
 
 func targetListProjectWithJSON(root string, jsonOutput bool) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	if jsonOutput {
 		items, err := buildTargetTUIItems(true, root)
 		if err != nil {
@@ -290,10 +310,6 @@ func targetListProjectWithJSON(root string, jsonOutput bool) error {
 }
 
 func targetInfoProject(name string, args []string, root string) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	// Parse filter flags first, pass remaining to mode parsing
 	filterOpts, remaining, err := parseFilterFlags(args)
 	if err != nil {
@@ -304,6 +320,15 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 	if err := checkTargetFlagCombination(settings, filterOpts); err != nil {
+		return err
+	}
+
+	// --dry-run only previews --skills, so it reads like any other view.
+	if !settings.DryRun && (filterOpts.hasUpdates() || settings.Skills != nil || settings.changesTarget()) {
+		if err := ensureProjectConfig(root); err != nil {
+			return err
+		}
+	} else if err := requireProjectConfig(root, hasFlag(args, "--json")); err != nil {
 		return err
 	}
 
@@ -333,7 +358,7 @@ func targetInfoProject(name string, args []string, root string) error {
 
 		if filterOpts.Skills.hasUpdates() {
 			s := entry.EnsureSkills()
-			skillChanges, fErr := applyFilterUpdates(&s.Include, &s.Exclude, filterOpts.Skills)
+			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
 			}
@@ -360,7 +385,7 @@ func targetInfoProject(name string, args []string, root string) error {
 			ac := entry.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
-			agentChanges, fErr := applyFilterUpdates(&include, &exclude, filterOpts.Agents)
+			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
 			}

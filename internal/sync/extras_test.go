@@ -895,6 +895,40 @@ func TestFlattenRel_Collision(t *testing.T) {
 
 // --- CheckSyncStatus tests ---
 
+func TestExtraDirLinkState(t *testing.T) {
+	src := t.TempDir()
+	cases := map[string]struct {
+		setup func(target string)
+		want  string
+	}{
+		"link to the source": {func(target string) { os.Symlink(src, target) }, ExtraLinkSynced},
+		"no folder":          {func(string) {}, ExtraLinkMissing},
+		"link elsewhere":     {func(target string) { os.Symlink(t.TempDir(), target) }, ExtraLinkElsewhere},
+		"real folder":        {func(target string) { os.Mkdir(target, 0755) }, ExtraLinkNotLink},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "rules")
+			c.setup(target)
+			if got := ExtraDirLinkState(src, target); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestCheckSyncStatus_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"rule.md": "# Rule"})
+	os.Remove(tgt)
+	if _, err := syncExtraDir(src, tgt, "symlink", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := DiscoverExtraFiles(src)
+	if s := CheckSyncStatus(files, src, tgt, "symlink", false, ""); s != "synced" {
+		t.Errorf("expected synced, got %s", s)
+	}
+}
+
 func TestCheckSyncStatus_Synced(t *testing.T) {
 	src, tgt := setupExtrasTest(t, map[string]string{"rule.md": "# Rule"})
 	syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})

@@ -110,6 +110,9 @@ func cmdDiff(args []string) error {
 
 	var cmdErr error
 	if mode == modeProject {
+		if err := requireProjectConfig(cwd, opts.jsonOutput); err != nil {
+			return err
+		}
 		cmdErr = cmdDiffProject(cwd, targetName, kind, opts, start)
 	} else {
 		cmdErr = cmdDiffGlobal(targetName, kind, opts, start)
@@ -147,6 +150,9 @@ type targetDiffResult struct {
 	exclude    []string
 	srcMtime   time.Time // newest file mtime across source skills
 	dstMtime   time.Time // newest file mtime in target dir
+	// keepOrphans is set when a followed source link is unavailable: sync
+	// prunes nothing then, so no orphan is listed.
+	keepOrphans bool
 }
 
 // inSync reports no pending work or selection diagnostics. Folders only the
@@ -160,11 +166,13 @@ type copyDiffEntry struct {
 	name   string
 	kind   string // "skill" or "agent" (empty defaults to "skill")
 	reason string
-	isSync bool            // true = needs sync, false = local-only
-	keptAt string          // old name a skill stays at while a local folder holds its new one; sync changes nothing, so no dstDir
-	files  []fileDiffEntry // file-level diffs (nil until populated)
-	srcDir string          // source directory path (for lazy diff)
-	dstDir string          // target directory path (for lazy diff)
+	isSync bool // true = needs sync, false = local-only
+	// foreign marks another tool's skill: listed, but collect leaves it.
+	foreign bool
+	keptAt  string          // old name a skill stays at while a local folder holds its new one; sync changes nothing, so no dstDir
+	files   []fileDiffEntry // file-level diffs (nil until populated)
+	srcDir  string          // source directory path (for lazy diff)
+	dstDir  string          // target directory path (for lazy diff)
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
 	copyIgnore []string
@@ -179,7 +187,7 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
-	e.files = diffSkillFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	e.files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
 }
 
 // label is the item's name, plus the old name a kept skill stays at.
@@ -188,6 +196,17 @@ func (e copyDiffEntry) label() string {
 		return e.name
 	}
 	return e.name + " (stays at " + e.keptAt + ")"
+}
+
+// foreignCount counts other tools' skills, which sync and collect leave alone.
+func (r targetDiffResult) foreignCount() int {
+	n := 0
+	for _, item := range r.items {
+		if item.foreign {
+			n++
+		}
+	}
+	return n
 }
 
 // keptCount counts the skills kept under their old name.
@@ -413,7 +432,8 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	if !opts.jsonOutput {
 		spinner = ui.StartSpinner("Discovering skills")
 	}
-	discovered, discoverErr := sync.DiscoverSourceSkills(cfg.EffectiveSkillsSource(), cfg.SkillsWalk())
+	walk := cfg.SkillsWalk()
+	discovered, discoverErr := sync.DiscoverSourceSkills(cfg.EffectiveSkillsSource(), walk)
 	if discoverErr != nil {
 		if spinner != nil {
 			spinner.Fail("Discovery failed")
@@ -423,6 +443,8 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	if spinner != nil {
 		spinner.Stop()
 	}
+	// Diff previews sync, which keeps entries while a link is unavailable.
+	printWarningLines(sync.SourceLinkWarnings(walk, true), opts.jsonOutput)
 
 	targets := cfg.Targets
 	if targetName != "" {
@@ -499,7 +521,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 			defer wg.Done()
 			defer func() { <-sem }()
 			progress.startTarget(fe.name)
-			r := collectTargetDiff(fe.name, fe.target, cfg.EffectiveSkillsSource(), fe.mode, fe.resolution, sync.EffectiveFileIgnorePatterns(cfg.Ignore), progress)
+			r := collectTargetDiff(fe.name, fe.target, cfg.EffectiveSkillsSource(), fe.mode, fe.resolution, sync.EffectiveFileIgnorePatterns(cfg.Ignore), walk.Follow.Incomplete(), progress)
 			progress.doneTarget(fe.name, r)
 			results[idx] = r
 		}(i, fe)
@@ -512,8 +534,8 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
-	if len(cfg.Extras) > 0 {
-		extrasResults = collectExtrasDiff(cfg.Extras, func(extra config.ExtraConfig) string {
+	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
+		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}
@@ -598,7 +620,7 @@ func diffOutputJSONWithExtras(results []targetDiffResult, extrasResults []extraD
 	return writeJSON(&o)
 }
 
-func collectTargetDiff(name string, target config.TargetConfig, source, mode string, resolution *sync.TargetSkillResolution, ignorePatterns []string, dp *diffProgress) targetDiffResult {
+func collectTargetDiff(name string, target config.TargetConfig, source, mode string, resolution *sync.TargetSkillResolution, ignorePatterns []string, sourceIncomplete bool, dp *diffProgress) targetDiffResult {
 	sc := target.SkillsConfig()
 	r := targetDiffResult{
 		name:    name,
@@ -635,13 +657,13 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	var manifest *sync.Manifest // only copy-mode legacy lookups read it
-	if mode == "copy" {
-		manifest, _ = sync.ReadManifest(sc.Path)
-	}
+	// Legacy lookups read the manifest in both modes: a merge link the manifest
+	// records may be another skill's, which this skill takes over.
+	manifest, _ := sync.ReadManifest(sc.Path)
 	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
+	r.keepOrphans = sourceIncomplete
 	if mode == "copy" {
-		collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, resolution.Naming, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
+		collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
 		}
@@ -688,7 +710,7 @@ func collectSymlinkDiff(r *targetDiffResult, targetPath, source string) {
 	}
 }
 
-func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string, filtered []sync.ResolvedTargetSkill, naming string, sourceSkills map[string]bool, legacyNames map[string]sync.ResolvedTargetSkill, manifest *sync.Manifest, ignorePatterns []string, dp *diffProgress) {
+func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string, filtered []sync.ResolvedTargetSkill, sourceSkills map[string]bool, legacyNames map[string]sync.ResolvedTargetSkill, manifest *sync.Manifest, ignorePatterns []string, dp *diffProgress) {
 	renamedFrom := sync.RenamedFrom(legacyNames)
 	for _, resolved := range filtered {
 		skill := resolved.Skill
@@ -734,14 +756,13 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			continue
 		}
 		// A copy made under another naming carries another name:, so sync re-copies it.
-		if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != naming {
+		if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
 		// mtime fast-path
-		oldMtime := manifest.Mtimes[resolved.TargetName]
 		currentMtime, mtimeErr := sync.DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-		if mtimeErr == nil && oldMtime > 0 && currentMtime == oldMtime {
+		if mtimeErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentMtime) {
 			continue
 		}
 		srcChecksum, err := sync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
@@ -759,7 +780,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] {
+		if !sourceSkills[name] && !r.keepOrphans {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -767,27 +788,24 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	// Local directories
 	entries, _ := os.ReadDir(targetPath)
 	for _, e := range entries {
-		if utils.IsHidden(e.Name()) || !e.IsDir() {
-			continue
-		}
 		if sourceSkills[e.Name()] {
 			continue
 		}
 		if _, keepLegacy := legacyNames[e.Name()]; keepLegacy {
 			continue
 		}
-		if _, isManaged := manifest.Managed[e.Name()]; isManaged {
-			continue
+		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest); ok {
+			r.items = append(r.items, item)
 		}
-		r.items = append(r.items, copyDiffEntry{action: "remove", name: e.Name(), reason: "local only", isSync: false, dstDir: filepath.Join(targetPath, e.Name())})
 	}
 
 	// Compute counts. A kept legacy entry is shown but counts as neither:
-	// sync changes nothing until the user moves the folder.
+	// sync changes nothing until the user moves the folder, and another tool's
+	// skill is not collected.
 	for _, item := range r.items {
 		if item.isSync {
 			r.syncCount++
-		} else if item.keptAt == "" {
+		} else if item.keptAt == "" && !item.foreign {
 			r.localCount++
 		}
 	}
@@ -835,9 +853,15 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			}
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: reason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			r.syncCount++
+		} else if raw, err := os.Readlink(dstDir); err == nil && !filepath.IsAbs(raw) && utils.SameDir(dstDir, srcDir) {
+			continue
 		} else if !manifest.OwnsLink(skill, dstDir, source) {
 			// Another tool's link on the skill's name: sync keeps it, like a local copy.
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.ForeignLinkReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
+			r.syncCount++
+		} else if !sync.IsSymlinkToSource(dstDir, srcDir) {
+			// Its link leads to another skill, which held the name before.
+			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: "symlink points elsewhere", isSync: true, srcDir: srcDir, dstDir: dstDir})
 			r.syncCount++
 		}
 	}
@@ -851,19 +875,32 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if !targetSymlinks[skill] {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "local only", isSync: false, dstDir: dstDir})
-			r.localCount++
-			continue
-		}
-		// A link no skill maps to: listed only when sync would prune it.
-		if sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != "" {
+		// A link no skill maps to is listed when sync would prune it.
+		if targetSymlinks[skill] && !r.keepOrphans && sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != "" {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
 			r.syncCount++
+		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+			r.items = append(r.items, item)
+			if !item.foreign {
+				r.localCount++
+			}
 		}
 	}
 
 	r.synced = len(r.items) == 0
+}
+
+// localDiffEntry lists a target entry no source skill maps to: a skill collect
+// can take, or another tool's skill, which sync and collect leave alone.
+func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest) (copyDiffEntry, bool) {
+	dstDir := filepath.Join(targetPath, name)
+	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest) {
+	case sync.LocalSkill:
+		return copyDiffEntry{action: "remove", name: name, reason: "local only", dstDir: dstDir}, true
+	case sync.ForeignSkill:
+		return copyDiffEntry{action: "remove", name: name, reason: sync.ForeignSkillReason, foreign: true, dstDir: dstDir}, true
+	}
+	return copyDiffEntry{}, false
 }
 
 // diffFingerprint generates a grouping key from diff items.
@@ -886,7 +923,7 @@ func diffFingerprint(items []copyDiffEntry) string {
 
 // actionCategory groups diff items by the user action needed.
 type actionCategory struct {
-	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "warn"
+	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "warn"
 	label  string // e.g. "New", "Modified", "Local Override"
 	names  []string
 	expand bool // true = list skill names
@@ -929,6 +966,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("kept", "kept", "Local only, skill kept under old name", item.name)
 		case item.reason == "local only" || item.reason == "not in source" || item.reason == "local file":
 			add("local", "local", "Local Only", item.name)
+		case item.foreign:
+			add("foreign", "foreign", "From Another Tool", item.name)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1195,6 +1234,8 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				next.force = true
 			case cat.kind == "kept":
 				next.kept = true
+			case cat.kind == "foreign":
+				// Another tool's skill: sync and collect leave it alone.
 			case cat.kind == "local" && agent:
 				next.collectAgents = true
 			case cat.kind == "local":

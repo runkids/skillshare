@@ -46,6 +46,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   fail with a message. See [Upgrading Pi from 0.22](#upgrading-pi-from-022).
 - Preview with `skillshare sync mcp --dry-run --json`, then apply with
   `skillshare sync mcp --revision <revision>` to reject a stale plan.
+- A conflict with an unmanaged Agent entry blocks sync. `skillshare sync mcp --replace-entry
+  <target>:<server>` (repeatable) backs that entry up and writes the source definition, in
+  every `mcp.projects` root where it conflicts.
 - `mcp check [name...] [--json] [--no-dns]` writes no config file; without `--live` it starts nothing
   and writes nothing. It exits 1
   on an error (unset `fromEnv` variable, command not on PATH, client rule, conflict);
@@ -97,12 +100,14 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `audit_blocked` (any finding at or above `audit.block_threshold` not accepted with
   `install --force`; findings are marked new or existing), `expired`. No create, delete
   or rename. Apply re-checks the whole skill. Saves are logged as `mcp serve`, audits in
-  `audit.log`. A legacy `registry.yaml` keeps every skill read-only until migrated.
+  `audit.log`; the old content stays in `backup files` history (reason `edit`). A legacy `registry.yaml` keeps every skill read-only until migrated.
 - With `--http`, the same server and token also publish an index for Executor's
   `wellKnownSkills` loader at `/.well-known/agent-skills/index.json` (Executor's format,
   not discovery draft v0.2). It leaves out skills Executor would reject (non-text
   `metadata`/`license`/`allowed-tools`, a file over 2 MB or not UTF-8, a file name with `%` or `\`, a name used twice)
   and errors past 1,000 files, 20 MB, or a 2 MB `index.json`; narrow with `--target`. `--check` lists them.
+- Import moves arguments written into `command` (`npx -y foo`) to `args`, with a warning, unless the
+  first word is a path or the text has quotes: Agents start `command` as one executable.
 - Noninteractive `import` without a name only lists candidates. Use `--replace` only
   when replacing is intended.
 - An `update` with the message `same settings, laid out one field per line` is a
@@ -137,14 +142,14 @@ mcp:
 | `transport` | Optional `stdio` or `streamable-http`; inferred when omitted. Legacy SSE is not supported |
 | `targets` | Receiving clients for this server. `[]` keeps it in Skillshare only |
 | `tools` | `{allow, deny}`: which tools reach the model, translated per Agent. See [Tool policy](#tool-policy) |
-| `options` | `{<client>: {field: value}}`: other Agents' native per-server fields written as given, e.g. `codex: {default_tools_approval_mode: approve}`, `claude: {timeout: 600000}`. Values: scalars, lists of scalars, or mappings; no `null`. Managed fields (`url`, `command`, `env`, `headers`, `type`, `enabled`, Codex `enabled_tools`…) and `options.pi` (use `piOptions`) are refused; credentials (by field name or a URL password) must be a whole-value environment reference in the Agent's own syntax (`${VAR}`, `{env:VAR}`), never plain text, and options of an Agent that reads no references there (Codex, Antigravity, Claude Desktop, Goose, Junie, LM Studio, Warp) cannot hold one; not allowed with `disabled`. Sync removes an option it wrote once the source drops it. Import puts an Agent's other native fields (e.g. Claude Code `alwaysLoad`) here; a field these rules refuse, one whose name or nested name suggests a credential (`auth`, `key`, `token`, `bearer`, `cookie`…), or any field of a file imported without `--from` or of JSON pasted in the dashboard with **From** at Any Agent (guessed format), is left out with a warning |
+| `options` | `{<client>: {field: value}}`: other Agents' native per-server fields written as given, e.g. `codex: {default_tools_approval_mode: prompt}`, `claude: {timeout: 600000}`. Values: scalars, lists of scalars, or mappings; no `null`. Managed fields (`url`, `command`, `env`, `headers`, `type`, `enabled`, Codex `enabled_tools`…) and `options.pi` (use `piOptions`) are refused; credentials (by field name or a URL password) must be a whole-value environment reference in the Agent's own syntax (`${VAR}`, `{env:VAR}`), never plain text, and options of an Agent that reads no references there (Codex, Antigravity, Claude Desktop, Goose, Junie, LM Studio, Warp) cannot hold one; not allowed with `disabled`. Sync removes an option it wrote once the source drops it. Import puts an Agent's other native fields (e.g. Claude Code `alwaysLoad`) here; a field these rules refuse, one whose name or nested name suggests a credential (`auth`, `key`, `token`, `bearer`, `cookie`…), or any field of a file imported without `--from` or of JSON pasted in the dashboard with **From** at Any Agent (guessed format), is left out with a warning |
 | `piOptions` | Other Pi built-in per-server fields. See [Pi](#pi) |
 | `disabled` | `true` only, no connection fields, and a project must be in scope: project mode, or a root under `mcp.projects`. See [Turn off a global server in one project](#turn-off-a-global-server-in-one-project) |
 | `global` | Global config `mcp.servers` only. `false` loads the server only in roots that list it under `use`. Default `true`. See [Several projects from the global config](#several-projects-from-the-global-config) |
 
 Client IDs: `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`, `grok`,
 `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`, `goose`, `hermes`,
-`junie`, `kiro`, `lmstudio`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
+`junie`, `kiro`, `lmstudio`, `muse`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
 `antigravity-cli` as `antigravity`. Scope and transport support vary by
 client; the website's MCP command reference lists every native destination and limit.
 Names such as `company-docs` (letters, digits, hyphens) work across all clients.
@@ -204,7 +209,8 @@ setups usually go wrong.
   name, and `mcp import --from <name>` reads that file. `claude` (`CLAUDE_CONFIG_DIR`) writes
   `<dir>/.claude.json`, `codex` (`CODEX_HOME`) writes `<dir>/config.toml`, `opencode` (`OPENCODE_CONFIG_DIR`)
   writes `<dir>/opencode.json`, `pi` and `omp`
-  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`. Global scope only; a project
+  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`, `muse` (`$XDG_CONFIG_HOME/muse`) writes
+  `<dir>/settings.json`. Global scope only; a project
   uses the Agent's own name, and a project's off switch goes to every account that has the
   server.
 - Account shell overrides: when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or
@@ -296,6 +302,24 @@ setups usually go wrong.
   block editing, as with Goose. Preview, ownership, backups and removal use the
   shared MCP workflow.
 
+### OpenClaw
+
+- MCP target/import ID: `openclaw`; global only. Writes `mcp.servers` entries in
+  `~/.openclaw/openclaw.json`, keeping comments, other settings and unmanaged servers.
+- Path, as OpenClaw resolves it: `OPENCLAW_CONFIG_PATH` (file), then
+  `OPENCLAW_STATE_DIR` (folder), then `OPENCLAW_PROFILE` (`~/.openclaw-<profile>`),
+  under `OPENCLAW_HOME` when set. Paths must be absolute.
+- Refuses to edit a file with JSON5-only syntax (unquoted keys, single quotes) or
+  `$include` at the root, `mcp` or `mcp.servers`. OpenClaw's own writes produce
+  plain JSON.
+- Remote servers get `transport: streamable-http` (OpenClaw's default is SSE). Import
+  blocks SSE and a `url` without `transport`.
+- `fromEnv` writes `${VAR}`; names must be upper case, as OpenClaw substitutes only
+  those. Tool policy maps to `toolFilter.include`/`exclude` with the same `*` patterns.
+- Other fields, such as `requestTimeoutMs`, go in `options.openclaw`; names OpenClaw
+  refuses (`timeout`, `workingDirectory`, `disabled`, ...) are refused. Import keeps
+  `auth` and `oauth` there; OpenClaw keeps the sign-in.
+
 ### Pi
 
 Pi >= 0.99.0 has built-in MCP, and it is the only Pi format Skillshare writes. The
@@ -324,9 +348,10 @@ enabled server to check connections. `pi mcp login NAME` needs user approval.
 `piOptions` holds the other per-server fields of Pi's built-in MCP: `exposure`
 (`codemode`, `codemode-deferred` as its older name, `deferred`, `direct`, `hidden`), `toolExposure`
 (tool names or wildcards; an exact name wins, then the first matching pattern, and
-order is preserved), positive seconds `timeout`, `cwd`, `enabled`, `oauth` and `auth` (`{provider: NAME}`,
-https or localhost url, global mode only). Known values are checked; unknown fields such
-as `description` pass through. Pi reads names that differ only in `-` and `_` as one
+order is preserved), positive seconds `timeout`, `cwd`, `description` (Pi 0.99.2+, one
+sentence Pi shows with the server and ranks its tools by), `enabled`, `oauth` and `auth`
+(`{provider: NAME}`, https or localhost url, global mode only). Known values are checked;
+unknown fields pass through. Pi reads names that differ only in `-` and `_` as one
 server, so sync refuses the second.
 
 ```bash
@@ -334,7 +359,7 @@ skillshare mcp add docs --url https://example.com/mcp --target pi --pi-options '
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-- `oauth.clientRegistration` accepts `dcr` (Pi default) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
+- `oauth.clientRegistration` accepts `auto` (Pi 1.5.0+, its default), `dcr` (the default before 1.5.0) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
 - `exposure` sits next to `tools` and also sets how allowed tools are offered. Prefer
   `tools` over `toolExposure`; a server cannot set both.
 - JSON replaces the source options. A cleared field is removed from Pi's file when
@@ -346,7 +371,8 @@ skillshare mcp edit docs --pi-options '{}' --no-tui
   `bearerTokenEnv` and so on), which built-in MCP does not read.
 - Keep credentials in environment references. Portable literal `!command` env/header
   values are refused; command values in `piOptions` are rejected even under
-  non-secret keys such as `oauth.clientId`.
+  non-secret keys such as `oauth.clientId`, except `description`, which Pi reads as
+  plain text.
 - Pi server names allow only letters, digits, `_` and `-`.
 - A `.pi/mcp.json` entry with only `enabled`/`exposure`/`toolExposure` is Pi's project
   override (Pi 1.0.1+ `/mcp`), not a server: import skips it, and a same-name project
@@ -386,6 +412,7 @@ allowed tool, and `tools` on a `disabled` entry are errors.
 | `pi` | Everything: `toolExposure` (denied `hidden`, then allowed at `piOptions.exposure` or `codemode`, then `"*": "hidden"` when allow is set) |
 | `codex` | `enabled_tools`/`disabled_tools`, exact names only; not allow patterns |
 | `copilot` | `tools`: exact allowed names minus denied, else `["*"]`; no allow patterns, or deny without exact allow names |
+| `openclaw` | Everything: `toolFilter.include` from allow (omitted for `*`), `toolFilter.exclude` from deny |
 | `opencode`, `kilocode`, all others | Nothing; their tool filters live in a top-level permission map |
 
 Unapplied parts are never dropped silently: the plan prints
@@ -504,10 +531,16 @@ mcp:
     `targets` and `tools` replace the server's, `piOptions` and `options` merge key by key.
     `command`, `args`, `url`, `headers` and `env` cannot be overridden. Dropping the server from
     that root's `use`, removing it, or making it global drops the override.
+  - An override of a global server (one not marked `global: false`) takes only
+    `piOptions.exposure` and `piOptions.toolExposure`. Sync writes them, with the
+    `toolExposure` a tool policy needs, as Pi's project override in that root's `.pi/mcp.json`;
+    nothing goes to other Agents, or when Pi does not load the server there. A root cannot also
+    turn that server off or define its own of that name. Turning it off there, removing it, or
+    making it shared drops the override. The project's **MCP** tab has a pencil for it.
   - No command edits `use` or `overrides`, and existing per-project copies are not converted. Edit
     `config.yaml`, or use the dashboard: **Loads in** in the server dialog or
     **Projects** in a shared server's expanded row on the **MCP** page, and
-    **Opt-in servers** on a project's **MCP** tab. Both places open an **Override** dialog
+    **Opt-in MCPs** on a project's **MCP** tab. Both places open an **Override** dialog
     for a project that uses the server; saving it replaces that root's override.
 - The preview names the file when one server appears in several places.
 

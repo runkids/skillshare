@@ -1,29 +1,35 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, AlertTriangle, ArrowDown, Puzzle, Search, X } from 'lucide-react';
-import { api, type AnalyzeSkill, type AnalyzeTarget } from '../../api/client';
+import { AlertCircle, AlertTriangle, Puzzle, Search, X } from 'lucide-react';
+import { api } from '../../api/client';
+import type { AnalyzeSkill, AnalyzeTarget, AnalyzeTargetUsage } from '../../api/client';
 import AgentIcon from '../AgentIcon';
+import { targetLabel } from '../mcp/mcpView';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import DialogShell from '../DialogShell';
 import EmptyState from '../EmptyState';
 import { Select } from '../Select';
 import Spinner from '../Spinner';
-import { useT } from '../../i18n';
+import { formatRelativeTime, plural, useI18n, useT } from '../../i18n';
 import { formatSkillDisplayName } from '../../lib/resourceNames';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
-import { kTokens } from './contextCost';
+import CostSortHeader from './CostSortHeader';
+import SkillListingWarning from './SkillListingWarning';
+import { kTokens, nextCostSort, sortSkillCosts, type SkillCostSort } from './contextCost';
 
 const STEP = 100;
+type Filter = 'all' | 'issues' | 'unused';
 const MANAGED_ONLY_KEY = 'skillshare:analyze-managed-only';
 /** "description-length" reads as "description length" — the full sentence waits in the dialog. */
 const ruleLabel = (rule: string) => rule.replace(/-/g, ' ');
-/** A local skill's path is wherever the tool put it (e.g. synced/<org>_<uuid>/docx), so show just its folder. */
+/** The server labels claude.ai skills; any other local skill's path is wherever the tool put it, so show just its folder. */
 const skillLabel = (s: AnalyzeSkill) =>
-  s.local ? s.path.split('/').pop() || s.path : formatSkillDisplayName(s.name);
+  s.display_name ?? (s.local ? s.path.split('/').pop() || s.path : formatSkillDisplayName(s.name));
 /** Project targets are named `project@tool`; own targets have no `@`. */
 const projectOf = (name: string) =>
   name.includes('@') ? name.slice(0, name.lastIndexOf('@')) : '';
@@ -58,7 +64,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
       { replace: true },
     );
   const [search, setSearch] = useState('');
-  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [chosenFilter, setChosenFilter] = useState<Filter>('all');
   const [managedOnly, setManagedOnly] = useState(() => {
     try {
       return localStorage.getItem(MANAGED_ONLY_KEY) === '1';
@@ -68,6 +74,11 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
   });
   const [limit, setLimit] = useState(STEP);
   const [detail, setDetail] = useState<AnalyzeSkill | null>(null);
+  const captionId = useId();
+  const [chosenSort, setChosenSort] = useState<SkillCostSort>({
+    column: 'onDemand',
+    direction: 'descending',
+  });
 
   if (isPending)
     return (
@@ -100,9 +111,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     .sort((a, b) => Number(Boolean(projectOf(a.name))) - Number(Boolean(projectOf(b.name))))
     .map((x) => ({ value: x.name, label: x.name, icon: <AgentIcon target={x.name} size={15} /> }));
   const hasLocal = current.skills.some((s) => s.local);
-  const skills = current.skills
-    .filter((s) => !(managedOnly && s.local))
-    .sort((a, b) => b.body_tokens - a.body_tokens);
+  const skills = current.skills.filter((s) => !(managedOnly && s.local));
   // Summed here rather than read from the API totals so they follow the managed-only switch.
   const alwaysLoaded = skills.reduce((n, s) => n + s.description_tokens, 0);
   const onDemand = skills.reduce((n, s) => n + s.body_tokens, 0);
@@ -116,11 +125,34 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     }
   };
   const issueCount = skills.filter((s) => s.lint_issues?.length).length;
-  const heaviest = skills[0]?.body_tokens ?? 0;
+  // Without usage data nothing can be called unused, so the column, stat and filter stay hidden.
+  const usage = current.usage;
+  const unused = usage ? skills.filter((s) => s.usage?.count === 0) : [];
+  const unusedTokens = unused.reduce((n, s) => n + s.description_tokens, 0);
+  // A filter chosen on one target may not exist on the next.
+  const filter =
+    (chosenFilter === 'issues' && issueCount === 0) ||
+    (chosenFilter === 'unused' && unused.length === 0)
+      ? 'all'
+      : chosenFilter;
+  const setFilter = (f: Filter) => {
+    setChosenFilter(f);
+    setLimit(STEP);
+  };
+  const sort: SkillCostSort =
+    !usage && chosenSort.column === 'usage'
+      ? { column: 'onDemand', direction: 'descending' }
+      : chosenSort;
+  const sortBy = (column: SkillCostSort['column']) => {
+    setChosenSort(nextCostSort(sort, column, 'descending'));
+    setLimit(STEP);
+  };
+  const heaviest = skills.reduce((max, s) => Math.max(max, s.body_tokens), 0);
   const term = search.trim().toLowerCase();
   const filtered = skills.filter(
     (s) =>
-      (!onlyIssues || s.lint_issues?.length) &&
+      (filter !== 'issues' || s.lint_issues?.length) &&
+      (filter !== 'unused' || s.usage?.count === 0) &&
       (!term || skillLabel(s).toLowerCase().includes(term)),
   );
 
@@ -141,7 +173,11 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           actions,
         )}
 
-      <div className="ss-counts !grid-cols-3">
+      {current.skill_listing?.map((w) => (
+        <SkillListingWarning key={w.target} warning={w} />
+      ))}
+
+      <div className={`ss-counts ${usage ? '!grid-cols-4' : '!grid-cols-3'}`}>
         <div>
           <span className="flex flex-col gap-[3px]">
             <b>{kTokens(alwaysLoaded)}</b>
@@ -156,22 +192,39 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         </div>
         <button
           type="button"
-          aria-pressed={onlyIssues}
+          aria-pressed={filter === 'issues'}
           disabled={issueCount === 0}
-          onClick={() => {
-            setOnlyIssues(!onlyIssues);
-            setLimit(STEP);
-          }}
+          onClick={() => setFilter(filter === 'issues' ? 'all' : 'issues')}
         >
           <span className="flex flex-col items-start gap-[3px]">
             <b
-              className={issueCount === 0 ? 'text-ink-3' : onlyIssues ? 'text-accent' : 'text-warn'}
+              className={
+                issueCount === 0 ? 'text-ink-3' : filter === 'issues' ? 'text-accent' : 'text-warn'
+              }
             >
               {issueCount}
             </b>
             <span className="text-[13px] text-ink-2">{t('analyze.stat.issues')}</span>
           </span>
         </button>
+        {usage && (
+          <button
+            type="button"
+            aria-pressed={filter === 'unused'}
+            disabled={unused.length === 0}
+            onClick={() => setFilter(filter === 'unused' ? 'all' : 'unused')}
+          >
+            <span className="flex flex-col items-start gap-[3px]">
+              <b className={filter === 'unused' ? 'text-accent' : undefined}>
+                {unused.length}{' '}
+                <span className="text-[13px] font-normal text-ink-3">/ {skills.length}</span>
+              </b>
+              <span className="text-[13px] text-ink-2">
+                {t('analyze.stat.unused', { days: usage.days, tokens: kTokens(unusedTokens) })}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -191,29 +244,36 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           <button
             type="button"
             role="tab"
-            aria-selected={!onlyIssues}
-            className={onlyIssues ? '' : 'on'}
-            onClick={() => {
-              setOnlyIssues(false);
-              setLimit(STEP);
-            }}
+            aria-selected={filter === 'all'}
+            className={filter === 'all' ? 'on' : ''}
+            onClick={() => setFilter('all')}
           >
             {t('analyze.filter.all')}
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={onlyIssues}
-            className={onlyIssues ? 'on' : ''}
+            aria-selected={filter === 'issues'}
+            className={filter === 'issues' ? 'on' : ''}
             disabled={issueCount === 0}
-            onClick={() => {
-              setOnlyIssues(true);
-              setLimit(STEP);
-            }}
+            onClick={() => setFilter('issues')}
           >
             {t('analyze.filter.issues')}
             {issueCount > 0 && <span className="ss-cnt">{issueCount}</span>}
           </button>
+          {usage && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'unused'}
+              className={filter === 'unused' ? 'on' : ''}
+              disabled={unused.length === 0}
+              onClick={() => setFilter('unused')}
+            >
+              {t('analyze.filter.unused')}
+              {unused.length > 0 && <span className="ss-cnt">{unused.length}</span>}
+            </button>
+          )}
         </div>
         {hasLocal && (
           <Checkbox
@@ -233,57 +293,123 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           description={t('analyze.noMatch.description')}
         />
       ) : (
-        <div className="ss-list">
-          <div className="ss-lh">
-            <span className="w-[34px]" />
-            <span className="flex-1">{t('analyze.col.skill')}</span>
-            <span className="w-[110px]">{t('analyze.col.alwaysLoaded')}</span>
-            <span className="flex w-[240px] items-center gap-1.5">
-              {t('analyze.col.onDemand')}
-              <ArrowDown size={13} />
-            </span>
-          </div>
-          {filtered.slice(0, limit).map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              className="ss-r w-full text-left"
-              onClick={() => setDetail(s)}
+        <div className="ss-list @container">
+          <div
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+            role="region"
+            aria-labelledby={captionId}
+            tabIndex={0}
+          >
+            <table
+              className={`ss-cost-table ${usage ? '!min-w-[550px] @2xl:!min-w-[660px]' : '!min-w-[440px] @2xl:!min-w-[540px]'}`}
             >
-              <span className="ss-cat sm skill">
-                <Puzzle size={14} />
-              </span>
-              <span className="nm m truncate" title={s.local ? s.path : undefined}>
-                {skillLabel(s)}
-              </span>
-              {s.lint_issues?.length ? (
-                <span
-                  className="ss-tag warn shrink-0"
-                  title={s.lint_issues.map((i) => i.message).join(' · ')}
-                >
-                  {ruleLabel(s.lint_issues[0].rule)}
-                </span>
-              ) : null}
-              {s.local && <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>}
-              {s.disabled && (
-                <span className="ss-tag warn shrink-0">{t('analyze.tag.disabled')}</span>
-              )}
-              <span className="flex-1" />
-              <span className="w-[110px] font-mono text-[13px]">
-                {s.description_tokens.toLocaleString()}
-              </span>
-              <span className="flex w-[240px] items-center gap-2.5">
-                <span className="ss-prog flex-1">
-                  <i style={{ width: `${heaviest ? (s.body_tokens / heaviest) * 100 : 0}%` }} />
-                </span>
-                <span className="w-[38px] text-right font-mono text-[13px]">
-                  {kTokens(s.body_tokens)}
-                </span>
-              </span>
-            </button>
-          ))}
+              <caption id={captionId} className="sr-only">
+                {t('context.tab.skills')}
+              </caption>
+              <thead>
+                <tr className="ss-lh !table-row">
+                  <th scope="col">
+                    <span>{t('analyze.col.skill')}</span>
+                  </th>
+                  {usage && (
+                    <CostSortHeader
+                      label={t('analyze.col.used', { days: usage.days })}
+                      direction={sort.column === 'usage' ? sort.direction : undefined}
+                      className="w-[110px] @2xl:w-[122px]"
+                      onSort={() => sortBy('usage')}
+                    />
+                  )}
+                  <th scope="col" className="w-[100px] @2xl:w-[122px]">
+                    {t('analyze.col.alwaysLoaded')}
+                  </th>
+                  <CostSortHeader
+                    label={t('analyze.col.onDemand')}
+                    direction={sort.column === 'onDemand' ? sort.direction : undefined}
+                    className="w-[164px] @2xl:w-[252px]"
+                    onSort={() => sortBy('onDemand')}
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {sortSkillCosts(filtered, sort)
+                  .slice(0, limit)
+                  .map((s) => (
+                    <tr key={s.name} className="ss-r link !table-row" onClick={() => setDetail(s)}>
+                      <th scope="row">
+                        <button
+                          type="button"
+                          className="ss-cost-detail flex w-full items-center gap-3 overflow-hidden text-start"
+                        >
+                          <span className="ss-cat sm skill" aria-hidden="true">
+                            <Puzzle size={14} />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                            <span
+                              className="nm m min-w-0 truncate"
+                              title={s.local ? s.path : undefined}
+                            >
+                              {skillLabel(s)}
+                            </span>
+                            {s.lint_issues?.length ? (
+                              <span
+                                className="ss-tag warn max-w-full"
+                                title={s.lint_issues.map((i) => i.message).join(' · ')}
+                              >
+                                <span className="truncate leading-[17px]">
+                                  {ruleLabel(s.lint_issues[0].rule)}
+                                </span>
+                              </span>
+                            ) : null}
+                            {s.local && (
+                              <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
+                            )}
+                            {s.disabled && (
+                              <span className="ss-tag warn shrink-0">
+                                {t('analyze.tag.disabled')}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      </th>
+                      {usage && (
+                        <td className="text-[13px]">
+                          {s.usage?.count ? (
+                            <span className="font-semibold">
+                              {t(plural('analyze.used.count', s.usage.count), {
+                                count: s.usage.count,
+                              })}
+                            </span>
+                          ) : (
+                            <span className="text-ink-3">
+                              {s.usage ? t('analyze.used.none') : ''}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                      <td className="font-mono text-[13px]">
+                        {s.description_tokens.toLocaleString()}
+                      </td>
+                      <td>
+                        <span className="flex items-center gap-2.5">
+                          <span className="ss-prog flex-1" aria-hidden="true">
+                            <i
+                              style={{
+                                width: `${heaviest ? (s.body_tokens / heaviest) * 100 : 0}%`,
+                              }}
+                            />
+                          </span>
+                          <span className="w-[38px] text-right font-mono text-[13px]">
+                            {kTokens(s.body_tokens)}
+                          </span>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
           {filtered.length > limit && (
-            <div className="ss-r justify-center">
+            <div className="ss-r justify-center [border-top:var(--sep)]">
               <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + STEP)}>
                 {t('resources.showMore')}
               </Button>
@@ -292,15 +418,62 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         </div>
       )}
 
-      <p className="text-[13px] leading-relaxed text-ink-3">{t('analyze.footnote')}</p>
+      <p className="text-[13px] leading-relaxed text-ink-3">
+        {t('analyze.footnote')}
+        {usage && (
+          <>
+            <br />
+            {usage.from?.length ? (
+              <UsageFrom target={current.name} days={usage.days} agents={usage.from} />
+            ) : (
+              t('analyze.footnoteUsage', { days: usage.days })
+            )}
+            {usage.shared?.length ? (
+              <>
+                <br />
+                {t('analyze.footnoteUsageShared', { targets: usage.shared.join(', ') })}
+              </>
+            ) : null}
+          </>
+        )}
+      </p>
 
-      {detail && <SkillDialog skill={detail} onClose={() => setDetail(null)} />}
+      {detail && <SkillDialog skill={detail} usage={usage} onClose={() => setDetail(null)} />}
     </div>
   );
 }
 
-function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => void }) {
+/** Which agents' logs counted a target that keeps none, drawn as their logos; the locale decides where they go. */
+function UsageFrom({ target, days, agents }: { target: string; days: number; agents: string[] }) {
+  const [before, after] = useT()('analyze.footnoteUsageFrom', { target, days }).split('{agents}');
+  return (
+    <>
+      {before}
+      <span className="inline-flex gap-1 align-[-3px]">
+        {agents.map((agent) => (
+          <span key={agent} role="img" aria-label={targetLabel(agent)} title={targetLabel(agent)}>
+            <AgentIcon target={agent} size={15} />
+          </span>
+        ))}
+      </span>
+      {after}
+    </>
+  );
+}
+
+function SkillDialog({
+  skill,
+  usage,
+  onClose,
+}: {
+  skill: AnalyzeSkill;
+  /** The target's usage summary; absent when the tool has no usage data. */
+  usage?: AnalyzeTargetUsage;
+  onClose: () => void;
+}) {
   const t = useT();
+  const { locale } = useI18n();
+  const used = usage ? skill.usage : undefined;
   return (
     <DialogShell
       open
@@ -335,14 +508,39 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
             <span className="font-mono font-semibold">{kTokens(skill.body_tokens)}</span>{' '}
             {t('analyze.detail.onDemandDesc')}
           </dd>
+          {usage && used && (
+            <>
+              <dt>{t('analyze.col.used', { days: usage.days })}</dt>
+              {used.count === 0 ? (
+                <dd className="text-ink-2">{t('analyze.used.none')}</dd>
+              ) : (
+                <dd className="flex flex-col gap-[3px]">
+                  <span>
+                    <span className="font-semibold">
+                      {t(plural('analyze.used.count', used.count), { count: used.count })}
+                    </span>
+                    {used.last_used &&
+                      ` · ${t('analyze.detail.lastUsed', { when: formatRelativeTime(used.last_used, locale) })}`}
+                  </span>
+                  {usage.who && (
+                    <span className="text-[13px] text-ink-2">
+                      {t('analyze.detail.usedBy', {
+                        agent: used.by_agent ?? 0,
+                        user: used.by_user ?? 0,
+                        name: skill.name,
+                      })}
+                    </span>
+                  )}
+                </dd>
+              )}
+            </>
+          )}
           {skill.targets?.length ? (
             <>
               <dt>{t('analyze.detail.restrictedTo')}</dt>
               <dd className="flex flex-wrap items-center gap-1.5">
                 {skill.targets.map((name) => (
-                  <span key={name} className="ss-at">
-                    <AgentIcon target={name} size={15} />
-                  </span>
+                  <AgentTile key={name} target={name} iconSize={15} />
                 ))}
                 <span className="text-[13px] text-ink-2">{skill.targets.join(', ')}</span>
               </dd>
@@ -350,6 +548,16 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
           ) : null}
         </dl>
 
+        {usage && used?.count === 0 && !skill.local && (
+          <div className="ss-note">
+            <span className="flex-1">
+              {t('analyze.detail.unusedNote', {
+                tokens: skill.description_tokens.toLocaleString(),
+                days: usage.days,
+              })}
+            </span>
+          </div>
+        )}
         {skill.local && (
           <div className="ss-note inf">
             <span className="flex-1">{t('analyze.detail.local')}</span>
@@ -386,7 +594,10 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
           </div>
         ) : null}
 
-        <p className="text-[12.5px] text-ink-3">{t('analyze.detail.note')}</p>
+        <p className="text-[12.5px] text-ink-3">
+          {t('analyze.detail.note')}
+          {usage && ` ${t('analyze.detail.usageNote')}`}
+        </p>
       </div>
       <div className="df">
         <span className="flex-1" />

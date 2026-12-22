@@ -49,7 +49,9 @@ func MovedProjectTargets(cfg *config.ProjectConfig, resolved map[string]config.T
 // CleanMovedProjectDirs removes skillshare-managed entries that stayed behind in
 // a target's also_scans directories after its default project path moved (e.g.
 // goose from .goose/skills to .agents/skills). Without this the runtime reads
-// both directories and shows every skill twice.
+// both directories and shows every skill twice. The same sweep removes what a
+// target dropped from the config left in a folder another target reads, such as
+// claude's links in .claude/skills, which goose also reads.
 //
 // Only directories no configured target writes to are considered, and a target
 // with a pinned path is skipped entirely — the user chose that path, so nothing
@@ -123,8 +125,10 @@ func CleanMovedProjectDirs(root, sourcePath string, targets []MovedTarget, dryRu
 				if len(removed) == 1 {
 					noun = "skill"
 				}
+				// Not "the default path moved": a target whose default never moved
+				// also cleans leftovers another target left in a folder it reads.
 				messages = append(messages, fmt.Sprintf(
-					"%s %d leftover %s from %s: the default path for '%s' moved to %s",
+					"%s %d leftover %s from %s: '%s' also reads that folder; its skills are in %s",
 					verb, len(removed), noun, rel, t.Name, defaultProjectSkillsPath(t.Name)))
 			}
 		}

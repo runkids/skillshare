@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare install, which adds skills from GitHub repos, git URLs or local paths, covering source formats, discovery mode, selective install, install from config and duplicate detection.
 ---
 
 # install
@@ -51,6 +52,18 @@ skillshare install
 ```
 
 ## Source Formats
+
+### HTTPS Archives {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+The URL's path must end in `.zip`, `.tar`, `.tar.gz` or `.tgz`; the downloaded bytes decide the format, so a URL may use either extension for either format. Archives go through the usual skill discovery, selection (`-s`, `--name`, `--into`) and security audit. Downloads are limited to 10 MiB and extraction to 25 MiB and 1,000 entries; [environment variables](../appendix/environment-variables.md#archive-limits) raise these limits. Archives with unsafe paths, links or `.git` entries are rejected. A default name taken from the URL or an archive member becomes a valid skill name (`brief-1.0.0` becomes `brief-1-0-0`).
+
+Metadata keeps the URL, the selected member as `#skill=<path>` and a hash of the files it installed. [`check`](./check.md) and [`update`](./update.md) compare it with the same hash of the member's files in a fresh download, so a repacked archive or a change to another member is not an update. Archive sources install skills only, without Git tracking or refs; a version published under a new filename is installed from its new URL.
+
+A URL with a query (`?…`), such as a signed download link, can carry a token, so it is never written to metadata or project config. The skill still installs, with a warning, as an unmanaged copy: any earlier record or project config entry for that path is removed, `check` and `update` skip it, and the dashboard will not save such a URL as a skill's source. To update it, install the URL again with `--force` and the same `--name` and `--into`.
 
 ### GitHub Shorthand
 
@@ -241,6 +254,26 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 
 When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
+### Frozen install for CI {#frozen-install}
+
+With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile or `config.yaml`. The install fails with exit code 1 when a remote skill in `config.yaml`:
+
+- has no lock entry, or its entry was made for another source;
+- has an entry without a full commit SHA, so it cannot be verified;
+- is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
+
+A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
+
+With `--json`, `failed` also lists the mismatched skills, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+
 ## Project Mode
 
 Install skills into a project's `.skillshare/skills/` directory:
@@ -301,14 +334,15 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
 | `--skill` | `-s` | Select specific skills from multi-skill repo (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
-| `--all` | | Install all discovered skills without prompting |
-| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly) |
+| `--all` | | Install all discovered skills without the selection prompt |
+| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
 | `--skip-audit` | | Skip security audit for this install |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | Override audit block threshold for this command (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--audit-verbose` | | Show full audit findings per skill (default: compact summary) |
 | `--project` | `-p` | Install into project `.skillshare/skills/` |
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
+| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output
@@ -317,7 +351,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 skillshare install anthropics/skills --json
 ```
 
-JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only.
+JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only. When the project cannot be found or created, such as `install -p --dry-run` in a folder with no project, the output is only `{"error": "..."}`.
 
 For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
 
@@ -370,7 +404,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -404,6 +438,8 @@ skillshare install anthropics/skills/skills/pdf
 Use `--update` to refresh, or `--force` to overwrite.
 
 Only the same skill of that repo is skipped. If another skill of the same repo would take the folder, for example through `--name`, the install fails as a conflict, as described [below](#conflict-with-different-repo).
+
+`--update` on a tracked repo checked out off its recorded branch refuses to pull, as [`update`](./update.md#handling-conflicts) does.
 
 `--update` on a tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) refuses to pull while that checkout has uncommitted changes. Commit or stash first.
 
@@ -447,7 +483,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` only works when install resolves to a single skill.
 In `--track` mode, custom names are stored as tracked repo directories (auto-prefixed with `_`) and must not contain path separators or `..`.
-`--track` accepts a local path when that path is the root of a git repository (it is cloned like `file:///path`); for any other local folder, install it without `--track`. With `--track --force`, the existing tracked repo is replaced only after the new clone succeeds, so a failed reinstall keeps the old one; a local source (path or `file://` URL) that is, or lies inside, that tracked repo is refused.
+`--track` accepts a local path when that path is the root of a git repository (it is cloned like `file:///path`); for any other local folder, install it without `--track`. With `--track --force`, the existing tracked repo is replaced only after the new clone succeeds, so a failed reinstall keeps the old one; a local source (path or `file://` URL) that is, or lies inside, that tracked repo is refused. A tracked repo installed from a subdirectory holds only that subdirectory; tracking another subdirectory of the same repository is refused instead of skipped as already installed (see [Tracked Repositories](../../understand/tracked-repositories.md#installing-a-tracked-repo)).
 
 ```bash
 # ✅ Single skill (works)
@@ -632,7 +668,7 @@ install-skills:
 
 Every skill is automatically scanned for security threats during installation:
 
-- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`)
+- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`). On a terminal you are asked first: see [Interactive confirmation](#interactive-confirmation)
 - If the scan cannot run (for example, `audit-rules.yaml` has an invalid regex), the install is blocked and removed. `--force` does not override this; fix the cause or use `--skip-audit`
 - Lower findings are shown as warnings and include risk score context
 - `audit.block_threshold` only controls block level; it does **not** disable scanning
@@ -664,6 +700,21 @@ skillshare install suspicious-skill -T h
 ```
 
 Use `--force` to override block decisions from findings, or `--skip-audit` to bypass scanning entirely. See [audit](/docs/reference/commands/audit) for scanning details.
+
+### Interactive confirmation {#interactive-confirmation}
+
+On a terminal, a skill or agent whose findings reach the threshold is not blocked outright. `install` lists the findings and asks, with **No** as the default. This covers every skill of an `--all` or multi-skill install and an install from config:
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes** installs the skill and records the accepted findings in `.metadata.json`, as `--force` does, so a later `skillshare update` does not block on those findings again
+- **No** prints `Cancelled. Nothing was installed.` and writes nothing. A skill that was already installed stays as it was. The command reports it as blocked by the security audit and exits with a non-zero code
+
+Without a terminal, and with `--json`, nothing is asked: the install is blocked and the command exits with a non-zero code, as before. `--force` and `--skip-audit` keep their meaning. A scan that cannot run is never offered for confirmation. `--yes` only selects every skill; it does not answer this question. Tracked repositories installed with `--track` are not asked; they stay blocked unless you use `--force`. A checkout moved to the commit pinned in the lock file is asked the same way, except with `--frozen`, which never asks.
 
 The install decision uses **finding severity vs threshold**. Risk score/label is reported for context and does not by itself block installs. By default, audit findings are shown as a compact summary (grouped by severity and message). Use `--audit-verbose` to see the full list.
 

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -162,6 +163,32 @@ func TestHandleSync_NoTargets(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if len(resp.Results) != 0 {
 		t.Errorf("expected 0 results for no targets, got %d", len(resp.Results))
+	}
+}
+
+// A sync that outlasts the server's WriteTimeout must still return its result,
+// or the dashboard reports a lost server after a sync that succeeded (#1109).
+func TestHandleSync_AnswersAfterWriteTimeout(t *testing.T) {
+	s, _ := newTestServer(t)
+	srv := httptest.NewUnstartedServer(s.handler)
+	srv.Config.WriteTimeout = 50 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+
+	// Holding the config lock keeps the sync waiting past the write deadline.
+	s.mu.Lock()
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		s.mu.Unlock()
+	}()
+
+	res, err := http.Post(srv.URL+"/api/sync", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("sync past WriteTimeout got no reply: %v", err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
 }
 
@@ -540,6 +567,62 @@ func TestHandleSync_ReportsPathOverlapCount(t *testing.T) {
 	}
 }
 
+func TestHandleSync_ProjectReportsPathOverlapCount(t *testing.T) {
+	// cursor's runtime also reads the project's .claude/skills, which claude writes to.
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "cursor"}})
+	addSkill(t, filepath.Join(root, ".skillshare", "skills"), "alpha")
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		PathOverlap int `json:"path_overlap"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if resp.PathOverlap != 2 {
+		t.Errorf("path_overlap = %d, want 2", resp.PathOverlap)
+	}
+}
+
+func TestHandleSync_GlobalReportsRegisteredProjectOverlap(t *testing.T) {
+	// goose reads the registered project's .claude/skills, which app@claude writes.
+	s, src := newTestServerWithTargets(t, map[string]string{})
+	addSkill(t, src, "alpha")
+	app := filepath.Join(t.TempDir(), "app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw, []byte("projects:\n  "+app+":\n    targets: [claude, goose]\n    skills: {}\n")...)
+	if err := os.WriteFile(cfgPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		PathOverlap int `json:"path_overlap"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if resp.PathOverlap != 2 {
+		t.Errorf("path_overlap = %d, want 2", resp.PathOverlap)
+	}
+}
+
 func TestHandleSync_ReportsFolderConflicts(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "agents-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})
@@ -711,7 +794,8 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
 	addSkill(t, src, "alpha")
-	external := t.TempDir()
+	// A broken link skillshare did not make is kept with a warning.
+	external := filepath.Join(t.TempDir(), "gone")
 	if err := os.Symlink(external, filepath.Join(tgtPath, "outside")); err != nil {
 		t.Fatal(err)
 	}
@@ -730,9 +814,9 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(resp.Warnings, func(w string) bool {
-		return strings.HasPrefix(w, "outside: symlink to external location")
+		return strings.HasPrefix(w, "outside: broken link to ")
 	}) {
-		t.Fatalf("expected external symlink prune warning, got %v", resp.Warnings)
+		t.Fatalf("expected broken link prune warning, got %v", resp.Warnings)
 	}
 }
 
@@ -839,6 +923,38 @@ func TestHandleSync_ReportsFailedTargetsApartFromWarnings(t *testing.T) {
 	want := []syncFailure{{Target: "linked", Part: "skill", Error: errText, Message: "linked: sync failed: " + errText, Conflict: true}}
 	if !slices.Equal(resp.Failed, want) {
 		t.Fatalf("expected %+v, got %+v", want, resp.Failed)
+	}
+}
+
+func TestHandleSync_ReportsLocalEditsThatForceDiscards(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	target := filepath.Join(t.TempDir(), "claude-skills")
+	if err := os.MkdirAll(filepath.Join(target, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("my version"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: target, Mode: "symlink"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	var resp struct {
+		Failed []syncFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || !resp.Failed[0].LocalEdits || resp.Failed[0].Conflict {
+		t.Fatalf("expected one local-edits failure, got %+v", resp.Failed)
 	}
 }
 
@@ -981,5 +1097,44 @@ func TestHandleSync_MalformedMetadataIsWarnedNotOverwritten(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(metaPath); string(data) != "{not json" {
 		t.Errorf("metadata file = %q, want it left untouched", data)
+	}
+}
+
+// The dashboard translates shared-name notices, so they come as data, not as
+// English warning lines.
+func TestHandleSync_ReportsSharedNamesAsData(t *testing.T) {
+	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
+	tc := s.cfg.Targets["claude"]
+	tc.Skills.TargetNaming = "standard"
+	s.cfg.Targets["claude"] = tc
+	if err := s.saveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	addSkillNested(t, src, "frontend/dev")
+	addSkillNested(t, src, "backend/dev")
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var res struct {
+		Warnings    []string `json:"warnings"`
+		SharedNames []struct {
+			Target, Name string
+			Paths        []string
+			SameName     bool `json:"same_name"`
+		} `json:"shared_names"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SharedNames) != 1 || res.SharedNames[0].Target != "claude" || res.SharedNames[0].Name != "dev" ||
+		!res.SharedNames[0].SameName || strings.Join(res.SharedNames[0].Paths, ",") != "backend/dev,frontend/dev" {
+		t.Fatalf("shared_names = %+v", res.SharedNames)
+	}
+	if strings.Contains(strings.Join(res.Warnings, "\n"), "share the name") {
+		t.Fatalf("shared names also sent as English warnings: %v", res.Warnings)
 	}
 }

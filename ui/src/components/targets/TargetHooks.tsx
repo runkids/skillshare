@@ -7,6 +7,7 @@ import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { useToast } from '../Toast';
 import HookDialog from '../hooks/HookDialog';
+import HookFixDialog, { HooksPausedNote } from '../hooks/HookFixDialog';
 import { HooksSyncDialog } from '../hooks/HooksSyncBox';
 import {
   agentOfKey,
@@ -19,6 +20,7 @@ import {
   isCodeAgent,
   scopeEntries,
   scopePlan,
+  scopeProblems,
   syncState,
   writes,
 } from '../hooks/hooksView';
@@ -43,7 +45,9 @@ export default function TargetHooks({
   const cache = useQueryClient();
   const [editing, setEditing] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [fixing, setFixing] = useState('');
   const entries = scopeEntries(data, project);
+  const problems = scopeProblems(data, project);
   const plan = scopePlan(data, project);
   const rows = Object.entries(entries).filter(([, e]) => boundAgents(e).includes(agent));
   const mine = (plan?.changes ?? []).filter((c) => c.target === agent);
@@ -73,111 +77,153 @@ export default function TargetHooks({
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start gap-12">
-      <section className="flex flex-col gap-5">
-        <h2 className="ss-h2">{t('targetDetail.whatSyncs')}</h2>
-        <p className="text-[13.5px]">
-          {t(plural('targetDetail.hooks.summary', rows.length), {
-            count: rows.length,
-            name: label,
-          })}
-        </p>
-        {conflicts.map((c) => (
-          <div key={`${c.path}:${c.name}`} className="ss-note warn">
-            <AlertCircle size={16} />
-            <span className="flex-1">
-              <span className="font-mono">{c.name}</span>:{' '}
-              {c.message ? hookMessage(t, c.message) : t('hooks.status.conflict')}
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-3">
+            <h2 className="ss-h2">{t('targetDetail.whatSyncs')}</h2>
+            {/* No plan: sync is paused or its preview failed, so the state is unknown. */}
+            {plan && (
+              <span className={`ss-st ${pending > 0 || conflicts.length > 0 ? 'warn' : 'ok'}`}>
+                {pending > 0
+                  ? t(plural('mcp.pending', pending), { count: pending })
+                  : conflicts.length > 0
+                    ? t('hooks.status.conflict')
+                    : t('targets.state.synced')}
+              </span>
+            )}
+          </div>
+          <p className="text-[13.5px]">
+            {t(plural('targetDetail.hooks.summary', rows.length), {
+              count: rows.length,
+              name: label,
+            })}
+          </p>
+        </div>
+        <Link
+          to={manage}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink"
+        >
+          {t('targetDetail.hooks.manage')}
+          <ArrowRight size={14} />
+        </Link>
+      </div>
+      <HooksPausedNote problems={data.source.problems ?? []} />
+      {conflicts.map((c) => (
+        <div key={`${c.path}:${c.name}`} className="ss-note warn">
+          <AlertCircle size={16} />
+          <span className="flex-1">
+            <span className="font-mono">{c.name}</span>:{' '}
+            {c.message ? hookMessage(t, c.message) : t('hooks.status.conflict')}
+          </span>
+        </div>
+      ))}
+      {pending > 0 && (
+        <div className="ss-note flex-wrap !items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="text-ink-2">
+              {t(plural('targetDetail.hooks.syncHint', all), { count: all })}
+            </p>
+            {plan?.blocked && (
+              <p className="text-warn">{blockedHint(t, (project ? plan : data.plan) ?? plan)}</p>
+            )}
+          </div>
+          {/* A conflict anywhere in the plan holds this sync too; the review shows where, and its Sync Now stays disabled. */}
+          <Button variant="secondary" onClick={() => setSyncing(true)}>
+            {plan?.blocked ? <AlertCircle size={15} /> : <RefreshCw size={15} />}
+            {t(plan?.blocked ? 'hooks.viewConflicts' : 'targetDetail.hooks.syncAll')}
+          </Button>
+        </div>
+      )}
+      <div className="ss-list !shadow-none">
+        <div className="ss-lh">
+          <span className="flex-1">{t('targetDetail.previewCount', { count: rows.length })}</span>
+          <span className="w-[96px]">{t('targetDetail.result')}</span>
+        </div>
+        {rows.map(([name, entry]) => {
+          const state = syncState(plan, name, agent);
+          const enabled = entry.enabled !== false;
+          const kind = (
+            <span className="ss-tag">
+              {t(isCodeAgent(nativeAgent) ? 'hooks.kind.code' : 'hooks.kind.command')}
             </span>
-          </div>
-        ))}
-        <div className="ss-list !shadow-none">
-          <div className="ss-lh">
-            <span className="flex-1">{t('targetDetail.previewCount', { count: rows.length })}</span>
-            <span className="w-[96px]">{t('targetDetail.result')}</span>
-          </div>
-          {rows.map(([name, entry]) => {
-            const state = syncState(plan, name, agent);
-            const enabled = entry.enabled !== false;
+          );
+          // A broken hook opens its fix, so the row says so with a button instead of opening the editor.
+          if (problems[name]) {
             return (
-              <button
-                key={name}
-                type="button"
-                className="ss-r link !min-h-[42px] w-full text-left"
-                aria-label={t('hooks.editHook', { name })}
-                onClick={() => setEditing(name)}
-              >
+              <div key={name} className="ss-r !min-h-[42px] w-full">
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <span
-                    title={name}
-                    className={`truncate font-mono text-[13px] font-semibold ${enabled ? '' : 'text-ink-3'}`}
-                  >
+                  <span title={name} className="truncate font-mono text-[13px] font-semibold">
                     {name}
                   </span>
-                  {!enabled && <span className="ss-tag">{t('hooks.disabled')}</span>}
-                  <span className="ss-tag">
-                    {t(isCodeAgent(nativeAgent) ? 'hooks.kind.code' : 'hooks.kind.command')}
-                  </span>
+                  <span className="ss-tag bad !font-sans">{t('hooks.fix.needed')}</span>
+                  {kind}
                 </span>
-                {/* Synchronized only: whether the Agent trusts and loads it is the Agent's call. */}
-                <span className="w-[96px] shrink-0">
+                <span className="min-w-[96px] shrink-0">
+                  <button
+                    type="button"
+                    className="ss-btn sm"
+                    aria-label={t('hooks.fix.showFor', { name })}
+                    onClick={() => setFixing(name)}
+                  >
+                    {t('hooks.fix.show')}
+                  </button>
+                </span>
+              </div>
+            );
+          }
+          return (
+            <button
+              key={name}
+              type="button"
+              className="ss-r link !min-h-[42px] w-full text-left"
+              aria-label={t('hooks.editHook', { name })}
+              onClick={() => setEditing(name)}
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  title={name}
+                  className={`truncate font-mono text-[13px] font-semibold ${enabled ? '' : 'text-ink-3'}`}
+                >
+                  {name}
+                </span>
+                {!enabled && <span className="ss-tag">{t('hooks.disabled')}</span>}
+                {kind}
+              </span>
+              {/* Synchronized only: whether the Agent trusts and loads it is the Agent's call. */}
+              <span className="w-[96px] shrink-0">
+                {plan && (
                   <span
                     className={`ss-st ${state === 'synced' ? 'ok' : state === 'pending' ? 'warn' : state === 'conflict' ? 'bad' : 'off'}`}
                   >
                     {t(`hooks.sync.${state}`)}
                   </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-[13px] text-ink-3">{t('hooks.nativeNote')}</p>
-      </section>
-
-      <aside className="flex flex-col gap-7">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="ss-h2">{t('sync.title')}</h2>
-            <span className={`ss-st ${pending > 0 || conflicts.length > 0 ? 'warn' : 'ok'}`}>
-              {pending > 0
-                ? t(plural('mcp.pending', pending), { count: pending })
-                : conflicts.length > 0
-                  ? t('hooks.status.conflict')
-                  : t('targets.state.synced')}
-            </span>
-          </div>
-          {pending > 0 && (
-            <>
-              <p className="text-[13px] text-ink-2">
-                {t(plural('targetDetail.hooks.syncHint', all), { count: all })}
-              </p>
-              {/* A conflict anywhere in the plan holds this sync too; the review shows where, and its Sync Now stays disabled. */}
-              <Button variant="secondary" className="self-start" onClick={() => setSyncing(true)}>
-                {plan?.blocked ? <AlertCircle size={15} /> : <RefreshCw size={15} />}
-                {t(plan?.blocked ? 'hooks.viewConflicts' : 'targetDetail.hooks.syncAll')}
-              </Button>
-              {plan?.blocked && (
-                <p className="text-[13px] text-warn">
-                  {blockedHint(t, (project ? plan : data.plan) ?? plan)}
-                </p>
-              )}
-            </>
-          )}
-          {note && <p className="text-[13px] text-ink-2">{note}</p>}
-        </div>
-        <div className="flex flex-col gap-3">
-          <h2 className="ss-h2">{t('targetDetail.hooks.manage')}</h2>
-          <p className="text-[13px] text-ink-2">
-            {t('targetDetail.hooks.manageHint', { name: label })}
-          </p>
-          <Link to={manage} className="ss-btn self-start">
-            {t('targetDetail.hooks.open')}
-            <ArrowRight size={14} />
-          </Link>
-        </div>
-      </aside>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[13px] text-ink-3">
+        {t('hooks.nativeNote')} {t('targetDetail.hooks.manageHint')}
+      </p>
+      {note && <p className="text-[13px] text-ink-3">{note}</p>}
 
       {syncing && <HooksSyncDialog project={project} onClose={() => setSyncing(false)} />}
+      {fixing && problems[fixing] && (
+        <HookFixDialog
+          name={fixing}
+          problem={problems[fixing]}
+          entry={entries[fixing]}
+          project={project}
+          accounts={accounts}
+          onClose={() => setFixing('')}
+          onFixed={() => {
+            setFixing('');
+            void invalidate(cache, 'hooksChanged');
+          }}
+        />
+      )}
       {editing && (
         <HookDialog
           accounts={accounts}
@@ -192,6 +238,6 @@ export default function TargetHooks({
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

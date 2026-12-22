@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, needsLook, waitsForSync, READ_EXTRA } from "../skillshare/mods/skillshare/model.js";
+import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
 import { VERSION } from "../skillshare/mods/skillshare/version.js";
 
 test("git status reads branch, ahead/behind and files", () => {
@@ -63,6 +63,26 @@ test("hooks combine declarations and planned changes, including disabled entries
   assert.equal(counts(items).hooks, 6);
   assert.deepEqual(Object.values(groupItems(items)).map((g) => g.length), [0, 4, 2, 0]);
   assert.deepEqual(filterItems(items, { scope: "all", kind: "hooks", query: "codex" }).map((i) => i.name), ["pending", "removed"]);
+});
+
+test("open sources share a page with single rows and shrinking results clamp the page", () => {
+  const items = buildItems("global", { list: [
+    ...Array.from({ length: 149 }, (_, i) => ({ name: "a" + i, repoName: "_a" })),
+    { name: "b1", repoName: "_b" }, { name: "b2", repoName: "_b" },
+    { name: "single", repoName: "_c" },
+  ] });
+  const expanded = new Set(["source:_a", "source:_b"]);
+  const first = inSyncPage(items, true, "", expanded);
+  assert.deepEqual(first.sources.map((s) => s.rows.length), [149, 1]);
+  assert.equal(first.rows.length, 0);
+  const last = inSyncPage(items, true, "", expanded, 1);
+  assert.deepEqual(last.sources[0].rows.map((i) => i.name), ["b2"]);
+  assert.deepEqual(last.rows.map((i) => i.name), ["single"]);
+  expanded.delete("source:_a");
+  const folded = inSyncPage(items, true, "", expanded, 1);
+  assert.equal(folded.page, 0);
+  assert.equal(folded.total, 3);
+  assert.deepEqual(folded.sources.map((s) => s.rows.length), [0, 2]);
 });
 
 test("source groups collect a repository's rows and leave single sources as rows", () => {
@@ -409,6 +429,20 @@ test("metadata keeps skills installed on both machines, the later install winnin
   assert.deepEqual([Object.keys(e).sort(), e.x.source], [["a", "b", "x"], "mine"]);
 });
 
+test("metadata keeps every skill either side absorbed in a source's upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","b"]},{"repo_url":"v","skills":["x"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "u", skills: ["a", "b", "d"] }, { repo_url: "v", skills: ["x"] }]);
+});
+
+test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"git@github.com:Org/Repo.git","skills":["a","b"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"https://github.com/org/repo","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "https://github.com/org/repo", skills: ["a", "b", "d"] }]);
+});
+
 test("MCP and plugin rows name no targets", () => {
   const items = buildItems("global", {
     mcp: { changes: [{ name: "github", target: "claude", action: "add" }, { name: "github", target: "codex", action: "update" }] },
@@ -659,12 +693,21 @@ test("a machine with work of its own syncs both ways only when it has an upstrea
   assert.equal(needsBothWays({ files: [], ahead: 0, behind: 3, upstream: "origin/main" }), false);
 });
 
+// Herdr runs a script with the person's own locale; a file list must not depend on it, or the 40
+// names a preview shows would differ between machines.
+const inLocale = { ...process.env, LC_ALL: "en_US.UTF-8" };
+// Where that locale is missing (a slim Linux image), sort falls back to byte order, so these tests
+// would pass with a plain sort too; say so rather than pass silently.
+const foldsCase = spawnSync("sh", ["-c", "printf 'a\\nZ\\n' | sort"], { encoding: "utf8", env: inLocale }).stdout === "a\nZ\n";
+const noteLocale = (t) => { if (!foldsCase) t.diagnostic("en_US.UTF-8 does not sort case-blind here, so this run can't tell byte order from locale order"); };
+
 test("reading a skill lists its files, then SKILL.md, and fails on a missing folder", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "ss-skill-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "refs")); mkdirSync(join(dir, ".git"));
   writeFileSync(join(dir, "SKILL.md"), "---\nname: x\n---\nBody\n"); writeFileSync(join(dir, "refs", "a.md"), "a"); writeFileSync(join(dir, ".git", "HEAD"), "x");
-  const read = (d) => spawnSync("sh", ["-c", READ_SKILL, "test", d], { encoding: "utf8" });
+  noteLocale(t);
+  const read = (d) => spawnSync("sh", ["-c", READ_SKILL, "test", d], { encoding: "utf8", env: inLocale });
   assert.equal(read(dir).stdout, "SKILL.md\nrefs/a.md\n@@\n---\nname: x\n---\nBody\n");
   assert.equal(read(join(dir, "none")).status, 3);
 });
@@ -673,9 +716,10 @@ test("reading a folder extra leaves out what extras sync skips: every .git folde
   const dir = mkdtempSync(join(tmpdir(), "ss-extra-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const d of [".git", "sub", join("sub", ".git")]) mkdirSync(join(dir, d));
-  for (const f of ["a.md", ".metadata.json", join(".git", "HEAD"), join("sub", "b.md"), join("sub", ".metadata.json"), join("sub", ".git", "config")]) writeFileSync(join(dir, f), "x");
-  const read = (d) => spawnSync("sh", ["-c", READ_EXTRA, "test", d], { encoding: "utf8" });
-  assert.equal(read(dir).stdout, "a.md\nsub/b.md\n@@\n");
+  for (const f of ["a.md", "Z.md", ".metadata.json", join(".git", "HEAD"), join("sub", "b.md"), join("sub", ".metadata.json"), join("sub", ".git", "config")]) writeFileSync(join(dir, f), "x");
+  noteLocale(t);
+  const read = (d) => spawnSync("sh", ["-c", READ_EXTRA, "test", d], { encoding: "utf8", env: inLocale });
+  assert.equal(read(dir).stdout, "Z.md\na.md\nsub/b.md\n@@\n");
   assert.equal(read(join(dir, "none")).status, 3);
 });
 
@@ -808,6 +852,17 @@ test("PANEL_UPDATE keeps the copy an earlier attempt made", (t) => {
   assert.deepEqual([r.status, read(".bak-update-0.0.1/main.js")], [0, "old"]);
 });
 
+test("PANEL_UPDATE hands a panel the plugin manager installed to that manager", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ss-panel-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "bin")); mkdirSync(join(root, "home/mods/skillshare"), { recursive: true });
+  writeFileSync(join(root, "bin/skillshare"), '#!/bin/sh\necho "$@" >"$HERDR_APP_HOME/called"\n', { mode: 0o755 });
+  writeFileSync(join(root, "home/.skillshare-skillshare.json"), "{}");
+  writeFileSync(join(root, "home/mods/skillshare/version.js"), 'VERSION = "0.0.1"');
+  const r = spawnSync("sh", ["-c", PANEL_UPDATE, "test", "", "v9.9.9", "0.0.1", join(root, "missing")], { env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}`, HERDR_APP_HOME: join(root, "home"), TMPDIR: root }, encoding: "utf8" });
+  assert.deepEqual([r.status, readFileSync(join(root, "home/called"), "utf8").trim(), readdirSync(join(root, "home/mods/skillshare"))], [0, "plugin update skillshare -g --no-tui --source-ref v9.9.9", ["version.js"]]);
+});
+
 test("PANEL_UPDATE leaves the panel alone when the release has none", (t) => {
   const { r, said, dest } = panelUpdate999(t, {}, INSTALLED);
   assert.deepEqual([r.status, said, readdirSync(dest).sort()], [1, "Release v9.9.9 has no panel update", ["main.js", "version.js"]]);
@@ -923,4 +978,13 @@ test("a failed request dropped from the list puts its rows back", () => {
 test("a request on another machine does not touch this machine's rows", () => {
   const items = held("global");
   assert.equal(shownRows(items, [uninstall(items, { on: "mac-mini" })], null, null).length, 3);
+});
+
+test("the toggle copies the buttons of the tab bar beside it", () => {
+  const layout = (mod) => ({ id: "root", type: "row", children: [{ id: "work", type: "column", children: [
+    { id: "skillshare-tab-row", type: "row", children: [{ id: "tabs", type: "block", content: { mod } }, { id: "skillshare-toggle", type: "block", content: { mod: "skillshare" } }] },
+  ] }] });
+  assert.deepEqual(toggleLook(layout("sheet-tabs")), { strip: 35, pad: 12, h: 28, px: 9, gap: 6, rounded: 7, text: 12.5, icon: 14 });
+  assert.equal(toggleLook(layout("tabs")).strip, 0);
+  assert.equal(toggleLook(null).strip, 0);
 });

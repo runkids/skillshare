@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: How to install Skillshare App on macOS, Windows or Linux and use its first-launch setup to manage skills, agents, MCP and hooks in a desktop window.
 ---
 
 # Desktop App

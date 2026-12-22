@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` 命令充当**看门人**——在 skill 内容到达你的 AI 助手之前，扫描其中已知的威胁模式。它会在 `install` 期间自动运行，也可以随时手动调用。
 
-用 `--force` 覆盖阻止行为会将接受的发现结果（规则、文件、匹配文本及检测器专属证据）记录到 `.metadata.json` 中。后续 `update` 会跳过证据相同的 finding，同时继续检测证据已变化的 finding。对于 `whitespace-padding`，密度 finding 使用文件中所有符合条件的内容作为证据。详情见 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍会因这些 finding 失败；加上 `--respect-accepted` 才会套用，仪表板则始终套用。详见 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
+用 `--force` 覆盖阻止行为，或在交互式询问时回答 Yes，都会将接受的发现结果（规则、文件、匹配文本及检测器专属证据）记录到 `.metadata.json` 中。后续 `update` 会跳过证据相同的 finding，同时继续检测证据已变化的 finding。对于 `whitespace-padding`，密度 finding 使用文件中所有符合条件的内容作为证据。详情见 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍会因这些 finding 失败；加上 `--respect-accepted` 才会套用，仪表板则始终套用。详见 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
 
 ## 它能检测什么
 
@@ -72,7 +72,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解码管道 |
-| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值 |
+| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。常见的 `RegExp.prototype.exec()` 调用不会报告：对 JavaScript regex literal 调用（如 `/x/.exec(s)`），或在 JavaScript／TypeScript 文件中，对文件里设为 regex literal 或 `new RegExp()`、且没有在其他地方重新绑定的 `const` 调用；同一行的其他调用仍会报告 |
 | `shell-execution` | 通过 system 或 subprocess 调用发起的 Python shell 调用 |
 | `hidden-comment-injection` | 隐藏在 HTML 注释或 markdown 引用链接注释（`[//]: #`）中的 prompt injection 关键词 |
 | `fetch-with-pipe` | `curl`/`wget` 的输出通过管道传给 `sh`、`bash`、`python`、`node` 或其他解释器——远程代码执行 |
@@ -85,7 +85,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `persistence` | 提及 payload、malware 或 backdoor 的持久化指令 |
 | `data-exfiltration` | 通过 `dig`/`nslookup`/`host` 结合子域名中的命令替换进行的 DNS 数据渗出 |
 | `self-propagation` | 将 payload 传播到其他文件或项目的自我复制指令 |
-| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
+| `hardcoded-secret` | 内联的 API 密钥、令牌和密码：Google API 密钥（`AIza...`）、AWS 访问密钥（`AKIA...`/`ASIA...`）、GitHub 令牌（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack 令牌（`xox[bporas]-`）、OpenAI 密钥、Anthropic 密钥、Stripe 密钥、PEM 私钥块，以及带有高熵值的通用 `api_key`/`secret_key`/`password` 赋值 |
 | `reference-escapes-root` | 显式引用解析到 skill 目录之外 |
 
 > **为什么是 high？** 隐藏的 Unicode 字符可以让恶意指令在代码审查中不可见。双向文本控制字符可以重新排列可见文本以伪装恶意代码（Trojan Source）。Base64 混淆是绕过人工检查的常见手段。像 `rm -rf /` 这样的破坏性命令可能造成不可逆的损害。`curl | bash` 是经典的远程代码执行向量——获取的内容会直接在你的 shell 中运行。配置/记忆文件污染会跨 AI 会话持续存在。DNS 渗出将窃取的数据编码在子域名查询中。自我传播指令会制造仓库蠕虫。skill 文件中的硬编码机密（API 密钥、令牌、私钥）表明凭证已泄露或存在故意的凭证暴露——两者都是应该审查的供应链风险。
@@ -103,6 +103,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `escape-obfuscation` | 连续 3 个及以上的十六进制或 Unicode 转义序列 |
 | `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064） |
 | `untrusted-install` | 自动执行不受信任的包：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
+| `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、动态 `import()`）——脚本能执行 shell 命令 |
 
 > **为什么是 medium？** 从外部 URL 下载内容的 skill 可能拉取恶意 payload。带原始 IP 地址的 URL 可能绕过基于 DNS 的安全控制和域名黑名单。markdown 链接中的 `data:` URI 可以在看似无害的标签背后隐藏嵌入式 HTML/JavaScript payload。不受信任的包执行（`npx -y`）会在未经确认的情况下自动安装并运行任意 npm 包。其他不可见的 Unicode 字符可能微妙地改变文本渲染或隐藏内容。
 
@@ -136,7 +137,9 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `publisher-mismatch` | HIGH | Skill 描述声称的发布者（例如 "by Acme Corp"）与实际的仓库所有者不匹配 |
 | `authority-language` | MEDIUM | Skill 使用了权威性字词（"official"、"verified"、"trusted"、"authorized"、"endorsed"、"certified"），但来源是未被识别的组织 |
 
-发布者不匹配检测支持 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前缀，以及 `@handle` 提及。声称的名称会与仓库所有者进行比较——匹配（包括子字符串匹配）会被允许通过。
+发布者不匹配检测支持 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前缀，以及 `@handle` 提及。声称的名称会与仓库所有者进行比较——匹配（包括子字符串匹配）会被允许通过。`from` 后只有一个词时，只有该词是知名组织名称，或描述中含有权威性字词，才视为声称来源，因此 "hitches from Instantiate" 不会被报告。
+
+这两项检查在 `install`、`update` 和 `plugin unpack` 时也会针对 skill 的来源仓库执行，因此达到阻止阈值的发现结果会在保存任何内容之前中止操作。接受只涵盖你看到的声称和仓库所有者：不同的声称，或来自其他所有者的相同声称，会再次被阻止。跟踪仓库和 agent 不做这两项检查。
 
 对于知名组织（Anthropic、OpenAI、Google、Microsoft、Vercel 等）以及没有仓库 URL 的本地 skill，会跳过权威性字词检查。
 
@@ -158,7 +161,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 
 #### 捆绑引用检查
 
-结构分析器检查本地 Markdown 链接和图片，包括引用式链接。内联代码中，检查具有文件扩展名、不含空白或 glob／模板语法且以 `./`、`../`、`scripts/`、`references/` 或 `assets/` 开头的路径，以及显式 `path:<target>` 声明。标记为 `skillshare-paths` 的代码围栏中每行检查一个路径。未显式声明的无扩展名示例、普通标识符、其他代码围栏、未显式声明的绝对路径代码示例、URL（包括 `file:` URI）和纯锚点是有意排除的例外。必需的绝对路径应使用 Markdown 链接或显式 `path:` 声明。 Markdown 链接和图片相对于所在文档的目录解析。内联代码路径、`path:` 声明和 `skillshare-paths` 条目以 `./` 或 `../` 开头时也相对于所在文档解析；其他相对代码路径相对于 skill 根目录解析，嵌套 Markdown 文件中也一样。 嵌套 skill（自带 `SKILL.md` 的子目录）以自身为根目录：它的引用在该目录内解析和限制，因此审计上层 skill 时，对子 skill 报告的结果与直接审计子 skill 相同。
+结构分析器检查本地 Markdown 链接和图片，包括引用式链接。内联代码中，检查具有文件扩展名、不含空白或 glob／模板语法且以 `./`、`../`、`scripts/`、`references/` 或 `assets/` 开头的路径，以及显式 `path:<target>` 声明。标记为 `skillshare-paths` 的代码围栏中每行检查一个路径。未显式声明的无扩展名示例、普通标识符、其他代码围栏、未显式声明的绝对路径代码示例、URL（包括 `file:` URI）和纯锚点是有意排除的例外。`path:` 后接带引号的值（例如 `path:"keys"`）属于 JSON 或 YAML 字段，同样排除。必需的绝对路径应使用 Markdown 链接或显式 `path:` 声明。 Markdown 链接和图片相对于所在文档的目录解析。内联代码路径、`path:` 声明和 `skillshare-paths` 条目以 `./` 或 `../` 开头时也相对于所在文档解析；其他相对代码路径相对于 skill 根目录解析，嵌套 Markdown 文件中也一样。 嵌套 skill（自带 `SKILL.md` 的子目录）以自身为根目录：它的引用在该目录内解析和限制，因此审计上层 skill 时，对子 skill 报告的结果与直接审计子 skill 相同。
 
 缺失目标保留 LOW `dangling-link` 标识。父目录遍历、主目录路径、Windows 驱动器路径或符号链接组件离开 skill 目录时，产生 HIGH `reference-escapes-root`。允许捆绑目录内的绝对路径，也识别从声明的根目录及其符号链接父目录导出的等价写法（例如 macOS 的 `/var` 与 `/private/var`）。检查在声明的根目录内使用有界的 `lstat`/`readlink`，不会读取引用文件的内容。不支持的路径、不可读元数据、符号链接循环或解析超限会产生 LOW `reference-check-incomplete`，而不会声称目标缺失或安全。限制为每个路径 4,096 字节、256 个组件步骤和 40 次符号链接跳转。Windows 原生分隔符会被规范化；在其他主机上，除可识别的 Windows 驱动器逃逸外，不支持反斜杠路径。保留原始行号与代码片段。 离开捆绑目录的隐式行内代码示例会被忽略，末尾的 `:line` 会被移除。
 
@@ -177,12 +180,12 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 **audit 检测的内容：**
 - 直接注入短语："ignore previous instructions"、"disregard all rules"、"you are now"
 - Prompt 覆盖前缀：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不区分大小写，容忍空白字符）。小写键在同一行只带简单值的行会视为配置，不会被检测：所有键可用布尔值或数字（`admin: false`），`root` 可用不含空格的路径（`root: ./src`），`ignore` 可用内联对象或加引号且不含空格的元素数组（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 带类型注解的参数（`root: Path`、`root: Path, lang: set[str] | None = None`）也不会被检测
-- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
+- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
 - Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）
-- Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）
+- Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）。写成单一标识符、后面接代码符号或位于行尾的开发模式设置不会被标记：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、单独的 JSX prop `devMode`；带类型的 Go 字段或常量（`DevMode bool`）也一样。中间有空白的写法（如 `DEV MODE: on`）仍会被标记
 - 隐藏在 HTML 注释（`<!-- ... -->`）中的注入
 
-在 `.md` fenced code block 中，SDK 形式的 `system:` / `System:` 参数以及小写的 `root:` 对象属性触发的 `prompt-injection-1` 发现会从 CRITICAL 降为 HIGH，而非移除。可识别的 `system:` 值包括带引号的字符串、数组、Go `anthropic.String(...)`、以逗号结尾的变量、YAML 块标量，以及下一行带引号的字符串或数组；可识别的 `root:` 值是以逗号结尾的标识符或成员表达式，以及仅含引号字符串、标识符/成员表达式或数字参数的单行函数或方法调用（例如 `root: track,` 或 `root: document.querySelector(".carousel"),`）。如果行尾有 `//` 注释，`root:` 发现仍为 CRITICAL。这是语法启发式判断，不代表代码安全。HIGH 在默认 CRITICAL 阈值下仅发出警告，但在 `strict` profile（HIGH 阈值）下仍会阻止操作。
+在 `.md` fenced code block 中，SDK 形式的 `system:` / `System:` 参数以及小写的 `root:` 对象属性或 struct 字段触发的 `prompt-injection-1` 发现会从 CRITICAL 降为 HIGH，而非移除。可识别的 `system:` 值包括带引号的字符串、数组、Go `anthropic.String(...)`、以逗号结尾的变量、YAML 块标量，以及下一行带引号的字符串或数组；可识别的 `root:` 值是以逗号结尾的标识符或成员表达式、以逗号结尾、最多三层且类型名称为大写开头或基本类型（`usize`、`str`）的泛型类型，以及参数仅含引号字符串、标识符/成员表达式、数字或一层上述调用的单行函数或方法调用（例如 `root: track,`、`root: document.querySelector(".carousel"),`、`root: Option<Rc<Node>>,` 或 `root: Some(cell.clone()),`）。如果行尾有 `//` 注释，`root:` 发现仍为 CRITICAL。这是语法启发式判断，不代表代码安全。HIGH 在默认 CRITICAL 阈值下仅发出警告，但在 `strict` profile（HIGH 阈值）下仍会阻止操作。
 
 大写 `SYSTEM:` 指令、单独的角色标签、代码块外的叙述，以及非 Markdown 源代码文件中的大写标签，保持配置的严重级别。其他规则仍会扫描参数文本：注入语句、输出抑制、凭证访问与数据外泄，不会因这项例外而降级。
 
@@ -244,7 +247,7 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 **攻击场景：** 一个 skill 文件表面上看起来正常，但包含拼出恶意指令、仅对 AI 可见的零宽 Unicode 字符。或者一长串 base64 编码字符串解码后是一个渗出数据的 shell 脚本。
 
 **audit 检测的内容：**
-- 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）除外
+- 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）以及前后字符都具有 Unicode Emoji 属性（视为普通文本的 `#`、`*`、数字 0–9、©、® 除外）的零宽连接符（用于组合表情符号，例如家庭或带肤色的人物；不检查该组合是否在 Unicode 的表情符号序列列表中）除外
 - 通过管道传给 shell 执行的 Base64 解码（`base64 -d | bash`）
 - 较长的 base64 编码字符串（100 个以上字符）
 - 连续的十六进制/Unicode 转义序列
@@ -316,9 +319,9 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 | 检测到 shell 链式命令 | INFO | 1 |
 | **合计** | | **49** |
 
-**风险评分：49** → 标签：**medium**
+**风险评分：49** → 标签：**critical**
 
-即使存在一条 CRITICAL 发现结果，评分反映的是综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
+仅看评分对应的是 `medium`，但 CRITICAL 发现结果将风险下限设为 `critical`，因此标签为 `critical`。评分仍然反映综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
 
 换句话说，阻止决策是**基于严重级别阈值**的，而综合风险是**基于评分/标签**的，用于分诊上下文。
 
@@ -409,6 +412,8 @@ label = worse_of(score_label(score), floor_from_max_severity(max_finding_severit
 **去重：** 只有当每个 skill 都**缺少**对方的能力（互补对）时，规则才会触发。如果单个 skill 已经同时具有凭证访问和网络命令，单个 skill 的扫描就会捕获它——不会生成跨 skill 发现结果。
 
 跨 skill 发现结果会在所有输出格式（text、JSON、SARIF、TUI）中显示在合成 skill 名称 `_cross-skill` 下。
+
+套用已接受的发现结果时（`audit --respect-accepted` 和仪表板），已接受 `tier-stealth` 发现结果的 skill 不再算作隐匿，已接受的发现结果也不会使 skill 成为高风险，因此这一组合不会产生 `cross-skill-stealth`。凭证规则仍会计入已接受的发现结果，因为接受某个 skill 的行为，并不等于接受它与其他 skill 的组合。
 
 ```bash
 # Example output
@@ -502,8 +507,9 @@ JSON/SARIF 输出中的每条发现结果都包含：
 | `confidence` | float | 置信度评分（0–1）。Static：0.95，Dataflow：0.85 |
 | `fingerprint` | string | 用于去重和追踪的稳定 SHA-256 哈希 |
 | `severityContext` | string | `severity` 低于规则本身级别的原因。`python-inert`：内置 credential-access 规则在 Python 注释或 docstring 中的匹配，从 `CRITICAL` 降为 `HIGH`（[详情](#credential-access)） |
+| `relatedLocations` | array | [同一文件中使用匹配元数据值的位置](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-当 `ruleId`、`analyzer`、`category`、`confidence`、`fingerprint` 和 `severityContext` 为空时，会从 JSON 中省略（向后兼容）。
+当 `ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` 和 `relatedLocations` 为空时，会从 JSON 中省略（向后兼容）。
 
 在 SARIF 输出中，`ruleId` 映射到 SARIF 的 `ruleId` 字段，`fingerprint` 包含在每个结果的 `fingerprints` 属性中。`severityContext` 包含在每个结果的 `properties` 中。
 
@@ -543,6 +549,8 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 ## 敏感目标与反序列化 {#sensitive-destinations}
 
+当代码将元数据地址赋给变量时，`relatedLocations` 会列出同一文件中最多五处可能的使用位置。`membership-check` 表示检查集合是否包含该值，`comparison` 表示比较，`reference` 表示其他引用。行内检查可能指向检测结果所在的同一行。CLI 文本输出也会列出这些位置。在仪表板的审计页面展开“相关位置”，或在资源详情中展开该条检测结果，即可查看代码片段。这些信息仅供审查，不会改变严重性。成员检查本身不能证明调用方会拒绝该地址。
+
 这些静态发现提供供审查的证据，不证明 SSRF、不可信输入或运行时可利用性。不会解析别名、DNS、重定向、数据来源或任意多行语法，也不会发送网络请求或执行反序列化。
 
 | 规则 ID | 默认值 | 证据 |
@@ -559,9 +567,9 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 初始元数据策略识别 `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `fd00:ec2::254`；IPv6 支持带括号或不带括号的压缩形式。元数据匹配独立于语言过滤和教程抑制。散文、配置数据及文本围栏为 HIGH，因此仅提及地址在默认 CRITICAL 阈值下只会警告，不会使 audit 失败或阻止安装；HIGH 阈值仍会阻止。源文件（包括注释）、下文列出的 Markdown 代码围栏（包括未标注语言的围栏）会让其他元数据提及具有 CRITICAL 上下文。只有当识别请求解析后的 URL 主机名匹配元数据主机时，请求才为 CRITICAL；若元数据地址只出现在公共 URL 的路径或查询中，则保持 HIGH。文本/配置围栏中的请求也只有在解析后的主机名匹配元数据主机时才为 CRITICAL。这只是语法启发式，无法确定请求是否执行。显式全局/项目严重级别覆盖优先；完整自定义正则替换直接使用配置的严重级别，不进行此上下文检查。其他编码 IP 形式和别名不在初始范围内。
 
-元数据代码上下文识别 `.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile` 和 `Dockerfile`（不区分大小写），以及以首行 shebang（`#!`，前面可有 BOM）开头的允许扫描的文件。没有 shebang 的无扩展名笔记保持 HIGH，除非包含识别出的请求。Markdown 围栏限于未标注语言、上述扩展名，或 `python`、`javascript`、`typescript`、`ruby`、`shell`、`console`、`golang`、`rust`、`makefile`、`dockerfile`。其他标签（包括 `http`、`powershell`、`pwsh`、`node`、`jsx`、`tsx`、`java`）保持 HIGH，除非识别出的字面量请求以元数据为目标。IPv4 元数据地址或 `metadata.google.internal` 后的句末句点可被识别；`.example.com` 等主机名后缀不会匹配。
+元数据代码上下文识别 `.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile` 和 `Dockerfile`（不区分大小写），以及以首行 shebang（`#!`，前面可有 BOM）开头的允许扫描的文件。没有 shebang 的无扩展名笔记保持 HIGH，除非包含识别出的请求。Markdown 围栏限于未标注语言、上述扩展名（`mjs`、`cjs`、`jsx`、`mts`、`cts`、`tsx` 除外），或 `python`、`javascript`、`typescript`、`ruby`、`shell`、`console`、`golang`、`rust`、`makefile`、`dockerfile`。其他标签（包括 `http`、`powershell`、`pwsh`、`node`、`jsx`、`tsx`、`java`）保持 HIGH，除非识别出的字面量请求以元数据为目标。IPv4 元数据地址或 `metadata.google.internal` 后的句末句点可被识别；`.example.com` 等主机名后缀不会匹配。
 
 
-内部目标包括标准 IPv4/IPv6（含 IPv4 映射 IPv6）、RFC1918/私有 IPv6、回环、链路本地、未指定地址，以及 localhost 和 `.localhost`/`.internal`/`.local` 主机。识别的请求形式：requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget；shell 仅支持简单调用。直接请求输入指 `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。普通 URL 变量不足以触发动态规则。内部规则适用于 `.py`、`.js`、`.ts`、`.rb`、`.php` 和 shell 扩展名 `.sh`、`.bash`、`.zsh`、`.fish`；动态规则使用同样的代码类型，但不含 shell。
+内部目标包括标准 IPv4/IPv6（含 IPv4 映射 IPv6）、RFC1918/私有 IPv6、回环、链路本地、未指定地址，以及 localhost 和 `.localhost`/`.internal`/`.local` 主机。识别的请求形式：requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget；shell 仅支持简单调用。直接请求输入指 `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。普通 URL 变量不足以触发动态规则。内部规则适用于 `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php` 和 shell 扩展名 `.sh`、`.bash`、`.zsh`、`.fish`；动态规则使用同样的代码类型，但不含 shell。
 
-反序列化规则只适用于对应的 `.py`、`.php`、`.rb`、`.js`、`.ts` 文件，不扫描 Markdown 正文或代码围栏。还支持 PHP 别名 `.php3`、`.php4`、`.php5`、`.phtml`。扩展名匹配不区分大小写，文件收集仍受现有大小、深度和二进制限制。`yaml.safe_load/safe_load_all` 是阴性例。`yaml.load/load_all` 的显式顶层参数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 或 `torch.load` 的 `weights_only=True` 只抑制对应调用。 SafeLoader 和 CSafeLoader 也可作为第二个位置参数识别。其他安全调用、字符串中的关键字和嵌套关键字都不会隐藏不安全调用。无法在同一行确认安全选项的不完整或多行调用仍会产生警告。这些签名检查不保证加载器名称或依赖可信。
+反序列化规则只适用于对应的 `.py`、`.php`、`.rb`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx` 文件，不扫描 Markdown 正文或代码围栏。还支持 PHP 别名 `.php3`、`.php4`、`.php5`、`.phtml`。扩展名匹配不区分大小写，文件收集仍受现有大小、深度和二进制限制。`yaml.safe_load/safe_load_all` 是阴性例。`yaml.load/load_all` 的显式顶层参数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 或 `torch.load` 的 `weights_only=True` 只抑制对应调用。 SafeLoader 和 CSafeLoader 也可作为第二个位置参数识别。其他安全调用、字符串中的关键字和嵌套关键字都不会隐藏不安全调用。无法在同一行确认安全选项的不完整或多行调用仍会产生警告。这些签名检查不保证加载器名称或依赖可信。

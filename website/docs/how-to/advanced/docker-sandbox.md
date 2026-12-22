@@ -1,5 +1,6 @@
 ---
 sidebar_position: 8
+description: How to use skillshare's Docker setup for regression testing, the dev profile, devcontainers, production deployment and CI skill validation, and which mode fits each goal.
 ---
 
 # Docker: Test, Develop, and Deploy

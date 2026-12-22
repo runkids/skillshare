@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/audit"
@@ -39,6 +40,39 @@ type updateResultItem struct {
 	AuditRiskScore int    `json:"auditRiskScore,omitempty"`
 	AuditRiskLabel string `json:"auditRiskLabel,omitempty"`
 	Kind           string `json:"kind,omitempty"`
+	// repoSkip says why a tracked repo was skipped: "off-branch" or "dirty". The ops log
+	// counts these as the CLI does.
+	repoSkip string
+}
+
+// updateAllLogOutcome is the ops log status and message for Update all. As in the CLI,
+// a repo checked out off its recorded branch fails the run; a dirty one does not.
+func updateAllLogOutcome(results []updateResultItem) (status, msg string, failed, blocked int) {
+	offBranch := 0
+	for _, item := range results {
+		switch {
+		case item.Action == "error":
+			failed++
+		case item.Action == "blocked":
+			blocked++
+		case item.repoSkip == "off-branch":
+			offBranch++
+		}
+	}
+	var parts []string
+	if blocked > 0 {
+		parts = append(parts, fmt.Sprintf("%d update(s) blocked by security audit", blocked))
+	}
+	if failed > 0 {
+		parts = append(parts, fmt.Sprintf("%d update(s) failed", failed))
+	}
+	if offBranch > 0 {
+		parts = append(parts, fmt.Sprintf("%d repo(s) not on the tracked branch", offBranch))
+	}
+	if len(parts) == 0 {
+		return "ok", "", failed, blocked
+	}
+	return "partial", strings.Join(parts, ", "), failed, blocked
 }
 
 // locallyModifiedMessage is the reason a skill or agent edited since install is skipped;
@@ -110,29 +144,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if body.All {
 		results := s.updateAll(body.Force, body.SkipAudit, body.Merge)
 		total := len(results)
-		failed := 0
-		blocked := 0
-		for _, item := range results {
-			if item.Action == "error" {
-				failed++
-			} else if item.Action == "blocked" {
-				blocked++
-			}
-		}
-		status := "ok"
-		msg := ""
-		if blocked > 0 {
-			status = "partial"
-			msg = fmt.Sprintf("%d update(s) blocked by security audit", blocked)
-		}
-		if failed > 0 {
-			status = "partial"
-			if msg != "" {
-				msg += fmt.Sprintf(", %d update(s) failed", failed)
-			} else {
-				msg = fmt.Sprintf("%d update(s) failed", failed)
-			}
-		}
+		status, msg, failed, blocked := updateAllLogOutcome(results)
 		s.writeOpsLog("update", status, start, map[string]any{
 			"name":            "--all",
 			"force":           body.Force,
@@ -176,6 +188,10 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		msg = result.Message
 	} else if result.Action == "skipped" {
 		status = "partial"
+		// The CLI fails on a repo it cannot pull: off its branch or with uncommitted changes.
+		if result.repoSkip != "" {
+			status = "error"
+		}
 		msg = result.Message
 	}
 	logArgs := map[string]any{
@@ -390,11 +406,15 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 	case errors.As(err, &blocked):
 		item.Action = "blocked"
 		item.Message = trackedBlockMessage(blocked)
+		if res.InPlace {
+			item.Message += "; the files are already in the checkout, put there by another tool"
+		}
 		return item
 	case errors.As(err, &opErr) && opErr.Stage == update.StagePull:
 		item.Action = "error"
 		item.Message = opErr.Err.Error()
-		if !force && !errors.Is(err, install.ErrLinkOutside) {
+		var conflict *update.CommitsConflictError
+		if !force && !errors.Is(err, install.ErrLinkOutside) && !errors.As(err, &conflict) {
 			item.Message += " (try force update)"
 		}
 		return item
@@ -417,9 +437,15 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 		}
 	}
 	switch res.Status {
+	case update.StatusOffBranch:
+		item.Action, item.repoSkip = "skipped", "off-branch"
+		item.Message = install.OffBranchReason(res.Branch, res.TrackedBranch) + "; switch back to update it"
 	case update.StatusDirty:
-		item.Action = "skipped"
+		item.Action, item.repoSkip = "skipped", "dirty"
 		item.Message = "has uncommitted changes (use force to discard)"
+		if detail := res.DirtyDetail(); detail != "" {
+			item.Message += "; " + detail
+		}
 	case update.StatusUpToDate:
 		item.Action = "up-to-date"
 	default:
@@ -492,6 +518,10 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 	entry := s.skillsStore.GetByPath(name)
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
+	}
+	// A reinstall would drop the bundle ownership; the bundle updates its skills.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
 	}
 	modified := !force && entry.LocallyModified(skillPath, follow...)
 	if modified && !merge {
@@ -610,6 +640,10 @@ func (b *skillBatch) update(name string) updateResultItem {
 		return item
 	}
 	entry := b.s.skillsStore.GetByPath(name)
+	// In a batch a bundle skill is skipped like a modified one; its bundle updates it.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return updateResultItem{Name: name, Action: "skipped", Message: bErr.Error()}
+	}
 	if entry == nil || entry.RepoURL == "" {
 		skillPath := filepath.Join(b.s.cfg.EffectiveSkillsSource(), name)
 		return b.s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
@@ -631,7 +665,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 			continue
 		}
 		entry := s.skillsStore.GetByPath(name)
-		if entry == nil || entry.RepoURL != repoURL || entry.Branch != branch {
+		if entry == nil || entry.Bundle != "" || entry.RepoURL != repoURL || entry.Branch != branch {
 			continue
 		}
 		skillPath := filepath.Join(sourceDir, name)
@@ -745,6 +779,9 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 		entry := store.GetByPath(relName)
 		if entry == nil || entry.Source == "" {
 			return nil // continue walking into subdirectories
+		}
+		if entry.Bundle != "" {
+			return filepath.SkipDir // an unpacked plugin bundle updates its own skills
 		}
 		relPath, relErr := filepath.Rel(walkRoot, path)
 		if relErr == nil {

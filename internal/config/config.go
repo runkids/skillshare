@@ -112,11 +112,14 @@ type ResourceTargetConfig struct {
 	// Enabled set to false stops syncing skills to the target (skills only).
 	// The other fields are kept so switching it back restores them.
 	Enabled *bool `yaml:"enabled,omitempty"`
+	// ListingBudget is the skill listing limit in the Agent's own unit, such as
+	// Claude Code's skillListingBudgetFraction (skills only; see SkillListing).
+	ListingBudget *float64 `yaml:"listing_budget,omitempty"`
 }
 
 // IsEmpty reports whether all fields are zero-valued.
 func (r ResourceTargetConfig) IsEmpty() bool {
-	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil
+	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil && r.ListingBudget == nil
 }
 
 // IsEnabled reports whether the resource is synced; an unset Enabled means true.
@@ -160,6 +163,9 @@ type TargetConfig struct {
 	// CLI replaces the Agent's executable for plugin commands, for a compatible CLI such
 	// as omo for Pi: a name found on PATH or an absolute path.
 	CLI string `yaml:"cli,omitempty"`
+	// DataDir is the folder a Muse account's Muse reads as $XDG_DATA_HOME/muse, where it
+	// installs plugins. A Muse account without one gets no plugins.
+	DataDir string `yaml:"data_dir,omitempty"`
 
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`
@@ -175,8 +181,16 @@ type TargetConfig struct {
 	defaultTargetNaming string `yaml:"-"`
 	// derivedSkills and derivedAgents are the paths filled in from config_dir or the environment.
 	derivedSkills, derivedAgents string `yaml:"-"`
+	// loadedSkills and loadedAgents are the paths read from the file, kept as written.
+	loadedSkills, loadedAgents string `yaml:"-"`
+	// ownFolders keeps a plain target's files, scans and instruction file in its Agent's own
+	// directory while an account's shell points the tool's variable at the account; see
+	// inAccountShell and ownSpec.
+	ownFolders bool `yaml:"-"`
 	// projectRoot marks a target expanded from projects; see expandProjects.
 	projectRoot string `yaml:"-"`
+	// noSkills marks the target of a project that declares no skills.
+	noSkills bool `yaml:"-"`
 }
 
 // TargetInstructionsConfig is a user-set instruction file of a target. Path is
@@ -376,7 +390,7 @@ type ExtraConfig struct {
 	// File makes this a single-file extra: a plain filename inside the
 	// resolved source directory, synced to <target path>/<as or file>.
 	File    string              `yaml:"file,omitempty"`
-	Targets []ExtraTargetConfig `yaml:"targets"`
+	Targets []ExtraTargetConfig `yaml:"targets,omitempty"`
 }
 
 // GlobalSources overrides default source directories for global resources.
@@ -399,6 +413,7 @@ type Config struct {
 	// Ordinary Load removes this section through migrateSkillsToRegistry first.
 	legacySkills yaml.Node     `yaml:"-"`
 	Plugins      yaml.Node     `yaml:"plugins,omitempty"`
+	Bundles      yaml.Node     `yaml:"bundles,omitempty"`
 	Hooks        yaml.Node     `yaml:"hooks,omitempty"`
 	MCP          *MCPConfig    `yaml:"mcp,omitempty"`
 	Source       string        `yaml:"source,omitempty"`
@@ -419,23 +434,28 @@ type Config struct {
 	// Projects are project folders synced from this config, keyed by root as written.
 	Projects       map[string]ManagedProject `yaml:"projects,omitempty"`
 	projectOverlay *projectOverlay
-	Extras         []ExtraConfig       `yaml:"extras,omitempty"`
-	Ignore         []string            `yaml:"ignore,omitempty"`
-	Audit          AuditConfig         `yaml:"audit,omitempty"`
-	Hub            HubConfig           `yaml:"hub,omitempty"`
-	Log            LogConfig           `yaml:"log,omitempty"`
-	Backup         BackupConfig        `yaml:"backup,omitempty"`
-	Updates        UpdatesConfig       `yaml:"updates,omitempty"`
-	ContextBudget  ContextBudgetConfig `yaml:"context_budget,omitempty"`
-	TUI            *bool               `yaml:"tui,omitempty"` // nil = default true
-	GitLabHosts    []string            `yaml:"gitlab_hosts,omitempty"`
-	AzureHosts     []string            `yaml:"azure_hosts,omitempty"`
-	CNBHosts       []string            `yaml:"cnb_hosts,omitempty"`
-	GiteaHosts     []string            `yaml:"gitea_hosts,omitempty"`
+	// projectExtras are the extras of existing project folders, resolved by
+	// expandProjects. Save never writes them; EffectiveExtras adds them.
+	projectExtras []ExtraConfig
+	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
+	Ignore        []string            `yaml:"ignore,omitempty"`
+	Audit         AuditConfig         `yaml:"audit,omitempty"`
+	Hub           HubConfig           `yaml:"hub,omitempty"`
+	Log           LogConfig           `yaml:"log,omitempty"`
+	Backup        BackupConfig        `yaml:"backup,omitempty"`
+	Updates       UpdatesConfig       `yaml:"updates,omitempty"`
+	ContextBudget ContextBudgetConfig `yaml:"context_budget,omitempty"`
+	TUI           *bool               `yaml:"tui,omitempty"` // nil = default true
+	GitLabHosts   []string            `yaml:"gitlab_hosts,omitempty"`
+	AzureHosts    []string            `yaml:"azure_hosts,omitempty"`
+	CNBHosts      []string            `yaml:"cnb_hosts,omitempty"`
+	GiteaHosts    []string            `yaml:"gitea_hosts,omitempty"`
 
 	// ProjectsStorage is where a new project is saved: "shared" (config.yaml,
 	// the default) or "machine-local" (this machine's project registry).
 	ProjectsStorage string `yaml:"projects_storage,omitempty"`
+	// ProjectsGitExclude is the git_exclude of a project that does not set it.
+	ProjectsGitExclude bool `yaml:"projects_git_exclude,omitempty"`
 
 	// PreserveTildeOnSave folds $HOME prefixes back to ~ when serializing the
 	// config to YAML. Useful when the config is shared via dotfiles across
@@ -786,6 +806,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.
 	// Project candidates must not discard this raw section while loading in place.
@@ -853,8 +874,9 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	cfg.Sources.Skills = expandPath(cfg.Sources.Skills)
 	cfg.Sources.Agents = expandPath(cfg.Sources.Agents)
 	cfg.Sources.Extras = expandPath(cfg.Sources.Extras)
-	defaults := cfg.DefaultTargets()
+	defaults, accountShell := cfg.DefaultTargets(), cfg.accountShellSpecs()
 	for name, target := range cfg.Targets {
+		own, inShell := accountShell[name]
 		target.defaultTargetNaming = cfg.TargetNaming
 		if target.Skills != nil {
 			target.Skills.Path = expandPath(target.Skills.Path)
@@ -862,15 +884,29 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		if target.Agents != nil {
 			target.Agents.Path = expandPath(target.Agents.Path)
 		}
+		target.loadedSkills, target.loadedAgents = target.SkillsConfig().Path, target.AgentsConfig().Path
 		// Fallback to built-in default path for known targets without explicit path
 		if target.SkillsConfig().Path == "" {
 			if def, ok := defaults[name]; ok {
 				target.EnsureSkills().Path = expandPath(def.Path)
 				// Keep omitted OMP paths and environment defaults derived across saves.
-				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" {
+				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || followsConfigEnv(name) {
 					target.derivedSkills = target.SkillsConfig().Path
 				}
 			}
+		} else if moved := movedDefault(name, target.SkillsConfig().Path, !inShell, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
+			target.EnsureSkills().Path, target.derivedSkills = moved, moved
+		}
+		if moved := movedDefault(name, target.AgentsConfig().Path, !inShell, func(s targetSpec) string { return s.Agents.Global }); moved != "" {
+			target.EnsureAgents().Path, target.derivedAgents = moved, moved
+		}
+		if inShell {
+			// The account's shell points the tool's variable at the account: keep the plain
+			// target's agents and instruction file in the Agent's own directory too.
+			if path := normalizeTargetPath(own.Agents.Global); path != "" && target.AgentsConfig().Path == "" {
+				target.EnsureAgents().Path, target.derivedAgents = path, path
+			}
+			target.ownFolders = true
 		}
 		cfg.Targets[name] = target
 	}
@@ -965,6 +1001,7 @@ func (c *Config) cloneForSave() *Config {
 			tc.Path = fold(tc.Path)
 			tc.ConfigDir = fold(tc.ConfigDir)
 			tc.CLI = fold(tc.CLI)
+			tc.DataDir = fold(tc.DataDir)
 			if tc.Skills != nil {
 				skills := *tc.Skills
 				skills.Path = fold(skills.Path)

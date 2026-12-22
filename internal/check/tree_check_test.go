@@ -4,9 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/testutil"
 )
 
 func TestParseLsTreeOutput(t *testing.T) {
@@ -313,5 +315,31 @@ func TestFetchRemoteTreeHashes_IgnoresCallerGitDir(t *testing.T) {
 	out, _ := exec.Command("git", "config", "--file", filepath.Join(host, ".git", "config"), "core.bare").Output()
 	if string(out) != "false\n" {
 		t.Errorf("caller repository core.bare = %q, want false", out)
+	}
+}
+
+// check lists skills from the tree alone: it must skip what install skips
+// (target dot-dirs, what .skillignore hides) or those would all look new.
+func TestFetchRemoteTreeHashes_SkillPaths(t *testing.T) {
+	orig := install.TargetDotDirs
+	install.TargetDotDirs = map[string]bool{".claude": true}
+	t.Cleanup(func() { install.TargetDotDirs = orig })
+
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	skill := "---\nname: s\n---\n"
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{
+		"skills/a/SKILL.md":         skill,
+		"skills/b/SKILL.md":         skill,
+		".claude/skills/c/SKILL.md": skill,
+		"drafts/d/SKILL.md":         skill,
+		".skillignore":              "drafts/\n",
+	})
+	trees := FetchRemoteTreeHashes("file://"+remote, install.ParseOptions{})
+	if trees == nil || !trees.SkillPathsKnown {
+		t.Fatalf("trees = %+v, want known skill paths", trees)
+	}
+	if want := []string{"skills/a", "skills/b"}; !reflect.DeepEqual(trees.SkillPaths, want) {
+		t.Errorf("skill paths = %v, want %v", trees.SkillPaths, want)
 	}
 }

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: Give a new teammate the organization and project skills across Claude Code, Codex and Pi with an onboarding script and a committed project config and lockfile.
 ---
 
 # Recipe: Team Onboarding

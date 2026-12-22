@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: A command cheat sheet for skillshare covering skill, target, extras, agent and plugin management, sync operations, common workflows, key paths and shared flags.
 ---
 
 # Quick Reference
@@ -86,6 +87,7 @@ Command cheat sheet for skillshare.
 | `plugin enable [name] --target codex` | Select a target for the next sync |
 | `plugin disable [name] --target codex` | Deselect a target for the next sync |
 | `plugin remove [name]` | Uninstall managed bindings and remove definitions |
+| `plugin prune --target omp` | Remove OMP marketplaces and cache that earlier updates left behind and nothing uses |
 | `sync plugins [name]` | Apply plugin sync selection; alias for `plugin sync` |
 
 Targets: Claude Code, Codex, Cursor, Antigravity (`agy`), Pi, and OpenCode.
@@ -93,7 +95,7 @@ Project mode supports Claude, Antigravity, Pi, and OpenCode.
 
 Enable/disable only saves the selection. The next plugin sync installs selected
 bindings or uninstalls deselected bindings while retaining their definitions.
-Plugins are excluded from `sync --all`. Use `--dry-run --json` to preview mutations;
+Plugins are excluded from `sync --all` unless you add `--plugins`. Use `--dry-run --json` to preview mutations;
 use `--no-tui` with explicit inputs for automation. See [plugin](../reference/commands/plugin.md)
 for native client requirements and supported targets.
 
@@ -105,7 +107,7 @@ for native client requirements and supported targets.
 | `sync mcp` | Sync MCP connection settings |
 | `hooks list` | List managed native hooks |
 | `sync hooks` | Sync native hooks without executing them |
-| `sync --all` | Sync skills + agents + extras + MCP + hooks (excludes plugins) |
+| `sync --all` | Sync skills + agents + extras + MCP + hooks (plugins only with `--plugins`) |
 | `collect <target>` | Collect skills from target to source |
 | `collect --all` | Collect from all targets |
 | `backup [target]` | Create backup |
@@ -124,6 +126,7 @@ for native client requirements and supported targets.
 | `analyze` | Analyze context window usage (interactive TUI) |
 | `analyze --filter <text>` | Filter skills by name/path substring |
 | `analyze --json` | Context usage as JSON |
+| `analyze --fail-on <severity>` | Exit 1 on lint issues at that severity (`error` or `warning`) or worse |
 | `doctor` | Diagnose issues |
 | `doctor --json` | Diagnose issues (JSON output for CI) |
 | `log` | View operations and audit logs |

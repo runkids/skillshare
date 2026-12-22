@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plug } from 'lucide-react';
 import type { MCPBackup } from '../../api/mcp';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { PageSkeleton } from '../Skeleton';
@@ -49,11 +49,9 @@ export default function MCPBackups() {
         />
       ) : (
         [...groups.values()].map((group) => (
-          <div key={`${group[0].target}\n${group[0].path}`} className="ss-list">
+          <div key={`${group[0].target}\n${group[0].path}`} className="ss-list @container">
             <div className="ss-gh !min-h-12">
-              <span className="ss-at">
-                <AgentIcon target={group[0].target} size={16} />
-              </span>
+              <AgentTile target={group[0].target} iconSize={16} />
               <span className="font-semibold">{targetLabel(group[0].target)}</span>
               <span className="min-w-0 flex-1 truncate font-mono text-ink-3" title={group[0].path}>
                 {shortenHome(group[0].path)}
@@ -66,8 +64,8 @@ export default function MCPBackups() {
               const taken = when(b);
               const changes = mcpChanges(b.servers);
               return (
-                <div key={b.id} className="ss-r">
-                  <span className="flex w-[200px] shrink-0 flex-col gap-px">
+                <div key={b.id} className="ss-r flex-wrap gap-y-1.5 @2xl:flex-nowrap">
+                  <span className="flex min-w-0 flex-1 flex-col gap-px @2xl:w-[200px] @2xl:flex-none">
                     <span className="text-[13px] font-semibold">
                       {formatRelativeTime(taken, locale)}
                     </span>
@@ -75,7 +73,8 @@ export default function MCPBackups() {
                       {formatDateTime(taken, locale, { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
                   </span>
-                  <span className="min-w-0 flex-1 text-[13px] text-ink-2">
+                  {/* Narrow: a second line under the time. */}
+                  <span className="order-last w-full text-[13px] text-ink-2 @2xl:order-none @2xl:w-auto @2xl:min-w-0 @2xl:flex-1">
                     {changes.length === 0
                       ? t('backup.mcp.noChanges')
                       : changes.map((c, i) => (

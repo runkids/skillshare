@@ -70,6 +70,24 @@ func TestListProject_TrackedRepo_ShowsSkills(t *testing.T) {
 	result.AssertOutputContains(t, "tracked")
 }
 
+func TestListProject_LocalFilterExcludesTrackedMembers(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.CreateProjectSkill(root, "local-only", map[string]string{"SKILL.md": "# Local"})
+	repo := createMultiSkillGitRepo(t, sb, "team", []string{"foo"})
+	sb.RunCLIInDir(root, "install", "-p", "file://"+repo, "--track", "--name", "team").AssertSuccess(t)
+
+	tracked := sb.RunCLIInDir(root, "list", "-p", "--type", "tracked", "--json")
+	tracked.AssertSuccess(t)
+	tracked.AssertOutputContains(t, "_team/foo")
+
+	local := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
+	local.AssertSuccess(t)
+	local.AssertOutputContains(t, "local-only")
+	local.AssertOutputNotContains(t, "_team")
+}
+
 func TestListProject_AutoDetectsMode(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -81,7 +99,9 @@ func TestListProject_AutoDetectsMode(t *testing.T) {
 	result.AssertOutputContains(t, "Skills · project")
 }
 
-func TestListProject_PartialInit_RepairsMissingConfig(t *testing.T) {
+// list only reads, so it leaves a partial project alone and points to init,
+// which repairs the missing config.
+func TestListProject_PartialInit_InitRepairsMissingConfig(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -93,11 +113,15 @@ func TestListProject_PartialInit_RepairsMissingConfig(t *testing.T) {
 		t.Fatalf("mkdir project target dir: %v", err)
 	}
 
-	result := sb.RunCLIInDir(projectRoot, "list", "-p")
-	result.AssertSuccess(t)
-	result.AssertOutputContains(t, "No skills installed")
-
 	cfgPath := filepath.Join(projectRoot, ".skillshare", "config.yaml")
+	result := sb.RunCLIInDir(projectRoot, "list", "-p")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "project not initialized: run 'skillshare init -p' first")
+	if sb.FileExists(cfgPath) {
+		t.Fatal("list wrote a config into the partial project")
+	}
+
+	sb.RunCLIInDir(projectRoot, "init", "-p").AssertSuccess(t)
 	if !sb.FileExists(cfgPath) {
 		t.Fatalf("expected repaired config file at %s", cfgPath)
 	}

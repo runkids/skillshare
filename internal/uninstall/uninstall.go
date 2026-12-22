@@ -37,6 +37,11 @@ type Options struct {
 	Store        *install.MetadataStore // pruned and saved to SourceDir
 	GitignoreDir string                 // "" skips .gitignore cleanup
 	Force        bool                   // skip the dirty check of tracked repos
+	// BundleDeclared reports whether bundles: still declares the named unpacked
+	// plugin bundle. It is called only for a skill that records an owner. Nil
+	// skips the ownership check, which the bundle service itself relies on to
+	// trash the skills it owns.
+	BundleDeclared func(bundle string) bool
 }
 
 // ErrDirty refuses a tracked repo with uncommitted changes.
@@ -50,6 +55,18 @@ var ErrNotDeclared = errors.New("no tracked repository declaration")
 
 // ErrCheckoutRestored refuses a stale metadata-only selection, even with force.
 var ErrCheckoutRestored = errors.New("checkout now exists; refresh and confirm checkout removal")
+
+// BundleSkillError refuses a skill that a declared unpacked plugin bundle owns:
+// the next bundle update would install it again. Force does not override it.
+type BundleSkillError struct {
+	Name   string // source-relative slash path of the skill
+	Bundle string
+}
+
+func (e *BundleSkillError) Error() string {
+	return fmt.Sprintf("skill %q comes from unpacked plugin bundle %q and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name %s --skills <the skills to keep>",
+		e.Name, e.Bundle, e.Bundle)
+}
 
 // StatusError refuses a tracked repo whose git status could not be read.
 type StatusError struct{ Err error }
@@ -166,10 +183,39 @@ func Run(items []Item, o Options) Outcome {
 	return out
 }
 
+// BundleSkills lists the skills at or below the item that a still-declared
+// unpacked plugin bundle owns. A skill whose bundle is no longer declared, for
+// example after plugin remove kept an edited copy, is not listed.
+func BundleSkills(item Item, o Options) []BundleSkillError {
+	if item.MetadataOnly || o.Store == nil || o.BundleDeclared == nil {
+		return nil
+	}
+	var owned []BundleSkillError
+	declared := map[string]bool{}
+	for _, key := range o.Store.KeysUnder(item.Name) {
+		entry := o.Store.Get(key)
+		if entry == nil || entry.Bundle == "" {
+			continue
+		}
+		d, ok := declared[entry.Bundle]
+		if !ok {
+			d = o.BundleDeclared(entry.Bundle)
+			declared[entry.Bundle] = d
+		}
+		if d {
+			owned = append(owned, BundleSkillError{Name: filepath.ToSlash(install.KeyToRelPath(key, entry)), Bundle: entry.Bundle})
+		}
+	}
+	return owned
+}
+
 // checkMoveOut refuses an item that may not leave the source: one behind a
-// link the policy does not allow, or one inside a tracked repo's checkout.
-// Force skips neither.
+// link the policy does not allow, one inside a tracked repo's checkout, or one
+// that holds a skill an unpacked plugin bundle owns. Force skips none.
 func checkMoveOut(item Item, o Options) error {
+	if owned := BundleSkills(item, o); len(owned) > 0 {
+		return &owned[0]
+	}
 	if err := sourcefs.CheckSkillMoveOut(o.SourceDir, item.Path, o.Follow); err != nil {
 		return err
 	}

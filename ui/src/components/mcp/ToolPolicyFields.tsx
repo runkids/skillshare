@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Check, Download, RefreshCw, Search, X } from 'lucide-react';
+import { Check, CircleAlert, Download, RefreshCw, Search, X } from 'lucide-react';
 import { mcpApi, type MCPMutation, type MCPToolPolicy } from '../../api/mcp';
 import { mcpCheckApi } from '../../api/mcpCheck';
 import { queryKeys } from '../../lib/queryKeys';
@@ -234,7 +234,7 @@ export default function ToolPolicyFields({
           <InfoTip label={t('mcp.tools.info')} content={t('mcp.tools.hint')} />
           <span className="ml-1 text-[13px] text-ink-3">{summary}</span>
         </div>
-        <div className="overflow-hidden rounded-xl border border-line-2 bg-surface">
+        <div className="overflow-hidden rounded-lg border border-line-2 bg-surface">
           {names ? (
             <>
               <div className="flex h-10 items-center gap-3 border-b border-line px-3.5">
@@ -313,11 +313,20 @@ export default function ToolPolicyFields({
           ) : (
             <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               {loaded.error ? (
-                <span className="flex items-center gap-0.5 text-[13px] text-bad">
-                  {loaded.error}
-                  {loaded.detail && (
-                    <InfoTip label={t('mcp.tools.probeDetails')} content={loaded.detail} />
-                  )}
+                <span className="flex min-w-0 items-start gap-2 text-[13px] text-bad">
+                  <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {/* The server's own words show as they are, so the cause can be read without hovering. */}
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span>{loaded.error}</span>
+                    {loaded.detail && (
+                      <span
+                        className="line-clamp-2 font-mono text-xs break-all text-ink-3"
+                        title={loaded.detail}
+                      >
+                        {loaded.detail}
+                      </span>
+                    )}
+                  </span>
                 </span>
               ) : (
                 <span className="text-[13px] text-ink-3">

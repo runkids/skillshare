@@ -48,6 +48,28 @@ func TestLeakedSkills_AccountTarget(t *testing.T) {
 	}
 }
 
+// An account naming its Agent by an alias (oh-my-pi for omp) follows the
+// Agent's rule for same-named skills.
+func TestLeakedSkills_AccountAgentAlias(t *testing.T) {
+	discovered := []DiscoveredSkill{
+		{FlatName: "shared"},
+		{FlatName: "claude-only", Targets: []string{"claude"}},
+	}
+	dir := t.TempDir()
+	targets := map[string]config.TargetConfig{
+		"omp-work": {
+			Agent:     "oh-my-pi",
+			ConfigDir: filepath.Join(dir, "omp-work"),
+			Skills:    &config.ResourceTargetConfig{Path: filepath.Join(dir, "omp-work", "skills")},
+		},
+		"claude": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "claude")}},
+	}
+	leaked, known := LeakedSkills("omp-work", "claude", targets, "merge", discovered)
+	if !known || !slices.Equal(leaked, []string{"claude-only"}) {
+		t.Errorf("LeakedSkills = %v, %v; want [claude-only], true", leaked, known)
+	}
+}
+
 func TestLeakedSkills_NoneWhenScannerGetsEverySkill(t *testing.T) {
 	discovered := []DiscoveredSkill{{FlatName: "shared"}}
 	leaked, known := LeakedSkills("opencode", "claude", leakTargets(t, "opencode"), "merge", discovered)
@@ -88,17 +110,12 @@ func TestLeakedSkills_CountsLocalSkillsInWriterFolder(t *testing.T) {
 }
 
 func TestLeakedSkills_CountsSkillsStandardNamingSkips(t *testing.T) {
-	// Two skills named dev collide in opencode's standard folder, so sync skips
-	// both there; claude's filter keeps one, which opencode then loads from it.
+	// dev's name: does not match its folder, so opencode's standard naming skips
+	// it; claude's flat naming keeps it, and opencode then loads it from there.
 	src := t.TempDir()
-	discovered := []DiscoveredSkill{
-		createTempSkill(t, src, "frontend/dev", "dev"),
-		createTempSkill(t, src, "backend/dev", "dev"),
-	}
+	discovered := []DiscoveredSkill{createTempSkill(t, src, "frontend/dev", "web-dev")}
 	targets := leakTargets(t, "opencode")
 	targets["opencode"].Skills.TargetNaming = "standard"
-	targets["claude"].Skills.TargetNaming = "standard"
-	targets["claude"].Skills.Include = []string{"frontend/dev"}
 
 	leaked, known := LeakedSkills("opencode", "claude", targets, "merge", discovered)
 	if !known || !slices.Equal(leaked, []string{"frontend/dev"}) {

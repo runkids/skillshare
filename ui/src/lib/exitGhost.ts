@@ -27,6 +27,10 @@ export function exitGhost(leave: Leave) {
         ghost.removeAttribute('aria-modal'); // so code looking for the open dialog skips the copy
         // .ss-ghost freezes the copy's own entrances, which inserting it would replay.
         ghost.classList.add('ss-ghost');
+        // A copy is never shown as a popover, and a popover not shown is not drawn: the copy and a
+        // layer it holds (an editor expanded to the window) fade as ordinary layers.
+        for (const el of [ghost, ...ghost.querySelectorAll('[popover]')])
+          el.removeAttribute('popover');
         // Its ids and label targets would otherwise also name the live layer that replaces it.
         for (const el of [ghost, ...ghost.querySelectorAll('[id], [for]')]) {
           el.removeAttribute('id');

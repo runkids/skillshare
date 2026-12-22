@@ -127,12 +127,70 @@ describe('projects and hooks', () => {
     expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'pending', count: 1 });
   });
 
+  it("counts a project's own extras, which make it more than idle", () => {
+    const [a] = projectRows(
+      {
+        ...list,
+        projects: list.projects.map((p) => ({
+          ...p,
+          extras: [{ name: 'instructions', source: '/x', targets: [p.path] }],
+        })),
+      },
+      undefined,
+      undefined,
+    );
+    const diff = (name: string, items: { action: string; file: string; reason: string }[]) => ({
+      name,
+      target: '/t',
+      mode: 'merge',
+      synced: items.length === 0,
+      items,
+    });
+
+    expect(projectHealth(a, [], undefined, undefined, [diff('a@instructions', [])])).toEqual({
+      state: 'synced',
+      count: 0,
+    });
+    expect(
+      projectHealth(a, [], undefined, undefined, [
+        diff('a@instructions', [{ action: 'create', file: 'AGENTS.md', reason: 'missing' }]),
+        diff('ab@instructions', [{ action: 'create', file: 'AGENTS.md', reason: 'missing' }]),
+      ]),
+    ).toEqual({ state: 'pending', count: 1 });
+  });
+
   it('reports a conflict in the projects hook files', () => {
     const hooks = inventory({ '/home/u/a': {} }, [
       { target: 'codex', path: '/p', name: 'lint', root: '/home/u/a', action: 'conflict' },
     ]);
     const [a] = projectRows(list, undefined, hooks);
     expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
+  });
+
+  it('does not call a project with a broken hook synced', () => {
+    const hooks = {
+      ...inventory({ '/home/u/a': {} }),
+      plan: null,
+      source: {
+        ...inventory({ '/home/u/a': {} }).source,
+        problems: [{ name: 'memory', project: '/home/u/a', message: 'x' }],
+      },
+    } as HookInventory;
+    const [a] = projectRows(list, undefined, hooks);
+    expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
+  });
+
+  it('does not call a project synced while a global hook holds every hooks sync', () => {
+    const hooks = {
+      ...inventory({ '/home/u/a': {} }),
+      plan: null,
+      source: {
+        ...inventory({ '/home/u/a': {} }).source,
+        problems: [{ name: 'memory', message: 'x' }],
+      },
+    } as HookInventory;
+    const [a] = projectRows(list, undefined, hooks);
+    expect(projectHealth(a, [], undefined, hooks).state).not.toBe('synced');
   });
 });
 

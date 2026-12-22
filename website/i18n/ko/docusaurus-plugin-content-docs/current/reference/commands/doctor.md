@@ -132,19 +132,21 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
 
 각 target은 **skills**와 **agents**(agent가 구성된 경우)에 대한 하위 항목을 보여줍니다:
 - Skills: 경로, sync 모드, sync 상태, shared/local 개수
-  - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름이거나 이름 충돌)은 제외한다
+  - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름)은 제외한다
 - Agents: sync mode, linked 개수, drift 탐지. Developer Mode가 없는 Windows에서는 `merge`가 `copy`로 표시되며, 최신 상태의 관리되는 복사본은 linked로 집계됩니다. skillshare가 소유하지 않는 내용이 같은 로컬 파일은 유지됩니다. copy fallback에서 agent 개수는 이를 `local preserved`로 따로 표시합니다(예: `0/1 linked, 1 local preserved`).
 - 깨진 symlink 없음
 - 의도치 않은 local 충돌에 대한 중복 skill 검사:
   - `merge` 모드: 건너뜀 (local skill은 예상된 것)
   - `copy` 모드: manifest로 관리되는 복사본은 무시하며, local 충돌 복사본만 경고
-- 유효한 include/exclude glob 패턴
+- 공유된 skill 이름: `standard` 또는 `prefixed` 명명에서 target이 sync하는 두 skill의 `name:`이 같은 경우. sync는 각각 전체 경로 이름을 쓰지만, 이름으로 skill을 읽는 도구는 하나만 읽을 수 있으므로 doctor가 경고하고 목록을 보여 줍니다
+- Skill과 Agent의 include/exclude filter: 잘못된 glob 패턴은 오류입니다. source의 어떤 항목에도 일치하지 않는 `include` 패턴과, `include`가 고른 항목을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["t*"]`)는 경고이며, target이 아무것도 받지 못하므로 target 이름이 함께 표시됩니다. `--json`은 이를 `skills_filter_<target>`와 `agents_filter_<target>` 검사로 보고합니다
+- `include`와 `*`로만 이루어진 `exclude` 패턴(예: `exclude: ["*"]`)을 함께 쓰면 sync가 그 target을 거부하므로 오류입니다
 - Naming과 mode: copy 이외의 mode에서 `prefixed`로 결정되는 target은 sync가 건너뛰므로 오류로 표시됩니다
 - 해당하는 경우 target별 호환성 힌트 (info 수준) (예시 target 우선순위: `cursor` → `antigravity` → `copilot` → `opencode`; 이 target들이 없으면 힌트 없음)
 
 ### Path Overlap
 
-Doctor는 런타임 피커에 도달하기 전에 두 가지 종류의 중복 skill 위험을 표시합니다:
+Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 skill 위험을 표시합니다:
 
 **`shared_target_paths`** — 두 개 이상의 활성화된 target이 동일한 기본 경로로 귀결될 때 발생합니다. 흔한 원인: `universal`과 `~/.agents/skills`에 쓰는 도구(예: `warp`, `witsy`)를 동시에 활성화한 경우.
 
@@ -165,6 +167,8 @@ Doctor는 런타임 피커에 도달하기 전에 두 가지 종류의 중복 sk
 
 등록된 프로젝트의 target(`<project>@<tool>`)에는 개별 skill 스위치가 없습니다. 프로젝트의 skills 설정이 모든 target에 적용되기 때문입니다. 이 경우 명령은 해당 도구만 프로젝트에서 빼는 `skillshare project edit <root> --target <나머지 도구>`이며, 그 target이 프로젝트의 유일한 target이면 `skillshare project edit <root> --no-skills`입니다.
 
+skill을 선언하지 않은 프로젝트도 각 도구의 target을 가지며, sync할 때마다 다른 target이 그 폴더에 만든 링크를 prune합니다. 이런 target이 폴더를 공유하면 doctor는 "different settings" 대신 이를 알리고, 프로젝트의 target을 남긴 채 나머지를 멈추도록 제안합니다. 공유 경로가 이 종류뿐이면 메시지는 중복 skill을 경고하지 않습니다.
+
 **`cross_target_discovery`** — 활성화된 target의 런타임이 다른 활성화된 target이 쓰는 디렉터리도 스캔하도록 문서화되어 있을 때 발생합니다. 예를 들어 이전 설정이 남아 있어 `codex`가 여전히 legacy 경로인 `~/.codex/skills`를 가리키는 반면, `universal`은 `~/.agents/skills`에 쓰고 Codex는 이 경로도 읽습니다. 둘 다 활성화하면 Codex가 자신의 콘텐츠에 더해 universal의 콘텐츠까지 보게 됩니다.
 
 ```text
@@ -183,7 +187,7 @@ OpenCode는 `~/.claude/skills`, `~/.agents/skills`, 자신의 폴더 사이에�
 
 `claude` 같은 쓰기 쪽이 symlink mode를 쓰고 `opencode`는 쓰지 않으면 그 폴더가 source 자체이므로, OpenCode가 거기서 어떤 skill을 불러오는지 판단할 수 없어 일반 경고를 표시합니다.
 
-해결: 해당 skill을 `opencode`에도 동기화하거나, OpenCode를 실행하는 환경에 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`(`.agents/skills`도 건너뛰려면 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`)을 설정합니다. skillshare는 자신의 환경만 볼 수 있습니다. skillshare를 실행하는 환경에도 이 변수를 설정하면 `doctor`, `sync`, dashboard는 해당 폴더를 건너뛴 것으로 처리하고, `doctor`는 이를 표시합니다:
+해결: `opencode`가 받는 skill이 모두 그것이 읽는 폴더에도 동기화된다면 Skills 동기화를 끕니다(`skillshare target opencode --skills=false` 또는 대시보드 대상 페이지의 **opencode에 Skills 동기화** 스위치). 그러면 그 폴더의 skill을 사용하며, suggestion도 그렇게 안내합니다. 그렇지 않다면 해당 skill을 `opencode`에도 동기화합니다. 어느 경우든 대신 OpenCode를 실행하는 환경에 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`(`.agents/skills`도 건너뛰려면 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`)을 설정합니다. skillshare는 자신의 환경만 볼 수 있습니다. skillshare를 실행하는 환경에도 이 변수를 설정하면 `doctor`, `sync`, dashboard는 해당 폴더를 건너뛴 것으로 처리하고, `doctor`는 이를 표시합니다:
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -191,13 +195,49 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OpenCode를 다른 환경(예: 데스크톱 런처)에서 실행한다면 그쪽에도 변수를 설정하세요.
 
-`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`의 경우 각 target이 받는 skill도 확인합니다.
+OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 사이에서 이름이 같은 skill을 하나만 남기므로 같은 검사가 적용됩니다. `universal`의 폴더나 project에서는 `claude`의 폴더에서 로드하는 skill 중 자신의 폴더에 없는 것만 경고합니다. OMP는 `skills.enableClaudeUser` 설정이 켜져 있을 때만 `~/.claude/skills`를 읽고 기본값은 꺼져 있으므로, skillshare는 그 폴더를 세지 않습니다.
+
+JCode(`jcode`)도 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`, 자신의 폴더 사이에서 이름이 같은 skill을 하나만 남기므로 같은 검사가 적용됩니다. `universal`의 폴더나 project에서는 `claude`의 폴더에서 로드하는 skill 중 자신의 폴더에 없는 것만 경고합니다.
+
+`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`, `omp`, `claw`, `jcode`의 경우 각 target이 받는 skill도 확인합니다.
+
+전역 모드에서 `cross_target_discovery`는 [등록된 프로젝트](./project.md)의 각 target도, 그 도구가 해당 프로젝트 안에서 읽는 폴더와 대조해 확인합니다. 예를 들어 `app@goose`는 `app@claude`가 쓰는 `.claude/skills`를 읽습니다. 전역 `sync`와 대시보드도 이 겹침을 셉니다. 폴더를 공유하는 도구들은 하나의 target이 되며, 그 target은 각 도구가 읽는 것을 모두 읽습니다. 이름마다 skill 하나만 유지하는 것으로 보는 것은 모든 도구가 그럴 때뿐입니다. 프로젝트의 target은 단독으로 제거할 수 없으므로, 제안은 위에서 설명한 대로 그 도구를 프로젝트에서 빼는 방법을 안내합니다.
+
+**`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다. [다른 계정 target](../targets/configuration.md#agent-config-dir)은 자체 이름으로 검사합니다. Agent가 읽는 폴더를 읽되 기본 계정의 skill 폴더 대신 자신의 config 디렉터리의 skill 폴더를 읽고, project 폴더는 Agent와 같습니다.
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+해결 방법: 각 쌍 중 하나의 이름(폴더 이름과 SKILL.md의 `name:`)을 바꾸거나, include/exclude 필터로 하나를 해당 폴더에서 제외하세요.
+
+**`project_git_exclude`** — global 모드에서 [등록된 project](./project.md)의 [`git_exclude`](./project.md#git-exclude)가 켜져 있을 때 실행됩니다. Git 작업 트리 밖에 있는 project 폴더와, 저장소가 이미 추적하고 있어 `info/exclude`로 숨길 수 없는 배치 경로에 대해 경고합니다. 해당하는 project가 없으면 이 검사는 실행되지 않습니다.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+해결 방법: 커밋하지 않을 파일이면 추적을 중단하고(`git rm --cached`), 유지하려면 변경 사항이 `git status`에 표시되는 것을 감수하세요.
 
 ### Version
 
 - CLI 버전
 - skillshare skill 버전 (더 새로운 skill이 공개되면 경고, `skillshare upgrade --skill`; `.skillignore`가 비활성화한 경우에도 경고, `skillshare enable skillshare`)
 - 사용 가능한 업데이트 확인
+
+### 중복 설치 {#duplicate-installs}
+
+branch와 관계없이 같은 repository와 경로에서 하나의 skill이 두 번 이상 설치되어 있으면 경고합니다. 예를 들어 최상위에 한 번, 그룹 폴더 안에 한 번 설치된 경우입니다. 각 복사본은 자체 폴더와 이름을 가지므로 모든 복사본이 모든 target에 동기화되며, 한 복사본의 이름으로 작성한 target exclude는 다른 복사본에는 적용되지 않습니다.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+제안되는 `skillshare disable`은 각 skill의 첫 번째 복사본을 남기며, 폴더 안에 있는 복사본이 있으면 그것을 남깁니다. 비활성화된 복사본, tracked repository, 로컬 skill은 세지 않으므로 각 skill의 복사본이 하나만 활성화되어 있으면 경고가 사라집니다. 대시보드의 Skills 페이지에서도 skill마다 같은 선택을 할 수 있으며, 먼저 복사본의 파일을 비교할 수 있습니다.
 
 ### Skill Integrity
 
@@ -255,6 +295,7 @@ plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌
 - Skill 수준 `targets:` 필드 검증 (알 수 없는 target 이름에 대해 경고)
 - 마지막 backup 타임스탬프 (global mode)
 - Trash 상태 (항목 수, 총 용량, 가장 오래된 항목의 경과 시간)
+- Skill 목록 한도(global mode): state 디렉터리의 `listing/pending.json` 저널이나 `listing/state.json` 기록을 읽을 수 없으면 오류이며, 복구할 때까지 모든 global `sync`가 Agent의 [목록 키](./sync.md#skill-listing-limits)를 쓰지 못합니다. 그렇지 않으면 skillshare가 키를 썼을 때 그 개수를 표시합니다
 - target 내 깨진 symlink. 대상을 사용할 수 없는 source 링크(마운트되지 않은 드라이브) 뒤의 target 링크는 prune 제안 없이 `N links behind an unavailable source link, kept until it is back`이라는 warning으로 따로 보고됩니다. `sync`는 이를 의도적으로 유지하며, `doctor --json`에서 `broken_symlinks` 검사는 `error` 대신 `warning`입니다.
 
 :::note Project Mode
@@ -303,6 +344,8 @@ skillshare sync  # 고아 symlink를 정리함
 ```
 
 해당 줄이 대신 `behind an unavailable source link, kept until it is back`이라고 표시되면, 그 skill은 대상이 사라진 [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤에 있는 것입니다. prune할 것은 없습니다. 드라이브를 마운트하거나 checkout을 복구한 뒤 `skillshare sync`를 실행하세요.
+
+따라가는 source 링크를 사용할 수 없는 동안 `sync`는 아무것도 prune하지 않습니다. 그래서 원래 prune될 깨진 링크는 `broken symlink kept while a source link is unavailable`로 error 대신 warning으로 보고됩니다. 링크가 돌아오면 `sync`가 제거합니다.
 
 해당 줄이 `broken link skillshare did not create, kept`라고 표시되면, 그 링크는 source 밖을 가리키고 manifest에 기록되어 있지 않으므로 다른 도구나 사용자가 만든 것입니다. `sync`는 이 링크를 그대로 두며, `doctor --json`의 `broken_symlinks` 검사는 `error`가 아니라 `warning`이 됩니다. 필요 없는 링크라면 직접 삭제하세요. manifest에 기록된 이름의 깨진 링크는 source의 어떤 skill도 그 이름을 쓰지 않게 되면 `sync`가 제거하므로 broken symlink로 보고됩니다.
 
@@ -391,6 +434,8 @@ skillshare doctor --json
 
 일부 warning 검사(예: `shared_target_paths`, `cross_target_discovery`)에는 실행 가능한 해결 단계를 담은 선택적 `suggestions` 배열도 포함됩니다. 제안할 내용이 없으면 이 필드는 생략됩니다.
 
+`cross_target_discovery`는 겹침을 선택적 `overlaps` 배열에도 나열합니다. 대상이 추가로 읽는 폴더마다 한 항목이며, `scanner`, 쓰는 쪽 `targets`, `path`, 거기서 불러오는 `skills`, 그것을 알 수 없을 때의 `unknown`, scanner의 Skills 동기화를 꺼도 skill이 빠지지 않을 때의 `turn_off_skills`, 환경 변수로 도구가 그 폴더를 건너뛸 때의 `skip_var`를 담습니다. `details`의 마지막 줄들은 같은 겹침을 하나씩 설명합니다.
+
 ### Exit Codes
 
 | 조건 | Exit Code |
@@ -409,7 +454,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-web dashboard(`skillshare ui`)의 **Health Check** 페이지는 필터 토글과 펼칠 수 있는 상세 정보가 포함된 `doctor --json`의 시각화 버전을 제공합니다.
+web dashboard(`skillshare ui`)의 **Settings** 아래 **Health** 탭은 `doctor --json`과 같은 검사를 영역별로 나열하고 필터 토글을 제공합니다. 끊어진 링크마다 bundled reference가 하나씩 보고되는 것처럼 여러 번 보고된 검사는 한 항목으로 표시되며, 선택하면 모든 결과를 파일별로 묶어 보여 줍니다. 페이지는 결과가 아니라 검사를 세므로 합계가 `doctor` 요약보다 적을 수 있습니다.
 :::
 
 ## 참고

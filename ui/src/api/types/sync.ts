@@ -44,6 +44,8 @@ export interface ContextCostWarning {
   actual: number;
   budget: number;
   top_offenders: ContextCostOffender[];
+  /** Skills of the target not loaded lately; set when the last analyze counted them. */
+  unused?: { days: number; unused_skills: number; unused_tokens: number };
 }
 
 export interface ContextCost {
@@ -66,6 +68,8 @@ export interface SyncTargetFailure {
   message: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
 
 export interface SyncResponse extends IgnoreSources {
@@ -73,11 +77,31 @@ export interface SyncResponse extends IgnoreSources {
   warnings?: string[];
   /** Targets whose include filter selects no skill */
   unmatched?: UnmatchedInclude[];
+  shared_names?: SharedName[] | null;
   failed?: SyncTargetFailure[];
   folder_conflicts?: FolderConflict[];
-  /** Targets whose skills path overlaps another's in a way folder_conflicts doesn't explain. */
-  path_overlap?: number;
+  /** How targets' skills folders overlap: who reads whose folder, or who shares one. */
+  path_overlaps?: PathOverlap[] | null;
   context_cost?: ContextCost;
+  /** Agent settings that hold skill listing limits, when the sync planned or made changes to them. */
+  listing_settings?: ListingSettings;
+}
+
+/** The native keys a sync writes skill listing limits to. */
+export interface ListingSettings {
+  changes: ListingChange[];
+  /** False for a dry run, and for a run that failed before writing. */
+  applied: boolean;
+}
+
+export interface ListingChange {
+  targets: string[];
+  file: string;
+  key: string;
+  /** conflict is also reported in `warnings`. */
+  action: 'add' | 'update' | 'remove' | 'unchanged' | 'conflict';
+  value?: string;
+  current?: string;
 }
 
 /** A target whose include filter selects no skill. */
@@ -92,6 +116,32 @@ export interface UnmatchedInclude {
   all: boolean;
 }
 
+/** A name skills share on a target, so all but a top-level one sync under their full path names. */
+export interface SharedName {
+  target: string;
+  name: string;
+  paths: string[];
+  /** Their SKILL.md names match, so a tool that loads skills by name may load only one */
+  same_name: boolean;
+}
+
+/** A target that also reads a folder other targets sync to, or (no scanner) targets syncing to one folder. */
+export interface PathOverlap {
+  scanner?: string;
+  targets: string[];
+  path: string;
+  /** What scanner loads from path that is not synced to it */
+  skills?: string[];
+  /** The skills it loads from there cannot be told */
+  unknown?: boolean;
+  /** Targets sharing path: one that syncs every skill the others do there */
+  keep?: string;
+  /** scanner loses no skill with its skill sync off */
+  turn_off_skills?: boolean;
+  /** Doctor only: an environment variable that makes scanner's tool skip path */
+  skip_var?: string;
+}
+
 /** A skills folder two or more targets sync into with different settings, so each sync undoes the other. */
 export interface FolderConflict {
   path: string;
@@ -100,14 +150,23 @@ export interface FolderConflict {
   keep: string;
   /** The targets to stop syncing skills for */
   stop: string[];
+  /** keep is a target of a project that declares no skills: it only prunes the folder */
+  keep_writes_no_skills?: boolean;
 }
 
 export interface DiffTarget {
   target: string;
   warnings?: string[];
-  items: { skill: string; action: string; reason?: string; kind?: 'skill' | 'agent' }[];
+  items: {
+    skill: string;
+    action: string;
+    reason?: string;
+    kind?: 'skill' | 'agent';
+    /** A "local" item that is another tool's skill: listed, but collect leaves it. */
+    foreign?: boolean;
+  }[];
   skippedCount?: number;
-  collisionCount?: number;
-  /** How many of skippedCount break naming rules rather than collide */
+  /** How many of skippedCount break naming rules */
   namingSkippedCount?: number;
+  sharedNameSkippedCount?: number;
 }

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"sync"
 
 	"skillshare/internal/git"
@@ -11,8 +12,10 @@ const maxWorkers = 8
 
 // RepoCheckInput describes a tracked repo to check.
 type RepoCheckInput struct {
-	Name         string
-	RepoPath     string
+	Name     string
+	RepoPath string
+	// SourceDir holds the repo's metadata, which records the branch it tracks.
+	SourceDir    string
 	ParseOptions install.ParseOptions
 }
 
@@ -77,6 +80,13 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	if branch, err := git.GetCurrentBranch(r.RepoPath); err == nil {
 		out.Branch = branch
 	}
+	// Update skips such a checkout, and the behind count would compare the
+	// wrong branch.
+	if branch, tracked, off := install.OffTrackedBranch(r.SourceDir, r.RepoPath); off {
+		out.Status = "error"
+		out.Message = install.OffBranchReason(branch, tracked)
+		return out
+	}
 
 	isDirty, err := git.IsDirty(r.RepoPath)
 	if err != nil {
@@ -87,6 +97,12 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	if isDirty {
 		out.Status = "dirty"
 		out.Message = "has uncommitted changes"
+		// Update accepts changes that already are upstream's files (#1350), so
+		// say when there is something to update to. Offline, the changes alone.
+		if behind, err := git.GetBehindCountWithAuth(r.RepoPath, r.ParseOptions); err == nil && behind > 0 {
+			out.Behind = behind
+			out.Message = fmt.Sprintf("has uncommitted changes; behind upstream by %d", behind)
+		}
 		return out
 	}
 

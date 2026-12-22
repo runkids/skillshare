@@ -82,7 +82,7 @@ flowchart TD
 
 ```bash
 cat .skillshare/.gitignore
-# config.yaml이 포함되어 있어야 함
+# /config.yaml이 포함되어 있어야 함
 ```
 
 팀원이 클론하고 `init -p`를 실행한 후:

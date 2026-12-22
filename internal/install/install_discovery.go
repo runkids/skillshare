@@ -35,7 +35,7 @@ func discoverFromGitWithProgressImpl(source *Source, onProgress ProgressCallback
 	repoPath := filepath.Join(tempDir, "repo")
 	if err := cloneRepoForSource(source, repoPath, source.Branch, true, onProgress); err != nil {
 		cleanupTempRepo(tempDir)
-		return nil, fmt.Errorf("failed to clone repository: %w", err)
+		return nil, downloadError(source, err)
 	}
 
 	// Discover skills (include root to support single-skill-at-root repos)
@@ -186,6 +186,9 @@ func DefaultSkillName(dir, fallback string) string {
 
 // ExistingSkillInstallName preserves a recorded destination for source-based updates.
 func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo, opts InstallOptions) (string, error) {
+	if source.Type == SourceTypeArchive {
+		skill.Name = ArchiveSkillName(skill.Name)
+	}
 	if !opts.Update || opts.Name != "" {
 		return skill.Name, nil
 	}
@@ -712,7 +715,7 @@ func discoverFromGitSubdirWithProgressImpl(source *Source, onProgress ProgressCa
 	}
 	if err := cloneRepoForSource(source, repoPath, source.Branch, true, onProgress); err != nil {
 		cleanupTempRepo(tempDir)
-		return nil, fmt.Errorf("failed to clone repository: %w", err)
+		return nil, downloadError(source, err)
 	}
 	if err := submoduleError(repoPath, source.Subdir, source.authEnv()); err != nil {
 		cleanupTempRepo(tempDir)
@@ -765,7 +768,7 @@ func cleanupDiscoveryImpl(result *DiscoveryResult) {
 	if result == nil || result.RepoPath == "" || result.Source == nil {
 		return
 	}
-	if !result.Source.IsGit() {
+	if !result.Source.IsGit() && result.Source.Type != SourceTypeArchive {
 		return
 	}
 	cleanupTempRepo(result.RepoPath)

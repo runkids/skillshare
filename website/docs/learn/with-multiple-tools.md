@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: How to keep one skill source in sync across Claude Code, Cursor, Codex and other AI CLIs by checking targets, syncing them all with one command and setting the sync mode per target.
 ---
 
 # Using skillshare with Multiple AI Tools
