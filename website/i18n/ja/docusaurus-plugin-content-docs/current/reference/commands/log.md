@@ -157,6 +157,7 @@ project モードでは、コミットが煩雑にならないよう、デフォ
 # ユーザーオーバーライド: ログを追跡する
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 リポジトリルートの `.gitignore` も `.skillshare/` を無視している場合は、そちらにも対応する unignore ルールを追加してください。

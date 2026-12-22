@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -833,5 +834,35 @@ func TestWrite_ConcurrentTrim(t *testing.T) {
 		if remaining != 0 {
 			t.Errorf("%s occurred %d times, want once", cmd, 1-remaining)
 		}
+	}
+}
+
+func TestMaxEntriesUnavailableConfig(t *testing.T) {
+	path := tempConfigPath(t)
+	if got := MaxEntries(); got != config.DefaultLogMaxEntries {
+		t.Fatalf("missing config: got %d", got)
+	}
+	if err := os.WriteFile(path, []byte("log: ["), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := MaxEntries(); got != 0 {
+		t.Fatalf("malformed config: got %d, want unlimited", got)
+	}
+}
+
+func TestWriteLockReadableByOtherUsers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits")
+	}
+	path := tempConfigPath(t)
+	if err := Write(path, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(LogDir(path), OpsFile+".lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0644 {
+		t.Fatalf("lock mode %o, want 0644", got)
 	}
 }

@@ -233,7 +233,7 @@ skillshare uninstall team-skills -p
             └── backend/api/
 ```
 
-プロジェクトのログを意図的にコミットしたい場合は、`.skillshare/.gitignore` の管理対象ブロックの後に `!logs/` と `!logs/*.log` を追加してください。
+プロジェクトのログを意図的にコミットしたい場合は、`.skillshare/.gitignore` の管理対象ブロックの後に `!logs/`、`!logs/*.log` と `logs/*.log.lock` を追加してください。
 
 ネストされた Skill は、global mode と同じ方法で自動的にフラット化されます — `_team-skills/frontend/ui` は Target 上で `_team-skills__frontend__ui` になります。
 

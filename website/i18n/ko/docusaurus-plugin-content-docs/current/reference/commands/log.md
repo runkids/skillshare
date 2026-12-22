@@ -157,6 +157,7 @@ Project mode는 노이즈가 많은 커밋을 피하기 위해 기본적으로 `
 # User override: track logs
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 저장소 루트의 `.gitignore`도 `.skillshare/`를 무시하는 경우, 그곳에도 일치하는 unignore 규칙을 추가하십시오.

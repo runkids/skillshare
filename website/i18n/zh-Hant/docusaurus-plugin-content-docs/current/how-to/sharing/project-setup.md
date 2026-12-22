@@ -125,6 +125,7 @@ git commit -m "Add project-level skills"
 # 使用者覆寫：追蹤 logs
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 如果根目錄的 `.gitignore` 忽略了 `.skillshare/`，也要在那裡加上對應的取消忽略規則。

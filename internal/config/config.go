@@ -649,14 +649,6 @@ const defaultAuditBlockThreshold = "CRITICAL"
 // DefaultLogMaxEntries is the default maximum number of log entries to retain per file.
 const DefaultLogMaxEntries = 1000
 
-// EffectiveMaxEntries preserves zero for unlimited retention.
-func (l LogConfig) EffectiveMaxEntries() int {
-	if l.MaxEntries == nil || *l.MaxEntries < 0 {
-		return DefaultLogMaxEntries
-	}
-	return *l.MaxEntries
-}
-
 // GlobalSchemaURL is the JSON Schema URL for the global config file.
 const GlobalSchemaURL = "https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json"
 

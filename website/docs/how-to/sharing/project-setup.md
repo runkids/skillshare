@@ -126,6 +126,7 @@ If you want project logs in version control, add override rules in `.skillshare/
 # User override: track logs
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 If root `.gitignore` ignores `.skillshare/`, add corresponding unignore rules there too.

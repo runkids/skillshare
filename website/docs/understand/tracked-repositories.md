@@ -234,7 +234,7 @@ skillshare uninstall team-skills -p
             └── backend/api/
 ```
 
-If you intentionally want to commit project logs, add `!logs/` and `!logs/*.log` after the managed block in `.skillshare/.gitignore`.
+If you intentionally want to commit project logs, add `!logs/`, `!logs/*.log` and `logs/*.log.lock` after the managed block in `.skillshare/.gitignore`.
 
 Nested skills are auto-flattened the same way as global mode — `_team-skills/frontend/ui` becomes `_team-skills__frontend__ui` in targets.
 

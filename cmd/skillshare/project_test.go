@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/projects"
 	ssync "skillshare/internal/sync"
 )
@@ -226,5 +228,22 @@ func TestProjectPatchAgentSymlinkFiltersOnlyRejectsFlagsThatAddThem(t *testing.T
 		if (err != nil) != tc.wantErr {
 			t.Errorf("%v: err = %v, want error %v", tc.args, err, tc.wantErr)
 		}
+	}
+}
+
+func TestLogProjectUsesGlobalLimit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	t.Setenv("SKILLSHARE_CONFIG", path)
+	t.Setenv("XDG_STATE_HOME", dir)
+	if err := os.WriteFile(path, []byte("source: /tmp/skills\nlog:\n  max_entries: 1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"add", "remove"} {
+		logProject("project", action, dir, "ok", nil, time.Now(), nil)
+	}
+	entries, err := oplog.Read(path, oplog.OpsFile, 0)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1: %v", len(entries), err)
 	}
 }

@@ -73,14 +73,29 @@ func IsProjectConfig(configPath string) bool {
 // sourceArgs are the args that hold a source as the user typed it.
 var sourceArgs = []string{"source", "oldSource", "newSource"}
 
-// MaxEntries returns the configured max log entries, defaulting to 1000.
-// nil (not set) → 1000, 0 → unlimited (passed as 0 to WriteWithLimit), >0 → use value, <0 → default.
+// MaxEntries returns the per-file limit, or zero for unlimited retention.
 func MaxEntries() int {
-	cfg, err := config.LoadReadOnly()
-	if err != nil {
+	limit := configuredLimit()
+	if limit == nil || *limit < 0 {
 		return config.DefaultLogMaxEntries
 	}
-	return cfg.Log.EffectiveMaxEntries()
+	return *limit
+}
+
+func configuredLimit() *int {
+	path := config.ReadOnlyConfigPath()
+	if cfg, err := config.LoadReadOnlyPath(path); err == nil {
+		return cfg.Log.MaxEntries
+	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	// Preserve history while an existing config cannot be read.
+	return new(int)
+}
+
+func logLock(path string) *flock.Flock {
+	return flock.New(path+".lock", flock.SetPermissions(0644))
 }
 
 // Write appends a single JSONL entry to the named log file. A source keeps no
@@ -148,7 +163,7 @@ func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error 
 	}
 
 	path := filepath.Join(dir, filename)
-	lock := flock.New(path + ".lock")
+	lock := logLock(path)
 	if err := lock.Lock(); err != nil {
 		return err
 	}
@@ -270,7 +285,7 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 	}
 
 	path := filepath.Join(LogDir(configPath), filename)
-	lock := flock.New(path + ".lock")
+	lock := logLock(path)
 	if err := lock.Lock(); err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil
@@ -325,7 +340,7 @@ func Clear(configPath, filename string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
-	lock := flock.New(path + ".lock")
+	lock := logLock(path)
 	if err := lock.Lock(); err != nil {
 		return err
 	}

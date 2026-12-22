@@ -125,6 +125,7 @@ git commit -m "Add project-level skills"
 # 사용자 재정의: 로그를 추적
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 루트 `.gitignore`가 `.skillshare/`를 무시한다면, 거기에도 해당하는 unignore 규칙을 추가해야 합니다.

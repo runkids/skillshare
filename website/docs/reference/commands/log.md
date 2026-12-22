@@ -158,6 +158,7 @@ If your team wants to version log files, add these **user override** rules in `.
 # User override: track logs
 !logs/
 !logs/*.log
+logs/*.log.lock
 ```
 
 If your repository root `.gitignore` also ignores `.skillshare/`, add matching unignore rules there as well.

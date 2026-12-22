@@ -233,7 +233,7 @@ skillshare uninstall team-skills -p
             └── backend/api/
 ```
 
-프로젝트 로그를 의도적으로 커밋하고 싶다면, `.skillshare/.gitignore`의 관리 블록 뒤에 `!logs/`와 `!logs/*.log`를 추가하세요.
+프로젝트 로그를 의도적으로 커밋하고 싶다면, `.skillshare/.gitignore`의 관리 블록 뒤에 `!logs/`, `!logs/*.log`와 `logs/*.log.lock`을 추가하세요.
 
 중첩 skill은 global mode와 동일한 방식으로 자동 평탄화됩니다 — `_team-skills/frontend/ui`는 target에서 `_team-skills__frontend__ui`가 됩니다.
 

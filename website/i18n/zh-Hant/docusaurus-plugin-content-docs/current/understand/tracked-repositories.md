@@ -233,7 +233,7 @@ skillshare uninstall team-skills -p
             └── backend/api/
 ```
 
-如果你刻意想要 commit project 的日誌，可以在 `.skillshare/.gitignore` 受管理區塊之後加上 `!logs/` 與 `!logs/*.log`。
+如果你刻意想要 commit project 的日誌，可以在 `.skillshare/.gitignore` 受管理區塊之後加上 `!logs/`、`!logs/*.log` 與 `logs/*.log.lock`。
 
 巢狀 skills 的自動扁平化方式與 global mode 相同 — `_team-skills/frontend/ui` 在 targets 中會變成 `_team-skills__frontend__ui`。
 

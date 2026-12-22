@@ -280,8 +280,8 @@ internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.Remove	tmp.Name()	extras
 internal/oplog/oplog.go	Clear	os.Truncate	path	config
-internal/oplog/oplog.go	Write	os.MkdirAll	dir	config
-internal/oplog/oplog.go	Write	os.OpenFile	filepath.Join(dir, filename)	config
+internal/oplog/oplog.go	WriteWithLimit	os.MkdirAll	dir	config
+internal/oplog/oplog.go	appendEntry	os.OpenFile	path	config
 internal/oplog/oplog.go	rewriteEntries	os.Create	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
