@@ -187,10 +187,10 @@ flowchart LR
 右側に表示されます。パス、内容（既定はレンダリングされた **プレビュー**。**ソース** に切り替えると元のテキストを表示）、そしてスイッチ付きのすべての Target です。選択したファイルは
 URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リンクからそのファイルを直接開けます。
 
-一覧の各ファイルには推定トークン数（例: `~412 トークン`）が、共有ファイルを使う各 Target にはその合計
+一覧の各ファイルには推定トークン数（例: `~412 トークン`）が、各 Target には同期済みの共有ファイルの合計
 （例: `共有ファイルから ~792 トークン`）が表示されます。合計には、Target 自身の内容と、共有ファイルが
-import するファイルは含まれません。同じ数値は
-[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files) でも表示できます。
+import するファイルは含まれません。同じ合計は
+[`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) でも表示できます。
 
 - Target のスイッチをオンにすると接続されます。import する Target には import 行が 1 つ追加され、ほかの
   共有ファイルはそのまま残ります。すでに別の共有ファイルを使っている Target は、1 つしか使えないため、

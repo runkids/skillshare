@@ -177,9 +177,9 @@ flowchart LR
 以及每個 target 和它的開關。選取的檔案會寫進 URL（`/extras?tab=instructions&file=<name>`），
 所以用連結就能直接開啟那份檔案。
 
-清單中的每份檔案都會顯示估計的 token 數，例如 `~412 個 token`；每個使用共用檔案的 target 會顯示它們的合計，
+清單中的每份檔案都會顯示估計的 token 數，例如 `~412 個 token`；每個 target 會顯示其已同步共用檔案的合計，
 例如 `共用檔占 ~792 個 token`。合計不含 target 自己的內容，也不含共用檔案匯入的檔案。
-[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files) 會印出相同的數字。
+[`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) 會印出相同的合計。
 
 - 打開 target 的開關就會接上。Import target 會多一行 import，其他共用檔案維持不變。已經在使用
   另一份共用檔案的 target 會先詢問，因為它只能用一份。

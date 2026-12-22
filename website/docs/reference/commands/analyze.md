@@ -136,7 +136,7 @@ In the TUI, the selected skill's details gain a **Used** line. In the dashboard,
 
 ## Interactive TUI
 
-On a TTY, `analyze` opens an interactive view of one target at a time: skills sorted by token cost on the left, and the token breakdown, lint issues and description of the selected skill on the right. Opening a skill shows its files as written, front matter included, so a lint issue can be checked against the text. The keys are listed at the bottom of the screen. Use `--no-tui` for plain text. The TUI does not show shared instruction files or MCP tool definitions; use `--no-tui` or `--json` for those.
+On a TTY, `analyze` opens an interactive view of one target at a time: skills sorted by token cost on the left, and the token breakdown, lint issues and description of the selected skill on the right. Opening a skill shows its files as written, front matter included, so a lint issue can be checked against the text. The keys are listed at the bottom of the screen. Use `--no-tui` for plain text. [Shared instruction files](#shared-instruction-files) are printed after you close the TUI. It does not show MCP tool definitions; use `--no-tui` or `--json` for those.
 
 ### Color Coding
 
@@ -162,7 +162,7 @@ claude · 7 skills
 
 ### Shared instruction files {#shared-instruction-files}
 
-In global mode, a run without `--filter` also lists each target that uses a [shared `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions), with the estimated tokens of each shared file and their total:
+A run without `--filter` also lists each target with a synced [shared `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions), with the estimated tokens of each synced file and their total:
 
 ```
 Shared instruction files
@@ -173,7 +173,7 @@ Shared instruction files
     house   ~412 tokens
 ```
 
-Only shared files count: the target's own instruction text, files a shared file imports and rules folders are left out. A tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is connected to it. With a target argument, only that target is listed; a name without skills to analyze is still an error, so run without an argument to see its files. The section is left out when no target uses a shared file, and in project mode, where shared files go to folders instead of targets.
+Only synced shared files count: the target's own instruction text, files a shared file imports and rules folders are left out. In global mode, a tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is synced to it. With a target argument, only that target is listed; a name without skills to analyze is still an error, so run without an argument to see its files. The section is left out when no target has a synced shared file. In project mode, a run without a target argument first lists every shared file of the project, synced or not, under `Project shared instruction files`.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 
@@ -300,7 +300,7 @@ Skills with no lint issues omit the `lint_issues` field.
 
 `usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. `from` lists the tools whose logs were read for a target whose own tool keeps none, such as `universal`. `shared`, on the target and on each skill, names the other targets that counted some of the same loads. A target or skill without `usage` has no data, which is not the same as unused.
 
-In global mode, a run without `--filter` also adds `instructions`, the [shared instruction files](#shared-instruction-files) of each target. It is omitted when no target uses one:
+A run without `--filter` also adds `instructions`, the synced [shared instruction files](#shared-instruction-files) of each target. It is omitted when no target has one. In project mode without a target argument, `instruction_files` lists every shared file of the project, with the same fields as `files`:
 
 ```json
 "instructions": [

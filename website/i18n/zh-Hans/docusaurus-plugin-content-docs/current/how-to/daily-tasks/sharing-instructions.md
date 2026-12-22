@@ -179,9 +179,9 @@ flowchart LR
 内容（默认显示渲染后的 **预览**，可切换到 **源代码** 查看原始文本），以及每个 target 和对应的开关。选中的文件会写进 URL
 （`/extras?tab=instructions&file=<name>`），因此通过链接可以直接打开那份文件。
 
-列表中的每份文件都会显示估算的 token 数，例如 `~412 个 token`；每个使用共享文件的 target 会显示它们的合计，
+列表中的每份文件都会显示估算的 token 数，例如 `~412 个 token`；每个 target 会显示其已同步共享文件的合计，
 例如 `共享文件占 ~792 个 token`。合计不含 target 自己的内容，也不含共享文件所导入的文件。
-[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files) 会输出相同的数字。
+[`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) 会输出相同的合计。
 
 - 打开某个 target 的开关即可连接它。import target 会多一行 import，并保留它的其他共享文件。
   已经在使用另一份共享文件的 target 会先询问，因为它只能使用一份。

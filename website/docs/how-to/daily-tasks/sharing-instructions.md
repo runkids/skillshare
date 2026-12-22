@@ -209,10 +209,10 @@ target with a switch. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
 Each file in the list shows its estimated size in tokens, such as `~412 tokens`, and each
-target that uses shared files shows their total, such as `~792 tokens from shared files`.
+target shows the total of its synced shared files, such as `~792 tokens from shared files`.
 The total leaves out the target's own text and anything a shared file imports.
-[`skillshare analyze --no-tui`](../../reference/commands/analyze.md#shared-instruction-files)
-prints the same numbers.
+[`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files)
+prints the same totals.
 
 - Turn a target's switch on to connect it. An import target gets one more import line
   and keeps its other shared files. A target that already uses another shared file
