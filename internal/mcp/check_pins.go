@@ -205,15 +205,6 @@ func fieldDiff(a, b map[string]string) []string {
 	return keys
 }
 
-// rulesFor loads the project's audit rules, or the global ones outside a project. It is
-// generic because audit does not export its rule type.
-func rulesFor[T any](scope string, global func() (T, error), project func(string) (T, error)) (T, error) {
-	if scope == "" {
-		return global()
-	}
-	return project(scope)
-}
-
 // compare reports differences from the approved tools without changing pins.
 func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []CheckFinding) {
 	if b.err != nil {
@@ -266,7 +257,10 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if status == "changed" && len(review.Changes) == 0 {
 		return nil, nil
 	}
-	rules, auditErr := rulesFor(scope, audit.Rules, audit.RulesWithProject)
+	rules, auditErr := audit.Rules()
+	if scope != "" {
+		rules, auditErr = audit.RulesWithProject(scope)
+	}
 	var warnings []CheckFinding
 	if auditErr != nil {
 		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-audit", Message: "tool definitions were not audited: " + auditErr.Error()})
