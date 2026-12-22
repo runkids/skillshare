@@ -431,7 +431,7 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			return handleUpdate(source, destPath, result, opts)
 		}
 		if !opts.Force && !opts.DryRun {
-			hint := buildForceHint(source.Raw, opts.Into)
+			hint := opts.skillForceHint(source.Raw)
 			var recorded *MetadataEntry
 			if rel, err := filepath.Rel(opts.SourceDir, destPath); err == nil {
 				recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
@@ -650,7 +650,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		if !opts.Force && !opts.DryRun {
 			// Use the original repo URL for force hints, not the per-skill
 			// fullSource URL (which isn't a valid install target).
-			hint := buildForceHint(discovery.Source.Raw, opts.Into)
+			hint := opts.skillForceHint(discovery.Source.Raw)
 			store := LoadMetadataOrNew(opts.SourceDir)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)

@@ -298,10 +298,23 @@ func normalizeCloneURL(u string) string {
 	return strings.ToLower(u)
 }
 
-// buildForceHint constructs a user-facing hint like
-// "skillshare install <source> --into <dir> --force".
+func (opts InstallOptions) skillForceHint(rawSource string) string {
+	scope := "-g"
+	if opts.AuditProjectRoot != "" {
+		scope = "-p"
+	}
+	cmd := "skillshare install " + rawSource + " " + scope
+	if opts.Name != "" {
+		cmd += " --name " + opts.Name
+	}
+	return appendForceFlags(cmd, opts.Into)
+}
+
 func buildForceHint(rawSource, into string) string {
-	cmd := "skillshare install " + rawSource
+	return appendForceFlags("skillshare install "+rawSource, into)
+}
+
+func appendForceFlags(cmd, into string) string {
 	if into != "" {
 		cmd += " --into " + into
 	}

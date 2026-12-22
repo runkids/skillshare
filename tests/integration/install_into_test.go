@@ -154,3 +154,37 @@ func containsSubstring(s, sub string) bool {
 	}
 	return false
 }
+
+func TestInstall_Into_ForceHint(t *testing.T) {
+	for _, scope := range []string{"-p", "-g"} {
+		for _, format := range []string{"", "--json"} {
+			t.Run(scope+format, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+
+				root := sb.Root
+				src := sb.SourcePath
+				if scope == "-p" {
+					sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+					src = filepath.Join(root, ".skillshare", "skills")
+				} else {
+					sb.WriteConfig("source: " + src + "\n")
+				}
+				for _, dir := range []string{filepath.Join(root, "notes"), filepath.Join(src, "team", "notes"), filepath.Join(src, "team", "drafts")} {
+					sb.WriteFile(filepath.Join(dir, "SKILL.md"), "---\nname: "+filepath.Base(dir)+"\ndescription: Notes\n---\n"+dir)
+				}
+				args := []string{"install", "./notes", scope, "--name", "drafts", "--into", "team"}
+				if format != "" {
+					args = append(args, format)
+				}
+				result := sb.RunCLIInDir(root, args...)
+				result.AssertFailure(t)
+				source := "./notes"
+				if scope == "-g" {
+					source = filepath.Join(root, "notes")
+				}
+				result.AssertAnyOutputContains(t, "skillshare install "+source+" "+scope+" --name drafts --into team --force")
+			})
+		}
+	}
+}
