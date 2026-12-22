@@ -167,13 +167,30 @@ func runCollectPlan(plan collectPlan, opts collectOptions, start time.Time, scop
 	}
 
 	if opts.dryRun {
-		result := &sync.PullResult{Pulled: res.names}
+		// Preview through the same pull path as apply (DryRun) so
+		// already-in-source and self-collect entries are reported as
+		// skipped with their reason, not predicted as pulled.
+		result, pullErr := res.pull(sync.PullOptions{
+			DryRun: true,
+			Force:  opts.force,
+			Walk:   plan.walk,
+		})
 		summary = updateCollectLogSummary(summary, result)
 		if opts.jsonOutput {
-			return summary, collectOutputJSON(result, true, start, nil)
+			return summary, collectOutputJSON(result, true, start, pullErr)
+		}
+		if pullErr != nil {
+			return summary, pullErr
 		}
 		fmt.Println()
-		ui.Done(ui.MarkNone, "Would collect "+plural(len(res.items), strings.TrimSuffix(label, "s")), 0)
+		for _, name := range result.Skipped {
+			reason := result.Warnings[name]
+			if reason == "" {
+				reason = "already exists in source " + ui.DimText("· use --force to overwrite")
+			}
+			ui.Row(ui.MarkWarn, name, reason, ui.RowWidth(result.Skipped...))
+		}
+		ui.Done(ui.MarkNone, "Would collect "+plural(len(result.Pulled), strings.TrimSuffix(label, "s")), 0)
 		ui.DryRun()
 		return summary, nil
 	}

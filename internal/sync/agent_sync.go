@@ -525,14 +525,8 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		}
 
 		tgtFile := filepath.Join(targetDir, name)
-		// Merge-mode leftovers link to the source; drop the link, never write through it.
-		if info, err := os.Lstat(tgtFile); err == nil && utils.IsLinkMode(tgtFile, info.Mode()) {
-			if err := os.Remove(tgtFile); err != nil {
-				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
-				continue
-			}
-		}
-		existing, readErr := os.ReadFile(tgtFile)
+		info, statErr := os.Lstat(tgtFile)
+		isLink := statErr == nil && utils.IsLinkMode(tgtFile, info.Mode())
 		out, err := runExtension(spec, agent.AbsPath, map[string]string{
 			"SS_SRC_PATH":   agent.AbsPath,
 			"SS_REL_PATH":   agent.RelPath,
@@ -540,14 +534,24 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			"SS_MODE":       "sync",
 		})
 		if err != nil {
-			// Keeping the old output would leave an unconverted agent active.
-			if readErr == nil {
+			// Keeping the old output, or a merge-mode link to the source, would leave
+			// an unconverted agent active. A file skillshare did not write, one edited
+			// since, or a link to another folder is the user's and stays.
+			if (isLink && PrunableLink(tgtFile, sourceDir)) || (!isLink && copies.owns(name)) {
 				os.Remove(tgtFile)
-				copies.forget(name)
 			}
+			copies.forget(name)
 			errs = append(errs, fmt.Errorf("%s: %w", agent.FlatName, err))
 			continue
 		}
+		// Replace a link itself; never write through it.
+		if isLink {
+			if err := os.Remove(tgtFile); err != nil {
+				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
+				continue
+			}
+		}
+		existing, readErr := os.ReadFile(tgtFile)
 		if readErr == nil && bytes.Equal(existing, out) && !force {
 			copies.record(name) // adopts outputs made before tracking
 			copies.recordSource(name, agent.AbsPath)
@@ -691,6 +695,12 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
 	}
 
+	// One directory under two spellings (a dotfiles-style source link)
+	// holds no local agents: every entry is already in the source.
+	if utils.SameDir(targetDir, sourcePath) {
+		return agents, nil
+	}
+
 	if utils.IsLinkMode(targetDir, info.Mode()) {
 		absLink, err := utils.ResolveLinkTarget(targetDir)
 		if err != nil {
@@ -749,6 +759,9 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 // PullAgent copies a single local agent file from target to source.
 func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 	destPath := filepath.Join(sourcePath, agent.Name)
+	if utils.SameDir(agent.Path, destPath) {
+		return ErrSelfCollect
+	}
 
 	if _, err := os.Stat(destPath); err == nil {
 		if !force {
@@ -773,7 +786,8 @@ func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 // PullAgents copies multiple local agent files from targets to source.
 func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*PullResult, error) {
 	result := &PullResult{
-		Failed: make(map[string]error),
+		Failed:   make(map[string]error),
+		Warnings: make(map[string]string),
 	}
 
 	if !opts.DryRun {
@@ -783,7 +797,18 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 	}
 
 	for _, agent := range agents {
+		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = ErrSelfCollect.Error()
+			continue
+		}
 		if opts.DryRun {
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+					result.Skipped = append(result.Skipped, agent.Name)
+					continue
+				}
+			}
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -792,6 +817,9 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		if err != nil {
 			if errors.Is(err, ErrAlreadyExists) {
 				result.Skipped = append(result.Skipped, agent.Name)
+			} else if errors.Is(err, ErrSelfCollect) {
+				result.Skipped = append(result.Skipped, agent.Name)
+				result.Warnings[agent.Name] = err.Error()
 			} else {
 				result.Failed[agent.Name] = err
 			}

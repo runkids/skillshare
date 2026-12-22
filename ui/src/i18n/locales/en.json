@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "{pulled} pulled · {skipped} skipped · {failed} failed",
   "collectDialog.pulled": "Pulled",
   "collectDialog.skipped": "Skipped · already in source",
+  "collectDialog.skipReason.selfCopy": "Skipped · already in source; cannot copy the entry onto itself",
+  "collectDialog.skipReason.sourceLink": "Skipped · followed source link preserved; collect cannot replace it",
   "collectDialog.failed": "Failed · {error}",
   "collectDialog.pulledHint": "Pulled items are in your source now. Run Sync to send them to the other targets.",
   "sync.run.one": "Sync {count} change",

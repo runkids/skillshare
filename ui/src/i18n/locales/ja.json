@@ -2392,6 +2392,8 @@
   "collectDialog.resultsSummary": "取得 {pulled} · スキップ {skipped} · 失敗 {failed}",
   "collectDialog.pulled": "取得済み",
   "collectDialog.skipped": "スキップ · ソースに既にあり",
+  "collectDialog.skipReason.selfCopy": "スキップ · 既にソースにあるため、同じ場所にはコピーできません",
+  "collectDialog.skipReason.sourceLink": "スキップ · 参照先をたどるソースリンクは保持され、収集では置き換えられません",
   "collectDialog.failed": "失敗 · {error}",
   "collectDialog.pulledHint": "取得した項目はソースに入りました。Sync を実行すると他のターゲットに届きます。",
   "sync.run.one": "{count} 件の変更を同期",

@@ -9,7 +9,7 @@ import (
 
 func TestWriteAgentsJSON_ReportsTheErrorThatStoppedTheRun(t *testing.T) {
 	out := captureStdout(t, func() {
-		_ = writeAgentsJSON(nil, nil, time.Now(), errors.New("cannot discover agents: boom"))
+		_ = writeAgentsJSON(nil, nil, nil, time.Now(), errors.New("cannot discover agents: boom"))
 	})
 	var got syncAgentsJSONOutput
 	if err := json.Unmarshal([]byte(out), &got); err != nil {

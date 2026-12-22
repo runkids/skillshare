@@ -184,21 +184,29 @@ func (t *copyTracker) save() error {
 	return WriteManifest(t.dir, t.m)
 }
 
-// AgentCopyAction is what an agent sync in mode does to agent's file in
-// targetDir when that file is not a link: "" leaves it, as it already holds the
-// source's content; "update" rewrites it; "relink" replaces a copy made while
-// file links were unavailable with a link; "skip" keeps it as a local file
-// unless sync is forced.
-func AgentCopyAction(mode, targetDir string, agent resource.DiscoveredResource) string {
-	switch {
-	case EffectiveMode(mode) == "copy": // copy mode overwrites any file that differs
-	case EffectiveMode(mode) != "merge" || !loadCopyTracker(targetDir).owns(agent.FlatName):
-		return "skip"
-	case canCreateFileLink():
-		return "relink"
+// AgentCopyActions returns a func that tells what an agent sync in mode does to
+// agent's file in targetDir when that file is not a link: "" leaves it, as it
+// already holds the source's content; "update" rewrites it; "relink" replaces a
+// copy made while file links were unavailable with a link; "skip" keeps it as a
+// local file unless sync is forced. The manifest is read once, here, so ask one
+// func about all agents of a target.
+func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
+	mode = EffectiveMode(mode)
+	var copies *copyTracker
+	if mode == "merge" {
+		copies = loadCopyTracker(targetDir)
 	}
-	if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
-		return ""
+	return func(agent resource.DiscoveredResource) string {
+		switch {
+		case mode == "copy": // copy mode overwrites any file that differs
+		case mode != "merge" || !copies.owns(agent.FlatName):
+			return "skip"
+		case canCreateFileLink():
+			return "relink"
+		}
+		if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+			return ""
+		}
+		return "update"
 	}
-	return "update"
 }
