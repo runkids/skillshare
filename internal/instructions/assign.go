@@ -139,8 +139,12 @@ func holdsManaged(extras []config.ExtraConfig, t Target, r Resolver) bool {
 	return defaultAssignMode(Target{Name: t.Name, File: t.File}, extras, r) == "prepend"
 }
 
-// defaultAssignMode prefers @import, then a separate block to preserve any
-// existing shared blocks. Otherwise link the file unless the tool needs a copy.
+// defaultAssignMode is how a newly connected target gets a shared file: one
+// @path line where the tool reads them; otherwise a link (a copy where the tool
+// ignores links), unless the target's file already holds another shared file in
+// a managed block, in which case the new one goes in a block of its own (a link
+// would replace the file). A target without @import is switched to prepend or
+// append from the mode picker.
 func defaultAssignMode(t Target, extras []config.ExtraConfig, r Resolver) string {
 	if t.Import {
 		return "import"

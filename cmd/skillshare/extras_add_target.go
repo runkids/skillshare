@@ -147,7 +147,7 @@ func cmdExtrasAddTarget(args []string) error {
 	ui.Next("skillshare sync extras"+projectSuffix(mode), "sync the new target")
 
 	e := oplog.NewEntry("extras-target", "ok", time.Since(start))
-	e.Args = map[string]any{"name": name, "target": addPath, "action": "add", "mode": et.Mode}
+	e.Args = map[string]any{"name": name, "target": addPath, "action": "add", "mode": syncMode}
 	oplog.WriteWithLimit(configPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return nil
