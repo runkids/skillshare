@@ -406,11 +406,17 @@ func TestBatchUpdateReportsNestedSkill(t *testing.T) {
 	root := t.TempDir()
 	setupUpdatableSkill(t, root, "tools")
 	setupUpdatableSkill(t, root, "tools/notes")
-	markBundleSkill(t, root, "tools/notes")
-	upstream := t.TempDir()
-	setupUpdatableSkill(t, upstream, "tools")
-	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"),
-		meta: &install.MetadataEntry{Source: filepath.Join(upstream, "tools"), Type: "local"}}
+	upstream := filepath.Join(t.TempDir(), "tools")
+	writeTestFile(t, upstream, "SKILL.md", "# tools")
+	store, err := install.LoadMetadata(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set("tools", &install.MetadataEntry{Source: upstream, Type: "local"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"), meta: store.Get("tools")}
 	uc := &updateContext{sourcePath: root, opts: &updateOptions{}}
 	result, err := executeBatchUpdate(uc, []updateTarget{target})
 	if err == nil || result.skipped != 1 || len(result.items) != 1 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "tools/notes") {

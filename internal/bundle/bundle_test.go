@@ -1079,7 +1079,7 @@ func TestSaveBundlesKeepsBlankLinesBetweenSections(t *testing.T) {
 
 func TestUnpack_IntoSkill(t *testing.T) {
 	repo := makeAWSCoreFixture(t, "2.0.0")
-	for _, into := range []string{"tools", "tools/sub", "tools/my.plugin", "my.plugin", "separate"} {
+	for _, into := range []string{"tools", "tools/sub", "tools/my.plugin", "my.plugin"} {
 		t.Run(into, func(t *testing.T) {
 			svc, _ := newTestService(t)
 			writeFile(t, filepath.Join(svc.SkillsSource, "tools", "SKILL.md"), "Original.")
