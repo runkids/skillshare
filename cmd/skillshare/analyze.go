@@ -104,8 +104,8 @@ type analyzeFilterTokens struct {
 }
 
 func skillMatchesFilter(e analyzeSkillEntry, lowerFilter string) bool {
-	return strings.Contains(strings.ToLower(e.Name), lowerFilter) ||
-		strings.Contains(strings.ToLower(e.relPath), lowerFilter)
+	matches := func(s string) bool { return strings.Contains(strings.ToLower(s), lowerFilter) }
+	return matches(e.Name) || matches(e.relPath) || matches(e.label())
 }
 
 func filterAnalyzeSkills(skills []analyzeSkillEntry, filter string) (matched []analyzeSkillEntry, summary analyzeFilterSummary) {

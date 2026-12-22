@@ -1057,3 +1057,16 @@ func TestAnalyze_JSONFilterCountsStandardCopyAfterSkillsOff(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalyze_FilterClaudeSyncedLabel(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.WriteFile(filepath.Join(target, "synced", "id", "beta", "SKILL.md"), "---\nname: beta\n---\nNotes.")
+
+	result := sb.RunCLI("analyze", "claude", "--filter", "beta (claude.ai)", "--fail-on", "error")
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+}
