@@ -298,7 +298,7 @@ system／include 先の競合と別 config の有効な所有権は置換でき�
 restore は後からの無関係な変更を保ち、source は変更しません。
 Git binding の `--keep-files` は共有ファイルのため拒否します。
 
-Git hook を設定した linked worktree を削除しても、その hook はリポジトリの他の checkout で実行され続けることがあるため、自身の Git hook を持たない checkout で `hooks list -p` または `hooks sync -p` を実行すると、生成ファイルと存在しない config を警告で示します。そのファイルを確認してから、削除して hook を止めるか、使い続ける場合は entry ファイルに宣言して `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace` を実行してください。
+Git hook を設定した linked worktree を削除しても、その hook はリポジトリの他の checkout で実行され続けることがあるため、自身の Git hook を持たない checkout で `hooks list -p` または `hooks sync -p` を実行すると、生成ファイルと存在しない config を警告で示します。そのファイルを確認してから、削除して hook を止めるか、使い続ける場合は残したい hook をすべて entry ファイルに宣言して `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace` を実行してください。
 
 config hook と hookdir の script は両方実行され得ます。移行前に重複を手動確認してください。
 Git import、hookdir 認識、script mode、構造化 editor、doctor は後続 phase です。

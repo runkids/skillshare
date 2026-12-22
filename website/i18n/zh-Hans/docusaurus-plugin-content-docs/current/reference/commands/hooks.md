@@ -291,7 +291,7 @@ linked worktree 共享目标，每个 common directory 只声明一个非 bare �
 删除或禁用后的同步移除拥有的输出和 include，保留手动 include 与无关设置。
 restore 保留后来无关的编辑，不更改 source。Git binding 因共享文件而拒绝 `--keep-files`。
 
-移除设置过 Git hook 的 linked worktree 后，这些 hook 仍可能在仓库的其他 checkout 中运行，因此在自身没有 Git hook 的 checkout 中，`hooks list -p` 和 `hooks sync -p` 会发出警告，指出生成文件和已不存在的 config。请先检查该文件，然后删除它以停止这些 hook；如需保留，请在 entry 文件中声明它们，再运行 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`。
+移除设置过 Git hook 的 linked worktree 后，这些 hook 仍可能在仓库的其他 checkout 中运行，因此在自身没有 Git hook 的 checkout 中，`hooks list -p` 和 `hooks sync -p` 会发出警告，指出生成文件和已不存在的 config。请先检查该文件，然后删除它以停止这些 hook；如需保留，请在 entry 文件中声明所有要保留的 hook，再运行 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`。
 
 config hook 与 hookdir script 可能都执行；迁移前手动检查重复。Git import、hookdir 识别、
 script mode、结构化 editor 和 doctor 留待后续 phase。生成 Windows 格式路径，但 Windows 执行未验证。
