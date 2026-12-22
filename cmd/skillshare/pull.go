@@ -27,12 +27,16 @@ func cmdPull(args []string) error {
 
 	for _, arg := range args {
 		switch arg {
+		case "-g", "--global":
+			continue
 		case "--dry-run", "-n":
 			dryRun = true
 		case "--no-install":
 			noInstall = true
 		case "--force", "-f":
 			force = true
+		default:
+			return fmt.Errorf("unknown option: %s", arg)
 		}
 	}
 

@@ -69,3 +69,23 @@ func TestCommitConfigSafety_RefusesOtherGitignoreEdits(t *testing.T) {
 		t.Fatal("commitConfigSafety() committed despite the concurrent .gitignore edit")
 	}
 }
+
+func TestPullPushCommitRejectUnknownOptions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for _, tc := range []struct {
+		name string
+		run  func([]string) error
+		args []string
+	}{
+		{"pull", cmdPull, []string{"-g", "--global", "--no-instal"}},
+		{"push", cmdPush, []string{"--global", "-g", "--pull", "--no-install"}},
+		{"commit", cmdCommit, []string{"-g", "--global", "--no-install"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := "unknown option: " + tc.args[len(tc.args)-1]
+			if err := tc.run(tc.args); err == nil || err.Error() != want {
+				t.Fatalf("got %v, want %q", err, want)
+			}
+		})
+	}
+}

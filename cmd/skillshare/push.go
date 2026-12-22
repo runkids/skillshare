@@ -25,12 +25,14 @@ type pushOptions struct {
 }
 
 // parsePushArgs parses push command arguments
-func parsePushArgs(args []string) *pushOptions {
+func parsePushArgs(args []string) (*pushOptions, error) {
 	opts := &pushOptions{message: "Update skills"}
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch arg {
+		case "-g", "--global":
+			continue
 		case "--dry-run", "-n":
 			opts.dryRun = true
 		case "--pull":
@@ -45,11 +47,13 @@ func parsePushArgs(args []string) *pushOptions {
 				opts.message = strings.TrimPrefix(arg, "-m=")
 			} else if strings.HasPrefix(arg, "--message=") {
 				opts.message = strings.TrimPrefix(arg, "--message=")
+			} else {
+				return nil, fmt.Errorf("unknown option: %s", arg)
 			}
 		}
 	}
 
-	return opts
+	return opts, nil
 }
 
 // checkGitRepo verifies source is a git repo with remote
@@ -223,7 +227,10 @@ func cmdPush(args []string) (err error) {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 	var restoreResult config.TrackedRestore
 
 	cfg, err := loadPullPushConfig(opts.dryRun)
