@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -150,6 +151,17 @@ func TestAgentDirectorySymlinkEmptySource(t *testing.T) {
 	target := config.TargetConfig{Agents: &ac}
 	cfg := &config.Config{AgentsSource: src, Targets: map[string]config.TargetConfig{"claude": target}}
 	rt := &projectRuntime{root: filepath.Dir(path), agentsSourcePath: src, config: &config.ProjectConfig{Targets: []config.ProjectTargetEntry{{Name: "claude", Agents: &config.ResourceTargetConfig{Path: "agents", Mode: "symlink"}}}}}
+	rt.targets = cfg.Targets
+	for name, printStatus := range map[string]func() error{
+		"global":  func() error { return printTargetsStatus(cfg, nil, true) },
+		"project": func() error { return printProjectTargetsStatus(rt, nil, true) },
+	} {
+		var err error
+		out := captureStdout(t, func() { err = printStatus() })
+		if err != nil || !strings.Contains(stripANSIWarnings(out), "0/0") {
+			t.Errorf("%s missing link: %v, %s", name, err, out)
+		}
+	}
 	for _, status := range []*statusJSONAgents{buildAgentStatusJSON(cfg), buildProjectAgentStatusJSON(rt)} {
 		if len(status.Targets) != 1 || !status.Targets[0].Drift {
 			t.Errorf("missing link = %+v", status)

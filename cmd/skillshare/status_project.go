@@ -251,8 +251,8 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, runtime.agentsSourcePath, expected, &preserved)
-				row.agents = agentsCell(linked, len(expected), preserved)
+				linked, drift := agentLinkStatus(ac, agentPath, runtime.agentsSourcePath, expected, &preserved)
+				row.agents = agentsCell(linked, len(expected), preserved, drift)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, entry.Name+": agents "+w)
 				}

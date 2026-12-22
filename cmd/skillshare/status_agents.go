@@ -87,11 +87,11 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 	return sync.FilterAgentsByTarget(filtered, targetName), nil
 }
 
-func agentLinkStatus(ac config.ResourceTargetConfig, targetDir, sourceDir string, expected []resource.DiscoveredResource) (linked int, drift bool) {
+func agentLinkStatus(ac config.ResourceTargetConfig, targetDir, sourceDir string, expected []resource.DiscoveredResource, preserved ...*int) (linked int, drift bool) {
 	if len(expected) == 0 && ac.Mode == "symlink" && ac.Extension == "" {
 		return 0, sync.ClassifyTargetRoot(targetDir, sourceDir) != sync.TargetRootSourceLink
 	}
-	linked = countLinkedAgents(ac, targetDir, sourceDir, expected)
+	linked = countLinkedAgents(ac, targetDir, sourceDir, expected, preserved...)
 	return linked, len(expected) > 0 && linked != len(expected)
 }
 

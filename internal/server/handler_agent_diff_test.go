@@ -357,9 +357,21 @@ func TestComputeAgentTargetDiff_DirectorySymlink(t *testing.T) {
 	if items := computeAgentTargetDiff("claude", missing, missing, ac, nil); len(items) != 0 {
 		t.Errorf("missing source = %+v", items)
 	}
-	for path, want := range map[string]int{target: 1, real: 2, missing: 1} {
-		items := computeAgentTargetDiff("claude", path, t.TempDir(), ac, agents)
-		if len(items) != want || items[0].Skill != "(entire directory)" || items[0].Kind != kindAgent || items[0].Action != "link" {
+	if err := os.Symlink(filepath.Join(src, "plain.md"), filepath.Join(real, "plain.md")); err != nil {
+		t.Fatal(err)
+	}
+	wrong := filepath.Join(t.TempDir(), "wrong")
+	if err := os.Symlink(t.TempDir(), wrong); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(real, "local.md")
+	for path, action := range map[string]string{wrong: "link", real: "skip", file: "skip", missing: "link"} {
+		want := 1
+		if path == real {
+			want = 2
+		}
+		items := computeAgentTargetDiff("claude", path, src, ac, agents)
+		if len(items) != want || items[0].Skill != "(entire directory)" || items[0].Kind != kindAgent || items[0].Action != action || (path == real && items[1].Action != "local") {
 			t.Errorf("directory diff = %+v", items)
 		}
 	}

@@ -121,9 +121,9 @@ export function resourceGroups(
         rows.push({
           ...row,
           name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force)
+            : { icon: 'add' as const, text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({

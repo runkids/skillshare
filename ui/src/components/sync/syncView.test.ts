@@ -208,6 +208,22 @@ describe('resourceGroups', () => {
     expect([row.name, row.text]).toEqual(['/home/me/.claude/agents', 'sync.row.folder']);
   });
 
+  it.each([false, true])('keeps a real agents folder unless forced (%s)', (force) => {
+    const diffs: DiffTarget[] = [
+      {
+        target: 'claude',
+        items: [{ skill: '(entire directory)', action: 'skip', kind: 'agent' }],
+      },
+    ];
+    const targets = [{ ...target('claude'), agentPath: '/home/me/.claude/agents' }];
+    const [row] = resourceGroups(diffs, targets, new Set(['agent']), force).groups[0].rows;
+    expect(row).toMatchObject({
+      name: targets[0].agentPath,
+      text: force ? 'sync.row.forceReplace' : 'sync.row.kept',
+      counts: force,
+    });
+  });
+
   it('leaves out agents when only skills are included', () => {
     const { groups } = resourceGroups(diff, [target('claude')], new Set(['skill']), false);
     expect(groups[0].rows.map((r) => r.name)).toEqual(['pdf', 'notes']);

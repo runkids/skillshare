@@ -92,9 +92,9 @@ func skillsCell(res targetStatusResult, path, mode string, expected int) statusC
 
 // agentsCell describes a target's agents: linked of expected, plus copies
 // the user keeps there.
-func agentsCell(linked, expected, preserved int) *statusCell {
+func agentsCell(linked, expected, preserved int, drift bool) *statusCell {
 	c := &statusCell{mark: ui.MarkOK, text: fmt.Sprintf("%d", linked-preserved)}
-	if linked != expected && expected > 0 {
+	if drift {
 		c.mark, c.text = ui.MarkWarn, fmt.Sprintf("%d/%d", linked-preserved, expected)
 	}
 	if preserved > 0 {
