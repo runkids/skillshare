@@ -8,6 +8,7 @@ sidebar_position: 2
 
 ```bash
 skillshare update my-skill           # Update single skill
+skillshare update ./my-skill         # 仅更新 source 顶层的那个
 skillshare update a b c              # Update multiple at once
 skillshare update --group frontend   # Update all skills in a group
 skillshare update team-skills        # Update tracked repo
@@ -15,6 +16,8 @@ skillshare update --all              # Update everything
 skillshare update my-skill --merge   # Keep your edits and merge upstream changes into them
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
+
+在 `update` 和 `check` 中，`./name` 只选择 source 顶层的项目，绝不会选择文件夹名称相同的嵌套项目。如果顶层存在文件夹 `name`，它优先于 tracked repo `_name`。
 
 ### HTTPS 归档更新
 

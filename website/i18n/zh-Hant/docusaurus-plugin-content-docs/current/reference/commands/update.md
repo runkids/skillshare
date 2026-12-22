@@ -8,6 +8,7 @@ sidebar_position: 2
 
 ```bash
 skillshare update my-skill           # 更新單一 skill
+skillshare update ./my-skill         # 僅更新 source 頂層的那個
 skillshare update a b c              # 一次更新多個
 skillshare update --group frontend   # 更新群組中所有 skills
 skillshare update team-skills        # 更新 tracked 儲存庫
@@ -15,6 +16,8 @@ skillshare update --all              # 更新全部
 skillshare update my-skill --merge   # 保留你的編輯，並把 upstream 變更合併進去
 skillshare update agents --all       # 更新所有 tracked/可更新的 agents
 ```
+
+在 `update` 和 `check` 中，`./name` 只會選取 source 頂層的項目，絕不會選取資料夾名稱相同的巢狀項目。如果頂層存在資料夾 `name`，它會優先於 tracked 儲存庫 `_name`。
 
 ### HTTPS 封存檔更新
 

@@ -8,6 +8,7 @@ sidebar_position: 2
 
 ```bash
 skillshare update my-skill           # 単一の skill を更新
+skillshare update ./my-skill         # ソース直下のものだけを更新
 skillshare update a b c              # 複数を一度に更新
 skillshare update --group frontend   # グループ内のすべての skill を更新
 skillshare update team-skills        # tracked repo を更新
@@ -15,6 +16,8 @@ skillshare update --all              # すべてを更新
 skillshare update my-skill --merge   # 自分の編集を残したまま upstream の変更をマージ
 skillshare update agents --all       # すべての tracked/updatable agent を更新
 ```
+
+`update` と `check` では、`./name` はソース直下の項目だけを選択し、同じフォルダ名を持つ下位の項目は選択しません。ソース直下に `name` フォルダがある場合は、tracked repo の `_name` より優先されます。
 
 ### HTTPS アーカイブの更新
 

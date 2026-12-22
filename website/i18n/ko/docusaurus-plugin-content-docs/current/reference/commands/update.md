@@ -8,6 +8,7 @@ sidebar_position: 2
 
 ```bash
 skillshare update my-skill           # 단일 skill 업데이트
+skillshare update ./my-skill         # 소스 최상위에 있는 것만 업데이트
 skillshare update a b c              # 여러 개를 한 번에 업데이트
 skillshare update --group frontend   # 그룹의 모든 skill 업데이트
 skillshare update team-skills        # tracked 저장소 업데이트
@@ -15,6 +16,8 @@ skillshare update --all              # 전체 업데이트
 skillshare update my-skill --merge   # 내 편집을 유지한 채 upstream 변경 사항을 병합
 skillshare update agents --all       # 모든 tracked/updatable agent 업데이트
 ```
+
+`update`와 `check`에서 `./name`은 소스 최상위에 있는 항목만 선택하며, 폴더 이름이 같은 하위 항목은 선택하지 않습니다. 최상위에 `name` 폴더가 있으면 tracked 저장소 `_name`보다 우선합니다.
 
 ### HTTPS 아카이브 업데이트
 

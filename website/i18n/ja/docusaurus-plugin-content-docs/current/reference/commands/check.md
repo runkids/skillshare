@@ -9,6 +9,7 @@ sidebar_position: 3
 ```bash
 skillshare check                      # すべてのリポジトリと Skill を確認
 skillshare check my-skill             # 単一の Skill を確認
+skillshare check ./my-skill           # ソース直下のものだけを確認
 skillshare check a b c                # 複数の Skill を確認
 skillshare check --group frontend     # frontend/ 配下のすべての Skill を確認
 skillshare check x -G backend         # 名前とグループを混在させる
