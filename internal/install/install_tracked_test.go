@@ -751,13 +751,18 @@ func TestRestoreGitAudit(t *testing.T) {
 }
 
 func TestRestoreGitWithoutTrackedFlag(t *testing.T) {
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
+	const content = "# Skill\n"
 	dir := t.TempDir()
-	remote := configGroupRemote(t, map[string]string{"SKILL.md": "# Skill"}, nil)
+	remote := configGroupRemote(t, map[string]string{"SKILL.md": content}, nil)
 	repo := filepath.Join(dir, "_repo")
 	if err := os.Mkdir(repo, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "SKILL.md"), []byte("# Skill"), 0644); err != nil {
+	path := filepath.Join(repo, "SKILL.md")
+	if err := os.WriteFile(path, []byte("# Other\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	store := LoadMetadataOrNew(dir)
@@ -774,8 +779,18 @@ func TestRestoreGitWithoutTrackedFlag(t *testing.T) {
 	if !store.Get("_repo").Tracked || len(DeclarationsWithoutCheckout(dir, store)) != 1 || len(MissingFromConfig(ctx)) != 1 {
 		t.Fatal("missing checkout not offered")
 	}
+	source := &Source{Type: SourceTypeGitHTTPS, Raw: fileURL(remote), CloneURL: fileURL(remote), Name: "repo"}
+	if _, err := InstallTrackedRepo(source, dir, InstallOptions{restoreGit: true, Name: "repo"}); err == nil || !strings.Contains(err.Error(), "files differ") || IsGitRepo(repo) {
+		t.Fatalf("expected edited file refusal, got %v", err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
 	got, err := InstallFromConfig(ctx, InstallOptions{Quiet: true})
 	if err != nil || got.InstalledRepos != 1 || !IsGitRepo(repo) {
 		t.Fatalf("restore: %+v %v", got, err)
+	}
+	if status, err := gitOutput(repo, "status", "--porcelain"); err != nil || status != "" {
+		t.Fatalf("expected clean checkout, got %q, %v", status, err)
 	}
 }

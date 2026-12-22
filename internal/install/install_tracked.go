@@ -228,6 +228,11 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	if opts.restoreGit {
+		// Discard cached checkout sizes so Git compares synced LF files by
+		// content even when core.autocrlf wrote CRLF in the staging clone.
+		if _, err := gitOutput(clonePath, "read-tree", "HEAD"); err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
 		paths, err := readStatusPaths(clonePath, destPath)
 		if err != nil {
 			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
