@@ -160,6 +160,13 @@ scanning/recognizers and doctor checks are not implemented in this phase.
 Inspect old hookdir copies manually before migration; Git can execute both.
 Management never executes hooks. Native Windows execution is unverified.
 
+Git hooks set up from a removed linked worktree can keep running; `hooks list -p`
+and `hooks sync -p` in a checkout without Git hooks of its own warn with the
+generated file and the missing config (JSON: `plan.warnings`). Have the user check
+that file, then either delete it to stop the hooks or keep them by declaring
+them in an entry file and running
+`skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+
 OpenCode probes the installed major with `--version`. Without an account `cli`,
 the probe runs `SKILLSHARE_OPENCODE_CLI` (machine-local), else `opencode` on
 `PATH`, else the CLI OpenCode Desktop bundles; an account `cli` runs as given.

@@ -541,6 +541,13 @@ operation while preserving unrelated later edits. Source definitions do not
 change during restore. `remove --keep-files` is refused for any Git binding:
 commands share one generated file, so detaching an entry is ambiguous.
 
+If you remove a linked worktree that set up Git hooks, those hooks can keep
+running in the repository's other checkouts, so `hooks list -p` and
+`hooks sync -p` in a checkout without Git hooks of its own warn with the
+generated file and the missing config. Check that file, then delete it to stop
+the hooks, or keep them by declaring them in an entry file and running
+`skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+
 Git config hooks coexist with hooks-directory scripts. Inspect existing
 `core.hooksPath` and hooks-directory registrations before migrating a tool;
 config hooks run before the hooks-directory hook and duplicates can run twice.
