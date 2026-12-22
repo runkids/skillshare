@@ -35,6 +35,7 @@ type syncLogStats struct {
 
 // syncJSONOutput is the JSON representation for sync --json output.
 type syncJSONOutput struct {
+	Error         string                 `json:"error,omitempty"`
 	Targets       int                    `json:"targets"`
 	Linked        int                    `json:"linked"`
 	Local         int                    `json:"local"`
@@ -819,6 +820,9 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 	output.Hooks = hooksResult
 	output.Plugins = pluginsResult
 	output.Agents = agents
+	if syncErr != nil && len(results) == 0 {
+		output.Error = syncErr.Error()
+	}
 	return writeJSONResult(&output, syncErr)
 }
 

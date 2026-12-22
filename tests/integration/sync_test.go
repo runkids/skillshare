@@ -713,3 +713,32 @@ targets:
 		t.Errorf("symlink not created at %s", filepath.Join(targetPath, "my-skill"))
 	}
 }
+
+func TestSync_ProjectJSONMissingSkillsSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	dir := sb.SetupProjectDir("claude")
+	source := filepath.Join(dir, ".skillshare", "skills")
+	if err := os.Remove(source); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(dir, ".skillshare", "agents", "review.md"), backupSharedText)
+
+	for _, args := range [][]string{{"sync", "-p", "--json"}, {"sync", "--all", "-p", "--json"}} {
+		result := sb.RunCLIInDir(dir, args...)
+		result.AssertExitCode(t, 1)
+		var output struct {
+			Error string `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+			t.Fatal(err)
+		}
+		if want := "source directory does not exist: " + source; output.Error != want {
+			t.Errorf("%v: error = %q, want %q", args, output.Error, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "agents", "review.md")); err != nil {
+		t.Fatal(err)
+	}
+}
