@@ -181,7 +181,7 @@ func joinRelPath(prefix, rel string) string {
 }
 
 // isBackupOf reports whether path is a previous version of dst that
-// setAsideInSource or swapStagedIntoSource keeps beside it.
+// setAsideInSource or SwapStagedIntoSource keeps beside it.
 func isBackupOf(path, dst string) bool {
 	abs, err := filepath.Abs(path)
 	return err == nil && filepath.Dir(abs) == filepath.Dir(dst) &&

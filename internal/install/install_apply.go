@@ -703,7 +703,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 
 	if stage {
-		if err := swapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
+		if err := SwapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
 			return nil, err
 		}
 	}
