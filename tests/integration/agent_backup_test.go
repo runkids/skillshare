@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/testutil"
 )
@@ -438,4 +439,69 @@ func TestBackup_FailsAndLogsErrorWhenBackupDirObstructed(t *testing.T) {
 		res.AssertFailure(t)
 		res.AssertAnyOutputContains(t, "1 failed")
 	})
+}
+
+func TestRestore_Agents_DryRun(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			dir := sb.Root
+			var agents, backups string
+			if mode == "-p" {
+				dir = setupProjectWithAgents(t, sb)
+				agents = filepath.Join(dir, ".claude", "agents")
+				backups = filepath.Join(dir, ".skillshare", "backups")
+			} else {
+				agents = createAgentTarget(t, sb, "claude")
+				backups = filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+				sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + agents + `
+`)
+			}
+
+			preview := func(flags ...string) *testutil.Result {
+				args := []string{"restore", "agents", "claude", mode, "--dry-run"}
+				return sb.RunCLIInDir(dir, append(args, flags...)...)
+			}
+			result := preview("--force")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "no backup found for target 'claude-agents'")
+
+			const older = "2025-01-01_00-00-00"
+			const latest = "2025-01-02_00-00-00"
+			for _, stamp := range []string{older, latest} {
+				sb.WriteFile(filepath.Join(backups, stamp, "claude-agents", "local.md"), stamp)
+			}
+			past := time.Now().Add(-time.Hour)
+			if err := os.Chtimes(filepath.Join(backups, older), past, past); err != nil {
+				t.Fatal(err)
+			}
+			local := filepath.Join(agents, "local.md")
+			sb.WriteFile(local, "current")
+
+			result = preview("--force", "--from", "2025-01-03_00-00-00")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "backup not found")
+			result = preview()
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "destination is not empty")
+
+			result = preview("--force")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "Would restore claude-agents from the latest backup, "+latest)
+			result = preview("--force", "--from", older)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "Would restore claude-agents from backup "+older)
+			if got := sb.ReadFile(local); got != "current" {
+				t.Fatalf("preview changed local agent to %q", got)
+			}
+		})
+	}
 }
