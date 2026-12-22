@@ -864,14 +864,6 @@
     "note": "Copy a staged skill tree into the source through the root; the walk reads the staging directory outside the source"
   },
   {
-    "file": "internal/sourcelink/sourcelink.go",
-    "function": "exactEntryInfo",
-    "callee": "os.ReadDir",
-    "root": "source",
-    "reason": "sourcewalk",
-    "note": "Match exact first-level source names without following links"
-  },
-  {
     "file": "internal/sourcewalk/walk.go",
     "function": "ReadDir",
     "callee": "os.ReadDir",

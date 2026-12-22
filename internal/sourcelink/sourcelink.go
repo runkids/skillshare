@@ -104,7 +104,7 @@ func Remove(source, trashDir, name string) (string, error) {
 
 // Metadata keys are case-sensitive even when filesystem lookups are not.
 func exactEntryInfo(source, name string) (os.FileInfo, error) {
-	entries, err := os.ReadDir(source)
+	entries, err := sourcewalk.ReadDir(source, sourcewalk.Options{})
 	if err != nil {
 		return nil, err
 	}
