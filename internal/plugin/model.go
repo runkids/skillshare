@@ -91,6 +91,8 @@ type Request struct {
 	// replacing names the target whose existing binding a source replacement is about to
 	// remove. Only manageChanges sets it, so a request body cannot.
 	replacing string
+	// Replaying shared intent must not silently switch to a different source.
+	reconciling bool
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
@@ -104,6 +106,7 @@ func (r Request) isolatesTargets() bool {
 // ProblemKey names the sentence the dashboard can translate and ProblemArgs fill its
 // {placeholders}. Problem stays the English the CLI prints, and is the fallback.
 type TargetPackage struct {
+	GitSubdir       *GitSubdir `json:"gitSubdir,omitempty"`
 	openCodeV1Error string
 	openCodeV2Error string
 	Manifest        string     `json:"manifest"`
@@ -289,6 +292,7 @@ type Change struct {
 	sourceVersion  *string
 	PreservedKeys  []string `json:"preservedKeys,omitempty"`
 	recipe         *declaration
+	catalog        *declaration // Other Agents may use a different distribution in this catalog.
 	piRecord       []byte
 	piSettingsHash string
 	piRestores     map[string]piRestoreReceipt

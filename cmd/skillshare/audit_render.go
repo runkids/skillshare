@@ -233,6 +233,9 @@ func printSkillResult(result *audit.Result, kind resourceKindFilter, elapsed tim
 		if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
 			ui.Note(note)
 		}
+		for _, rel := range f.RelatedLocations {
+			ui.Note(fmt.Sprintf("related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet))
+		}
 		if f.Acknowledged {
 			ui.Note(acceptedFindingNote)
 		}

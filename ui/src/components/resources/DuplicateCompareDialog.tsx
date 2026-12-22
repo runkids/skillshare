@@ -105,7 +105,7 @@ export default function DuplicateCompareDialog({ set, keep, onKeep, onBack }: Pr
             options={others.map((c) => ({ value: c.relPath, label: c.relPath }))}
           />
         )}
-        <Tabs role="tablist" className="overflow-x-auto overflow-y-hidden">
+        <Tabs role="tablist" className="!flex-nowrap overflow-x-auto overflow-y-hidden">
           {files.map((f) => (
             <TabButton key={f} on={f === file} onClick={() => setFile(f)}>
               {f}

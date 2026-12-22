@@ -198,13 +198,13 @@ export const manageableTargets = (inventory: Pick<PluginInventory, 'packages'>, 
 };
 /**
  * The command that adds this plugin from its source on another machine, '' when the source is a
- * local directory, which only exists here. Agents are left for whoever runs it to choose. It always
+ * local directory, which only exists here. T3 requires an explicit target for discovery. It always
  * adds globally: run inside a project with its own config, it would otherwise land in that project.
  */
 const quote = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'"'"'`)}'`);
 export const pluginShareCommand = (
   name: string,
-  p: { source?: string; sourceRef?: string; plugin?: string; entry?: string },
+  p: { source?: string; sourceRef?: string; plugin?: string; entry?: string; target?: 't3' },
 ) => {
   if (!p.source?.startsWith('https://')) return '';
   const flags: [string, string | undefined][] = [
@@ -212,6 +212,7 @@ export const pluginShareCommand = (
     ['--name', p.plugin && p.plugin !== name ? name : undefined],
     ['--source-ref', p.sourceRef],
     ['--entry', p.entry],
+    ['--target', p.target],
   ];
   return [
     'skillshare plugin add',
@@ -266,6 +267,7 @@ export interface PluginCandidate {
     string,
     {
       manifest: string;
+      gitSubdir?: { repo: string; path: string; ref: string };
       path?: string;
       version?: string;
       logo?: string;

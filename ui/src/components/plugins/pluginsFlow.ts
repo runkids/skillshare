@@ -15,6 +15,7 @@ import type {
   PluginCheckEvent,
   PluginInventory,
   PluginOutcome,
+  PluginPackage,
   PluginPlan,
   PluginRequest,
   PluginResult,
@@ -49,12 +50,23 @@ export function bulkActions(inventory: PluginInventory, names: string[], pending
     picks: pending.filter((p) => names.includes(p.name)),
   };
 }
-/** Where a package was added from, read the way its row reads it. */
+/** Keep source, ref, entry and plugin together. A missing ref means the default branch. */
+export function packageRecipe(pack: PluginPackage) {
+  for (const [target, binding] of Object.entries(pack.bindings)) {
+    if (!binding?.source) continue;
+    // A frontend needs explicit discovery even when its URL looks like a Claude release folder.
+    if (target === 't3') return { ...binding, target: 't3' as const };
+    // A Claude release folder may be just one distribution in the recorded catalog.
+    if (pack.source && binding.source.includes('/tree/HEAD/') && binding.source !== pack.source)
+      continue;
+    return binding;
+  }
+  return pack;
+}
+
 export function packageSource(inventory: PluginInventory, name: string) {
-  const pack = inventory.packages[name];
-  const from = Object.values(pack.bindings).find((b) => b?.source);
-  const source = from?.source ?? pack.source;
-  return source ? { source, ref: from?.sourceRef ?? pack.sourceRef ?? '' } : undefined;
+  const { source, sourceRef } = packageRecipe(inventory.packages[name]);
+  return source ? { source, ref: sourceRef ?? '' } : undefined;
 }
 /**
  * The packages grouped by the source and ref they were added from, in the order they first appear.
@@ -571,30 +583,33 @@ export function usePluginsFlow({
       const failed = failureText(t, response);
       const failedTargets = results.filter((r) => r.status === 'failed').map((r) => r.target);
       const skipped = results.filter((r) => r.status === 'skipped');
+      const guidance = results
+        .filter((r) => r.guidance && r.status !== 'failed' && r.status !== 'skipped')
+        .map((r) => keyedMessage(t, r))
+        .join(' ');
+      const withGuidance = (message: string | undefined) =>
+        [message, guidance].filter(Boolean).join(' ') || undefined;
       if (failed)
         set(e.name, {
           status: 'failed',
-          note: failed,
+          note: withGuidance(failed),
           failed: failedTargets.length ? failedTargets : targets,
         });
       else if (skipped.length)
         set(e.name, {
           status: 'skipped',
-          note:
+          note: withGuidance(
             skipped
               .map((r) => keyedMessage(t, r))
               .filter(Boolean)
               .join(' ') || undefined,
+          ),
           failed: skipped.map((r) => r.target),
         });
       else
         set(e.name, {
           status: 'done',
-          note:
-            results
-              .filter((r) => r.guidance)
-              .map((r) => keyedMessage(t, r))
-              .join(' ') || undefined,
+          note: guidance || undefined,
           failed: undefined,
         });
     };

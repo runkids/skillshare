@@ -187,6 +187,25 @@ func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	}
 }
 
+// --force keeps the checkout's own commits, so it cannot settle their conflict
+// and the message must not offer Force Retry.
+func TestUpdateTrackedRepo_CommitConflictDoesNotSuggestForce(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.push(t, trackedCleanSkill+"Upstream line.\n")
+	testutil.ConfigureGitUser(t, f.repo)
+	if err := os.WriteFile(filepath.Join(f.repo, "child", "SKILL.md"), []byte(trackedCleanSkill+"My line.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "commit", "-am", "own")
+
+	for _, force := range []bool{false, true} {
+		got := f.s.updateSingle("_team", force, false)
+		if got.Action != "error" || !strings.Contains(got.Message, "conflict with upstream in child/SKILL.md") || strings.Contains(got.Message, "force") {
+			t.Fatalf("force %v: got %+v", force, got)
+		}
+	}
+}
+
 // --force cannot accept a link that leaves the repository, so the refusal
 // must not suggest it.
 func TestUpdateTrackedRepo_OutsideLinkDoesNotSuggestForce(t *testing.T) {

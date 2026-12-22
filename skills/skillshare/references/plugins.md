@@ -47,6 +47,10 @@ link. For a Herdr mod, pass its package folder (containing `mods/`) or the GitHu
 A local source takes no `--source-ref`; run `git -C CLONE pull --ff-only` before checking for
 updates. Do not check out a release tag unless the user asked for that version.
 
+For a Claude marketplace `git-subdir` entry, verify the repository, folder and ref in discovery. Only the same GitHub repository is supported. Add from the marketplace; `check` and `update` follow the saved folder and ref. Stop if preview shows an ID change: Claude settings do not transfer automatically.
+
+After installing or updating a Codex plugin that declares hooks, remind the user to review them in `/hooks`. Resume an open session if it still reports the old error.
+
 ## Inspect before changing
 
 ```bash

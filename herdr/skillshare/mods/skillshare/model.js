@@ -675,6 +675,28 @@ export function sourceGroups(items) {
   return { groups: groups.sort(byLabel), rows: rows.sort(byLabel) };
 }
 
+// Page only visible item rows. Source headers keep their full counts and don't consume slots.
+const PAGE_SIZE = 150;
+export function inSyncPage(items, bySource, query, expanded, requested = 0) {
+  const { groups, rows } = bySource ? sourceGroups(items) : { groups: [], rows: items };
+  let total = 0;
+  const sources = groups.map((group) => {
+    const start = total, open = Boolean(query) || expanded.has(group.key);
+    if (open) total += group.items.length;
+    return { group, open, start };
+  });
+  const singlesStart = total;
+  total += rows.length;
+  const page = Math.max(0, Math.min(requested, Math.ceil(total / PAGE_SIZE) - 1));
+  const start = page * PAGE_SIZE, end = Math.min(start + PAGE_SIZE, total);
+  const slice = (list, offset) => list.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+  return {
+    page, start, end, total, rows: slice(rows, singlesStart),
+    sources: sources.filter((s) => !s.open || (s.start < end && s.start + s.group.items.length > start))
+      .map((s) => ({ group: s.group, firstPage: Math.floor(s.start / PAGE_SIZE), rows: s.open ? slice(s.group.items, s.start) : [] })),
+  };
+}
+
 export function counts(items) {
   const c = { all: 0, project: 0, global: 0, skills: 0, agents: 0, mcp: 0, plugins: 0, hooks: 0, extras: 0 };
   for (const i of items) { if (!i.notice && i.state !== "note") { c.all++; c[i.scope]++; c[i.kind]++; } }

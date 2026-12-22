@@ -66,6 +66,7 @@ import {
   importPackageNames,
   importRequest,
   installedVersion,
+  packageRecipe,
   usePluginsFlow,
 } from '../components/plugins/pluginsFlow';
 import PluginList, { VersionChange } from '../components/plugins/PluginList';
@@ -132,7 +133,7 @@ export default function PluginsPage() {
     name?: string;
     targets?: PluginTarget[];
     bound?: PluginInventory['packages'][string]['bindings'];
-    recorded?: PluginInventory['packages'][string];
+    recorded?: ReturnType<typeof packageRecipe>;
   } | null>(null);
   // A target page links here with ?add=<target> to add a plugin for that target.
   const [params, setParams] = useSearchParams();
@@ -247,7 +248,7 @@ export default function PluginsPage() {
   const shareable = packages
     .map(([name, pack]) => {
       const bound = Object.values(pack.bindings);
-      const command = pluginShareCommand(name, bound.find((b) => b?.source) ?? pack);
+      const command = pluginShareCommand(name, packageRecipe(pack));
       if (command) return { name, pi: false, command, quiet: `${command} --no-tui` };
       // Pi's own source for the package: recorded as the source when Skillshare added it, as the binding's id when it was imported.
       const npm =
@@ -479,7 +480,7 @@ export default function PluginsPage() {
             name,
             source,
             bound: data.packages[name]?.bindings,
-            recorded: data.packages[name],
+            recorded: packageRecipe(data.packages[name]),
           })
         }
       >

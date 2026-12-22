@@ -490,7 +490,7 @@ func (s *Service) sourceChange(ctx context.Context, name, target string, decl de
 
 // sourceChangeReplacing is sourceChange for a target whose current binding is being removed.
 func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string, decl declaration, all bool, cleanup *ompRemoval, replacing string) (Change, error) {
-	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
+	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing, reconciling: true}, cleanup)
 	if err != nil {
 		return sourceChangeFailure(name, target, all, err)
 	}

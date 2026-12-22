@@ -21,8 +21,8 @@ export default function ProjectSectionHead({ icon, title, count, chip, hint, chi
   return (
     <div className="ss-sec !items-center !gap-2">
       <span className="flex text-ink-2">{icon}</span>
-      <h2 className="shrink-0">{title}</h2>
-      {count !== undefined && <span className="ss-cnt">{count}</span>}
+      <h2 className="min-w-0">{title}</h2>
+      {count !== undefined && <span className="ss-cnt shrink-0">{count}</span>}
       {chip && <span className="ss-tag">{chip}</span>}
       <InfoTip hint={hint} />
       {children && <div className="ml-auto flex flex-wrap items-center gap-1">{children}</div>}

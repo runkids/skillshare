@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pluginsApi } from '../../api/plugins';
+import { pluginsApi, pluginShareCommand } from '../../api/plugins';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
 import { ApiError } from '../../api/client';
@@ -17,6 +17,7 @@ import {
   failureText,
   bulkActions,
   groupBySource,
+  packageRecipe,
   importPackageNames,
   importRequest,
   piPackageTest,
@@ -311,6 +312,64 @@ describe('plugins flow', () => {
       { name: 'demo', targets: ['codex'], status: 'done', note: undefined, failed: undefined },
       { name: 'other', targets: ['codex'], status: 'done', note: undefined },
     ]);
+  });
+
+  it('keeps Codex hook guidance beside another target failure', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'failed', message: 'timeout' },
+        ],
+      },
+      failure: 'demo: timeout',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'failed',
+      note: 'timeout plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
+  });
+
+  it('keeps Codex hook guidance beside another target skip', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'skipped', message: 'marketplace gone' },
+        ],
+      },
+      failure: '',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'skipped',
+      note: 'marketplace gone plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
   });
 
   it('counts the Agents that updated in a plugin where another was skipped', () => {
@@ -1423,3 +1482,14 @@ it.each([undefined, false])(
     expect(changedRuns(t, [{ ...note, status: 'unchanged' }])).toEqual([]);
   },
 );
+
+it('shares the selected T3 source and ref with explicit frontend discovery', () => {
+  const source = 'https://github.com/example/app/tree/HEAD/ui';
+  const recipe = packageRecipe({
+    source: 'https://github.com/example/catalog',
+    bindings: { t3: { id: 'ui', source, sourceRef: 'v1', plugin: 'ui' } },
+  });
+  expect(pluginShareCommand('ui', recipe)).toBe(
+    `skillshare plugin add ${source} --plugin ui --source-ref v1 --target t3 -g`,
+  );
+});

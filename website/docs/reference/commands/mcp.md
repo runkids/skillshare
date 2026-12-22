@@ -859,7 +859,8 @@ project has an **MCP** tab.
   `toolExposure`, because Pi refuses a tool policy next to it.
 - A global server that Pi loads in the project gets the same pencil button on the
   project's **MCP** tab, for an [override of Pi's exposure](#override-a-global-server).
-  Its dialog offers only **Pi tool exposure**.
+  Its dialog offers only **Pi tool exposure**. On the MCP page, the server's row counts these
+  overrides and lists each project with what it changes, linked to that project's **MCP** tab.
 - A server that is off shows the logos of the Agents it is off in. A server that is on shows
   the Agents it loads in, and none when a project server of the same name replaces it. When one of the
   project's Agents has no per-project switch, the row says that the server still loads

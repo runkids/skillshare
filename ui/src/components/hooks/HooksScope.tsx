@@ -218,7 +218,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </>
   );
   const actions = (
-    <span className="flex flex-wrap items-center justify-end gap-2.5">
+    <span className="flex flex-wrap items-center gap-2.5">
       {!project && (
         <SourcePathButton
           path={data.source.path}
@@ -255,7 +255,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         </div>
       )}
       <RailLayout
-        className="max-[900px]:grid-cols-1 max-[900px]:[&>*]:static max-[900px]:[&>*]:max-h-none [&>aside]:static [&>aside]:max-h-none"
+        className="[&>aside]:static"
         rail={
           <>
             {/* Removing the last hook leaves native changes pending, so the box also shows without a source entry. */}
