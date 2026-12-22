@@ -8,7 +8,7 @@ export default function T3Details({ frontend }: { frontend: T3Frontend }) {
     <span className="flex min-w-0 flex-col items-start gap-1 text-[13px] leading-normal text-ink-2 [overflow-wrap:anywhere]">
       <span className="flex flex-wrap items-center gap-2">
         <strong>
-          T3 Code {desktop.version} · {desktop.os} {desktop.arch}
+          T3 Code {desktop.version || t('plugins.t3.saved.unknown')} · {desktop.os} {desktop.arch}
         </strong>
         <span
           className={`ss-tag ${compatibility === 'incompatible' ? 'bad' : compatibility === 'version-matched' ? 'ok' : 'warn'}`}

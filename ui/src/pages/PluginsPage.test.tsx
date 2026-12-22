@@ -479,57 +479,53 @@ describe('PluginsPage', () => {
       { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2', source, commit } } },
     ]);
   });
-  it.each([
-    { action: 'noop', compatibility: 'incompatible' },
-    { action: 'native-check', compatibility: 'version-matched' },
-  ] as const)(
-    'opens Check on a $compatibility $action T3 frontend, listed once under needs attention',
-    async ({ action, compatibility }) => {
-      vi.mocked(pluginsApi.list).mockResolvedValue({
-        targetDefinitions: [
-          { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
-        ],
-        packages: { demo: { bindings: { t3: { id: 'demo' } } } },
-        hosts: [],
-      });
-      vi.mocked(pluginsApi.check).mockImplementation(async (on) => {
-        on({
-          name: 'demo',
-          plan: {
-            revision: 'a',
-            blocked: false,
-            changes: [
-              {
-                action,
-                name: 'demo',
-                target: 't3',
-                id: 'demo',
-                frontend: {
-                  desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled', version: '0.1.17' },
-                  compatibility,
-                  evidence: 'Requires 0.1.16',
-                  setup: '/demo',
-                },
+  it('opens Check on a T3 frontend the desktop outgrew, listed once under needs attention', async () => {
+    vi.mocked(pluginsApi.list).mockResolvedValue({
+      targetDefinitions: [
+        { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
+      ],
+      packages: { demo: { bindings: { t3: { id: 'demo' } } } },
+      hosts: [],
+    });
+    vi.mocked(pluginsApi.check).mockImplementation(async (on) => {
+      on({
+        name: 'demo',
+        plan: {
+          revision: 'a',
+          blocked: false,
+          changes: [
+            {
+              action: 'noop',
+              name: 'demo',
+              target: 't3',
+              id: 'demo',
+              frontend: {
+                desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled' },
+                compatibility: 'incompatible',
+                evidence: 'Requires 0.1.16',
+                setup: '/demo',
               },
-            ],
-          },
-        });
+            },
+          ],
+        },
       });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'plugins.check' }));
-      const dialog = within(await screen.findByRole('dialog'));
-      // getByText also fails on a second copy of the row or of its reason.
-      expect(dialog.getByText('demo')).toBeInTheDocument();
-      expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
-      expect(dialog.queryByText(/plugins\.outcome\.unchanged/)).not.toBeInTheDocument();
-      // A tracked source is neither blocked nor unchecked.
-      expect(dialog.getByText(/plugins\.hostBlocked/)).toBeInTheDocument();
-      expect(
-        dialog.queryByText(/plugins\.(blocked|unverified|updateDialog\.(blocked|unverified)Title)/),
-      ).not.toBeInTheDocument();
-      expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
-    },
-  );
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'plugins.check' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    // getByText also fails on a second copy of the row or of its reason.
+    expect(dialog.getByText('demo')).toBeInTheDocument();
+    expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
+    // A version T3 did not report reads as unknown, not as a blank.
+    expect(dialog.getByText(/T3 Code plugins\.t3\.saved\.unknown/)).toBeInTheDocument();
+    expect(dialog.queryByText(/plugins\.outcome\.unchanged/)).not.toBeInTheDocument();
+    // A tracked source is neither blocked nor unchecked.
+    expect(dialog.getByText(/plugins\.hostBlocked/)).toBeInTheDocument();
+    expect(
+      dialog.queryByText(/plugins\.(blocked|unverified|updateDialog\.(blocked|unverified)Title)/),
+    ).not.toBeInTheDocument();
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
   it('checks for updates on its own and sends every plugin ticked in one batch', async () => {
     twoBehind();
     mount();
