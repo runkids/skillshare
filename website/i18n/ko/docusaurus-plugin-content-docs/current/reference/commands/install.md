@@ -906,6 +906,8 @@ skillshare sync  # ← 잊지 마세요!
 
 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다. 일반 프로젝트 설치는 로컬 수정이 없는 기존 extra도 고정된 커밋으로 이동합니다. `--json`을 사용하면 `--force` 없이 기존 extra를 업데이트하지 않습니다.
 
+다른 폴더형 extra가 원격 extra의 디렉터리나 하위 디렉터리를 소스로 사용하면 `--force`를 지정해도 설치, 업데이트, 복원 시 해당 디렉터리를 덮어쓸 수 없습니다. 그 위치에서 읽는 단일 파일 extra는 최초 설치만 차단합니다.
+
 extra에는 정확한 디렉터리 경로가 필요합니다. 저장소 전체를 설치해도 `.git`은 제외됩니다. URL의 ref는 `branch`에 기록됩니다. 브랜치가 삭제되어도 원격에서 고정된 커밋을 가져올 수 있으면 복원할 수 있습니다. 프로젝트에서 같은 설치를 반복하면 고정된 커밋을 유지하면서 `.gitignore` 항목 두 개를 복구합니다.
 
 ## 참고 항목

@@ -924,6 +924,8 @@ Install a Git directory into the extras source with `skillshare install owner/ai
 
 A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. A plain project install also moves existing extras to the pinned commit when they have no local edits. `--frozen` checks skills only and does not restore or verify extras. With `--json`, existing extras stay in place unless you pass `--force`.
 
+If another folder extra uses the remote extra’s directory or a subdirectory as its source, install, update and restore refuse to replace it even with `--force`. A single-file extra reading from either location blocks only the first install.
+
 An extra requires the exact directory path. Installing a whole repository omits `.git`. The installer records the URL ref in `branch` so a project can restore a pinned commit after the branch is deleted if the remote still serves that commit. A repeat project install repairs both `.gitignore` entries without moving the pin.
 
 Reinstalling without `--branch` keeps the recorded branch, even with `--force`. Use `--update --branch BRANCH` to switch branches, including after removal if the files remain. Skipping an install preserves the project pin. An executable-bit change counts as a local edit. Bare installs name restored extras and list failed names in the JSON `failed` array. A copy-mode target keeps changed files as conflicts; run `skillshare sync extras --force` to replace them. Forced local init refuses a declared remote extra and leaves its declaration unchanged.

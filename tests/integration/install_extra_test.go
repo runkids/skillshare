@@ -592,11 +592,31 @@ func TestInstallExtra_GitignoreWriteFailureWarns(t *testing.T) {
 func TestInstallExtra_SourceFolderCollision(t *testing.T) {
 	sb, hub, project := installRulesExtra(t, map[string]string{"rules/a.md": "original"})
 	sb.RunCLIInDir(project, "extras", "init", "local", "--source", ".skillshare/extras/rules", "--file", "a.md", "--target", "docs", "-p").AssertSuccess(t)
+	dir := filepath.Join(project, ".skillshare/extras/rules")
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(dir, "a.md")); got != "original" {
+		t.Fatalf("expected restored rules, got %q", got)
+	}
 	commitHubFile(t, sb, hub, "rules/a.md", "updated")
 	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "-p").AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(project, ".skillshare/extras/rules/a.md")); got != "updated" {
 		t.Fatalf("expected updated rules, got %q", got)
 	}
+
+	sb.RunCLIInDir(project, "extras", "init", "folder", "--source", ".skillshare/extras/rules", "--target", "shared", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(dir, "keep.md"), "mine")
+	update := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--update", "--force", "-p")
+	update.AssertFailure(t)
+	update.AssertAnyOutputContains(t, "would replace the source of extra")
+	restore := sb.RunCLIInDir(project, "install", "-p", "--force")
+	if got := sb.ReadFile(filepath.Join(dir, "keep.md")); got != "mine" {
+		t.Fatalf("forced restore replaced shared files: %q", got)
+	}
+	restore.AssertFailure(t)
+	restore.AssertAnyOutputContains(t, "would replace the source of extra")
 
 	sb.WriteProjectConfig(project, "targets:\n  - claude\nextras:\n  - name: local\n    source: .skillshare/extras/rules\n    targets:\n      - path: docs\n")
 	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "--force", "-p")

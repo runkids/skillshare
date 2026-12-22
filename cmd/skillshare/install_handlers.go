@@ -928,7 +928,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		AuditVerbose: opts.AuditVerbose,
 	}
 
-	restored, failed, extraErr := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
+	restored, failed, extraErr := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtras(), cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
 	if extraErr != nil {
 		ui.StepFail("extras", extraErr.Error())
 	}

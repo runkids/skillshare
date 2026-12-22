@@ -115,7 +115,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		DryRun: opts.DryRun,
 	}
 
-	restored, failed, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
+	restored, failed, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
 	if extraErr != nil {
 		ui.StepFail("extras", extraErr.Error())
 	}

@@ -16,6 +16,25 @@ import (
 	"skillshare/internal/utils"
 )
 
+func checkExtraSourceCollision(name, root, projectRoot string, declared []config.ExtraConfig) error {
+	dest := filepath.Join(root, name)
+	idx, _ := findExtraByName(declared, name)
+	for _, e := range declared {
+		// Single-file extras only read installed files. Collect can write into folder sources.
+		if e.Name == name || (e.File != "" && idx >= 0) {
+			continue
+		}
+		dir := config.ResolveExtrasSourceDir(e, root, "")
+		if projectRoot != "" {
+			dir = config.ResolveExtrasSourceDirProject(e, root, projectRoot)
+		}
+		if utils.PathsEqual(dir, dest) || utils.PathHasPrefix(dir, dest+string(filepath.Separator)) {
+			return fmt.Errorf("extra %q would replace the source of extra %q", name, e.Name)
+		}
+	}
+	return nil
+}
+
 func installExtra(raw string, opts install.InstallOptions, root, projectRoot string, extras *[]config.ExtraConfig, declared []config.ExtraConfig, save func() error, parseOpts install.ParseOptions) (installLogSummary, error) {
 	summary := installLogSummary{
 		Source: raw, DryRun: opts.DryRun,
@@ -27,27 +46,16 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	}
 	name := source.Name
 	dest := filepath.Join(root, name)
-	declaredIdx, _ := findExtraByName(declared, name)
 	for _, e := range declared {
 		if strings.EqualFold(e.Name, name) && (e.Name != name || e.Remote != raw) {
 			return summary, fmt.Errorf("extra %q already exists in config", name)
 		}
-		if e.Name == name {
-			if opts.Branch == "" && e.Branch != "" {
-				source.ApplyRecordedBranch(e.Branch)
-			}
-			continue
+		if e.Name == name && opts.Branch == "" && e.Branch != "" {
+			source.ApplyRecordedBranch(e.Branch)
 		}
-		if declaredIdx >= 0 {
-			continue
-		}
-		dir := config.ResolveExtrasSourceDir(e, root, "")
-		if projectRoot != "" {
-			dir = config.ResolveExtrasSourceDirProject(e, root, projectRoot)
-		}
-		if utils.PathsEqual(dir, dest) || utils.PathHasPrefix(dir, dest+string(filepath.Separator)) {
-			return summary, fmt.Errorf("extra %q would replace the source of extra %q", name, e.Name)
-		}
+	}
+	if err := checkExtraSourceCollision(name, root, projectRoot, declared); err != nil {
+		return summary, err
 	}
 	var lock *install.ExtrasLock
 	if projectRoot != "" {
@@ -165,7 +173,7 @@ func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectR
 	return nil
 }
 
-func restoreMissingExtras(extras []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions) ([]string, []string, error) {
+func restoreMissingExtras(extras, declared []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions) ([]string, []string, error) {
 	var lock *install.ExtrasLock
 	var err error
 	if projectRoot != "" {
@@ -176,7 +184,7 @@ func restoreMissingExtras(extras []config.ExtraConfig, root, projectRoot string,
 	}
 	var restored, failed []string
 	for i, e := range extras {
-		ok, itemErr := restoreOneExtra(e, extras[:i], root, projectRoot, opts, parseOpts, lock)
+		ok, itemErr := restoreOneExtra(e, extras[:i], declared, root, projectRoot, opts, parseOpts, lock)
 		if itemErr != nil {
 			failed = append(failed, e.Name)
 			err = errors.Join(err, fmt.Errorf("extra %s: %w", e.Name, itemErr))
@@ -187,7 +195,7 @@ func restoreMissingExtras(extras []config.ExtraConfig, root, projectRoot string,
 	return restored, failed, err
 }
 
-func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions, lock *install.ExtrasLock) (bool, error) {
+func restoreOneExtra(e config.ExtraConfig, previous, declared []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions, lock *install.ExtrasLock) (bool, error) {
 	if e.Remote == "" {
 		return false, nil
 	}
@@ -225,6 +233,9 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 			return false, nil
 		}
 	} else if !os.IsNotExist(err) {
+		return false, err
+	}
+	if err := checkExtraSourceCollision(e.Name, root, projectRoot, declared); err != nil {
 		return false, err
 	}
 	source.Commit, source.Locked = pin, pin != ""

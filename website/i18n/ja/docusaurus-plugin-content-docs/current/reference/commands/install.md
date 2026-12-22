@@ -906,6 +906,8 @@ skillshare sync  # ← 忘れずに！
 
 Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` でインストールできます。`skillshare extras` でターゲットを設定し、`skillshare sync extras -p` を実行します。`--branch` でブランチを指定できます。通常の監査が適用され、`--skip-audit` と `--force` の意味は Skill と同じです。引数なしの `skillshare install -p` は `.skillshare/extras.lock.json` のピンで欠けた extra を復元します。グローバルではブランチの先端を使います。`--frozen` は Skill のみを確認します。 通常のプロジェクト install は、ローカル編集のない既存の extra もピンされたコミットに移動します。 `--json` では `--force` を指定しない限り既存の extra は更新されません。
 
+別のフォルダー型 extra がリモート extra のディレクトリまたはその配下をソースにしている場合、`--force` を付けてもインストール、更新、復元による上書きはできません。そこから読み取る単一ファイルの extra が妨げるのは初回インストールだけです。
+
 extra には正確なディレクトリパスが必要です。リポジトリ全体をインストールしても `.git` は含まれません。URL の ref は `branch` に記録されます。ブランチの削除後も、リモートから固定コミットを取得できれば復元できます。プロジェクトで同じインストールを繰り返すと、固定コミットを変えずに `.gitignore` の 2 項目を修復します。
 
 ## 関連項目

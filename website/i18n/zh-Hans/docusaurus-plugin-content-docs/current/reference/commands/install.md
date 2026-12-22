@@ -906,6 +906,8 @@ skillshare sync  # ← 别忘了这一步！
 
 使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安装 Git 目录。通过 `skillshare extras` 配置 target，再运行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安装会经过常规审计；`--skip-audit` 和 `--force` 与 skill 的含义相同。不带参数的 `skillshare install -p` 按 `.skillshare/extras.lock.json` 中的 pin 恢复缺失的 extra；全局安装使用分支最新版本。`--frozen` 只检查 skill。 普通项目安装也会将没有本地修改的现有 extra 移动到锁定的提交。 使用 `--json` 时，只有加上 `--force` 才会更新现有 extra。
 
+如果其他文件夹型 extra 使用远程 extra 的目录或其子目录作为来源，即使加上 `--force`，安装、更新和还原也会拒绝覆盖。从这些位置读取文件的单文件 extra 只会阻止首次安装。
+
 安装 extra 时必须指定准确的目录路径。安装整个仓库时不保留 `.git`。安装程序将 URL 中的 ref 记录在 `branch` 中。即使分支已删除，只要远程仓库仍能提供锁定的提交，就能恢复该版本。在项目中重复安装会修复两条 `.gitignore` 记录，并保留原有的锁定版本。
 
 ## 另请参阅
