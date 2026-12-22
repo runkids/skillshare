@@ -553,7 +553,7 @@ function RestoreDialog({
     mutationFn: () =>
       api.restore({ timestamp: backup.timestamp, target, force: conflicts.length > 0 }),
     onSuccess: () => {
-      toast(t('backup.toast.restored', { target }), 'success');
+      toast(t('backup.toast.restored', { target: backupItem(target).target }), 'success');
       onDone();
     },
     onError: (e: Error) => toast(e.message, 'error'),

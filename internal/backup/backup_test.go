@@ -636,24 +636,43 @@ func TestLegacyAgentEntryKind(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		files  []string
+		merge  bool
 		skills bool
 	}{
-		{"nested", []string{"group/notes/SKILL.md"}, true},
-		{"system", []string{".system/notes/SKILL.md", "helper.md"}, true},
-		{"manifest", []string{".skillshare-manifest.json"}, true},
-		{"metadata", []string{".DS_Store"}, false},
-		{"agent", []string{".skillshare-manifest.json", "helper.md"}, false},
+		{"nested", []string{"group/notes/SKILL.md"}, false, true},
+		{"system", []string{".system/notes/SKILL.md"}, false, true},
+		{"system with agent", []string{".system/notes/SKILL.md", "helper.md"}, false, false},
+		{"extension agent", []string{"helper.toml", "notes/SKILL.md"}, false, false},
+		{"merge with loose file", []string{".skillshare-manifest.json", "notes.md"}, true, true},
+		{"nested agent", []string{"group/helper.md"}, false, false},
+		{"nested mixed", []string{"group/helper.md", "notes/SKILL.md"}, false, true},
+		{"readme", []string{"README.md"}, false, true},
+		{"nested readme", []string{"notes/README.md"}, false, true},
+		{"empty", nil, false, false},
+		{"manifest", []string{".skillshare-manifest.json"}, false, true},
+		{"metadata", []string{".DS_Store"}, false, false},
+		{"agent", []string{".skillshare-manifest.json", "helper.md"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			const entry = "claude-agents"
 			dir := filepath.Join(root, "2025-01-01_00-00-00", entry)
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
 			for _, file := range tc.files {
 				path := filepath.Join(dir, file)
 				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 					t.Fatal(err)
 				}
-				writeTestFile(t, path, "content")
+				content := "content"
+				if file == ".skillshare-manifest.json" {
+					content = `{"managed":{"helper.md":"checksum"}}`
+					if tc.merge {
+						content = `{"managed":{"notes":"symlink"}}`
+					}
+				}
+				writeTestFile(t, path, content)
 			}
 			want, other := entry, entry+".skills"
 			if tc.skills {

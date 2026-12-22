@@ -34,15 +34,10 @@ func isAgentBackupEntry(name string) bool {
 	return ok
 }
 
-// agentBaseTarget returns the base target name by stripping the "-agents" suffix.
-func agentBaseTarget(name string) string {
-	return strings.TrimSuffix(name, backup.AgentsEntrySuffix)
-}
-
 // resolveAgentBackupPath resolves the agent target path for a backup entry name,
 // reusing the canonical resolveAgentTargetPath with builtin fallback.
 func resolveAgentBackupPath(targets map[string]config.TargetConfig, entryName string) string {
-	baseName := agentBaseTarget(entryName)
+	baseName, _ := backup.AgentsEntryTarget(entryName)
 	tc := targets[baseName] // zero-value is safe — AgentsConfig returns empty, falls through to builtin
 	return resolveAgentTargetPath(tc, config.DefaultAgentTargets(), baseName)
 }
@@ -69,8 +64,8 @@ type restoreTargetItem struct {
 
 func (i restoreTargetItem) Title() string {
 	name := i.summary.TargetName
-	if isAgentBackupEntry(name) {
-		return agentBaseTarget(name) + theme.Dim().Render(" agents")
+	if target, ok := backup.AgentsEntryTarget(name); ok {
+		return target + theme.Dim().Render(" agents")
 	}
 	return backup.SkillsEntryTarget(name)
 }
@@ -693,8 +688,8 @@ func (m restoreTUIModel) renderTitleLine() string {
 		return renderFrameTitle(m.termWidth, "restore", []string{countNoun(len(m.targetItems), "target")}, nil)
 	}
 	name := m.selectedTarget
-	if isAgentBackupEntry(name) {
-		name = agentBaseTarget(name) + " agents"
+	if target, ok := backup.AgentsEntryTarget(name); ok {
+		name = target + " agents"
 	}
 	return renderFrameTitle(m.termWidth, "restore", []string{backup.SkillsEntryTarget(name), countNoun(len(m.versionItems), "backup")}, nil)
 }

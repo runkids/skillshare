@@ -60,9 +60,7 @@ function renderPage(tab = '') {
 }
 
 describe('BackupPage', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(api.getOverview).mockResolvedValue({} as Overview);
+  function mockSnapshot(entry: string) {
     vi.mocked(api.listBackups).mockResolvedValue({
       totalSizeBytes: 10,
       retention: { maxAgeDays: 30, maxCount: 10, maxSizeMB: 500 },
@@ -70,13 +68,19 @@ describe('BackupPage', () => {
         {
           timestamp: TS,
           path: `/home/me/.local/share/skillshare/backups/${TS}`,
-          targets: ['claude-agents'],
-          entries: [{ name: 'claude-agents', sizeBytes: 10, files: 2 }],
+          targets: [entry],
+          entries: [{ name: entry, sizeBytes: 10, files: 2 }],
           date: new Date().toISOString(),
           sizeBytes: 10,
         },
       ],
     });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.getOverview).mockResolvedValue({} as Overview);
+    mockSnapshot('claude-agents');
     vi.mocked(api.listFileBackups).mockResolvedValue({
       files: [
         {
@@ -116,7 +120,11 @@ describe('BackupPage', () => {
     } as Awaited<ReturnType<typeof mcpApi.list>>);
   });
 
-  it('restores an agents snapshot under its snapshot name', async () => {
+  it.each([
+    ['claude-agents', /claude agents/, 'claude'],
+    ['claude-agents.skills', /claude-agents/, 'claude-agents'],
+  ] as const)('restores %s and shows the target in the toast', async (entry, label, target) => {
+    mockSnapshot(entry);
     vi.mocked(api.validateRestore).mockResolvedValue({
       valid: true,
       error: '',
@@ -126,13 +134,13 @@ describe('BackupPage', () => {
     });
     vi.mocked(api.restore).mockResolvedValue({
       success: true,
-      target: 'claude-agents',
+      target: entry,
       timestamp: TS,
     });
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(await screen.findByRole('button', { name: label, expanded: false }));
     await user.click(screen.getByRole('button', { name: 'Restore' }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
@@ -143,10 +151,11 @@ describe('BackupPage', () => {
     await waitFor(() =>
       expect(api.restore).toHaveBeenCalledWith({
         timestamp: TS,
-        target: 'claude-agents',
+        target: entry,
         force: false,
       }),
     );
+    expect(await screen.findByText(`Restored ${target} from backup`)).toBeInTheDocument();
   });
 
   it('deletes a backup only after confirmation', async () => {

@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -396,22 +398,44 @@ func listedEntry(root, name string) string {
 		return name
 	}
 	dir := filepath.Join(root, name)
-	var skill, hidden, visible bool
-	// Merge sync can leave only a hidden manifest. Search nested skills even
-	// under hidden directories such as Codex's .system.
+	// Both kinds can have a manifest, but only merge-mode skills record links.
+	if data, err := os.ReadFile(filepath.Join(dir, ".skillshare-manifest.json")); err == nil {
+		var manifest struct {
+			Managed map[string]string `json:"managed"`
+		}
+		if json.Unmarshal(data, &manifest) == nil {
+			for _, value := range manifest.Managed {
+				if value == "symlink" {
+					return encoded
+				}
+			}
+		}
+	}
+
+	var topAgent, skill, agent, anyFile bool
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || path == dir {
 			return err
 		}
-		if !d.IsDir() && d.Name() == "SKILL.md" {
-			skill = true
-			return filepath.SkipAll
+		if d.IsDir() {
+			// A skill settles the nested evidence, but a later root agent wins.
+			if skill {
+				return filepath.SkipDir
+			}
+			return nil
 		}
-		if filepath.Dir(path) == dir && !utils.IsOSMetadataFile(d.Name()) {
-			if utils.IsHidden(d.Name()) {
-				hidden = true
-			} else {
-				visible = true
+		if utils.IsOSMetadataFile(d.Name()) {
+			return nil
+		}
+		anyFile = true
+		if d.Name() == "SKILL.md" {
+			skill = true
+		}
+		if !utils.IsHidden(d.Name()) && !resource.ConventionalExcludes[d.Name()] {
+			agent = true
+			if filepath.Dir(path) == dir {
+				topAgent = true
+				return filepath.SkipAll
 			}
 		}
 		return nil
@@ -419,7 +443,7 @@ func listedEntry(root, name string) string {
 	if err != nil {
 		return ""
 	}
-	if skill || hidden && !visible {
+	if !topAgent && (skill || !agent && anyFile) {
 		return encoded
 	}
 	return name
