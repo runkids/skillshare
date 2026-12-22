@@ -172,11 +172,31 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 func agentTestExtensions(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "x"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "x", "extension.yaml"), []byte("run: [never-run]\noutput_ext: toml\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	writeSourceFile(t, filepath.Join(dir, "x", "extension.yaml"), "run: [never-run]\noutput_ext: toml\n")
 	return dir
+}
+
+func TestMergeAgentDiffsProject_ExtensionRename(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, ".skillshare", "agents")
+	writeSourceFile(t, config.ProjectConfigPath(root), "targets:\n  - name: claude\n    agents:\n      extension: review\n")
+	writeSourceFile(t, filepath.Join(root, ".skillshare", "extensions", "review", "extension.yaml"), "run: [never-run]\noutput_ext: agent.md\n")
+	writeSourceFile(t, filepath.Join(src, "guide.md"), "---\nname: guide\n---\nGuide.")
+	agents, err := resource.AgentKind{}.Discover(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: src, Name: "review", OutputExt: "md"}
+	if _, err := sync.SyncAgentsTransform(agents, src, filepath.Join(root, ".claude", "agents"), "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	got := mergeAgentDiffsProject(root, nil, "claude")
+	if len(got) != 1 || len(got[0].items) != 2 {
+		t.Fatalf("expected a replacement, got %+v", got)
+	}
+	items := got[0].items
+	if items[0].action != "add" || items[0].name != "guide.agent.md" || items[1].action != "remove" || items[1].name != "guide.md" {
+		t.Fatalf("unexpected replacement: %+v", items)
+	}
 }

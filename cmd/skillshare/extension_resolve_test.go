@@ -1,10 +1,6 @@
 package main
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 func TestValidateExtensionMode(t *testing.T) {
 	for _, tc := range []struct {
@@ -28,16 +24,8 @@ func TestValidateExtensionMode(t *testing.T) {
 }
 
 func TestResolveExtension_BareNameInDir(t *testing.T) {
-	dir := t.TempDir()
-	extDir := filepath.Join(dir, "gemini-commands")
-	if err := os.MkdirAll(extDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extDir, "extension.yaml"),
-		[]byte("run: [\"cat\"]\noutput_ext: toml\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	spec, err := resolveExtension("gemini-commands", dir)
+	dir := agentTestExtensions(t)
+	spec, err := resolveExtension("x", dir)
 	if err != nil {
 		t.Fatalf("resolveExtension: %v", err)
 	}

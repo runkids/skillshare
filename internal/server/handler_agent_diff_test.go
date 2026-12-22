@@ -174,7 +174,7 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 	writeExtension(t, extensionsDir, "x")
 	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
-	if len(items) != 1 || items[0].Action != "link" {
+	if len(items) != 1 || items[0].Action != "link" || items[0].Skill != "reviewer.toml" {
 		t.Fatalf("expected 1 link item, got %+v", items)
 	}
 }

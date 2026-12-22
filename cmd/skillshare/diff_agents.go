@@ -196,13 +196,14 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, agents)
 		for i, a := range agents {
 			if !synced[i] {
-				reason := "extension unavailable"
+				name, reason := a.FlatName, "extension unavailable"
 				if spec != nil {
+					name = sync.ApplyOutputExt(a.FlatName, spec.OutputExt)
 					reason = "output missing or outdated"
 				}
 				r.items = append(r.items, copyDiffEntry{
 					action: "add",
-					name:   a.FlatName,
+					name:   name,
 					kind:   "agent",
 					reason: reason,
 					isSync: true,
