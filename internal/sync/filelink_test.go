@@ -411,12 +411,9 @@ func TestExtensionOutputStatus_ReportsOrphanOutputs(t *testing.T) {
 	}
 
 	synced, orphans := ExtensionOutputStatus(tgt, spec, nil)
+
 	if len(synced) != 0 || len(orphans) != 1 || orphans[0] != "tutor.toml" {
 		t.Errorf("orphans = %v, want [tutor.toml]", orphans)
-	}
-	synced, orphans = ExtensionOutputStatus(tgt, nil, nil)
-	if len(synced) != 0 || len(orphans) != 1 || orphans[0] != "tutor.toml" {
-		t.Errorf("missing spec: orphans = %v, want [tutor.toml]", orphans)
 	}
 }
 

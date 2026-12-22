@@ -192,14 +192,15 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 	}
 
 	if ac.Extension != "" {
-		spec, _ := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
+		spec, err := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
+		if err != nil {
+			r.synced = false
+			r.items = []copyDiffEntry{{action: "skip", name: "(agent extension)", kind: "agent", reason: "extension unavailable: " + err.Error()}}
+			return r
+		}
 		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, agents)
 		for i, a := range agents {
 			if synced[i] {
-				continue
-			}
-			if spec == nil {
-				r.items = append(r.items, copyDiffEntry{action: "skip", name: a.FlatName, kind: "agent", reason: "extension unavailable"})
 				continue
 			}
 			r.items = append(r.items, copyDiffEntry{

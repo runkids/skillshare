@@ -346,8 +346,12 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 
 func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
 	targetDir, agents := extensionTargetFixture(t)
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, agents)
-	if len(items) != 1 || items[0].Action != "kept" || items[0].Skill != "reviewer.md" || items[0].Reason != "extension unavailable" {
-		t.Fatalf("expected one kept agent, got %+v", items)
+	dir := t.TempDir()
+	_, err := sync.ResolveExtensionSpec("x", dir)
+	for _, agents := range [][]resource.DiscoveredResource{agents, nil} {
+		items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), dir, config.ResourceTargetConfig{Extension: "x"}, agents)
+		if len(items) != 1 || items[0].Kind != kindAgent || items[0].Action != "kept" || items[0].Skill != "(agent extension)" || items[0].Reason != "extension unavailable: "+err.Error() {
+			t.Errorf("expected one kept agent, got %+v", items)
+		}
 	}
 }

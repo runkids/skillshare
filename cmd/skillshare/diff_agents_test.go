@@ -203,11 +203,16 @@ func TestMergeAgentDiffsProject_ExtensionRename(t *testing.T) {
 
 func TestComputeAgentDiff_ExtensionUnavailable(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md"}}
-	r := computeAgentDiff("codex", t.TempDir(), t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, agents)
-	if r.synced || r.inSync() || r.syncCount != 0 || len(r.items) != 1 {
-		t.Fatalf("expected one skip, synced=%v syncCount=%d items=%+v", r.synced, r.syncCount, r.items)
-	}
-	if item := r.items[0]; item.action != "skip" || item.isSync || item.name != "reviewer.md" || item.reason != "extension unavailable" {
-		t.Fatalf("unexpected skip: %+v", item)
+	dir := t.TempDir()
+	_, err := sync.ResolveExtensionSpec("x", dir)
+	for _, agents := range [][]resource.DiscoveredResource{agents, nil} {
+		r := computeAgentDiff("codex", t.TempDir(), t.TempDir(), dir, config.ResourceTargetConfig{Extension: "x"}, agents)
+		if r.synced || r.inSync() || r.syncCount != 0 || len(r.items) != 1 {
+			t.Errorf("expected one skip, synced=%v syncCount=%d items=%+v", r.synced, r.syncCount, r.items)
+			continue
+		}
+		if item := r.items[0]; item.action != "skip" || item.isSync || item.kind != "agent" || item.name != "(agent extension)" || item.reason != "extension unavailable: "+err.Error() {
+			t.Errorf("unexpected skip: %+v", item)
+		}
 	}
 }

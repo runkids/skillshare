@@ -86,7 +86,13 @@ func checkAgentTargetInline(name, extensionsDir string, target config.TargetConf
 	linked, broken := countAgentLinksAndBroken(agentPath, expected)
 	if ac.Extension != "" {
 		// Outputs are converted copies; a leftover link still counts as broken.
-		spec, _ := resolveExtension(ac.Extension, extensionsDir)
+		spec, err := resolveExtension(ac.Extension, extensionsDir)
+		if err != nil {
+			row(ui.MarkFail, "agents", err.Error()+ui.DimText(" · "+mode))
+			result.addError()
+			result.addCheck("agent_target_"+name, checkError, fmt.Sprintf("Agent target %s: %v", name, err), details)
+			return
+		}
 		linked = sync.SyncedExtensionOutputs(agentPath, spec, expected)
 	} else {
 		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)

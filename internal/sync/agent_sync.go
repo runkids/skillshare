@@ -308,12 +308,12 @@ func SyncedExtensionOutputs(targetDir string, spec *ExtensionSpec, agents []reso
 // ExtensionOutputStatus compares agents with an extension target's manifest.
 // synced[i] reports whether agents[i] has a tracked output that is unchanged
 // since sync and was converted from the source's current content. orphans are
-// unchanged tracked outputs that no agent converts to.
+// unchanged tracked outputs that no agent converts to; sync prunes them.
 //
-// Without a spec, we can identify orphans only when no agents are expected.
+// A missing spec leaves all outputs unverified and no names safe to prune.
 func ExtensionOutputStatus(targetDir string, spec *ExtensionSpec, agents []resource.DiscoveredResource) (synced []bool, orphans []string) {
 	synced = make([]bool, len(agents))
-	if spec == nil && len(agents) > 0 {
+	if spec == nil {
 		return synced, nil
 	}
 	copies := loadCopyTracker(targetDir)

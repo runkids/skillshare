@@ -108,7 +108,7 @@ func TestDiff_AgentsExtension_SyncedOutputsAreNotPending(t *testing.T) {
 
 	before := sb.RunCLI("diff", "--json")
 	before.AssertSuccess(t)
-	if !strings.Contains(before.Stdout, "reviewer.md") {
+	if !strings.Contains(before.Stdout, `"reviewer.toml"`) {
 		t.Fatalf("diff should list unsynced agents before sync, got:\n%s", before.Stdout)
 	}
 
@@ -116,7 +116,7 @@ func TestDiff_AgentsExtension_SyncedOutputsAreNotPending(t *testing.T) {
 
 	after := sb.RunCLI("diff", "--json")
 	after.AssertSuccess(t)
-	if strings.Contains(after.Stdout, "reviewer.md") || strings.Contains(after.Stdout, "editor.md") {
+	if strings.Contains(after.Stdout, `"reviewer.toml"`) || strings.Contains(after.Stdout, `"editor.toml"`) {
 		t.Errorf("diff should not list synced agents, got:\n%s", after.Stdout)
 	}
 
