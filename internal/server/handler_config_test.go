@@ -460,13 +460,8 @@ func TestHandlePutConfig_CurrentRevision(t *testing.T) {
 			if got, err := os.ReadFile(path); err != nil || string(got) != edited {
 				t.Fatalf("saved config: %q, %v", got, err)
 			}
-			versions, err := syncpkg.FileBackupVersions(path)
-			if err != nil || len(versions) != 1 || versions[0].Reason != syncpkg.BackupReasonEdit {
-				t.Fatalf("versions: %+v, %v", versions, err)
-			}
-			got, _, err := syncpkg.ReadFileBackupVersion(path, versions[0].ID)
-			if err != nil || string(got) != string(original) {
-				t.Fatalf("backup: %q, %v", got, err)
+			if v := assertKeptVersion(t, path, string(original)); v.Reason != syncpkg.BackupReasonEdit {
+				t.Fatalf("unexpected backup reason: %q", v.Reason)
 			}
 		})
 	}

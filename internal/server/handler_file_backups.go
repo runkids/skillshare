@@ -240,6 +240,9 @@ func (s *Server) handleRestoreFileBackup(w http.ResponseWriter, r *http.Request)
 		writeFileBackupError(w, path, err)
 		return
 	}
+	if err := s.reloadConfig(); err == nil {
+		s.reconcileGitExclude(true)
+	}
 	if saved != "" {
 		args["backup_id"] = saved
 	}
