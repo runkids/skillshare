@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -187,6 +188,11 @@ func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
 }
 
 func TestCountAgentLinksAndBroken_ParentAfterSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Windows collapses current/.. before following current, so the link opens the expected source.
+		t.Skip("requires following the symlink before resolving ..")
+	}
+
 	source, elsewhere, target := t.TempDir(), t.TempDir(), t.TempDir()
 	agent := writeAgentFile(t, source, "notes.md")
 	writeAgentFile(t, elsewhere, "notes.md")
