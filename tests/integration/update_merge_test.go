@@ -12,7 +12,7 @@ import (
 	"skillshare/internal/testutil"
 )
 
-type updateTestItem struct{ Name, Type, Status, Error string }
+type updateTestItem struct{ Name, Status, Error string }
 
 func (out mergeJSON) item(t *testing.T, name string) updateTestItem {
 	t.Helper()

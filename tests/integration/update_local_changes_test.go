@@ -71,10 +71,12 @@ func TestUpdate_LocallyModifiedSkillCountedOnceOnFetchFailure(t *testing.T) {
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
 	remote, _ := setupGroupedSkills(t, sb, "alpha", "beta")
+
 	if err := os.WriteFile(filepath.Join(sb.SourcePath, "alpha", "SKILL.md"), []byte("# my edit\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	sb.RunCLI("update", "alpha", "--dry-run").AssertSuccess(t)
+
 	if err := os.RemoveAll(remote); err != nil {
 		t.Fatal(err)
 	}

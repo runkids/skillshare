@@ -1163,10 +1163,15 @@ func TestUpdate_TrackedRepo_OffRecordedBranchSkipped(t *testing.T) {
 }
 
 type updateAuditJSONOutput struct {
-	Updated        int              `json:"updated"`
-	SecurityFailed int              `json:"security_failed"`
-	Items          []updateTestItem `json:"items"`
-	Error          string           `json:"error"`
+	Updated        int `json:"updated"`
+	SecurityFailed int `json:"security_failed"`
+	Items          []struct {
+		Name   string `json:"name"`
+		Type   string `json:"type"`
+		Status string `json:"status"`
+		Error  string `json:"error"`
+	} `json:"items"`
+	Error string `json:"error"`
 }
 
 func runUpdateAllAuditJSON(t *testing.T, sb *testutil.Sandbox) updateAuditJSONOutput {
@@ -1185,14 +1190,14 @@ func assertSingleSecurityBlockedItem(t *testing.T, out updateAuditJSONOutput, wa
 	if out.SecurityFailed != 1 {
 		t.Fatalf("security_failed = %d, want 1; items=%+v", out.SecurityFailed, out.Items)
 	}
-	var blocked []updateTestItem
+	blocked := out.Items[:0:0]
 	for _, item := range out.Items {
 		if item.Status == "security_blocked" {
 			blocked = append(blocked, item)
 		}
 	}
 	if len(blocked) != 1 {
-		t.Fatalf("want one blocked item, got %+v", out.Items)
+		t.Fatalf("items = %+v, want 1 security_blocked item", out.Items)
 	}
 	it := blocked[0]
 	if it.Name != wantName || it.Type != wantType || it.Status != "security_blocked" || !contains(it.Error, "blocked by security audit") {

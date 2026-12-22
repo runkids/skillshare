@@ -113,11 +113,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var result updateResult
 	var auditEntries []batchAuditEntry
 	var blockedEntries []batchBlockedEntry
-	var staleNames, modifiedNames []string
+	var staleNames []string
+	var modifiedNames []string
 	var notMergedEntries []batchBlockedEntry
 	var prunedNames []string
 	var missingRepoNames []string
-	var statusFailedEntries, failedEntries []batchBlockedEntry
+	var statusFailedEntries []batchBlockedEntry
+	var failedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
 	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
