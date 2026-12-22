@@ -68,6 +68,31 @@ func TestSkipTargetDotDir(t *testing.T) {
 	}
 }
 
+func TestSkipStagingDir(t *testing.T) {
+	root := filepath.Join(t.TempDir(), ".skillshare-source")
+	for dir, want := range map[string]bool{
+		".":                                    false, // the source root is never skipped
+		".skillshare-notes.old.dnrfdebdvb94":   true,
+		"group/.skillshare-notes.dnrfdebdvb94": true,
+		".skillshare-clone-dnrfdebdvb94":       true,
+		".skillshare-helper":                   false,
+		".skillshare":                          false,
+		".system":                              false,
+	} {
+		path := filepath.Join(root, dir)
+		if err := os.MkdirAll(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := SkipStagingDir(root, path, info); got != want {
+			t.Errorf("SkipStagingDir(%q) = %v, want %v", dir, got, want)
+		}
+	}
+}
+
 func TestWalkParity(t *testing.T) {
 	root := resolvedFixture(t)
 	for _, skip := range []string{"", "skip", "z", "."} {

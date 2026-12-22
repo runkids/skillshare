@@ -83,6 +83,17 @@ func DiscoverSourceSkillsLite(sourcePath string, walk ...sourcewalk.Options) ([]
 	return skills, trackedRepos, err
 }
 
+// DiscoverSourceSkillsForAudit is DiscoverSourceSkillsLite for audit: it also
+// returns the staging folders an interrupted write left behind, since a target
+// linked to the whole source reads them.
+func DiscoverSourceSkillsForAudit(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
+	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
+		walk:           walkOptions(walk),
+		includeStaging: true,
+	})
+	return skills, err
+}
+
 // DiscoverSourceSkills recursively scans the source directory for skills.
 // A skill is identified by the presence of a SKILL.md file.
 // Returns all discovered skills with their metadata for syncing.

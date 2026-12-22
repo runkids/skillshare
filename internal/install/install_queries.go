@@ -197,7 +197,7 @@ func getTrackedReposImpl(sourceDir string, walk sourcewalk.Options) ([]string, e
 			return nil
 		}
 		// Skip .git directories
-		if info.IsDir() && info.Name() == ".git" {
+		if info.IsDir() && info.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, info) {
 			return filepath.SkipDir
 		}
 		// Look for _-prefixed directories that are git repos

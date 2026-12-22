@@ -370,3 +370,16 @@ func TestDiscoverSourceSkillsForAnalyze_UnreadableSkillFileIsAnError(t *testing.
 	assertNoIssue(t, issues, "missing-name")
 	assertNoIssue(t, issues, "empty-body")
 }
+
+// A leftover inside a skill folder is copied with it, so the lint still names it.
+func TestDiscoverSourceSkillsForAnalyze_NamesStagingDirInsideASkill(t *testing.T) {
+	src := t.TempDir()
+	writeSkillMD(t, filepath.Join(src, "parent"), "---\nname: parent\n---\n")
+	writeSkillMD(t, filepath.Join(src, "parent", ".skillshare-child.old.dnrfdebdvb94"), "---\nname: child\n---\n")
+
+	skills, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHasIssue(t, lintIssuesOf(t, skills, "parent"), "hidden-files", LintWarning)
+}
