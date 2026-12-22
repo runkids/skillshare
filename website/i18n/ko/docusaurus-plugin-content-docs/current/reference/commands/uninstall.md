@@ -153,7 +153,7 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-여러 skill이 든 로컬 폴더(`skillshare install ./pack --into team`)처럼 하나의 단위로 설치한 폴더는 항목 하나로 취급합니다. `--group team`은 `team/pack`을 하나로 표시하고 그 안의 모든 내용과 함께 제거하며, `skillshare trash restore team/pack`으로 전부 복원할 수 있습니다.
+여러 skill이 든 로컬 폴더(`skillshare install ./pack --into team`)처럼 하나의 단위로 설치한 폴더는 tracked repo가 들어 있지 않으면 항목 하나로 취급합니다. `--group team`은 `team/pack`을 하나로 표시하고 그 안의 모든 내용과 함께 제거하며, `skillshare trash restore team/pack`으로 전부 복원할 수 있습니다.
 
 그룹 제거가 적용되면(자동 감지된 디렉터리 그룹 포함) 제거된 각 구성원의 설치 기록도 `.metadata.json`에서 제거되며, project mode에서는 `.skillshare/config.yaml`의 `skills:` 목록에서도 해당 항목이 제거됩니다.
 

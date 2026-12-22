@@ -153,7 +153,7 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-以一個整體安裝的資料夾，例如包含多個 skills 的本機資料夾（`skillshare install ./pack --into team`），會算作一個項目。`--group team` 會將 `team/pack` 列為一項，並連同其中所有內容一起移除；`skillshare trash restore team/pack` 可將其全部還原。
+以一個整體安裝的資料夾，例如包含多個 skills 的本機資料夾（`skillshare install ./pack --into team`），除非其中包含 tracked repo，否則會算作一個項目。`--group team` 會將 `team/pack` 列為一項，並連同其中所有內容一起移除；`skillshare trash restore team/pack` 可將其全部還原。
 
 執行群組移除時（包括自動偵測到的目錄群組），每個被移除的成員在 `.metadata.json` 中的安裝紀錄也會被移除；在 project mode 下，還會從 `.skillshare/config.yaml` 的 `skills:` 清單移除。
 

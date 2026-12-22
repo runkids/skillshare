@@ -154,7 +154,7 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-A folder installed as one unit, such as a local folder of several skills (`skillshare install ./pack --into team`), counts as one item. `--group team` lists and removes `team/pack` with everything in it, and `skillshare trash restore team/pack` brings it all back.
+A folder installed as one unit, such as a local folder of several skills (`skillshare install ./pack --into team`), counts as one item unless it contains a tracked repo. `--group team` lists and removes `team/pack` with everything in it, and `skillshare trash restore team/pack` brings it all back.
 
 When group removal is applied (including auto-detected directory groups), each removed member also loses its install record in `.metadata.json` and, in project mode, its entry in the `skills:` list of `.skillshare/config.yaml`.
 

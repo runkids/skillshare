@@ -157,7 +157,7 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-作为一个整体安装的文件夹，例如包含多个 skills 的本地文件夹（`skillshare install ./pack --into team`），会算作一个项目。
+作为一个整体安装的文件夹，例如包含多个 skills 的本地文件夹（`skillshare install ./pack --into team`），除非其中包含 tracked repo，否则会算作一个项目。
 `--group team` 会将 `team/pack` 列为一项，并连同其中所有内容一起移除；`skillshare trash restore team/pack` 可将其全部恢复。
 
 当执行 group 移除（包括自动检测到的目录 group）时，每个被移除的成员在 `.metadata.json` 中的安装记录也会被移除；
