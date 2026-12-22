@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 输出
 
 ## 过滤
 
-使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的输出名称（例如 `frontend__react`）或相对路径（包含 group 目录）执行不区分大小写的子串匹配。
+使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的输出名称（例如 `frontend__react`）、文本输出中显示的名称（例如 `skill-creator (claude.ai)`）或相对路径（包含 group 目录）执行不区分大小写的子串匹配。
 
 例如，如果你用 `--into frontend` 安装了 skills：
 - `--filter frontend` 匹配 `frontend/` group 下的所有 skills
@@ -337,7 +337,7 @@ skillshare analyze -p --json           # JSON 输出
 }
 ```
 
-不带 target 参数时，`skills` 会列出 target 加载的每个 skill 文件夹，每个只列一次，并包括没有 target 加载的已启用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本单独占一行，与其 source skill 分开。`filtered_summary` 只统计 target 加载的内容。
+不带 target 参数时，`skills` 会列出 target 加载的每个 skill 文件夹，每个只列一次，并包括没有 target 加载的已启用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本单独占一行，与其 source skill 分开。`filtered_summary` 只统计 target 加载的内容，`--fail-on` 仍只检查 source skill。
 
 当输出只涉及一个 target 且它有[使用数据](#skill-usage)时，还会有 `usage`，只统计匹配筛选的 skill。
 

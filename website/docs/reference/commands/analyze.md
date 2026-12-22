@@ -315,8 +315,8 @@ skillshare analyze -p --json           # JSON output
 ## Filtering
 
 Use `--filter` to narrow results to a subset of skills. The filter performs a case-insensitive
-substring match on the skill's reported name (such as `frontend__react`) or its relative path
-(which includes the group directory).
+substring match on the skill's reported name (such as `frontend__react`), the name text output
+shows (such as `skill-creator (claude.ai)`), or its relative path (which includes the group directory).
 
 For example, if you installed skills with `--into frontend`:
 - `--filter frontend` matches all skills in the `frontend/` group
@@ -340,7 +340,7 @@ In JSON mode, the output includes a `filtered_summary` with aggregated token cou
 }
 ```
 
-Without a target argument, `skills` lists each skill folder that targets load, once, plus enabled source skills no target loads. A copy kept by [`target <name> --skills=false`](/docs/reference/commands/target#skills-off) gets its own row, separate from its source skill. `filtered_summary` counts only what targets load.
+Without a target argument, `skills` lists each skill folder that targets load, once, plus enabled source skills no target loads. A copy kept by [`target <name> --skills=false`](/docs/reference/commands/target#skills-off) gets its own row, separate from its source skill. `filtered_summary` counts only what targets load, and `--fail-on` still checks only source skills.
 
 When the output covers a single target with [usage data](#skill-usage), it also has `usage`, counted over the matched skills only.
 

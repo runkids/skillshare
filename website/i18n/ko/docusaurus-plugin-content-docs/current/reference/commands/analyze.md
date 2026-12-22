@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON output
 
 ## Filtering
 
-`--filter`를 사용하여 결과를 skill의 부분 집합으로 좁힙니다. 이 필터는 skill의 출력 이름(예: `frontend__react`) 또는 상대 경로(group 디렉터리를 포함)에 대해 대소문자를 구분하지 않는 부분 문자열 매칭을 수행합니다.
+`--filter`를 사용하여 결과를 skill의 부분 집합으로 좁힙니다. 이 필터는 skill의 출력 이름(예: `frontend__react`), 텍스트 출력에 표시되는 이름(예: `skill-creator (claude.ai)`) 또는 상대 경로(group 디렉터리를 포함)에 대해 대소문자를 구분하지 않는 부분 문자열 매칭을 수행합니다.
 
 예를 들어, `--into frontend`로 skill을 설치했다면:
 - `--filter frontend`는 `frontend/` group의 모든 skill과 일치
@@ -337,7 +337,7 @@ JSON 모드에서는 출력에 집계된 토큰 수를 포함하는 `filtered_su
 }
 ```
 
-target 인수가 없으면 `skills`는 target이 로드하는 각 skill 폴더를 한 번씩 나열하며, 어떤 target도 로드하지 않는 활성화된 source skill도 포함합니다. [`target <name> --skills=false`](/docs/reference/commands/target#skills-off)로 남은 복사본은 source skill과 별도의 행으로 표시됩니다. `filtered_summary`는 target이 로드하는 것만 집계합니다.
+target 인수가 없으면 `skills`는 target이 로드하는 각 skill 폴더를 한 번씩 나열하며, 어떤 target도 로드하지 않는 활성화된 source skill도 포함합니다. [`target <name> --skills=false`](/docs/reference/commands/target#skills-off)로 남은 복사본은 source skill과 별도의 행으로 표시됩니다. `filtered_summary`는 target이 로드하는 것만 집계하며, `--fail-on`은 여전히 source skill만 검사합니다.
 
 출력이 [사용 데이터](#skill-usage)가 있는 target 하나만 다루는 경우 `usage`도 포함되며, 일치한 skill만 집계합니다.
 

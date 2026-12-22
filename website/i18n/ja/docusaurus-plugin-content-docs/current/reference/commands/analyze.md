@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 出力
 
 ## フィルタリング
 
-`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の出力上の名前（`frontend__react` など）または相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
+`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の出力上の名前（`frontend__react` など）、テキスト出力に表示される名前（`skill-creator (claude.ai)` など）、または相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
 
 例えば、`--into frontend` で Skill をインストールした場合:
 - `--filter frontend` は `frontend/` グループ内のすべての Skill にマッチ
@@ -337,7 +337,7 @@ JSON モードでは、出力に集計済みのトークン数を含む `filtere
 }
 ```
 
-Target 引数がない場合、`skills` には Target がロードする各 Skill フォルダが 1 回ずつ並び、どの Target もロードしない有効な source の Skill も含まれます。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) で残ったコピーは、source の Skill とは別の行になります。`filtered_summary` は Target がロードするものだけを集計します。
+Target 引数がない場合、`skills` には Target がロードする各 Skill フォルダが 1 回ずつ並び、どの Target もロードしない有効な source の Skill も含まれます。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) で残ったコピーは、source の Skill とは別の行になります。`filtered_summary` は Target がロードするものだけを集計し、`--fail-on` は引き続き source の Skill だけを検査します。
 
 出力の対象が[使用状況データ](#skill-usage)のある 1 つの Target だけの場合は、`usage` も含まれ、一致した Skill だけを集計します。
 

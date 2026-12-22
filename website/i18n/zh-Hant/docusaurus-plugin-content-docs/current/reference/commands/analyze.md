@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 輸出
 
 ## Filtering
 
-使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的輸出名稱（例如 `frontend__react`）或相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
+使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的輸出名稱（例如 `frontend__react`）、文字輸出中顯示的名稱（例如 `skill-creator (claude.ai)`）或相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
 
 舉例來說，如果你用 `--into frontend` 安裝了 skill：
 - `--filter frontend` 會比對到 `frontend/` 群組中的所有 skill
@@ -337,7 +337,7 @@ skillshare analyze -p --json           # JSON 輸出
 }
 ```
 
-沒有 target 參數時，`skills` 會列出 target 載入的每個 skill 資料夾，每個只列一次，並包含沒有 target 載入的已啟用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本單獨佔一列，與其 source skill 分開。`filtered_summary` 只統計 target 載入的內容。
+沒有 target 參數時，`skills` 會列出 target 載入的每個 skill 資料夾，每個只列一次，並包含沒有 target 載入的已啟用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本單獨佔一列，與其 source skill 分開。`filtered_summary` 只統計 target 載入的內容，`--fail-on` 仍只檢查 source skill。
 
 當輸出只涉及一個 target 且它有[使用資料](#skill-usage)時，還會有 `usage`，只統計符合篩選的 skill。
 
