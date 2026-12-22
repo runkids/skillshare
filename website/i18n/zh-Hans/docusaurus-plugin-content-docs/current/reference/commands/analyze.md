@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 输出
 
 ## 过滤
 
-使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的相对路径（包含 group 目录）执行不区分大小写的子串匹配。
+使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的输出名称（例如 `frontend__react`）或相对路径（包含 group 目录）执行不区分大小写的子串匹配。
 
 例如，如果你用 `--into frontend` 安装了 skills：
 - `--filter frontend` 匹配 `frontend/` group 下的所有 skills
@@ -337,7 +337,9 @@ skillshare analyze -p --json           # JSON 输出
 }
 ```
 
-对有[使用数据](#skill-usage)的 target，输出还会有 `usage`，只统计匹配筛选的 skill。
+不带 target 参数时，`skills` 会列出所有 target 的 skill，每个只列一次，并包括不会同步到任何 target 的已启用 source skill。
+
+当输出只涉及一个 target 且它有[使用数据](#skill-usage)时，还会有 `usage`，只统计匹配筛选的 skill。
 
 当搜索或过滤生效时，Web UI 也会显示一个动态的 token 汇总栏。
 

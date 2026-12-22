@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 出力
 
 ## フィルタリング
 
-`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
+`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の出力上の名前（`frontend__react` など）または相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
 
 例えば、`--into frontend` で Skill をインストールした場合:
 - `--filter frontend` は `frontend/` グループ内のすべての Skill にマッチ
@@ -337,7 +337,9 @@ JSON モードでは、出力に集計済みのトークン数を含む `filtere
 }
 ```
 
-[使用状況データ](#skill-usage)のある Target では、出力に `usage` も含まれ、一致した Skill だけを集計します。
+Target 引数がない場合、`skills` には全 Target の Skill が重複なく 1 回ずつ並び、どの Target にも届かない有効な source の Skill も含まれます。
+
+出力の対象が[使用状況データ](#skill-usage)のある 1 つの Target だけの場合は、`usage` も含まれ、一致した Skill だけを集計します。
 
 Web UI でも、検索やフィルタが有効なときは動的なトークンサマリーバーが表示されます。
 
