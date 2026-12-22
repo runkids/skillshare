@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.7 — A auditoria de segurança agora verifica qual editor um skill diz ter antes que `install` e `update` o mantenham, e lê links que estão dentro de outros links ou colchetes. O `update` aceita um repositório rastreado cujos arquivos já são iguais aos do upstream, por exemplo copiados por uma sincronização de arquivos, e o `update --json` informa cada skill que a auditoria bloqueou. O `sync` compara as listas de skills com a janela de contexto dos modelos atuais (1M no Claude Code), e a fórmula do Homebrew instala o autocompletar do shell. [Referência do update →](https://skillshare.runkids.cc/docs/reference/commands/update) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.8 — Os plugins do Claude podem acompanhar uma branch de lançamento no mesmo repositório do GitHub. Se um plugin do Codex declarar hooks, o Skillshare lembra você de revisá-los em `/hooks`. A auditoria mostra onde um endereço de metadados sinalizado é usado no mesmo arquivo. Agora há suporte ao Crow. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

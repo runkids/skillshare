@@ -85,7 +85,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `persistence` | payload、malware、backdoor に言及する永続化指示 |
 | `data-exfiltration` | サブドメイン内のコマンド置換を使った `dig`/`nslookup`/`host` による DNS データ流出 |
 | `self-propagation` | ペイロードを他のファイルやプロジェクトに拡散させる自己複製の指示 |
-| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
+| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`/`ASIA...`）、GitHub トークン（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
 | `reference-escapes-root` | 明示的な参照が skill ディレクトリの外へ出る場合 |
 
 > **なぜ HIGH なのか？** 隠された Unicode 文字は、コードレビュー時に悪意ある指示を見えなくすることがあります。双方向テキスト制御文字は、表示上のテキストを並べ替えて悪意あるコードを偽装できます（Trojan Source）。Base64 難読化は人間による検査を回避する一般的な手法です。`rm -rf /` のような破壊的コマンドは取り返しのつかない被害をもたらす可能性があります。`curl | bash` は古典的なリモートコード実行のベクターであり、取得したコンテンツがあなたのシェルで直接実行されます。設定/メモリファイルの汚染は AI セッションをまたいで持続します。DNS 流出はサブドメインクエリに盗まれたデータをエンコードします。自己拡散の指示はリポジトリ型ワームを生み出します。skill ファイル内のハードコードされたシークレット（API キー、トークン、秘密鍵）は、漏洩した認証情報か意図的な認証情報の露出のいずれかを示しており、どちらもレビューすべきサプライチェーンリスクです。
@@ -508,8 +508,9 @@ JSON/SARIF 出力の各 finding には以下が含まれます。
 | `confidence` | float | 信頼度スコア（0〜1）。Static：0.95、Dataflow：0.85 |
 | `fingerprint` | string | 重複排除と追跡のための安定した SHA-256 ハッシュ |
 | `severityContext` | string | `severity` がルール本来の値より低い理由。`python-inert`: Python のコメントまたは docstring 内の組み込み credential-access の一致で、`CRITICAL` から `HIGH` に引き下げ（[詳細](#credential-access)） |
+| `relatedLocations` | array | [一致したメタデータの値を同じファイル内で使用している箇所](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` の各フィールドは、空の場合 JSON から省略されます（後方互換性のため）。
+`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext`、`relatedLocations` の各フィールドは、空の場合 JSON から省略されます（後方互換性のため）。
 
 SARIF 出力では、`ruleId` は SARIF の `ruleId` フィールドにマッピングされ、`fingerprint` は各結果の `fingerprints` プロパティに含まれます。`severityContext` は各結果の `properties` に含まれます。
 
@@ -548,6 +549,8 @@ SARIF 出力では、`ruleId` は SARIF の `ruleId` フィールドにマッピ
 command フックの文字列 `args` 配列にも対応します。 ルール ID は `audit rules` で無効化・重大度の上書きが可能です。 [英語版の詳細](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 機密の宛先とデシリアライズ {#sensitive-destinations}
+
+メタデータのアドレスが変数に代入されている場合、`relatedLocations` は同じファイル内でその変数が使われている可能性のある箇所を最大 5 件示します。`membership-check` は集合に値が含まれるかの判定、`comparison` は比較、`reference` はその他の参照です。インラインの判定では検出行自体を示すこともあります。CLI のテキスト出力にも表示されます。ダッシュボードの監査ページで「関連箇所」を開くか、リソース詳細で検出結果を展開すると、コードを確認できます。これらは確認用の情報で、重大度は変わりません。包含判定だけでは呼び出し側がアドレスを拒否するとは限りません。
 
 静的な証拠をレビュー用に報告します。SSRF、信頼できない入力、実行時の悪用を証明するものではありません。別名、DNS、リダイレクト、データの由来、任意の複数行構文は解決せず、ネットワーク要求やデシリアライズも実行しません。
 

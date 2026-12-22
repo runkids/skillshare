@@ -181,7 +181,7 @@ func TestCreateInDir_CopyFailureRemovesIncompleteSnapshot(t *testing.T) {
 	copyErr := errors.New("copy failed")
 	listedDuringCopy := false
 
-	backupPath, err := createInDir(backupDir, "claude", targetDir, func(_, dst string) error {
+	backupPath, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, dst string) error {
 		if err := os.MkdirAll(filepath.Join(dst, "local-skill"), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -302,7 +302,7 @@ func TestCleanupInDir_SizeCapCountsOnlyRetainedBackups(t *testing.T) {
 func TestCleanupInDir_IgnoresActiveStagingDirectory(t *testing.T) {
 	backupDir, targetDir := t.TempDir(), t.TempDir()
 	writeTestFile(t, filepath.Join(targetDir, "SKILL.md"), "local")
-	_, err := createInDir(backupDir, "claude", targetDir, func(_, stagingPath string) error {
+	_, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, stagingPath string) error {
 		removed, err := CleanupInDir(backupDir, DefaultCleanupConfig())
 		if err != nil || removed != 0 {
 			t.Fatalf("cleanup during copy = (%d, %v), want (0, nil)", removed, err)

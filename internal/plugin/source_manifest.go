@@ -21,7 +21,18 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	var rootSchema string
 	specs := []manifestSpec{{".codex-plugin/plugin.json", "codex"}, {".claude-plugin/plugin.json", "claude"}, {".omp-plugin/plugin.json", "omp"}, {".cursor-plugin/plugin.json", "cursor"}, {".antigravity-plugin/plugin.json", "antigravity"}, {".gemini-plugin/plugin.json", "antigravity"}, {"package.json", "pi"}, {"package.json", "opencode"}, {".plugin/plugin.json", "copilot"}, {".github/plugin/plugin.json", "copilot"}, {".grok-plugin/plugin.json", "grok"}, {".muse-plugin/plugin.json", "muse"}, {"kimi.plugin.json", "kimi"}, {".kimi-plugin/plugin.json", "kimi"}, {".devin-plugin/plugin.json", "devin"}, {".hermes-plugin/plugin.yaml", "hermes"}, {"plugin.json", "codex"}, {"package.json", "omp"}}
 	for _, spec := range specs {
-		data, err := os.ReadFile(filepath.Join(root, spec.path))
+		manifest := filepath.Join(root, spec.path)
+		var data []byte
+		var err error
+		// An escaping manifest is omitted from snapshots. Reject only that Agent.
+		if spec.target == "claude" {
+			if _, err = os.Lstat(manifest); err == nil {
+				_, err = resolveSourcePath(root, manifest)
+			}
+		}
+		if err == nil {
+			data, err = os.ReadFile(manifest)
+		}
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -267,6 +278,15 @@ func claudeEntryFields(fields map[string]json.RawMessage) map[string]json.RawMes
 	return entry
 }
 
+// Folder snapshots cannot replay components defined only in the parent catalog.
+func claudeCatalogComponents(fields map[string]json.RawMessage) bool {
+	entry := claudeEntryFields(fields)
+	delete(entry, "version")
+	delete(entry, "description")
+	delete(entry, "strict")
+	return len(entry) != 0
+}
+
 func isDirectory(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }
 
 // codexUsesClaudeManifest follows Codex 0.166 (find_plugin_manifest_path): a root plugin.json
@@ -364,6 +384,10 @@ func withoutHooks(components []string) []string {
 	return slices.DeleteFunc(slices.Clone(components), func(kind string) bool { return kind == "hooks" })
 }
 
+func manifestValuePresent(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null"
+}
+
 func manifestComponents(root, target string, m map[string]json.RawMessage, components []string) []string {
 	if target == "pi" || target == "opencode" {
 		return components
@@ -382,7 +406,7 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 		return components
 	}
 	for _, key := range []string{"rules", "themes", "contextFileName", "skills", "commands", "agents", "hooks", "mcpServers", "lspServers", "apps", "sessionStart", "systemPromptPath", "provides_hooks"} {
-		if raw, ok := m[key]; ok && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null" {
+		if raw, ok := m[key]; ok && manifestValuePresent(raw) {
 			kind := key
 			switch key {
 			case "sessionStart", "provides_hooks":
@@ -409,8 +433,23 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 	_ = json.Unmarshal(m["$schema"], &schema)
 	if schema == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {"mcp.json", "mcpServers"}}
+		var extensions, declaration map[string]json.RawMessage
+		_ = json.Unmarshal(m["extensions"], &extensions)
+		if raw, ok := extensions["com.openai"]; ok {
+			_ = json.Unmarshal(raw, &declaration)
+		} else if data, err := os.ReadFile(filepath.Join(root, ".codex-plugin", "plugin.json")); err == nil {
+			_ = json.Unmarshal(data, &declaration)
+		}
+		if manifestValuePresent(declaration["hooks"]) && !slices.Contains(components, "hooks") {
+			components = append(components, "hooks")
+		} else {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
+		}
 	} else if target == "codex" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {".mcp.json", "mcpServers"}, {".app.json", "apps"}}
+		if !manifestValuePresent(m["hooks"]) {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
+		}
 	}
 	for _, entry := range entries {
 		if _, err := os.Stat(filepath.Join(root, entry.path)); err == nil && !slices.Contains(components, entry.kind) {

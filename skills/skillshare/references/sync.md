@@ -128,6 +128,8 @@ skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
 
+Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
+
 ## commit and Git scope
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.

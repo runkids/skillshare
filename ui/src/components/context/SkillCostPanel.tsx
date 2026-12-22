@@ -20,7 +20,13 @@ import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
 import CostSortHeader from './CostSortHeader';
 import SkillListingWarning from './SkillListingWarning';
-import { kTokens, nextCostSort, sortSkillCosts, type SkillCostSort } from './contextCost';
+import {
+  kTokens,
+  nextCostSort,
+  shownAnalysis,
+  sortSkillCosts,
+  type SkillCostSort,
+} from './contextCost';
 
 const STEP = 100;
 type Filter = 'all' | 'issues' | 'unused';
@@ -46,11 +52,19 @@ function pickTarget(targets: AnalyzeTarget[], want: string) {
 /** Context cost of the skills a target loads: descriptions always, bodies on demand. The target picker goes in the page's `actions` slot. */
 export default function SkillCostPanel({ actions }: { actions: HTMLElement | null }) {
   const t = useT();
-  const { data, isPending, error } = useQuery({
+  const full = useQuery({
     queryKey: queryKeys.analyze,
     queryFn: () => api.analyze(),
     staleTime: staleTimes.analyze,
   });
+  const quick = useQuery({
+    queryKey: queryKeys.analyzeCachedUsage,
+    queryFn: () => api.analyze({ cachedUsage: true }),
+    staleTime: staleTimes.analyze,
+    enabled: full.isFetching,
+  });
+  const data = shownAnalysis(full, quick);
+  const error = full.error;
 
   // The target lives in the URL so target and project pages can deep-link here.
   const [params, setParams] = useSearchParams();
@@ -73,36 +87,39 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     }
   });
   const [limit, setLimit] = useState(STEP);
-  const [detail, setDetail] = useState<AnalyzeSkill | null>(null);
+  const [opened, setOpened] = useState<AnalyzeSkill | null>(null);
   const captionId = useId();
   const [chosenSort, setChosenSort] = useState<SkillCostSort>({
     column: 'onDemand',
     direction: 'descending',
   });
 
-  if (isPending)
+  const errorNote = error && (
+    <div className="ss-note bad">
+      <AlertCircle size={16} />
+      <span className="flex-1 break-words">{(error as Error).message}</span>
+    </div>
+  );
+  if (!data)
     return (
-      <div className="ss-note inf !items-center">
-        <Spinner size="sm" />
-        {t('analyze.loading')}
-      </div>
-    );
-  if (error)
-    return (
-      <div className="ss-note bad">
-        <AlertCircle size={16} />
-        <span className="flex-1 break-words">{(error as Error).message}</span>
-      </div>
+      errorNote || (
+        <div className="ss-note inf !items-center">
+          <Spinner size="sm" />
+          {t('analyze.loading')}
+        </div>
+      )
     );
 
-  const targets = data?.targets ?? [];
+  const targets = data.targets;
   if (targets.length === 0)
     return (
-      <EmptyState
-        icon={Puzzle}
-        title={t('analyze.empty.title')}
-        description={t('analyze.empty.description')}
-      />
+      errorNote || (
+        <EmptyState
+          icon={Puzzle}
+          title={t('analyze.empty.title')}
+          description={t('analyze.empty.description')}
+        />
+      )
     );
 
   const current = pickTarget(targets, target);
@@ -110,6 +127,11 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
   const options = [...targets]
     .sort((a, b) => Number(Boolean(projectOf(a.name))) - Number(Boolean(projectOf(b.name))))
     .map((x) => ({ value: x.name, label: x.name, icon: <AgentIcon target={x.name} size={15} /> }));
+  // Looked up again, so an open dialog follows the counts when they arrive. A local skill
+  // may share its name with one from the source.
+  const detail =
+    opened &&
+    (current.skills.find((s) => s.name === opened.name && s.local === opened.local) ?? opened);
   const hasLocal = current.skills.some((s) => s.local);
   const skills = current.skills.filter((s) => !(managedOnly && s.local));
   // Summed here rather than read from the API totals so they follow the managed-only switch.
@@ -173,6 +195,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           actions,
         )}
 
+      {errorNote}
       {current.skill_listing?.map((w) => (
         <SkillListingWarning key={w.target} warning={w} />
       ))}
@@ -284,6 +307,12 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
             onChange={toggleManagedOnly}
           />
         )}
+        {full.isFetching && (
+          <span role="status" className="ms-auto flex items-center gap-2 text-[13px] text-ink-3">
+            <Spinner size="sm" />
+            {t('analyze.countingUse')}
+          </span>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -293,7 +322,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           description={t('analyze.noMatch.description')}
         />
       ) : (
-        <div className="ss-list">
+        <div className="ss-list @container">
           <div
             className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
             role="region"
@@ -301,7 +330,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
             tabIndex={0}
           >
             <table
-              className={`ss-cost-table ${usage ? '!min-w-[550px] sm:!min-w-[660px]' : '!min-w-[440px] sm:!min-w-[540px]'}`}
+              className={`ss-cost-table ${usage ? '!min-w-[550px] @2xl:!min-w-[660px]' : '!min-w-[440px] @2xl:!min-w-[540px]'}`}
             >
               <caption id={captionId} className="sr-only">
                 {t('context.tab.skills')}
@@ -315,17 +344,17 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                     <CostSortHeader
                       label={t('analyze.col.used', { days: usage.days })}
                       direction={sort.column === 'usage' ? sort.direction : undefined}
-                      className="w-[110px] sm:w-[122px]"
+                      className="w-[110px] @2xl:w-[122px]"
                       onSort={() => sortBy('usage')}
                     />
                   )}
-                  <th scope="col" className="w-[100px] sm:w-[122px]">
+                  <th scope="col" className="w-[100px] @2xl:w-[122px]">
                     {t('analyze.col.alwaysLoaded')}
                   </th>
                   <CostSortHeader
                     label={t('analyze.col.onDemand')}
                     direction={sort.column === 'onDemand' ? sort.direction : undefined}
-                    className="w-[164px] sm:w-[252px]"
+                    className="w-[164px] @2xl:w-[252px]"
                     onSort={() => sortBy('onDemand')}
                   />
                 </tr>
@@ -334,7 +363,11 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                 {sortSkillCosts(filtered, sort)
                   .slice(0, limit)
                   .map((s) => (
-                    <tr key={s.name} className="ss-r link !table-row" onClick={() => setDetail(s)}>
+                    <tr
+                      key={`${s.local ? 'local' : 'source'}:${s.name}`}
+                      className="ss-r link !table-row"
+                      onClick={() => setOpened(s)}
+                    >
                       <th scope="row">
                         <button
                           type="button"
@@ -343,28 +376,32 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                           <span className="ss-cat sm skill" aria-hidden="true">
                             <Puzzle size={14} />
                           </span>
-                          <span
-                            className="nm m min-w-0 truncate"
-                            title={s.local ? s.path : undefined}
-                          >
-                            {skillLabel(s)}
-                          </span>
-                          {s.lint_issues?.length ? (
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                             <span
-                              className="ss-tag warn shrink-0"
-                              title={s.lint_issues.map((i) => i.message).join(' · ')}
+                              className="nm m min-w-0 truncate"
+                              title={s.local ? s.path : undefined}
                             >
-                              {ruleLabel(s.lint_issues[0].rule)}
+                              {skillLabel(s)}
                             </span>
-                          ) : null}
-                          {s.local && (
-                            <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
-                          )}
-                          {s.disabled && (
-                            <span className="ss-tag warn shrink-0">
-                              {t('analyze.tag.disabled')}
-                            </span>
-                          )}
+                            {s.lint_issues?.length ? (
+                              <span
+                                className="ss-tag warn max-w-full"
+                                title={s.lint_issues.map((i) => i.message).join(' · ')}
+                              >
+                                <span className="truncate leading-[17px]">
+                                  {ruleLabel(s.lint_issues[0].rule)}
+                                </span>
+                              </span>
+                            ) : null}
+                            {s.local && (
+                              <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
+                            )}
+                            {s.disabled && (
+                              <span className="ss-tag warn shrink-0">
+                                {t('analyze.tag.disabled')}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       </th>
                       {usage && (
@@ -434,7 +471,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         )}
       </p>
 
-      {detail && <SkillDialog skill={detail} usage={usage} onClose={() => setDetail(null)} />}
+      {detail && <SkillDialog skill={detail} usage={usage} onClose={() => setOpened(null)} />}
     </div>
   );
 }

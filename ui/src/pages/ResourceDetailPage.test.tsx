@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { api, type Skill } from '../api/client';
+import { api, type AuditFinding, type Skill } from '../api/client';
 import { gitRefs } from '../api/hubDrafts';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
@@ -85,8 +85,7 @@ it('uninstalls only the linked skill from its detail page', async () => {
   );
 });
 
-it('offers Move to folder for a plain skill and opens the dialog', async () => {
-  const user = userEvent.setup();
+function renderPlainSkill(tab: string, findings: AuditFinding[]) {
   const plain: Skill = {
     name: 'demo',
     kind: 'skill',
@@ -100,9 +99,11 @@ it('offers Move to folder for a plain skill and opens the dialog', async () => {
   vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 1 });
   vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as never);
   vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as never);
-  vi.mocked(api.auditSkill).mockResolvedValue({ result: { findings: [] } } as never);
+  vi.mocked(api.auditSkill).mockResolvedValue({
+    result: { findings, threshold: 'CRITICAL' },
+  } as never);
   render(
-    <MemoryRouter initialEntries={['/skills/grp__demo']}>
+    <MemoryRouter initialEntries={[`/skills/grp__demo?tab=${tab}`]}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
@@ -116,6 +117,32 @@ it('offers Move to folder for a plain skill and opens the dialog', async () => {
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+it('shows related locations inside the expanded audit finding', async () => {
+  renderPlainSkill('audit', [
+    {
+      severity: 'CRITICAL',
+      pattern: 'ssrf-metadata',
+      message: 'Metadata host',
+      file: 'guard.py',
+      line: 2,
+      snippet: 'metadata.google.internal',
+      relatedLocations: [
+        { file: 'guard.py', line: 6, kind: 'membership-check', snippet: 'host not in blocked' },
+      ],
+    },
+  ]);
+  const toggle = await screen.findByRole('button', { name: /Metadata host/ });
+  expect(within(toggle).getByText('guard.py:6')).toBeVisible();
+  expect(within(toggle).getByText('host not in blocked')).toBeVisible();
+  await userEvent.click(toggle);
+  expect(screen.queryByText('guard.py:6')).not.toBeInTheDocument();
+});
+
+it('offers Move to folder for a plain skill and opens the dialog', async () => {
+  const user = userEvent.setup();
+  renderPlainSkill('doc', []);
   await user.click(await screen.findByRole('button', { name: 'More actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Move to folder…' }));
   expect(await screen.findByRole('dialog', { name: 'Move to folder' })).toBeInTheDocument();

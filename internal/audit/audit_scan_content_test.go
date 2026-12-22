@@ -1767,8 +1767,12 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		// from flagging them as real secrets in source code.
 		{"google api key", "config: AIza" + "SyFakeKeyForTesting1234567890abcdef"},
 		{"aws access key", "aws_key = AKIA" + "IOSFODNN7EXAMPLE"},
+		{"aws temporary access key", "aws_key = ASIA" + "IOSFODNN7EXAMPLE"},
 		{"github classic pat", "token: ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
 		{"github secret pat", "secret: ghs_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github oauth token", "token: gho_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github user-to-server token", "token: ghu_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github refresh token", "token: ghr_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
 		{"github fine-grained pat", "pat: github_pat_" + "11ABCDEFGH0123456789_abcdefghij"},
 		{"slack bot token", "SLACK_TOKEN=" + "xoxb-1234567890-abcdefghij"},
 		{"slack user token", "xoxp-" + "1234567890-abcdefghij"},
@@ -1779,6 +1783,9 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		{"rsa private key", "-----BEGIN RSA PRIVATE KEY-----"},
 		{"ec private key", "-----BEGIN EC PRIVATE KEY-----"},
 		{"openssh private key", "-----BEGIN OPENSSH PRIVATE KEY-----"},
+		{"pkcs8 private key", "-----BEGIN PRIVATE KEY-----"},
+		{"encrypted private key", "-----BEGIN ENCRYPTED PRIVATE KEY-----"},
+		{"pgp private key", "-----BEGIN PGP PRIVATE KEY BLOCK-----"},
 		{"generic api_key assignment", `api_key = "abcdefghijklmnopqrstuvwxyz1234"`},
 		{"generic secret_key assignment", `secret_key: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcd"`},
 		{"generic access_token", `access_token = "abcdefghijklmnopqrstuvwxyz1234"`},
@@ -1814,6 +1821,8 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		{"normal sk- prefix", "sk-short"},
 		{"prose about keys", "Generate an API key from settings page"},
 		{"github_pat short", "github_pat_short"},
+		{"public key block", "-----BEGIN PUBLIC KEY-----"},
+		{"certificate block", "-----BEGIN CERTIFICATE-----"},
 	}
 	for _, tt := range safe {
 		t.Run("safe/"+tt.name, func(t *testing.T) {

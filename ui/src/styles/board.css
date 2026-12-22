@@ -50,18 +50,39 @@
     transform: translateX(-50%);
     margin-left: 116px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     width: max-content;
-    max-width: calc(100vw - 24px);
-    height: 46px;
-    padding: 0 8px 0 16px;
+    /* Centred on the content, so the sidebar's width comes off the room it has. */
+    max-width: calc(100vw - 232px - 24px);
+    min-height: 46px;
+    padding: 6px 8px 6px 16px;
     color: var(--ink);
     background: rgba(255, 255, 255, 0.82);
     backdrop-filter: blur(18px) saturate(180%);
     border-radius: var(--r-float);
     box-shadow: var(--sh-float);
     font-size: 13px;
+  }
+  .ss-bulk > b {
+    white-space: nowrap;
+  }
+  /* Little room beside the sidebar: go without the dividers before wrapping. */
+  @media (max-width: 1023px) {
+    .ss-bulk {
+      column-gap: 2px;
+    }
+    .ss-bulk .dv {
+      display: none;
+    }
+  }
+  /* The sidebar is a drawer here. */
+  @media (max-width: 767px) {
+    .ss-bulk {
+      margin-left: 0;
+      max-width: calc(100vw - 24px);
+    }
   }
   :root:not([data-theme='playful']).dark .ss-bulk {
     background: rgba(40, 38, 35, 0.82);
@@ -105,6 +126,19 @@
   }
   .ss-counts > :is(a, button, div):first-child {
     border-left: 0;
+  }
+  /* Counts that wrap onto more rows: every cell draws its top and left rule, and the clipped frame
+     hides the outer ones, so the rules hold at any column count. */
+  .ss-counts.fold {
+    overflow: clip;
+  }
+  .ss-counts.fold > a {
+    margin: -1px 0 0 -1px;
+    border-top: var(--sep);
+    border-left: var(--sep);
+  }
+  .ss-counts.fold > a:focus-visible {
+    outline-offset: -2px;
   }
   .ss-counts > button:disabled {
     cursor: default;

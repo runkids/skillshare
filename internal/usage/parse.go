@@ -277,8 +277,27 @@ type codexLine struct {
 	} `json:"payload"`
 }
 
+// codexSkips reports a line whose own type can hold neither a tool call nor the session's
+// folder. Codex writes that type ahead of the payload, so it is read without decoding the
+// JSON: a "compacted" line repeats the conversation so far and can be tens of megabytes.
+// A line that opens any other way is left to the decoder.
+func codexSkips(start []byte) bool {
+	head, _, _ := bytes.Cut(start[:min(len(start), 256)], []byte(`"payload"`))
+	_, rest, _ := bytes.Cut(head, []byte(`"type":"`))
+	kind, _, closed := bytes.Cut(rest, []byte(`"`))
+	if !closed {
+		return false
+	}
+	switch string(kind) {
+	case "session_meta", "turn_context", "response_item":
+		return false
+	}
+	return true
+}
+
 func parseCodex(lines *lineReader, home string) []Event {
 	l := &loads{home: home, seen: map[string]int{}}
+	lines.skip = codexSkips
 	cwdKey := []byte(`"cwd"`)
 	for {
 		line, ok := lines.next()

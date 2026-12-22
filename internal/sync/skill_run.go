@@ -14,6 +14,10 @@ import (
 // other than the source. Force replaces the link.
 var ErrSymlinkConflict = errors.New("conflict")
 
+// ErrLocalEdits marks a switch to symlink mode that stopped to keep the
+// target's own edits. Force discards them.
+var ErrLocalEdits = errors.New("local edits would be lost")
+
 // SkillTarget is one target a skill sync visits.
 type SkillTarget struct {
 	Name   string
@@ -125,7 +129,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				os.Remove(sc.Path)
 			}
 		}
-		res.Err = SyncTarget(t.Name, t.Target, opts.Source, opts.DryRun, opts.ProjectRoot)
+		res.Err = SyncTarget(t.Target, opts)
 	}
 	if len(res.KeptLocal) > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, keptLocalWarning(res.KeptLocal)))

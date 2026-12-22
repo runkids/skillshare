@@ -266,6 +266,7 @@ export interface PluginCandidate {
     string,
     {
       manifest: string;
+      gitSubdir?: { repo: string; path: string; ref: string };
       path?: string;
       version?: string;
       logo?: string;
