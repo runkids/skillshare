@@ -956,7 +956,7 @@ func TestAnalyzeProject_FilterSelectsTheSameSkillsForGateTextAndJSON(t *testing.
 	}
 }
 
-func TestAnalyze_JSONFilterListsEachSkillOnce(t *testing.T) {
+func TestAnalyze_JSONFilterListsEachSkillFolderOnce(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude", "codex", "cursor")
@@ -990,9 +990,9 @@ func TestAnalyze_JSONFilterListsEachSkillOnce(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Matched != 3 || out.Total != 3 || len(out.Skills) != 3 ||
-		out.Skills[0].Name != "team-shared" || out.Skills[1].Name != "team-copy" || out.Skills[2].Name != "team-lost" ||
-		len(out.Skills[2].Issues) == 0 || out.Skills[2].Issues[0].Rule != "missing-description" {
+	if out.Matched != 4 || out.Total != 4 || len(out.Skills) != 4 ||
+		out.Skills[0].Name != "team-shared" || out.Skills[1].Name != "team-copy" || out.Skills[2].Name != "team-copy" || out.Skills[3].Name != "team-lost" ||
+		len(out.Skills[3].Issues) == 0 || out.Skills[3].Issues[0].Rule != "missing-description" {
 		t.Fatalf("unexpected skills: %s", result.Stdout)
 	}
 	tokens := 0
@@ -1017,5 +1017,43 @@ func TestAnalyze_JSONFilterKeepsItsFieldsWithoutSkills(t *testing.T) {
 	if len(out) != 5 || string(out["filter"]) != `"missing"` || string(out["matched_count"]) != "0" ||
 		string(out["total_count"]) != "0" || out["filtered_summary"] == nil || string(out["skills"]) != "[]" {
 		t.Errorf("unexpected empty result: %s", result.Stdout)
+	}
+}
+
+func TestAnalyze_JSONFilterCountsStandardCopyAfterSkillsOff(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("codex")
+	sb.CreateProjectSkill(root, "team/beta", map[string]string{"SKILL.md": "---\nname: beta\ndescription: Write notes\n---\nNotes."})
+	sb.RunCLIInDir(root, "target", "codex", "-p", "--mode", "copy", "--target-naming", "standard").AssertSuccess(t)
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "target", "codex", "-p", "--skills=false").AssertSuccess(t)
+
+	for _, want := range []int{2, 1} {
+		if want == 1 {
+			if err := os.Remove(filepath.Join(root, ".skillshare", "skills", "team", "beta", "SKILL.md")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result := sb.RunCLIInDir(root, "analyze", "-p", "--json", "--filter", "beta")
+		result.AssertSuccess(t)
+		var out struct {
+			Summary struct{ Total struct{ Tokens int } } `json:"filtered_summary"`
+			Skills  []struct {
+				Name              string
+				DescriptionTokens int `json:"description_tokens"`
+				BodyTokens        int `json:"body_tokens"`
+			}
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Skills) != want || out.Skills[0].Name != "beta" || (want == 2 && out.Skills[1].Name != "team__beta") {
+			t.Fatalf("want %d skills: %s", want, result.Stdout)
+		}
+		copySkill := out.Skills[0]
+		if out.Summary.Total.Tokens != copySkill.DescriptionTokens+copySkill.BodyTokens || out.Summary.Total.Tokens == 0 {
+			t.Errorf("expected only the copy in the total: %s", result.Stdout)
+		}
 	}
 }

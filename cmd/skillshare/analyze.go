@@ -108,14 +108,11 @@ func skillMatchesFilter(e analyzeSkillEntry, lowerFilter string) bool {
 		strings.Contains(strings.ToLower(e.relPath), lowerFilter)
 }
 
-func filterAnalyzeSkills(skills []analyzeSkillEntry, filter string, loaded map[string]bool) (matched []analyzeSkillEntry, summary analyzeFilterSummary) {
+func filterAnalyzeSkills(skills []analyzeSkillEntry, filter string) (matched []analyzeSkillEntry, summary analyzeFilterSummary) {
 	lower := strings.ToLower(filter)
 	for _, s := range skills {
 		if skillMatchesFilter(s, lower) {
 			matched = append(matched, s)
-			if loaded != nil && !s.Local && !loaded[s.Name] {
-				continue
-			}
 			summary.AlwaysLoaded.Chars += s.DescriptionChars
 			summary.AlwaysLoaded.Tokens += s.DescriptionTokens
 			summary.OnDemand.Chars += s.BodyChars
@@ -427,8 +424,16 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	if opts.json {
 		gateErr := lintGateError(failures, opts)
 		if opts.filter != "" {
-			skills, loaded := analyzedSkills(discovered, entries, opts.targetName)
-			matched, summary := filterAnalyzeSkills(skills, opts.filter, loaded)
+			if opts.targetName != "" {
+				discovered = nil
+			}
+			skills, targetCount := analyzedSkills(discovered, entries)
+			matched, summary := filterAnalyzeSkills(skills[:targetCount], opts.filter)
+			unloaded, _ := filterAnalyzeSkills(skills[targetCount:], opts.filter)
+			matched = append(matched, unloaded...)
+			slices.SortFunc(matched, func(a, b analyzeSkillEntry) int {
+				return cmp.Or(cmp.Compare(b.DescriptionChars, a.DescriptionChars), cmp.Compare(a.Name, b.Name))
+			})
 			entry := analyzeTargetEntry{Skills: matched}
 			if len(entries) == 1 {
 				entry.Usage = entries[0].Usage
@@ -452,7 +457,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 
 	if opts.filter != "" {
 		for i, entry := range entries {
-			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter, nil)
+			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
 			entries[i].Skills = matched
 			entries[i].SkillCount = len(matched)
 			entries[i].AlwaysLoaded = analyzeCharTokens{Chars: summary.AlwaysLoaded.Chars, EstimatedTokens: summary.AlwaysLoaded.Tokens}
@@ -529,15 +534,8 @@ func newAnalyzeSkillEntry(s ssync.DiscoveredSkill) analyzeSkillEntry {
 }
 
 // Include skills shown by any target and enabled source skills checked by the gate.
-func analyzedSkills(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEntry, targetName string) ([]analyzeSkillEntry, map[string]bool) {
-	if targetName != "" {
-		return entries[0].Skills, nil
-	}
+func analyzedSkills(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEntry) ([]analyzeSkillEntry, int) {
 	seen := make(map[string]bool)
-	for _, s := range discovered {
-		seen[s.SourcePath] = false
-	}
-	loaded := make(map[string]bool)
 	var skills []analyzeSkillEntry
 	add := func(skill analyzeSkillEntry) {
 		if seen[skill.path] {
@@ -551,25 +549,16 @@ func analyzedSkills(discovered []ssync.DiscoveredSkill, entries []analyzeTargetE
 	}
 	for _, entry := range entries {
 		for _, skill := range entry.Skills {
-			if !skill.Local {
-				loaded[skill.Name] = true
-				// A leftover managed copy loads the skill but has its own path.
-				if _, source := seen[skill.path]; !source {
-					continue
-				}
-			}
 			add(skill)
 		}
 	}
+	targetCount := len(skills)
 	for _, s := range discovered {
 		if !s.Disabled {
 			add(newAnalyzeSkillEntry(s))
 		}
 	}
-	slices.SortFunc(skills, func(a, b analyzeSkillEntry) int {
-		return cmp.Or(cmp.Compare(b.DescriptionChars, a.DescriptionChars), cmp.Compare(a.Name, b.Name))
-	})
-	return skills, loaded
+	return skills, targetCount
 }
 
 func buildAnalyzeEntries(
