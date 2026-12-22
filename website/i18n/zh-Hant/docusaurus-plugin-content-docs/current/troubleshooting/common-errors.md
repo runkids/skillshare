@@ -590,7 +590,7 @@ skillshare sync --force
 
 **原因：** 較早版本的 skillshare 建立了 `~/forge`。只要這個資料夾存在，Forge 就會使用它，而不是 `~/.forge`。沒有任何內容被刪除，你的檔案仍在 `~/.forge` 中。
 
-這只適用於 `~/forge` 由 skillshare 建立的情況。如果你的 Forge 一直使用 `~/forge`，請維持原樣。
+這只適用於 `~/forge` 由 skillshare 建立的情況。如果你的 Forge 一直使用 `~/forge`，請維持原樣。如果你之後用 `forge config migrate` 把它遷移到 `~/.forge`，請在下次同步前完成第 2 至 4 步，否則那次同步可能會再次建立 `~/forge`。
 
 **解決方法：**
 

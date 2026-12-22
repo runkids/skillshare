@@ -270,7 +270,7 @@ CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.t
 
 ## ForgeCode
 
-ForgeCode keeps its files in `~/.forge`, but uses `~/forge` instead when that folder already exists. skillshare follows the same rule for skills and `AGENTS.md`.
+ForgeCode keeps its files in `~/.forge`, but uses `~/forge` instead when that folder already exists. skillshare follows the same rule for skills and `AGENTS.md`. skillshare does not follow `FORGE_CONFIG`, which ForgeCode checks first and uses as its folder; if you set it, give the `forgecode` target an explicit skills path, and give a shared `AGENTS.md` extra an explicit path too if you use one.
 
 ## JCode
 

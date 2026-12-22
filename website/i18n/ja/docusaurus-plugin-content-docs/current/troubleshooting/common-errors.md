@@ -637,7 +637,7 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 
 **原因:** 以前のバージョンの skillshare が `~/forge` を作成しました。Forge は `~/forge` があると、`~/.forge` ではなくそちらを使います。何も削除されておらず、ファイルは `~/.forge` に残っています。
 
-これは skillshare が `~/forge` を作成した場合だけに当てはまります。以前から Forge で `~/forge` を使っている場合は、そのままにしてください。
+これは skillshare が `~/forge` を作成した場合だけに当てはまります。以前から Forge で `~/forge` を使っている場合は、そのままにしてください。後で `forge config migrate` を使って `~/.forge` に移行した場合は、次の Sync の前に手順 2～4 を行ってください。行わないと、その Sync で `~/forge` が再び作成されることがあります。
 
 **解決策:**
 

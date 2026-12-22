@@ -264,7 +264,7 @@ CUGA는 `settings.toml`에서 `[skills] enabled = true`이고 `[skills] root`가
 
 ## ForgeCode
 
-ForgeCode는 파일을 `~/.forge`에 두지만, `~/forge` 폴더가 이미 있으면 그 폴더를 대신 사용합니다. skillshare도 skills와 `AGENTS.md`에 같은 규칙을 따릅니다.
+ForgeCode는 파일을 `~/.forge`에 두지만, `~/forge` 폴더가 이미 있으면 그 폴더를 대신 사용합니다. skillshare도 skills와 `AGENTS.md`에 같은 규칙을 따릅니다. skillshare는 ForgeCode가 가장 먼저 확인해 자신의 폴더로 사용하는 `FORGE_CONFIG`를 따르지 않습니다. 이 값을 설정했다면 `forgecode` target에 skills 경로를 직접 지정하고, 공유 `AGENTS.md` extra를 사용한다면 그 경로도 직접 지정하세요.
 
 ## JCode
 

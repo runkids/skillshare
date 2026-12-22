@@ -262,7 +262,7 @@ Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 
 
 ## ForgeCode
 
-ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。
+ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。skillshare 不会跟随 `FORGE_CONFIG`，而 ForgeCode 会最先检查它，并将其用作自己的文件夹；如果你设置了它，请为 `forgecode` target 指定明确的 skills 路径；如果你使用共享的 `AGENTS.md` extra，也请为它指定明确的路径。
 
 ## JCode
 

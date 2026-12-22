@@ -590,7 +590,7 @@ Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ A
 
 **Cause:** 이전 버전의 skillshare가 `~/forge`를 만들었습니다. Forge는 `~/forge`가 있으면 `~/.forge` 대신 그 폴더를 사용합니다. 삭제된 것은 없으며, 파일은 `~/.forge`에 그대로 있습니다.
 
-skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원래부터 `~/forge`를 사용해 왔다면 그대로 두세요.
+skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원래부터 `~/forge`를 사용해 왔다면 그대로 두세요. 나중에 `forge config migrate`로 `~/.forge`로 옮겼다면 다음 sync 전에 2~4단계를 진행하세요. 그러지 않으면 그 sync 때 `~/forge`가 다시 만들어질 수 있습니다.
 
 **Solution:**
 

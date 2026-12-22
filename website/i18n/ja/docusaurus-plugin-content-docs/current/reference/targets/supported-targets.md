@@ -271,7 +271,7 @@ CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] en
 
 ## ForgeCode
 
-ForgeCode はファイルを `~/.forge` に置きますが、`~/forge` フォルダがすでにある場合はそちらを使います。skillshare も skills と `AGENTS.md` について同じルールに従います。
+ForgeCode はファイルを `~/.forge` に置きますが、`~/forge` フォルダがすでにある場合はそちらを使います。skillshare も skills と `AGENTS.md` について同じルールに従います。skillshare は、ForgeCode が最初に確認して自身のフォルダとして使う `FORGE_CONFIG` には従いません。設定している場合は `forgecode` target に skills パスを明示し、共有の `AGENTS.md` extra を使っているならそのパスも明示してください。
 
 ## JCode
 

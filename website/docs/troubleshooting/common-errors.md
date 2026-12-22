@@ -627,7 +627,7 @@ Either way, restart Antigravity to reload skills.
 
 **Cause:** An earlier skillshare version created `~/forge`. Forge uses that folder instead of `~/.forge` whenever it exists. Nothing was deleted: your files are still in `~/.forge`.
 
-This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is.
+This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is. If you later move it to `~/.forge` with `forge config migrate`, do steps 2–4 before your next sync, or that sync may create `~/forge` again.
 
 **Solution:**
 
