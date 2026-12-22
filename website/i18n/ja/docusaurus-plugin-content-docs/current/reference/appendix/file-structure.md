@@ -47,9 +47,9 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
 └── trash/                   # Uninstalled skills/agents (7-day retention)
-    ├── my-skill_2026-01-20_15-30-00/
+    ├── my-skill_2026-01-20_15-30-00.123456/
     │   └── SKILL.md
-    └── old-skill_2026-01-19_10-00-00/
+    └── old-skill_2026-01-19_10-00-00.654321/
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
@@ -405,7 +405,7 @@ backups/
 
 ```
 trash/
-└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS
+└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS[.fraction]
     ├── SKILL.md
     └── ...                      # All original files preserved
 ```

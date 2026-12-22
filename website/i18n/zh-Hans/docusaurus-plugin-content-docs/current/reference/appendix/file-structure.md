@@ -47,9 +47,9 @@ skillshare 的目录布局与文件位置。
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
 └── trash/                   # 已卸载的 skills/agents（保留 7 天）
-    ├── my-skill_2026-01-20_15-30-00/
+    ├── my-skill_2026-01-20_15-30-00.123456/
     │   └── SKILL.md
-    └── old-skill_2026-01-19_10-00-00/
+    └── old-skill_2026-01-19_10-00-00.654321/
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
@@ -379,7 +379,7 @@ backups/
 
 ```
 trash/
-└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS
+└── <skill-name>_<timestamp>/    # skill-name_YYYY-MM-DD_HH-MM-SS[.fraction]
     ├── SKILL.md
     └── ...                      # 保留所有原始文件
 ```
