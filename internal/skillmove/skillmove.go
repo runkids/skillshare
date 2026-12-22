@@ -25,7 +25,6 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
 	"skillshare/internal/utils"
-	"skillshare/internal/validate"
 )
 
 // Code names why a move was refused. The values are stable: the CLI prints
@@ -37,10 +36,10 @@ const (
 	CodeAmbiguousName         Code = "ambiguous_name"
 	CodeDestExists            Code = "dest_exists"
 	CodeInsideTrackedRepo     Code = "inside_tracked_repo"
-	CodeDestInsideTrackedRepo Code = "dest_inside_tracked_repo"
-	CodeLinkedFolder          Code = "linked_folder"
-	CodeDestIsSkill           Code = "dest_is_skill"
-	CodeInvalidDest           Code = "invalid_dest"
+	CodeDestInsideTrackedRepo Code = install.CodeDestInsideTrackedRepo
+	CodeLinkedFolder          Code = install.CodeLinkedFolder
+	CodeDestIsSkill           Code = install.CodeDestIsSkill
+	CodeInvalidDest           Code = install.CodeInvalidDest
 	CodeDestInsideSource      Code = "dest_inside_source_folder"
 	CodeDuplicateDest         Code = "duplicate_dest"
 	CodeOverlappingSources    Code = "overlapping_sources"
@@ -201,9 +200,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 
 // normalize turns a typed name into a slash path without a trailing slash.
 func normalize(name string) string {
-	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
-	name = strings.TrimRight(name, "/")
-	return strings.TrimPrefix(name, "./")
+	return install.NormalizeDestination(name)
 }
 
 // CheckDest validates dest once for the whole batch and returns it as a slash
@@ -211,36 +208,9 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	dest = normalize(dest)
-	if dest == "." {
-		return "", nil
-	}
-	// A _ folder cannot be typed, so look for the checkout before validating:
-	// the refusal then says what is wrong instead of what is not allowed.
-	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
-		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
-	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
-	}
-	prefix := ""
-	for _, seg := range strings.Split(dest, "/") {
-		prefix = path.Join(prefix, seg)
-		abs := filepath.Join(o.SourceDir, filepath.FromSlash(prefix))
-		info, err := os.Lstat(abs)
-		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
-		switch {
-		case err != nil:
-			return dest, nil // the rest does not exist yet
-		case linked && !o.Install:
-			return "", &Refusal{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
-		case linked:
-		case !info.IsDir():
-			return "", &Refusal{CodeInvalidDest, fmt.Sprintf("destination %q: %s is a file", dest, prefix)}
-		}
-		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
-			return "", &Refusal{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
-		}
+	dest, refusal := install.CheckDestination(o.SourceDir, dest, o.Follow, o.Install)
+	if refusal != nil {
+		return "", &Refusal{Code(refusal.Code), refusal.Msg}
 	}
 	return dest, nil
 }

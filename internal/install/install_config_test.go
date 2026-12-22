@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -311,5 +312,42 @@ func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
 	defer CleanupDiscovery(discovery)
 	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "shared", "templates", "t.md")); err != nil {
 		t.Fatalf("fallback clone does not hold the full link target: %v", err)
+	}
+}
+
+func TestInstallFromConfig_RefusesOccupiedGroups(t *testing.T) {
+	root := t.TempDir()
+	guide := filepath.Join(root, "guide")
+	if err := os.Mkdir(guide, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(guide, "SKILL.md"), []byte("# Guide"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	store := NewMetadataStore()
+	for name, source := range map[string]string{
+		"single":   "./vendor/single",
+		"a":        "github.com/org/repo/skills/a",
+		"b":        "github.com/org/repo/skills/b",
+		"_tracked": "github.com/org/tracked",
+	} {
+		store.Set("guide/sub/"+name, &MetadataEntry{Source: source, Group: "guide/sub", Tracked: name == "_tracked"})
+	}
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, dry := range []bool{true, false} {
+		result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true, DryRun: dry})
+		if err != nil || len(result.Failures) != 4 {
+			t.Fatalf("dry=%v: got %+v, %v", dry, result, err)
+		}
+		for _, failure := range result.Failures {
+			if !strings.Contains(failure.Err.Error(), "dest_is_skill") {
+				t.Errorf("%s: %v", failure.Name, failure.Err)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(guide, "sub")); !os.IsNotExist(err) {
+			t.Fatalf("unexpected group directory, stat error: %v", err)
+		}
 	}
 }

@@ -955,6 +955,9 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	}
 
 	result, err := install.InstallFromConfig(ctx, opts)
+	if err == nil {
+		err = configDestinationError(result.Failures)
+	}
 
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills

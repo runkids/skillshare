@@ -241,7 +241,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	for _, skill := range ctx.ConfigSkills() {
-		_, bareName := skill.EffectiveParts()
+		group, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
 		}
@@ -265,6 +265,25 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				}
 				continue
 			}
+			relock = true
+		} else if to := movedCopyOf(store, sourcePath, skill, opts.SourceFollow, locked); to != "" {
+			// Reconcile moves the record to the copy; installing would duplicate it.
+			result.Skipped++
+			result.SkippedSkills = append(result.SkippedSkills, displayName)
+			if !opts.DryRun {
+				moved++
+			}
+			if !opts.Quiet {
+				ui.StepDone(displayName, "moved to "+to+", record follows")
+			}
+			continue
+		}
+
+		if err := CheckGroup(sourcePath, group, opts.SourceFollow); err != nil {
+			fail(displayName, err)
+			continue
+		}
+		if relock {
 			if opts.DryRun {
 				if !opts.Quiet {
 					ui.StepDone(displayName, "would move to locked commit "+shortHash(locked))
@@ -283,18 +302,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				result.Installed++
 				continue
 			}
-			relock = true
-		} else if to := movedCopyOf(store, sourcePath, skill, opts.SourceFollow, locked); to != "" {
-			// Reconcile moves the record to the copy; installing would duplicate it.
-			result.Skipped++
-			result.SkippedSkills = append(result.SkippedSkills, displayName)
-			if !opts.DryRun {
-				moved++
-			}
-			if !opts.Quiet {
-				ui.StepDone(displayName, "moved to "+to+", record follows")
-			}
-			continue
 		}
 
 		source, err := ParseSourceWithOptions(skill.Source, parseOpts)

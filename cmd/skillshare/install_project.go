@@ -129,6 +129,9 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %d skill(s) from config...", total))
 
 	result, err := install.InstallFromConfig(ctx, opts)
+	if err == nil {
+		err = configDestinationError(result.Failures)
+	}
 	if err != nil {
 		spinner.Fail("Install failed")
 		summary.InstalledSkills = result.InstalledSkills

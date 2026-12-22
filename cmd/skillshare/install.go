@@ -12,7 +12,6 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
-	"skillshare/internal/skillmove"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/ui"
 	"skillshare/internal/validate"
@@ -74,6 +73,17 @@ func installFailureReason(err error) (reason string, blocked bool) {
 		return "blocked by security audit", true
 	}
 	return firstWarningLine(err.Error()), false
+}
+
+// A refused group must surface even on dry runs and partial installs.
+func configDestinationError(failures []install.SkillFailure) error {
+	var refused []install.SkillFailure
+	for _, f := range failures {
+		if errors.As(f.Err, new(*install.DestinationError)) {
+			refused = append(refused, f)
+		}
+	}
+	return allSkillsFailedError(0, refused)
 }
 
 // allSkillsFailedError reports an install in which every skill failed, so the
@@ -352,14 +362,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 // checkIntoFolder reports why opts.Into is no place for an install, with the
 // code move uses for it; nil when it is fine or unset.
 func checkIntoFolder(sourceDir string, opts install.InstallOptions) error {
-	if opts.Into == "" {
-		return nil
-	}
-	_, refusal := skillmove.CheckDest(opts.Into, skillmove.Options{SourceDir: sourceDir, Follow: opts.SourceFollow, Install: true})
-	if refusal == nil {
-		return nil
-	}
-	return fmt.Errorf("%s (%s)", refusal.Error(), refusal.Code)
+	return install.CheckGroup(sourceDir, opts.Into, opts.SourceFollow)
 }
 
 // parseOptsFromConfig builds install.ParseOptions from the global config.

@@ -193,3 +193,56 @@ func TestInstallGlobal_FromConfig_GroupedSkill(t *testing.T) {
 
 	assertGroupedMetadata(t, sb.SourcePath, "frontend/demo")
 }
+
+func TestInstallProject_ConfigRefusesOccupiedGroup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.CreateProjectSkill(root, "guide", map[string]string{"SKILL.md": "# Guide"})
+	cfg := "targets: [claude]\nskills:\n"
+	for _, name := range []string{"tutor", "other"} {
+		dir := filepath.Join(root, "vendor", name)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# "+name), 0644); err != nil {
+			t.Fatal(err)
+		}
+		cfg += "  - name: " + name + "\n    source: ./vendor/" + name + "\n"
+		if name == "tutor" {
+			cfg += "    group: guide\n"
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	skills := filepath.Join(root, ".skillshare", "skills")
+	for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {"--json"}, {}} {
+		r := sb.RunCLIInDir(root, append([]string{"install", "-p"}, flags...)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, "dest_is_skill")
+		if sb.FileExists(filepath.Join(skills, "guide", "tutor")) {
+			t.Fatal("installed inside guide")
+		}
+	}
+	if !sb.FileExists(filepath.Join(skills, "other", "SKILL.md")) {
+		t.Fatal("unrelated skill was not installed")
+	}
+}
+
+func TestInstallGlobal_ConfigRefusesOccupiedGroup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.CreateSkill("guide", map[string]string{"SKILL.md": "# Guide"})
+	store := install.NewMetadataStore()
+	store.Set("guide/tutor", &install.MetadataEntry{Group: "guide", Source: filepath.Join(sb.Root, "tutor")})
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	for _, flags := range [][]string{{"--dry-run", "--json"}, {}} {
+		r := sb.RunCLI(append([]string{"install", "-g"}, flags...)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, "dest_is_skill")
+	}
+}
