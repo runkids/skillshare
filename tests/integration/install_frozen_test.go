@@ -167,6 +167,42 @@ skills:
 	if got := frozenStatus(t, result.Stdout); got != string(install.FrozenInstallFailed) {
 		t.Fatalf("status = %q, want install_failed", got)
 	}
+	want := "gone: source path does not exist: " + filepath.Join(sb.Root, "does-not-exist")
+	msg := parseJSON(t, result.Stdout)["error"].(string)
+	if !strings.Contains(msg, want) || strings.Contains(msg, "lock") {
+		t.Fatalf("unexpected local failure: %s", msg)
+	}
+
+	text := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	text.AssertExitCode(t, 1)
+	out := text.Stdout + text.Stderr
+	if !strings.Contains(out, want) || strings.Contains(strings.ToLower(out), "lock") {
+		t.Fatalf("unexpected local failure output: %s", out)
+	}
+}
+
+func TestInstallFrozen_LocalFailureAndTreeMismatch(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "demo", "SKILL.md"), "---\nname: demo\n---\n# edited\n")
+	sb.WriteProjectConfig(project, `targets:
+  - claude
+skills:
+  - name: demo
+    source: `+source+`
+  - name: gone
+    source: ./vendor/gone
+`)
+
+	result := sb.RunCLIInDir(project, "install", "-p", "--frozen", "--json")
+	result.AssertExitCode(t, 1)
+	msg := parseJSON(t, result.Stdout)["error"].(string)
+	if !strings.Contains(msg, "gone: source path does not exist") || !strings.Contains(msg, "1 of 1 skill differ from .skillshare/skills.lock.json") {
+		t.Fatalf("unexpected mixed failure: %s", msg)
+	}
 }
 
 func TestInstallFrozen_NeverInitializesProject(t *testing.T) {

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -133,6 +134,7 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 	}
 	width := ui.RowWidth(labels...)
 	fmt.Println()
+	var localFailures []string
 	var notLocked, repin, behind, treeDiffers string
 	for _, c := range checks {
 		short := c.Commit
@@ -149,7 +151,13 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		case install.FrozenLocal:
 			ui.Row(ui.MarkNone, c.Name, "local source, not locked", width)
 		case install.FrozenInstallFailed:
-			ui.Row(ui.MarkFail, c.Name, "could not install at the locked commit", width)
+			// Only remote installs that passed pin validation have a commit.
+			if c.Commit == "" {
+				localFailures = append(localFailures, c.Name+": "+reasons[c.Name])
+				ui.Row(ui.MarkFail, c.Name, "could not install local source", width)
+			} else {
+				ui.Row(ui.MarkFail, c.Name, "could not install at the locked commit", width)
+			}
 			ui.Note(reasons[c.Name])
 		case install.FrozenNotLocked:
 			notLocked = c.Name
@@ -184,6 +192,17 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		ui.Next("skillshare sync", "link them into your targets")
 		return nil
 	}
+	var failures []string
+	if len(localFailures) > 0 {
+		msg := "Local install failed: " + strings.Join(localFailures, "; ")
+		ui.Done(ui.MarkFail, msg, took)
+		failures = append(failures, msg)
+		failed -= len(localFailures)
+		checked -= len(localFailures)
+		if failed == 0 {
+			return fmt.Errorf("frozen install failed: %s", msg)
+		}
+	}
 	ui.Done(ui.MarkFail, fmt.Sprintf("Lock mismatch · %d of %s", failed, plural(checked, "skill")), took)
 	ui.Note(lockPath + " unchanged")
 	var next []string
@@ -202,5 +221,6 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		next = append(next, "skillshare check -p "+treeDiffers+" --diff", "see the local changes")
 	}
 	ui.Next(next...)
-	return fmt.Errorf("frozen install failed: %d of %s differ from %s", failed, plural(checked, "skill"), lockPath)
+	failures = append(failures, fmt.Sprintf("%d of %s differ from %s", failed, plural(checked, "skill"), lockPath))
+	return fmt.Errorf("frozen install failed: %s", strings.Join(failures, "; "))
 }
