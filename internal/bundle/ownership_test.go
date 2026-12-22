@@ -152,7 +152,16 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	}
 	edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
 	writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
-	res, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}})
+	req := UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, DryRun: true}
+	preview, err := svc.Unpack(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemAction(preview.Items, "skill", "aws-investigation"); got != "modified" {
+		t.Fatalf("preview action = %q, want modified", got)
+	}
+	req.DryRun = false
+	res, err := svc.Unpack(ctx, req)
 	if err != nil {
 		t.Fatalf("re-unpack: %v", err)
 	}
@@ -163,8 +172,8 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" {
-		t.Fatalf("kept skill still names a bundle: %+v", e)
+	if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" || e.Source != "" || e.RepoURL != "" {
+		t.Fatalf("want a local record without an upstream: %+v", e)
 	}
 	item, err := svc.Inspect("aws-core")
 	if err != nil {
@@ -198,6 +207,33 @@ func TestUnpack_RefusesSameNameFromAnotherSource(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md")); statErr != nil {
 		t.Fatalf("the first bundle's skill was removed: %v", statErr)
+	}
+}
+
+func TestRemove_ReleasesEditedSkill(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	req := UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	const rel = "tools/aws-cdk"
+	writeFile(t, filepath.Join(svc.SkillsSource, rel, "SKILL.md"), "MY EDITS")
+	for _, dryRun := range []bool{true, false} {
+		res, err := svc.Remove("aws-core", dryRun, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := itemAction(res.Items, "skill", rel); got != "modified" {
+			t.Fatalf("dryRun=%v: action = %q, want modified", dryRun, got)
+		}
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.GetByPath(rel); e == nil || e.Bundle != "" || e.Source != "" || e.RepoURL != "" {
+		t.Fatalf("want a local record without an upstream: %+v", e)
 	}
 }
 
