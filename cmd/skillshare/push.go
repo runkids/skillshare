@@ -23,8 +23,8 @@ type pushOptions struct {
 	message string
 }
 
-// parsePushArgs parses push command arguments
-func parsePushArgs(args []string) *pushOptions {
+// parsePushArgs parses the arguments of push and commit
+func parsePushArgs(args []string) (*pushOptions, error) {
 	opts := &pushOptions{message: "Update skills"}
 
 	for i := 0; i < len(args); i++ {
@@ -35,20 +35,24 @@ func parsePushArgs(args []string) *pushOptions {
 		case "--pull":
 			opts.pull = true
 		case "-m", "--message":
-			if i+1 < len(args) {
-				i++
-				opts.message = args[i]
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			opts.message = args[i]
+		case "--global", "-g": // the only scope there is
 		default:
 			if strings.HasPrefix(arg, "-m=") {
 				opts.message = strings.TrimPrefix(arg, "-m=")
 			} else if strings.HasPrefix(arg, "--message=") {
 				opts.message = strings.TrimPrefix(arg, "--message=")
+			} else {
+				return nil, unknownArg(arg)
 			}
 		}
 	}
 
-	return opts
+	return opts, nil
 }
 
 // checkGitRepo verifies source is a git repo with remote
@@ -222,7 +226,10 @@ func cmdPush(args []string) (err error) {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 
 	cfg, err := config.Load()
 	if err != nil {

@@ -30,6 +30,9 @@ func cmdPull(args []string) error {
 			dryRun = true
 		case "--force", "-f":
 			force = true
+		case "--global", "-g": // the only scope there is
+		default:
+			return unknownArg(arg)
 		}
 	}
 

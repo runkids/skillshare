@@ -150,9 +150,11 @@ func parseTargetSettingFlags(args []string) (parsedTargetSettingFlags, error) {
 		case "--dry-run", "-n":
 			settings.DryRun = true
 		default:
-			if value, ok := strings.CutPrefix(args[i], "--skills="); ok {
-				err = setSkillsFlag(&settings, value)
+			value, ok := strings.CutPrefix(args[i], "--skills=")
+			if !ok {
+				return settings, unknownArg(args[i])
 			}
+			err = setSkillsFlag(&settings, value)
 		}
 		if err != nil {
 			return settings, err

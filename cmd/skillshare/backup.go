@@ -66,11 +66,15 @@ func cmdBackup(args []string) error {
 		case "--dry-run", "-n":
 			dryRun = true
 		case "--target", "-t":
-			if i+1 < len(args) {
-				targetName = args[i+1]
-				i++
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", args[i])
 			}
+			i++
+			targetName = args[i]
 		default:
+			if targetName != "" || strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
+			}
 			targetName = args[i]
 		}
 	}
@@ -445,10 +449,11 @@ func cmdRestore(args []string) error {
 			printRestoreHelp()
 			return nil
 		case "--from", "-f":
-			if i+1 < len(args) {
-				fromTimestamp = args[i+1]
-				i++
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", args[i])
 			}
+			i++
+			fromTimestamp = args[i]
 		case "--force":
 			force = true
 		case "--dry-run", "-n":
@@ -456,9 +461,10 @@ func cmdRestore(args []string) error {
 		case "--no-tui":
 			noTUI = true
 		default:
-			if targetName == "" {
-				targetName = args[i]
+			if targetName != "" || strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
 			}
+			targetName = args[i]
 		}
 	}
 
