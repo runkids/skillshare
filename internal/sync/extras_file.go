@@ -197,7 +197,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// A file leaving import mode: keep its own lines for switching back.
 		leavingImport := ""
 		hadImport := false
-		if data, err := os.ReadFile(f.Target); err == nil && f.hasImport(string(data)) {
+		if data, err := os.ReadFile(f.Target); err == nil {
 			leavingImport, hadImport = f.removeImport(string(data))
 		}
 		same := contentEqual(f.Source, f.Target)
@@ -397,7 +397,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 
 	// A link to the source is left over from symlink mode; writing through it
 	// would edit the source, so it is replaced by a new file.
-	ourLink := f.isOurLink()
+	ourLink := f.ownsFileLink()
 	var data []byte
 	var err error
 	if !ourLink {
@@ -696,10 +696,11 @@ func ExtraFileStatus(f ExtraFile) string {
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
 func RestoreExtraTarget(f ExtraFile) (bool, error) {
-	if f.Mode == "import" {
-		return restoreExtraImport(f)
-	}
-	if isContentBlockMode(f.Mode) {
+	// A mode switch may not have synced yet. Detach an owned link as a link.
+	if (f.Mode == "import" || isContentBlockMode(f.Mode)) && !f.ownsFileLink() {
+		if f.Mode == "import" {
+			return restoreExtraImport(f)
+		}
 		return restoreExtraBlock(f)
 	}
 

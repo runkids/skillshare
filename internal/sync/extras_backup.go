@@ -201,18 +201,15 @@ func recordExtraRestorePoint(f ExtraFile) error {
 	if err == nil {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
-		if stripped, changed := removeImportLine(string(data), f.importLine()); changed {
-			data = []byte(stripped)
-		}
+		content, _ := f.removeImport(string(data))
+		content = f.removeDuplicateOldBlock(content)
 		// A damaged block cannot be told apart from the user's lines; keeping it
 		// in the restore point would bring it back on detach.
-		if _, findErr := f.findContentBlock(strings.Split(string(data), "\n")); findErr != nil {
+		if _, findErr := f.findContentBlock(strings.Split(content, "\n")); findErr != nil {
 			return findErr
 		}
-		if stripped, changed := f.removeContentBlock(string(data)); changed {
-			data = []byte(stripped)
-		}
-		err = recordExtraAttach(path, attachRestore, data, 0600)
+		content, _ = f.removeContentBlock(content)
+		err = recordExtraAttach(path, attachRestore, []byte(content), 0600)
 	}
 	if err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)

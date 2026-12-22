@@ -249,7 +249,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 
 	// A link to the source is left over from symlink mode; writing through it
 	// would edit the source, so it is replaced by a new file.
-	ourLink := f.isOurLink()
+	ourLink := f.ownsFileLink()
 	var data []byte
 	if ourLink {
 		data = []byte(extraRestoreBase(f.Target))

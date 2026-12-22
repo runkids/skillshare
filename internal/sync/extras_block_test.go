@@ -529,7 +529,7 @@ func movedExtraFile(t *testing.T, mode string) ExtraFile {
 
 func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
 	for _, mode := range []string{"append", "prepend"} {
-		for _, tc := range []string{"unchanged", "edited", "duplicate", "remove", "edited duplicate", "import"} {
+		for _, tc := range []string{"unchanged", "edited", "duplicate", "remove", "edited duplicate", "import", "copy"} {
 			t.Run(mode+"/"+tc, func(t *testing.T) {
 				f := movedExtraFile(t, mode)
 				old := renderContentBlock(f.beforeMove().blockSrc(), "team", "\n")
@@ -548,9 +548,15 @@ func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
 				if tc == "unchanged" && ExtraFileStatus(f) != "drift" {
 					t.Error("stale marker reported synced")
 				}
-				if tc == "remove" {
+				if tc == "copy" {
+					f.Mode = "copy"
+					if _, err := SyncExtraFile(f, false, ""); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc == "remove" || tc == "copy" {
 					if _, err := RestoreExtraTarget(f); err != nil || readFile(t, f.Target) != "personal\n" {
-						t.Fatalf("remove: %v, %q", err, readFile(t, f.Target))
+						t.Fatalf("restore: %v, %q", err, readFile(t, f.Target))
 					}
 					return
 				}
@@ -636,5 +642,66 @@ func TestVisibleLivePersonalLink(t *testing.T) {
 	}
 	if got, err := os.Readlink(f.Target); err != nil || got != old.Source {
 		t.Errorf("restored link = %q, %v, want %q", got, err, old.Source)
+	}
+}
+
+func TestVisibleModeSwitch(t *testing.T) {
+	for _, tc := range []struct{ from, to, action string }{
+		{"symlink", "import", "sync"},
+		{"symlink", "append", "sync"},
+		{"symlink", "prepend", "sync"},
+		{"symlink", "import", "remove"},
+		{"symlink", "append", "remove"},
+		{"symlink", "prepend", "remove"},
+		{"import", "copy", "sync"},
+		{"import", "symlink", "sync"},
+		{"import", "copy", "return"},
+	} {
+		t.Run(tc.from+"/"+tc.to+"/"+tc.action, func(t *testing.T) {
+			f := movedExtraFile(t, tc.from)
+			old := f.beforeMove()
+			writeFile(t, old.Source, "team\n")
+			writeFile(t, f.Target, "personal\n")
+			syncFile := func(file ExtraFile) {
+				t.Helper()
+				if _, err := SyncExtraFile(file, false, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.action == "return" {
+				old.Mode = "copy"
+				syncFile(old)
+				old.Mode = "import"
+			}
+			syncFile(old)
+			if tc.action == "return" {
+				writeFile(t, f.Target, "heading\n"+readFile(t, f.Target))
+			}
+			if err := os.Remove(old.Source); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(filepath.Dir(old.Source)); err != nil {
+				t.Fatal(err)
+			}
+			f.Mode = tc.to
+			if tc.action != "remove" {
+				syncFile(f)
+				if tc.from == "symlink" && ExtraFileStatus(f) != "synced" {
+					t.Error("replacement not synced")
+				}
+			}
+			want := "personal\n"
+			if tc.action == "return" {
+				f.Mode = "import"
+				syncFile(f)
+				want = "heading\n" + want
+			}
+			if ok, err := RestoreExtraTarget(f); err != nil || !ok {
+				t.Fatalf("restore: %v %v", ok, err)
+			}
+			if got := readFile(t, f.Target); got != want {
+				t.Fatalf("want %q, got %q", want, got)
+			}
+		})
 	}
 }
