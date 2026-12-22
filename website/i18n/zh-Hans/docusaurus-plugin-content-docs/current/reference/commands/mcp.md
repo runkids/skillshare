@@ -22,7 +22,7 @@ skillshare mcp list --json
 skillshare mcp check
 skillshare mcp check docs --json --no-dns
 skillshare mcp check --live --timeout 30s
-skillshare mcp check docs --live --accept-tools
+skillshare mcp check docs --live --accept-tools --revision REVISION -g
 skillshare mcp remove docs --sync
 skillshare mcp remove docs --keep-files
 skillshare mcp restore BACKUP_ID --dry-run
@@ -59,7 +59,7 @@ skillshare sync --all
 | `--tls-cert FILE`, `--tls-key FILE` | 与 `serve --http` 一起使用：以这个 PEM 证书和私钥提供 HTTPS；未显式允许时，监听非 loopback 地址必须提供 |
 | `--check` | 与 `serve` 一起使用：列出会被跳过的 skill 及原因、可编辑的数量，以及 Executor 索引会提供的内容，然后退出，不提供服务 |
 | `--no-tui` | 禁用交互式菜单；`tui: false`、`--json` 或非终端输入/输出也会禁用它 |
-| `--revision ID` | 要求 add/import/remove 或 `sync mcp` 匹配指定的 preview |
+| `--revision ID` | 要求 add/import/remove 或 `sync mcp` 匹配指定的 preview；与 `check --live --accept-tools` 一起使用时，只批准此 ID 对应的工具审阅。参见[下文](#pin-tool-definitions) |
 | `--replace-entry TARGET:SERVER` | 与 `sync mcp` 一起使用：备份后，用 source 定义替换该 Agent 中该 server 的冲突条目，作用于每个存在冲突的 `mcp.projects` root。可重复。参见[下文](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 配置 |
 | `--project`, `-p` | 使用 project Skillshare 配置 |
@@ -869,14 +869,14 @@ skillshare mcp check docs --live --timeout 30s --json
 | 远程 server 需要登录（HTTP 401） | warning |
 | 命令无法启动、提前退出，或未及时响应 | error |
 | 协议错误、不支持的协议版本、重复同一个分页 cursor 或到时间限制仍未结束的工具列表，或其他任何 HTTP 状态 | error |
-| server 的首次成功探测：它的工具定义被固定（pin） | info |
-| 某个工具的 description 或输入 schema 与固定值不同，或 server 列出了未被固定的工具 | warning |
-| 已固定的工具不再被列出 | info |
+| 格式错误的工具列表：某页没有 `tools` 数组、某个工具不是带字符串 `name` 的对象、工具名或 JSON 键重复，或工具名或顶层字段名含控制字符 | error |
+| server 的工具从未被批准，或批准后工具或连接有变化 | warning |
 
 本地 server 失败时，消息末尾会附上其 stderr 的最多五行。`env`、`headers` 和 `bearerToken`
 的值会从每条消息中移除；短于四个字符的值保持原样。值按写入的原样传递：Skillshare 永远不会
 运行 Pi 的 `!command` 值，也不读取 `piOptions`。退出码遵循同样的规则，发现任何 error 时为 1。
-`--live` 不写入任何配置文件，也不写入操作日志条目；它只在 state 目录中保存[工具固定值](#pin-tool-definitions)和[工具 token 数](#count-tool-tokens)。
+`--live` 不写入任何配置文件，也不写入操作日志条目；它只在 state 目录中保存[工具 token 数](#count-tool-tokens)。
+只有 `--accept-tools` 会写入[工具固定值](#pin-tool-definitions)。
 
 使用 `--json` 时，已响应的 server 还会有一个 `live` 对象：
 
@@ -892,7 +892,7 @@ skillshare mcp check docs --live --timeout 30s --json
 ```
 
 `serverInfo` 是 server 对自己的描述，没有任何验证。当 server 未被探测或探测失败时，
-省略 `live`。
+省略 `live`。`live.review` 包含[工具审阅](#pin-tool-definitions)，没有需要审阅的内容时省略。
 
 仪表盘的 **检查** 按钮只运行静态检查。仪表盘只在一个地方探测 server：server 对话框
 [工具区块](#tool-policy-dashboard)中的 **加载工具**，它会按对话框当前的字段启动 server
@@ -906,29 +906,41 @@ Agent 在调用任何工具之前，就会把每个工具的名称、描述和�
 
 ### 固定工具定义 {#pin-tool-definitions}
 
-server 可能在你审阅之后修改某个工具的描述或它接受的输入，而 Agent 会不加询问地照做。因此 `--live` 会在
-server 第一次响应时固定（pin）每个工具，并把之后每次探测都与该固定值比较。
+server 可能在你审阅之后修改某个工具的描述或它接受的输入，而 Agent 会不加询问地照做。因此 `--live` 会把
+每个 server 的工具与你批准过的工具比较，有差异就请你审阅。只有 `--accept-tools` 会批准工具。
 
-- **固定的内容。** 每个工具一个 SHA-256 哈希，覆盖它的 `name`、`description` 和 `inputSchema`，
-  按规范化 JSON 计算：键的顺序和空白不影响结果。哈希按范围（global、`mcp.projects` root，或 `-p` 选定
-  的 project）和 server 名称保存在 Skillshare state 目录的 `mcp/tool-pins.json` 中，位于 `state.json`
-  旁边。不会保存 description 或 schema 的文本。
-- **首次探测。** 记录基线，并由一条 check 为 `tool-change` 的 `info` 发现说明。没有 warning。
-- **之后的探测。** description 或输入 schema 发生变化的工具，以及固定之后新增的工具，各得到一条列出工具
-  名称的 `tool-change` `warning`。不再被列出的工具是 `info`。基线保持不变，因此在你接受之前同样的 warning
-  会一直出现。warning 不会使退出码变为 1。
-- **接受。** 审阅这些工具后，运行 `skillshare mcp check docs --live --accept-tools`。每个被探测的已选
-  server 会把它现在列出的内容记录为基线，并由一条 `info` 发现列出被更改、新增或移除的工具。
-  不带 `--live` 使用 `--accept-tools` 是 error。每次接受都会连同被接受的 server 记录到操作日志
-  （`skillshare log`）。名称会选中全局和每个 `mcp.projects` root 中的同名
-  server，并全部接受，所以请逐一审阅报告列出的每一个。无法读取的 `tool-pins.json`（包括较新版本写入的）
+- **固定的内容。** 每个工具除 `name` 外的每个顶层字段（例如 `description`、`inputSchema` 和 `annotations`）
+  各一个 SHA-256 哈希，按规范化 JSON 计算：键的顺序和空白不影响结果。同时保存 server 连接的哈希，覆盖配置中的
+  `command`、`args`、`url`、`env`、`headers` 和 `bearerToken`；`fromEnv` 引用按名称计算，而不是按值。
+  哈希按范围（global、`mcp.projects` root，或 `-p` 选定的 project）和 server 名称保存在 Skillshare state
+  目录的 `mcp/tool-pins.json` 中，位于 `state.json` 旁边。不会保存 description 或 schema 的文本。
+- **审阅。** 需要审阅的 server 会得到一条 `tool-change` `warning`，它列出工具名称，末尾给出批准它们的命令。
+  随后报告会显示每个新增或变化的工具的定义（已移除配置的值）、发生变化的字段，以及
+  [audit 规则](/docs/reference/commands/audit)在定义中的发现。project 的 server 也适用 project 规则。如果无法
+  加载规则，另一条 warning 会说明这些工具未经 audit。没有列出任何工具的 server 也需要审阅。在你批准这些工具
+  之前，同样的 warning 会一直出现。warning 不会使退出码变为 1。
+- **JSON 中的审阅。** `live.review` 包含 `revision`、`status` 和 `changes` 列表。`status` 是 `unreviewed`（从未
+  批准）、`changed`（工具与批准过的不同）或 `connection`（连接有变化，因此每个工具都列为 `new`）。每个 change
+  都有 `tool` 和 `change`（`new`、`changed`、`removed` 或 `unchanged`），适用时还有 `fields`、`definition` 和
+  `auditFindings`。
+- **接受。** 审阅这些工具后，运行 warning 给出的命令，例如
+  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`。它会再探测一次，只批准工具和连接仍与
+  该 revision 匹配的 server。如果没有匹配的 server，它不写入任何内容并失败：请重新运行 live 检查，并审阅它报告
+  的内容。不带 `--revision` 时，`--accept-tools` 会批准每个已选 server 现在列出的内容。名称会选中全局和每个
+  `mcp.projects` root 中的同名 server，并全部接受，所以请逐一审阅报告列出的每一个。不带 `--live` 使用
+  `--accept-tools`，或不带 `--accept-tools` 使用 `--revision`，都是 error。每次接受都会连同被接受的 server
+  记录到操作日志（`skillshare log`）。无法读取的 `tool-pins.json`（包括较新版本写入的）
   会在每个被探测的 server 上产生 warning，而且因为它可能含有其他 server 的固定，连 `--accept-tools`
-  也不会改写它；要重新固定，请把文件移走。
+  也不会改写它；要重新开始，请把文件移走。
+- **旧的固定值。** 较早的版本为每个工具保存一个覆盖 `name`、`description` 和 `inputSchema` 的哈希（文件版本 1）。
+  这样固定的 server 在你批准之前都是 `unreviewed`。每个工具会与旧的固定值比较，并标为 `changed`、`unchanged`、
+  `new` 或 `removed`；`unchanged` 只针对这三个字段。首次接受会写入文件版本 2，并保留旧的固定值。较旧的
+  Skillshare 会把版本 2 的文件视为无法读取。
 
-不带 `--live` 时既不读取也不写入固定值。你编辑过的 server（换了命令或 URL），或删除后再添加的 server，
-会以同一名称保留它的固定值：如果它的工具确实有变化，接受一次新定义即可。
+不带 `--live` 时既不读取也不写入固定值。你编辑过的 server（换了命令或 URL）需要重新审阅。删除后以相同连接
+再添加的 server，会以同一名称保留它的固定值。
 `GET /api/mcp/check?live=1`（仪表盘 **检查** 按钮调用的端点，按钮不会发送 `live`）
-也会固定、比较并保存工具 token 数，但不能接受。仪表盘 **Context** 页面的 **Check live** 按钮会调用它。
+也会比较工具并保存工具 token 数，但不能接受。仪表盘 **Context** 页面的 **Check live** 按钮会调用它。
 
 ## 停止管理某个 server {#stop-managing-a-server}
 

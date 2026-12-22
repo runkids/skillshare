@@ -23,7 +23,7 @@ skillshare mcp restore BACKUP_ID --dry-run --json     # Preview entry-level rest
 skillshare mcp restore BACKUP_ID --no-tui            # Apply restoration; source stays unchanged
 skillshare mcp check --json                          # Static check: variables, commands, version pins, DNS, sync state
 skillshare mcp check --live --timeout 30s --json     # Also start/call each server: serverInfo, protocol, tools
-skillshare mcp check docs --live --accept-tools      # Accept the tool definitions docs lists now as the baseline
+skillshare mcp check docs --live --accept-tools --revision REV  # Approve the tool definitions you reviewed
 skillshare mcp serve [--target NAME] [--http ADDR [--tls-cert F --tls-key F] [--http-allow-insecure]]  # Serve skills over MCP (SEP-2640)
 skillshare mcp serve --check [--target NAME]         # List skipped, editable and Executor-index skills, then exit
 ```
@@ -63,12 +63,17 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `sync mcp` and the dashboard Context page add these up per MCP target (a project root also
   counts the global servers it keeps on) and warn above `context_budget.warn_mcp_tool_tokens`
   (default 30000, `0` disables); uncounted servers are listed, not counted as 0.
-- `mcp check --live` also pins each tool's definition (hash of name, description and input
-  schema) on a server's first probe, in `mcp/tool-pins.json` of the state directory. Later
-  probes warn (`tool-change`) about a changed or new tool and note a removed one; the pin is
-  kept until `--accept-tools` (only with `--live`) re-baselines every probed server, so
-  review the changes first; each acceptance is recorded in the operations log. An unreadable pin file is never rewritten; move it away to pin
-  again. Without `--live` the pins are untouched.
+- `mcp check --live` compares each server's tools with the ones the user approved, and approves
+  nothing itself. A server whose tools were never approved, or whose tools (any top-level field) or
+  connection (command, args, url, env, headers, token) changed since, is a `tool-change` warning.
+  `--json` has `live.review` with `status`, `revision` and each tool's `change`, `fields`, redacted
+  `definition` and `auditFindings`. Show the user the review; after they approve, run the command in
+  the warning: `mcp check NAME --live --accept-tools --revision REV -g` (`-p` in project mode). It
+  approves only a server that still matches the revision; otherwise it writes nothing and fails, so
+  check again. Without `--revision`, `--accept-tools` approves whatever every selected server lists
+  now. Each acceptance is recorded in the operations log. Hashes are kept in `mcp/tool-pins.json` of
+  the state directory (version 2; servers pinned in version 1 need review once). An unreadable pin
+  file is never rewritten; move it away to start over. Without `--live` the pins are untouched.
 - `mcp serve` serves skills to Agents that cannot reach the synced folders (VMs, MCP
   gateways): stdio by default, global unless `-p`. `--target NAME` applies that target's
   filters. `resources/list` lists served `SKILL.md` files with frontmatter name and description.

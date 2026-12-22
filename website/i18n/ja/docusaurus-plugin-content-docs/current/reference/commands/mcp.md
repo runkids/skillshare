@@ -22,7 +22,7 @@ skillshare mcp list --json
 skillshare mcp check
 skillshare mcp check docs --json --no-dns
 skillshare mcp check --live --timeout 30s
-skillshare mcp check docs --live --accept-tools
+skillshare mcp check docs --live --accept-tools --revision REVISION -g
 skillshare mcp remove docs --sync
 skillshare mcp remove docs --keep-files
 skillshare mcp restore BACKUP_ID --dry-run
@@ -59,7 +59,7 @@ skillshare sync --all
 | `--tls-cert FILE`, `--tls-key FILE` | `serve --http` で使用。この PEM 証明書と鍵で HTTPS を提供する。ループバック以外では明示的なオプトインがない限り必須 |
 | `--check` | `serve` で使用。スキップされる Skill とその理由、編集可能な数と Executor インデックスが提供する内容を一覧表示し、提供せずに終了する |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false`、`--json`、または非ターミナルの入出力でも無効になる |
-| `--revision ID` | add/import/remove または `sync mcp` に一致するプレビューを要求する |
+| `--revision ID` | add/import/remove または `sync mcp` に一致するプレビューを要求する。`check --live --accept-tools` では、この ID のツールレビューだけを承認する。[下記](#pin-tool-definitions)を参照 |
 | `--replace-entry TARGET:SERVER` | `sync mcp` で使用。その Agent の、そのサーバーで競合しているエントリを、バックアップ後に source の定義で置き換える。競合している `mcp.projects` のすべての root が対象。繰り返し指定可。[下記](#take-over-an-entry-an-agent-already-has)を参照 |
 | `--global`, `-g` | global の Skillshare 設定を使う |
 | `--project`, `-p` | project の Skillshare 設定を使う |
@@ -768,15 +768,15 @@ error になります。
 | リモートサーバーがサインインを必要とする (HTTP 401) | warning |
 | コマンドを起動できなかった、早期に終了した、または時間内に応答しなかった | error |
 | プロトコルエラー、未対応のプロトコルバージョン、同じページカーソルを繰り返す、または制限時間までページが続くツール一覧、またはその他の HTTP ステータス | error |
-| サーバーに対する最初の成功したプローブ: ツール定義が 固定される | info |
-| ツールの description または入力スキーマが 固定内容と異なる、または 固定されていないツールをサーバーが一覧にした | warning |
-| 固定されたツールが一覧に含まれなくなった | info |
+| 不正なツール一覧: `tools` 配列のないページ、文字列の `name` を持つオブジェクトでないツール、重複したツール名や JSON キー、ツール名またはトップレベルのフィールド名に含まれる制御文字 | error |
+| サーバーのツールが一度も承認されていない、または承認後にツールか接続が変わった | warning |
 
 ローカルサーバーが失敗した場合、メッセージの末尾にその stderr が最大 5 行付きます。`env`、`headers`、
 `bearerToken` の値はすべてのメッセージから取り除かれます。4 文字未満の値はそのまま残ります。値は書かれた
 とおりに渡されます。Skillshare は Pi の `!command` の値を実行せず、`piOptions` も読みません。終了コードは
 同じ規則に従い、error が 1 件でもあれば 1 です。`--live` は設定ファイルも操作ログのエントリも書き込みません。
-書き込むのは state ディレクトリの[ツール定義の固定](#pin-tool-definitions)と[ツールのトークン数](#count-tool-tokens)だけです。
+書き込むのは state ディレクトリの[ツールのトークン数](#count-tool-tokens)だけです。
+[ツール定義の固定](#pin-tool-definitions)を書き込むのは `--accept-tools` だけです。
 
 `--json` を指定すると、応答したサーバーには `live` オブジェクトも付きます:
 
@@ -792,7 +792,8 @@ error になります。
 ```
 
 `serverInfo` はサーバーが自己申告した内容で、何も検証されていません。サーバーをプローブしなかった場合や
-プローブが失敗した場合、`live` は省略されます。
+プローブが失敗した場合、`live` は省略されます。`live.review` には[ツールのレビュー](#pin-tool-definitions)が入り、
+確認するものがなければ省略されます。
 
 ダッシュボードの **チェック** ボタンは静的チェックだけを実行します。ダッシュボードがサーバーをプローブするのは
 1 か所だけで、サーバーダイアログの[ツールセクション](#tool-policy-dashboard)にある **ツールを読み込む** です。
@@ -808,34 +809,47 @@ Agent は、ツールを呼び出す前にすべてのツールの名前、説�
 ### ツール定義を固定する {#pin-tool-definitions}
 
 サーバーは、あなたが確認した後でツールの説明や受け付ける入力を変更できます。Agent はそれを確認なしに
-そのまま利用します。そこで `--live` は、サーバーが初めて応答したときに各ツールを固定し、以降のプローブを
-その固定内容と比較します。
+そのまま利用します。そこで `--live` は、各サーバーのツールをあなたが承認したものと比較し、違いがあれば確認を
+求めます。ツールを承認するのは `--accept-tools` だけです。
 
-- **固定されるもの。** ツールごとに、`name`、`description`、`inputSchema` に対する SHA-256 ハッシュを 1 つ
-  保存します。ハッシュは正規化した JSON から計算するため、キーの順序や空白は影響しません。ハッシュは
-  スコープ（global、`mcp.projects` の root、または `-p` が選ぶプロジェクト）とサーバー名ごとに、Skillshare の
-  state ディレクトリの `mcp/tool-pins.json`（`state.json` の隣）に保存されます。description やスキーマの
-  テキストは保存されません。
-- **最初のプローブ。** ベースラインを記録し、check `tool-change` の `info` の指摘を 1 件出します。warning は
-  ありません。
-- **以降のプローブ。** description や入力スキーマが変わったツール、固定以降に追加されたツールには、それぞれ
-  ツール名を列挙した `tool-change` の `warning` が付きます。一覧に含まれなくなったツールは `info` です。
-  ベースラインはそのまま残るため、受け入れるまで同じ warning が出続けます。warning で終了コードが 1 に
-  なることはありません。
-- **受け入れ。** ツールを確認してから `skillshare mcp check docs --live --accept-tools` を実行します。
-  プローブした選択済みのサーバーはそれぞれ、今回一覧にした内容を新しいベースラインとして記録し、変更・
-  追加・削除されたツールを `info` の指摘が列挙します。`--live` なしの `--accept-tools` は error です。
+- **固定されるもの。** 各ツールの `name` を除くトップレベルのフィールド（`description`、`inputSchema`、
+  `annotations` など）ごとに、SHA-256 ハッシュを 1 つ保存します。ハッシュは正規化した JSON から計算するため、
+  キーの順序や空白は影響しません。あわせてサーバーの接続のハッシュも保存します。対象は設定に書かれた
+  `command`、`args`、`url`、`env`、`headers`、`bearerToken` で、`fromEnv` 参照は値ではなく名前で扱います。
+  ハッシュはスコープ（global、`mcp.projects` の root、または `-p` が選ぶプロジェクト）とサーバー名ごとに、
+  Skillshare の state ディレクトリの `mcp/tool-pins.json`（`state.json` の隣）に保存されます。description や
+  スキーマのテキストは保存されません。
+- **レビュー。** 確認が必要なサーバーには `tool-change` の `warning` が付きます。ツール名を列挙し、末尾に承認する
+  コマンドを示します。続いてレポートは、新規または変更されたツールごとに、設定した値を取り除いた定義、変わった
+  フィールド、定義に対する [audit ルール](/docs/reference/commands/audit)の指摘を表示します。プロジェクトの
+  サーバーにはプロジェクトのルールも適用されます。ルールを読み込めない場合は、ツールが audit されなかったことを
+  別の warning が伝えます。ツールを 1 つも一覧にしないサーバーも確認が必要です。ツールを承認するまで同じ
+  warning が出続けます。warning で終了コードが 1 になることはありません。
+- **JSON のレビュー。** `live.review` には `revision`、`status`、`changes` の一覧があります。`status` は
+  `unreviewed`（一度も承認されていない）、`changed`（ツールが承認したものと異なる）、`connection`（接続が
+  変わったため、すべてのツールを `new` として並べる）のいずれかです。各 change には `tool` と `change`（`new`、
+  `changed`、`removed`、`unchanged`）があり、該当する場合は `fields`、`definition`、`auditFindings` も付きます。
+- **受け入れ。** ツールを確認してから、warning が示すコマンドを実行します。例:
+  `skillshare mcp check docs --live --accept-tools --revision REVISION -g`。もう一度プローブし、ツールと接続が
+  その revision と一致するサーバーだけを承認します。一致するものがなければ何も書き込まずに失敗します。ライブ
+  チェックをもう一度実行し、報告された内容を確認してください。`--revision` を付けない `--accept-tools` は、選択した
+  各サーバーが今回一覧にした内容をそのまま承認します。名前はグローバルと各 `mcp.projects` root にある同名の
+  サーバーをすべて選び、そのすべてが受け入れられるため、レポートに並ぶものをそれぞれ確認してください。
+  `--live` なしの `--accept-tools` と、`--accept-tools` なしの `--revision` は error です。
   受け入れるたびに、受け入れたサーバーとともに操作ログ（`skillshare log`）に記録されます。
-  名前はグローバルと各 `mcp.projects` root にある同名のサーバーをすべて選び、そのすべてが受け入れられる
-  ため、レポートに並ぶものをそれぞれ確認してください。読み取れない `tool-pins.json`（新しいバージョンが
-  書いたものを含む）は、プローブした各サーバーの warning になり、他のサーバーの固定を含む可能性があるため
-  `--accept-tools` でも書き換えません。固定し直すにはファイルを移動してください。
+  読み取れない `tool-pins.json`（新しいバージョンが書いたものを含む）は、プローブした各サーバーの warning に
+  なり、他のサーバーの固定を含む可能性があるため `--accept-tools` でも書き換えません。やり直すにはファイルを
+  移動してください。
+- **以前の固定。** 以前のバージョンは、ツールごとに `name`、`description`、`inputSchema` に対するハッシュを 1 つ
+  保存していました（ファイルのバージョン 1）。この形で固定されたサーバーは、承認するまで `unreviewed` です。
+  各ツールは以前の固定と比較され、`changed`、`unchanged`、`new`、`removed` のいずれかが付きます。`unchanged` が
+  示すのはこの 3 つのフィールドだけです。最初の受け入れでファイルはバージョン 2 になり、以前の固定も残ります。
+  古い Skillshare はバージョン 2 のファイルを読み取れないものとして扱います。
 
-`--live` なしでは 固定内容の読み取りも書き込みも行いません。編集したサーバー（別のコマンドや別の URL）や、
-削除してから追加し直したサーバーは、同じ名前のまま 固定内容を引き継ぎます。ツールが正当に変わった場合は、
-新しい定義を一度受け入れてください。
+`--live` なしでは固定内容の読み取りも書き込みも行いません。編集したサーバー（別のコマンドや別の URL）は、
+もう一度確認が必要です。削除してから同じ接続で追加し直したサーバーは、同じ名前のまま固定内容を引き継ぎます。
 `GET /api/mcp/check?live=1`（ダッシュボードの **チェック** ボタンが呼ぶエンドポイントで、
-ボタンは `live` を付けません）も固定内容の保存と比較に加えてツールのトークン数も保存しますが、受け入れはできません。ダッシュボードの **Context** ページの **Check live** ボタンがこれを呼びます。
+ボタンは `live` を付けません）もツールを比較してツールのトークン数を保存しますが、受け入れはできません。ダッシュボードの **Context** ページの **Check live** ボタンがこれを呼びます。
 
 ## サーバーの管理をやめる {#stop-managing-a-server}
 
