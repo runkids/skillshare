@@ -115,6 +115,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var blockedEntries []batchBlockedEntry
 	var staleNames []string
 	var modifiedNames []string
+	var mergeNames []string // modified ones a dry run with --merge would merge
 	var notMergedEntries []batchBlockedEntry
 	var prunedNames []string
 	var missingRepoNames []string
@@ -239,6 +240,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
 				progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
+				if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
+					if uc.opts.merge {
+						mergeNames = append(mergeNames, t.name)
+					} else {
+						modifiedNames = append(modifiedNames, t.name)
+						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: modifiedSkillReason})
+					}
+				}
 				progressBar.Increment()
 				result.skipped++
 			}
@@ -480,18 +489,27 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				repos++
 				printUpdateRow(ui.MarkNone, t.name, "would run git pull", 0)
 			} else {
-				printUpdateRow(ui.MarkNone, t.name, "would reinstall", 0)
+				mark, action := skillPreview(uc.opts, slices.Contains(modifiedNames, t.name), slices.Contains(mergeNames, t.name), "")
+				printUpdateRow(mark, t.name, action, 0)
 			}
 		}
 		var parts []string
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
+		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames)
+		if skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()
-		ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		if len(parts) == 0 {
+			ui.Done(ui.MarkNone, "Nothing to update", 0)
+		} else {
+			ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		}
+		if skills > 0 {
+			printUpstreamNotChecked(uc.opts)
+		}
 		ui.DryRun()
 	}
 
@@ -524,6 +542,31 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		errs = append(errs, fmt.Errorf("%s could not be merged", plural(len(notMergedEntries), "skill")))
 	}
 	return result, errors.Join(errs...)
+}
+
+// skillPreview returns the row a dry run prints for a skill that is not a
+// tracked repo: left alone because of local edits (skip), merged into them, or
+// updated. from is empty or " from <source>".
+func skillPreview(opts *updateOptions, skip, merge bool, from string) (mark, action string) {
+	switch {
+	case skip:
+		return ui.MarkWarn, "would skip — " + modifiedSkillReason
+	case merge:
+		return ui.MarkNone, "would merge upstream changes" + from
+	case opts.force:
+		return ui.MarkNone, "would reinstall" + from
+	default:
+		return ui.MarkNone, "would update" + from + " if changed upstream"
+	}
+}
+
+// printUpstreamNotChecked says what a dry run leaves open, since it does not fetch.
+func printUpstreamNotChecked(opts *updateOptions) {
+	deleted := "skipped"
+	if opts.prune {
+		deleted = "moved to the trash"
+	}
+	ui.Note("Upstream was not checked; a skill deleted there would be " + deleted)
 }
 
 func handleGroupedBatchProgress(progressBar *ui.ProgressBar, line string) bool {
