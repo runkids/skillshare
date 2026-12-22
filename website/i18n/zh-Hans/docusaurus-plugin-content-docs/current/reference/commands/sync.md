@@ -196,7 +196,7 @@ skillshare sync --json
 
 `warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`，同步仍会继续。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
 
-如果找不到已注册的项目文件夹，全局同步会在顶层 `warnings` 数组中列出跳过的项目数量，使用 `--dry-run` 时也一样。
+如果找不到已注册的项目文件夹，全局模式下的 `sync` 和 `sync --all` 会在顶层 `warnings` 数组中列出跳过的项目数量，使用 `--dry-run` 时也一样。
 
 每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器，或无法 prune 的条目。
 

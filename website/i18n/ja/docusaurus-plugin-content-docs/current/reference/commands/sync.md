@@ -180,7 +180,7 @@ skillshare sync --json
 
 `warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。 sync の前に backup できなかった target も `backup failed for <target>` として、古い backup の整理に失敗した場合も `backup cleanup failed` としてここに記載されますが、sync は続行されます。`sync agents --json` も、これを最上位の `warnings` で報告します。
 
-登録済みのプロジェクトフォルダーが見つからない場合、グローバル同期では `--dry-run` 時も含め、スキップした件数をトップレベルの `warnings` 配列に記録します。
+登録済みのプロジェクトフォルダーが見つからない場合、グローバルモードの `sync` と `sync --all` は `--dry-run` 時も含め、スキップした件数をトップレベルの `warnings` 配列に記録します。
 
 各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
 

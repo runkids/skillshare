@@ -22,7 +22,7 @@ skillshare sync --json         # JSON output
 skillshare sync -g             # Force global mode
 ```
 
-When registered project folders are missing, global sync reports the number skipped in the top-level `warnings` array, including during `--dry-run`.
+When registered project folders are missing, global `sync` and `sync --all` report the number skipped in the top-level `warnings` array, including during `--dry-run`.
 
 With `--json`, each `details` entry carries that target's `warnings` (unmatched include, an exclude that removes every included skill, failed prunes). `sync agents --json` prints `{"agents": [...], "duration": ...}` with one row per agent target in the same shape; `sync --all --json` adds those rows as `agents`.
 

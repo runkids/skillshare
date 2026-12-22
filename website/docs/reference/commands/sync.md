@@ -198,7 +198,7 @@ The `ignored_count` and `ignored_skills` fields show skills excluded by `.skilli
 
 `warnings` appears when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)), or when two skills a `standard` or `prefixed` target syncs share a name: all but a skill at the top of the source sync under their full path names, and the warning names them. A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design. It also lists each target that could not be backed up before the sync (`backup failed for <target>`), and a failed cleanup of old backups (`backup cleanup failed`); the sync still runs. `sync agents --json` reports those in a top-level `warnings` too.
 
-When registered project folders are missing, global sync reports the number skipped in the top-level `warnings` array, including during `--dry-run`.
+When registered project folders are missing, global `sync` and `sync --all` report the number skipped in the top-level `warnings` array, including during `--dry-run`.
 
 Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, or an entry that could not be pruned.
 
