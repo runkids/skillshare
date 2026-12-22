@@ -99,3 +99,38 @@ func TestUpdate_TrailingSlashKeepsAmbiguity(t *testing.T) {
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "matches multiple items")
 }
+
+func TestUpdate_ExplicitRoot(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			dir := sb.SetupProjectDir("claude")
+			source := sb.SourcePath
+			if scope == "-p" {
+				source = filepath.Join(dir, ".skillshare", "skills")
+			}
+			runCLI := func(args ...string) *testutil.Result {
+				return sb.RunCLIInDir(dir, append(args, scope)...)
+			}
+			for _, group := range []string{"root", "team"} {
+				sb.WriteFile(filepath.Join(dir, group, "notes", "SKILL.md"), "---\nname: notes\n---\n# Notes")
+			}
+			runCLI("install", "./root/notes").AssertSuccess(t)
+			runCLI("install", "./team/notes", "--into", "team").AssertSuccess(t)
+			for _, name := range []string{"notes", "notes/"} {
+				result := runCLI("check", name)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "matches multiple items")
+				result.AssertAnyOutputContains(t, "  - ./notes")
+			}
+			runCLI("check", "./notes", "--json").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(dir, "root", "notes", "news"), "changed")
+			runCLI("update", "./notes").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(source, "notes", "news")); got != "changed" {
+				t.Errorf("root news = %q", got)
+			}
+		})
+	}
+}

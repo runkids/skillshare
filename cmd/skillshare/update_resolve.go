@@ -20,22 +20,33 @@ type updateTarget struct {
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 }
 
+// An explicit root path must never fall back to a nested basename.
+func explicitRootName(input string) (string, bool) {
+	name, ok := strings.CutPrefix(filepath.ToSlash(input), "./")
+	name = strings.TrimRight(name, "/")
+	return name, ok && name != "" && !strings.Contains(name, "/")
+}
+
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
+	_, rootOnly := explicitRootName(name)
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	var matches []updateTarget
 
 	// Search tracked repos
 	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
 	for _, r := range install.MatchTrackedRepos(repos, name) {
+		if rootOnly && strings.Contains(r, "/") {
+			continue
+		}
 		matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})
 	}
 
 	// Search updatable skills
 	skills, _ := install.GetUpdatableSkills(sourceDir)
 	for _, s := range skills {
-		if s == name || filepath.Base(s) == name {
+		if s == name || (!rootOnly && filepath.Base(s) == name) {
 			matches = append(matches, updateTarget{name: s, path: filepath.Join(sourceDir, s), isRepo: false})
 		}
 	}
@@ -50,6 +61,9 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 	// Ambiguous: list all matches
 	lines := []string{fmt.Sprintf("'%s' matches multiple items:", name)}
 	for _, m := range matches {
+		if !strings.Contains(m.name, "/") {
+			m.name = "./" + m.name
+		}
 		lines = append(lines, fmt.Sprintf("  - %s", m.name))
 	}
 	lines = append(lines, "Please specify the full path")
