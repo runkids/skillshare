@@ -415,8 +415,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				items = append(items, extrasDiffItem{
 					Action: "update",
 					File:   rel,
-					// The dashboard matches the bare reason to offer force.
-					Reason: strings.TrimSuffix(reason, " (use --force)"),
+					Reason: reason,
 				})
 			}
 		}

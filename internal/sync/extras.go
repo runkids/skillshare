@@ -873,28 +873,42 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 	return 1, nil
 }
 
+const ExtraCopyContentDiffers = "content differs"
+
 // ExtraCopyDiffReason compares a copy with its source. Generated output may differ by design.
 func ExtraCopyDiffReason(source, target string, info os.FileInfo, generated bool) string {
 	if !info.Mode().IsRegular() {
 		return "not a regular file"
 	}
-	if !generated && !contentEqual(source, target) {
-		return "content differs (use --force)"
+	if generated {
+		return ""
+	}
+	equal, err := compareContent(source, target)
+	if err != nil {
+		return "cannot compare contents"
+	}
+	if !equal {
+		return ExtraCopyContentDiffers
 	}
 	return ""
 }
 
 // contentEqual returns true if two files have identical content.
 func contentEqual(a, b string) bool {
+	equal, _ := compareContent(a, b)
+	return equal
+}
+
+func compareContent(a, b string) (bool, error) {
 	fa, err := os.Open(a)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fa.Close()
 
 	fb, err := os.Open(b)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fb.Close()
 
@@ -903,14 +917,20 @@ func contentEqual(a, b string) bool {
 	for {
 		nA, errA := fa.Read(bufA)
 		nB, errB := fb.Read(bufB)
+		if errA != nil && errA != io.EOF {
+			return false, errA
+		}
+		if errB != nil && errB != io.EOF {
+			return false, errB
+		}
 		if !bytes.Equal(bufA[:nA], bufB[:nB]) {
-			return false
+			return false, nil
 		}
 		if errA == io.EOF && errB == io.EOF {
-			return true
+			return true, nil
 		}
 		if errA != nil || errB != nil {
-			return false
+			return false, nil
 		}
 	}
 }

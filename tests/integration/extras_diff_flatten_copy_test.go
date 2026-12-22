@@ -4,7 +4,9 @@ package integration
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -63,4 +65,37 @@ extras:
 	plain := sb.RunCLI("diff", "--no-tui", "-g")
 	plain.AssertSuccess(t)
 	plain.AssertAnyOutputContains(t, "a.md  content differs (use --force)")
+
+	sb.WriteFile(rule, "first")
+	for name, path := range map[string]string{
+		"source": rule,
+		"target": filepath.Join(sb.Home, ".claude", "rules", "a.md"),
+	} {
+		t.Run("unreadable "+name, func(t *testing.T) {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("requires non-root Unix file permissions")
+			}
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(path, 0644); err != nil {
+					t.Error(err)
+				}
+			})
+
+			result := sb.RunCLI("diff", "--json", "-g")
+			result.AssertSuccess(t)
+			if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
+				t.Fatal(err)
+			}
+			if len(diff.Extras) != 2 {
+				t.Fatalf("unexpected extras: %+v", diff.Extras)
+			}
+			rules := diff.Extras[1]
+			if rules.Synced || len(rules.Items) != 1 || rules.Items[0].Reason != "cannot compare contents" {
+				t.Errorf("expected unreadable copy: %+v", rules)
+			}
+		})
+	}
 }

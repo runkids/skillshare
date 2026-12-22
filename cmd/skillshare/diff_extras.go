@@ -152,6 +152,9 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 					}
 				case "copy":
 					if reason := sync.ExtraCopyDiffReason(sourceFile, targetFile, tInfo, outputExt != ""); reason != "" {
+						if reason == sync.ExtraCopyContentDiffers {
+							reason += " (use --force)"
+						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   rel,
