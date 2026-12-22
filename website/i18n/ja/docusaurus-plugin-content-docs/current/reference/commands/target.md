@@ -79,7 +79,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 ### target remove
 
-Target を削除し、その Skill を通常のディレクトリに復元します。
+Target を削除し、その Skill と Agent を通常のファイルに復元します。
 
 ```bash
 skillshare target remove cursor           # 単一の Target を削除
@@ -99,7 +99,11 @@ skillshare target remove cursor --dry-run # プレビュー
 
 skills フォルダーが別のツールのリンク（dotfiles manager）である場合、リンクはそのまま残り、手順 2 はリンク先のディレクトリで実行されます。フォルダーのリンク先が別の Target と同じディレクトリである場合は、その Target と共有しているものとして扱われます。
 
-[Skill がオフ](#skills-off) の Target には何も同期されていないため、手順 2 は同様にスキップされ、そのフォルダーはそのまま残ります。
+[Skill がオフ](#skills-off) の Target には何も同期されていないため、手順 2 は同様にスキップされ、その skills フォルダーはそのまま残ります。
+
+Agent も同じ方法で切り離されますが、Skill とは別に判定されます。そのまま残るのは、別の Target が同じフォルダーに Agent を同期している場合か、そのフォルダーが Agent の source である場合だけです。skills フォルダーの共有や Skill のオフは影響しません。
+
+切り離せない Target は config に残り、コマンドはエラーで終了します。project モードでは、Skill の失敗は警告だけで、Target は削除されます。
 
 別の Target のツールもそのフォルダーを読む場合（たとえば goose は project の `.claude/skills` を読みます）、そのツールは手順 2 で残った Skill を読み込み続けますが、それらはもう source に追従しません。`target remove` はそれらを読む Target を警告で示し、`--dry-run` でも同じ警告を事前に表示します。そのツールに読み込ませたくない場合は削除してください。
 

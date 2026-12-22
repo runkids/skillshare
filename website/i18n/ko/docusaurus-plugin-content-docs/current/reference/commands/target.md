@@ -79,7 +79,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 ### target remove
 
-target을 제거하고 해당 skill을 일반 디렉터리로 복원합니다.
+target을 제거하고 해당 skill과 agent를 일반 파일로 복원합니다.
 
 ```bash
 skillshare target remove cursor           # Remove single target
@@ -99,7 +99,11 @@ skillshare target remove cursor --dry-run # Preview
 
 skills 폴더가 다른 도구의 링크(dotfiles manager)인 경우 링크는 그대로 남고, 2단계는 그 링크가 가리키는 디렉터리에서 실행됩니다. 폴더가 가리키는 디렉터리가 다른 target과 같으면 그 target과 공유하는 것으로 봅니다.
 
-[skills를 끈](#skills-off) target은 동기화된 것이 없으므로 이 경우에도 2단계를 건너뛰고 폴더를 그대로 둡니다.
+[skills를 끈](#skills-off) target은 동기화된 것이 없으므로 이 경우에도 2단계를 건너뛰고 skills 폴더를 그대로 둡니다.
+
+agent도 같은 방식으로 분리되지만 skill과는 별도로 판단합니다. 다른 target이 같은 폴더에 agent를 동기화하거나 그 폴더가 agent source일 때만 그대로 남습니다. skills 폴더를 공유하거나 skills를 꺼 두어도 영향을 주지 않습니다.
+
+분리할 수 없는 target은 config에 남고 명령은 오류로 종료됩니다. project mode에서는 skill 분리 실패 시 경고만 표시하고 target은 그대로 제거합니다.
 
 다른 target의 도구도 그 폴더를 읽는 경우(예: goose는 project의 `.claude/skills`를 읽음), 그 도구는 2단계에서 남은 skill을 계속 불러오지만, 그 skill은 더 이상 source를 따라가지 않습니다. `target remove`는 그것을 읽는 target을 경고로 알려 주며, `--dry-run`에서도 같은 경고를 미리 보여 줍니다. 그 도구가 불러오지 않아야 한다면 삭제하세요.
 

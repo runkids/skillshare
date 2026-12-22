@@ -80,7 +80,7 @@ Removing such a target never fails because of MCP: if `mcp.targets` or a server'
 
 ### target remove
 
-Remove a target and restore its skills to regular directories.
+Remove a target and restore its skills and agents to regular files.
 
 ```bash
 skillshare target remove cursor           # Remove single target
@@ -100,7 +100,11 @@ If another target writes to the same skills folder, such as `codex` and `univers
 
 If the skills folder is another tool's link (a dotfiles manager), the link stays and step 2 runs in the directory it leads to. A target whose folder leads to the same directory as another target's counts as sharing it.
 
-A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its folder is left as is.
+A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its skills folder is left as is.
+
+Agents are detached the same way, but decided separately from skills: they are left as is only if another target syncs agents to the same folder, or that folder is the agents source. Sharing a skills folder or having skills off does not keep them linked.
+
+If a target cannot be detached, it stays in the config and the command exits with an error. In project mode, a skills failure only prints a warning, and the target is still removed.
 
 If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 
