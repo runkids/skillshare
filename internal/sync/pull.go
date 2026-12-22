@@ -132,7 +132,7 @@ func disabledInSource(ignore *skillignore.Matcher, sourcePath, name string) bool
 	if ignore.Match(name, true) || ignore.Match(migrationOrigin(&Manifest{}, sourcePath, name), true) {
 		return true
 	}
-	entries, _ := os.ReadDir(sourcePath)
+	entries, _ := sourcewalk.ReadDir(sourcePath, sourcewalk.Options{})
 	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
 		return strings.EqualFold(e.Name(), name) && ignore.Match(e.Name(), true) &&
 			utils.SameDir(filepath.Join(sourcePath, e.Name()), filepath.Join(sourcePath, name))
