@@ -8,7 +8,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	xansi "github.com/charmbracelet/x/ansi"
 
+	"path/filepath"
 	"skillshare/internal/backup"
+	"skillshare/internal/config"
 )
 
 func testRestoreModel() restoreTUIModel {
@@ -45,5 +47,18 @@ func TestRestoreDeleteAsksOnTheKeyLine(t *testing.T) {
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
 	if next.(restoreTUIModel).phase != phaseVersionList {
 		t.Fatal("n should go back to the backups")
+	}
+}
+
+func TestRestoreSkillsEntryTitle(t *testing.T) {
+	item := restoreTargetItem{summary: backup.TargetBackupSummary{TargetName: "claude-agents.skills"}}
+	if got := item.Title(); got != "claude-agents" || isAgentBackupEntry(item.summary.TargetName) {
+		t.Fatalf("skills entry shown as %q", got)
+	}
+	m := testRestoreModel()
+	m.backupDir = t.TempDir()
+	m.targets = map[string]config.TargetConfig{"claude-agents": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "account-skills")}}}
+	if detail := m.renderTargetDetail(item.summary); !strings.Contains(detail, "account-skills") {
+		t.Fatalf("missing skills path: %s", detail)
 	}
 }

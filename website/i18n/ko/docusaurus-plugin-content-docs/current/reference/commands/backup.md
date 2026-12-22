@@ -234,7 +234,7 @@ copy-mode target은 스냅샷이 여전히 커질 수 있는 유일한 경우입
 
 Agent는 skill 백업과 함께 실행되는 자체 백업 흐름을 가지며, 알아둘 만한 두 가지 차이점이 있습니다.
 
-**항목 이름.** Agent 백업은 각 timestamp 디렉터리 안에서 skill 백업과 나란히 `<target>-agents/`에 저장됩니다. 예를 들어 `skillshare backup --all` 실행 후 레이아웃은 다음과 같습니다.
+**항목 이름.** Agent 백업은 각 timestamp 디렉터리 안에서 skill 백업과 나란히 `<target>-agents/`에 저장됩니다. 대상 이름이 `-agents`로 끝나면 skill은 `<target>.skills/`에 저장됩니다. 예를 들어 `skillshare backup --all` 실행 후 레이아웃은 다음과 같습니다.
 
 ```
 ~/.local/share/skillshare/backups/2026-01-20_15-30-00/

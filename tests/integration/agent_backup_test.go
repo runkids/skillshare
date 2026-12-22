@@ -203,7 +203,7 @@ targets:
 	}
 }
 
-func TestBackup_All_RejectsCollidingEntryNames(t *testing.T) {
+func TestBackup_All_SavesBothCollidingEntries(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -222,11 +222,11 @@ targets:
 	sb.WriteFile(filepath.Join(skills, "local-skill", "SKILL.md"), "# Local skill")
 	sb.WriteFile(filepath.Join(claudeAgents, "local-helper.md"), "# Local helper")
 
-	result := sb.RunCLI("backup", "--all", "-g")
-	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, `backup entry "claude-agents" conflicts`)
-	if entries := sb.ListDir(filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")); len(entries) != 0 {
-		t.Errorf("backup wrote entries despite the conflict: %v", entries)
+	sb.RunCLI("backup", "--all", "-g").AssertSuccess(t)
+	sb.RunCLI("restore", "agents", "claude", "--force", "-g").AssertSuccess(t)
+	sb.RunCLI("restore", "claude-agents", "--force", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(skills, "local-skill", "SKILL.md")) || !sb.FileExists(filepath.Join(claudeAgents, "local-helper.md")) {
+		t.Fatal("restore mixed up skills and agents")
 	}
 }
 
@@ -438,4 +438,47 @@ func TestBackup_FailsAndLogsErrorWhenBackupDirObstructed(t *testing.T) {
 		res.AssertFailure(t)
 		res.AssertAnyOutputContains(t, "1 failed")
 	})
+}
+
+func TestRestore_Agents_SkipsAnotherAccountsSkills(t *testing.T) {
+	for _, kind := range []string{"current", "legacy"} {
+		t.Run(kind, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			agents := filepath.Join(sb.Home, ".claude", "agents")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + sb.CreateTarget("claude") + "\n    agents:\n      path: " + agents + "\n")
+			account := filepath.Join(sb.Home, ".claude-agents")
+			sb.RunCLI("target", "add", "claude-agents", "--agent", "claude", "--config-dir", account, "-g").AssertSuccess(t)
+			skill := filepath.Join(account, "skills", "notes", "SKILL.md")
+			root := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+			const ts = "2025-01-02_00-00-00"
+			if kind == "current" {
+				sb.WriteFile(skill, "# Notes")
+				sb.RunCLI("backup", "claude-agents", "-g").AssertSuccess(t)
+				if err := os.Remove(skill); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				sb.WriteFile(filepath.Join(root, ts, "claude-agents", "notes", "SKILL.md"), "# Notes")
+				sb.RunCLI("restore", "agents", "claude", "--from", ts, "--force", "-g").AssertFailure(t)
+			}
+			result := sb.RunCLI("restore", "agents", "claude", "-g")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "no backup found")
+			if sb.FileExists(filepath.Join(agents, "notes")) {
+				t.Fatal("skills restored into agents")
+			}
+			sb.RunCLI("restore", "claude-agents", "--force", "-g").AssertSuccess(t)
+			if !sb.FileExists(skill) {
+				t.Fatal("missing restored skill")
+			}
+			if kind == "legacy" {
+				sb.WriteFile(filepath.Join(root, "2025-01-01_00-00-00", "claude-agents", "helper.md"), "# Helper")
+				sb.RunCLI("restore", "agents", "claude", "--force", "-g").AssertSuccess(t)
+				if !sb.FileExists(filepath.Join(agents, "helper.md")) {
+					t.Fatal("missing older agent")
+				}
+			}
+		})
+	}
 }

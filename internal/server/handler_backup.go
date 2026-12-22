@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sort"
 	"time"
 
@@ -35,7 +34,7 @@ func toBackupJSON(b backup.BackupInfo) backupInfoJSON {
 	entries := make([]backupEntryJSON, 0, len(b.Targets))
 	var total int64
 	for _, name := range b.Targets {
-		size, files := backup.Stats(filepath.Join(b.Path, name))
+		size, files := backup.Stats(backup.EntryDir(b.Path, name))
 		entries = append(entries, backupEntryJSON{Name: name, SizeBytes: size, Files: files})
 		total += size
 	}
@@ -77,11 +76,12 @@ func (s *Server) backupRestoreDest(entry string, targets map[string]config.Targe
 				return ssync.ResolveTargetRoot(p, s.agentsSource()), true
 			}
 		}
+		return "", false
 	}
 	if s.IsProjectMode() {
 		return "", false
 	}
-	if t, ok := targets[entry]; ok {
+	if t, ok := targets[backup.SkillsEntryTarget(entry)]; ok {
 		return ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), true
 	}
 	return "", false
@@ -152,10 +152,10 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
 			return
 		}
-		targets[body.Target] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
+		targets[backup.SkillsEntryName(body.Target)] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
 	} else {
 		for name, t := range s.cfg.Targets {
-			targets[name] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
+			targets[backup.SkillsEntryName(name)] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
 		}
 	}
 
@@ -168,7 +168,7 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	for _, name := range names {
 		bp, err := backup.CreateInDir(s.backupDir(), name, targets[name])
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
+			writeError(w, http.StatusInternalServerError, "backup failed for "+backup.SkillsEntryTarget(name)+": "+err.Error())
 			return
 		}
 		if bp != "" {
@@ -317,7 +317,7 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	backupSize := backup.Size(filepath.Join(bk.Path, body.Target))
+	backupSize := backup.Size(backup.EntryDir(bk.Path, body.Target))
 
 	// Check destination state with Lstat to detect symlinks
 	isSymlink := false

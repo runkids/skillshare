@@ -210,7 +210,9 @@ func ListInDir(backupDir string) ([]BackupInfo, error) {
 		var targets []string
 		for _, t := range targetEntries {
 			if t.IsDir() {
-				targets = append(targets, t.Name())
+				if name := listedEntry(backupPath, t.Name()); name != "" {
+					targets = append(targets, name)
+				}
 			}
 		}
 
@@ -285,7 +287,10 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 			if !te.IsDir() {
 				continue
 			}
-			name := te.Name()
+			name := listedEntry(filepath.Join(backupDir, entry.Name()), te.Name())
+			if name == "" {
+				continue
+			}
 			acc, ok := targets[name]
 			if !ok {
 				acc = &accumulator{oldest: ts, latest: ts}
@@ -382,4 +387,57 @@ func copyFile(src, dst string) error {
 
 	_, err = io.Copy(dstFile, srcFile)
 	return err
+}
+
+// listedEntry gives legacy skills folders the same identity as new snapshots.
+func listedEntry(root, name string) string {
+	encoded := SkillsEntryName(name)
+	if encoded == name {
+		return name
+	}
+	dir := filepath.Join(root, name)
+	var skill, hidden, visible bool
+	// Merge sync can leave only a hidden manifest. Search nested skills even
+	// under hidden directories such as Codex's .system.
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "SKILL.md" {
+			skill = true
+			return filepath.SkipAll
+		}
+		if filepath.Dir(path) == dir && !utils.IsOSMetadataFile(d.Name()) {
+			if utils.IsHidden(d.Name()) {
+				hidden = true
+			} else {
+				visible = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return ""
+	}
+	if skill || hidden && !visible {
+		return encoded
+	}
+	return name
+}
+
+// EntryDir resolves a listed entry to its physical directory, returning an
+// empty path if a legacy folder belongs to the other resource kind.
+func EntryDir(root, entry string) string {
+	path := filepath.Join(root, entry)
+	if target := SkillsEntryTarget(entry); target != entry {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			if listedEntry(root, target) == entry {
+				return filepath.Join(root, target)
+			}
+			return ""
+		}
+	} else if listedEntry(root, entry) != entry {
+		return ""
+	}
+	return path
 }

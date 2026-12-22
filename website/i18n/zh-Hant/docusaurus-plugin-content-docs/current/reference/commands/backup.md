@@ -234,7 +234,7 @@ Copy 模式的 targets 是快照仍可能變大的唯一情況：那些是真實
 
 Agents 有自己的備份流程，與 skill 備份並行執行，有兩點值得留意：
 
-**條目命名**。Agent 備份會存放在每個 timestamp 目錄底下的 `<target>-agents/`，與 skill 備份並列。例如，執行 `skillshare backup --all` 後的目錄結構如下：
+**條目命名**。Agent 備份會存放在每個 timestamp 目錄底下的 `<target>-agents/`，與 skill 備份並列。若目標名稱以 `-agents` 結尾，skill 備份會存放在 `<target>.skills/` 下。例如，執行 `skillshare backup --all` 後的目錄結構如下：
 
 ```
 ~/.local/share/skillshare/backups/2026-01-20_15-30-00/

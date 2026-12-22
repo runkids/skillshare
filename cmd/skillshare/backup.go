@@ -144,21 +144,6 @@ func createAllBackups(targetName string, dryRun bool) error {
 		return err
 	}
 
-	// Unfiltered backups share a snapshot namespace. Never let a skills
-	// entry stand in for another target's agents on a case-insensitive disk.
-	if targetName == "" {
-		skills := make(map[string]string, len(cfg.Targets))
-		for name := range cfg.Targets {
-			skills[strings.ToLower(name)] = name
-		}
-		for _, target := range agents {
-			entryName := target.name + "-agents"
-			if name, exists := skills[strings.ToLower(entryName)]; exists {
-				return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target before backing up all targets", entryName, name)
-			}
-		}
-	}
-
 	at := time.Now()
 	return errors.Join(createSkillBackups(cfg, targetName, dryRun, at), createAgentBackups(backupDir, agents, targetName, dryRun, at))
 }
@@ -209,7 +194,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), at)
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), backup.SkillsEntryName(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), at)
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -281,7 +266,7 @@ func previewBackup(targetName, targetPath string, width int) error {
 	}
 
 	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	backupPath := filepath.Join(backupDir, timestamp, targetName)
+	backupPath := filepath.Join(backupDir, timestamp, backup.SkillsEntryName(targetName))
 	ui.Row(ui.MarkNone, targetName, "would back up to "+utils.FoldHomePath(backupPath), width)
 
 	return nil
@@ -616,7 +601,7 @@ func restoreFromTimestamp(targetName, targetPath, timestamp string, opts backup.
 		return err
 	}
 
-	if err := backup.RestoreToPath(backupInfo.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.RestoreToPath(backupInfo.Path, backup.SkillsEntryName(targetName), targetPath, opts); err != nil {
 		return err
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from backup %s", targetName, timestamp), 0)
@@ -624,7 +609,7 @@ func restoreFromTimestamp(targetName, targetPath, timestamp string, opts backup.
 }
 
 func restoreFromLatest(targetName, targetPath string, opts backup.RestoreOptions) error {
-	timestamp, err := backup.RestoreLatest(targetName, targetPath, opts)
+	timestamp, err := backup.RestoreLatest(backup.SkillsEntryName(targetName), targetPath, opts)
 	if err != nil {
 		return err
 	}
@@ -660,7 +645,7 @@ func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts 
 		return err
 	}
 
-	if err := backup.ValidateRestore(backupInfo.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.ValidateRestore(backupInfo.Path, backup.SkillsEntryName(targetName), targetPath, opts); err != nil {
 		return err
 	}
 
@@ -671,7 +656,7 @@ func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts 
 }
 
 func previewRestoreFromLatest(targetName, targetPath string, opts backup.RestoreOptions) error {
-	backups, err := backup.FindBackupsForTarget(targetName)
+	backups, err := backup.FindBackupsForTarget(backup.SkillsEntryName(targetName))
 	if err != nil {
 		return err
 	}
@@ -681,7 +666,7 @@ func previewRestoreFromLatest(targetName, targetPath string, opts backup.Restore
 	}
 
 	latest := backups[0]
-	if err := backup.ValidateRestore(latest.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.ValidateRestore(latest.Path, backup.SkillsEntryName(targetName), targetPath, opts); err != nil {
 		return err
 	}
 

@@ -235,7 +235,7 @@ Copy-mode targets are the one case where snapshots can still grow: those are rea
 
 Agents have their own backup flow that runs alongside skill backups, with two distinctions worth knowing:
 
-**Entry naming.** Agent backups are stored under `<target>-agents/` inside each timestamp directory, parallel to the skill backup. For example, after `skillshare backup --all` the layout looks like:
+**Entry naming.** Agent backups are stored under `<target>-agents/` inside each timestamp directory, parallel to the skill backup. If a target name ends in `-agents`, its skills are stored under `<target>.skills/`. For example, after `skillshare backup --all` the layout looks like:
 
 ```
 ~/.local/share/skillshare/backups/2026-01-20_15-30-00/

@@ -631,3 +631,49 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyAgentEntryKind(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		files  []string
+		skills bool
+	}{
+		{"nested", []string{"group/notes/SKILL.md"}, true},
+		{"system", []string{".system/notes/SKILL.md", "helper.md"}, true},
+		{"manifest", []string{".skillshare-manifest.json"}, true},
+		{"metadata", []string{".DS_Store"}, false},
+		{"agent", []string{".skillshare-manifest.json", "helper.md"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			const entry = "claude-agents"
+			dir := filepath.Join(root, "2025-01-01_00-00-00", entry)
+			for _, file := range tc.files {
+				path := filepath.Join(dir, file)
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				writeTestFile(t, path, "content")
+			}
+			want, other := entry, entry+".skills"
+			if tc.skills {
+				want, other = other, want
+			}
+			bs, err := ListInDir(root)
+			if err != nil || len(bs) != 1 || len(bs[0].Targets) != 1 || bs[0].Targets[0] != want {
+				t.Fatalf("list: %v, %v", bs, err)
+			}
+			versions, err := ListBackupVersions(root, want)
+			if err != nil || len(versions) != 1 || versions[0].Dir != dir {
+				t.Fatalf("versions: %v, %v", versions, err)
+			}
+			dest := filepath.Join(t.TempDir(), "dest")
+			if err := RestoreToPath(bs[0].Path, other, dest, RestoreOptions{}); err == nil {
+				t.Fatal("accepted wrong kind")
+			}
+			if err := RestoreToPath(bs[0].Path, want, dest, RestoreOptions{}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

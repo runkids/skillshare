@@ -80,11 +80,29 @@ func TotalSizeInDir(backupDir string) (int64, error) {
 }
 
 // AgentsEntrySuffix ends the name of an agents snapshot inside a backup
-// ("<target>-agents"); skills snapshots use the bare target name.
+// ("<target>-agents").
 const AgentsEntrySuffix = "-agents"
 
 // AgentsEntryTarget returns the target an agents snapshot entry belongs to.
 func AgentsEntryTarget(entry string) (string, bool) {
 	name, ok := strings.CutSuffix(entry, AgentsEntrySuffix)
 	return name, ok && name != ""
+}
+
+const skillsEntrySuffix = ".skills"
+
+// SkillsEntryName disambiguates skills from agent entries even on case-insensitive disks.
+func SkillsEntryName(target string) string {
+	if strings.HasSuffix(strings.ToLower(target), AgentsEntrySuffix) {
+		return target + skillsEntrySuffix
+	}
+	return target
+}
+
+// SkillsEntryTarget decodes only names produced by SkillsEntryName.
+func SkillsEntryTarget(entry string) string {
+	if target, ok := strings.CutSuffix(entry, skillsEntrySuffix); ok && SkillsEntryName(target) == entry {
+		return target
+	}
+	return entry
 }

@@ -17,12 +17,14 @@ type RestoreOptions struct {
 
 // ValidateRestore checks if a restore would succeed without modifying the destination.
 func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOptions) error {
-	targetBackupPath := filepath.Join(backupPath, targetName)
+	return validateRestoreDir(EntryDir(backupPath, targetName), targetName, destPath, opts)
+}
 
+func validateRestoreDir(targetBackupPath, targetName, destPath string, opts RestoreOptions) error {
 	// Verify backup source exists
 	if _, err := os.Stat(targetBackupPath); err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("target '%s' not found in backup", targetName)
+			return fmt.Errorf("target '%s' not found in backup", SkillsEntryTarget(targetName))
 		}
 		return fmt.Errorf("cannot access backup: %w", err)
 	}
@@ -57,11 +59,10 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 // targetName is the name of the target to restore (e.g., "claude")
 // destPath is where to restore to (e.g., ~/.claude/skills)
 func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
-	if err := ValidateRestore(backupPath, targetName, destPath, opts); err != nil {
+	targetBackupPath := EntryDir(backupPath, targetName)
+	if err := validateRestoreDir(targetBackupPath, targetName, destPath, opts); err != nil {
 		return err
 	}
-
-	targetBackupPath := filepath.Join(backupPath, targetName)
 
 	// Check if destination exists
 	info, err := os.Lstat(destPath)
@@ -112,7 +113,7 @@ func RestoreLatestInDir(backupDir, targetName, destPath string, opts RestoreOpti
 		}
 	}
 
-	return "", fmt.Errorf("no backup found for target '%s'", targetName)
+	return "", fmt.Errorf("no backup found for target '%s'", SkillsEntryTarget(targetName))
 }
 
 // FindBackupsForTarget returns all backups that contain the specified target from the global dir.
@@ -210,7 +211,7 @@ func listBackupVersions(backupDir, targetName string, computeSize bool) ([]Backu
 			continue
 		}
 
-		targetDir := filepath.Join(backupDir, entry.Name(), targetName)
+		targetDir := EntryDir(filepath.Join(backupDir, entry.Name()), targetName)
 		info, statErr := os.Stat(targetDir)
 		if statErr != nil || !info.IsDir() {
 			continue

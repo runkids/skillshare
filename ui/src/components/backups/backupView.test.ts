@@ -21,6 +21,14 @@ describe('backupView', () => {
     });
   });
 
+  it('identifies skills for a target ending in -agents', () => {
+    expect(backupItem('claude-agents.skills')).toEqual({
+      name: 'claude-agents.skills',
+      target: 'claude-agents',
+      kind: 'skills',
+    });
+  });
+
   it("keeps one target's skills and agents folders under its filter", () => {
     const items = ['claude', 'claude-agents', 'codex'].map(backupItem);
     expect(filterItems(items, 'claude').map((i) => i.name)).toEqual(['claude', 'claude-agents']);

@@ -133,8 +133,9 @@ func TestHandleRestore_AgentsSnapshotRestoresAgentsDir(t *testing.T) {
 	skillsPath := filepath.Join(t.TempDir(), "claude-skills")
 	agentPath := filepath.Join(t.TempDir(), "claude-agents")
 	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": skillsPath})
+	account := t.TempDir()
 	raw := "source: " + sourceDir + "\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + skillsPath +
-		"\n    agents:\n      path: " + agentPath + "\n"
+		"\n    agents:\n      path: " + agentPath + "\n  claude-agents:\n    skills:\n      path: " + account + "\n"
 	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +155,17 @@ func TestHandleRestore_AgentsSnapshotRestoresAgentsDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(skillsPath, "helper.md")); !os.IsNotExist(err) {
 		t.Fatal("agents snapshot was restored into the skills dir")
+	}
+	seedSnapshot(t, backup.BackupDir(), ts, "claude-agents.skills", "SKILL.md", "# Notes")
+	rr = serveJSON(t, s, http.MethodPost, "/api/restore", `{"timestamp":"`+ts+`","target":"claude-agents.skills","force":true}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(account, "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.backupRestoreDest("claude-agents", map[string]config.TargetConfig{"claude-agents": {Skills: &config.ResourceTargetConfig{Path: account}}}); ok {
+		t.Fatal("agents fell back to skills")
 	}
 }
 

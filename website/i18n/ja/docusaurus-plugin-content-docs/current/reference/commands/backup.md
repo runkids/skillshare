@@ -234,7 +234,7 @@ Copy モードのターゲットは、スナップショットが依然として
 
 Agent には、Skill のバックアップと並行して動作する独自のバックアップフローがあり、知っておくべき 2 つの違いがあります。
 
-**エントリの命名。** Agent のバックアップは、各タイムスタンプディレクトリ内の `<target>-agents/` に、Skill のバックアップと並んで保存されます。例えば、`skillshare backup --all` の後のレイアウトは次のようになります。
+**エントリの命名。** Agent のバックアップは、各タイムスタンプディレクトリ内の `<target>-agents/` に、Skill のバックアップと並んで保存されます。ターゲット名が `-agents` で終わる場合、Skill は `<target>.skills/` に保存されます。例えば、`skillshare backup --all` の後のレイアウトは次のようになります。
 
 ```
 ~/.local/share/skillshare/backups/2026-01-20_15-30-00/
