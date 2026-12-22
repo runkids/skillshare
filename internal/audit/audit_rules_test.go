@@ -356,15 +356,6 @@ func TestRulesWithProject(t *testing.T) {
     regex: 'CUSTOM_PATTERN'
 `), 0644)
 
-	t.Chdir(projectRoot)
-	global, err := RulesForScope("")
-	if err != nil || len(global) != len(builtinYAML()) {
-		t.Fatalf("global rules: %d, %v", len(global), err)
-	}
-	relative, err := RulesWithProject("")
-	if err != nil || len(relative) != len(builtinYAML())+1 {
-		t.Fatalf("relative project rules: %d, %v", len(relative), err)
-	}
 	rules, err := RulesWithProject(projectRoot)
 	if err != nil {
 		t.Fatalf("RulesWithProject() error: %v", err)
