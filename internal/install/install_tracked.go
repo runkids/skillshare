@@ -1,6 +1,7 @@
 package install
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"os"
@@ -131,6 +132,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		RepoPath: destPath,
 	}
 
+	cloneBranch := cmp.Or(opts.Branch, source.Branch)
 	// Check if already exists
 	replacing := false
 	if _, err := os.Stat(destPath); err == nil {
@@ -153,7 +155,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 				result.Warnings = append(result.Warnings, fmt.Sprintf("replacing tracked repo '%s' removes %s from it", trackedName, strings.Join(dropped, ", ")))
 			}
 		}
-		if sameRepo && opts.SetupReview != nil {
+		if sameRepo && opts.SetupReview != nil && !IsCommitSHA(cloneBranch) && checkoutOnBranch(destPath, cloneBranch) {
 			if err := src.CheckNoLink(destRel); err != nil {
 				return nil, err
 			}
@@ -204,11 +206,6 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Clone tracked repos with a download-optimized strategy first, then
 	// fallback to the legacy full clone for compatibility.
-	// Prefer CLI --branch over source.Branch (from config); both beat empty.
-	cloneBranch := opts.Branch
-	if cloneBranch == "" {
-		cloneBranch = source.Branch
-	}
 	// Clone beside the destination and move it in only after every check
 	// passed, so a failure never costs the existing repo, and cleanup never
 	// removes a destination another installer created meanwhile.

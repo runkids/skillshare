@@ -776,3 +776,20 @@ func TestInstallTrackedRepo_KeepsDestinationClaimedByAnotherInstaller(t *testing
 		t.Fatalf("the other installer's checkout must survive: %v", statErr)
 	}
 }
+
+func TestInstallTrackedRepo_SetupWrongRef(t *testing.T) {
+	url := makeRemote(t, "release")
+	dir := t.TempDir()
+	src := &Source{Type: SourceTypeGitHTTPS, Raw: url, CloneURL: url}
+	opts := InstallOptions{Name: "foo"}
+	if _, err := InstallTrackedRepo(src, dir, opts); err != nil {
+		t.Fatal(err)
+	}
+	opts.SetupReview = func(string, string) error { return nil }
+	for _, branch := range []string{"release", strings.Repeat("a", 40)} {
+		opts.Branch = branch
+		if _, err := InstallTrackedRepo(src, dir, opts); err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Errorf("reviewed wrong ref %s: %v", branch, err)
+		}
+	}
+}
