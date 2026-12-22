@@ -83,14 +83,14 @@ _team/claude/skills/review/SKILL.md
 _team/codex/skills/review/SKILL.md
 ```
 
-Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說明。只有至少兩個 Agent 在同一位置提供相同的技能路徑時，這些副本才算同一個 Skill 的變體；只有一個 Agent 提供的副本是一般 Skill。Agent 資料夾可以使用 `claude-code` 等別名，但同一 Agent 的多個別名只算一個 Agent。如果 `<agent>/skills/` 下一層存放 Skill 的資料夾本身以 Agent 名稱或別名命名（如 `agents`、`pi`、`warp`、`continue`），則視為 `skills/<agent>/` 配置；因此 `claude/skills/agents/planner` 與 `codex/skills/agents/planner` 仍是一般 Skill，會同步到所有 Target。邏輯 Skill 由倉庫、Agent 前的完整路徑與 Agent 後的完整路徑共同決定。忽略其中一個 Agent 的副本，不會讓另一個變成一般 Skill。
+Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說明。只有至少兩個 Agent 在同一位置提供相同的技能路徑時，這些副本才算同一個 Skill 的變體；只有一個 Agent 提供的副本是一般 Skill。Agent 資料夾可以使用 `claude-code` 等別名，但同一 Agent 的多個別名只算一個 Agent。在這些配置中，`agy` 資料夾視為 `antigravity-cli`。如果 `<agent>/skills/` 下一層存放 Skill 的資料夾本身以 Agent 名稱或別名命名（如 `agents`、`pi`、`warp`、`continue`），則視為 `skills/<agent>/` 配置；因此 `claude/skills/agents/planner` 與 `codex/skills/agents/planner` 仍是一般 Skill，會同步到所有 Target。邏輯 Skill 由倉庫、Agent 前的完整路徑與 Agent 後的完整路徑共同決定。忽略其中一個 Agent 的副本，不會讓另一個變成一般 Skill。
 
 **merge/copy：** 每個 Target 只會取得自己 Agent 的副本；沒有對應副本的 Target 一份也不會拿到。設定了 `agent: codex` 的 Target（例如第二個 Codex 帳號）會取得 Codex 副本。同一組中有多個符合同一 Agent 的別名變體時會略過並提示，須以篩選器或覆寫設定明確選擇。`universal` 的行為取決於配置方式：
 
-- `<agent>/skills/`：`universal` 會取得倉庫本身 `agents/skills/` 或 `universal/skills/` 資料夾中的副本。只有在沒有這種副本時，它才會取得全域 skills 資料夾為 `~/.agents/skills` 的 Agent（如 Codex、Warp、Zed）的副本；如果有多份這樣的副本，`universal` 一份也不會拿到，sync 會發出警告。
+- `<agent>/skills/`：`universal` 會取得倉庫本身 `agents/skills/` 或 `universal/skills/` 資料夾中的副本。只有在其中沒有可同步到 `universal` 的副本時，它才會取得全域 skills 資料夾為 `~/.agents/skills` 的 Agent（如 Codex、Warp、Zed）的副本；如果有多份這樣的副本，`universal` 一份也不會拿到，sync 會發出警告。
 - `skills/<agent>/`：只有 `universal` 時不會取得 Codex 副本。
 
-**`--into`：** 安裝到某個 Agent 資料夾下的倉庫（例如使用 `--into claude/skills`）只歸該 Agent 使用：其中的一般 Skill 會同步到 `claude`，不會同步到 `codex`。如果倉庫本身帶有變體，則由倉庫內的 Agent 資料夾決定這些變體的去向。`agy` 現在是 `antigravity-cli` 的別名，因此 Source 中 `agy/skills/` 下的 Skill（包括以 `--into agy/skills` 安裝的倉庫）現在只會同步到 Antigravity CLI 以及與它共用內建 skills 資料夾的 Target，不再同步到所有 Target。要讓 Skill 重新同步到其他 Target：tracked repo 內的 Skill 請設定 `target_overrides`（見下文）；其他 Skill 請在其 `SKILL.md` 的 `targets` 中列出這些 Target，或將其資料夾移出 `agy/skills/`。
+**`--into`：** 安裝到某個 Agent 資料夾下的倉庫（例如使用 `--into claude/skills`）只歸該 Agent 使用：其中的一般 Skill 會同步到 `claude`，不會同步到 `codex`。如果倉庫本身帶有變體，則由倉庫內的 Agent 資料夾決定這些變體的去向。
 
 路由優先順序為：Source 的 `.metadata.json` Target 覆寫 > 非空 frontmatter targets > 變體 Agent 推斷 > 原有主機路徑推斷。空的 Source 覆寫表示所有 Target；明確宣告的 Target 保留原有比對規則。`.skillignore` 與 include/exclude 仍依實體路徑生效。未知 Agent、`shared`/`default` 及 tracked repo 外的配置保留一般探索行為，不推斷備用變體。
 
@@ -98,7 +98,7 @@ Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說
 
 **symlink：** 整個目錄會暴露給 Target，無法依變體路由；需要選擇 Agent 時請使用 merge/copy。共用目標目錄的 Target 也無法隔離不同選擇，原有路徑衝突提示仍適用。Source 檔案保持不變；既有 prefixed copy 命名仍可能改寫副本的 `name:`。此功能不執行 sparse checkout。
 
-升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。如果 Target 的 Agent 沒有對應副本，所有副本都會被移除。CLI/伺服器僅在移除變體時發出警告，dry-run 時也一樣。Source 檔案保持完整。
+升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。發生這種情況時，CLI/伺服器會發出警告，dry-run 時也一樣。Source 檔案保持完整。
 
 要還原某份副本，請把它相對於 Source 的路徑加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然後再次 sync。
 

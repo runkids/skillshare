@@ -90,7 +90,8 @@ _team/codex/skills/review/SKILL.md
 Skillshare treats the copies as variants of one skill only when at least two
 agents ship the same skill path in the same place. A copy that only one agent has
 is an ordinary skill. Agent folders can use aliases such as `claude-code`, but two
-aliases of one agent count as one agent.
+aliases of one agent count as one agent. In these layouts, an `agy` folder counts as
+`antigravity-cli`.
 
 A folder of skills directly below `<agent>/skills/` that is itself named after an agent
 or alias, such as `agents`, `pi`, `warp` or `continue`, is read as the `skills/<agent>/` layout.
@@ -102,8 +103,8 @@ no copy gets none of them. A target with `agent: codex`, such as a second Codex
 account, gets the Codex copy. `universal` depends on the layout:
 
 - `<agent>/skills/`: `universal` gets the copy in the repository's own `agents/skills/`
-  or `universal/skills/` folder. Only when there is none does it get the copy of an
-  agent whose global skills folder is `~/.agents/skills`, such as Codex, Warp or Zed.
+  or `universal/skills/` folder. Only when none of those may sync to it does it get
+  the copy of an agent whose global skills folder is `~/.agents/skills`, such as Codex, Warp or Zed.
   If several of those qualify, it gets none of them and sync warns.
 - `skills/<agent>/`: `universal` does not get the Codex copy on its own.
 
@@ -111,12 +112,6 @@ A repository installed under an agent's folder, for example with
 `--into claude/skills`, stays with that agent: its ordinary skills sync to `claude`
 but not to `codex`. If the repository itself ships variants, its own agent
 folders decide where those go.
-`agy` is now an alias of `antigravity-cli`, so skills in `agy/skills/` in the source,
-including repositories installed with `--into agy/skills`, now sync only to Antigravity
-CLI and targets that share its built-in skills folder, not to every target.
-To sync one to other targets again, set `target_overrides` (below) if it is inside a
-tracked repository. Otherwise, list the targets under `targets` in its `SKILL.md`, or
-move its folder out of `agy/skills/`.
 
 The repository, complete path before the agent component, and complete path after
 it identify one logical skill. Different repositories, prefixes, or suffixes
@@ -146,9 +141,8 @@ directory also cannot keep different selections isolated; existing overlap
 diagnostics apply. Sparse checkout is not supported by this recognition.
 
 The first merge or copy sync after upgrading removes the copies it placed in a target
-earlier that automatic routing no longer selects for it. A target whose agent has no
-copy loses all of them. The CLI and server warn only about removed variants, including
-during dry-run. The source files remain intact.
+earlier that automatic routing no longer selects for it. The CLI and server warn when
+this happens, including during dry-run. The source files remain intact.
 
 To restore a copy, add its path in the source to `target_overrides` in the source's
 [`.metadata.json`](/docs/reference/appendix/file-structure), then sync again.
