@@ -30,13 +30,14 @@ type agentSyncStats struct {
 }
 
 // writeAgentsJSON writes the --json output of sync agents: a row per synced
-// target, then one per target its config left out.
-func writeAgentsJSON(rows []syncJSONTargetDetail, invalid map[string]error, start time.Time, err error) error {
+// target, then one per target its config left out. warnings are about the run as
+// a whole, such as a backup that failed.
+func writeAgentsJSON(rows []syncJSONTargetDetail, invalid map[string]error, warnings []string, start time.Time, err error) error {
 	rows = append([]syncJSONTargetDetail{}, rows...)
 	for _, name := range slices.Sorted(maps.Keys(invalid)) {
 		rows = append(rows, syncJSONTargetDetail{Name: name, Error: invalidConfigMessage(invalid[name])})
 	}
-	output := syncAgentsJSONOutput{Agents: rows, Duration: formatDuration(start)}
+	output := syncAgentsJSONOutput{Agents: rows, Duration: formatDuration(start), Warnings: warnings}
 	if err != nil {
 		output.Error = err.Error()
 	}
@@ -79,7 +80,8 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		}
 	}
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A quiet run, --json or
+	// init's first sync, leaves this to its caller.
 	if !dryRun && !jsonOutput {
 		backupDir, agentTargets, backupErr := resolveGlobalAgentBackupContextFromCfg(cfg)
 		if backupErr != nil {
@@ -171,6 +173,10 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 			ui.Error("%s: %s", name, invalidConfigMessage(invalid[name]))
 		}
 	}
+	var backupWarnings []string
+	if jsonOutput && !dryRun {
+		backupWarnings = backupProjectAgentsJSON(projectRoot, invalid)
+	}
 	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, dryRun, force, jsonOutput, start)
 	if agentErr == nil && len(invalidNames) > 0 {
 		agentErr = fmt.Errorf("some targets failed to sync")
@@ -183,7 +189,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		ProjectScope:  true,
 	}, start, agentErr)
 	if jsonOutput {
-		return writeAgentsJSON(agentStats.rows, invalid, start, agentErr)
+		return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
 	}
 	return agentErr
 }
@@ -225,7 +231,8 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 
 	builtinAgents := config.ProjectAgentTargets()
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller.
 	if !dryRun && !jsonOutput {
 		backupDir := backup.ProjectBackupDir(projectRoot)
 		defer func() {
