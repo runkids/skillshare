@@ -438,6 +438,9 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 	if err != nil {
 		return err
 	}
+	if err := src.CheckNoLink(rel); err != nil {
+		return err
+	}
 	parent, err := src.Lstat(rel)
 	if err != nil {
 		return err

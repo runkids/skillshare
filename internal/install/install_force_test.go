@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/sourcewalk"
 )
 
 // forceInstall installs a local skill at sourceDir/demo, then reinstalls it
@@ -213,7 +214,7 @@ func TestCheckReplacementAliasedGroup(t *testing.T) {
 	if err := store.Save(root); err != nil {
 		t.Fatal(err)
 	}
-	opts := InstallOptions{SourceDir: root}
+	opts := InstallOptions{SourceDir: root, SourceFollow: sourcewalk.NewFollow(root, nil)}
 	if err := opts.checkReplacement(filepath.Join(root, "alias", "tools")); err == nil || !strings.Contains(err.Error(), "group/tools/notes") {
 		t.Fatalf("expected nested skill refusal, got %v", err)
 	}
