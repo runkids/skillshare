@@ -128,9 +128,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	recordRefusal := func(t updateTarget, err error) {
 		refused = append(refused, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 		result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
-		if !uc.opts.dryRun {
-			result.skipped++ // previews already count every target as skipped
-		}
+		result.skipped++
 	}
 
 	// Group skills by RepoURL to optimize updates
@@ -497,13 +495,6 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				repos++
 				printUpdateRow(ui.MarkNone, t.name, "would run git pull", 0)
 			} else {
-				if t.meta != nil && t.meta.RepoURL != "" || !install.IsGitRepo(t.path) {
-					if err := uc.makeInstallOpts().CheckReplacement(t.path); err != nil {
-						printUpdateRow(ui.MarkFail, t.name, err.Error(), 0)
-						recordRefusal(t, err)
-						continue
-					}
-				}
 				printUpdateRow(ui.MarkNone, t.name, "would reinstall", 0)
 			}
 		}
@@ -511,13 +502,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(refused) - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
+		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()
-		if len(parts) > 0 {
-			ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
-		}
+		ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
 		ui.DryRun()
 	}
 

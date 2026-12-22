@@ -201,3 +201,40 @@ func TestForceInstallNestedSkill(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckReplacementAliasedGroup(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"group/tools/notes/SKILL.md": "edited"})
+	if err := os.Symlink("group", filepath.Join(root, "alias")); err != nil {
+		t.Skipf("directory symlink unavailable: %v", err)
+	}
+	store := NewMetadataStore()
+	store.Set("group/tools/notes", &MetadataEntry{})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	opts := InstallOptions{SourceDir: root}
+	if err := opts.CheckReplacement(filepath.Join(root, "alias", "tools")); err == nil || !strings.Contains(err.Error(), "group/tools/notes") {
+		t.Fatalf("expected nested skill refusal, got %v", err)
+	}
+}
+
+func TestInstallPreviewWithoutForceNestedSkill(t *testing.T) {
+	root, upstream := t.TempDir(), t.TempDir()
+	dest := filepath.Join(root, "tools")
+	writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+	writeTree(t, dest, map[string]string{"SKILL.md": "old", "notes/SKILL.md": "edited"})
+	store := NewMetadataStore()
+	store.Set("tools/notes", &MetadataEntry{})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+	opts := InstallOptions{SourceDir: root, DryRun: true}
+	if _, err := Install(src, dest, opts); err != nil {
+		t.Errorf("direct preview: %v", err)
+	}
+	if _, err := InstallFromDiscovery(&DiscoveryResult{Source: src, RepoPath: upstream}, SkillInfo{Name: "tools", Path: "."}, dest, opts); err != nil {
+		t.Errorf("discovery preview: %v", err)
+	}
+}

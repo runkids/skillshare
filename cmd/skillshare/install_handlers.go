@@ -346,12 +346,6 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if err := checkIntoFolder(cfg.EffectiveSkillsSource(), opts); err != nil {
 				return logSummary, err
 			}
-			for _, skill := range selected {
-				dest := destWithInto(cfg.EffectiveSkillsSource(), opts, skill.Name)
-				if _, err := install.InstallFromDiscovery(discovery, skill, dest, opts); err != nil {
-					return logSummary, err
-				}
-			}
 			fmt.Println()
 			printSkillListCompact(selected)
 			fmt.Println()

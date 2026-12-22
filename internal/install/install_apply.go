@@ -439,25 +439,42 @@ func (opts InstallOptions) CheckReplacement(destPath string) error {
 	if err != nil {
 		return err
 	}
-	parent := filepath.ToSlash(rel)
-	for _, key := range store.KeysUnder(parent) {
+	parent, err := src.Lstat(rel)
+	if err != nil {
+		return err
+	}
+	for _, key := range store.List() {
 		entry := store.Get(key)
-		child := filepath.ToSlash(KeyToRelPath(key, entry))
-		if child == parent {
-			continue
-		}
-		info, err := src.Lstat(filepath.FromSlash(child))
-		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
-			continue
-		}
+		child := KeyToRelPath(key, entry)
+		nested, err := installedBelow(src, parent, filepath.FromSlash(child))
 		if err != nil {
 			return err
 		}
-		if info.IsDir() {
-			return &NestedSkillError{Parent: parent, Child: child, Bundle: entry.Bundle}
+		if nested {
+			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle}
 		}
 	}
 	return nil
+}
+
+func installedBelow(src *sourcefs.Root, parent os.FileInfo, child string) (bool, error) {
+	for dir := filepath.Dir(child); dir != "."; dir = filepath.Dir(dir) {
+		info, err := src.Lstat(dir)
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if info.IsDir() && os.SameFile(parent, info) {
+			childInfo, err := src.Lstat(child)
+			if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+				return false, nil
+			}
+			return err == nil && childInfo.IsDir(), err
+		}
+	}
+	return false, nil
 }
 
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
@@ -474,9 +491,7 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 
 	// Check if destination exists
 	destInfo, destErr := os.Stat(destPath)
-	destExists := destErr == nil
-
-	if destExists {
+	if destErr == nil {
 		if opts.Update {
 			return handleUpdate(source, destPath, result, opts)
 		}
@@ -491,8 +506,10 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
-		if err := opts.CheckReplacement(destPath); err != nil {
-			return nil, err
+		if opts.Force || !opts.DryRun {
+			if err := opts.CheckReplacement(destPath); err != nil {
+				return nil, err
+			}
 		}
 		// Force mode (or empty dir): set the existing skill aside, and put it
 		// back if the new version fails to install.
@@ -699,7 +716,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 	// Check if destination exists
 	stage := false
-	if _, err := os.Stat(destPath); err == nil {
+	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
 		if !opts.Force && !opts.DryRun {
 			// Use the original repo URL for force hints, not the per-skill
 			// fullSource URL (which isn't a valid install target).

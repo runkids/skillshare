@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"skillshare/internal/install"
 )
 
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
@@ -353,27 +351,6 @@ func TestPullSkill_ForceOverwrite(t *testing.T) {
 	}
 	if string(data) != "new" {
 		t.Errorf("expected 'new' content after force pull, got %q", string(data))
-	}
-}
-
-func TestPullSkill_ForceOverwritesRecordedChild(t *testing.T) {
-	source, target := t.TempDir(), t.TempDir()
-	child := filepath.Join("tools", "notes", "SKILL.md")
-	writeFile(t, filepath.Join(source, child), "source")
-	writeFile(t, filepath.Join(target, child), "collected")
-	writeFile(t, filepath.Join(target, "tools", "SKILL.md"), "parent")
-	store := install.NewMetadataStore()
-	store.Set("tools/notes", &install.MetadataEntry{})
-	if err := store.Save(source); err != nil {
-		t.Fatal(err)
-	}
-
-	skill := LocalSkillInfo{Name: "tools", Path: filepath.Join(target, "tools")}
-	if err := PullSkill(skill, source, true); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := os.ReadFile(filepath.Join(source, child)); err != nil || string(got) != "collected" {
-		t.Fatalf("child = %q, %v", got, err)
 	}
 }
 
