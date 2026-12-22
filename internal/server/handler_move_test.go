@@ -298,18 +298,12 @@ func TestHandleBatchMove_RefusesABundleSkill(t *testing.T) {
 }
 
 func TestHandleBatchMove_ProjectDeclaredDestination(t *testing.T) {
-	s, _ := newTestServer(t)
-	s.projectRoot = t.TempDir()
-	s.cfg.Source = filepath.Join(s.projectRoot, ".skillshare", "skills")
-	s.projectCfg = &config.ProjectConfig{
-		Targets: []config.ProjectTargetEntry{{Name: "claude"}},
-		Skills:  []config.SkillEntry{{Name: "demo", Group: "grp", Source: "github.com/user/repo/demo"}},
-	}
+	s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}})
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Group: "grp", Source: "github.com/user/repo/demo"}}
 	if err := s.projectCfg.Save(s.projectRoot); err != nil {
 		t.Fatal(err)
 	}
 	addSkill(t, s.cfg.Source, "demo")
-	s.skillsStore = install.NewMetadataStore()
 	cfg := config.ProjectConfigPath(s.projectRoot)
 	before, err := os.ReadFile(cfg)
 	if err != nil {

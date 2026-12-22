@@ -910,6 +910,8 @@ func TestPlanDeclaredDestination(t *testing.T) {
 		{"force", "blue/guide", "red/guide", "other", "", "", true, true},
 		{"matching", "blue/guide", "red/guide", source, "", "", false, false},
 		{"unrelated", "blue/guide", "red/guides", "", "", "", false, false},
+		{"absent under skill", "blue/guide", "red/guide/sub", "", "", "", false, true},
+		{"absent under nested skill", "blue", "red/blue/docs/guide/sub", "", "", "", false, true},
 		{"absent child", "blue", "red/blue/missing", "", "", "", false, false},
 		{"agent", "blue/guide", "red/guide", "", "", "agent", false, false},
 	} {
@@ -931,4 +933,11 @@ func TestPlanDeclaredDestination(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPlanDeclaredDestinationAtRoot(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "blue/red")
+	f.opts.Declared = []config.SkillEntry{{Name: "guide", Group: "red", Source: "github.com/user/repo/guide"}}
+	wantRefusal(t, f.plan(t, ".", "blue/red")[0], CodeDestDeclared)
 }

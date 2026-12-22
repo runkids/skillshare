@@ -450,9 +450,11 @@ func checkDeclarations(planned []Planned, o Options) {
 			if dest == p.To || strings.HasPrefix(dest, p.To+"/") {
 				old := p.From + strings.TrimPrefix(dest, p.To)
 				if _, err := os.Lstat(filepath.Join(o.SourceDir, filepath.FromSlash(old))); errors.Is(err, fs.ErrNotExist) {
-					continue
-				}
-				if record := o.Store.GetExact(old); record != nil && record.MatchesDeclaration(declarations[j]) {
+					// Installing the child first on a fresh checkout would block its parent skill.
+					if !slices.ContainsFunc(p.Skills, func(s Skill) bool { return strings.HasPrefix(dest, s.To+"/") }) {
+						continue
+					}
+				} else if record := o.Store.GetExact(old); record != nil && record.MatchesDeclaration(declarations[j]) {
 					continue
 				}
 			} else if !strings.HasPrefix(p.To, dest+"/") {
