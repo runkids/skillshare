@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -149,6 +152,19 @@ func TestPluginReleaseCheckReportsFailure(t *testing.T) {
       bindings:
         codex: {source: owner/other, plugin: healthy}
 `)
+	codex := t.TempDir()
+	t.Setenv("CODEX_HOME", codex)
+	store, err := json.Marshal([]string{"codex", codex, "", ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := fmt.Sprintf("%x", sha256.Sum256([]byte(cfg)))[:16]
+	writeTestFile(t, state, filepath.Join("plugins", dir, "state.json"), fmt.Sprintf(`{
+		"version": 1,
+		"bindings": {"broken": {"codex": {"applied": {
+			"intent":"fixture", "store": %q, "binding": {"id":"broken@fixture","source":"owner/repo","plugin":"broken","track":"release"}
+		}}}}
+	}`, store))
 	t.Setenv("GITHUB_TOKEN", "fixture")
 	old := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = old })

@@ -796,15 +796,6 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.ID == "" && !decl.Imported {
 					if r.Action == "check" {
-						if decl.Track != "" {
-							disc, err := s.discoverPolicy(ctx, decl)
-							if err != nil {
-								c, _ := sourceChangeFailure(name, target, true, err)
-								appendPrepared(c)
-								continue
-							}
-							b.ReleaseTag, b.Commit, b.Digest = disc.ReleaseTag, disc.Commit, disc.Digest
-						}
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
 						continue
 					}

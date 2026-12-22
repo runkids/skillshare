@@ -439,3 +439,22 @@ func TestReleasePolicyOpenCodeIsolation(t *testing.T) {
 		t.Fatalf("expected isolated OpenCode failure: %+v, %v", c, err)
 	}
 }
+
+func TestReleasePolicyUninstalledCheck(t *testing.T) {
+	f := newReleaseFlow(t)
+	h, _ := releaseHost(t)
+	f.offline = true
+	writePluginFile(t, h.home, "config.yaml", `plugins:
+  version: 2
+  packages:
+    demo:
+      source: https://github.com/org/demo.git
+      track: release
+      bindings:
+        pi: {}
+`)
+	p := h.preview(Request{Action: "check", Name: "demo"})
+	if len(p.Changes) != 1 || p.Changes[0].MessageKey != "plugins.note.installRequired" || p.Changes[0].Failed {
+		t.Fatalf("expected installation required: %+v", p.Changes)
+	}
+}
