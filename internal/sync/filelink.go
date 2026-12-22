@@ -120,6 +120,14 @@ func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
 	t.changed = true
 }
 
+// foreign reports whether rel was converted from a source folder other than
+// sourceDir, which makes it another extra's output in a shared target folder.
+// An output with no recorded source folder is not foreign.
+func (t *copyTracker) foreign(rel, sourceDir string) bool {
+	dir, ok := t.m.SourceDirs[filepath.ToSlash(rel)]
+	return ok && dir != sourceDir
+}
+
 // sourceMatches reports whether rel was converted from srcPath's current
 // content. An output recorded before source fingerprints existed has no
 // entry and is taken as current; the next sync records it.

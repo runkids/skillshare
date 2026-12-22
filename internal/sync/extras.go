@@ -509,8 +509,8 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			// Outputs another extra's extension converted share this manifest,
 			// and this extra does not own them. Its own earlier outputs, from
 			// before it stopped using an extension, are pruned.
-			for key, dir := range copies.m.SourceDirs {
-				if dir != sourcePath {
+			for key := range copies.m.SourceDirs {
+				if copies.foreign(key, sourcePath) {
 					sourceSet[filepath.FromSlash(key)] = true
 				}
 			}
@@ -774,7 +774,7 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetP
 		out := ApplyOutputExt(tgtRel, outputExt)
 		path := filepath.Join(targetPath, out)
 		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() {
+		if err != nil || !info.Mode().IsRegular() || copies.foreign(out, sourceDir) {
 			continue
 		}
 		if copies.owns(out) || (target.Extension == "" && contentEqual(filepath.Join(sourceDir, rel), path)) {

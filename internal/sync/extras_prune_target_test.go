@@ -189,6 +189,26 @@ func TestManagedExtraTargetFiles(t *testing.T) {
 	exts := t.TempDir()
 	writeFile(t, filepath.Join(exts, "upper", "extension.yaml"), "run: [tr, a-z, A-Z]\noutput_ext: toml\n")
 
+	t.Run("copy recorded for another extra", func(t *testing.T) {
+		other, _ := setupExtrasTest(t, map[string]string{"guide.md": "other"})
+		dst := t.TempDir()
+		writeFile(t, filepath.Join(dst, "guide.md"), "other")
+		copies := loadCopyTracker(dst)
+		copies.record("guide.md")
+		copies.recordSourceDir("guide.md", other)
+		if err := copies.save(); err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := ManagedExtraTargetFiles(config.ExtraTargetConfig{}, src, dst, exts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got["guide.md"] {
+			t.Errorf("managed = %v, want guide.md excluded", got)
+		}
+	})
+
 	for _, tc := range []struct {
 		name, content                  string
 		flatten, transform, link, want bool
