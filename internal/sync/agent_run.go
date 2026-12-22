@@ -49,7 +49,7 @@ type AgentTargetResult struct {
 // at path when syncing individual agent files.
 func PrunesAgentLink(mode, path, sourceDir string) bool {
 	mode = EffectiveMode(mode)
-	return (mode == "merge" || mode == "copy") && !shouldReplacePerFileTarget(sourceDir, filepath.Dir(path)) && PrunableLink(path, sourceDir)
+	return (mode == "merge" || mode == "copy") && !utils.SameDir(sourceDir, filepath.Dir(path)) && PrunableLink(path, sourceDir)
 }
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from

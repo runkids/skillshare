@@ -142,6 +142,12 @@ func TestRunAgentSync_CopyPrunesMergeLinks(t *testing.T) {
 }
 
 func TestRunAgentSync_CopyLeavesSourceAlias(t *testing.T) {
+	t.Run("linked target", func(t *testing.T) { checkSourceAlias(t, false) })
+	t.Run("linked source", func(t *testing.T) { checkSourceAlias(t, true) })
+}
+
+func checkSourceAlias(t *testing.T, linkedSource bool) {
+	t.Helper()
 	src, dst := t.TempDir(), filepath.Join(t.TempDir(), "agents")
 	real := filepath.Join(src, "real.md")
 	if err := os.WriteFile(real, []byte("# Agent"), 0644); err != nil {
@@ -153,15 +159,28 @@ func TestRunAgentSync_CopyLeavesSourceAlias(t *testing.T) {
 	if err := os.Symlink(src, dst); err != nil {
 		t.Fatal(err)
 	}
+	if linkedSource {
+		src, dst = dst, src
+	}
 	target := AgentTarget{Name: "claude", Path: dst, Config: config.ResourceTargetConfig{Mode: "copy"}}
-	agents := []resource.DiscoveredResource{{FlatName: "real.md", AbsPath: real}}
+	agents := []resource.DiscoveredResource{{FlatName: "real.md", AbsPath: filepath.Join(src, "real.md")}}
 	if PrunesAgentLink("copy", filepath.Join(dst, "alias.md"), src) {
 		t.Error("diff would prune the source alias")
 	}
+	if _, orphans := ExtensionOutputStatus(dst, src, agents); len(orphans) != 0 {
+		t.Errorf("extension diff would prune %v", orphans)
+	}
 	for _, dry := range []bool{true, false} {
 		r := RunAgentSync([]AgentTarget{target}, agents, AgentRunOptions{Source: src, DryRun: dry, ResolveExtension: noExtension})[0]
-		if !r.Synced || r.SyncErr != nil || r.PruneErr != nil || len(r.Pruned) != 0 {
-			t.Fatalf("dry run %v: unexpected result: %+v", dry, r)
+		if linkedSource {
+			if r.Synced || r.SyncErr == nil || !strings.Contains(r.SyncErr.Error(), "same folder as the source") {
+				t.Errorf("dry run %v: expected shared folder refusal: %+v", dry, r)
+			}
+		} else if !r.Synced || r.SyncErr != nil {
+			t.Errorf("dry run %v: unexpected result: %+v", dry, r)
+		}
+		if r.PruneErr != nil || len(r.Pruned) != 0 {
+			t.Errorf("dry run %v: unexpected result: %+v", dry, r)
 		}
 		if dest, err := os.Readlink(filepath.Join(src, "alias.md")); err != nil || dest != "real.md" {
 			t.Fatalf("source alias changed: %q, %v", dest, err)

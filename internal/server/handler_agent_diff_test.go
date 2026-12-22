@@ -354,3 +354,17 @@ func TestComputeAgentTargetDiff_LeaveSymlinkMode(t *testing.T) {
 		}
 	}
 }
+
+func TestComputeAgentTargetDiff_ExtensionLeavesSourceAlias(t *testing.T) {
+	src, dst := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	if err := os.Symlink(src, dst); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink("gone.md", filepath.Join(src, "alias.md")); err != nil {
+		t.Fatal(err)
+	}
+	items := computeAgentTargetDiff("codex", dst, src, config.ResourceTargetConfig{Extension: "x"}, nil)
+	if len(items) != 0 {
+		t.Fatalf("unexpected diff for source alias: %+v", items)
+	}
+}

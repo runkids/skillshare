@@ -512,3 +512,22 @@ func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestPruneOrphanAgentLinks_CountsRelinkedCopyOnce(t *testing.T) {
+	src, tgt, agents := agentFixture(t)
+	if _, err := SyncAgents(agents, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(tgt, "tutor.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncAgents(agents, src, tgt, "merge", false, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, dry := range []bool{true, false} {
+		removed, err := PruneOrphanAgentLinks(tgt, src, nil, dry)
+		if err != nil || len(removed) != 1 || removed[0] != "tutor.md" {
+			t.Errorf("dry run %v: removed %v, err %v", dry, removed, err)
+		}
+	}
+}

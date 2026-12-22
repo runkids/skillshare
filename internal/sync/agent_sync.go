@@ -343,8 +343,10 @@ func SyncedExtensionOutputs(targetDir string, agents []resource.DiscoveredResour
 // need not load the extension spec.
 func ExtensionOutputStatus(targetDir, sourceDir string, agents []resource.DiscoveredResource) (synced []bool, orphans []string) {
 	synced, orphans = extensionManifestStatus(targetDir, agents)
-	links, _ := pruneAgentSymlinks(targetDir, sourceDir, agents, true)
-	orphans = append(orphans, links...)
+	if !utils.SameDir(sourceDir, targetDir) {
+		links, _ := pruneAgentSymlinks(targetDir, sourceDir, agents, true)
+		orphans = append(orphans, links...)
+	}
 	slices.Sort(orphans)
 	return synced, orphans
 }
@@ -641,9 +643,6 @@ func pruneAgentOutputs(targetDir, sourceDir string, agents []resource.Discovered
 }
 
 func pruneAgentSymlinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, dryRun bool) (removed []string, _ error) {
-	if shouldReplacePerFileTarget(sourceDir, targetDir) {
-		return nil, nil
-	}
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		if os.IsNotExist(err) {
