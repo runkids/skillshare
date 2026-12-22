@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
@@ -77,6 +78,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		printResolutionSummary(resolution)
 		for i, resolved := range resolution.Skills {
+			dest := filepath.Join(sc.Path, resolved.TargetName)
 			if t.Mode == "copy" {
 				if opts.OnProgress != nil {
 					opts.OnProgress(i+1, len(resolution.Skills), resolved.TargetName)
@@ -85,6 +87,9 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				if _, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns); err != nil {
 					return SkillTargetResult{Name: t.Name, Mode: t.Mode, Err: fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)}
 				}
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
+			} else {
+				fmt.Fprintf(DiagOutput, "[dry-run] Would create link: %s -> %s\n", dest, resolved.Skill.SourcePath)
 			}
 			res.Linked = append(res.Linked, resolved.TargetName)
 		}

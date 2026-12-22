@@ -122,7 +122,21 @@ func TestSyncSkillTarget_PreviewLeavingSymlink(t *testing.T) {
 			symlink(t, source, path)
 			target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: path, Exclude: []string{"diary"}}}
 			st := SkillTarget{Name: "claude", Mode: mode, Target: target}
+			var out strings.Builder
+			prev := DiagOutput
+			DiagOutput = &out
+			defer func() { DiagOutput = prev }()
 			preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+			for rel, name := range map[string]string{"notes": "notes", "red/plan": "red__plan"} {
+				src, dest := filepath.Join(source, rel), filepath.Join(path, name)
+				want := "[dry-run] Would create link: " + dest + " -> " + src
+				if mode == "copy" {
+					want = "[dry-run] Would copy: " + src + " -> " + dest
+				}
+				if !slices.Contains(strings.Split(out.String(), "\n"), want) {
+					t.Errorf("missing %q in %q", want, out.String())
+				}
+			}
 			if !IsSymlinkToSource(path, source) {
 				t.Fatal("preview replaced the source link")
 			}
