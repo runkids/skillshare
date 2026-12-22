@@ -43,7 +43,6 @@ targets:
       shared: true
       overflow: "drops the largest entries and keeps their names"
   - name: antigravity-cli
-    aliases: [agy]
     skills:
       global: "~/.gemini/antigravity-cli/skills"
       project: ".agents/skills"

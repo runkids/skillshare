@@ -74,7 +74,7 @@ func TestTrackedHostFallback(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(src, "claude/skills/_team/.git"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{"claude/skills/_team/demo", "_repo/claude/skills/lone"} {
+	for _, rel := range []string{"claude/skills/_team/demo", "_repo/claude/skills/lone", "agy/skills/plain"} {
 		writeSkillMD(t, filepath.Join(src, rel), "# instructions")
 	}
 	skills, err := DiscoverSourceSkills(src)
@@ -82,8 +82,8 @@ func TestTrackedHostFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	for target, want := range map[string][]string{
-		"claude": {"_repo__claude__skills__lone", "claude__skills___team__demo"},
-		"codex":  {"_repo__claude__skills__lone"},
+		"claude": {"_repo__claude__skills__lone", "agy__skills__plain", "claude__skills___team__demo"},
+		"codex":  {"_repo__claude__skills__lone", "agy__skills__plain"},
 	} {
 		got, err := SelectTargetSkills(skills, target, config.ResourceTargetConfig{})
 		if err != nil {

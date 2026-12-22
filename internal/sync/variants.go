@@ -10,6 +10,15 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+// variantAgent names the agent a tracked repo folder stands for. `agy` is local to
+// this layout: as a registry alias it would also restrict ordinary agy/skills folders.
+func variantAgent(dir string) string {
+	if dir == "agy" {
+		dir = "antigravity-cli"
+	}
+	return config.CanonicalTargetName(dir)
+}
+
 // confirmSkillVariants requires a matching suffix under a second canonical
 // agent. Check the source tree so ignoring one peer does not turn the remaining
 // agent's instructions into a shared skill.
@@ -32,7 +41,7 @@ func confirmSkillVariants(skills []DiscoveredSkill, source string) {
 				if !entry.IsDir() || hasVariantParentSkill(filepath.Join(root, entry.Name())) {
 					continue
 				}
-				agent := config.CanonicalTargetName(entry.Name())
+				agent := variantAgent(entry.Name())
 				if agent == "" || agent == sk.VariantAgent {
 					continue
 				}
@@ -70,12 +79,12 @@ func skillVariant(relPath, repo string) (id, agent string) {
 		if parts[i] != "skills" {
 			continue
 		}
-		if agent = config.CanonicalTargetName(parts[i+1]); agent != "" {
+		if agent = variantAgent(parts[i+1]); agent != "" {
 			return repo + "\x00" + strings.Join(parts[:i+1], "/") + "\x00" + strings.Join(parts[i+2:], "/"), agent
 		}
 	}
 	if len(parts) >= 3 && parts[1] == "skills" {
-		if agent = config.CanonicalTargetName(parts[0]); agent != "" {
+		if agent = variantAgent(parts[0]); agent != "" {
 			return repo + "\x00\x00" + strings.Join(parts[1:], "/"), agent
 		}
 	}
