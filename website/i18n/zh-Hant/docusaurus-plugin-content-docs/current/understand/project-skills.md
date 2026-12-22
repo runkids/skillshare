@@ -144,7 +144,7 @@ skillshare init -p --visible
 
 - 既有的 projects 不受影響。
 - 若兩個目錄都存在，`.skillshare/` 優先。
-- 要搬移既有的 project，執行 `mv .skillshare skillshare`，然後執行 `skillshare sync -p` 來修復仍指向舊目錄的 target symlink。若你的 `sources` 設定明確參照了 `.skillshare/`，請在 sync 之前先更新 `config.yaml` 中的路徑。
+- 要搬移既有的 project，執行 `mv .skillshare skillshare`，然後執行 `skillshare sync -p --all` 來修復仍指向舊目錄的 target。若你的 `sources` 設定明確參照了 `.skillshare/`，請在 sync 之前先更新 `config.yaml` 中的路徑。
 
 不加 `--visible` 的 `init -p` 仍會建立 `.skillshare/`。
 

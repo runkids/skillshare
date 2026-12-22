@@ -144,7 +144,7 @@ skillshare init -p --visible
 
 - 现有项目不受影响。
 - 如果两个目录都存在,`.skillshare/` 优先。
-- 要迁移现有项目,运行 `mv .skillshare skillshare`,然后运行 `skillshare sync -p` 来修复仍指向旧目录的 Target 符号链接。如果你的 `sources` 设置显式引用了 `.skillshare/`,请在同步前先更新 `config.yaml` 中的这些路径。
+- 要迁移现有项目,运行 `mv .skillshare skillshare`,然后运行 `skillshare sync -p --all` 来修复仍指向旧目录的 Target。如果你的 `sources` 设置显式引用了 `.skillshare/`,请在同步前先更新 `config.yaml` 中的这些路径。
 
 不带 `--visible` 的 `init -p` 仍会创建 `.skillshare/`。
 
