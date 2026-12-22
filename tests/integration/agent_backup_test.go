@@ -447,24 +447,7 @@ func TestRestore_Agents_DryRun(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 
-			dir := sb.Root
-			var agents, backups string
-			if mode == "-p" {
-				dir = setupProjectWithAgents(t, sb)
-				agents = filepath.Join(dir, ".claude", "agents")
-				backups = filepath.Join(dir, ".skillshare", "backups")
-			} else {
-				agents = createAgentTarget(t, sb, "claude")
-				backups = filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
-				sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  claude:
-    skills:
-      path: ` + sb.CreateTarget("claude") + `
-    agents:
-      path: ` + agents + `
-`)
-			}
+			dir, backups, _, local := setupJSONBackup(t, sb, mode == "-p")
 
 			preview := func(flags ...string) *testutil.Result {
 				args := []string{"restore", "agents", "claude", mode, "--dry-run"}
@@ -477,14 +460,12 @@ targets:
 			const older = "2025-01-01_00-00-00"
 			const latest = "2025-01-02_00-00-00"
 			for _, stamp := range []string{older, latest} {
-				sb.WriteFile(filepath.Join(backups, stamp, "claude-agents", "local.md"), stamp)
+				sb.WriteFile(filepath.Join(backups, stamp, "claude-agents", filepath.Base(local)), stamp)
 			}
 			past := time.Now().Add(-time.Hour)
 			if err := os.Chtimes(filepath.Join(backups, older), past, past); err != nil {
 				t.Fatal(err)
 			}
-			local := filepath.Join(agents, "local.md")
-			sb.WriteFile(local, "current")
 
 			result = preview("--force", "--from", "2025-01-03_00-00-00")
 			result.AssertFailure(t)
@@ -499,7 +480,7 @@ targets:
 			result = preview("--force", "--from", older)
 			result.AssertSuccess(t)
 			result.AssertAnyOutputContains(t, "Would restore claude-agents from backup "+older)
-			if got := sb.ReadFile(local); got != "current" {
+			if got := sb.ReadFile(local); got != backupLocalText {
 				t.Fatalf("preview changed local agent to %q", got)
 			}
 		})
