@@ -497,7 +497,7 @@ Skillshare 從已發行版本中篩選前綴完全相符的標籤，移除前綴
 
 按名稱更新時，`--track release` 會取代已儲存的 ref。僅在前綴相同時比較版本。
 
-共用設定儲存 `track: release` 和選用的 `tag_prefix`，本機記錄儲存 `release_tag`、commit 和摘要。首次同步或策略變更時會解析版本，日常同步保留已安裝的版本。用 `plugin check` 查看候選版本，`plugin update --all` 只安裝一次。查詢失敗、找不到相符版本、標籤指向變更或版本倒退時，該綁定維持原狀，其他更新繼續。
+共用設定儲存 `track: release` 和選用的 `tag_prefix`，本機記錄儲存 `release_tag`、commit 和摘要。首次同步或策略變更時會解析版本，日常同步保留已安裝的版本。用 `plugin check` 查看候選版本，`plugin update --all` 只安裝一次。查詢失敗、找不到相符版本、標籤指向變更或版本倒退時，該綁定維持原狀，其他更新繼續。僅建置中繼資料不同的發行標籤（如 `v1.0.0+1` 和 `v1.0.0+2`）視為同一版本，因此更新可能在它們之間切換；若較新的版本遭撤回，也可能切回較早的版本。
 
 若已安裝的 commit 領先發行版或不在其歷史中，同步與批次更新會暫緩切換。核對兩個 commit 後，將上述指令中的 `--dry-run` 換成預覽提供的 `--revision ID` 再執行。預覽失效後請重新預覽。原生用戶端仍可能要求核准掛鉤。若要停止版本追蹤，移除發行相關參數並執行 `skillshare plugin update kata-codex --target codex --source-ref main`。
 

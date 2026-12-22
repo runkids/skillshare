@@ -60,6 +60,9 @@ outside the release history, sync and bulk update leave it pending. Review both
 commits with the user before repeating the named update with the preview's
 `--revision ID` in place of `--dry-run`. Never substitute the branch on lookup
 failure. A moved tag or downgrade requires a separate decision to pin a SHA.
+Release tags that differ only in build metadata, such as `v1.0.0+1` and
+`v1.0.0+2`, count as the same version, so an update can switch between them,
+including back to an earlier one if the newer is withdrawn.
 A named update with `--source-ref` alone clears release tracking.
 
 Discovery reads the source root for plugin manifests and marketplaces. To use a package
