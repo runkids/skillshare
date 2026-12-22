@@ -488,6 +488,34 @@ func TestPlan_NameResolution(t *testing.T) {
 	}
 }
 
+func TestPlan_CollisionAfterIgnoreRules(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "team__notes")
+	f.skill(t, "draft/notes")
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+
+	t.Run("enabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "draft/*\n")
+		wantRefusal(t, f.plan(t, "team", "draft/notes")[0], CodeNameCollision)
+		f.opts.Force = true
+		forced := f.plan(t, "team", "draft/notes")[0]
+		f.opts.Force = false
+		wantMoved(t, forced)
+	})
+	t.Run("disabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "team/*\n")
+		p := f.plan(t, "team", "draft/notes")[0]
+		wantMoved(t, p)
+		if !strings.Contains(strings.Join(p.Warnings, " "), "team/notes becomes disabled") {
+			t.Errorf("missing disable warning: %v", p.Warnings)
+		}
+	})
+	t.Run("literal", func(t *testing.T) {
+		f.file(t, ".skillignore", "draft/notes\n")
+		wantMoved(t, f.plan(t, "team", "draft/notes")[0])
+	})
+}
+
 func TestPlan_FlatNameCollisionIsForceable(t *testing.T) {
 	f := newFixture(t)
 	f.skill(t, "grp__demo") // a top-level skill already holds the flat name

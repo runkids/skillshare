@@ -188,8 +188,8 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	}
 	refuseBatchConflicts(planned)
 	checkRecords(planned, o)
-	checkTargets(planned, discovered, o)
 	files := readIgnoreFiles(o.SourceDir)
+	checkTargets(planned, discovered, o, files)
 	before := files.matcher(nil)
 	for i := range planned {
 		if planned[i].Err == nil {
@@ -433,7 +433,7 @@ func checkRecords(planned []Planned, o Options) {
 // checkTargets looks at what the new flat names do to each target: a name
 // another skill already has there is a collision (refused unless forced), and
 // an include or exclude rule that no longer decides the same is a warning.
-func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Options) {
+func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Options, files ignoreFiles) {
 	if len(o.Targets) == 0 {
 		return
 	}
@@ -449,20 +449,22 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			if p.Err != nil {
 				continue
 			}
+			maps.Copy(moved, p.renames())
 			for _, s := range p.Skills {
-				moved[s.From] = s.To
 				newPaths[s.To] = true
 			}
 		}
 		if len(moved) == 0 {
 			return
 		}
+		ignored := files.matcher(moved)
 		after := make([]sync.DiscoveredSkill, len(discovered))
 		copy(after, discovered)
 		for i, d := range after {
 			if to, ok := moved[d.RelPath]; ok {
 				// SourcePath stays: the SKILL.md is read from where it still is.
 				after[i].RelPath, after[i].FlatName = to, utils.PathToFlatName(to)
+				after[i].Disabled = ignored.Match(to, true)
 			}
 		}
 		hard, soft := map[int]*Refusal{}, map[int]*Refusal{}
