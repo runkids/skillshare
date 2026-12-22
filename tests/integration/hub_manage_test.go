@@ -191,4 +191,3 @@ func TestHubAdd_GlobalRelativePathResolvesToAbsolute(t *testing.T) {
 		t.Fatalf("expected project hub URL to stay relative, got:\n%s", string(projCfg))
 	}
 }
-
