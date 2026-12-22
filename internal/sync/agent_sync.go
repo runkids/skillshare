@@ -229,14 +229,13 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 			case copies.owns(name):
 				result.Linked = append(result.Linked, name)
 			case force:
-				// Already the source's content: taking it over needs no rewrite,
-				// only the record that lets later syncs update it.
-				if !dryRun {
-					copies.record(name, "")
-				}
 				result.Updated = append(result.Updated, name)
 			default:
 				result.Skipped = append(result.Skipped, name)
+				continue
+			}
+			if !dryRun {
+				copies.record(name, "")
 			}
 			continue
 		case !force && !copies.owns(name):
@@ -325,7 +324,7 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 		stem := strings.TrimSuffix(a.FlatName, filepath.Ext(a.FlatName))
 		stems[stem] = true
 		for key := range copies.m.Managed {
-			if used[key] || strings.TrimSuffix(key, filepath.Ext(key)) != stem {
+			if used[key] || copies.m.SourceDirs[key] != "" || strings.TrimSuffix(key, filepath.Ext(key)) != stem {
 				continue
 			}
 			rel := filepath.FromSlash(key)

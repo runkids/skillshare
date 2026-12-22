@@ -1248,3 +1248,38 @@ func TestPruneOrphanAgents_AfterExtraTakeover(t *testing.T) {
 		})
 	}
 }
+
+func TestExtensionOutputStatus_IgnoresMatchingExtra(t *testing.T) {
+	src, target := setupExtrasTest(t, map[string]string{"guide.txt": "guide"})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "md"}
+	if _, err := syncExtraDir(src, target, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "guide.md", AbsPath: filepath.Join(src, "guide.txt")}}
+	if synced, _ := ExtensionOutputStatus(target, agents); synced[0] {
+		t.Error("converted extra satisfied a missing agent output")
+	}
+}
+
+func TestPruneOrphanAgents_MergeCopyTakesOverIdenticalExtra(t *testing.T) {
+	src, target := setupExtrasTest(t, map[string]string{"guide.txt": "guide"})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "md"}
+	if _, err := syncExtraDir(src, target, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "guide.md")
+	if err := os.WriteFile(path, []byte("GUIDE"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "guide.md", AbsPath: path}}
+	if _, err := syncAgentsMergeCopy(agents, target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := PruneOrphanAgentLinks(target, dir, nil, false); err != nil || len(removed) != 1 {
+		t.Errorf("expected orphaned agent removal, got %v, err %v", removed, err)
+	}
+}
