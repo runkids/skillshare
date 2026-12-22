@@ -129,6 +129,8 @@ describe('Shared file sizes', () => {
       files: [
         { ...shared('house'), tokens: 412 },
         { ...shared('go'), tokens: 380 },
+        { ...shared('empty'), tokens: 0 },
+        { ...shared('lost'), exists: false, tokens: 0 },
       ],
       targets: [
         target('claude', { house: 'synced', go: 'synced' }),
@@ -138,12 +140,17 @@ describe('Shared file sizes', () => {
         target('opencode', { house: 'modified', go: 'not synced' }),
         // A hint that does not name go leaves it named on its own.
         target('universal', { house: 'drift', go: 'modified' }),
+        // Attached files with nothing synced total 0.
+        target('windsurf', { house: 'drift' }),
       ],
       file_links: true,
     });
     renderAt('/extras?tab=instructions&file=house');
 
     expect(await screen.findByRole('button', { name: /house.*~412 tokens/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /empty.*~0 tokens/ })).toBeTruthy();
+    // A missing source has nothing to measure.
+    expect(screen.getByRole('button', { name: /lost/ }).textContent).not.toContain('tokens');
     // go is not the selected file, and still counts.
     const note = (name: string) =>
       screen
@@ -152,8 +159,11 @@ describe('Shared file sizes', () => {
         .querySelector('p')?.textContent;
     expect(note('claude')).toBe('~792 tokens from shared files · Also uses go');
     expect(note('gemini')).toBe('~412 tokens from shared files · Also uses go (drift)');
-    expect(note('opencode')).toBe('Also uses go (not synced)');
-    expect(note('universal')).toBe('go: modified · The import line is gone; a sync adds it back.');
+    expect(note('opencode')).toBe('~0 tokens from shared files · Also uses go (not synced)');
+    expect(note('universal')).toBe(
+      '~0 tokens from shared files · go: modified · The import line is gone; a sync adds it back.',
+    );
+    expect(note('windsurf')).toMatch(/^~0 tokens from shared files · /);
     expect(note('codex')).toBeUndefined();
   });
 });

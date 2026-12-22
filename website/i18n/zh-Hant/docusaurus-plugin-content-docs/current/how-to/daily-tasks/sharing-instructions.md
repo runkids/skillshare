@@ -382,7 +382,7 @@ project mode 的 import 使用相對於 target 檔案的路徑，因此移動 re
 要把同一份檔案放到 repository 裡的多個地方，例如 `./.gemini/GEMINI.md` 和 `./docs/ai/instructions.md`，
 請使用分頁底部的 **共用檔**。共用檔案是單一檔案 extra：它唯一的一份放在 `.skillshare/extras/<name>/`，
 並跟著專案一起 commit。**新增共用檔** 會建立它，每張卡片列出它的位置，並提供和
-[其他位置](#other-locations)相同的 **新增位置**、模式選單、狀態與 **移除**。卡片也會顯示檔案的估計 token 數，上方每個 target 列會顯示其已同步共用檔案的合計。在專案中的差異：
+[其他位置](#other-locations)相同的 **新增位置**、模式選單、狀態與 **移除**。卡片也會顯示檔案的估計 token 數，上方每個 target 列會顯示其已同步共用檔案的合計（如果它讀取 `./AGENTS.md`，也包含放在那裡的檔案）。在專案中的差異：
 
 - **資料夾** 是相對於專案根目錄的路徑；根目錄本身用 `.`。專案以外的路徑，例如 `../notes` 或 `~/notes`，
   會被拒絕。

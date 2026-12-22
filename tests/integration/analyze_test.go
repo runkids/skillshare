@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -228,8 +229,13 @@ func TestAnalyze_ProjectMode(t *testing.T) {
 		"SKILL.md": "---\nname: proj-skill\ndescription: project skill\n---\n# Project",
 	})
 
+	// claude, gemini and codebuddy read ./AGENTS.md by import, link and fallback;
+	// qwen's own file hides it.
 	sb.WriteFile(filepath.Join(projectDir, ".skillshare", "config.yaml"), `targets:
   - claude
+  - codebuddy
+  - gemini
+  - qwen
 extras:
   - name: house
     file: AGENTS.md
@@ -237,15 +243,25 @@ extras:
       - path: .
         as: CLAUDE.md
         mode: import
+      - path: .
+        mode: prepend
+  - name: team
+    file: AGENTS.md
+    targets:
+      - path: .
+        mode: prepend
   - name: folder
     file: AGENTS.md
     targets:
       - path: sub
         mode: copy
 `)
-	for _, name := range []string{"house", "folder"} {
+	for _, name := range []string{"house", "team", "folder"} {
 		sb.WriteFile(filepath.Join(projectDir, ".skillshare", "extras", name, "AGENTS.md"), "abcdefgh")
 	}
+	sb.WriteFile(filepath.Join(projectDir, "CLAUDE.md"), "@AGENTS.md\n")
+	sb.WriteFile(filepath.Join(projectDir, "QWEN.md"), "own\n")
+	sb.CreateSymlink("AGENTS.md", filepath.Join(projectDir, "GEMINI.md"))
 	sb.RunCLIInDir(projectDir, "sync", "extras", "-p").AssertSuccess(t)
 	result := sb.RunCLIInDir(projectDir, "analyze", "-p", "--no-tui")
 	result.AssertSuccess(t)
@@ -261,13 +277,27 @@ extras:
 		Instructions []struct {
 			Name   string
 			Tokens int `json:"estimated_tokens"`
+			Files  []struct{ Name, Status string }
 		}
 	}
 	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Files) != 2 || report.Files[1].Name != "folder" || report.Files[1].Tokens != 2 || len(report.Instructions) != 1 || report.Instructions[0].Name != "claude" || report.Instructions[0].Tokens != 2 {
-		t.Errorf("unexpected project instructions: %+v", report)
+	if len(report.Files) != 3 || report.Files[2].Name != "folder" || report.Files[2].Tokens != 2 {
+		t.Errorf("unexpected project instruction files: %+v", report.Files)
+	}
+	var got []string
+	for _, target := range report.Instructions {
+		got = append(got, fmt.Sprintf("%s %d %v", target.Name, target.Tokens, target.Files))
+	}
+	// house is attached to CLAUDE.md and ./AGENTS.md, and counts once.
+	want := []string{
+		"claude 4 [{house synced} {team synced}]",
+		"codebuddy 4 [{house synced} {team synced}]",
+		"gemini 4 [{house synced} {team synced}]",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("project instructions = %q, want %q", got, want)
 	}
 }
 

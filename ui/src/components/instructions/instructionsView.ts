@@ -240,15 +240,24 @@ export const sharedTokens = (target: SharedInstructionsTarget, files: SharedInst
   return files.reduce((sum, f) => (synced.includes(f.name) ? sum + (f.tokens ?? 0) : sum), 0);
 };
 
-/** Estimated tokens of the shared files synced into one of a project's files, such as CLAUDE.md. */
-export const projectFileTokens = (files: SharedInstructionsFile[], file: string) =>
-  files.reduce(
-    (sum, f) =>
-      f.locations?.some((l) => l.status === 'synced' && locationLabel(l, true) === `./${file}`)
-        ? sum + (f.tokens ?? 0)
-        : sum,
-    0,
-  );
+/**
+ * Estimated tokens of the shared files synced into a project target's own file, such as CLAUDE.md,
+ * and into ./AGENTS.md when the target reads that too; undefined when none is attached to either.
+ */
+export const projectFileTokens = (
+  files: SharedInstructionsFile[],
+  file: string,
+  readsAgents: boolean,
+) => {
+  const paths = [`./${file}`, ...(readsAgents ? ['./AGENTS.md'] : [])];
+  let total: number | undefined;
+  for (const f of files) {
+    const at = f.locations?.filter((l) => paths.includes(locationLabel(l, true)));
+    if (at?.length)
+      total = (total ?? 0) + (at.some((l) => l.status === 'synced') ? (f.tokens ?? 0) : 0);
+  }
+  return total;
+};
 
 /** A token estimate as shown, such as "~1,412 tokens". */
 export const tokenEstimate = (n: number, t: ReturnType<typeof useT>, locale: Locale) =>

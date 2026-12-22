@@ -45,24 +45,22 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 	if opts.filter != "" || len(shared) == 0 {
 		return out
 	}
-	paths := make(map[string]string)
+	paths := make(map[string][]string)
 	for name, target := range targets {
 		if it, ok := config.TargetInstructions(name, target, root != ""); ok {
-			paths[name] = instructions.Resolve(it, root).Path
+			paths[name] = []string{instructions.Resolve(it, root).Path}
+			if root != "" && instructions.ProjectReach(root, name, it).Reads {
+				paths[name] = append(paths[name], filepath.Join(root, instructions.AgentsFile))
+			}
 		}
 	}
 	if root == "" {
 		for _, rider := range config.InstructionRiders("universal", targets) {
-			paths[rider.Name] = rider.Path
+			paths[rider.Name] = []string{rider.Path}
 		}
 	}
-	sources := make(map[string]config.ExtraConfig)
-	for _, extra := range shared {
-		sources[extra.Name] = extra
-	}
-	estimate := func(name string) analyzeInstructionFile {
-		extra := sources[name]
-		f := analyzeInstructionFile{Name: name}
+	estimate := func(extra config.ExtraConfig) analyzeInstructionFile {
+		f := analyzeInstructionFile{Name: extra.Name}
 		if data, err := os.ReadFile(filepath.Join(res.SourceDir(extra), extra.File)); err == nil {
 			size := tokens.Estimate(string(data))
 			f.EstimatedTokens = &size
@@ -76,12 +74,14 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 			continue
 		}
 		target := analyzeInstructionTarget{Name: name}
-		for _, a := range instructions.Assignments(shared, paths[name], res) {
-			f := estimate(a.Name)
-			f.Status = a.Status
-			target.Files = append(target.Files, f)
-			if f.Status == "synced" && f.EstimatedTokens != nil {
-				target.EstimatedTokens += *f.EstimatedTokens
+		for _, extra := range shared {
+			if status := attachedStatus(extra, paths[name], res); status != "" {
+				f := estimate(extra)
+				f.Status = status
+				target.Files = append(target.Files, f)
+				if f.Status == "synced" && f.EstimatedTokens != nil {
+					target.EstimatedTokens += *f.EstimatedTokens
+				}
 			}
 		}
 		if len(target.Files) > 0 {
@@ -90,10 +90,24 @@ func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver,
 	}
 	if opts.targetName == "" {
 		for _, extra := range shared {
-			out.Files = append(out.Files, estimate(extra.Name))
+			out.Files = append(out.Files, estimate(extra))
 		}
 	}
 	return out
+}
+
+// attachedStatus is "" when extra is attached to none of paths, else its sync status:
+// synced if it is at any of them, so a file reached twice counts once.
+func attachedStatus(extra config.ExtraConfig, paths []string, res instructions.Resolver) string {
+	status := ""
+	for _, path := range paths {
+		for _, a := range instructions.Assignments([]config.ExtraConfig{extra}, path, res) {
+			if status != "synced" {
+				status = a.Status
+			}
+		}
+	}
+	return status
 }
 
 func (f analyzeInstructionFile) description() string {

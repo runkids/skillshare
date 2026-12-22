@@ -175,7 +175,7 @@ Shared instruction files
     go      ~380 tokens (drift, not in total)
 ```
 
-target의 합계에는 동기화된 파일만 포함되며, 나머지는 상태가 함께 표시됩니다. 소스를 읽을 수 없는 파일은 숫자 없이 상태만 표시됩니다. target 자체의 지침 내용, 공유 파일이 import하는 파일, rules 폴더는 집계하지 않습니다. target 인수를 주면 skill이 없는 target이라도 그 target의 파일만 나열합니다. global 모드에서는 자체 target 없이 `universal`을 통해 skill을 읽는 도구(예: Codex)도 공유 파일이 연결되어 있으면 나열되지만, target 인수로 지정할 수는 없습니다.
+target의 합계에는 동기화된 파일만 포함되며, 나머지는 상태가 함께 표시됩니다. 프로젝트에서 import 줄, 링크 또는 대체 읽기로 `./AGENTS.md`를 읽는 target에는 그곳에 둔 파일도 포함되며, 양쪽에 둔 파일은 한 번만 집계합니다. 소스를 읽을 수 없는 파일은 숫자 없이 상태만 표시됩니다. target 자체의 지침 내용, 공유 파일이 import하는 파일, rules 폴더는 집계하지 않습니다. target 인수를 주면 skill이 없는 target이라도 그 target의 파일만 나열합니다. global 모드에서는 자체 target 없이 `universal`을 통해 skill을 읽는 도구(예: Codex)도 공유 파일이 연결되어 있으면 나열되지만, target 인수로 지정할 수는 없습니다.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 

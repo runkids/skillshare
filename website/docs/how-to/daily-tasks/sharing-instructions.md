@@ -497,7 +497,8 @@ shared file is a single-file extra: its one copy lives in
 creates it, and each card lists its locations with the same **Add location**, mode
 picker, status and **Remove** as [Other locations](#other-locations). The card also shows
 the file's estimated size in tokens, and each target row above shows the total of its
-synced shared files. Differences in a project:
+synced shared files, including those in `./AGENTS.md` if it reads that file.
+Differences in a project:
 
 - **Folder** is relative to the project root; use `.` for the root itself. A path
   outside the project, such as `../notes` or `~/notes`, is refused.

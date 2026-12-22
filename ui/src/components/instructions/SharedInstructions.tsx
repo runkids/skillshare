@@ -190,7 +190,7 @@ export default function SharedInstructions({
                       <span className="min-w-0 flex-1 truncate font-mono text-[13.5px] font-semibold">
                         {f.name}
                       </span>
-                      {!!f.tokens && (
+                      {f.exists && f.tokens !== undefined && (
                         <span className="shrink-0 text-[12px] text-ink-3">
                           {tokenEstimate(f.tokens, t, locale)}
                         </span>
@@ -721,14 +721,14 @@ function FilePanel({
           const left = tg.assigned.filter(
             (x) => x.name !== name && x.status !== 'synced' && !said.includes(nameWithStatus(x)),
           );
-          const sized = tokens > 0 || left.length > 0;
+          const sized = tg.assigned.length > 0;
           const note = (sized || hint) && (
             <>
-              {tokens > 0 &&
+              {sized &&
                 t('instructions.shared.fromShared', {
                   amount: tokenEstimate(tokens, t, locale),
                 })}
-              {left.map((x, i) => `${tokens > 0 || i > 0 ? ' · ' : ''}${x.name}: ${x.status}`)}
+              {left.map((x) => ` · ${x.name}: ${x.status}`)}
               {sized && hint && ' · '}
               {hint && (
                 <span

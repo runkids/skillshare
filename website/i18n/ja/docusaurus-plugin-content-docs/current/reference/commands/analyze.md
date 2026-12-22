@@ -190,7 +190,7 @@ Shared instruction files
     go      ~380 tokens (drift, not in total)
 ```
 
-Target の合計に数えるのは同期済みのファイルだけで、それ以外にはステータスが付きます。ソースを読み取れないファイルは、数値なしでステータスだけが表示されます。Target 自身の指示の内容、共有ファイルが import するファイル、rules フォルダーは数えません。Target 引数を付けると、Skill がない Target でも、その Target のファイルだけが表示されます。global モードでは、自身の Target がなく `universal` 経由で Skill を読むツール（Codex など）も、共有ファイルが接続されていれば表示されますが、Target 引数には指定できません。
+Target の合計に数えるのは同期済みのファイルだけで、それ以外にはステータスが付きます。プロジェクトでは、import 行、リンク、フォールバックを通じて `./AGENTS.md` を読む Target には、そこに置いたファイルも含まれ、両方に置いたファイルは 1 回だけ数えます。ソースを読み取れないファイルは、数値なしでステータスだけが表示されます。Target 自身の指示の内容、共有ファイルが import するファイル、rules フォルダーは数えません。Target 引数を付けると、Skill がない Target でも、その Target のファイルだけが表示されます。global モードでは、自身の Target がなく `universal` 経由で Skill を読むツール（Codex など）も、共有ファイルが接続されていれば表示されますが、Target 引数には指定できません。
 
 ### MCP ツール定義 {#mcp-tool-definitions}
 

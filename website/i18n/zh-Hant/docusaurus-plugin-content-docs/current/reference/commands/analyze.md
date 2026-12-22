@@ -190,7 +190,7 @@ Shared instruction files
     go      ~380 tokens (drift, not in total)
 ```
 
-target 的合計只計入已同步的檔案，其他檔案會標出狀態。來源檔無法讀取時，只顯示狀態，不顯示數字。target 自己的指令內容、共用檔案匯入的檔案，以及 rules 資料夾都不計入。加上 target 參數時，只列出該 target 的檔案，即使它沒有 skill。在 global mode 中，沒有自己的 target、而是透過 `universal` 讀取 skills 的工具（例如 Codex），只要接上了共用檔案也會列出，但不能當作 target 參數。
+target 的合計只計入已同步的檔案，其他檔案會標出狀態。在專案中，透過 import 行、連結或回退讀取 `./AGENTS.md` 的 target 也會包含放在那裡的檔案，兩處都放的檔案只計一次。來源檔無法讀取時，只顯示狀態，不顯示數字。target 自己的指令內容、共用檔案匯入的檔案，以及 rules 資料夾都不計入。加上 target 參數時，只列出該 target 的檔案，即使它沒有 skill。在 global mode 中，沒有自己的 target、而是透過 `universal` 讀取 skills 的工具（例如 Codex），只要接上了共用檔案也會列出，但不能當作 target 參數。
 
 ### MCP 工具定義 {#mcp-tool-definitions}
 

@@ -176,7 +176,7 @@ Shared instruction files
     go      ~380 tokens (drift, not in total)
 ```
 
-A target's total counts only its synced files; the others show their status. A file whose source cannot be read shows its status and no number. The target's own instruction text, files a shared file imports and rules folders are never counted. With a target argument, only that target's files are listed, even if it has no skills. In global mode, a tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is attached to it, but cannot be the target argument.
+A target's total counts only its synced files; the others show their status. In a project, a target that reads `./AGENTS.md` through an import line, a link or its fallback also gets the files put there, and a file put in both counts once. A file whose source cannot be read shows its status and no number. The target's own instruction text, files a shared file imports and rules folders are never counted. With a target argument, only that target's files are listed, even if it has no skills. In global mode, a tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is attached to it, but cannot be the target argument.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 

@@ -103,7 +103,7 @@ export default function ProjectInstructions({
             <div className="ss-r text-[13px] text-ink-3">{t('instructions.project.noTargets')}</div>
           )}
           {data.targets.map((r) => {
-            const tokens = projectFileTokens(shared.data?.files ?? [], r.file);
+            const tokens = projectFileTokens(shared.data?.files ?? [], r.file, r.reads);
             return (
               <div key={r.target} className="ss-r !min-h-[52px]">
                 <AgentTile target={r.target} />
@@ -117,7 +117,7 @@ export default function ProjectInstructions({
                       file: `./${r.file}`,
                     })}
                   </span>
-                  {tokens > 0 && (
+                  {tokens !== undefined && (
                     <span className="text-[12px] text-ink-3">
                       {t('instructions.shared.fromShared', {
                         amount: tokenEstimate(tokens, t, locale),

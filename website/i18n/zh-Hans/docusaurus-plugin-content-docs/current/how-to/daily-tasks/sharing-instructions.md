@@ -391,7 +391,7 @@ project mode 的 import 使用相对于 target 文件的路径，因此移动 re
 要把同一份文件放到 repository 中的多个位置，例如 `./.gemini/GEMINI.md` 和 `./docs/ai/instructions.md`，
 请使用标签页底部的 **共享文件**。共享文件是单文件 extra：它唯一的一份存放在 `.skillshare/extras/<name>/`，
 并随项目一起 commit。**新建共享文件** 会创建它，每张卡片列出它的位置，并提供与
-[其他位置](#other-locations)相同的 **添加位置**、模式选择器、状态和 **移除**。卡片还会显示文件的估算 token 数，上方每个 target 行会显示其已同步共享文件的合计。在项目中的区别：
+[其他位置](#other-locations)相同的 **添加位置**、模式选择器、状态和 **移除**。卡片还会显示文件的估算 token 数，上方每个 target 行会显示其已同步共享文件的合计（如果它读取 `./AGENTS.md`，也包含放在那里的文件）。在项目中的区别：
 
 - **文件夹** 是相对于项目根目录的路径；根目录本身用 `.`。项目之外的路径，例如 `../notes` 或 `~/notes`，
   会被拒绝。

@@ -202,7 +202,9 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
               {t(plural('instructions.locations.count', locations.length), {
                 count: locations.length,
               })}
-              {!!file.tokens && ` · ${tokenEstimate(file.tokens, t, locale)}`}
+              {file.exists &&
+                file.tokens !== undefined &&
+                ` · ${tokenEstimate(file.tokens, t, locale)}`}
             </span>
           </span>
           <span className="truncate font-mono text-[12px] text-ink-3" title={file.path}>

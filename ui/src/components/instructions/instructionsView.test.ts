@@ -143,9 +143,21 @@ describe('shared file sizes', () => {
       at(8, '.github', 'copilot-instructions.md'),
       { tokens: 16 } as SharedInstructionsFile, // Older servers omit locations.
     ];
-    expect(projectFileTokens(project, 'CLAUDE.md')).toBe(792);
-    expect(projectFileTokens(project, '.github/copilot-instructions.md')).toBe(8);
-    expect(projectFileTokens(project, 'GEMINI.md')).toBe(0);
+    expect(projectFileTokens(project, 'CLAUDE.md', false)).toBe(792);
+    expect(projectFileTokens(project, '.github/copilot-instructions.md', false)).toBe(8);
+    // Nothing is attached there, which is not a total of 0.
+    expect(projectFileTokens(project, 'GEMINI.md', false)).toBeUndefined();
+    const drifted = [at(1, '.', 'CLAUDE.md', 'drift')];
+    expect(projectFileTokens(drifted, 'CLAUDE.md', false)).toBe(0);
+
+    // A target that reads ./AGENTS.md too gets its files, each counted once.
+    const both = {
+      tokens: 32,
+      locations: [...at(0, '.').locations!, ...at(0, '.', 'AGENTS.md').locations!],
+    } as SharedInstructionsFile;
+    expect(projectFileTokens([...project, both], 'CLAUDE.md', true)).toBe(828);
+    expect(projectFileTokens(project, 'GEMINI.md', true)).toBe(4);
+    expect(projectFileTokens(project, 'AGENTS.md', true)).toBe(4);
   });
 });
 
