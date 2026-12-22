@@ -5,96 +5,114 @@
 Issue: [#934](https://github.com/runkids/skillshare/issues/934).
 
 The web UI shows targets on the machine it runs on. Someone who runs Skillshare
-on several machines cannot see in one place which skills reached which
-targets, because a project target can exist on only one of those machines.
+on several machines cannot see in one place which skills reached which targets,
+because a project target can exist on only one of those machines.
 
-What the configuration selects is also not proof that a skill was delivered.
-The sync matrix (`internal/server/handler_sync_matrix.go`) reports `synced`
-from filter rules alone, so it describes what is wanted, not what happened.
-Evidence of delivery is in each target's `.skillshare-manifest.json`
-(`internal/sync/manifest.go`): `symlink` for a link made in merge mode, or a
-SHA-256 checksum for a copy. That file exists only on the machine that holds
-the target.
+Selecting a skill is also not proof that it was delivered. The sync matrix
+(`internal/server/handler_sync_matrix.go`) reports `synced` when the selection
+rules choose a skill, without looking in the target.
 
-Git or Syncthing can carry files between machines, but on their own they
-cannot show which project target received a skill.
+What a target can show depends on its sync mode:
+
+| Mode | Evidence on disk |
+|---|---|
+| merge | A link per skill, recorded as `symlink` in the target's `.skillshare-manifest.json` |
+| copy | A folder per skill, recorded with a SHA-256 checksum in the same file |
+| symlink | The target folder is itself a link to the skill source; there is no manifest |
+
+A manifest record says what a sync did, not what is there now. If someone
+deletes a skill's link or copy, its record stays at least until the next sync.
+In merge mode it stays even after that if the skill has also left the source.
 
 ## Proposed Solution
 
-A standalone, read-only companion that sits outside Skillshare core, following
-the companion direction discussed in #239. It adds no Skillshare command,
-server endpoint, package or configuration field, and does not commit
-Skillshare to maintaining federation.
+A standalone, read-only companion outside Skillshare core, in line with the
+companion direction discussed in #239. It changes no Skillshare command, server
+endpoint, package or configuration field.
 
-It has two parts:
+- The **exporter** runs on each machine and writes a small, versioned JSON
+  snapshot of the targets its owner lists.
+- The **consumer** runs anywhere, reads the snapshots given to it and prints
+  one report.
 
-- **Exporter**, run on each machine by its owner. It turns one explicitly
-  supplied description of that machine's targets and manifest evidence into a
-  small, versioned JSON snapshot. It does not discover files or read
-  Skillshare configuration by itself.
-- **Consumer**, run anywhere. It reads snapshots the operator has copied to it
-  and prints one report per skill, project alias and machine.
+### Exporter
 
-Each entry in the report has one of three states:
+The exporter does nothing until the machine's owner writes a setup file with:
 
-| State | Meaning |
-|---|---|
-| `applied` | A manifest entry or a link the caller verified shows the skill is in the target |
-| `configured` | The skill is wanted, but no evidence shows it was delivered |
-| `unknown` | Evidence is missing, unreadable or ambiguous |
+- an alias for the machine;
+- each target to export: its folder, its skill source folder, and aliases for
+  its project and its tool;
+- the skills wanted in that target: each one's folder in the source, its entry
+  name in the target (which depends on the target's naming setting) and its
+  alias.
 
-Wanting a skill never produces `applied`. The consumer passes recorded states
-through unchanged and never upgrades one from another.
+It reads only those targets, checks them on disk during the export, and does
+not read Skillshare's configuration. Each listed skill gets the first state
+that fits:
 
-Freshness is reported separately from state. A snapshot is `fresh` or `stale`
-by its age, or `unknown` when the snapshot's time is too far ahead of the
-reader's clock to judge. A machine the operator expects but has supplied no
-snapshot for is reported `missing`, which is different from a machine that
-sent a snapshot with no matching deployment.
+| Order | State | Rule |
+|---|---|---|
+| 1 | `unknown` | The check could not be made: the target folder or skill source folder is absent or unreadable; or the entry exists but cannot be read; or the target folder is not a link to the source, the entry is a real folder, and the manifest is absent or unreadable |
+| 2 | `applied` | The target folder links to the source and the skill is there; or the entry links to that skill in the source; or the entry is a real folder with a checksum in the manifest |
+| 3 | `configured` | The check was made and found neither: no such entry, a link that is broken or leads elsewhere, or a folder the manifest does not record as a copy |
 
-### Opt-in aliases
+A manifest record alone never gives `applied`. For a copy, `applied` means the
+folder is present, not that its content is current or unedited.
 
-Export is off until the machine's owner turns it on, and a project is exported
-only when the owner gives it an alias. Unlisted projects are left out
-entirely.
+Every published name comes from the setup file. A target, project, tool or
+skill without an alias is left out and never stops the export. Snapshots have
+no field for paths, usernames, hostnames, repository names or skill contents. Aliases
+must match `[A-Za-z][A-Za-z0-9_-]{0,63}`, which rules out paths, URLs and email
+addresses. An alias can still be a real name, so the owner decides what to show.
 
-Snapshots carry only aliases: no paths, usernames, hostnames, repository names
-or skill contents. Every label (machine, skill, project, harness) must match
-one grammar, `[A-Za-z][A-Za-z0-9_-]{0,63}`, so a path, hostname, URL or email
-address cannot pass as one. A name that fits the grammar can still be a real
-name, so the owner chooses what to publish. The exporter refuses the whole
-export, rather than writing part of it, if an output value matches an input
-path or the machine's hostname, username or home directory.
+### Consumer
 
-The consumer accepts only machines and labels listed in a registry the operator
-owns. That registry says which machines are expected; it is not
-authentication or enrollment.
+The operator passes the snapshot files and the expected machine aliases as
+arguments. An expected machine without a snapshot is `missing`. A machine with
+a snapshot but no entry for the skill shows `no matching deployment`.
 
-Both programs reject malformed input, unknown fields, duplicate JSON keys and
-duplicate entries, and produce no partial output.
+The consumer never changes a recorded state; it shows age separately. A
+snapshot's time is when its export started. By the reader's
+clock it is `stale` when more than 24 hours old, or more than the limit the
+operator passes instead, and `fresh` otherwise. A time more than five minutes in the future is shown as
+`clock error`.
 
-### Transport
+The consumer refuses a snapshot version it does not know, a machine that is not
+expected, and two snapshots for one machine. Both programs refuse malformed
+input, unknown fields and duplicate entries, and then write no output.
 
-Snapshots are plain files the operator moves by any means (copying, Git,
-Syncthing). The first version has no network listener, enrollment, credentials
-or new sync protocol.
+Snapshots are plain files, moved by copying, Git or Syncthing. There is no
+network listener, enrollment, credentials or new sync protocol.
 
-### Acceptance
+### Example report
 
-Using only invented fixtures: one project target exists only on machine A and
-another only on machine B. One report shows both, keeps `configured` and
-`applied` apart, and makes a stale snapshot and a missing machine obvious.
+All names are invented. The `garden` target exists only on `laptop`, and
+`kiosk` only on `desktop`.
+
+```text
+skill: review-notes
+
+MACHINE   PROJECT  TOOL    STATE                   SNAPSHOT
+laptop    garden   claude  applied                 fresh (2 hours)
+desktop   kiosk    codex   configured              fresh (1 hour)
+workshop  atlas    claude  applied                 stale (9 days)
+attic     -        -       -                       missing
+studio    -        -       no matching deployment  fresh (3 hours)
+```
 
 ## Alternatives Considered
 
-- **Bidirectional federation in core**: each Skillshare instance would query
-  the others. This needs a listener, trust between machines and a protocol
-  Skillshare would have to maintain. Out of scope for this proposal.
-- **Extending the web UI to remote hosts**: same transport and trust cost, and
-  it couples the dashboard to machines it cannot see.
+- **Running `skillshare diff` on each machine**: needs no new tool, but gives
+  one report per machine to compare by hand. Its `--json` output lists
+  differences only and can leave out a skill that was skipped for an invalid
+  name, so a skill it does not list is not proven present.
+- **[Livery](https://github.com/bowd/livery)**, linked in a comment on #934:
+  shows items across machines, but reads each one live over SSH. This proposal
+  needs no remote access and can report a machine that is offline.
+- **Federation in core, or a web UI for remote hosts**: needs a listener, trust
+  between machines and a protocol Skillshare would have to maintain.
 - **Sharing configuration through Git or Syncthing only**: shows what each
   machine wants, not what it received.
-- **Reading the sync matrix**: describes filter results, not delivery.
 
 ## Scope
 
@@ -102,33 +120,12 @@ another only on machine B. One report shows both, keeps `configured` and
 - [ ] Medium (3-10 files, 200-500 lines)
 - [x] Large (10+ files, 500+ lines)
 
-The estimate is for the companion and its tests, which live outside Skillshare
-core. No Skillshare Go package, command, dashboard page or configuration file
-changes.
+The estimate covers the companion and its tests, not Skillshare core. Tests
+would use invented fixtures; the design has not been tried on real machines.
 
 ## Open Questions
 
 1. **Where should the companion live?** A separate repository, or a `contrib/`
    directory that Skillshare does not build, import or run?
-2. **Skill names that do not fit the alias grammar.** Skillshare flat names
-   can start with `_` (skills from tracked repositories), can start with a
-   digit, and can exceed 64 characters when nested names are joined with
-   `__`. Under the current grammar, one such name in a manifest stops the
-   whole export, even when no target wants that skill. Options:
-   - an explicit mapping, owned by the machine's owner, from real flat names
-     to published aliases, with unmapped names left out of the snapshot;
-   - widening the grammar to allow a leading `_` and longer names, which
-     publishes more of the real name.
-
-   The proposal leans towards the explicit mapping. Which would you accept?
-3. **Gathering the exporter input.** The exporter needs a description of the
-   machine's targets and manifests. Should a later version read this from
-   Skillshare (for example a read-only `--json` output), or should that stay
-   with the caller so the companion never reads Skillshare state directly?
-4. **Signing.** Snapshots are unsigned, so anyone who can write a snapshot file
-   can claim any state for a registered machine. Is that acceptable for a
-   first, file-only version?
-
-Nothing here has been validated against a real fleet of machines. Any
-reference implementation offered with this proposal would be tested only with
-invented fixtures.
+2. **Are unsigned snapshots acceptable for a first version?** Anyone who can
+   write a snapshot file can claim any state for an expected machine.
