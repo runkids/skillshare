@@ -637,10 +637,10 @@ This applies only if skillshare created `~/forge`. If Forge has always used `~/f
 4. Sync again:
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
-If you changed a path under `extras`, also run `skillshare sync extras`.
+If you changed a path under `extras`, also run `skillshare sync extras -g`.
 
 ### `skill name 'X' is defined in multiple places`
 

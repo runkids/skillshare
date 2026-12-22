@@ -600,10 +600,10 @@ skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원�
 4. 다시 sync하세요.
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
-`extras`의 경로를 바꿨다면 `skillshare sync extras`도 실행하세요.
+`extras`의 경로를 바꿨다면 `skillshare sync extras -g`도 실행하세요.
 
 ### `skill name 'X' is defined in multiple places`
 

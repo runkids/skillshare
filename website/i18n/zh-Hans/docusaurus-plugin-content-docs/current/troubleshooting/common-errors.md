@@ -600,10 +600,10 @@ skillshare sync --force
 4. 重新同步：
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
-如果改了 `extras` 下的路径，还要执行 `skillshare sync extras`。
+如果改了 `extras` 下的路径，还要执行 `skillshare sync extras -g`。
 
 ### `skill name 'X' is defined in multiple places`
 

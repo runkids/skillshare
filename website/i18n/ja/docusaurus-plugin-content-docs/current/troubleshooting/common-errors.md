@@ -647,10 +647,10 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 4. もう一度 Sync します。
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
-`extras` のパスを変更した場合は、`skillshare sync extras` も実行してください。
+`extras` のパスを変更した場合は、`skillshare sync extras -g` も実行してください。
 
 ### `skill name 'X' is defined in multiple places`
 
