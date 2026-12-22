@@ -243,8 +243,8 @@ func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
 		}
 		src, _ := setupExtrasTest(t, map[string]string{"guide/chapter.md": "chapter"})
 		r, err = syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
-		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "not a directory") {
-			t.Errorf("want not a directory, got %+v, %v", r, err)
+		if err != nil || len(r.Errors) != 1 || !strings.Contains(r.Errors[0], "failed to create parent dir") {
+			t.Errorf("want parent directory error, got %+v, %v", r, err)
 		}
 		if data, err := os.ReadFile(filepath.Join(tgt, "guide")); err != nil || string(data) != "extension" {
 			t.Fatalf("extension output = %q, %v", data, err)
