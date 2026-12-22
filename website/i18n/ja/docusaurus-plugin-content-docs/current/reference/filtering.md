@@ -108,7 +108,7 @@ Tracked repo は、上の2つの配置のどちらでも Agent 別の指示を�
 
 **symlink:** ディレクトリ全体が公開されるため、バリアントの振り分けは適用できません。Agent ごとの選択には merge/copy を使ってください。同じ出力ディレクトリを共有する Target 間でも異なる選択を分離できず、既存のパス重複診断が適用されます。Source ファイルは変更しませんが、従来の prefixed copy 命名ではコピーの `name:` が書き換わる場合があります。Sparse checkout は行いません。
 
-アップグレード後の最初の merge/copy sync は、以前 Target に配置したコピーのうち、自動ルーティングで選ばれなくなったものを削除します。自分の Agent 用のコピーがない Target からは、すべてのコピーが削除されます。CLI/サーバーは dry-run でも警告します。Source ファイルは残ります。
+アップグレード後の最初の merge/copy sync は、以前 Target に配置したコピーのうち、自動ルーティングで選ばれなくなったものを削除します。自分の Agent 用のコピーがない Target からは、すべてのコピーが削除されます。CLI/サーバーは削除されるバリアントについてのみ、dry-run でも警告します。Source ファイルは残ります。
 
 コピーを復元するには、Source の [`.metadata.json`](/docs/reference/appendix/file-structure) の `target_overrides` に Source からの相対パスを追加し、もう一度 sync してください。
 

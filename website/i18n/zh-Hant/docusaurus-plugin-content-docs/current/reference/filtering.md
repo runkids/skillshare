@@ -98,7 +98,7 @@ Tracked repo 可以用上面任一種配置，為各個 Agent 提供不同的說
 
 **symlink：** 整個目錄會暴露給 Target，無法依變體路由；需要選擇 Agent 時請使用 merge/copy。共用目標目錄的 Target 也無法隔離不同選擇，原有路徑衝突提示仍適用。Source 檔案保持不變；既有 prefixed copy 命名仍可能改寫副本的 `name:`。此功能不執行 sparse checkout。
 
-升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。如果 Target 的 Agent 沒有對應副本，所有副本都會被移除。CLI/伺服器會發出警告，dry-run 時也一樣。Source 檔案保持完整。
+升級後的第一次 merge/copy sync 會從各 Target 移除先前放入、但自動路由不再為其選取的副本。如果 Target 的 Agent 沒有對應副本，所有副本都會被移除。CLI/伺服器僅在移除變體時發出警告，dry-run 時也一樣。Source 檔案保持完整。
 
 要還原某份副本，請把它相對於 Source 的路徑加入 Source 的 [`.metadata.json`](/docs/reference/appendix/file-structure) 中的 `target_overrides`，然後再次 sync。
 

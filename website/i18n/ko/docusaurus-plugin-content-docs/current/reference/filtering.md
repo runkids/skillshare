@@ -98,7 +98,7 @@ Tracked 저장소는 위의 두 구조 중 어느 쪽으로든 Agent별 지침�
 
 **symlink:** 전체 디렉터리가 노출되므로 변형본 라우팅을 적용할 수 없습니다. Agent별 선택에는 merge/copy를 사용하세요. 대상 디렉터리를 공유하는 Target도 서로 다른 선택을 분리할 수 없으며 기존 경로 중복 진단이 적용됩니다. Source 파일은 바꾸지 않지만 기존 prefixed copy 이름 지정은 사본의 `name:`을 바꿀 수 있습니다. Sparse checkout은 수행하지 않습니다.
 
-업그레이드 후 첫 merge/copy sync는 이전에 Target에 배치한 사본 중 자동 라우팅이 더 이상 선택하지 않는 것을 제거합니다. 자기 Agent의 사본이 없는 Target에서는 모든 사본이 제거됩니다. CLI/서버는 dry-run에서도 경고합니다. Source 파일은 유지됩니다.
+업그레이드 후 첫 merge/copy sync는 이전에 Target에 배치한 사본 중 자동 라우팅이 더 이상 선택하지 않는 것을 제거합니다. 자기 Agent의 사본이 없는 Target에서는 모든 사본이 제거됩니다. CLI/서버는 제거되는 변형본에 대해서만 dry-run에서도 경고합니다. Source 파일은 유지됩니다.
 
 사본을 복원하려면 Source의 [`.metadata.json`](/docs/reference/appendix/file-structure)에 있는 `target_overrides`에 Source 기준 상대 경로를 추가한 뒤 다시 sync하세요.
 

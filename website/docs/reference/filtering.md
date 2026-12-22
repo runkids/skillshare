@@ -147,8 +147,8 @@ diagnostics apply. Sparse checkout is not supported by this recognition.
 
 The first merge or copy sync after upgrading removes the copies it placed in a target
 earlier that automatic routing no longer selects for it. A target whose agent has no
-copy loses all of them. The CLI and server warn when this happens, including during
-dry-run. The source files remain intact.
+copy loses all of them. The CLI and server warn only about removed variants, including
+during dry-run. The source files remain intact.
 
 To restore a copy, add its path in the source to `target_overrides` in the source's
 [`.metadata.json`](/docs/reference/appendix/file-structure), then sync again.
