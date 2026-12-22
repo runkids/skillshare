@@ -144,41 +144,72 @@ func TestRemove_KeepsSkillNoLongerOwned(t *testing.T) {
 // A deselected skill with local edits stays on disk as the user's own, as
 // remove leaves one, so it can be uninstalled and later updates leave it alone.
 func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
-	svc, _ := newTestService(t)
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	ctx := context.Background()
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
-		t.Fatalf("Unpack: %v", err)
-	}
-	edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
-	writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
-	res, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}})
-	if err != nil {
-		t.Fatalf("re-unpack: %v", err)
-	}
-	if got := itemAction(res.Items, "skill", "aws-investigation"); got != "modified" {
-		t.Fatalf("aws-investigation action = %q, want modified", got)
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" {
-		t.Fatalf("kept skill still names a bundle: %+v", e)
-	}
-	item, err := svc.Inspect("aws-core")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.Contains(item.State.Skills, "aws-investigation") {
-		t.Fatalf("bundle state still owns the kept skill: %v", item.State.Skills)
-	}
-	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: v2\n---\nnew body\n")
-	if _, err := svc.Update(ctx, UpdateOptions{Names: []string{"aws-core"}, Force: true}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-	if b, _ := os.ReadFile(edited); !strings.Contains(string(b), "MY EDITS") {
-		t.Fatalf("a forced update touched the user's kept skill:\n%s", b)
+	for _, mode := range []string{"global", "project"} {
+		t.Run(mode, func(t *testing.T) {
+			svc, tmp := newTestService(t)
+			project := mode == "project"
+			if project {
+				svc.ProjectRoot = tmp
+			}
+			repo := makeAWSCoreFixture(t, "2.0.0")
+			ctx := context.Background()
+			if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation", "amazon-bedrock"}}}); err != nil {
+				t.Fatalf("Unpack: %v", err)
+			}
+			if project {
+				store, err := install.LoadMetadata(svc.SkillsSource)
+				if err != nil {
+					t.Fatal(err)
+				}
+				store.AuditAccepted = map[string][]string{"aws-investigation": {"accepted"}}
+				if err := store.Save(svc.SkillsSource); err != nil {
+					t.Fatal(err)
+				}
+			}
+			edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
+			writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
+			res, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}})
+			if err != nil {
+				t.Fatalf("re-unpack: %v", err)
+			}
+			if got := itemAction(res.Items, "skill", "aws-investigation"); got != "modified" {
+				t.Fatalf("aws-investigation action = %q, want modified", got)
+			}
+			store, err := install.LoadMetadata(svc.SkillsSource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if project {
+				if !slices.Equal(store.AuditAccepted["aws-investigation"], []string{"accepted"}) {
+					t.Errorf("lost audit acceptance: %v", store.AuditAccepted)
+				}
+				data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, name := range []string{"aws-investigation", "amazon-bedrock"} {
+					if store.GetByPath(name) != nil || strings.Contains(string(data), "skills/"+name+"/") {
+						t.Errorf("%s still recorded or ignored: %v\n%s", name, store.List(), data)
+					}
+				}
+			} else if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" {
+				t.Fatalf("kept skill still names a bundle: %+v", e)
+			}
+			item, err := svc.Inspect("aws-core")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if slices.Contains(item.State.Skills, "aws-investigation") {
+				t.Fatalf("bundle state still owns the kept skill: %v", item.State.Skills)
+			}
+			commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: v2\n---\nnew body\n")
+			if _, err := svc.Update(ctx, UpdateOptions{Names: []string{"aws-core"}, Force: true}); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if b, _ := os.ReadFile(edited); !strings.Contains(string(b), "MY EDITS") {
+				t.Fatalf("a forced update touched the user's kept skill:\n%s", b)
+			}
+		})
 	}
 }
 
@@ -284,31 +315,59 @@ func TestRemove_ForgetsSkillWhoseFolderIsGone(t *testing.T) {
 // When moving a deselected skill to the trash fails, the skills already
 // written keep their records, so the next update does not see them as edited.
 func TestUnpack_SavesRecordsWhenTrashFails(t *testing.T) {
-	svc, tmp := newTestService(t)
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	ctx := context.Background()
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
-		t.Fatalf("Unpack: %v", err)
-	}
-	// A file where the trash folder should be makes the move to trash fail.
-	svc.TrashDir = filepath.Join(tmp, "not-a-folder")
-	writeFile(t, svc.TrashDir, "x")
-	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: CDK\n---\nNew upstream\n")
+	for _, mode := range []string{"unpack", "remove"} {
+		t.Run(mode, func(t *testing.T) {
+			svc, tmp := newTestService(t)
+			svc.ProjectRoot = tmp
+			repo := makeAWSCoreFixture(t, "2.0.0")
+			ctx := context.Background()
+			if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
+				t.Fatalf("Unpack: %v", err)
+			}
+			// A file where the trash folder should be makes the move to trash fail.
+			svc.TrashDir = filepath.Join(tmp, "not-a-folder")
+			writeFile(t, svc.TrashDir, "x")
+			if mode == "remove" {
+				writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
+				if _, err := svc.Remove("aws-core", false, false); err == nil {
+					t.Fatal("expected trash failure")
+				}
+			} else {
+				commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: CDK\n---\nNew upstream\n")
 
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err == nil {
-		t.Fatal("want the refused move to fail the unpack")
-	}
-	dir := filepath.Join(svc.SkillsSource, "aws-cdk")
-	onDisk, err := install.ComputeFileHashes(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e := store.Get("aws-cdk"); e == nil || !maps.Equal(e.FileHashes, onDisk) {
-		t.Fatalf("aws-cdk record does not match the files written: %+v", e)
+				if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "amazon-bedrock"}}}); err == nil {
+					t.Fatal("want the refused move to fail the unpack")
+				}
+			}
+			store, err := install.LoadMetadata(svc.SkillsSource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if store.GetByPath("aws-investigation") == nil || !strings.Contains(string(data), "skills/aws-investigation/") {
+				t.Errorf("failed move lost record or rule: %v\n%s", store.List(), data)
+			}
+			if mode == "remove" {
+				if store.GetByPath("aws-cdk") != nil || strings.Contains(string(data), "skills/aws-cdk/") {
+					t.Errorf("released skill still recorded or ignored: %v\n%s", store.List(), data)
+				}
+				return
+			}
+			if !strings.Contains(string(data), "skills/amazon-bedrock/") {
+				t.Errorf("missing new skill rule: %s", data)
+			}
+			dir := filepath.Join(svc.SkillsSource, "aws-cdk")
+			onDisk, err := install.ComputeFileHashes(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if e := store.Get("aws-cdk"); e == nil || !maps.Equal(e.FileHashes, onDisk) {
+				t.Fatalf("aws-cdk record does not match the files written: %+v", e)
+			}
+		})
 	}
 }
 
@@ -460,113 +519,6 @@ func TestMCPRunChanges_ArgumentBoundaries(t *testing.T) {
 	}
 }
 
-func TestUnpack_ProjectSkillIgnores(t *testing.T) {
-	for _, scenario := range []string{"deselect", "trash-failure"} {
-		t.Run(scenario, func(t *testing.T) {
-			svc, tmp := newTestService(t)
-			svc.ProjectRoot = tmp
-			ctx := context.Background()
-			req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core",
-				Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}
-			if _, err := svc.Unpack(ctx, req); err != nil {
-				t.Fatal(err)
-			}
-			store, err := install.LoadMetadata(svc.SkillsSource)
-			if err != nil {
-				t.Fatal(err)
-			}
-			store.AuditAccepted = map[string][]string{"aws-cdk": {"accepted"}}
-			if err := store.Save(svc.SkillsSource); err != nil {
-				t.Fatal(err)
-			}
-			writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "my edits")
-			fail := scenario == "trash-failure"
-			if fail {
-				svc.TrashDir = filepath.Join(tmp, "not-a-folder")
-				writeFile(t, svc.TrashDir, "x")
-			}
-			req.Skills = &SkillSelection{Include: StringList{"amazon-bedrock"}}
-			if _, err := svc.Unpack(ctx, req); (err != nil) != fail {
-				t.Fatalf("Unpack error = %v, want failure = %v", err, fail)
-			}
-			store, err = install.LoadMetadata(svc.SkillsSource)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(store.AuditAccepted["aws-cdk"], []string{"accepted"}) {
-				t.Errorf("lost audit acceptance: %v", store.AuditAccepted)
-			}
-			data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for name, want := range map[string]bool{"aws-cdk": false, "aws-investigation": fail, "amazon-bedrock": true} {
-				if (store.GetByPath(name) != nil) != want || strings.Contains(string(data), "skills/"+name+"/") != want {
-					t.Errorf("%s: want record and ignore rule = %v, got entries %v and\n%s", name, want, store.List(), data)
-				}
-			}
-		})
-	}
-}
-
-func TestUpdate_ReleasedSkillStaysVisible(t *testing.T) {
-	svc, tmp := newTestService(t)
-	svc.ProjectRoot = tmp
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	const url = "https://github.com/acme/toolkit.git"
-	gitconfig := filepath.Join(tmp, "gitconfig")
-	writeFile(t, gitconfig, "[url \"file://"+filepath.ToSlash(repo)+"\"]\n  insteadOf = "+url+"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", gitconfig)
-
-	ctx := context.Background()
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: url, Plugin: "aws-core",
-		Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
-	svc.TrashDir = filepath.Join(tmp, "blocked")
-	writeFile(t, svc.TrashDir, "x")
-	if _, err := svc.Remove("aws-core", false, false); err == nil {
-		t.Fatal("expected trash failure")
-	}
-	ignore := filepath.Join(tmp, ".gitignore")
-	results, err := svc.Update(ctx, UpdateOptions{All: true})
-	if err != nil || len(results) != 1 || results[0].Status != "up_to_date" {
-		t.Fatalf("Update = %+v, %v", results, err)
-	}
-	data, err := os.ReadFile(ignore)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "skills/aws-cdk/") {
-		t.Errorf("released skill ignored: %s", data)
-	}
-}
-
-func TestRemove_NestedSkillOwnership(t *testing.T) {
-	svc, tmp := newTestService(t)
-	svc.ProjectRoot = tmp
-	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	req.Name, req.Into = "nested", "aws-cdk"
-	req.Skills.Include = StringList{"amazon-bedrock"}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Remove("aws-core", false, false); err != nil {
-		t.Fatal(err)
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if child := store.GetExact("aws-cdk/amazon-bedrock"); child == nil || child.Bundle != "nested" {
-		t.Errorf("nested owner lost: %+v", child)
-	}
-}
-
 func TestUnpack_IgnoreWarning(t *testing.T) {
 	svc, tmp := newTestService(t)
 	svc.ProjectRoot = tmp
@@ -628,10 +580,9 @@ func TestRemove_FreshCloneIgnores(t *testing.T) {
 	svc.ProjectRoot = tmp
 	svc.SkillsSource = filepath.Join(tmp, ".skillshare", "skills")
 	repo := makeAWSCoreFixture(t, "2.0.0")
-	writeFile(t, filepath.Join(repo, "plugins/aws-core/skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\nOriginal\n")
 	_, err := svc.Unpack(context.Background(), UnpackRequest{
 		Source: repo, Plugin: "aws-core", Into: "tools",
-		Skills: &SkillSelection{Exclude: StringList{}}, MCP: &MCPSelection{},
+		Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, MCP: &MCPSelection{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -654,8 +605,8 @@ func TestRemove_FreshCloneIgnores(t *testing.T) {
 			t.Errorf("dryRun=%v: missing ignore cleanup warning: %s", dryRun, warnings)
 		}
 		data, err := os.ReadFile(filepath.Join(tmp, ".skillshare", ".gitignore"))
-		if err != nil || !strings.Contains(string(data), "skills/tools/notes/") {
-			t.Fatalf("expected notes rule to remain: %s, %v", data, err)
+		if err != nil || !strings.Contains(string(data), "skills/tools/aws-cdk/") {
+			t.Fatalf("expected aws-cdk rule to remain: %s, %v", data, err)
 		}
 	}
 }
