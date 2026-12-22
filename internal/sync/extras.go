@@ -878,8 +878,15 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 	return 1, nil
 }
 
-// contentEqual returns true if two files have identical content.
+// contentEqual returns true if two files have identical content. Anything but a
+// regular file, once links are followed, is unequal: opening a FIFO blocks.
 func contentEqual(a, b string) bool {
+	for _, path := range []string{a, b} {
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+
 	fa, err := os.Open(a)
 	if err != nil {
 		return false
