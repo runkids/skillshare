@@ -71,7 +71,7 @@ Tracked repos 會以 `_` 為前綴，以便與一般 skills 區分：
 
 資料夾名稱取自擁有者與 repo（`_<owner>-<repo>`），所以 `alice/skills` 和 `bob/skills` 會分別安裝成 `_alice-skills` 與 `_bob-skills`，不會互相衝突。要換名稱可以用 `--name`。先前安裝的 repo 維持原本的名稱。
 
-用 `--into` 安裝的 tracked repo 會放在資料夾裡，例如 `devops/_team-skills/`。它仍然視為一個 repo：裡面的 skills 會歸在它底下，`status` 會計入這些 skills，更新或解除安裝時使用 `devops/_team-skills` 這個名稱。在第一層以下，只有 git clone 出來的 `_` 資料夾才算 tracked repo，所以像 `devops/_drafts/` 這樣的一般資料夾仍是普通資料夾。
+用 `--into` 安裝的 tracked repo 會放在資料夾裡，例如 `devops/_team-skills/`。它仍然視為一個 repo：裡面的 skills 會歸在它底下，`status` 會計入這些 skills，更新或解除安裝時使用 `devops/_team-skills` 這個名稱。`_` 資料夾只有在是 git clone 出來的，或者位於第一層、缺少 Git 資料但仍被記錄為 tracked 時，才算 tracked repo，所以像 `_drafts/` 或 `devops/_drafts/` 這樣的一般資料夾仍是普通資料夾。
 
 ---
 
