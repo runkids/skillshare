@@ -222,7 +222,7 @@ skillshare extras <name> --help
 | `--add-target <path>` | 為此 extra 新增一個 target |
 | `--as <filename>` | `--add-target` 的 target 檔名（僅限單一檔案 extra；預設為 `file`） |
 | `--remove-target <path>` | 從此 extra 移除一個 target（預設僅變更設定） |
-| `--prune` | 搭配 `--remove-target` 使用：同時刪除該 target 底下由 skillshare 管理的檔案。若是單一檔案 extra，則會改為還原 target 檔案。`symlink` target 只有仍連結到該 extra 的來源時才會刪除 |
+| `--prune` | 搭配 `--remove-target` 使用：同時刪除該 target 底下由 skillshare 管理的檔案。若是單一檔案 extra，則會改為還原 target 檔案。`symlink` target 只有仍連結到該 extra 的來源時才會刪除。在不含 extension 的 `copy` 模式下，只刪除與來源內容完全相同的檔案 |
 | `--target <path>` | Target 目錄路徑（多 target 的 extra 使用 `--mode` 或篩選旗標時為必填；省略時 `--flatten`/`--no-flatten` 會套用到所有 target） |
 | `--project, -p` | 使用 project mode 的 extras（`.skillshare/`） |
 | `--global, -g` | 使用 global 的 extras（`~/.config/skillshare/`） |
@@ -328,7 +328,7 @@ skillshare extras remove app@rules --prune
 - **Target 路徑** 相對於專案資料夾，`.` 表示資料夾本身。資料夾內的絕對路徑會以相對路徑儲存。離開資料夾的路徑（如 `../x`）會被拒絕，並指出該資料夾。既有的 target 兩種寫法都可以指定。
 - **Source。** 未指定 `--source` 建立的目錄 extra 會得到 extras source 底下的 `source: projects/<project>/<extra>`，因此兩個目錄 extra 不會共用專案的整個資料夾。單一檔案 extra 沿用專案的預設資料夾 `projects/<project>`。相對的 `--source` 以 extras source 為基準解析。
 - **最後一個 target 會保留。** 沒有 `targets` 的 extra 會投放到專案資料夾，所以 `--remove-target` 會拒絕移除最後一個；請改為移除該 extra。目錄 extra 不能對資料夾本身使用 `symlink` 模式。
-- `remove` 與 `--remove-target` 上的 **`--prune`** 會清除不再投放的內容：單一檔案恢復原狀，目錄 extra 會失去 sync 放入的檔案，extension target 會清除其產生的檔案。在不含 extension 的 `copy` 模式下，與 source 內容不一致的檔案會保留，包括上次 sync 之後 source 已變更的複本。不加時檔案會保留。資料夾不存在的專案也可以編輯。
+- `remove` 與 `--remove-target` 上的 **`--prune`** 會清除不再投放的內容：單一檔案恢復原狀，目錄 extra 會失去 sync 放入的檔案，extension target 會清除其產生的檔案。在不含 extension 的 `copy` 模式下，只會移除與 source 內容完全相同的一般檔案，即使是 sync 從未複製過的你自己的檔案。其他檔案都會保留，包括複製之後 source 已變更的已投放複本。不加 `--prune` 時檔案會保留。資料夾不存在的專案也可以編輯。
 - 在 dashboard 中，專案的 extras 在其頁面的 **Extras** 分頁編輯：**Add extra**、**Edit target**、**Edit extra**（僅重新命名；磁碟上不會移動任何東西）與 **Remove**（會詢問是否把已投放的檔案從專案資料夾中取走）。**Extras** 頁面會列出它們，並連結到該分頁。
 
 ## Sync Modes

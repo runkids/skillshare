@@ -288,7 +288,7 @@ skillshare extras <name> --help
 | `--add-target <path>` | Add a new target to the extra |
 | `--as <filename>` | Target filename for `--add-target` (single-file extras only; defaults to `file`) |
 | `--remove-target <path>` | Remove a target from the extra (config-only by default) |
-| `--prune` | With `--remove-target`: also delete skillshare-managed files under that target. For a single-file extra it restores the target file instead. A `symlink` target is removed only when it still links to the extra's source |
+| `--prune` | With `--remove-target`: also delete skillshare-managed files under that target. For a single-file extra it restores the target file instead. A `symlink` target is removed only when it still links to the extra's source. In `copy` mode without an extension, only files identical to their source are deleted |
 | `--target <path>` | Target directory path (required for `--mode` and filter flags with multi-target extras; `--flatten`/`--no-flatten` applies to all targets when omitted) |
 | `--project, -p` | Use project-mode extras (`.skillshare/`) |
 | `--global, -g` | Use global extras (`~/.config/skillshare/`) |
@@ -398,7 +398,7 @@ skillshare extras remove app@rules --prune
 - **Target paths** are relative to the project folder, and `.` is the folder itself. An absolute path inside the folder is stored relative. A path that leaves the folder, such as `../x`, is refused and names the folder. Existing targets can be named by either form.
 - **Source.** A directory extra created without `--source` gets `source: projects/<project>/<extra>` under the extras source, so two directory extras never share the project's whole folder. A single-file extra keeps the project's default folder, `projects/<project>`. A relative `--source` resolves against the extras source.
 - **The last target stays.** An extra with no `targets` delivers to the folder, so `--remove-target` refuses the last one; remove the extra instead. A directory extra cannot use `symlink` mode on the folder itself.
-- **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. In `copy` mode without an extension, a file that does not match its source stays, including a copy whose source changed since the last sync. Without it the files stay. A project whose folder is missing can still be edited.
+- **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. In `copy` mode without an extension, only regular files identical to their source are removed, even one of your own that sync never copied. Anything else stays, including a delivered copy whose source has changed since it was copied. Without `--prune` the files stay. A project whose folder is missing can still be edited.
 - In the dashboard, a project's extras are edited on its page, in the **Extras** tab: **Add extra**, **Edit target**, **Edit extra** (rename only; nothing moves on disk) and **Remove**, which offers to take the delivered files out of the project folder. The **Extras** page lists them and links to that tab.
 
 ## Sync Modes

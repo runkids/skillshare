@@ -222,7 +222,7 @@ skillshare extras <name> --help
 | `--add-target <path>` | Extras に新しい Target を追加 |
 | `--as <filename>` | `--add-target` の Target ファイル名（単一ファイルの Extras のみ。既定値は `file`） |
 | `--remove-target <path>` | Extras から Target を削除（デフォルトでは設定のみ） |
-| `--prune` | `--remove-target` と併用: その Target 配下の skillshare 管理ファイルも削除。単一ファイルの Extras では、代わりに Target のファイルを元に戻す。`symlink` の Target は Extras のソースへのリンクのときだけ削除 |
+| `--prune` | `--remove-target` と併用: その Target 配下の skillshare 管理ファイルも削除。単一ファイルの Extras では、代わりに Target のファイルを元に戻す。`symlink` の Target は Extras のソースへのリンクのときだけ削除。extension なしの `copy` モードでは、ソースと内容が同一のファイルだけを削除 |
 | `--target <path>` | Target ディレクトリのパス（複数 Target を持つ Extras で `--mode` やフィルターのフラグを使う場合は必須。省略時、`--flatten`/`--no-flatten` はすべての Target に適用される） |
 | `--project, -p` | Project モードの Extras（`.skillshare/`）を使用 |
 | `--global, -g` | グローバルの Extras（`~/.config/skillshare/`）を使用 |
@@ -328,7 +328,7 @@ skillshare extras remove app@rules --prune
 - **Target のパス** は project フォルダーからの相対パスで、`.` はフォルダー自体を指します。フォルダー内の絶対パスは相対パスに変換して保存されます。`../x` のようにフォルダーの外へ出るパスは、フォルダー名を示して拒否されます。既存の Target はどちらの形式でも指定できます。
 - **Source。** `--source` なしで作成したディレクトリの extra には、extras source 配下の `source: projects/<project>/<extra>` が設定されるため、2 つのディレクトリの extra が project のフォルダー全体を共有することはありません。単一ファイルの extra は project の既定のフォルダー `projects/<project>` を使い続けます。相対パスの `--source` は extras source を基準に解決されます。
 - **最後の Target は残ります。** `targets` のない extra はフォルダーに配置されるため、`--remove-target` は最後の 1 つを拒否します。その場合は extra を削除してください。ディレクトリの extra は、フォルダー自体に `symlink` モードを使えません。
-- **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。extension なしの `copy` モードでは、Source と内容が一致しないファイルは残り、前回の sync 後に Source が変更されたコピーも同様です。付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
+- **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。extension なしの `copy` モードで削除されるのは、Source と内容が同一の通常ファイルだけです。sync がコピーしていない自分のファイルも、同一なら削除されます。それ以外は残り、コピー後に Source が変更された配置済みのコピーも残ります。`--prune` を付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
 - ダッシュボードでは、project の extras はその project のページの **Extras** タブで編集します。**Add extra**、**Edit target**、**Edit extra**（名前の変更のみ。ディスク上では何も移動しません）、**Remove**（配置したファイルを project フォルダーから取り除くか確認します）が使えます。**Extras** ページには一覧が表示され、そのタブへのリンクがあります。
 
 ## Sync モード
