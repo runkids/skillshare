@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -46,17 +47,29 @@ func CheckAgentCollisions(agents []resource.DiscoveredResource, mode string) ([]
 		return nil, nil
 	}
 	blocked := make(map[string]bool)
-	paths := make(map[string][]string)
-	var collisions []AgentCollision
-	for _, a := range agents {
-		paths[a.FlatName] = append(paths[a.FlatName], a.RelPath)
-	}
-	for _, a := range agents {
-		if group := paths[a.FlatName]; len(group) > 1 {
-			collisions = append(collisions, AgentCollision{FlatName: a.FlatName, Paths: group})
-			blocked[a.FlatName] = true
-			delete(paths, a.FlatName)
+	key := func(name string) string {
+		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+			return strings.ToLower(name)
 		}
+		return name
+	}
+	groups := make(map[string][]int)
+	var collisions []AgentCollision
+	for i, a := range agents {
+		name := key(a.FlatName)
+		groups[name] = append(groups[name], i)
+	}
+	for i, a := range agents {
+		group := groups[key(a.FlatName)]
+		if len(group) < 2 || group[0] != i {
+			continue
+		}
+		collision := AgentCollision{FlatName: a.FlatName}
+		for _, index := range group {
+			collision.Paths = append(collision.Paths, agents[index].RelPath)
+			blocked[agents[index].FlatName] = true
+		}
+		collisions = append(collisions, collision)
 	}
 	return collisions, blocked
 }

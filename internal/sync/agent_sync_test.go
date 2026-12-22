@@ -34,6 +34,19 @@ func TestCheckAgentCollisions_HasCollision(t *testing.T) {
 	if collisions[0].FlatName != "team__helper.md" {
 		t.Errorf("collision FlatName = %q", collisions[0].FlatName)
 	}
+
+	agents = []resource.DiscoveredResource{
+		{FlatName: "team__Guide.md", RelPath: "team/Guide.md"},
+		{FlatName: "team__guide.md", RelPath: "team__guide.md"},
+	}
+	collisions, blocked := CheckAgentCollisions(agents, "merge")
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		if len(collisions) != 1 || !blocked["team__Guide.md"] || !blocked["team__guide.md"] {
+			t.Errorf("expected one collision blocking both spellings, got %v, blocked %v", collisions, blocked)
+		}
+	} else if len(collisions) != 0 || len(blocked) != 0 {
+		t.Errorf("expected distinct names, got %v, blocked %v", collisions, blocked)
+	}
 }
 
 func TestSyncAgentsToTarget_NewLinks(t *testing.T) {

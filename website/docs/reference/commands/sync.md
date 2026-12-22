@@ -600,7 +600,7 @@ Agent sync supports all three modes (merge, copy, symlink), matching the target'
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
-In merge and copy mode, when two agents would get the same flat name in a target, such as `team/guide.md` and `team__guide.md`, sync skips both, warns with both paths, and leaves the rest of the sync alone, until one is renamed.
+In merge and copy mode, when two agents would get the same flat name in a target (ignoring case on macOS and Windows), such as `team/guide.md` and `team__guide.md`, sync skips both, warns with both paths, and leaves the rest of the sync alone, until one is renamed.
 
 ---
 

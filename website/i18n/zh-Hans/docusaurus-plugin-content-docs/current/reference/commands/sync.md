@@ -621,7 +621,7 @@ Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的
 Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filters
 的工作方式与 skills 完全相同。
 
-在 merge 和 copy 模式下，如果两个 agents 在 target 中会得到相同的扁平名称（例如
+在 merge 和 copy 模式下，如果两个 agents 在 target 中会得到相同的扁平名称（macOS 和 Windows 忽略大小写，例如
 `team/guide.md` 和 `team__guide.md`），sync 会跳过这两个 agents，并在警告中列出两者的路径，
 其余同步不受影响，直到其中一个被重命名。
 
