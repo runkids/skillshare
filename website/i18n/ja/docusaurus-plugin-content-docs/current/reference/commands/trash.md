@@ -11,6 +11,7 @@ skillshare trash list                    # インタラクティブ TUI（TTY �
 skillshare trash list --no-tui           # プレーンテキスト出力
 skillshare trash restore my-skill        # trash から復元
 skillshare trash restore my-skill -p     # project モードで復元
+skillshare trash restore -p -- -local    # - で始まる名前の前でオプション解析を終了
 skillshare trash delete my-skill         # trash から完全に削除
 skillshare trash empty                   # trash を空にする
 skillshare trash agents list             # trash 内の agent を一覧表示
@@ -142,6 +143,7 @@ skillshare trash agents empty
 
 | フラグ | 説明 |
 |------|-------------|
+| `--` | オプションの終わり。`restore` と `delete` で `-` で始まる名前を指定できる |
 | `agents` | 位置引数キーワード — Skill の代わりに agent を対象にする |
 | `--all` | Skill と agent の両方を含める |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |

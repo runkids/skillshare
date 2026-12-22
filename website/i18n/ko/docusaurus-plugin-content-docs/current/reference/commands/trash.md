@@ -11,6 +11,7 @@ skillshare trash list                    # interactive TUI(TTY에서)
 skillshare trash list --no-tui           # plain text 출력
 skillshare trash restore my-skill        # trash에서 복원
 skillshare trash restore my-skill -p     # project mode로 복원
+skillshare trash restore -p -- -local    # -로 시작하는 이름 앞에서 옵션 해석 종료
 skillshare trash delete my-skill         # trash에서 영구 삭제
 skillshare trash empty                   # trash 비우기
 skillshare trash agents list             # trash된 agent 나열
@@ -142,6 +143,7 @@ skillshare trash agents empty
 
 | Flag | 설명 |
 |------|-------------|
+| `--` | 옵션 끝. `restore`와 `delete`에서 `-`로 시작하는 이름 허용 |
 | `agents` | Positional 키워드 — skill 대신 agent에 대해 동작 |
 | `--all` | skill과 agent 모두 포함 |
 | `--no-tui` | interactive TUI를 비활성화하고 plain text 출력 사용 |

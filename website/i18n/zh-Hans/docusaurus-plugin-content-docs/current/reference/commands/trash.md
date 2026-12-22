@@ -11,6 +11,7 @@ skillshare trash list                    # 交互式 TUI（TTY 下）
 skillshare trash list --no-tui           # 纯文本输出
 skillshare trash restore my-skill        # 从 trash 中恢复
 skillshare trash restore my-skill -p     # 以 project 模式恢复
+skillshare trash restore -p -- -local    # 结束选项解析，允许名称以 - 开头
 skillshare trash delete my-skill         # 从 trash 中永久删除
 skillshare trash empty                   # 清空 trash
 skillshare trash agents list             # 列出已放入 trash 的 agents
@@ -142,6 +143,7 @@ skillshare trash agents empty
 
 | 标志 | 说明 |
 |------|------------|
+| `--` | 结束选项；允许 `restore` 或 `delete` 的名称以 `-` 开头 |
 | `agents` | 位置关键字 —— 作用于 agents 而非 skills |
 | `--all` | 同时包含 skills 和 agents |
 | `--no-tui` | 禁用交互式 TUI，使用纯文本输出 |

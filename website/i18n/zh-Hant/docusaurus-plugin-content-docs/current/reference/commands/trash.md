@@ -11,6 +11,7 @@ skillshare trash list                    # Interactive TUI (in TTY)
 skillshare trash list --no-tui           # Plain text output
 skillshare trash restore my-skill        # Restore from trash
 skillshare trash restore my-skill -p     # Restore in project mode
+skillshare trash restore -p -- -local    # 結束選項解析，允許名稱以 - 開頭
 skillshare trash delete my-skill         # Permanently delete from trash
 skillshare trash empty                   # Empty the trash
 skillshare trash agents list             # List trashed agents
@@ -142,6 +143,7 @@ skillshare trash agents empty
 
 | Flag | Description |
 |------|-------------|
+| `--` | 結束選項；允許 `restore` 或 `delete` 的名稱以 `-` 開頭 |
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
 | `--no-tui` | Disable interactive TUI, use plain text output |

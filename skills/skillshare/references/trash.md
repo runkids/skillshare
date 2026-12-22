@@ -10,6 +10,7 @@ When moving a skill to trash across filesystems, nested file and directory links
 skillshare trash list                    # List trashed skills (alias: ls)
 skillshare trash restore <name>          # Restore to source
 skillshare trash delete <name>           # Permanently delete one (alias: rm)
+skillshare trash restore -p -- -local    # -- ends options for a restore/delete name starting with -
 skillshare trash empty                   # Permanently delete all (confirmation required)
 ```
 
