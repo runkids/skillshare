@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -213,6 +214,41 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 	}
 }
 
+func uninstallAllDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) map[string]bool {
+	// Keep folders containing disabled skills, including any parent skill.
+	held := map[string]bool{}
+	for _, d := range discovered {
+		if d.Disabled {
+			for dir := d.RelPath; dir != "."; dir = path.Dir(dir) {
+				held[dir] = true
+			}
+		}
+	}
+	dirs := map[string]bool{}
+	for _, d := range discovered {
+		if d.Disabled {
+			continue
+		}
+		dir := d.RelPath
+		if root, _, _ := strings.Cut(dir, "/"); held[root] {
+			if _, followed := mode.walk.Follow.Resolve(filepath.Join(mode.sourceDir, root)); followed {
+				continue
+			}
+		}
+		if d.IsInRepo && install.IsTrackedCheckout(filepath.Join(mode.sourceDir, d.RepoRelPath)) {
+			dir = d.RepoRelPath
+		}
+		if held[dir] {
+			continue
+		}
+		for parent := path.Dir(dir); parent != "." && !held[parent]; parent = path.Dir(dir) {
+			dir = parent
+		}
+		dirs[dir] = true
+	}
+	return dirs
+}
+
 // runUninstallSkills resolves, checks, confirms and removes skills for either
 // mode. rawArgs feed the oplog entry.
 func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []string, start time.Time) error {
@@ -240,7 +276,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		if !opts.jsonOutput {
 			sp = ui.StartSpinner("Discovering skills...")
 		}
-		discovered, _, err := sync.DiscoverSourceSkillsLite(mode.sourceDir, mode.walk)
+		discovered, err := sync.DiscoverSourceSkillsAll(mode.sourceDir, mode.walk)
 		if err != nil {
 			if sp != nil {
 				sp.Fail("Discovery failed")
@@ -254,19 +290,15 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		if sp != nil {
 			sp.Stop()
 		}
-		if len(discovered) == 0 {
+		dirs := uninstallAllDirs(discovered, mode)
+		if len(dirs) == 0 {
 			noSkillsErr := fmt.Errorf("%s", mode.emptySourceErr)
 			if opts.jsonOutput {
 				return jsonError(noSkillsErr)
 			}
 			return noSkillsErr
 		}
-		// Collect unique top-level directories to avoid nested skill duplication
-		topDirs := map[string]bool{}
-		for _, d := range discovered {
-			topDirs[topLevelDir(d.RelPath)] = true
-		}
-		for dir := range topDirs {
+		for dir := range dirs {
 			skillPath := filepath.Join(mode.sourceDir, dir)
 			targets = append(targets, &uninstallTarget{
 				name:          dir,

@@ -11,7 +11,7 @@ checkout이 없는 global tracked 선언은 메타데이터만 제거할 수 있
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
 skillshare uninstall a b c --force         # Remove multiple skills at once
-skillshare uninstall --all                 # Remove all skills
+skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # Remove tracked repository (_ prefix
 - 더 이상 필요 없는 skill을 제거할 때(7일간 trash로 이동)
 - 더 이상 사용하지 않는 tracked repository를 정리할 때
 - skill 그룹 전체를 한 번에 일괄 제거할 때
-- `--all`로 **모든** skill을 한 번에 제거할 때
+- `--all`로 **모든** 활성화된 skill을 한 번에 제거할 때
 
 ```text
 $ skillshare uninstall css-review
@@ -48,7 +48,7 @@ flowchart TD
 
 | Flag | Description |
 |------|-------------|
-| `--all` | source에서 **모든** skill 제거(확인 필요) |
+| `--all` | source에서 **모든** 활성화된 skill 제거(확인 필요) |
 | `--group, -G <name>` | 그룹 내 모든 skill 제거(접두사 매칭, 반복 가능) |
 | `--force, -f` | 확인을 건너뛰고 커밋되지 않은 변경 사항을 무시 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
@@ -117,13 +117,15 @@ Glob 패턴은 source 폴더 내의 **최상위 디렉터리 이름**에만 매�
 
 ## Remove All
 
-`--all`을 사용하면 source 디렉터리의 모든 skill을 한 번에 제거합니다.
+`--all`을 사용하면 source 디렉터리의 모든 활성화된 skill을 한 번에 제거합니다.
 
 ```bash
 skillshare uninstall --all                 # Interactive confirmation
 skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
+
+`--all`은 비활성화된 skill과 그런 skill이 안에 중첩된 skill을 남겨 두며, 비활성화된 skill을 포함하는 tracked repository나 따라간 source 링크는 통째로 남겨 둡니다. 남은 tracked repository를 제거하려면 안에 있는 skill이 아니라 repository의 이름을 지정하세요.
 
 `--all`은 skill 이름이나 `--group`과 함께 사용할 수 없습니다.
 
@@ -219,7 +221,7 @@ skillshare uninstall my-skill
 # Remove multiple skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Remove all skills
+# Remove all enabled skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Preview
@@ -318,7 +320,7 @@ project의 `.skillshare/skills/`에서 skill 또는 tracked repo를 제거합니
 ```bash
 skillshare uninstall my-skill -p                  # Remove a skill
 skillshare uninstall a b c -p -f                  # Remove multiple skills
-skillshare uninstall --all -p -f                   # Remove all project skills
+skillshare uninstall --all -p -f                   # Remove all enabled project skills
 skillshare uninstall --group frontend -p -f        # Remove a group
 skillshare uninstall team-skills -p                # Tracked repo (_ prefix optional)
 ```

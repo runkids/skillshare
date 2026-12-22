@@ -11,7 +11,7 @@ sidebar_position: 3
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
 skillshare uninstall a b c --force         # Remove multiple skills at once
-skillshare uninstall --all                 # Remove all skills
+skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # Remove tracked repository (_ prefix
 - 移除不再需要的 skills（它们会移动到 trash，保留 7 天）
 - 清理不再使用的 tracked repository
 - 一次性批量移除整个 group 的 skills
-- 使用 `--all` 一次性移除**所有** skills
+- 使用 `--all` 一次性移除**所有**已启用的 skills
 
 ```text
 $ skillshare uninstall css-review
@@ -48,7 +48,7 @@ flowchart TD
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Remove **all** skills from source (requires confirmation) |
+| `--all` | Remove **all** enabled skills from source (requires confirmation) |
 | `--group, -G <name>` | Remove all skills in a group (prefix match, repeatable) |
 | `--force, -f` | Skip confirmation and ignore uncommitted changes |
 | `--dry-run, -n` | Preview without making changes |
@@ -119,13 +119,15 @@ Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skill
 
 ## 移除全部
 
-使用 `--all` 一次性从 source 目录中移除所有 skills：
+使用 `--all` 一次性从 source 目录中移除所有已启用的 skills：
 
 ```bash
 skillshare uninstall --all                 # Interactive confirmation
 skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
+
+`--all` 会保留已禁用的 skills 以及内部嵌套了已禁用 skill 的 skill；包含已禁用 skill 的 tracked repository 或被跟随的 source link 则会整个保留。要移除保留下来的 tracked repository，请指定该 repository 的名称，而不是其中 skill 的名称。
 
 `--all` 不能与 skill 名称或 `--group` 组合使用。
 
@@ -224,7 +226,7 @@ skillshare uninstall my-skill
 # Remove multiple skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Remove all skills
+# Remove all enabled skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Preview
@@ -323,7 +325,7 @@ skillshare sync  # Remove from Claude, Pi, etc.
 ```bash
 skillshare uninstall my-skill -p                  # Remove a skill
 skillshare uninstall a b c -p -f                  # Remove multiple skills
-skillshare uninstall --all -p -f                   # Remove all project skills
+skillshare uninstall --all -p -f                   # Remove all enabled project skills
 skillshare uninstall --group frontend -p -f        # Remove a group
 skillshare uninstall team-skills -p                # Tracked repo (_ prefix optional)
 ```

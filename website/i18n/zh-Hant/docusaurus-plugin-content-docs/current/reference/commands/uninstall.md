@@ -11,7 +11,7 @@ sidebar_position: 3
 ```bash
 skillshare uninstall my-skill              # 移除單一 skill
 skillshare uninstall a b c --force         # 一次移除多個 skills
-skillshare uninstall --all                 # 移除所有 skills
+skillshare uninstall --all                 # 移除所有已啟用的 skills
 skillshare uninstall --group frontend      # 移除某個群組中的所有 skills
 skillshare uninstall team-repo             # 移除 tracked repository（_ 前綴為選填）
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # 移除 tracked repository（_ 前�
 - 移除不再需要的 skills（會移到 trash 保留 7 天）
 - 清理已停止使用的 tracked repository
 - 一次批次移除整個群組的 skills
-- 用 `--all` 一次移除**所有** skills
+- 用 `--all` 一次移除**所有**已啟用的 skills
 
 ```text
 $ skillshare uninstall css-review
@@ -48,7 +48,7 @@ flowchart TD
 
 | 旗標 | 說明 |
 |------|-------------|
-| `--all` | 從 source 移除**所有** skills（需要確認） |
+| `--all` | 從 source 移除**所有**已啟用的 skills（需要確認） |
 | `--group, -G <name>` | 移除某個群組下的所有 skills（前綴比對，可重複使用） |
 | `--force, -f` | 跳過確認並忽略未提交的變更 |
 | `--dry-run, -n` | 預覽而不實際變更 |
@@ -117,13 +117,15 @@ Glob patterns 只會比對 source 資料夾中的**頂層目錄名稱**。巢狀
 
 ## 移除全部
 
-用 `--all` 一次移除 source 目錄中的每個 skill：
+用 `--all` 一次移除 source 目錄中每個已啟用的 skill：
 
 ```bash
 skillshare uninstall --all                 # 互動式確認
 skillshare uninstall --all --force         # 跳過確認
 skillshare uninstall --all -n              # 預覽將被移除的內容
 ```
+
+`--all` 會保留已停用的 skills 以及內部巢狀包含已停用 skill 的 skill；包含已停用 skill 的 tracked repository 或已跟進的 source 連結則會整個保留。要移除保留下來的 tracked repository，請指定該 repository 的名稱，而不是其中 skill 的名稱。
 
 `--all` 不能與 skill 名稱或 `--group` 一起使用。
 
@@ -219,7 +221,7 @@ skillshare uninstall my-skill
 # 移除多個 skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# 移除所有 skills
+# 移除所有已啟用的 skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # 預覽
@@ -318,7 +320,7 @@ skillshare sync  # 從 Claude、Pi 等移除
 ```bash
 skillshare uninstall my-skill -p                  # 移除一個 skill
 skillshare uninstall a b c -p -f                  # 移除多個 skills
-skillshare uninstall --all -p -f                   # 移除所有專案 skills
+skillshare uninstall --all -p -f                   # 移除所有已啟用的專案 skills
 skillshare uninstall --group frontend -p -f        # 移除一個群組
 skillshare uninstall team-skills -p                # Tracked repo（_ 前綴為選填）
 ```

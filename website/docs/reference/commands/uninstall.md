@@ -12,7 +12,7 @@ A global tracked declaration without a checkout can instead be removed as metada
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
 skillshare uninstall a b c --force         # Remove multiple skills at once
-skillshare uninstall --all                 # Remove all skills
+skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
@@ -22,7 +22,7 @@ skillshare uninstall team-repo             # Remove tracked repository (_ prefix
 - Remove skills you no longer need (they move to trash for 7 days)
 - Clean up a tracked repository you've stopped using
 - Batch-remove an entire group of skills at once
-- Remove **all** skills at once with `--all`
+- Remove **all** enabled skills at once with `--all`
 
 ```text
 $ skillshare uninstall css-review
@@ -49,7 +49,7 @@ flowchart TD
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Remove **all** skills from source (requires confirmation) |
+| `--all` | Remove **all** enabled skills from source (requires confirmation) |
 | `--group, -G <name>` | Remove all skills in a group (prefix match, repeatable) |
 | `--force, -f` | Skip confirmation and ignore uncommitted changes |
 | `--dry-run, -n` | Preview without making changes |
@@ -118,13 +118,15 @@ If the linked folder itself contains `SKILL.md`, uninstall refuses that root ski
 
 ## Remove All
 
-Use `--all` to remove every skill from the source directory at once:
+Use `--all` to remove every enabled skill from the source directory at once:
 
 ```bash
 skillshare uninstall --all                 # Interactive confirmation
 skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
+
+`--all` keeps disabled skills, any skill with one nested inside it, and the whole of any tracked repository or followed source link that contains one. To remove a kept tracked repository, name the repository, not a skill inside it.
 
 `--all` cannot be combined with skill names or `--group`.
 
@@ -220,7 +222,7 @@ skillshare uninstall my-skill
 # Remove multiple skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Remove all skills
+# Remove all enabled skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Preview
@@ -319,7 +321,7 @@ Uninstall skills or tracked repos from the project's `.skillshare/skills/`:
 ```bash
 skillshare uninstall my-skill -p                  # Remove a skill
 skillshare uninstall a b c -p -f                  # Remove multiple skills
-skillshare uninstall --all -p -f                   # Remove all project skills
+skillshare uninstall --all -p -f                   # Remove all enabled project skills
 skillshare uninstall --group frontend -p -f        # Remove a group
 skillshare uninstall team-skills -p                # Tracked repo (_ prefix optional)
 ```
