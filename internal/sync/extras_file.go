@@ -729,8 +729,8 @@ func RestoreExtraTarget(f ExtraFile) (bool, error) {
 	}
 	// A refused mode switch leaves the edited block behind the user's link.
 	// Forgetting the attachment would leave those instructions unmanaged.
-	if f.hasEditedLinkedBlock() {
-		return false, f.editedBlockError()
+	if err := f.checkLinkedBlock(); err != nil {
+		return false, err
 	}
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
@@ -738,20 +738,20 @@ func RestoreExtraTarget(f ExtraFile) (bool, error) {
 	return restoreExtraReplacement(f)
 }
 
-func (f ExtraFile) hasEditedLinkedBlock() bool {
-	if !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
-		return false
-	}
+func (f ExtraFile) checkLinkedBlock() error {
 	info, err := os.Stat(f.Target)
-	if err != nil || !info.Mode().IsRegular() {
-		return false
+	if err != nil || !info.Mode().IsRegular() || !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
+		return nil
 	}
 	data, err := os.ReadFile(f.Target)
 	if err != nil {
-		return false
+		return nil
 	}
-	block, _ := f.findContentBlock(strings.Split(string(data), "\n"))
-	return block != nil && block.edited()
+	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	if block != nil && block.edited() {
+		return f.editedBlockError()
+	}
+	return err
 }
 
 func restoreExtraReplacement(f ExtraFile) (bool, error) {

@@ -1096,7 +1096,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		}
 		result, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot, ResolvePath: config.ExpandPath})
 		if err != nil {
-			return "", fmt.Errorf("sync %s: %w", t.Path, err)
+			return "", fmt.Errorf("%s: %w", strings.Join(append(messages[1:], "sync "+t.Path), " · "), err)
 		}
 		messages = append(messages, result.Warnings...)
 	}
