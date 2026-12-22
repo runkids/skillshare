@@ -108,6 +108,7 @@ func TestSyncSkillTarget_SymlinkConflictNeedsForce(t *testing.T) {
 
 func TestSyncSkillTarget_VisibleAfterRename(t *testing.T) {
 	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "skillshare", "config.yaml"), "")
 	source := filepath.Join(root, "skillshare", "skills")
 	mustMkdir(t, source)
 	link := filepath.Join(root, "target")

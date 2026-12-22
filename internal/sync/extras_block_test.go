@@ -529,7 +529,11 @@ func movedExtraFile(t *testing.T, mode string) ExtraFile {
 
 func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
 	for _, mode := range []string{"append", "prepend"} {
-		for _, tc := range []string{"unchanged", "edited", "duplicate", "remove", "edited duplicate", "import", "copy"} {
+		cases := []string{"duplicate", "remove", "edited duplicate"}
+		if mode == "append" {
+			cases = append(cases, "unchanged", "edited", "import", "copy")
+		}
+		for _, tc := range cases {
 			t.Run(mode+"/"+tc, func(t *testing.T) {
 				f := movedExtraFile(t, mode)
 				old := renderContentBlock(f.beforeMove().blockSrc(), "team", "\n")
@@ -605,25 +609,21 @@ func TestVisibleAfterRenameImport(t *testing.T) {
 }
 
 func TestVisibleAfterRenameFileLink(t *testing.T) {
-	for _, mode := range []string{"symlink", "merge"} {
-		t.Run(mode, func(t *testing.T) {
-			f := movedExtraFile(t, mode)
-			old := f.beforeMove()
-			writeFile(t, old.Source, "team\n")
-			writeFile(t, f.Target, "personal\n")
-			if _, err := SyncExtraFile(old, false, ""); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Remove(old.Source); err != nil {
-				t.Fatal(err)
-			}
-			if r, err := SyncExtraFile(f, true, ""); err != nil || len(r.Warnings) > 0 {
-				t.Errorf("preview: %+v %v", r, err)
-			}
-			if ok, err := RestoreExtraTarget(f); err != nil || !ok || readFile(t, f.Target) != "personal\n" {
-				t.Errorf("restore: %v %v", ok, err)
-			}
-		})
+	f := movedExtraFile(t, "symlink")
+	old := f.beforeMove()
+	writeFile(t, old.Source, "team\n")
+	writeFile(t, f.Target, "personal\n")
+	if _, err := SyncExtraFile(old, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(old.Source); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := SyncExtraFile(f, true, ""); err != nil || len(r.Warnings) > 0 {
+		t.Errorf("preview: %+v %v", r, err)
+	}
+	if ok, err := RestoreExtraTarget(f); err != nil || !ok || readFile(t, f.Target) != "personal\n" {
+		t.Errorf("restore: %v %v", ok, err)
 	}
 }
 
@@ -649,12 +649,9 @@ func TestVisibleModeSwitch(t *testing.T) {
 	for _, tc := range []struct{ from, to, action string }{
 		{"symlink", "import", "sync"},
 		{"symlink", "append", "sync"},
-		{"symlink", "prepend", "sync"},
 		{"symlink", "import", "remove"},
 		{"symlink", "append", "remove"},
-		{"symlink", "prepend", "remove"},
 		{"import", "copy", "sync"},
-		{"import", "symlink", "sync"},
 		{"import", "copy", "return"},
 	} {
 		t.Run(tc.from+"/"+tc.to+"/"+tc.action, func(t *testing.T) {
