@@ -232,7 +232,9 @@ func performProjectInit(root string, opts projectInitOptions) error {
 		return nil
 	}
 
-	if err := os.MkdirAll(filepath.Join(projectDir, "skills"), 0755); err != nil {
+	skillsDir := filepath.Join(projectDir, "skills")
+	_, statErr := os.Stat(skillsDir)
+	if err := os.MkdirAll(skillsDir, 0755); err != nil {
 		return fmt.Errorf("failed to create %s/skills: %w", dirName, err)
 	}
 
@@ -259,7 +261,7 @@ func performProjectInit(root string, opts projectInitOptions) error {
 		return err
 	}
 
-	logInitOp(configPath, len(selected), !partialInitRepair, false, false, start, nil)
+	logInitOp(configPath, len(selected), os.IsNotExist(statErr), false, false, start, nil)
 
 	fmt.Println()
 	cfgLine := dirName + "/" + projectdir.ConfigFileName

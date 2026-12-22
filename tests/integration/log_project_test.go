@@ -43,6 +43,26 @@ func TestLogProject_AfterSync(t *testing.T) {
 	result.AssertOutputContains(t, "sync")
 }
 
+func TestLogProject_InitCreatesMissingSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	const managed = "# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n/logs/\n/trash/\n/backups/\n/config.yaml\n# END SKILLSHARE MANAGED\n"
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(managed), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+	result := sb.RunCLIInDir(root, "log", "-p", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"source_created":true`)
+}
+
 func TestLogProject_InitDiscover(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
