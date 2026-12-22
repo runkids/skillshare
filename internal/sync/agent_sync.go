@@ -78,12 +78,12 @@ func SyncAgents(agents []resource.DiscoveredResource, sourceDir, targetDir, mode
 	}
 }
 
-// linkResolvesToSource reports whether a resolved symlink target (absLink) and a
+// LinkResolvesToSource reports whether a resolved symlink target (absLink) and a
 // source path (absSource) reference the same file. The fast path is a direct
 // string compare; the slow path canonicalizes both sides through EvalSymlinks so
 // symlinked ancestors (e.g. macOS /var → /private/var) do not make a stable
 // relative link look like it points elsewhere. Mirrors IsSymlinkToSource in sync.go.
-func linkResolvesToSource(absLink, absSource string) bool {
+func LinkResolvesToSource(absLink, absSource string) bool {
 	if utils.PathsEqual(absLink, absSource) {
 		return true
 	}
@@ -139,7 +139,7 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 				}
 				absSource, _ := filepath.Abs(agent.AbsPath)
 
-				if linkResolvesToSource(absLink, absSource) && fileLinkUsable(targetPath) {
+				if LinkResolvesToSource(absLink, absSource) && fileLinkUsable(targetPath) {
 					dest, _ := os.Readlink(targetPath)
 					if !linkNeedsReformat(dest, relative) {
 						result.Linked = append(result.Linked, agent.FlatName)
@@ -366,7 +366,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 			}
 			absSource, _ := filepath.Abs(sourceDir)
 
-			if linkResolvesToSource(absLink, absSource) {
+			if LinkResolvesToSource(absLink, absSource) {
 				dest, _ := os.Readlink(targetDir)
 				if !linkNeedsReformat(dest, relative) {
 					result.Linked = append(result.Linked, "(directory)")
@@ -507,7 +507,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 	// A symlink-mode leftover points the whole target at the source; writing
 	// through it would overwrite source agents.
 	if !dryRun && utils.IsSymlinkOrJunction(targetDir) {
-		if absLink, err := utils.ResolveLinkTarget(targetDir); err == nil && linkResolvesToSource(absLink, sourceDir) {
+		if absLink, err := utils.ResolveLinkTarget(targetDir); err == nil && LinkResolvesToSource(absLink, sourceDir) {
 			if err := os.Remove(targetDir); err != nil {
 				return nil, fmt.Errorf("failed to remove directory symlink: %w", err)
 			}
@@ -708,7 +708,7 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 			return nil, err
 		}
 		absSource, _ := filepath.Abs(sourcePath)
-		if linkResolvesToSource(absLink, absSource) {
+		if LinkResolvesToSource(absLink, absSource) {
 			return agents, nil
 		}
 		resolved, statErr := os.Stat(targetDir)

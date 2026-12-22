@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
+	"skillshare/internal/sync"
 )
 
 type targetAgentResponse struct {
@@ -58,12 +60,16 @@ func TestHandleListTargets_IncludesProjectBuiltinAgents(t *testing.T) {
 	agentFile := addAgentFile(t, filepath.Join(projectRoot, ".skillshare", "agents"), "reviewer.md")
 	agentTarget := filepath.Join(projectRoot, ".claude", "agents")
 	addAgentLink(t, agentTarget, "local.md", addAgentFile(t, t.TempDir(), "local.md"))
+	addAgentLink(t, agentTarget, "reviewer.md", addAgentFile(t, t.TempDir(), "reviewer.md"))
 	before := fetchTargetByName(t, s, "claude")
 	if before.AgentLinkedCount == nil || *before.AgentLinkedCount != 0 {
 		t.Fatalf("unrelated link counted before sync: %+v", before)
 	}
 
-	addAgentLink(t, agentTarget, "reviewer.md", agentFile)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: agentFile}}
+	if _, err := sync.SyncAgents(agents, filepath.Dir(agentFile), agentTarget, "merge", false, false); err != nil {
+		t.Fatalf("sync agents: %v", err)
+	}
 
 	target := fetchTargetByName(t, s, "claude")
 	if target.AgentPath != agentTarget {

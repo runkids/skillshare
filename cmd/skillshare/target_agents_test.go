@@ -11,6 +11,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
+	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/testutil"
 )
@@ -138,6 +140,60 @@ func TestTargetListJSON_IncludesAgentMetadata(t *testing.T) {
 	if target.AgentExpectedCount == nil || *target.AgentExpectedCount != 1 {
 		t.Fatalf("agent expected = %v, want 1", target.AgentExpectedCount)
 	}
+}
+
+// A link that only shares an expected agent's name isn't delivery; a copy that
+// sync tracks still is after the target returns to merge mode.
+func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
+	list := func(t *testing.T, run func() error) targetListJSONItem {
+		t.Helper()
+		output := captureStdout(t, func() {
+			if err := run(); err != nil {
+				t.Fatalf("target list: %v", err)
+			}
+		})
+		var resp struct {
+			Targets []targetListJSONItem `json:"targets"`
+		}
+		if err := json.Unmarshal([]byte(output), &resp); err != nil || len(resp.Targets) != 1 {
+			t.Fatalf("decode json: %v\n%s", err, output)
+		}
+		return resp.Targets[0]
+	}
+	check := func(t *testing.T, source, target string, run func() error) {
+		t.Helper()
+		agent := writeAgentFile(t, source, "reviewer.md")
+		agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: agent}}
+		linkAgentFile(t, target, "reviewer.md", writeAgentFile(t, t.TempDir(), "reviewer.md"))
+		if got := list(t, run).AgentLinkedCount; got == nil || *got != 0 {
+			t.Error("before sync: unrelated same-name link counted as linked")
+		}
+		for _, mode := range []string{"merge", "copy"} {
+			if _, err := sync.SyncAgents(agents, source, target, mode, false, false); err != nil {
+				t.Fatalf("sync %s: %v", mode, err)
+			}
+			if got := list(t, run).AgentLinkedCount; got == nil || *got != 1 {
+				t.Errorf("after %s sync: delivered agent not counted", mode)
+			}
+		}
+	}
+
+	t.Run("global", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		writeGlobalTargetConfig(t, sb, "claude", sb.CreateTarget("claude"), "")
+		cfg, err := config.Load()
+		if err != nil {
+			t.Fatalf("load config: %v", err)
+		}
+		check(t, cfg.EffectiveAgentsSource(), filepath.Join(sb.Home, ".claude", "agents"),
+			func() error { return targetListJSON(cfg) })
+	})
+	t.Run("project", func(t *testing.T) {
+		root := writeProjectTargetConfig(t, []config.ProjectTargetEntry{{Name: "claude"}})
+		check(t, filepath.Join(root, ".skillshare", "agents"), filepath.Join(root, ".claude", "agents"),
+			func() error { return targetListProjectWithJSON(root, true) })
+	})
 }
 
 func TestTargetListJSON_IncludesLocalOnlyAgentCount(t *testing.T) {

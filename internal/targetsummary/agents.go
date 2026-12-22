@@ -158,7 +158,7 @@ func countManagedAgents(targetPath, mode, extension, sourcePath string, expected
 		return 0
 	default:
 		linked, _ := CountAgentLinksAndBroken(targetPath, agents)
-		return linked
+		return linked + ssync.SyncedAgentCopies(targetPath, agents)
 	}
 }
 
@@ -168,11 +168,11 @@ func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 	if err != nil {
 		return 0, 0
 	}
-	// Only links for expected agents count as linked; a leftover link for an
-	// agent the target no longer syncs must not stand in for a missing one.
-	want := make(map[string]bool, len(expected))
+	// Only links to expected agents' sources count as linked; a leftover link, or
+	// the user's own link with an agent's name, must not stand in for a missing one.
+	want := make(map[string]string, len(expected))
 	for _, a := range expected {
-		want[a.FlatName] = true
+		want[a.FlatName] = a.AbsPath
 	}
 	for _, e := range entries {
 		if e.IsDir() {
@@ -181,14 +181,19 @@ func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 		if !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 			continue
 		}
-		if !utils.IsLinkMode(filepath.Join(dir, e.Name()), e.Type()) {
+		path := filepath.Join(dir, e.Name())
+		if !utils.IsLinkMode(path, e.Type()) {
 			continue
 		}
 		// It's a symlink — check if target exists (os.Stat follows symlinks)
-		if _, statErr := os.Stat(filepath.Join(dir, e.Name())); statErr != nil {
+		if _, statErr := os.Stat(path); statErr != nil {
 			broken++
-		} else if want[e.Name()] {
-			linked++
+		} else if source, ok := want[e.Name()]; ok {
+			absLink, linkErr := utils.ResolveLinkTarget(path)
+			absSource, _ := filepath.Abs(source)
+			if linkErr == nil && ssync.LinkResolvesToSource(absLink, absSource) {
+				linked++
+			}
 		}
 	}
 	return linked, broken

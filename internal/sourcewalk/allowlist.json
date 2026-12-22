@@ -80,14 +80,6 @@
     "note": "Inspect target links recursively"
   },
   {
-    "file": "cmd/skillshare/doctor_agents.go",
-    "function": "countAgentLinksAndBroken",
-    "callee": "os.ReadDir",
-    "root": "dir",
-    "reason": "agents",
-    "note": "Inspect agent links"
-  },
-  {
     "file": "cmd/skillshare/extras_remove.go",
     "function": "cleanEmptyExtrasDir",
     "callee": "os.ReadDir",
@@ -1129,11 +1121,11 @@
   },
   {
     "file": "internal/targetsummary/agents.go",
-    "function": "countHealthyAgentLinks",
+    "function": "CountAgentLinksAndBroken",
     "callee": "os.ReadDir",
     "root": "dir",
     "reason": "agents",
-    "note": "Count healthy target agent links"
+    "note": "Count linked and broken target agent links"
   },
   {
     "file": "internal/testutil/testutil.go",
