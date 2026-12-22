@@ -558,7 +558,7 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 					}
 					// Correct target but wrong format — recreate
 					if !dryRun {
-						if err := reformatLink(tgtFile, srcFile, relative); err != nil {
+						if err := reformatLink(tgtFile, srcFile, relative, filepath.Dir(srcFile)); err != nil {
 							return 0, 0, fmt.Errorf("failed to reformat symlink: %w", err)
 						}
 					}
@@ -596,7 +596,7 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 
 	switch mode {
 	case "merge":
-		if err := createLink(tgtFile, srcFile, relative); err != nil {
+		if err := createLink(tgtFile, srcFile, relative, filepath.Dir(srcFile)); err != nil {
 			return 0, 0, fmt.Errorf("failed to create symlink: %w", err)
 		}
 		if copies != nil {

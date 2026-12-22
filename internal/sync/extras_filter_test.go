@@ -117,12 +117,29 @@ func TestCollectExtraFiles_SkipsFilteredOutFiles(t *testing.T) {
 }
 
 func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
-	files := map[string]string{".editorconfig": "a", "sub/.editorconfig": "b", "sub/editorconfig": "c", "other.md": "d"}
+	files := map[string]string{"base": "a", "sub/.editorconfig": "b", "sub/editorconfig": "c", "other.md": "d"}
 	src, tgt := setupExtrasTest(t, files)
-	second := t.TempDir()
+	symlink(t, "base", filepath.Join(src, ".editorconfig"))
+	files[".editorconfig"] = "a"
+	opts := runTestOptions()
+	opts.ProjectRoot = filepath.Dir(src)
+	second := filepath.Join(opts.ProjectRoot, "second")
+	// Older project syncs linked directly to the resolved file.
+	old, err := filepath.Rel(second, filepath.Join(src, "base"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, old, filepath.Join(second, ".editorconfig"))
 	extra := filterTestExtra(tgt, config.ExtraTargetConfig{})
 	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: second})
-	RunExtraTargets(extra, src, runTestOptions())
+	RunExtraTargets(extra, src, opts)
+
+	for _, dir := range []string{tgt, second} {
+		link, err := os.Readlink(filepath.Join(dir, ".editorconfig"))
+		if err != nil || filepath.IsAbs(link) || filepath.Join(dir, link) != filepath.Join(src, ".editorconfig") {
+			t.Errorf("%s: expected relative link to source .editorconfig, got %q, error %v", dir, link, err)
+		}
+	}
 
 	local := filepath.Join(tgt, ".local")
 	writeFile(t, local, "keep")
@@ -132,7 +149,7 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 	symlink(t, filepath.Join(src, ".editorconfig"), filepath.Join(tgt, "personal/.editorconfig"))
 	symlink(t, filepath.Join(src, "sub/.editorconfig"), filepath.Join(tgt, "mine/.editorconfig"))
 	extra.Targets[0].Exclude = []string{"*editorconfig"}
-	run := RunExtraTargets(extra, src, runTestOptions())
+	run := RunExtraTargets(extra, src, opts)
 	if r := run.Targets[0]; r.Err != nil || r.Result.Pruned != 3 {
 		t.Fatalf("expected three editorconfig links pruned, got %+v", r)
 	}
@@ -140,7 +157,7 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 		if _, err := os.Readlink(filepath.Join(second, name)); err != nil {
 			t.Error(err)
 		}
-		if name != "other.md" {
+		if name != "other.md" && name != "base" {
 			if _, err := os.Lstat(filepath.Join(tgt, name)); !os.IsNotExist(err) {
 				t.Errorf("%s should have been pruned, got %v", name, err)
 			}
@@ -148,7 +165,7 @@ func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
 	}
 
 	extra.Targets[0].Exclude = nil
-	RunExtraTargets(extra, src, runTestOptions())
+	RunExtraTargets(extra, src, opts)
 	if err := os.Remove(filepath.Join(src, ".editorconfig")); err != nil {
 		t.Fatal(err)
 	}
