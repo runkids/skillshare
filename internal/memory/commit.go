@@ -1,6 +1,12 @@
 package memory
 
-import "os"
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/gofrs/flock"
+	"skillshare/internal/config"
+)
 
 // commitNote publishes a prepared draft after backup and temporary-file writes.
 func commitNote(root, rel, draft, version string) error {
@@ -12,6 +18,18 @@ func commitNote(root, rel, draft, version string) error {
 		// Another process may have created this note since the initial read.
 		return createNote(path, draft)
 	}
+	// Lock a stable file outside the synced notes. Rename replaces the note
+	// itself, so locking its inode would not serialize subsequent edits.
+	state := config.StateDir()
+	if err := os.MkdirAll(state, 0700); err != nil {
+		return err
+	}
+	lock := flock.New(filepath.Join(state, "memory-write.lock"))
+	if err := lock.Lock(); err != nil {
+		return err
+	}
+	defer lock.Close()
+
 	latest, err := Read(root, rel)
 	if os.IsNotExist(err) {
 		return ErrConflict

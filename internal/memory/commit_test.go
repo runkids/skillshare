@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	syncpkg "skillshare/internal/sync"
@@ -74,7 +75,21 @@ func TestRemoveNoteRechecksAfterBackup(t *testing.T) {
 }
 
 func TestCommitNoteConcurrentCreates(t *testing.T) {
+	checkConcurrentCommits(t, t.TempDir(), "")
+}
+
+func TestCommitNoteConcurrentEdits(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root := t.TempDir()
+	note, err := Write(root, "note.md", strings.Repeat("a", MaxNoteBytes), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkConcurrentCommits(t, root, note.Version)
+}
+
+func checkConcurrentCommits(t *testing.T, root, version string) {
+	t.Helper()
 	drafts := []string{filepath.Join(root, ".memory-first"), filepath.Join(root, ".memory-second")}
 	for _, draft := range drafts {
 		if err := os.WriteFile(draft, []byte(draft), 0644); err != nil {
@@ -90,7 +105,7 @@ func TestCommitNoteConcurrentCreates(t *testing.T) {
 	for _, draft := range drafts {
 		go func() {
 			<-start
-			results <- result{draft, commitNote(root, "note.md", draft, "")}
+			results <- result{draft, commitNote(root, "note.md", draft, version)}
 		}()
 	}
 	close(start)
