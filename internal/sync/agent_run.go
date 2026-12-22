@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"slices"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
@@ -106,12 +107,7 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 			res.Warnings = append(res.Warnings, t.Name+": "+c.Reason())
 		}
 		// Keep the full selection for prune, including previously delivered conflicts.
-		deliver = make([]resource.DiscoveredResource, 0, len(filtered))
-		for _, a := range filtered {
-			if !blocked[a.FlatName] {
-				deliver = append(deliver, a)
-			}
-		}
+		deliver = slices.DeleteFunc(slices.Clone(filtered), func(a resource.DiscoveredResource) bool { return blocked[a.FlatName] })
 	}
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {
