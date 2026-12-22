@@ -29,10 +29,6 @@ func TestTrackedSetupLifecycle(t *testing.T) {
 		}
 	}
 	write("SKILL.md", "---\nname: editor\ndescription: Example\n---\n# Editor")
-	write("agents/codex/editor.toml", "name = 'editor'")
-	write("agents/codex/ignore.md", "Wrong format")
-	write("agents/claude/editor.md", "Claude")
-	write("agents/opencode/editor.md", "OpenCode")
 	write("hooks/hooks.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"node \"${PLUGIN_ROOT}/hooks/check.js\"","timeout":60}]}]}}`)
 	write("hooks/check.js", "throw Error('do not execute')")
 	initGitRepo(t, repo)
@@ -70,17 +66,12 @@ func TestTrackedSetupLifecycle(t *testing.T) {
 		}
 		return string(b)
 	}
-	if read(".claude/agents/editor.md") != "Claude" {
-		t.Fatal("wrong host variant")
-	}
-	missing(filepath.Join(sb.Home, ".codex/agents/ignore.md"))
 	first := read(".codex/hooks.json")
 	if !strings.Contains(first, "tracked-hooks") {
 		t.Fatal(first)
 	}
 	write("hooks/check.js", "// changed")
-	write("agents/codex/new.toml", "name = 'new'")
-	for _, args := range [][]string{{"add", "agents", "hooks"}, {"commit", "-m", "new setup"}} {
+	for _, args := range [][]string{{"add", "hooks"}, {"commit", "-m", "new setup"}} {
 		c := exec.Command("git", args...)
 		c.Dir = repo
 		if out, err := c.CombinedOutput(); err != nil {
@@ -95,8 +86,8 @@ func TestTrackedSetupLifecycle(t *testing.T) {
 	applied.AssertAnyOutputContains(t, "reviewed snapshot")
 	sb.RunCLI("status", "-g", "--json").AssertOutputContains(t, "setup_warnings")
 	sb.RunCLI("check", "-g", "--json").AssertOutputContains(t, "reviewed snapshot")
-	if read(".codex/agents/new.toml") != "name = 'new'" || read(".codex/hooks.json") != first {
-		t.Fatal("agent update must leave reviewed hooks intact")
+	if read(".codex/hooks.json") != first {
+		t.Fatal("checkout update must leave reviewed hooks intact")
 	}
 	install("--accept-setup=" + rev).AssertFailure(t)
 	install("--accept-setup=" + preview()).AssertSuccess(t)
@@ -106,6 +97,5 @@ func TestTrackedSetupLifecycle(t *testing.T) {
 	}
 	sb.RunCLI("uninstall", "_editor", "--force", "-g").AssertSuccess(t)
 	sb.RunCLI("sync", "hooks", "-g").AssertSuccess(t)
-	missing(filepath.Join(sb.Home, ".codex/agents/new.toml"))
 	missing(filepath.Join(sb.Home, ".codex/hooks.json"))
 }

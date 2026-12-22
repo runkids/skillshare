@@ -5,11 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
-	ssync "skillshare/internal/sync"
 )
 
 func definitions(cfg *config.Config, repo string) (string, error) {
@@ -22,17 +20,11 @@ func definitions(cfg *config.Config, repo string) (string, error) {
 			return "", err
 		}
 	}
-	var extras []config.ExtraConfig
-	for _, e := range cfg.Extras {
-		if strings.HasPrefix(e.Name, name+"-") {
-			extras = append(extras, e.HomeRelative())
-		}
-	}
 	entry, ok := section.Entries[name]
-	if len(extras) == 0 && !ok {
+	if !ok {
 		return "", nil
 	}
-	return fingerprint([]any{extras, entry}), nil
+	return fingerprint(entry), nil
 }
 
 // CheckOwner refuses to replace or detach locally modified definitions.
@@ -61,13 +53,6 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	if reviewed != p.configRevision {
 		return fmt.Errorf("configuration changed during setup review; preview again")
 	}
-	for _, extra := range p.Agents {
-		for _, target := range extra.Targets {
-			if err := ssync.CheckAgentDirectory(config.ExpandPath(target.Path)); err != nil {
-				return fmt.Errorf("setup target changed after preview: %w", err)
-			}
-		}
-	}
 	if len(p.Parts) == 0 {
 		return Detach(cfg, map[string]bool{p.Repo: true})
 	}
@@ -85,17 +70,6 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	} else if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
 		return err
 	}
-	var prune []config.ExtraConfig
-	cfg.Extras = slices.DeleteFunc(cfg.Extras, func(e config.ExtraConfig) bool {
-		if !strings.HasPrefix(e.Name, name+"-") {
-			return false
-		}
-		if !slices.ContainsFunc(p.Agents, func(a config.ExtraConfig) bool { return a.Name == e.Name }) {
-			prune = append(prune, e)
-		}
-		return true
-	})
-	cfg.Extras = append(cfg.Extras, p.Agents...)
 	digest, err := definitions(cfg, p.Repo)
 	if err != nil {
 		return err
@@ -104,13 +78,12 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 		cfg.TrackedSetups = make(map[string]config.TrackedSetup)
 	}
 	cfg.TrackedSetups[p.Repo] = config.TrackedSetup{Parts: p.Parts, Digest: p.digest, Definitions: digest}
-	return saveAndPrune(cfg, prune)
+	return cfg.Save()
 }
 
-// Detach removes only unchanged declarations and links to their source.
+// Detach removes only unchanged declarations.
 // Leave snapshots available until native hook sync processes the removal.
 func Detach(cfg *config.Config, removed map[string]bool) error {
-	var prune []config.ExtraConfig
 	changed := false
 	for key := range removed {
 		repo := filepath.ToSlash(key)
@@ -124,37 +97,13 @@ func Detach(cfg *config.Config, removed map[string]bool) error {
 		if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
 			return err
 		}
-		cfg.Extras = slices.DeleteFunc(cfg.Extras, func(e config.ExtraConfig) bool {
-			if !strings.HasPrefix(e.Name, name+"-") {
-				return false
-			}
-			prune = append(prune, e)
-			return true
-		})
 		delete(cfg.TrackedSetups, repo)
 		changed = true
 	}
 	if !changed {
 		return nil
 	}
-	return saveAndPrune(cfg, prune)
-}
-
-func saveAndPrune(cfg *config.Config, prune []config.ExtraConfig) error {
-	if err := cfg.Save(); err != nil {
-		return err
-	}
-	for _, e := range prune {
-		for _, t := range e.Targets {
-			if _, err := os.Stat(t.Path); os.IsNotExist(err) {
-				continue
-			}
-			if _, errs := ssync.PruneExtraTarget(t.Path, e.Source, t.Mode); len(errs) != 0 {
-				return fmt.Errorf("remove setup links: %s", strings.Join(errs, ", "))
-			}
-		}
-	}
-	return nil
+	return cfg.Save()
 }
 
 // Pending never fetches or publishes code.
@@ -173,21 +122,15 @@ func Pending(cfg *config.Config, repo string) error {
 	if _, err := os.Stat(checkout); err != nil {
 		return fmt.Errorf("%s: cannot access tracked checkout. Restore it or reinstall with --track --with-setup: %w", repo, err)
 	}
-	for _, part := range record.Parts {
-		if !strings.HasPrefix(part, "hooks@") {
-			continue
-		}
-		if err := hooks.CheckTrackedSnapshot(config.StateDir(), repo, record.Digest); err != nil {
-			return err
-		}
-		digest, err := hooks.TrackedDigest(checkout)
-		if err != nil {
-			return err
-		}
-		if digest != record.Digest {
-			return fmt.Errorf("%s: checkout changed; hooks stay on the reviewed snapshot. Repeat install --track --with-setup to review", repo)
-		}
-		break
+	if err := hooks.CheckTrackedSnapshot(config.StateDir(), repo, record.Digest); err != nil {
+		return err
+	}
+	digest, err := hooks.TrackedDigest(checkout)
+	if err != nil {
+		return err
+	}
+	if digest != record.Digest {
+		return fmt.Errorf("%s: checkout changed; hooks stay on the reviewed snapshot. Repeat install --track --with-setup to review", repo)
 	}
 	return nil
 }

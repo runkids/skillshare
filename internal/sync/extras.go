@@ -79,9 +79,8 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 
 // ExtraSyncOptions holds the run flags of one extras sync or collect.
 type ExtraSyncOptions struct {
-	setupAgent bool
-	DryRun     bool
-	Force      bool
+	DryRun bool
+	Force  bool
 	// ProjectRoot decides relative links; empty in global mode.
 	ProjectRoot string
 }
@@ -124,7 +123,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 	case "symlink":
 		return syncExtraSymlinkMode(sourcePath, targetPath, opts.DryRun, opts.Force, opts.ProjectRoot)
 	case "merge", "copy":
-		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts)
+		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts.DryRun, opts.Force, opts.ProjectRoot)
 	default:
 		return nil, fmt.Errorf("unsupported extras sync mode: %q", mode)
 	}
@@ -429,8 +428,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 // syncExtraPerFile handles merge (symlink) and copy modes on a per-file basis.
 // Merge copies instead when file links are unavailable; those copies are
 // tracked so later syncs keep them updated and pruned like links.
-func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, opts ExtraSyncOptions) (*ExtraResult, error) {
-	dryRun, force, projectRoot := opts.DryRun, opts.Force, opts.ProjectRoot
+func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, dryRun, force bool, projectRoot string) (*ExtraResult, error) {
 	result := &ExtraResult{}
 
 	var copies *copyTracker
@@ -451,12 +449,6 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	absSrc, err := filepath.Abs(sourcePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
-	}
-
-	if opts.setupAgent {
-		if err := checkAgentFiles(targetPath, absSrc, files, copies); err != nil {
-			return nil, err
-		}
 	}
 
 	seen := make(map[string]string) // basename → original rel path (flatten only)

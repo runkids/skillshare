@@ -21,7 +21,7 @@ func fixture(t *testing.T) (*config.Config, string) {
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	root := filepath.Join(home, "skills", "_demo")
-	for path, body := range map[string]string{"SKILL.md": "# Demo", "agents/claude/a.md": "a", "agents/codex/b.toml": "b", "agents/codex/not.md": "ignore", "hooks/hooks.json": strings.ReplaceAll(manifest, "@@", "${CLAUDE_PLUGIN_ROOT}"), "hooks/check.js": "old", "lib/helper": "one"} {
+	for path, body := range map[string]string{"SKILL.md": "# Demo", "hooks/hooks.json": strings.ReplaceAll(manifest, "@@", "${CLAUDE_PLUGIN_ROOT}"), "hooks/check.js": "old", "lib/helper": "one"} {
 		file := filepath.Join(root, path)
 		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
 			t.Fatal(err)
@@ -40,9 +40,6 @@ func TestReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Agents) != 2 {
-		t.Fatalf("unexpected size: %v", p.Agents)
-	}
 	if len(p.Hooks.Bindings) != 2 {
 		t.Fatalf("unexpected size: %v", p.Hooks.Bindings)
 	}
@@ -57,9 +54,6 @@ func TestReview(t *testing.T) {
 	}
 	if err := p.Apply(cfg, root, p.Revision); err != nil {
 		t.Fatal(err)
-	}
-	if len(cfg.Extras) != 2 {
-		t.Fatalf("unexpected size: %v", cfg.Extras)
 	}
 	if err := os.WriteFile(filepath.Join(root, "lib/helper"), []byte("two"), 0600); err != nil {
 		t.Fatal(err)
@@ -87,9 +81,6 @@ func TestReview(t *testing.T) {
 	if err := next.Apply(cfg, root, next.Revision); err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Extras) != 2 {
-		t.Fatalf("unexpected size: %v", cfg.Extras)
-	}
 }
 
 func TestRejectUnsafeInput(t *testing.T) {
@@ -101,16 +92,6 @@ func TestRejectUnsafeInput(t *testing.T) {
 	_, err := Discover(cfg, root, root, "*")
 	if err == nil {
 		t.Fatal("expected refusal")
-	}
-	p, err := Discover(cfg, root, root, "agents@claude")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(p.Agents) != 1 {
-		t.Fatalf("unexpected size: %v", p.Agents)
-	}
-	if len(p.Hooks.Bindings) != 0 {
-		t.Fatal("unexpected hook")
 	}
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "outside")); err != nil {
 		t.Fatal(err)
@@ -146,9 +127,6 @@ func TestSharedConfigLocalSnapshots(t *testing.T) {
 	second, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if second.Extras[0].Source != filepath.Join(other, "agents", "claude") {
-		t.Fatalf("wrong source %s", second.Extras[0].Source)
 	}
 	if err := Pending(second, "_demo"); err == nil || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("expected local approval: %v", err)
@@ -194,13 +172,6 @@ func TestLocalEditsAndConflicts(t *testing.T) {
 	if err := plan.Apply(cfg, root, plan.Revision); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Extras[0].Targets[0].Mode = "copy"
-	if _, err := Discover(cfg, root, root, "*"); err == nil {
-		t.Fatal("local definitions overwritten")
-	}
-	if err := Detach(cfg, map[string]bool{"_demo": true}); err == nil {
-		t.Fatal("local definitions detached")
-	}
 }
 
 func TestPluginOverlap(t *testing.T) {
@@ -231,27 +202,12 @@ func TestReviewRemovedParts(t *testing.T) {
 	}
 	p := review("*")
 	apply(p)
-	dir := p.Agents[0].Targets[0].Path
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(dir, "a.md")
-	if err := os.Symlink(filepath.Join(root, "agents/claude/a.md"), link); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(root, "agents/claude")); err != nil {
-		t.Fatal(err)
-	}
-	next := review("*")
-	if strings.Join(next.Removed, ",") != "agents@claude" || len(cfg.Extras) != 2 {
+	next := review("hooks@codex")
+	if strings.Join(next.Removed, ",") != "hooks@claude" || len(cfg.TrackedSetups[p.Repo].Parts) != 2 {
 		t.Fatal("expected a read-only removal preview")
 	}
 	apply(next)
-	if _, err := os.Lstat(link); !os.IsNotExist(err) {
-		t.Fatal("obsolete link retained")
-	}
-	apply(review("agents@codex"))
-	if len(cfg.Extras) != 1 || strings.Join(cfg.TrackedSetups[p.Repo].Parts, ",") != "agents@codex" {
+	if strings.Join(cfg.TrackedSetups[p.Repo].Parts, ",") != "hooks@codex" {
 		t.Fatal("selection not replaced")
 	}
 	if err := os.Rename(root, root+".old"); err != nil {
@@ -263,11 +219,11 @@ func TestReviewRemovedParts(t *testing.T) {
 	if err := os.Rename(root+".old", root); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(root, "agents/codex")); err != nil {
+	if err := os.RemoveAll(filepath.Join(root, "hooks")); err != nil {
 		t.Fatal(err)
 	}
 	apply(review("*"))
-	if len(cfg.TrackedSetups) != 0 || len(cfg.Extras) != 0 {
+	if len(cfg.TrackedSetups) != 0 {
 		t.Fatal("empty setup retained")
 	}
 }

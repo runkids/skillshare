@@ -45,27 +45,6 @@ func installTrackedHookSetup(t *testing.T, s *Server, source, name string) strin
 	return root
 }
 
-func TestHandleUninstallRepo_TrackedSetupConflictPreservesCheckout(t *testing.T) {
-	s, src := newTestServer(t)
-	installTrackedHookSetup(t, s, src, "_team-skills")
-	s.cfg.Extras = append(s.cfg.Extras, config.ExtraConfig{Name: config.SetupName("_team-skills") + "-changed"})
-
-	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
-	req.SetPathValue("name", "_team-skills")
-	rr := httptest.NewRecorder()
-	s.handleUninstallRepo(rr, req)
-
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d: %s", rr.Code, rr.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(src, "_team-skills")); err != nil {
-		t.Fatalf("tracked checkout was removed after ownership conflict: %v", err)
-	}
-	if _, ok := s.cfg.TrackedSetups["_team-skills"]; !ok {
-		t.Fatal("tracked setup was removed after ownership conflict")
-	}
-}
-
 func TestHandleUninstallRepo_DetachesTrackedSetup(t *testing.T) {
 	s, src := newTestServer(t)
 	installTrackedHookSetup(t, s, src, "_team-skills")

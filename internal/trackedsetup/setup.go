@@ -12,20 +12,17 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
-	ssync "skillshare/internal/sync"
 )
 
 // Plan contains only reviewed destinations and native declarations. Its
 // revision binds the complete file tree, target selection and output paths.
 type Plan struct {
-	Repo           string               `json:"repo"`
-	Removed        []string             `json:"removed,omitempty"`
-	Parts          []string             `json:"parts"`
-	Agents         []config.ExtraConfig `json:"agents,omitempty"`
-	Files          []string             `json:"files,omitempty"`
-	Snapshot       string               `json:"snapshot,omitempty"`
-	Hooks          hooks.Entry          `json:"hooks"`
-	Revision       string               `json:"revision"`
+	Repo           string      `json:"repo"`
+	Removed        []string    `json:"removed,omitempty"`
+	Parts          []string    `json:"parts"`
+	Snapshot       string      `json:"snapshot,omitempty"`
+	Hooks          hooks.Entry `json:"hooks"`
+	Revision       string      `json:"revision"`
 	digest         string
 	configRevision string
 }
@@ -66,81 +63,22 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 		if host == "" {
 			host = target
 		}
-		if host != "claude" && host != "codex" && host != "opencode" {
+		if host != "claude" && host != "codex" {
 			continue
 		}
-		dir, ok := config.TargetFileRoot(target, tc, false, "")
+		_, ok := config.TargetFileRoot(target, tc, false, "")
 		if !ok {
 			continue
 		}
-		part := "agents@" + target
-		sub := filepath.Join("agents", host)
-		path := filepath.Join(root, sub)
-		if st, e := os.Stat(path); selectPart(part) && e == nil && st.IsDir() {
-			ext := ".md"
-			if host == "codex" {
-				ext = ".toml"
-			}
-			to := tc.AgentsConfig().Path
-			if to == "" {
-				to = filepath.Join(dir, "agents")
-			}
-			if !filepath.IsAbs(to) {
-				return nil, fmt.Errorf("no absolute agent destination for %s", target)
-			}
-			if err := ssync.CheckAgentDirectory(to); err != nil {
-				return nil, fmt.Errorf("%s: %w", part, err)
-			}
-			files, err := os.ReadDir(path)
-			if err != nil {
-				return nil, err
-			}
-			var agentNames []string
-			for _, f := range files {
-				if !f.IsDir() && strings.HasSuffix(f.Name(), ext) {
-					file := filepath.Join(to, f.Name())
-					if slices.Contains(p.Files, file) {
-						return nil, fmt.Errorf("multiple setup targets write %s", file)
-					}
-					if _, err := os.Lstat(file); err == nil {
-						link, err := os.Readlink(file)
-						if err != nil {
-							return nil, fmt.Errorf("existing agent file %s; move it before enabling setup", file)
-						}
-						if !filepath.IsAbs(link) {
-							link = filepath.Join(to, link)
-						}
-						if filepath.Clean(link) != filepath.Join(dest, sub, f.Name()) || !exists {
-							return nil, fmt.Errorf("existing agent link %s is not owned by this setup", file)
-						}
-					} else if !os.IsNotExist(err) {
-						return nil, err
-					}
-					p.Files = append(p.Files, file)
-					agentNames = append(agentNames, f.Name())
-				}
-			}
-			if err := checkDeclaredAgentOwnership(cfg, p.Repo, to, agentNames); err != nil {
-				return nil, err
-			}
-			p.Agents = append(p.Agents, config.ExtraConfig{
-				Name:   config.SetupName(p.Repo) + "-" + target,
-				Source: filepath.Join(dest, sub),
-				Targets: []config.ExtraTargetConfig{{
-					Path: to, Mode: "merge", Include: []string{"/*" + ext}, Exclude: []string{"*/"},
-				}},
-			})
-			p.Parts = append(p.Parts, part)
-		}
-		part = "hooks@" + target
-		if _, e := os.Stat(filepath.Join(root, "hooks", "hooks.json")); selectPart(part) && host != "opencode" && e == nil {
+		part := "hooks@" + target
+		if _, e := os.Stat(filepath.Join(root, "hooks", "hooks.json")); selectPart(part) && e == nil {
 			p.Snapshot = filepath.Join(config.StateDir(), "tracked-hooks", p.digest)
 			if !filepath.IsAbs(p.Snapshot) {
 				return nil, fmt.Errorf("setup requires an absolute state path")
 			}
 			b, err := readHooks(root, p.Snapshot)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w (select agents only with --with-setup=agents@%s)", part, err, target)
+				return nil, fmt.Errorf("%s: %w", part, err)
 			}
 			if p.Hooks.Bindings == nil {
 				p.Hooks = hooks.Entry{Description: "Reviewed hooks for " + p.Repo, Bindings: map[string]hooks.Binding{}}

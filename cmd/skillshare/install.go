@@ -794,7 +794,7 @@ func printInstallHelp() {
 			{"-f, --force", "Overwrite existing skill; also continue if audit findings would block"},
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},
 			{"-b, --branch <ref>", "Git branch, tag, or commit SHA to install from (default: remote default)"},
-			{"--with-setup[=parts]", "Review agent folders and native hooks with --track -g.\nSelect e.g. agents@claude,hooks@codex (default: all matching)."},
+			{"--with-setup[=parts]", "Review native hooks with --track -g.\nSelect e.g. hooks@codex (default: all matching)."},
 			{"--accept-setup=<revision>", "Accept exactly the reviewed --with-setup --dry-run plan"},
 			{"-t, --track", "Keep a Git checkout for updates; no selection prompt.\nCannot combine with --all, --yes, --skill, or --agent"},
 			{"-a, --agent <names>", "Select specific agents from a multi-agent repo (comma-separated)"},

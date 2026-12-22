@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -395,16 +394,6 @@ type ExtraConfig struct {
 	Targets []ExtraTargetConfig `yaml:"targets,omitempty"`
 }
 
-// HomeRelative returns a portable copy, leaving the live paths expanded.
-func (e ExtraConfig) HomeRelative() ExtraConfig {
-	e.Source = utils.FoldHomePath(e.Source)
-	e.Targets = slices.Clone(e.Targets)
-	for i := range e.Targets {
-		e.Targets[i].Path = utils.FoldHomePath(e.Targets[i].Path)
-	}
-	return e
-}
-
 // GlobalSources overrides default source directories for global resources.
 // New in v0.19.16 — mirrors ProjectSources for project mode.
 // When a field is set, it takes precedence over the corresponding legacy
@@ -429,14 +418,6 @@ type TrackedSetup struct {
 // SetupName is the namespace for a tracked checkout's generated resources.
 func SetupName(repo string) string {
 	return fmt.Sprintf("tracked-%x", sha256.Sum256([]byte(repo)))[:24]
-}
-
-// Generated agent extras use SetupName(repo) followed by the host target.
-// Sync can receive a single extra without the rest of the configuration.
-var setupAgentName = regexp.MustCompile(`^tracked-[0-9a-f]{16}-.+`)
-
-func (e ExtraConfig) IsSetupAgent() bool {
-	return setupAgentName.MatchString(e.Name)
 }
 
 // Config holds the application configuration
@@ -992,17 +973,6 @@ func (c *Config) Save() error {
 	payload := c.withoutProjectTargets()
 	if c.PreserveTildeOnSave {
 		payload = payload.cloneForSave()
-	} else if len(payload.TrackedSetups) > 0 {
-		// Generated links travel with the config, even if unrelated paths stay absolute.
-		payload.Extras = slices.Clone(payload.Extras)
-		for repo := range payload.TrackedSetups {
-			prefix := SetupName(repo) + "-"
-			for i, e := range payload.Extras {
-				if strings.HasPrefix(e.Name, prefix) {
-					payload.Extras[i] = e.HomeRelative()
-				}
-			}
-		}
 	}
 	data, err := marshalConfigFile(path, payload, schemaComment)
 	if err != nil {

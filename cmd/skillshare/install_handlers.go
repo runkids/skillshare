@@ -63,9 +63,6 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 				for _, part := range plan.Removed {
 					fmt.Printf("  Remove %q\n", part)
 				}
-				for _, file := range plan.Files {
-					fmt.Printf("  Agent %q\n", file)
-				}
 				for _, target := range slices.Sorted(maps.Keys(plan.Hooks.Bindings)) {
 					events, _ := json.Marshal(plan.Hooks.Bindings[target].Events)
 					fmt.Printf("  Hooks %q: %s\n", target, events)

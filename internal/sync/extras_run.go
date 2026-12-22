@@ -116,12 +116,6 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 // sync just that file to <target>/<as or file>; others sync the directory.
 func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, mode string, spec *ExtensionSpec, opts ExtraSyncOptions) (*ExtraResult, error) {
 	if extra.File == "" {
-		opts.setupAgent = extra.IsSetupAgent()
-		if opts.setupAgent {
-			if err := CheckAgentDirectory(targetPath); err != nil {
-				return nil, err
-			}
-		}
 		return syncExtraDir(sourceDir, targetPath, mode, target, spec, opts)
 	}
 	if spec != nil {
