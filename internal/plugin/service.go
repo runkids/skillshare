@@ -830,7 +830,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// A Muse plugin the user installed again from their own folder is not this binding's.
 				exists = exists && !s.museForeign(target, b, item)
 				action := r.Action
-				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (!decl.samePolicy(b) || b.Pending == "update" || decl.Track != "" && !exists) {
+				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (!decl.samePolicy(b) || b.Pending == "update") {
 					action = "update"
 				}
 				switch action {

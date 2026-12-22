@@ -27,15 +27,6 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return nil, err
 	}
 	defer unlock()
-	// CLI commands may cache discovery across preview and apply. Reuse
-	// immutable checkouts, but re-resolve the published tag and its commit.
-	bulk := s.reads != nil && r.Action == "update" && r.All
-	if s.reads != nil && !bulk {
-		m := &s.reads.releases
-		m.mu.Lock()
-		m.calls = nil
-		m.mu.Unlock()
-	}
 	p, err := s.Preview(ctx, r)
 	if err != nil {
 		return nil, err
@@ -53,9 +44,6 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 			return nil, fmt.Errorf("plugin state changed since preview; preview again. Could not read: %s", strings.Join(unread, "; "))
 		}
 		return nil, fmt.Errorf("plugin state changed since preview; preview again")
-	}
-	if bulk {
-		recheckBulkReleases(ctx, p.Changes)
 	}
 	if len(r.Plugins) > 1 {
 		batch := *s
@@ -75,33 +63,6 @@ func cachedRelease(ctx context.Context, cache *memo[resolvedRelease], source, pr
 		tag, commit, err := lookupPluginRelease(ctx, source, prefix)
 		return resolvedRelease{tag, commit}, err
 	})
-}
-
-// The CLI shares one discovery cache for update --all. Verify the complete
-// reviewed plan under the lock first. A release that moved or disappeared
-// since discovery can then only remove work, never authorize a new commit.
-func recheckBulkReleases(ctx context.Context, changes []Change) {
-	var fresh memo[resolvedRelease]
-	failed := make(map[[2]string]error)
-	for _, c := range changes {
-		b := c.Binding
-		if b.Track != "release" || (c.Action != "install" && c.Action != "update" && c.Action != "noop") {
-			continue
-		}
-		rel, err := cachedRelease(ctx, &fresh, b.Source, releasePrefix(b.TagPrefix))
-		if err == nil && (rel.tag != b.ReleaseTag || rel.commit != b.Commit) {
-			err = ErrSourceMoved
-		}
-		if err != nil {
-			failed[[2]string{c.Name, c.Target}] = err
-		}
-	}
-	// A replacement can include a removal before its install. Skip both.
-	for i, c := range changes {
-		if err := failed[[2]string{c.Name, c.Target}]; err != nil {
-			changes[i], _ = sourceChangeFailure(c.Name, c.Target, true, err)
-		}
-	}
 }
 
 // ompReplacementInstall is the install from a source that follows c when c removes an OMP

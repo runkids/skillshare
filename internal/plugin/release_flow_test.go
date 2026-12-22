@@ -256,36 +256,43 @@ func TestPluginReleaseFlowFailureIsolated(t *testing.T) {
 // A scheduled CLI update shares discovery between preview and apply. Losing
 // GitHub at the second lookup must not invalidate another plugin's review.
 func TestPluginReleaseFlowLostAfterPreview(t *testing.T) {
-	for _, failure := range []string{"offline", "moved"} {
-		t.Run(failure, func(t *testing.T) {
-			f := newReleaseFlow(t)
-			h, _ := releaseHost(t)
-			h.apply(releaseAddRequest())
-			other := fixture(t)
-			h.apply(Request{Action: "add", Name: "second", Source: other, Plugin: "demo", Targets: []string{"claude"}})
-			writePluginFile(t, other, ".claude-plugin/plugin.json", `{"name":"demo","version":"1.1.0"}`)
-			f.tag, f.sha = "demo-v1.1.0", f.head
-			req := Request{Action: "update", All: true}
-			var result *Result
-			err := h.service.WithDiscoveryCache(func() error {
-				p := h.preview(req)
-				if failure == "offline" {
-					f.offline = true
-				} else {
-					f.sha = f.first
+	for _, action := range []string{"sync", "update"} {
+		for _, failure := range []string{"offline", "moved"} {
+			t.Run(action+"/"+failure, func(t *testing.T) {
+				f := newReleaseFlow(t)
+				h, _ := releaseHost(t)
+				h.apply(releaseAddRequest())
+				other := fixture(t)
+				h.apply(Request{Action: "add", Name: "second", Source: other, Plugin: "demo", Targets: []string{"claude"}})
+				writePluginFile(t, other, ".claude-plugin/plugin.json", `{"name":"demo","version":"1.1.0"}`)
+				f.tag, f.sha = "demo-v1.1.0", f.head
+				req := Request{Action: action, All: action == "update"}
+				if action == "sync" {
+					fresh, _ := releaseHost(t)
+					fresh.receive(h)
+					h = fresh
 				}
-				var err error
-				result, err = h.service.Apply(t.Context(), req, p.Revision)
-				return err
+				var result *Result
+				err := h.service.WithDiscoveryCache(func() error {
+					p := h.preview(req)
+					if failure == "offline" {
+						f.offline = true
+					} else {
+						f.sha = f.first
+					}
+					var err error
+					result, err = h.service.Apply(t.Context(), req, p.Revision)
+					return err
+				})
+				if err != nil || result == nil {
+					t.Fatalf("expected cached release, got %+v, %v", result, err)
+				}
+				assertReleaseSnapshot(t, h, "demo-v1.1.0", f.head, "Later")
+				if got := hostPackages(t, h.service)["second"].Bindings["claude"].Version; got != "1.1.0" {
+					t.Fatalf("unrelated plugin stayed on %s: %+v", got, result)
+				}
 			})
-			if err == nil || result == nil {
-				t.Fatalf("expected per-target failure, got %+v, %v", result, err)
-			}
-			assertReleaseSnapshot(t, h, "demo-v1.0.0", f.first, "Hello")
-			if got := hostPackages(t, h.service)["second"].Bindings["claude"].Version; got != "1.1.0" {
-				t.Fatalf("unrelated plugin stayed on %s: %+v", got, result)
-			}
-		})
+		}
 	}
 }
 

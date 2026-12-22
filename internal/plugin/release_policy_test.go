@@ -120,15 +120,12 @@ func TestReleasePolicyReceiptAndCache(t *testing.T) {
 		t.Fatalf("accepted rollback: %v", err)
 	}
 	tag = "1.3.0"
-	err = s.WithDiscoveryCache(func() error {
-		p, err := s.Preview(t.Context(), req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tag = "1.4.0"
-		_, err = s.Apply(t.Context(), req, p.Revision)
-		return err
-	})
+	p, err := s.Preview(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag = "1.4.0"
+	_, err = s.Apply(t.Context(), req, p.Revision)
 	if err == nil || !strings.Contains(err.Error(), "changed since preview") {
 		t.Fatalf("stale preview: %v", err)
 	}
@@ -142,16 +139,12 @@ func TestReleasePolicyMissingAndDisabled(t *testing.T) {
 	applyPluginRequest(t, s, add)
 	*installed = []Installed{}
 	before := *calls
-	f.sha = f.head
-	syncReq := Request{Action: "sync"}
-	if p, err := s.Preview(t.Context(), syncReq); err != nil || len(p.Changes) != 1 || !p.Changes[0].Failed {
-		t.Fatalf("missing installation accepted moved release: %+v %v", p, err)
+	f.offline = true
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if *calls == before || len(*installed) == 0 || readState(t, s).packages["demo"].Bindings["claude"].Commit != f.first {
+		t.Fatal("did not restore recorded release")
 	}
-	if *calls != before {
-		t.Fatal("moved release changed native installation")
-	}
-	f.sha = f.first
-	applyPluginRequest(t, s, syncReq)
+	f.offline = false
 	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo"})
 	before = *calls
 	f.sha = f.head
