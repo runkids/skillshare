@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 输出
 
 ## 过滤
 
-使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的输出名称（例如 `frontend__react`）、文本输出中显示的名称（例如 `skill-creator (claude.ai)`）或相对路径（包含 group 目录）执行不区分大小写的子串匹配。
+使用 `--filter` 把结果缩小到某个子集的 skills。该过滤器对 skill 的输出名称（例如 `frontend__react`）或相对路径（包含 group 目录）执行不区分大小写的子串匹配。
 
 例如，如果你用 `--into frontend` 安装了 skills：
 - `--filter frontend` 匹配 `frontend/` group 下的所有 skills

@@ -315,8 +315,8 @@ skillshare analyze -p --json           # JSON output
 ## Filtering
 
 Use `--filter` to narrow results to a subset of skills. The filter performs a case-insensitive
-substring match on the skill's reported name (such as `frontend__react`), the name text output
-shows (such as `skill-creator (claude.ai)`), or its relative path (which includes the group directory).
+substring match on the skill's reported name (such as `frontend__react`) or its relative path
+(which includes the group directory).
 
 For example, if you installed skills with `--into frontend`:
 - `--filter frontend` matches all skills in the `frontend/` group

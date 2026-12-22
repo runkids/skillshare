@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 輸出
 
 ## Filtering
 
-使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的輸出名稱（例如 `frontend__react`）、文字輸出中顯示的名稱（例如 `skill-creator (claude.ai)`）或相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
+使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的輸出名稱（例如 `frontend__react`）或相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
 
 舉例來說，如果你用 `--into frontend` 安裝了 skill：
 - `--filter frontend` 會比對到 `frontend/` 群組中的所有 skill

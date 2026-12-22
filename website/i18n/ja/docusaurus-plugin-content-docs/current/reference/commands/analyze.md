@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 出力
 
 ## フィルタリング
 
-`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の出力上の名前（`frontend__react` など）、テキスト出力に表示される名前（`skill-creator (claude.ai)` など）、または相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
+`--filter` を使うと、結果を Skill のサブセットに絞り込めます。フィルタは Skill の出力上の名前（`frontend__react` など）または相対パス（グループディレクトリを含む）に対して大文字小文字を区別しない部分一致で行われます。
 
 例えば、`--into frontend` で Skill をインストールした場合:
 - `--filter frontend` は `frontend/` グループ内のすべての Skill にマッチ

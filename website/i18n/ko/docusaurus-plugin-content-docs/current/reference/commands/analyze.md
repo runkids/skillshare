@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON output
 
 ## Filtering
 
-`--filter`를 사용하여 결과를 skill의 부분 집합으로 좁힙니다. 이 필터는 skill의 출력 이름(예: `frontend__react`), 텍스트 출력에 표시되는 이름(예: `skill-creator (claude.ai)`) 또는 상대 경로(group 디렉터리를 포함)에 대해 대소문자를 구분하지 않는 부분 문자열 매칭을 수행합니다.
+`--filter`를 사용하여 결과를 skill의 부분 집합으로 좁힙니다. 이 필터는 skill의 출력 이름(예: `frontend__react`) 또는 상대 경로(group 디렉터리를 포함)에 대해 대소문자를 구분하지 않는 부분 문자열 매칭을 수행합니다.
 
 예를 들어, `--into frontend`로 skill을 설치했다면:
 - `--filter frontend`는 `frontend/` group의 모든 skill과 일치
