@@ -1,7 +1,6 @@
 package install
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -339,21 +338,12 @@ func localConfigSkill(t *testing.T, name, body string) SkillEntryDTO {
 
 func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
-	var names []string
-	for i := range 65 {
-		name := fmt.Sprintf("clean-%02d", i)
-		names = append(names, name)
-		ctx.skills = append(ctx.skills, localConfigSkill(t, name, cleanSkill))
-	}
-	ctx.skills = append(ctx.skills, localConfigSkill(t, "flagged", flaggedSkill))
+	ctx.skills = []SkillEntryDTO{localConfigSkill(t, "clean", cleanSkill), localConfigSkill(t, "flagged", flaggedSkill)}
 	checkRecords := func() {
 		t.Helper()
 		store := LoadMetadataOrNew(ctx.dir)
-		for _, name := range names {
-			if entry := store.Get(name); entry == nil || entry.FileHashes["SKILL.md"] == "" {
-				t.Errorf("missing record or hash for %s", name)
-				break
-			}
+		if entry := store.Get("clean"); entry == nil || entry.FileHashes["SKILL.md"] == "" {
+			t.Error("missing record or hash for clean")
 		}
 		if store.Get("flagged") != nil {
 			t.Error("recorded declined skill")
@@ -363,7 +353,7 @@ func TestInstallFromConfig_FlushesBeforeAuditConfirm(t *testing.T) {
 	result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
 		asked = true
 		checkRecords()
-		if len(ctx.batches) != 2 || !slices.Equal(ctx.batches[0], names[:64]) || !slices.Equal(ctx.batches[1], names[64:]) {
+		if len(ctx.batches) != 1 || !slices.Equal(ctx.batches[0], []string{"clean"}) {
 			t.Errorf("batches = %v", ctx.batches)
 		}
 		return false, nil

@@ -3,9 +3,11 @@ package install
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
@@ -347,8 +349,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
-	// Bound the number of successful plain installs awaiting metadata and ignore rules if interrupted.
-	const batchSize = 64
+	// Catch interrupts only while a batch is pending. Finish the current
+	// copy before saving so a retry won't skip a partially copied skill.
+	stop := make(chan os.Signal, 1)
+	defer signal.Stop(stop)
+	opts.beforeMetadataBatch = func() { signal.Notify(stop, os.Interrupt, syscall.SIGTERM) }
+	interrupted := fmt.Errorf("install interrupted; run it again to finish")
 	var writes []metadataWrite
 	opts.metadataQueue = &writes
 	start := len(result.InstalledSkills)
@@ -363,11 +369,15 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			start = len(result.InstalledSkills)
 		}
+		signal.Stop(stop)
 	}
 
 	if confirm := opts.AuditConfirm; confirm != nil {
 		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
 			flush()
+			if len(stop) > 0 {
+				return false, interrupted
+			}
 			return confirm(gate)
 		}
 	}
@@ -375,6 +385,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Phase 2: grouped plain skills (clone once per repo) ──
 	for _, group := range groups {
 		flush()
+		if len(stop) > 0 {
+			break
+		}
 		discovery, cloneErr := discoverConfigGroup(group, opts.OnProgress)
 
 		if cloneErr != nil {
@@ -387,6 +400,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		var fallback []configSkillEntry
 		for _, e := range group.skills {
+			if len(stop) > 0 {
+				break
+			}
 			groupDir, bareName := e.dto.EffectiveParts()
 			displayName := e.dto.FullName()
 			destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
@@ -428,9 +444,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			result.InstalledSkills = append(result.InstalledSkills, displayName)
 			result.Installed++
-			if len(result.InstalledSkills)-start >= batchSize {
-				flush()
-			}
 		}
 
 		CleanupDiscovery(discovery)
@@ -446,6 +459,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		if e.source.Type != SourceTypeLocalPath {
 			flush()
 		}
+		if len(stop) > 0 {
+			break
+		}
 		if err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
 			fail(displayName, err)
 			continue
@@ -455,12 +471,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 		result.InstalledSkills = append(result.InstalledSkills, displayName)
 		result.Installed++
-		if len(result.InstalledSkills)-start >= batchSize {
-			flush()
-		}
 	}
 
 	flush()
+	if len(stop) > 0 {
+		return result, interrupted
+	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
 	if (result.Installed > 0 || moved > 0) && !opts.DryRun {

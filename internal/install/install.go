@@ -68,8 +68,9 @@ type InstallOptions struct {
 	skillFileOnly bool
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
-	noBaseline    bool
-	metadataQueue *[]metadataWrite
+	noBaseline          bool
+	metadataQueue       *[]metadataWrite
+	beforeMetadataBatch func()
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
@@ -91,6 +92,9 @@ func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 
 func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
 	if o.metadataQueue != nil {
+		if len(*o.metadataQueue) == 0 && o.beforeMetadataBatch != nil {
+			o.beforeMetadataBatch()
+		}
 		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
 		return nil
 	}

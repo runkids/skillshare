@@ -1,0 +1,99 @@
+//go:build !online && !windows
+
+package integration
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"skillshare/internal/install"
+	"skillshare/internal/testutil"
+)
+
+func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			dir := filepath.Join(root, ".skillshare")
+			skills := filepath.Join(dir, "skills")
+			config := "targets: [claude]\nskills:\n"
+			names := []string{"one", "two", "three", "four"}
+			for _, name := range names {
+				sb.WriteFile(filepath.Join(root, "vendor", name, "SKILL.md"), "---\nname: "+name+"\n---\n# Skill\n")
+				config += "  - name: " + name + "\n    source: ./vendor/" + name + "\n"
+			}
+			sb.WriteFile(filepath.Join(dir, "config.yaml"), config)
+			pipe := filepath.Join(root, "vendor", "three", "asset")
+			if err := syscall.Mkfifo(pipe, 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", "-p", "--json")
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+root)
+			var output bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &output, &output
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if cmd.ProcessState == nil {
+					cancel()
+					cmd.Wait()
+				}
+			}()
+			// Wait for the copy to open the FIFO before interrupting it.
+			for {
+				writer, err := os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+				if ctx.Err() != nil {
+					t.Fatal(ctx.Err())
+				}
+				if err != nil {
+					if !errors.Is(err, syscall.ENXIO) {
+						t.Fatal(err)
+					}
+					time.Sleep(10 * time.Millisecond)
+					continue
+				}
+				err = cmd.Process.Signal(sig)
+				time.Sleep(100 * time.Millisecond)
+				writer.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+			if err := cmd.Wait(); err == nil || !strings.Contains(output.String(), "install interrupted") {
+				t.Fatalf("exit: %v, output: %s", err, output.String())
+			}
+			store := install.LoadMetadataOrNew(skills)
+			ignore, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range names[:3] {
+				if store.Get(name) == nil || !strings.Contains(string(ignore), "skills/"+name+"/") {
+					t.Errorf("missing record or ignore rule for %s", name)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(skills, "four")); !os.IsNotExist(err) {
+				t.Fatalf("four: %v", err)
+			}
+			sb.RunCLIInDir(root, "install", "-p", "--json").AssertSuccess(t)
+			if install.LoadMetadataOrNew(skills).Get("four") == nil {
+				t.Error("missing fourth record after retry")
+			}
+		})
+	}
+}
