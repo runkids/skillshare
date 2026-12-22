@@ -27,7 +27,7 @@ Examples:
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. A skill folder whose name matches a [disabled](/docs/reference/commands/enable) name or pattern is not collected, even with `--force`, and `diff` and the dashboard do not list it. A rule for `group/inner` also covers a folder named `group__inner`.
+A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. A skill folder whose name is [disabled](/docs/reference/commands/enable) in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`.
 
 ## What Happens
 

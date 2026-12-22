@@ -66,7 +66,7 @@ type LocalKind int
 const (
 	// NotLocal is an entry sync put there, or one that holds no skill: a plain
 	// file, a folder without SKILL.md, a broken link, a hidden name. A skill
-	// folder the source's ignore rules disable is NotLocal too.
+	// folder the source root's ignore rules disable is NotLocal too.
 	NotLocal LocalKind = iota
 	// LocalSkill is a folder holding a skill, which collect copies into the source.
 	LocalSkill
@@ -78,13 +78,15 @@ const (
 // ClassifyLocal reports what the entry name in targetPath is. The target
 // status count, collect and diff all use it, so they list the same skills.
 // In copy mode, folders the manifest records are skillshare's copies; in merge
-// mode they are listed until sync prunes them, so collect can still keep them.
+// mode they are listed until sync prunes them, so collect can still keep them,
+// unless the source root's ignore rules disable them.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
 	var scan localClassifier
 	return scan.classify(targetPath, name, sourcePath, syncMode, manifest)
 }
 
-// A scan reads the source rules once, on the first eligible folder.
+// localClassifier classifies the entries of one scan. It reads the source root's
+// ignore rules once, on the first folder that needs them.
 type localClassifier struct {
 	ignore *skillignore.Matcher
 }
@@ -118,8 +120,8 @@ func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string
 	return LocalSkill
 }
 
-// disabledInSource reports whether the source's ignore rules match a target
-// folder's name, or an existing nested source skill it represents.
+// disabledInSource reports whether the source root's ignore rules match a target
+// folder's name, or the existing nested source skill it stands for.
 func disabledInSource(ignore *skillignore.Matcher, sourcePath, name string) bool {
 	if !ignore.HasRules() {
 		return false
