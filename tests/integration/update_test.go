@@ -1315,7 +1315,7 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 
 			children := []string{"alpha", "beta"}
 			for _, name := range children {
-				sb.WriteFile(filepath.Join(root, "pack", name, "SKILL.md"), "---\nname: "+name+"\ndescription: Notes\n---\nOriginal.\n")
+				writeSkill(t, root, filepath.Join("pack", name), name, "Original.\n")
 			}
 			sb.RunCLIInDir(root, "install", "./pack", "--into", "team", mode, "--json").AssertSuccess(t)
 			for _, name := range children {
@@ -1331,7 +1331,7 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 				}
 			}
 			solo := filepath.Join(root, "solo", "SKILL.md")
-			sb.WriteFile(solo, "---\nname: solo\ndescription: Notes\n---\nOriginal.\n")
+			writeSkill(t, root, "solo", "solo", "Original.\n")
 			sb.RunCLIInDir(root, "install", "./solo", "--into", "team/pack", mode, "--json").AssertSuccess(t)
 			sb.WriteFile(solo, sb.ReadFile(solo)+"Changed.\n")
 			alpha := filepath.Join(root, "pack", "alpha", "SKILL.md")
@@ -1340,7 +1340,14 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			sb.WriteFile(alpha, sb.ReadFile(alpha)+"Pending.\n")
 			result := sb.RunCLIInDir(root, "update", "--all", mode)
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, "team/pack was not updated because it contains a separately installed skill")
+			const warning = "team/pack was not updated because it contains a separately installed skill"
+			result.AssertAnyOutputContains(t, warning)
+			result = sb.RunCLIInDir(root, "update", "--all", mode, "--json")
+			result.AssertSuccess(t)
+			result.AssertErrorContains(t, warning)
+			if !json.Valid([]byte(result.Stdout)) {
+				t.Errorf("invalid update JSON: %s", result.Stdout)
+			}
 			if got := sb.ReadFile(installed); got != before {
 				t.Errorf("protected folder changed: %s", got)
 			}

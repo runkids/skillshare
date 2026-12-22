@@ -364,9 +364,7 @@ func cmdUpdate(args []string) error {
 		}
 	}
 
-	for _, w := range resolveWarnings {
-		ui.Warning("%s", w)
-	}
+	printWarningLines(resolveWarnings, opts.jsonOutput)
 
 	if len(targets) == 0 {
 		if opts.all {

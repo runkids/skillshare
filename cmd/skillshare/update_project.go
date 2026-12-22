@@ -206,7 +206,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			}
 			target, ok, warning := updateTargetForDir(walkRoot, path, metaStore, parents)
 			if warning != "" {
-				ui.Warning("%s", warning)
+				printWarningLines([]string{warning}, uc.opts.jsonOutput)
 			}
 			if ok {
 				targets = append(targets, target)
