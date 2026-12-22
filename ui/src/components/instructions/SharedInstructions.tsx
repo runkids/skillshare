@@ -52,6 +52,7 @@ import {
   connectPlan,
   connectedTo,
   modeOptions,
+  nameWithStatus,
   needsSync,
   pickedMode,
   restorePlan,
@@ -185,8 +186,15 @@ export default function SharedInstructions({
                     onClick={() => pick(f.name)}
                     className={`ss-r link w-full !flex-col !items-start !gap-2 !py-3 text-left ${on ? 'sel' : ''}`}
                   >
-                    <span className="max-w-full truncate font-mono text-[13.5px] font-semibold">
-                      {f.name}
+                    <span className="flex w-full items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[13.5px] font-semibold">
+                        {f.name}
+                      </span>
+                      {!!f.tokens && (
+                        <span className="shrink-0 text-[12px] text-ink-3">
+                          {tokenEstimate(f.tokens, t, locale)}
+                        </span>
+                      )}
                     </span>
                     <span className="flex items-center gap-2">
                       {using.length > 0 && (
@@ -201,7 +209,6 @@ export default function SharedInstructions({
                         {t(plural('instructions.shared.count', using.length), {
                           count: using.length,
                         })}
-                        {!!f.tokens && ` · ${tokenEstimate(f.tokens, t, locale)}`}
                       </span>
                     </span>
                   </button>
@@ -707,8 +714,13 @@ function FilePanel({
           const a = tg.assigned.find((x) => x.name === name);
           const hint = rowHint(tg, file);
           const tokens = sharedTokens(tg, files);
-          // Attached files the total leaves out; the selected one has its status column.
-          const left = tg.assigned.filter((x) => x.name !== name && x.status !== 'synced');
+          // Attached files the total leaves out; the selected one has its status column,
+          // and one the hint names has its status there.
+          const said =
+            hint?.kind === 'alsoUses' ? hint.names : hint?.kind === 'usesOther' ? [hint.name] : [];
+          const left = tg.assigned.filter(
+            (x) => x.name !== name && x.status !== 'synced' && !said.includes(nameWithStatus(x)),
+          );
           const sized = tokens > 0 || left.length > 0;
           const note = (sized || hint) && (
             <>
@@ -787,7 +799,6 @@ function FilePanel({
                       {shortenHome(tg.path)}
                     </button>
                   )}
-                  {note && <span className="text-[12px] text-ink-3 @max-2xl:hidden">{note}</span>}
                 </span>
                 {on && a && (
                   <Select
@@ -820,9 +831,10 @@ function FilePanel({
                   onChange={() => toggle(tg)}
                 />
               </div>
-              {/* A narrow list leaves the path column only a few characters, so the line goes under the row. */}
+              {/* Under the row, not in the path column, which is too narrow to hold it on one line.
+                  It starts below the path where the list is wide enough for that. */}
               {note && (
-                <p className="-mt-2 pr-4 pb-2.5 pl-4 text-[12px] text-ink-3 @md:pl-[86px] @2xl:hidden">
+                <p className="-mt-2 pr-4 pb-2.5 pl-4 text-[12px] text-ink-3 @md:pl-[86px] @2xl:-mt-3 @2xl:pl-[208px]">
                   {note}
                 </p>
               )}

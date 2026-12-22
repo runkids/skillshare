@@ -178,7 +178,7 @@ flowchart LR
 所以用連結就能直接開啟那份檔案。
 
 清單中的每份檔案都會顯示估計的 token 數，例如 `~412 個 token`；每個 target 會顯示其已同步共用檔案的合計，
-例如 `共用檔占 ~792 個 token`，以及其他未同步檔案的狀態，例如 `go: drift`。合計不含 target 自己的內容，也不含共用檔案匯入的檔案。
+例如 `共用檔占 ~792 個 token`，以及其他未同步檔案的狀態，例如 `也接了 go (drift)`。合計不含 target 自己的內容，也不含共用檔案匯入的檔案。
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) 會印出相同的合計。
 
 - 打開 target 的開關就會接上。Import target 會多一行 import，其他共用檔案維持不變。已經在使用

@@ -335,6 +335,17 @@ describe('connect and restore plans', () => {
     expect(rowHint(claude, general)).toEqual({ kind: 'alsoUses', names: ['team'] });
   });
 
+  it('gives the status of another shared file that is not synced beside its name', () => {
+    const drifted = tg('codex', {
+      assigned: [{ name: 'team', mode: 'prepend', status: 'drift' }],
+    });
+    expect(rowHint(drifted, general)).toEqual({ kind: 'alsoUses', names: ['team (drift)'] });
+    const linked = tg('codex', {
+      assigned: [{ name: 'team', mode: 'symlink', status: 'not synced' }],
+    });
+    expect(rowHint(linked, general)).toEqual({ kind: 'usesOther', name: 'team (not synced)' });
+  });
+
   it('finds the managed blocks in a target file and the shared file each came from', () => {
     const content =
       '<!-- skillshare:extra src="/h/.config/skillshare/extras/security/AGENTS.md" sha256=0123456789abcdef -->\n# S\n<!-- /skillshare:extra -->\n\n<!-- skillshare:extra src="../extras/team/AGENTS.md" sha256=0123456789abcdef -->\n# T\nrule\n<!-- /skillshare:extra -->\n\n# Mine\n';

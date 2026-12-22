@@ -375,6 +375,10 @@ export type RowHint =
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
 
+/** A shared file a target uses, named with its status when it is not synced: "go (drift)". */
+export const nameWithStatus = (a: InstructionsAssignment) =>
+  a.status === 'synced' ? a.name : `${a.name} (${a.status})`;
+
 /** The one line under a target row that says what matters most about it for file. */
 export function rowHint(
   target: SharedInstructionsTarget,
@@ -389,7 +393,7 @@ export function rowHint(
   if (a?.status === 'no source') return { kind: 'noSource' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
-  const others = usesOf(target).filter((n) => n !== file.name);
+  const others = target.assigned.filter((x) => x.name !== file.name).map(nameWithStatus);
   if (!others.length) return null;
   // A managed part joins the others; a link or copy would take the other file's place.
   const joins = target.import || (a ? managedMode(a.mode) : holdsManaged(target));

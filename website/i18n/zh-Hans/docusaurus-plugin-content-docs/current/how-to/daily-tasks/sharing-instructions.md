@@ -180,7 +180,7 @@ flowchart LR
 （`/extras?tab=instructions&file=<name>`），因此通过链接可以直接打开那份文件。
 
 列表中的每份文件都会显示估算的 token 数，例如 `~412 个 token`；每个 target 会显示其已同步共享文件的合计，
-例如 `共享文件占 ~792 个 token`，以及其他未同步文件的状态，例如 `go: drift`。合计不含 target 自己的内容，也不含共享文件所导入的文件。
+例如 `共享文件占 ~792 个 token`，以及其他未同步文件的状态，例如 `也连接了 go (drift)`。合计不含 target 自己的内容，也不含共享文件所导入的文件。
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) 会输出相同的合计。
 
 - 打开某个 target 的开关即可连接它。import target 会多一行 import，并保留它的其他共享文件。

@@ -188,7 +188,7 @@ flowchart LR
 URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リンクからそのファイルを直接開けます。
 
 一覧の各ファイルには推定トークン数（例: `~412 トークン`）が、各 Target には同期済みの共有ファイルの合計
-（例: `共有ファイルから ~792 トークン`）と、同期済みでないほかのファイルのステータス（例: `go: drift`）が表示されます。合計には、Target 自身の内容と、共有ファイルが
+（例: `共有ファイルから ~792 トークン`）と、同期済みでないほかのファイルのステータス（例: `go (drift) にも接続`）が表示されます。合計には、Target 自身の内容と、共有ファイルが
 import するファイルは含まれません。同じ合計は
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) でも表示できます。
 

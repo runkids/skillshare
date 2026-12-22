@@ -194,7 +194,7 @@ flowchart LR
 바로 열 수 있습니다.
 
 목록의 각 파일에는 추정 토큰 수(예: `~412 토큰`)가, 각 target에는 동기화된 공유 파일의 합계(예:
-`공유 파일에서 ~792 토큰`)와 동기화되지 않은 다른 파일의 상태(예: `go: drift`)가 표시됩니다. 합계에는 target 자체의 내용과 공유 파일이 import하는 파일이
+`공유 파일에서 ~792 토큰`)와 동기화되지 않은 다른 파일의 상태(예: `go (drift)에도 연결됨`)가 표시됩니다. 합계에는 target 자체의 내용과 공유 파일이 import하는 파일이
 포함되지 않습니다. 같은 합계를
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files)로도 볼 수 있습니다.
 

@@ -136,21 +136,24 @@ describe('Shared file sizes', () => {
         target('gemini', { house: 'synced', go: 'drift' }),
         // The selected file's own status has its column, so the line does not repeat it.
         target('opencode', { house: 'modified', go: 'not synced' }),
+        // A hint that does not name go leaves it named on its own.
+        target('universal', { house: 'drift', go: 'modified' }),
       ],
       file_links: true,
     });
     renderAt('/extras?tab=instructions&file=house');
 
     expect(await screen.findByRole('button', { name: /house.*~412 tokens/ })).toBeTruthy();
-    // go is not the selected file, and still counts. The line is in the row twice, one per width.
+    // go is not the selected file, and still counts.
     const note = (name: string) =>
       screen
         .getByRole('checkbox', { name: `Select ${name}` })
         .closest('.ss-r')!
         .querySelector('p')?.textContent;
     expect(note('claude')).toBe('~792 tokens from shared files · Also uses go');
-    expect(note('gemini')).toBe('~412 tokens from shared files · go: drift · Also uses go');
-    expect(note('opencode')).toBe('go: not synced · Also uses go');
+    expect(note('gemini')).toBe('~412 tokens from shared files · Also uses go (drift)');
+    expect(note('opencode')).toBe('Also uses go (not synced)');
+    expect(note('universal')).toBe('go: modified · The import line is gone; a sync adds it back.');
     expect(note('codex')).toBeUndefined();
   });
 });

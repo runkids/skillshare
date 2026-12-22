@@ -210,7 +210,7 @@ target with a switch. The selected file is part of the URL
 
 Each file in the list shows its estimated size in tokens, such as `~412 tokens`, and each
 target shows the total of its synced shared files, such as `~792 tokens from shared files`,
-and the status of its other files that aren't synced, such as `go: drift`. The total leaves
+and the status of its other files that aren't synced, such as `Also uses go (drift)`. The total leaves
 out the target's own text and anything a shared file imports.
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files)
 prints the same totals.
