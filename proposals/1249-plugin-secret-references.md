@@ -8,8 +8,8 @@ putting the token in Git. This is the secrets part of [#1249](https://github.com
 
 ## Proposed Solution
 
-Add `secrets` to a plugin’s global Claude Code binding. In this proposed
-`config.yaml`, each machine supplies its own `DEPLOY_TOKEN` for the same plugin.
+Add `secrets` to a plugin’s global Claude Code binding. This proposed `config.yaml`
+entry says that each machine keeps the token in its own `DEPLOY_TOKEN` variable.
 
 ```yaml
 plugins:
@@ -26,60 +26,60 @@ plugins:
             api_token: {fromEnv: DEPLOY_TOKEN}
 ```
 
+On today's Claude Code, this gives a shared reference, a status and setup instructions.
+Automatic delivery, where sync hands over the token, stays off until Claude Code guarantees
+safe storage, unless the maintainer accepts the risk in [question 1](#open-questions).
+
 Draft [#1256](https://github.com/runkids/skillshare/pull/1256) handles ordinary `options` and rejects sensitive ones.
-For `secrets`, reuse the option key checks and MCP's `fromEnv` variable name rules.
+For `secrets`, reuse its option key checks and MCP's `fromEnv` variable name rules.
 Reject literals in `secrets`, keys in both maps, project declarations and unsupported agents.
-Changing a reference would never reinstall the plugin.
+Leave `secrets` out of the declaration's fingerprint, as #1256 does for `options`, so
+changing a reference never reinstalls the plugin.
 
 For the [shared file proposed in #823](https://github.com/runkids/skillshare/issues/823#issuecomment-7558632841),
 map `plugins.packages.<name>.bindings.claude.secrets` to
 `plugins.<name>.bindings.claude.secrets` in the generated `.skillshare.json` at the Git root.
-Each secret entry carries only the option key and variable name. Each machine keeps
-its own target selection, account and approval.
+Each entry carries only the option key and variable name. Until that file exists, `push` and `pull`
+[don't carry `config.yaml`](../website/docs/how-to/sharing/cross-machine-sync.md#plugins-mcp-hooks), so the user copies its `plugins:` section to the second machine.
 
-### On the second machine
+### First: status and guided setup
 
-1. After installation, `plugin sync` runs [`claude plugin configure ID --json`](https://code.claude.com/docs/en/plugins/cli-reference#plugin-configure)
-   with the full `name@marketplace` ID. Only a single string marked
-   [sensitive](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) in the installed schema qualifies.
-2. If Claude says `api_token` is missing, ask for local approval to send `DEPLOY_TOKEN` to that key.
-   Show the installed source and revision, full ID and account for each write.
-   Warn the user to avoid editing settings or updating the plugin until sync finishes.
-   A pull, install approval, dry run or unattended sync grants no access to the variable.
-3. On apply, recheck the recipient, reference, schema and missing status. Leave the write
-   pending if anything changed or cannot be verified. If all checks pass, read the local
-   variable. Leave the key untouched if the variable is absent, empty or multiline.
-4. Pipe the approved key-value pairs as in-memory JSON to `claude plugin configure ID --values-stdin`.
-   The final check and write are separate calls. If another process fills the key
-   between them, Claude can overwrite that value. A plugin update could also remove
-   `sensitive` from the same key and send the token to `settings.json` in plain text.
-   Enable automatic delivery only if the native command guarantees protected storage
-   through the write or refuses to save. A separate schema read cannot prove this.
-   Also require isolated tests on each client and OS for protected storage, preservation
-   of other keys and presence reporting without values. Until these conditions hold,
-   leave the write pending and direct the user to Claude's `/plugin configure`.
+After installation, `plugin sync` runs [`claude plugin configure ID --json`](https://code.claude.com/docs/en/plugins/cli-reference#plugin-configure)
+with the full `name@marketplace` ID. #1256 already reads it to show in the dashboard whether a
+sensitive option is set. Reuse that, and add the status to `plugin check` and `plugin inspect` (also in JSON):
 
-The [native runner](../internal/plugin/native.go) inherits ambient variables through `gitenv.Environ`.
-Exclude referenced variables from child environments throughout the operation, including
-installation and inspection. Reject names that would change account selection or command execution.
+- `set`: Claude Code lists the key as configured.
+- `missing`: Claude Code lists it as unconfigured. Name `DEPLOY_TOKEN` and point to `/plugin configure ID`.
+- `unknown`: no reliable answer. Claude Code before 2.1.285 lacks the command, so ask for an update.
+
+Only a single string marked [sensitive](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) in the installed schema qualifies. While delivery is off,
+sync asks for no approval and never reads the variable.
+
+### Later: automatic delivery
+
+Unless the maintainer accepts the risk, enable this only if `claude plugin configure ID --values-stdin`
+guarantees to save the token in [Claude Code's credential store](https://code.claude.com/docs/en/settings-reference#pluginconfigs) or refuse. The docs promise no refusal.
+That store is the macOS Keychain, or `.credentials.json` where no keychain works. Either counts as safe.
+
+1. For a `missing` key, ask for local approval to send `DEPLOY_TOKEN`. Show the installed source,
+   revision, full ID and account. Warn against editing settings or updating the plugin during sync.
+   A pull, install approval, dry run or unattended sync is not approval.
+2. Recheck all of these, the reference, the schema and the status. Then read the variable. Stop if
+   anything changed or cannot be verified, or if the variable is absent, empty or multiline.
+3. Pipe the approved values as in-memory JSON to `--values-stdin`, a separate call from the recheck.
+   If a plugin update removes `sensitive` in between, the token can land in `settings.json` as plain
+   text. If another process fills the key, Claude Code can overwrite that value.
+
 Keep values out of arguments, temporary files, settings, state, backups, logs, errors and the dashboard.
 Discard raw command output on failure, since it could echo the input.
-
-### What the user sees
-
-`plugin inspect`, its JSON output, `plugin check` and the dashboard would report each key as
-`set` (Claude lists it as configured), `missing` (explicitly unconfigured) or `unknown`
-(no reliable answer). These checks never resolve the variable. Only `missing` prompts for approval.
-
-A second sync skips a configured key even if `DEPLOY_TOKEN` changed. Claude cannot tell us
-if the values match or who last set the key. Removing a reference stops management.
-Rotation and deletion stay in Claude Code.
+Sync skips a key that is already set, even if `DEPLOY_TOKEN` changed, because Claude Code cannot say
+if the values match. Removing a reference leaves the token alone. Rotation and deletion stay in Claude Code.
 
 ## Alternatives Considered
 
 - **Support Pi and Oh My Pi immediately.** [Pi's package filters](https://github.com/earendil-works/pi/blob/ad007046b043a3c4cc6ed8916c61266e14589ff8/packages/coding-agent/docs/packages.md#L118-L151) select resources. They provide no protected write or presence check.
   Oh My Pi [marks secrets for masking](https://github.com/can1357/oh-my-pi/blob/0bc4fde72f813bbefc64acde1da22ae4cbc36b25/packages/coding-agent/src/extensibility/plugins/types.ts#L47-L65), but its [CLI](https://github.com/can1357/oh-my-pi/blob/0bc4fde72f813bbefc64acde1da22ae4cbc36b25/packages/coding-agent/src/cli/plugin-cli.ts#L927-L1001) accepts values in arguments and returns them in JSON. Its [owner-only lockfile](https://github.com/can1357/oh-my-pi/blob/0bc4fde72f813bbefc64acde1da22ae4cbc36b25/packages/coding-agent/src/extensibility/plugins/runtime-config.ts#L14-L32) stores settings as plain JSON.
-- **Compare tokens across machines.** That would require access to both secrets. Native presence is enough to decide whether to offer setup.
+- **Compare tokens across machines.** That needs both secrets. Presence is enough to decide whether to offer setup.
 
 ## Scope
 
@@ -87,18 +87,18 @@ Rotation and deletion stay in Claude Code.
 - [ ] Medium (3-10 files, 200-500 lines)
 - [x] Large (10+ files, 500+ lines)
 
-This PR adds only the proposal. The estimate covers future binding validation, sync, native
-delivery, CLI and dashboard status, documentation and tests. Use a fake native client to test
-denied approval, a changed schema, missing input and errors that echo a dummy token.
-Have the fake client fill the key during review and verify the recheck stops the write.
-In an isolated native test, remove `sensitive` after the final check and verify the
-dummy token stays out of `settings.json`.
-Verify repeat sync and reference removal leave existing credentials alone.
-
-No new dependency, secret store, shared file implementation or MCP change.
-Agent settings such as `env` belong to [#1336](https://github.com/runkids/skillshare/issues/1336).
+This PR adds only the proposal. The estimate covers status, delivery, documentation and tests.
+With a fake Claude Code, test each status, an old version, and that sync never asks for approval or
+reads the variable while delivery is off. Changing or removing a reference must leave the plugin
+and token alone. Before enabling delivery, test denied approval, a changed schema, missing input,
+a key filled before the recheck and errors that echo a dummy token. On each OS, verify that real
+Claude Code uses its credential store, keeps other keys and, if it guarantees safe storage, keeps the
+token out of `settings.json` when `sensitive` is removed after the recheck.
+No new dependency, secret store, shared file implementation or MCP change. Agent settings such as `env` belong to [#1336](https://github.com/runkids/skillshare/issues/1336).
 
 ## Open Questions
 
-Should rotation stay in Claude Code, or should a later sync offer a separately approved
-replacement even when it cannot tell whether the user changed the token?
+1. Should delivery wait for that guarantee, so users enter the token by hand? Or should it ship with
+   approval, accepting that a badly timed change could expose the token or overwrite a value?
+2. Once delivery is on, should sync offer a separately approved replacement for rotation, even when
+   it cannot tell whether the user changed the token?
