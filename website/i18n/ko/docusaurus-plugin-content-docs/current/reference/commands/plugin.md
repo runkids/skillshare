@@ -243,7 +243,7 @@ Skillshare는 T3 Code 사용자 지정 프런트엔드의 소스, ref, 커밋을
 
 요구 사항이 확인된 것은 macOS arm64에서 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0)의 원본 커밋뿐입니다. T3 0.1.16이면 `version-matched`, 다른 버전이면 `incompatible`입니다. 다른 소스나 플랫폼이거나 T3 버전을 읽을 수 없으면 `unknown`입니다. 버전이 일치해도 서명, 아카이브, 도우미까지 확인된 것은 아닙니다. 이는 Roam이 확인합니다.
 
-호환되지 않는 프런트엔드는 추가할 수 없고, 그런 버전으로 업데이트할 수도 없습니다. 동기화할 때는 건너뛰고 이유와 함께 실패로 표시하며, 다른 플러그인은 그대로 적용합니다.
+`add`, `update`, `sync`는 호환되지 않는 프런트엔드도 모든 컴퓨터에서 추적하고 `incompatible`로 표시합니다. 추적해도 T3에는 아무 변화가 없습니다. `--dry-run`과 `check`도 같은 결과를 표시하며, T3를 업그레이드한 뒤에도 마찬가지입니다.
 
 빌드와 도우미 설치는 프로젝트의 설정 안내에 따라 직접 진행하세요. 그런 다음 T3에서 **View → Use Custom Frontend… → Trust and Use**를 선택하고 `index.html`이 있는 폴더를 지정하세요. 업데이트한 뒤에도 같은 방법으로 다시 빌드하세요. Skillshare에 표시되는 저장된 프런트엔드는 T3에 저장된 선택이며, 실행 중인 것과 다를 수 있습니다.
 

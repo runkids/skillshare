@@ -263,7 +263,7 @@ Skillshare 按来源、ref 和提交跟踪 T3 Code 自定义前端，不会复�
 
 只有 macOS arm64 上 [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) 的原始提交有经过验证的版本要求：T3 0.1.16 显示 `version-matched`，其他版本显示 `incompatible`。其他来源或平台，以及无法读取 T3 版本时，显示 `unknown`。版本匹配不代表签名、归档文件和辅助程序已通过检查，这些由 Roam 检查。
 
-Skillshare 不会添加不兼容的前端，也不会更新到不兼容的版本。同步时会跳过它，将其报告为失败并说明原因，其他 plugin 照常应用。
+`add`、`update` 和 `sync` 会在每台机器上跟踪不兼容的前端，并将其显示为 `incompatible`。跟踪不会更改 T3 的任何内容。`--dry-run` 和 `check` 显示相同的结果，升级 T3 后也是如此。
 
 请按照项目的设置说明自行构建前端并安装所需的辅助程序，然后在 T3 中选择 **View → Use Custom Frontend… → Trust and Use**，并选取包含 `index.html` 的文件夹。更新后，请用同样的方法重新构建。Skillshare 显示的是 T3 中已保存的前端选择，可能与正在运行的前端不同。
 

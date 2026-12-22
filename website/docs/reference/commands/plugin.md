@@ -303,7 +303,7 @@ Pass `--target t3` on its own, in global mode. The source can be a Git repositor
 
 Only the original [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) commit on macOS arm64 has a verified requirement: T3 0.1.16 is `version-matched`, and any other version is `incompatible`. Other sources and platforms are `unknown`, as is a T3 version Skillshare can't read. A version match doesn't cover signatures, archives or helpers; Roam checks those.
 
-Skillshare won't add an incompatible frontend or update to one. Sync skips it, reports it as failed with the reason, and still applies your other plugins.
+`add`, `update` and `sync` track an incompatible frontend on every machine and show it as `incompatible`. Tracking changes nothing in T3. `--dry-run` and `check` show the same result, including after you upgrade T3.
 
 Build the frontend and install any helper yourself, following the project's setup instructions. Then choose **View → Use Custom Frontend… → Trust and Use** in T3 and pick the folder that contains `index.html`. After an update, rebuild it the same way. The saved frontend Skillshare shows is T3's saved choice, which can differ from what is running.
 
