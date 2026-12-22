@@ -209,8 +209,9 @@ target with a switch. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
 Each file in the list shows its estimated size in tokens, such as `~412 tokens`, and each
-target shows the total of its synced shared files, such as `~792 tokens from shared files`.
-The total leaves out the target's own text and anything a shared file imports.
+target shows the total of its synced shared files, such as `~792 tokens from shared files`,
+and the status of its other files that aren't synced, such as `go: drift`. The total leaves
+out the target's own text and anything a shared file imports.
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files)
 prints the same totals.
 
@@ -495,7 +496,8 @@ shared file is a single-file extra: its one copy lives in
 `.skillshare/extras/<name>/` and is committed with the project. **New shared file**
 creates it, and each card lists its locations with the same **Add location**, mode
 picker, status and **Remove** as [Other locations](#other-locations). The card also shows
-the file's estimated size in tokens. Differences in a project:
+the file's estimated size in tokens, and each target row above shows the total of its
+synced shared files. Differences in a project:
 
 - **Folder** is relative to the project root; use `.` for the root itself. A path
   outside the project, such as `../notes` or `~/notes`, is refused.

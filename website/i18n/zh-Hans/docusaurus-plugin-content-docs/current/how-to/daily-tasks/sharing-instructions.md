@@ -180,7 +180,7 @@ flowchart LR
 （`/extras?tab=instructions&file=<name>`），因此通过链接可以直接打开那份文件。
 
 列表中的每份文件都会显示估算的 token 数，例如 `~412 个 token`；每个 target 会显示其已同步共享文件的合计，
-例如 `共享文件占 ~792 个 token`。合计不含 target 自己的内容，也不含共享文件所导入的文件。
+例如 `共享文件占 ~792 个 token`，以及其他未同步文件的状态，例如 `go: drift`。合计不含 target 自己的内容，也不含共享文件所导入的文件。
 [`skillshare analyze`](../../reference/commands/analyze.md#shared-instruction-files) 会输出相同的合计。
 
 - 打开某个 target 的开关即可连接它。import target 会多一行 import，并保留它的其他共享文件。
@@ -391,7 +391,7 @@ project mode 的 import 使用相对于 target 文件的路径，因此移动 re
 要把同一份文件放到 repository 中的多个位置，例如 `./.gemini/GEMINI.md` 和 `./docs/ai/instructions.md`，
 请使用标签页底部的 **共享文件**。共享文件是单文件 extra：它唯一的一份存放在 `.skillshare/extras/<name>/`，
 并随项目一起 commit。**新建共享文件** 会创建它，每张卡片列出它的位置，并提供与
-[其他位置](#other-locations)相同的 **添加位置**、模式选择器、状态和 **移除**。卡片还会显示文件的估算 token 数。在项目中的区别：
+[其他位置](#other-locations)相同的 **添加位置**、模式选择器、状态和 **移除**。卡片还会显示文件的估算 token 数，上方每个 target 行会显示其已同步共享文件的合计。在项目中的区别：
 
 - **文件夹** 是相对于项目根目录的路径；根目录本身用 `.`。项目之外的路径，例如 `../notes` 或 `~/notes`，
   会被拒绝。

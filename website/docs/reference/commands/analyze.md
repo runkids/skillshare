@@ -162,18 +162,21 @@ claude · 7 skills
 
 ### Shared instruction files {#shared-instruction-files}
 
-A run without `--filter` also lists each target with a synced [shared `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions), with the estimated tokens of each synced file and their total:
+A run without `--filter` also lists the estimated tokens of your [shared `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) files: first every shared file, attached to a target or not, then the ones attached to each target:
 
 ```
+All shared instruction files
+  house     ~412 tokens
+  go        ~380 tokens
+  notes     ~95 tokens
+
 Shared instruction files
-  claude    ~792 tokens
+  claude    ~412 tokens
     house   ~412 tokens
-    go      ~380 tokens
-  codex     ~412 tokens
-    house   ~412 tokens
+    go      ~380 tokens (drift, not in total)
 ```
 
-Only synced shared files count: the target's own instruction text, files a shared file imports and rules folders are left out. In global mode, a tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is synced to it. With a target argument, only that target is listed; a name without skills to analyze is still an error, so run without an argument to see its files. The section is left out when no target has a synced shared file. In project mode, a run without a target argument first lists every shared file of the project, synced or not, under `Project shared instruction files`.
+A target's total counts only its synced files; the others show their status. A file whose source cannot be read shows its status and no number. The target's own instruction text, files a shared file imports and rules folders are never counted. With a target argument, only that target's files are listed, even if it has no skills. In global mode, a tool that has no target of its own but reads skills through `universal`, such as Codex, is listed when a shared file is attached to it, but cannot be the target argument.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 
@@ -300,18 +303,23 @@ Skills with no lint issues omit the `lint_issues` field.
 
 `usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. `from` lists the tools whose logs were read for a target whose own tool keeps none, such as `universal`. `shared`, on the target and on each skill, names the other targets that counted some of the same loads. A target or skill without `usage` has no data, which is not the same as unused.
 
-A run without `--filter` also adds `instructions`, the synced [shared instruction files](#shared-instruction-files) of each target. It is omitted when no target has one. In project mode without a target argument, `instruction_files` lists every shared file of the project, with the same fields as `files`:
+A run without `--filter` also adds `instructions`, the [shared instruction files](#shared-instruction-files) attached to each target with their `status`, and, without a target argument, `instruction_files`, every shared file. Either is omitted when empty, and a file whose source cannot be read has no `estimated_tokens`:
 
 ```json
 "instructions": [
   {
     "name": "claude",
-    "estimated_tokens": 792,
+    "estimated_tokens": 412,
     "files": [
-      { "name": "house", "estimated_tokens": 412 },
-      { "name": "go", "estimated_tokens": 380 }
+      { "name": "house", "estimated_tokens": 412, "status": "synced" },
+      { "name": "go", "estimated_tokens": 380, "status": "drift" }
     ]
   }
+],
+"instruction_files": [
+  { "name": "house", "estimated_tokens": 412 },
+  { "name": "go", "estimated_tokens": 380 },
+  { "name": "notes", "estimated_tokens": 95 }
 ]
 ```
 

@@ -176,18 +176,21 @@ claude · 7 skills
 
 ### 共用指令檔 {#shared-instruction-files}
 
-不加 `--filter` 執行時，還會列出每個有已同步的[共用 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 的 target，並顯示每份已同步檔案的估計 token 數與合計：
+不加 `--filter` 執行時，還會列出[共用 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 檔案的估計 token 數：先列出所有共用檔案，無論是否已接上 target，再列出每個 target 接上的檔案：
 
 ```
+All shared instruction files
+  house     ~412 tokens
+  go        ~380 tokens
+  notes     ~95 tokens
+
 Shared instruction files
-  claude    ~792 tokens
+  claude    ~412 tokens
     house   ~412 tokens
-    go      ~380 tokens
-  codex     ~412 tokens
-    house   ~412 tokens
+    go      ~380 tokens (drift, not in total)
 ```
 
-只計算已同步的共用檔案：不含 target 自己的指令內容、共用檔案匯入的檔案，以及 rules 資料夾。在 global mode 中，沒有自己的 target、而是透過 `universal` 讀取 skills 的工具（例如 Codex），只要有已同步的共用檔案也會列出。加上 target 參數時，只列出該 target；沒有可分析 skill 的名稱仍會報錯，請不帶參數執行來查看它的共用檔案。沒有 target 有已同步的共用檔案時，不會顯示這一段。在 project mode 中，不加 target 參數執行時，會先在 `Project shared instruction files` 下列出專案的所有共用檔案，無論是否已同步。
+target 的合計只計入已同步的檔案，其他檔案會標出狀態。來源檔無法讀取時，只顯示狀態，不顯示數字。target 自己的指令內容、共用檔案匯入的檔案，以及 rules 資料夾都不計入。加上 target 參數時，只列出該 target 的檔案，即使它沒有 skill。在 global mode 中，沒有自己的 target、而是透過 `universal` 讀取 skills 的工具（例如 Codex），只要接上了共用檔案也會列出，但不能當作 target 參數。
 
 ### MCP 工具定義 {#mcp-tool-definitions}
 
@@ -299,18 +302,23 @@ skillshare analyze --json
 
 只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。對於工具本身不保留記錄的 target（例如 `universal`），`from` 會列出讀了哪些工具的記錄。target 與每個 skill 上的 `shared` 會列出也計入了其中部分相同載入的其他 target。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
 
-不加 `--filter` 執行時還會加入 `instructions`，也就是每個 target 已同步的[共用指令檔](#shared-instruction-files)；沒有這樣的 target 時會省略。在 project mode 中不加 target 參數時，`instruction_files` 會列出專案的所有共用檔案，欄位與 `files` 相同：
+不加 `--filter` 執行時還會加入 `instructions`，也就是每個 target 接上的[共用指令檔](#shared-instruction-files)及其 `status`；如果也沒有 target 參數，還會加入列出所有共用檔案的 `instruction_files`。兩者為空時都會省略；來源檔無法讀取的檔案沒有 `estimated_tokens`：
 
 ```json
 "instructions": [
   {
     "name": "claude",
-    "estimated_tokens": 792,
+    "estimated_tokens": 412,
     "files": [
-      { "name": "house", "estimated_tokens": 412 },
-      { "name": "go", "estimated_tokens": 380 }
+      { "name": "house", "estimated_tokens": 412, "status": "synced" },
+      { "name": "go", "estimated_tokens": 380, "status": "drift" }
     ]
   }
+],
+"instruction_files": [
+  { "name": "house", "estimated_tokens": 412 },
+  { "name": "go", "estimated_tokens": 380 },
+  { "name": "notes", "estimated_tokens": 95 }
 ]
 ```
 

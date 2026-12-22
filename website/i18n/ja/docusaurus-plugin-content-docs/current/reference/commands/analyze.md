@@ -176,18 +176,21 @@ claude · 7 skills
 
 ### 共有の指示ファイル {#shared-instruction-files}
 
-`--filter` を付けずに実行すると、同期済みの[共有 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) がある Target も一覧表示され、同期済みの各ファイルの推定トークン数とその合計が示されます:
+`--filter` を付けずに実行すると、[共有 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) ファイルの推定トークン数も表示されます。最初に Target への接続の有無にかかわらずすべての共有ファイル、続いて各 Target に接続されたファイルです:
 
 ```
+All shared instruction files
+  house     ~412 tokens
+  go        ~380 tokens
+  notes     ~95 tokens
+
 Shared instruction files
-  claude    ~792 tokens
+  claude    ~412 tokens
     house   ~412 tokens
-    go      ~380 tokens
-  codex     ~412 tokens
-    house   ~412 tokens
+    go      ~380 tokens (drift, not in total)
 ```
 
-数えるのは同期済みの共有ファイルだけです。Target 自身の指示の内容、共有ファイルが import するファイル、rules フォルダーは含みません。global モードでは、自身の Target がなく `universal` 経由で Skill を読むツール（Codex など）も、共有ファイルが同期済みであれば表示されます。Target 引数を付けると、その Target だけが表示されます。分析する Skill がない名前はこれまでどおりエラーになるため、その共有ファイルは引数なしで確認してください。同期済みの共有ファイルがある Target がない場合、このセクションは表示されません。project モードで Target 引数を付けずに実行すると、最初に `Project shared instruction files` として、同期の有無にかかわらずプロジェクトのすべての共有ファイルが表示されます。
+Target の合計に数えるのは同期済みのファイルだけで、それ以外にはステータスが付きます。ソースを読み取れないファイルは、数値なしでステータスだけが表示されます。Target 自身の指示の内容、共有ファイルが import するファイル、rules フォルダーは数えません。Target 引数を付けると、Skill がない Target でも、その Target のファイルだけが表示されます。global モードでは、自身の Target がなく `universal` 経由で Skill を読むツール（Codex など）も、共有ファイルが接続されていれば表示されますが、Target 引数には指定できません。
 
 ### MCP ツール定義 {#mcp-tool-definitions}
 
@@ -299,18 +302,23 @@ Lint の問題がない Skill では `lint_issues` フィールドは省略さ�
 
 `usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。Target と各 Skill の `shared` は、同じロードの一部を数えた他の Target を示します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
 
-`--filter` を付けずに実行すると、各 Target の同期済みの[共有の指示ファイル](#shared-instruction-files)を示す `instructions` も追加されます。該当する Target がない場合は省略されます。project モードで Target 引数を付けない場合は、`instruction_files` にプロジェクトのすべての共有ファイルが `files` と同じフィールドで入ります:
+`--filter` を付けずに実行すると、各 Target に接続された[共有の指示ファイル](#shared-instruction-files)とその `status` を示す `instructions` も追加されます。Target 引数も付けない場合は、すべての共有ファイルを示す `instruction_files` も追加されます。どちらも空の場合は省略され、ソースを読み取れないファイルには `estimated_tokens` がありません:
 
 ```json
 "instructions": [
   {
     "name": "claude",
-    "estimated_tokens": 792,
+    "estimated_tokens": 412,
     "files": [
-      { "name": "house", "estimated_tokens": 412 },
-      { "name": "go", "estimated_tokens": 380 }
+      { "name": "house", "estimated_tokens": 412, "status": "synced" },
+      { "name": "go", "estimated_tokens": 380, "status": "drift" }
     ]
   }
+],
+"instruction_files": [
+  { "name": "house", "estimated_tokens": 412 },
+  { "name": "go", "estimated_tokens": 380 },
+  { "name": "notes", "estimated_tokens": 95 }
 ]
 ```
 

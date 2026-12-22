@@ -161,18 +161,21 @@ claude · 7 skills
 
 ### 공유 지침 파일 {#shared-instruction-files}
 
-`--filter` 없이 실행하면 동기화된 [공유 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions)가 있는 target도 나열하며, 동기화된 각 파일의 추정 토큰 수와 합계를 표시합니다:
+`--filter` 없이 실행하면 [공유 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 파일의 추정 토큰 수도 표시합니다. 먼저 target 연결 여부와 관계없이 모든 공유 파일을, 이어서 각 target에 연결된 파일을 나열합니다:
 
 ```
+All shared instruction files
+  house     ~412 tokens
+  go        ~380 tokens
+  notes     ~95 tokens
+
 Shared instruction files
-  claude    ~792 tokens
+  claude    ~412 tokens
     house   ~412 tokens
-    go      ~380 tokens
-  codex     ~412 tokens
-    house   ~412 tokens
+    go      ~380 tokens (drift, not in total)
 ```
 
-동기화된 공유 파일만 집계합니다. target 자체의 지침 내용, 공유 파일이 import하는 파일, rules 폴더는 포함하지 않습니다. global 모드에서는 자체 target 없이 `universal`을 통해 skill을 읽는 도구(예: Codex)도 공유 파일이 동기화되어 있으면 나열됩니다. target 인수를 주면 그 target만 나열합니다. 분석할 skill이 없는 이름은 여전히 오류가 나므로, 그 공유 파일은 인수 없이 실행해 확인하세요. 동기화된 공유 파일이 있는 target이 없으면 이 섹션은 표시되지 않습니다. project 모드에서 target 인수 없이 실행하면 먼저 `Project shared instruction files` 아래에 동기화 여부와 관계없이 프로젝트의 모든 공유 파일을 나열합니다.
+target의 합계에는 동기화된 파일만 포함되며, 나머지는 상태가 함께 표시됩니다. 소스를 읽을 수 없는 파일은 숫자 없이 상태만 표시됩니다. target 자체의 지침 내용, 공유 파일이 import하는 파일, rules 폴더는 집계하지 않습니다. target 인수를 주면 skill이 없는 target이라도 그 target의 파일만 나열합니다. global 모드에서는 자체 target 없이 `universal`을 통해 skill을 읽는 도구(예: Codex)도 공유 파일이 연결되어 있으면 나열되지만, target 인수로 지정할 수는 없습니다.
 
 ### MCP tool definitions {#mcp-tool-definitions}
 
@@ -299,18 +302,23 @@ lint 문제가 없는 skill은 `lint_issues` 필드를 생략합니다.
 
 `usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `from`은 `universal`처럼 도구 자체가 로그를 보관하지 않는 target에 대해 로그를 읽은 도구를 나열합니다. target과 각 skill의 `shared`는 같은 로드 중 일부를 집계한 다른 target을 나타냅니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
 
-`--filter` 없이 실행하면 각 target의 동기화된 [공유 지침 파일](#shared-instruction-files)을 담은 `instructions`도 추가됩니다. 해당하는 target이 없으면 생략됩니다. project 모드에서 target 인수가 없으면 `instruction_files`에 프로젝트의 모든 공유 파일이 `files`와 같은 필드로 나열됩니다:
+`--filter` 없이 실행하면 각 target에 연결된 [공유 지침 파일](#shared-instruction-files)과 그 `status`를 담은 `instructions`도 추가됩니다. target 인수도 없으면 모든 공유 파일을 담은 `instruction_files`도 추가됩니다. 둘 다 비어 있으면 생략되며, 소스를 읽을 수 없는 파일에는 `estimated_tokens`가 없습니다:
 
 ```json
 "instructions": [
   {
     "name": "claude",
-    "estimated_tokens": 792,
+    "estimated_tokens": 412,
     "files": [
-      { "name": "house", "estimated_tokens": 412 },
-      { "name": "go", "estimated_tokens": 380 }
+      { "name": "house", "estimated_tokens": 412, "status": "synced" },
+      { "name": "go", "estimated_tokens": 380, "status": "drift" }
     ]
   }
+],
+"instruction_files": [
+  { "name": "house", "estimated_tokens": 412 },
+  { "name": "go", "estimated_tokens": 380 },
+  { "name": "notes", "estimated_tokens": 95 }
 ]
 ```
 

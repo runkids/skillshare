@@ -161,18 +161,21 @@ claude · 7 skills
 
 ### 共享指令文件 {#shared-instruction-files}
 
-不带 `--filter` 运行时，还会列出每个有已同步的[共享 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 的 target，并显示每份已同步文件的估算 token 数和合计：
+不带 `--filter` 运行时，还会列出[共享 `AGENTS.md`](/docs/how-to/daily-tasks/sharing-instructions) 文件的估算 token 数：先列出所有共享文件，无论是否已连接到 target，再列出每个 target 所连接的文件：
 
 ```
+All shared instruction files
+  house     ~412 tokens
+  go        ~380 tokens
+  notes     ~95 tokens
+
 Shared instruction files
-  claude    ~792 tokens
+  claude    ~412 tokens
     house   ~412 tokens
-    go      ~380 tokens
-  codex     ~412 tokens
-    house   ~412 tokens
+    go      ~380 tokens (drift, not in total)
 ```
 
-只统计已同步的共享文件：不含 target 自己的指令内容、共享文件所导入的文件，以及 rules 文件夹。在 global 模式下，没有自己的 target、而是通过 `universal` 读取 skills 的工具（例如 Codex），只要有已同步的共享文件也会列出。带 target 参数时，只列出该 target；没有可分析 skill 的名称仍会报错，请不带参数运行来查看它的共享文件。没有 target 有已同步的共享文件时，不会显示这一部分。在 project 模式下，不带 target 参数运行时，会先在 `Project shared instruction files` 下列出项目的所有共享文件，无论是否已同步。
+target 的合计只计入已同步的文件，其他文件会标出状态。源文件无法读取时，只显示状态，不显示数字。target 自己的指令内容、共享文件所导入的文件，以及 rules 文件夹都不计入。带 target 参数时，只列出该 target 的文件，即使它没有 skill。在 global 模式下，没有自己的 target、而是通过 `universal` 读取 skills 的工具（例如 Codex），只要连接了共享文件也会列出，但不能用作 target 参数。
 
 ### MCP 工具定义 {#mcp-tool-definitions}
 
@@ -299,18 +302,23 @@ skillshare analyze --json
 
 只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。target 和每个 skill 上的 `shared` 列出也计入了其中部分相同加载的其他 target。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
 
-不带 `--filter` 运行时还会加上 `instructions`，即每个 target 已同步的[共享指令文件](#shared-instruction-files)；没有这样的 target 时省略。在 project 模式下不带 target 参数时，`instruction_files` 会列出项目的所有共享文件，字段与 `files` 相同：
+不带 `--filter` 运行时还会加上 `instructions`，即每个 target 所连接的[共享指令文件](#shared-instruction-files)及其 `status`；如果也不带 target 参数，还会加上列出所有共享文件的 `instruction_files`。两者为空时都会省略；源文件无法读取的文件没有 `estimated_tokens`：
 
 ```json
 "instructions": [
   {
     "name": "claude",
-    "estimated_tokens": 792,
+    "estimated_tokens": 412,
     "files": [
-      { "name": "house", "estimated_tokens": 412 },
-      { "name": "go", "estimated_tokens": 380 }
+      { "name": "house", "estimated_tokens": 412, "status": "synced" },
+      { "name": "go", "estimated_tokens": 380, "status": "drift" }
     ]
   }
+],
+"instruction_files": [
+  { "name": "house", "estimated_tokens": 412 },
+  { "name": "go", "estimated_tokens": 380 },
+  { "name": "notes", "estimated_tokens": 95 }
 ]
 ```
 
