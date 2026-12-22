@@ -390,11 +390,14 @@ func cmdUpdate(args []string) error {
 			return nil
 		}
 		noTargetsErr := fmt.Errorf("no valid skills to update")
+		var result *updateResult
 		if len(resolveWarnings) == 0 {
 			noTargetsErr = fmt.Errorf("no skills found")
+		} else {
+			result = &updateResult{resolveWarnings: resolveWarnings}
 		}
 		if opts.jsonOutput {
-			return jsonWriteError(noTargetsErr)
+			return jsonWriteResult(result, noTargetsErr)
 		}
 		return noTargetsErr
 	}

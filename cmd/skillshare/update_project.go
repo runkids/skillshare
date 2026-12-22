@@ -149,7 +149,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	if len(targets) == 0 {
 		if len(resolveWarnings) > 0 {
-			return nil, fmt.Errorf("no valid skills to update")
+			return &updateResult{resolveWarnings: resolveWarnings}, fmt.Errorf("no valid skills to update")
 		}
 		return nil, fmt.Errorf("no skills found")
 	}

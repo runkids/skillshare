@@ -1373,13 +1373,35 @@ func TestUpdate_JSON_ResolutionWarnings(t *testing.T) {
 			if err := os.Rename(checkout, checkout+"-old"); err != nil {
 				t.Fatal(err)
 			}
-			check := func(want string, args ...string) {
-				out := parseJSON(t, run(append([]string{"update", "--json"}, args...)...).Stdout)
-				assertJSONFloat(t, out, "skipped", 0)
+			assertWarning := func(t *testing.T, out map[string]any, want string) {
+				t.Helper()
 				warnings, ok := out["warnings"].([]any)
 				if !ok || len(warnings) != 1 || !strings.Contains(warnings[0].(string), want) {
 					t.Fatalf("expected warning about %s, got %v", want, out)
 				}
+			}
+			for _, tc := range []struct {
+				args []string
+				want string
+			}{
+				{[]string{"missingnote"}, "'missingnote' not found"},
+				{[]string{"--group", "missinggroup"}, "group 'missinggroup' not found in source"},
+			} {
+				t.Run(tc.args[0], func(t *testing.T) {
+					args := append([]string{"update", "--json", scope}, tc.args...)
+					r := sb.RunCLIInDir(dir, args...)
+					r.AssertFailure(t)
+					out := parseJSON(t, r.Stdout)
+					if out["error"] != "no valid skills to update" {
+						t.Fatalf("unexpected error: %v", out)
+					}
+					assertWarning(t, out, tc.want)
+				})
+			}
+			check := func(want string, args ...string) {
+				out := parseJSON(t, run(append([]string{"update", "--json"}, args...)...).Stdout)
+				assertJSONFloat(t, out, "skipped", 0)
+				assertWarning(t, out, want)
 			}
 			check("_box", "--all")
 			run("install", "./journal")
