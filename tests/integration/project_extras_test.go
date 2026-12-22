@@ -128,6 +128,37 @@ func TestProjectExtras_RemoveLocalOverrideClearsOnlyAddedTarget(t *testing.T) {
 	}
 }
 
+func TestProjectExtras_RemoveLocalOverrideOverlappingTargets(t *testing.T) {
+	for _, tc := range []struct{ shared, local, file string }{
+		{".claude/rules", ".claude", "guide.md"},
+		{".claude", ".claude/rules", "rules/guide.md"},
+	} {
+		t.Run(tc.local, func(t *testing.T) {
+			sb, extras, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: rules\n        targets:\n          - path: "+tc.shared+"\n")
+			defer sb.Cleanup()
+			source := filepath.Join(extras, "projects", "app")
+			sb.WriteFile(filepath.Join(source, tc.file), "guide")
+			sb.RunCLI("project", "sync", "app").AssertSuccess(t)
+			sb.RunCLI("project", "localize", "app").AssertSuccess(t)
+			sb.RunCLI("extras", "app@rules", "--add-target", tc.local, "-g").AssertSuccess(t)
+			shared := filepath.Join(root, tc.shared, tc.file)
+			local := filepath.Join(root, tc.local, tc.file)
+			assertLinkInto(t, shared, source)
+			if err := os.MkdirAll(filepath.Dir(local), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(source, tc.file), local); err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+			assertLinkInto(t, shared, source)
+			if _, err := os.Lstat(local); !os.IsNotExist(err) {
+				t.Fatalf("local link still present (err %v)", err)
+			}
+		})
+	}
+}
+
 // A directory extra with an extension and no mode syncs as copy, so removing
 // the project clears the generated files and their manifest the same way.
 func TestProjectExtras_RemoveClearsExtensionOutputWithoutMode(t *testing.T) {

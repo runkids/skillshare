@@ -479,7 +479,7 @@ func departing(before, after []config.ExtraConfig) []delivery {
 func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
 	var errs []string
 	for _, d := range departing(before, after) {
-		errs = append(errs, clearExtraDelivery(d.extra, d.target, dryRun, report)...)
+		errs = append(errs, clearExtraDelivery(d.extra, d.target, after, dryRun, report)...)
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))

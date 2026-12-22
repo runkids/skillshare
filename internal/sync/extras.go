@@ -501,7 +501,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 		}
 		if mode == "merge" {
-			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
+			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, func(rel string) bool { return sourceSet[rel] }, mode)
 			result.Pruned = pruned
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
@@ -618,7 +618,7 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 // corresponding source. In merge mode only symlinks into sourcePath are pruned;
 // user-created local files and links elsewhere are preserved. Empty parent
 // directories are cleaned up. Hidden files (names starting with ".") are skipped.
-func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
+func pruneExtraOrphans(targetPath, sourcePath string, keep func(string) bool, mode string) (pruned int, errors []string) {
 	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
 	var toRemove []string
 
@@ -633,7 +633,7 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 			// A directory occupying a claimed output path is a skipped conflict
 			// (the source wanted a file there but we refused to clobber it).
 			// Leave its contents entirely untouched — never prune inside it.
-			if rel, relErr := filepath.Rel(targetPath, path); relErr == nil && sourceFiles[rel] {
+			if rel, relErr := filepath.Rel(targetPath, path); relErr == nil && keep(rel) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -650,7 +650,7 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 
 		// Check if corresponding source file exists
-		if sourceFiles[rel] {
+		if keep(rel) {
 			return nil // source exists, keep it
 		}
 
@@ -692,7 +692,7 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 	}
 	// An empty source set means "nothing should remain" — every managed file
 	// under the target is an orphan and gets pruned.
-	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode)
+	return pruneExtraOrphans(targetPath, sourcePath, func(string) bool { return false }, mode)
 }
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed
@@ -721,7 +721,7 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 // managedFiles go in copy mode, and in symlink mode the target goes only when
 // it is a link to sourceDir. kept reports a symlink-mode target left in place
 // because it is something else.
-func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles map[string]bool) (pruned int, kept bool, errors []string) {
+func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles map[string]bool, after ...config.ExtraConfig) (pruned int, kept bool, errors []string) {
 	if file != "" {
 		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, file, targetPath, as, mode))
 		if err != nil {
@@ -731,6 +731,24 @@ func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles
 			return 1, false, nil
 		}
 		return 0, false, nil
+	}
+	// An overlapping target can still deliver a link anywhere in this tree.
+	if EffectiveMode(mode) == "merge" && len(after) > 0 {
+		pruned, errors = pruneExtraOrphans(targetPath, sourceDir, func(rel string) bool {
+			path := filepath.Join(targetPath, rel)
+			for _, extra := range after {
+				if extra.File != "" || !utils.PathsEqual(extra.Source, sourceDir) {
+					continue
+				}
+				for _, target := range extra.Targets {
+					if sub, err := filepath.Rel(target.Path, path); err == nil && filepath.IsLocal(sub) && LinksTo(path, filepath.Join(sourceDir, sub)) {
+						return true
+					}
+				}
+			}
+			return false
+		}, "merge")
+		return pruned, false, errors
 	}
 	if mode == "symlink" && !LinksTo(targetPath, sourceDir) {
 		// Only a missing target is safe to forget; any other error must stop
