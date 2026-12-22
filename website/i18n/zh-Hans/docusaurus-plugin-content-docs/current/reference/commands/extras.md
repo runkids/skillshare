@@ -326,7 +326,7 @@ skillshare extras remove app@rules --prune
 
 - **保存位置。** 修改会保存到声明该项目的地方：`config.yaml`，或者对仅保存在本机的项目，保存到本机的注册表。结果会像任何项目修改一样接受检查，另外还有其他 extras 同样要过的文件归属检查。
 - **Target 路径** 相对于项目文件夹，`.` 表示文件夹本身。文件夹内的绝对路径会以相对路径存储。离开文件夹的路径（如 `../x`）会被拒绝，并指出该文件夹。已有的 target 用两种写法都可以指定。
-- **Source。** 未指定 `--source` 创建的目录 extra 会得到 extras source 下的 `source: projects/<project>/<extra>`，因此两个目录 extra 不会共用项目的整个文件夹。单文件 extra 沿用项目的默认文件夹 `projects/<project>`。相对的 `--source` 以 extras source 为基准解析。
+- **Source。** 未指定 `--source` 创建的目录 extra 会得到 extras source 下的 `source: projects/<project>/<extra>`，因此两个目录 extra 不会共用项目的整个文件夹。单文件 extra 沿用项目的默认文件夹 `projects/<project>`。相对的 `--source` 以 extras source 为基准解析。如果另一个项目的目录 extra 已经读取该文件夹或包含它的文件夹（例如该项目改名之后），未指定 `--source` 的 extra 会被拒绝。
 - **最后一个 target 会保留。** 没有 `targets` 的 extra 会投放到项目文件夹，所以 `--remove-target` 会拒绝移除最后一个；请改为移除该 extra。目录 extra 不能对文件夹本身使用 `symlink` 模式。
 - `remove` 和 `--remove-target` 上的 **`--prune`** 会清除不再投放的内容：单个文件恢复原状，目录 extra 会失去 sync 放入的文件，extension target 会清除其生成的文件。不加时文件会保留。文件夹缺失的项目也可以编辑。
 - 在 dashboard 中，项目的 extras 在其页面的 **Extras** 标签页编辑：**Add extra**、**Edit target**、**Edit extra**（仅重命名；磁盘上不会移动任何东西）和 **Remove**（会询问是否把已投放的文件从项目文件夹中取走）。**Extras** 页面会列出它们，并链接到该标签页。
