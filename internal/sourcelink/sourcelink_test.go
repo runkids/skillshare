@@ -105,6 +105,25 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 	}
 }
 
+func TestRemoveRefusesWrongCase(t *testing.T) {
+	source, checkout := fixture(t)
+	link := filepath.Join(source, "box")
+	if err := os.Symlink(checkout, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(source, "BOX")); os.IsNotExist(err) {
+		t.Skip("case-sensitive filesystem")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	if path, err := Remove(source, t.TempDir(), "BOX"); path != "" || err == nil || !strings.Contains(err.Error(), "not found in source") {
+		t.Fatalf("Remove = %q, %v", path, err)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRemoveRefusesDirectory(t *testing.T) {
 	source, _ := fixture(t)
 	if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {

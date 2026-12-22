@@ -83,7 +83,7 @@ func Remove(source, trashDir, name string) (string, error) {
 		return "", err
 	}
 	link := filepath.Join(source, name)
-	info, err := os.Lstat(link)
+	info, err := exactEntryInfo(source, name)
 	if os.IsNotExist(err) {
 		return "", fmt.Errorf("%s not found in source", name)
 	} else if err != nil {
@@ -100,6 +100,20 @@ func Remove(source, trashDir, name string) (string, error) {
 		return "", fmt.Errorf("failed to move to trash: %w", err)
 	}
 	return trashPath, nil
+}
+
+// Metadata keys are case-sensitive even when filesystem lookups are not.
+func exactEntryInfo(source, name string) (os.FileInfo, error) {
+	entries, err := os.ReadDir(source)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.Name() == name {
+			return entry.Info()
+		}
+	}
+	return nil, os.ErrNotExist
 }
 
 // Check reports a request that fails wherever the source is: a name that is
