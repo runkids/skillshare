@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -1164,5 +1165,29 @@ func TestPruneOrphanAgentCopies_PrunesTransformedOrphans(t *testing.T) {
 	}
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
 		t.Error("orphan tutor.toml should be pruned")
+	}
+}
+
+func TestPruneOrphanAgents_KeepsConvertedExtra(t *testing.T) {
+	src, target := setupExtrasTest(t, map[string]string{"guide.txt": "Follow workflow."})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "md"}
+	if _, err := syncExtraDir(src, target, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, orphans := ExtensionOutputStatus(target, nil); len(orphans) != 0 {
+		t.Errorf("extension diff reported orphans: %v", orphans)
+	}
+	agentsDir := t.TempDir()
+	for _, dryRun := range []bool{true, false} {
+		if removed, err := PruneOrphanAgentLinks(target, agentsDir, nil, dryRun); err != nil || len(removed) != 0 {
+			t.Errorf("merge (dryRun=%t): removed %v, err %v", dryRun, removed, err)
+		}
+		if removed, err := PruneOrphanAgentCopies(target, nil, "", dryRun); err != nil || len(removed) != 0 {
+			t.Errorf("copy (dryRun=%t): removed %v, err %v", dryRun, removed, err)
+		}
+	}
+	if !loadCopyTracker(target).owns("guide.md") {
+		t.Error("converted extra should remain present and tracked")
 	}
 }

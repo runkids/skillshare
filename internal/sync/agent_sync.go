@@ -338,6 +338,9 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 		}
 	}
 	for key := range copies.m.Managed {
+		if copies.m.SourceDirs[key] != "" {
+			continue
+		}
 		if !stems[strings.TrimSuffix(key, filepath.Ext(key))] && copies.owns(filepath.FromSlash(key)) {
 			orphans = append(orphans, key)
 		}
@@ -609,6 +612,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 	// Copies stand in for links when file links are unavailable.
 	copies := loadCopyTracker(targetDir)
 	var errs []error
+	copies.keepOtherExtraOutputs(expected, "")
 	removed, err = copies.pruneOrphans(expected, dryRun)
 	if err != nil {
 		errs = append(errs, err)
@@ -674,6 +678,7 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 			copies.record(a.FlatName)
 		}
 	}
+	copies.keepOtherExtraOutputs(expected, "")
 	removed, err := copies.pruneOrphans(expected, dryRun)
 	if !dryRun {
 		if saveErr := copies.save(); saveErr != nil {

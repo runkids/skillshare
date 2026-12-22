@@ -509,11 +509,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			// Outputs another extra's extension converted share this manifest,
 			// and this extra does not own them. Its own earlier outputs, from
 			// before it stopped using an extension, are pruned.
-			for key, dir := range copies.m.SourceDirs {
-				if dir != sourcePath {
-					sourceSet[filepath.FromSlash(key)] = true
-				}
-			}
+			copies.keepOtherExtraOutputs(sourceSet, sourcePath)
 			removed, err := copies.pruneOrphans(sourceSet, false)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())

@@ -148,6 +148,16 @@ func (t *copyTracker) forget(rel string) {
 	}
 }
 
+// keepOtherExtraOutputs protects converted extras in a shared target.
+// Agents pass an empty sourceDir because they own no extra outputs.
+func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
+	for key, dir := range t.m.SourceDirs {
+		if dir != sourceDir {
+			expected[filepath.FromSlash(key)] = true
+		}
+	}
+}
+
 // pruneOrphans removes tracked copies whose name is not in expected, keeping
 // edited ones, and forgets them. It returns the removed names.
 func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]string, error) {
