@@ -151,6 +151,8 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 `unpack` 遵循 `-g` 與 `-p`；兩者都不給時，若目前目錄有專案設定就用 project mode，否則用 global。每個解開後的 plugin 記錄在該範圍 `config.yaml` 的 `bundles:` 下（參見 [`bundles`](../targets/configuration.md#bundles)），它寫入的內容則記錄在本機的 state 目錄中。
 
+在專案中，解開後的 skills 與 `.metadata.json` 會加入 `.gitignore`，因此 Git 看不到它們。全新 clone 之後，執行 `skillshare plugin update --all -p` 即可還原這些 skills，前提是能存取 plugin 的 source。`plugin remove` 或變更選擇時保留下來的已編輯 skill 會變成本機 skill，Git 可以看到它。
+
 ### 日常指令 {#unpack-commands}
 
 | 指令 | 對已解開 plugin 的作用 |

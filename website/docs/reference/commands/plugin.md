@@ -180,6 +180,8 @@ Every skill is audited before it is written. A finding at or above the block thr
 
 `unpack` follows `-g` and `-p`; without either it uses project mode when the current directory has a project config, otherwise global. Each unpacked plugin is recorded under `bundles:` in that scope's `config.yaml` (see [`bundles`](../targets/configuration.md#bundles)), and what it wrote is tracked in this machine's state directory.
 
+In a project, `.gitignore` covers the unpacked skills and `.metadata.json`, so Git sees neither. After a fresh clone, run `skillshare plugin update --all -p` to restore the skills; the plugin's source must be reachable. An edited skill that `plugin remove` or a changed selection keeps becomes a local skill, and Git sees it.
+
 ### Day-to-day commands {#unpack-commands}
 
 | Command | On an unpacked plugin |
