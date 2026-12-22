@@ -3,13 +3,18 @@
 package integration
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/projects"
 	"skillshare/internal/testutil"
 )
 
@@ -303,4 +308,78 @@ skills:
 	if !strings.Contains(cfg, "name: pending") || !strings.Contains(cfg, "name: added") {
 		t.Errorf("config.yaml should list both skills:\n%s", cfg)
 	}
+}
+
+func TestInstallProject_ConcurrentRecords(t *testing.T) {
+	for i := range 10 {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Join(sb.Root, "project")
+			names := []string{"alpha", "beta"}
+			start := make(chan struct{})
+			results := make(chan *testutil.Result, 2)
+			for _, name := range names {
+				sb.WriteFile(filepath.Join(root, name, "SKILL.md"), "---\nname: "+name+"\ndescription: Write notes\n---\nNotes")
+			}
+			sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+			for _, name := range names {
+				go func() {
+					<-start
+					results <- sb.RunCLIInDir(root, "install", "./"+name, "-p", "--json")
+				}()
+			}
+			close(start)
+			a, b := <-results, <-results
+			a.AssertSuccess(t)
+			b.AssertSuccess(t)
+			dir := filepath.Join(root, ".skillshare")
+			records := map[string]string{
+				"metadata": sb.ReadFile(filepath.Join(dir, "skills", install.MetadataFileName)),
+				"config":   sb.ReadFile(filepath.Join(dir, "config.yaml")),
+			}
+			for _, cmd := range []string{"list", "check"} {
+				result := sb.RunCLIInDir(root, cmd, "-p", "--json")
+				result.AssertSuccess(t)
+				records[cmd] = result.Stdout
+			}
+			ignore := sb.ReadFile(filepath.Join(dir, ".gitignore"))
+			for _, name := range names {
+				for view, content := range records {
+					if !strings.Contains(content, "./"+name) {
+						t.Errorf("pair %d: %s missing source ./%s: %s", i, view, name, content)
+					}
+				}
+				if !strings.Contains(ignore, "skills/"+name+"/") {
+					t.Errorf("pair %d: missing %s in %s", i, name, ignore)
+				}
+			}
+		})
+	}
+}
+
+func TestInstallProject_WaitsForConfigLock(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, "alpha", "SKILL.md"), "---\nname: alpha\n---\nNotes")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(sb.Home, ".local", "state"))
+	release, err := projects.LockConfig(context.Background(), config.ProjectConfigPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	done := make(chan *testutil.Result, 1)
+	go func() { done <- sb.RunCLIInDir(root, "install", "./alpha", "-p", "--json") }()
+	// Wait past LockConfig's default ten-second deadline.
+	select {
+	case result := <-done:
+		t.Fatalf("install exited while locked: %+v", result)
+	case <-time.After(11 * time.Second):
+	}
+	if sb.FileExists(filepath.Join(root, ".skillshare", "skills", "alpha")) {
+		t.Error("install copied alpha while locked")
+	}
+	release()
+	(<-done).AssertSuccess(t)
 }

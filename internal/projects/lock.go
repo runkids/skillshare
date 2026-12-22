@@ -28,8 +28,11 @@ func LockConfig(ctx context.Context, path string) (func(), error) {
 		return nil, fmt.Errorf("project config lock %s: %w", dest, err)
 	}
 	lock := flock.New(file)
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+	}
 	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
 	if err != nil || !ok {
 		_ = lock.Close()

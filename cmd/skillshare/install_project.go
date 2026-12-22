@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/projects"
 	"skillshare/internal/ui"
 )
 
@@ -37,6 +40,19 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	// A check never creates the project it checks.
 	if parsed.frozen && !projectConfigExists(root) {
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
+	}
+	// Serialize the initial read through the deferred project lockfile save.
+	if !parsed.opts.DryRun {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		release, err := projects.LockConfig(ctx, config.ProjectConfigPath(root))
+		cancel()
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				return summary, fmt.Errorf("another skillshare process is still installing into this project; retry when it finishes: %w", err)
+			}
+			return summary, err
+		}
+		defer release()
 	}
 	if err := ensureProjectConfigFor(root, parsed.opts.DryRun); err != nil {
 		return summary, projectSetupError{err}
