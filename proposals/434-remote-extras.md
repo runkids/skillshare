@@ -58,28 +58,29 @@ corresponding relative ignore paths. An extras root outside the project
 gets no ignore rule, nor does global mode.
 
 **Restore and follow.** A plain `skillshare install -p` restores missing
-remote extras at their pins, including in projects that declare only extras.
-A missing extra without a matching pin is fetched at the branch tip and
-pinned there. The command also moves an existing, unmodified extra to a
-changed pin, with or without `--json`. If that extra has local edits, it warns
-and leaves it alone. Global `skillshare install` restores missing extras at
-the branch tip and leaves existing ones alone. In both modes `--force` fetches
-every remote extra again, at its pin if it has one, and replaces local edits.
-If one extra fails, the command continues with the other extras and the
-skills, then exits non-zero. `--frozen` neither restores nor checks extras.
+remote extras at their pins, including in projects that declare only extras. A
+missing extra without a matching pin is fetched at the branch tip and pinned
+there. The command also moves an existing, unmodified extra to a changed pin;
+if it has local edits, the command warns and skips it. With `--json`, existing
+extras stay as they are, as skills do. Global `skillshare install` restores
+missing extras at the branch tip and leaves existing ones alone. `--force`
+instead fetches every remote extra again, at its pin if it has one, and
+replaces local edits. If one extra fails, the command continues with the other
+extras and the skills, then exits non-zero. `--frozen` neither restores nor
+checks extras.
 
-**Update.** To update one extra, repeat its install with `--update`, and with
-the same `--branch` if one was chosen:
+**Update.** To update one extra, repeat its install with `--update`:
 
 ```sh
 skillshare install example-org/ai-hub/targets/cursor/rules --kind extra --name cursor-rules --update -p
 ```
 
 This fetches the branch tip, runs the audit, replaces the files and records
-the commit. If a directory extra's tree hash and files are unchanged, the
-earlier commit and pin stay. Without `--branch`, it follows the ref in the
-source URL, or the default branch. It refuses an extra with local edits or no
-install record unless `--force` is given. No command updates all extras.
+the commit. If a directory extra is unchanged upstream, the earlier commit and
+pin stay. A `--branch` or source URL ref is saved as `branch:`; an extra with
+neither follows the default branch. `--update` and `--force` keep a declared
+extra's branch unless `--branch` names another. Without `--force`, `--update`
+refuses an extra with local edits or no install record.
 
 **Change detection.** An extra's recorded and checked hashes include files
 named `.skillshare-meta.json` and `.metadata.json` inside it, and each file's
@@ -89,9 +90,8 @@ symlinked target count as local changes. Skills keep their current hashing.
 **Audit.** Fetched files go through the existing install audit gate with the
 same threshold. A scan that cannot run blocks, and `--force` does not override
 that. `--skip-audit` and `--force` mean what they mean for skills. For extras
-only, the scan also reads `.mdc` and `.cursorrules` files and text files in
-hidden directories. It still skips `.skillshare-meta.json` files and `.git`
-and `.skillshare` directories.
+only, the scan also reads `.mdc`, `.cursorrules` and `.skillshare-meta.json`
+files, and text files in hidden directories other than `.git`.
 
 **Credentials.** A remote with URL credentials, a query or a fragment is
 refused, because the remote is stored in config and the lock. A username-only
@@ -100,18 +100,19 @@ credentials or the existing token variables.
 
 **Names and removal.** The name comes from `--name` or the source. It must
 pass the existing extra-name rules before the fetch, so a source ending in
-`cursor.rules`, `skills` or `extras` needs a valid `--name`. A same-named
-extra that is local or has another remote blocks the install, even with
-`--force`. Only names are compared: if another extra's `source:` is the
-destination, a non-empty folder with no install record is refused unless
-`--force` replaces its files, and an empty one is filled and shared. Repeating
-an install reports it as installed while its files exist; changing the branch
-needs `--update`. `extras remove` drops the config entry and, in a project,
-the pin. It keeps the files, metadata and ignore rules. Reinstalling then
-fetches the current commit; replacing edited files requires `--force`. To
-rename, remove and reinstall. The dashboard also drops the pin on removal and
-refuses renames. `extras init` refuses to make a remote extra local, even with
-`--force`, until it and its kept files, metadata and ignore rules are removed.
+`cursor.rules`, `skills` or `extras` needs a valid `--name`. Even with
+`--force`, the install is refused if a same-named extra is local or has
+another remote, or if another extra's source is the destination folder or
+inside it (a bare install does not check this). A non-empty folder with no
+install record is refused unless `--force` replaces its files. While its files
+exist, a repeated install leaves them alone; changing the branch needs
+`--update` or `--force`. `extras remove` and the dashboard drop the config
+entry and, in a project, the pin and the folder's ignore rule. They keep the
+files and metadata. Reinstalling the same source and branch then reuses the
+kept files, edits included, at their recorded commit; `--update` fetches the
+current one. To rename, remove and reinstall; the dashboard refuses renames.
+`extras init` refuses to make a declared remote extra local, even with
+`--force`. After removal, it can reuse the kept files, as can the dashboard.
 
 **Copy targets.** After an update, a changed file in a copy-mode target still
 needs `sync extras --force`. Files deleted upstream stay in these targets,
@@ -140,7 +141,7 @@ Upgrade every machine that writes the config before using remote extras.
   line. One Git checkout supplies files, modes and commit together, but a host
   reachable only through its API cannot serve extras.
 - Add an `update extras` command. Repeating the install needs none, but the
-  user must retype each extra's source and branch.
+  user must retype each extra's source and name.
 
 ## Scope
 
@@ -165,7 +166,6 @@ These are proposed choices for maintainer feedback, not claims of approval:
 2. Is reusing install's `--name` better than adding #434's `--as`?
 3. Is a separate `.skillshare/extras.lock.json` acceptable?
 4. Should a bare project install move unmodified extras to a changed pin?
-   With `--json`, skills move only with `--force`; extras move without it.
 5. Is repeating the install with `--update` enough for updates?
 6. Is fetching extras with Git only acceptable, without the Contents API?
 7. Should the wider audit scan and URL credential refusal stay extras-only?
