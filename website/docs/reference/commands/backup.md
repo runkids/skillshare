@@ -102,7 +102,7 @@ The timestamp is the folder name shown by `--list`. The whole snapshot is delete
 
 ### File History {#file-history}
 
-Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups), or a skill or agent file in your source that the dashboard editor, the dashboard's target setting, or MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) changes — it saves the old content. `backup files` lists and restores those versions.
+Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups), `config.yaml` when you save it in the dashboard's editor, or a skill or agent file in your source that the dashboard editor, the dashboard's target setting, or MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) changes — it saves the old content. `backup files` lists and restores those versions.
 
 ```bash
 skillshare backup files                                   # Files with saved versions

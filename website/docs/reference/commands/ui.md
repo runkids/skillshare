@@ -112,7 +112,7 @@ On the **Updates** tab, a progress bar tracks the update run and each row is mar
 
 Old links such as `/collect`, `/install`, `/search`, `/trash`, `/backup`, `/log`, and `/doctor` redirect to their new place, and `/analyze` and `/skills?tab=analyze` redirect to the **Context** page at `/context`, keeping `target`.
 
-The **Files** tab puts a panel beside the editor, or below it in a narrow window. For `config.yaml` it shows what the field under the cursor does, the file's structure, and the unsaved changes; for the ignore files it lists what the patterns currently hide. `Cmd+S` / `Ctrl+S` saves. The rules editor under **Audit -> Rules -> Edit YAML** has the same panel plus a **Test** tab that runs a rule's regex against lines you paste.
+The **Files** tab puts a panel beside the editor, or below it in a narrow window. For `config.yaml` it shows what the field under the cursor does, the file's structure, and the unsaved changes; for the ignore files it lists what the patterns currently hide. `Cmd+S` / `Ctrl+S` saves. If `config.yaml` changed after you opened it, for example because a terminal added a target, the save writes nothing, keeps your text and offers to reload the current file. A save that goes through keeps the replaced version in [file history](./backup.md#file-history). The rules editor under **Audit -> Rules -> Edit YAML** has the same panel plus a **Test** tab that runs a rule's regex against lines you paste.
 
 ### Theme System
 
@@ -195,8 +195,8 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | POST | `/api/audit/rules/reset` | Delete custom rules and restore the built-in defaults |
 | PATCH | `/api/audit/policy` | Set `blockThreshold`, `profile`, or both |
 | GET | `/api/log` | List log entries with optional filters |
-| GET | `/api/config` | Get config as YAML |
-| PUT | `/api/config` | Update config YAML |
+| GET | `/api/config` | Get config as YAML, with a `revision` of its exact content |
+| PUT | `/api/config` | Update config YAML. Send the `revision` from `GET` to refuse the save with `409` and error code `config_changed` if the file has changed since; without it, the save replaces whatever is there |
 | GET | `/api/skillignore` | Get `.skillignore` content, `.skillignore.local` content when present, and ignore stats |
 | PUT | `/api/skillignore` | Update `.skillignore` content |
 | GET | `/api/doctor` | Run all health checks (JSON) |
