@@ -1,0 +1,338 @@
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"skillshare/internal/utils"
+)
+
+// Each tool's own variable takes its folder's place, ahead of XDG_CONFIG_HOME, and moves
+// only the paths the tool reads from there.
+func TestTargets_FollowToolConfigDirs(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	opencode, kilo, goose := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", opencode)
+	t.Setenv("KILO_CONFIG_DIR", kilo)
+	t.Setenv("GOOSE_PATH_ROOT", goose)
+	instructions := func(name string) string {
+		it, _ := LookupInstructions(name, false)
+		return it.Path
+	}
+	for _, tt := range []struct{ what, got, want string }{
+		{"opencode skills", DefaultTargets()["opencode"].Path, filepath.Join(opencode, "skills")},
+		{"opencode agents", DefaultAgentTargets()["opencode"].Path, filepath.Join(opencode, "agents")},
+		{"opencode AGENTS.md", instructions("opencode"), filepath.Join(opencode, "AGENTS.md")},
+		{"opencode home", AgentHomeOverride("opencode"), opencode},
+		// Kilo reads skills from KILO_CONFIG_DIR in addition; only its AGENTS.md moves.
+		{"kilocode skills", DefaultTargets()["kilocode"].Path, filepath.Join(home, ".kilo", "skills")},
+		{"kilocode AGENTS.md", instructions("kilocode"), filepath.Join(kilo, "AGENTS.md")},
+		// Goose's skills stay in ~/.agents/skills; its config folder moves under config/.
+		{"goose skills", DefaultTargets()["goose"].Path, filepath.Join(home, ".agents", "skills")},
+		{"goose hints", instructions("goose"), filepath.Join(goose, "config", ".goosehints")},
+	} {
+		if tt.got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.what, tt.got, tt.want)
+		}
+	}
+	if scans := AlsoScansGlobal("goose"); !slices.Contains(scans, filepath.Join(goose, "config", "skills")) {
+		t.Errorf("goose scans %v", scans)
+	}
+}
+
+// The tools resolve a relative value against wherever they start, which skillshare cannot
+// know, so it is ignored.
+func TestTargets_RelativeToolConfigDirIgnored(t *testing.T) {
+	setHome(t, t.TempDir())
+	want := DefaultTargets()
+	for _, env := range []string{"OPENCODE_CONFIG_DIR", "KILO_CONFIG_DIR", "GOOSE_PATH_ROOT"} {
+		t.Setenv(env, "relative")
+	}
+	if got := DefaultTargets(); !reflect.DeepEqual(got, want) {
+		t.Errorf("targets moved: %v", got)
+	}
+}
+
+// CRUSH_SKILLS_DIR replaces every global skills folder Crush reads, global_skills_paths too.
+func TestTargets_CrushSkillsDir(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	writeCrushConfig(t, filepath.Join(home, ".config", "crush", "crush.json"), `{"options": {"global_skills_paths": ["`+filepath.ToSlash(t.TempDir())+`"]}}`)
+	// Crush reads a relative one from wherever it starts, never global_skills_paths.
+	t.Setenv("CRUSH_SKILLS_DIR", "relative")
+	if got := DefaultTargets()["crush"].Path; got != filepath.Join(home, ".config", "crush", "skills") {
+		t.Errorf("relative CRUSH_SKILLS_DIR: crush skills = %q", got)
+	}
+	t.Setenv("CRUSH_SKILLS_DIR", "~/crush-skills")
+	if got := DefaultTargets()["crush"].Path; got != filepath.Join(home, "crush-skills") {
+		t.Errorf("crush skills = %q", got)
+	}
+	if scans := AlsoScansGlobal("crush"); len(scans) != 0 {
+		t.Errorf("crush scans %v", scans)
+	}
+}
+
+// Crush's global_skills_paths, from the crush.json files it reads wherever it starts,
+// replaces its default folders: skills go to its own folder when that is listed, else to
+// the first one listed.
+func TestTargets_CrushGlobalSkillsPaths(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	// Crush's data folder, which CI runners may move and Windows keeps in LOCALAPPDATA.
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	own := filepath.Join(home, ".config", "crush", "skills")
+	listed, other := t.TempDir(), t.TempDir()
+	global, data := filepath.Join(home, ".config", "crush", "crush.json"), filepath.Join(home, ".local", "share", "crush", "crush.json")
+	paths := func(dirs ...string) string {
+		quoted, _ := json.Marshal(dirs)
+		return `{"options": {"global_skills_paths": ` + string(quoted) + `}}`
+	}
+	for _, tt := range []struct {
+		name, global, data, skills string
+		scans                      []string
+	}{
+		{"first listed", paths(listed, other), "", listed, []string{other}},
+		{"own folder listed, across files", paths(other), paths("~/.config/crush/skills"), own, []string{other}},
+		{"shell variable", paths("$HOME/listed"), "", filepath.Join(home, "listed"), nil},
+		{"empty list", paths(), "", own, nil},
+		{"not JSON", "{options", "", own, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			writeCrushConfig(t, global, tt.global)
+			writeCrushConfig(t, data, tt.data)
+			if got := DefaultTargets()["crush"].Path; got != tt.skills {
+				t.Errorf("crush skills = %q, want %q", got, tt.skills)
+			}
+			if tt.scans == nil {
+				return
+			}
+			if got := AlsoScansGlobal("crush"); !reflect.DeepEqual(got, tt.scans) {
+				t.Errorf("crush scans %v, want %v", got, tt.scans)
+			}
+		})
+	}
+}
+
+// Crush runs its crushrc and plugin scripts; skillshare reads the folders their plain,
+// unconditional option lines add, in Crush's layer order, without running them.
+func TestTargets_CrushShellConfig(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	folder := filepath.Join(home, ".config", "crush")
+	own := filepath.Join(folder, "skills")
+	rc, plugin, hidden := filepath.Join(folder, "crushrc"), filepath.Join(folder, "plugins", "a__b", "p.sh"), filepath.Join(folder, "plugins", "a__b", ".p.sh")
+	at := func(name string) string { return filepath.Join(home, name) }
+	for _, tt := range []struct {
+		name, json, rc, plugin, data string
+		dirs                         []string
+	}{
+		{"layer order", `{"options":{"global_skills_paths":["~/json"]}}`, "option global-skill-path ~/rc", "option global-skill-path ~/plugin", `{"options":{"global_skills_paths":["~/data"]}}`, []string{at("json"), at("rc"), at("data"), at("plugin")}},
+		{"quoted variable", "", `option global-skill-path "$HOME/rc"`, "", "", []string{at("rc")}},
+		{"single-quoted tilde", "", "option global-skill-path '~/rc'", "", "", []string{at("rc")}},
+		{"reset in the same file", "", "option global-skill-path ~/old\noption reset global-skill-path\noption global-skill-path ~/rc", "", "", []string{at("rc")}},
+		{"reset leaves other files", `{"options":{"global_skills_paths":["~/json"]}}`, "option reset global-skill-path", "", "", []string{at("json")}},
+		{"conditional", "", "if true; then option global-skill-path ~/rc; fi\ntrue && option global-skill-path ~/and", "", "", nil},
+		{"command substitution", "", "option global-skill-path $(echo /rc)", "", "", nil},
+		{"script variable", "", "HOME=/elsewhere\noption global-skill-path \"$HOME/rc\"", "", "", nil},
+		{"not a script", "", "option global-skill-path (", "", "", nil},
+		{"after a guard that may return", "", "command -v uv >/dev/null || return 0\noption global-skill-path ~/rc", "", "", nil},
+		{"after exit", "", "option global-skill-path ~/rc\nexit 0\noption global-skill-path ~/after", "", "", []string{at("rc")}},
+		{"reset that may run", "", "option global-skill-path ~/old\nif true; then option reset global-skill-path; fi\noption global-skill-path ~/rc", "", "", []string{at("rc")}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			writeCrushConfig(t, filepath.Join(folder, "crush.json"), tt.json)
+			writeCrushConfig(t, filepath.Join(home, ".local", "share", "crush", "crush.json"), tt.data)
+			writeCrushConfig(t, rc, tt.rc)
+			writeCrushConfig(t, plugin, tt.plugin)
+			writeCrushConfig(t, hidden, "option global-skill-path ~/hidden")
+			want := own
+			if len(tt.dirs) > 0 {
+				want = tt.dirs[0]
+			}
+			if got := DefaultTargets()["crush"].Path; got != want {
+				t.Errorf("crush skills = %q, want %q", got, want)
+			}
+			if len(tt.dirs) > 0 {
+				if got := AlsoScansGlobal("crush"); len(got)+len(tt.dirs[1:]) > 0 && !reflect.DeepEqual(got, tt.dirs[1:]) {
+					t.Errorf("crush scans %v, want %v", got, tt.dirs[1:])
+				}
+			}
+		})
+	}
+}
+
+// In a shell where OPENCODE_CONFIG_DIR points at an account's directory, the plain
+// target keeps OpenCode's own folder: that shell belongs to the account.
+func TestTargets_AccountShellLeavesPlainOpenCode(t *testing.T) {
+	t.Run("the account's folder", func(t *testing.T) { testAccountShell(t, false) })
+	t.Run("a link to it", func(t *testing.T) { testAccountShell(t, true) })
+}
+
+func testAccountShell(t *testing.T, link bool) {
+	home := t.TempDir()
+	setHome(t, home)
+	work := t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", work)
+	if link {
+		shell := filepath.Join(t.TempDir(), "work")
+		if err := os.Symlink(work, shell); err != nil {
+			t.Skip(err)
+		}
+		t.Setenv("OPENCODE_CONFIG_DIR", shell)
+	}
+	cfg, _, err := loadWithTargets(t, "  opencode:\n    skills:\n      mode: copy\n  opencode-work:\n    agent: opencode\n    config_dir: "+work+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(home, ".config", "opencode")
+	plain := cfg.Targets["opencode"]
+	it, _ := TargetInstructions("opencode", plain, false)
+	account := cfg.Targets["opencode-work"]
+	files, _ := TargetFileRoot("opencode", plain, false, "")
+	for _, path := range TargetScanPaths("opencode", plain, false) {
+		if utils.SameDir(filepath.Dir(path), work) {
+			t.Errorf("plain OpenCode scans the account's %s", path)
+		}
+	}
+	if !targetReadsSkills("opencode", plain, filepath.Join(own, "skills"), "") {
+		t.Error("plain OpenCode does not read its own skills folder")
+	}
+	for _, tt := range []struct{ what, got, want string }{
+		{"files", files, own},
+		{"skills", plain.SkillsConfig().Path, filepath.Join(own, "skills")},
+		{"agents", plain.AgentsConfig().Path, filepath.Join(own, "agents")},
+		{"AGENTS.md", it.Path, filepath.Join(own, "AGENTS.md")},
+		{"account skills", account.SkillsConfig().Path, filepath.Join(work, "skills")},
+	} {
+		if tt.got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.what, tt.got, tt.want)
+		}
+	}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(ConfigPath()); strings.Contains(string(data), "path:") {
+		t.Fatalf("saved config:\n%s", data)
+	}
+}
+
+// Written default skills and agents paths, as the dashboard saves them, follow the tool's
+// own variable, as they do XDG_CONFIG_HOME.
+func TestTargets_ToolConfigDirMovesTheWrittenDefaultPaths(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	dir := t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", dir)
+	own := filepath.Join(home, ".config", "opencode")
+	cfg, _, err := loadWithTargets(t, "  opencode:\n    skills:\n      path: "+filepath.Join(own, "skills")+"\n    agents:\n      path: "+filepath.Join(own, "agents")+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := cfg.Targets["opencode"]
+	if got := target.SkillsConfig().Path; got != filepath.Join(dir, "skills") {
+		t.Errorf("skills path %q", got)
+	}
+	if got := target.AgentsConfig().Path; got != filepath.Join(dir, "agents") {
+		t.Errorf("agents path %q", got)
+	}
+}
+
+func writeCrushConfig(t *testing.T, path, body string) {
+	t.Helper()
+	if body == "" {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// init, target add and the dashboard write the default they see. One a variable moved is
+// saved as the default, so it moves back when the variable goes; another path stays.
+func TestTargets_SavedVariableDefaultsFollowTheVariable(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	dir, custom, listed := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", dir)
+	t.Setenv("CLAW_CONFIG_HOME", t.TempDir())
+	crushJSON := filepath.Join(home, ".config", "crush", "crush.json")
+	writeCrushConfig(t, crushJSON, `{"options":{"global_skills_paths":["`+filepath.ToSlash(listed)+`"]}}`)
+	cfg, _, err := loadWithTargets(t, "  kimi:\n    skills:\n      path: "+custom+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Targets["opencode"] = TargetConfig{Path: DefaultTargets()["opencode"].Path, Agents: &ResourceTargetConfig{Path: DefaultAgentTargets()["opencode"].Path}}
+	cfg.Targets["crush"] = TargetConfig{Skills: &ResourceTargetConfig{Path: DefaultTargets()["crush"].Path, Mode: "copy"}}
+	cfg.Targets["claw"] = DefaultTargets()["claw"]
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("OPENCODE_CONFIG_DIR", "")
+	t.Setenv("CLAW_CONFIG_HOME", "")
+	writeCrushConfig(t, crushJSON, "")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opencode, crush, kimi, claw := cfg.Targets["opencode"], cfg.Targets["crush"], cfg.Targets["kimi"], cfg.Targets["claw"]
+	agents := opencode.AgentsConfig().Path
+	if agents == "" { // an omitted agents path is the built-in default
+		agents = cfg.DefaultAgentTargets()["opencode"].Path
+	}
+	for _, c := range []struct{ name, got, want string }{
+		{"opencode skills", opencode.SkillsConfig().Path, filepath.Join(home, ".config", "opencode", "skills")},
+		{"opencode agents", agents, filepath.Join(home, ".config", "opencode", "agents")},
+		{"crush skills", crush.SkillsConfig().Path, filepath.Join(home, ".config", "crush", "skills")},
+		{"crush mode", crush.SkillsConfig().Mode, "copy"},
+		{"custom", kimi.SkillsConfig().Path, custom},
+		{"claw skills", claw.SkillsConfig().Path, filepath.Join(home, ".claw", "skills")},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %q, want %q", c.name, c.got, c.want)
+		}
+	}
+}
+
+// A path already in config.yaml stays as written, even where a variable moved the default
+// to it, including after an edit of that target.
+func TestTargets_SavedPinnedPathStays(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	dir, listed := t.TempDir(), t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", dir)
+	writeCrushConfig(t, filepath.Join(home, ".config", "crush", "crush.json"), `{"options":{"global_skills_paths":["`+filepath.ToSlash(listed)+`"]}}`)
+	pinned := []string{filepath.Join(dir, "skills"), filepath.Join(dir, "agents"), listed}
+	cfg, _, err := loadWithTargets(t, "  opencode:\n    skills:\n      path: "+pinned[0]+"\n    agents:\n      path: "+pinned[1]+"\n  crush:\n    skills:\n      path: "+pinned[2]+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := cfg.Targets["crush"]
+	target.EnsureSkills().Mode = "copy"
+	cfg.Targets["crush"] = target
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(ConfigPath())
+	for _, path := range pinned {
+		if !strings.Contains(string(data), "path: "+path+"\n") {
+			t.Errorf("%s was dropped:\n%s", path, data)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/listing"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -59,7 +60,10 @@ func (r *doctorResult) addCheck(name, status, message string, details []string) 
 }
 
 func (r *doctorResult) addCheckWithSuggestions(name, status, message string, details []string, suggestions []string) {
-	check := doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions}
+	r.add(doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions})
+}
+
+func (r *doctorResult) add(check doctorCheck) {
 	r.checks = append(r.checks, check)
 	if r.stream != nil {
 		r.stream(check)
@@ -233,11 +237,13 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	}
 
 	runDoctorChecks(cfg, result, false)
-	checkExtras(cfg.Extras, result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
+	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)
+	checkProjectGitExclude(cfg, result)
 	ui.Section("Storage")
 	checkBackupStatus(result, false, backup.BackupDir())
 	checkTrashStatus(result, trash.TrashDir())
+	checkSkillListingState(result, listing.StatePath())
 	checkVersionDoctor(cfg, result, false, skillCh)
 
 	if jsonMode {
@@ -269,9 +275,9 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
 		if jsonMode {
 			restoreUI()
-			return writeJSONError(fmt.Errorf("project config not found: run 'skillshare init -p' first"))
+			return writeJSONError(errProjectNotInitialized)
 		}
-		ui.Error("Project config not found: run 'skillshare init -p' first")
+		ui.Error("Project not initialized: run 'skillshare init -p' first")
 		return nil
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)
@@ -337,6 +343,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
 	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
+	checkDuplicateInstalls(cfg.EffectiveSkillsSource(), discovered, isProject, result)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {
@@ -344,10 +351,12 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
-	targetCache := checkTargets(cfg, result, isProject)
+	// A failed or partial discovery would call every include filter unmatched.
+	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
+	targetCache := checkTargets(cfg, result, isProject, discovered, sourceComplete)
 	printSymlinkCompatHint(cfg.Targets, cfg.Mode, isProject)
 	checkSharedTargetPaths(cfg, result, isProject)
-	checkCrossTargetDiscovery(cfg, result, isProject, discovered)
+	checkCrossTargetDiscovery(cfg, result, projectRoot, discovered)
 	checkSyncDrift(cfg, result, discovered, targetCache)
 	checkBrokenSymlinks(cfg, walk.Follow, result, discovered, discoverErr == nil)
 	checkDuplicateSkills(cfg, result, discovered)
@@ -635,7 +644,9 @@ type cachedTargetStatus struct {
 	needsSync   bool
 }
 
-func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[string]cachedTargetStatus {
+// checkTargets checks each target. With sourceComplete, skills is the whole
+// source, and include/exclude filters that select nothing from it are reported.
+func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skills []sync.DiscoveredSkill, sourceComplete bool) map[string]cachedTargetStatus {
 	ui.Section("Targets")
 	cache := make(map[string]cachedTargetStatus)
 
@@ -689,6 +700,16 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[
 			hasError = true
 			continue
 		}
+		if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil {
+			row(ui.MarkFail, "skills", "invalid include/exclude config: "+err.Error())
+			result.addError()
+			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
+			hasError = true
+			if agentsExist {
+				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			}
+			continue
+		}
 		if err := target.NamingModeConfigError(mode); err != nil {
 			row(ui.MarkFail, "skills", err.Error()+ui.DimText(" · "+mode))
 			result.addError()
@@ -702,6 +723,8 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[
 		if mode == "symlink" && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			row(ui.MarkWarn, "skills", "include/exclude ignored in symlink mode")
 			result.addWarning()
+		} else if sourceComplete {
+			addFilterWarnings(result, row, "skills", name, sync.SkillFilterWarnings(skills, sc.Include, sc.Exclude))
 		}
 
 		targetIssues := checkTargetIssues(target, cfg.EffectiveSkillsSource(), mode)
@@ -1596,6 +1619,22 @@ func checkBackupStatus(result *doctorResult, isProject bool, backupDir string) {
 	} else {
 		ui.Row(ui.MarkNone, "Backups", "none found", doctorWidth)
 		result.addCheck("backup", checkPass, "Backups: none found", nil)
+	}
+}
+
+// checkSkillListingState reports a skill listing record or recovery journal
+// that sync cannot read, which stops every global sync from writing the
+// Agents' listing keys until it is repaired.
+func checkSkillListingState(result *doctorResult, statePath string) {
+	owned, err := listing.Health(statePath)
+	switch {
+	case err != nil:
+		ui.Row(ui.MarkFail, "Listing", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("skill_listing", checkError, "Skill listing limits: "+err.Error(), nil)
+	case owned > 0:
+		ui.Row(ui.MarkNone, "Listing", plural(owned, "key")+" written", doctorWidth)
+		result.addCheck("skill_listing", checkPass, fmt.Sprintf("Skill listing limits: %d key(s) written", owned), nil)
 	}
 }
 

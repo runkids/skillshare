@@ -43,8 +43,8 @@ buildGoModule (finalAttrs: {
     );
   };
 
-  # Update when go.sum changes; the Nix CI job prints the new value.
-  vendorHash = "sha256-5iibokVMQSfNcy2TlS2tQlGYFk4jZihpwOuvraKIw5w=";
+  # Update when go.sum or third_party changes; the Nix CI job prints the new value.
+  vendorHash = "sha256-9/H5RHLfD2zOE0HyfaQtR/YZkvfLW+ybJLxOpxDRtn8=";
 
   # go.mod pins the newest Go patch release, which nixpkgs may not ship yet.
   # Lower only the patch; a newer minor needs a newer toolchain.

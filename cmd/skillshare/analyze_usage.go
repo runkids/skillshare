@@ -10,23 +10,30 @@ import (
 )
 
 // attachUsage adds how often each skill was loaded in the last usage.Days days to
-// the targets whose agent keeps session logs. Other targets, and targets with no
-// session in that time, stay without usage: no data must not read as "not used".
+// the targets whose agent keeps session logs, or whose folder such an agent reads.
+// Other targets, and targets with no session in that time, stay without usage: no
+// data must not read as "not used".
 // projectRoot is the project in project mode. cacheOnly answers from the last scan,
 // for commands that must stay fast.
 func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, cacheOnly bool) {
-	reader := usage.NewReader(cacheOnly)
+	reader := usage.NewReader(cacheOnly, targets)
+	used := make([]*usage.Target, len(entries))
 	for i := range entries {
 		e := &entries[i]
-		t := reader.Target(e.Name, targets[e.Name], projectRoot)
-		if t == nil {
+		if used[i] = reader.Target(e.Name, targets[e.Name], projectRoot); used[i] == nil {
 			continue
 		}
 		for j := range e.Skills {
 			s := &e.Skills[j]
-			s.Usage = t.Skill(s.path, s.folder, s.DescriptionTokens)
+			s.Usage = used[i].Skill(s.path, s.folder, s.DescriptionTokens)
 		}
-		e.Usage = t.Summary()
+	}
+	// A summary names the other targets that counted the same loads, so it waits
+	// for all of them.
+	for i, t := range used {
+		if t != nil {
+			entries[i].Usage = t.Summary()
+		}
 	}
 }
 
@@ -71,12 +78,16 @@ func usageKey(e analyzeTargetEntry) string {
 }
 
 // unusedLine sums up a target's unused skills and what they always load, or is empty
-// when there is nothing to say.
+// when there is nothing to say. A target counted from other agents' logs names them.
 func unusedLine(u *usage.TargetUsage) string {
 	if u == nil || u.UnusedSkills == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s, %s tokens", plural(u.UnusedSkills, "skill"), formatTokensStr(u.UnusedTokens))
+	line := fmt.Sprintf("%s, %s tokens", plural(u.UnusedSkills, "skill"), formatTokensStr(u.UnusedTokens))
+	if len(u.From) > 0 {
+		line += " · from " + strings.Join(u.From, ", ") + " logs"
+	}
+	return line
 }
 
 // usageSuffix follows a skill's token count in a list.
@@ -107,6 +118,9 @@ func usageFact(u *usage.SkillUsage, t *usage.TargetUsage, now time.Time) string 
 		default:
 			fact += " · last " + plural(days, "day") + " ago"
 		}
+	}
+	if len(u.Shared) > 0 {
+		fact += " · also counted for " + strings.Join(u.Shared, ", ")
 	}
 	return fact
 }

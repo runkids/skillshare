@@ -8,6 +8,7 @@ import {
   Eye,
   Globe,
   Pencil,
+  Package,
   Plug,
   Plus,
   PowerOff,
@@ -43,6 +44,7 @@ import { problemsByServer, useMCPCheck } from '../components/mcp/useMCPCheck';
 import { projectUrl } from '../components/projects/projectView';
 import MCPSyncBox, { MCPRailActions } from '../components/mcp/MCPSyncBox';
 import MCPServerList from '../components/mcp/MCPServerList';
+import { useBundles } from '../components/bundles/useBundles';
 import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import MCPPreview, { type MCPResolve } from '../components/mcp/MCPPreview';
 import { MCPConfigDialog } from '../components/mcp/MCPConfigView';
@@ -57,6 +59,8 @@ import {
   canImportConflict,
   describeError,
   describeMessage,
+  globalOverrides,
+  inPageScope,
   isShadowed,
   isResolvable,
   mcpOrder,
@@ -76,8 +80,6 @@ import { shortenHome } from '../lib/paths';
 import { useMcpQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
-const inGlobalScope = (change: MCPChange) => !change.root;
-
 function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
   const servers = data?.source.servers ?? {};
   const defaults = data?.source.targets ?? [];
@@ -90,10 +92,11 @@ function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
   // mcp.projects puts a server of the same name into other folders; this list is the global
   // files only. A project's off switch for Claude Code lands in a global path, so ask the
   // change which scope it came from rather than trusting the path alone.
-  // A shared server is written only to the projects that use it, so those changes are its own.
+  // A shared server is written only to the projects that use it, and a global server's Pi
+  // entry in a project only by that project's override, so those changes are its own.
   const users = sharedUsers(data?.source);
-  const inScope = (c: MCPChange) =>
-    inGlobalScope(c) || Boolean(c.root && users[c.name]?.includes(c.root));
+  const overriders = globalOverrides(data?.source);
+  const inScope = inPageScope(data?.source, users);
   const rows = data
     ? buildMatrix(servers, data.plan && { ...data.plan, changes: changes.filter(inScope) })
     : [];
@@ -118,6 +121,7 @@ function mcpPageModel(data: MCPList | undefined, order: readonly string[]) {
     targetsOf,
     changes,
     users,
+    overriders,
     inScope,
     rows,
     roots,
@@ -155,7 +159,7 @@ function MCPHeader({
       title="MCP"
       subtitle={t('mcp.subtitle')}
       actions={
-        <span className="flex items-center gap-2.5" data-tour="mcp-actions">
+        <span className="flex flex-wrap items-center gap-2.5" data-tour="mcp-actions">
           {source && (
             <SourcePathButton path={source.path} configPath={source.configPath} section="mcp" />
           )}
@@ -250,6 +254,8 @@ interface ContentProps {
   onProjects: (name: string, picked: string[]) => void;
   onOverride: (name: string, root: string) => void;
   onOpenProject: (root: string) => void;
+  /** Project ticks not saved in an expanded row, which opening a project would drop. */
+  unsaved: boolean;
   onUnsavedChange: (unsaved: boolean) => void;
   onMenu: (e: React.MouseEvent<HTMLButtonElement>, name: string) => void;
   onImport: (request: ImportRequest) => void;
@@ -274,6 +280,7 @@ function MCPContent({
   onProjects,
   onOverride,
   onOpenProject,
+  unsaved,
   onUnsavedChange,
   onMenu,
   onImport,
@@ -286,10 +293,13 @@ function MCPContent({
   onBackups,
 }: ContentProps) {
   const t = useT();
+  // In project mode the server reads the project's bundles:, so its servers can belong to one too.
+  const { owners: bundleOwners } = useBundles({ check: false });
   const {
     rows,
     roots,
     users,
+    overriders,
     changes,
     conflicts,
     servers,
@@ -320,13 +330,16 @@ function MCPContent({
       disabled={busy}
       problems={problemsByServer(check.report)}
       users={users}
+      overriders={overriders}
       roots={roots}
       onProjects={onProjects}
       shared={{ ...sharedLookup(data.source), onOverride }}
       onOpenProject={onOpenProject}
+      locked={unsaved}
       onUnsavedChange={onUnsavedChange}
       defaults={defaults}
       onInherit={onInherit}
+      bundleOf={(name) => bundleOwners.get(name)}
     />
   );
   const actions = {
@@ -518,7 +531,7 @@ function MCPEditDialog({
   onClose: () => void;
   onSaved: (server?: MCPServer, users?: string[]) => void;
 }) {
-  const { servers, defaults, files, users } = model;
+  const { servers, defaults, files, users, overriders } = model;
   const server = editing ? servers[editing] : undefined;
   // skillshare mcp serve has its own tab; an edit of such a server opens it again.
   const serve = editing === '' ? addMode === 'serve' : isServeCommand(server);
@@ -544,6 +557,7 @@ function MCPEditDialog({
       existingNames={Object.keys(servers)}
       availableTargets={files}
       users={editing ? users[editing] : undefined}
+      overriders={editing ? overriders[editing] : undefined}
       roots={model.roots}
       projectStatus={
         editing
@@ -693,6 +707,7 @@ export default function MCPPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const openProject = (root: string) => void navigate(projectUrl(root, 'mcp'));
+  const { owners: bundleOwners } = useBundles({ check: false });
   // Project ticks not saved in an expanded row; the Edit dialog's project links wait for them too.
   const [rowsUnsaved, setRowsUnsaved] = useState(false);
   const { data, error, isPending } = useMcpQuery();
@@ -814,6 +829,28 @@ export default function MCPPage() {
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, name: string) => {
     const r = e.currentTarget.getBoundingClientRect();
+    // A plugin's server is read here and changed from Plugins.
+    if (bundleOwners.has(name)) {
+      setMenu({
+        x: r.left,
+        y: r.bottom + 4,
+        items: [
+          {
+            key: 'view',
+            label: t('mcp.viewConfig'),
+            icon: <Eye size={14} />,
+            onSelect: () => setViewing(name),
+          },
+          {
+            key: 'plugins',
+            label: t('bundle.manage.openInPlugins'),
+            icon: <Package size={14} />,
+            onSelect: () => void navigate('/plugins'),
+          },
+        ],
+      });
+      return;
+    }
     setMenu({
       x: r.left,
       y: r.bottom + 4,
@@ -878,6 +915,7 @@ export default function MCPPage() {
               onProjects={(n, picked) => void saveProjects(n, picked)}
               onOverride={(name, root) => setOverriding({ name, root })}
               onOpenProject={openProject}
+              unsaved={rowsUnsaved}
               onUnsavedChange={setRowsUnsaved}
               onMenu={openMenu}
               onImport={setImporting}

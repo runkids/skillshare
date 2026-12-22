@@ -18,6 +18,14 @@ export const useOverviewQuery = (options?: Options<Data<typeof api.getOverview>>
     ...options,
   });
 
+export const useExtrasDiffQuery = (options?: Options<Data<typeof api.diffExtras>>) =>
+  useQuery({
+    queryKey: queryKeys.extrasDiff(),
+    queryFn: () => api.diffExtras(),
+    staleTime: staleTimes.extras,
+    ...options,
+  });
+
 // No default staleTime: pages disagree (the sidebar, Sync, and Add target use
 // staleTimes.extras; the rest refetch on mount), so each passes its own.
 export const useMcpQuery = (options?: Options<Data<typeof mcpApi.list>>) =>

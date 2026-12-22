@@ -38,10 +38,11 @@ _skillshare() {
     local unlink_flags="--help -h"
     local move_flags="--dry-run -n --force -f --json --help -h"
     local list_flags="--verbose -v --json -j --no-tui --type -t --status --sort -s --all --help -h"
-    local sync_flags="--all --dry-run -n --force -f --json --quiet -q --help -h"
+    local sync_flags="--all --plugins --dry-run -n --force -f --json --quiet -q --replace-entry --help -h"
     local mcp_flags="--tools-allow --tools-deny --pi-options --url --target --from --file --sync --replace --disabled --keep-files --revision --dry-run -n --json --no-tui --no-dns --live --accept-tools --timeout --http --tls-cert --tls-key --http-allow-insecure --check --help -h"
     local status_flags="--json --help -h"
     local hooks_flags="--file --from --sync --replace --keep-files --trust --yes -y --revision --dry-run -n --json --help -h"
+    local hooks_external_flags="--command --file --dry-run -n --json --help -h"
     local diff_flags="--no-tui --patch --stat --json --help -h"
     local backup_flags="--list -l --cleanup -c --delete --all --dry-run -n --target -t --help -h"
     local backup_files_restore_flags="--unlink --dry-run -n --help -h"
@@ -51,7 +52,7 @@ _skillshare() {
     local push_flags="--dry-run -n --pull --message -m --help -h"
     local commit_flags="--dry-run -n --message -m --help -h"
     local doctor_flags="--json --help -h"
-    local target_flags="--json --no-tui --help -h --mode -m --agent-mode --target-naming --add-include --add-exclude --remove-include --remove-exclude --add-agent-include --add-agent-exclude --remove-agent-include --remove-agent-exclude --agent --config-dir --cli --skills --no-skills --dry-run"
+    local target_flags="--json --no-tui --help -h --mode -m --agent-mode --target-naming --add-include --add-exclude --remove-include --remove-exclude --add-agent-include --add-agent-exclude --remove-agent-include --remove-agent-exclude --agent --config-dir --cli --data-dir --skills --no-skills --dry-run"
     local target_remove_flags="--all -a --dry-run -n"
     local upgrade_flags="--dry-run -n --force -f --skill --cli --help -h"
     local update_flags="--all -a --dry-run -n --force -f --merge --skip-audit --audit-threshold --threshold -T --diff --audit-verbose --prune --discover --json --group -G --help -h"
@@ -68,13 +69,13 @@ _skillshare() {
     local log_flags="--audit -a --clear -c --json --no-tui --stats --cmd --status --since --tail -t --help -h"
     local ui_flags="--port --host --base-path -b --trusted-origin --no-open --clear-cache --app --help -h"
     local tui_flags="--help -h"
-    local enable_flags="--dry-run -n --kind --help -h"
-    local disable_flags="--dry-run -n --kind --help -h"
-    local analyze_flags="--verbose -v --filter --no-tui --json --help -h"
+    local enable_flags="--dry-run -n --kind --json --help -h"
+    local disable_flags="--dry-run -n --kind --json --help -h"
+    local analyze_flags="--verbose -v --filter --fail-on --no-tui --json --help -h"
     local extras_flags="--mode --target --flatten --no-flatten --add-include --add-exclude --remove-include --remove-exclude --add-target --as --remove-target --prune --help -h"
     local extras_init_flags="--target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
     local extras_list_flags="--json --no-tui --help -h"
-    local extras_remove_flags="--force -f --help -h"
+    local extras_remove_flags="--force -f --prune --help -h"
     local extras_collect_flags="--from --dry-run --force -f --help -h"
     local completion_flags="--install --help -h"
 
@@ -90,11 +91,11 @@ _skillshare() {
     # Project command
     if [[ "${cmd}" == project ]]; then
         local project_subcmds="list show add edit sync remove localize share"
-        local project_flags="--target --name --skills --no-skills --agents --no-agents --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --scan --machine-local --shared --sync --dry-run -n --yes --json --help -h --global -g"
+        local project_flags="--target --name --skills --no-skills --agents --no-agents --git-exclude --no-git-exclude --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --scan --machine-local --shared --sync --dry-run -n --yes --json --help -h --global -g"
         case "${prev}" in
             --skills-mode|--agents-mode) COMPREPLY=($(compgen -W "merge symlink copy" -- "${cur}")); return ;;
             --skills-naming) COMPREPLY=($(compgen -W "flat standard prefixed" -- "${cur}")); return ;;
-            --target) COMPREPLY=($(compgen -W "adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder" -- "${cur}")); return ;;
+            --target) COMPREPLY=($(compgen -W "adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder" -- "${cur}")); return ;;
             --scan) COMPREPLY=($(compgen -d -- "${cur}")); return ;;
             --name|--skills-include|--skills-exclude|--agents-include|--agents-exclude) return ;;
         esac
@@ -108,21 +109,21 @@ _skillshare() {
     # End project command
 
     if [[ "${cmd}" == mcp && ( "${prev}" == --target || "${prev}" == --from ) ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp" -- "${cur}"))
         return
     fi
     if [[ "${cmd}" == target && "${prev}" == --agent ]]; then
-        COMPREPLY=($(compgen -W "claude codex opencode pi omp" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex opencode pi omp muse" -- "${cur}"))
         return
     fi
 
     if [[ "${cmd}" == plugin && "${prev}" == --from ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp" -- "${cur}"))
         return
     fi
 
     if [[ "${cmd}" == plugin && "${prev}" == --target ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app rex" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app rex" -- "${cur}"))
         return
     fi
 
@@ -222,6 +223,16 @@ _skillshare() {
                         ;;
                 esac
                 ;;
+            hooks)
+                if [[ "${subcmd}" == external ]]; then
+                    if [[ ${cword} -eq 3 ]]; then
+                        COMPREPLY=($(compgen -W "list add remove ${hooks_external_flags} ${global_flags}" -- "${cur}"))
+                    else
+                        COMPREPLY=($(compgen -W "${hooks_external_flags} ${global_flags}" -- "${cur}"))
+                    fi
+                    return
+                fi
+                ;;
             audit)
                 case "${subcmd}" in
                     rules)
@@ -282,10 +293,10 @@ _skillshare() {
         move)       COMPREPLY=($(compgen -W "${move_flags} ${global_flags}" -- "${cur}")) ;;
         list)       COMPREPLY=($(compgen -W "${list_flags} ${global_flags}" -- "${cur}")) ;;
         sync)       COMPREPLY=($(compgen -W "${sync_flags} ${global_flags}" -- "${cur}")) ;;
-        plugin)     COMPREPLY=($(compgen -W "add discover import unimport list inspect sync check update enable disable remove prune --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a --dry-run -n --json --no-tui --help -h ${global_flags}" -- "${cur}")) ;;
+        plugin)     COMPREPLY=($(compgen -W "add discover import unimport list inspect sync check update enable disable remove prune unpack --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a --into --skills --exclude-skills --all-skills --no-skills --mcp --exclude-mcp --all-mcp --no-mcp --force -f --accept-audit --yes -y --skip-audit --share --accept-native --machine-local --audit-threshold --dry-run -n --json --no-tui --help -h ${global_flags}" -- "${cur}")) ;;
         mcp)        COMPREPLY=($(compgen -W "add check edit import list remove restore serve ${mcp_flags} ${global_flags}" -- "${cur}")) ;;
         status)     COMPREPLY=($(compgen -W "${status_flags} ${global_flags}" -- "${cur}")) ;;
-        hooks)      COMPREPLY=($(compgen -W "add disable edit enable import list remove restore sync ${hooks_flags} ${global_flags}" -- "${cur}")) ;;
+        hooks)      COMPREPLY=($(compgen -W "add disable edit enable external import list remove restore sync ${hooks_flags} ${global_flags}" -- "${cur}")) ;;
         diff)       COMPREPLY=($(compgen -W "${diff_flags} ${global_flags}" -- "${cur}")) ;;
         backup)     COMPREPLY=($(compgen -W "${backup_flags} ${global_flags}" -- "${cur}")) ;;
         restore)    COMPREPLY=($(compgen -W "${restore_flags} ${global_flags}" -- "${cur}")) ;;

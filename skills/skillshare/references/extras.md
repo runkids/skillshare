@@ -63,9 +63,33 @@ target's file filters. A pattern without `/` matches at any depth; `dir/` covers
 The next sync removes links to files that stop matching in `merge` mode; `copy` mode leaves
 copied files in place. `sync` warns when an include matches no file.
 
+## Extras of a project
+
+`<project>@<extra>` addresses an extra declared in a `projects:` entry in every `extras`
+command (`init`, `remove`, `collect`, `--mode`, `--flatten`, `--add-target`, `--remove-target`,
+filters) and in the dashboard. Global mode only: `-p` or a folder with `.skillshare/` fails
+with a hint to use `-g`; an unknown project fails with `project not found`. The edit is saved
+where the project is declared (`config.yaml` or this machine's registry).
+
+- Target paths are relative to the project folder (`.` = the folder; absolute paths inside it
+  are stored relative; paths leaving it are refused). No `--target` on `init` delivers to the folder.
+- A directory extra gets `source: projects/<project>/<extra>`; a single-file extra keeps the
+  default `projects/<project>` folder. The last target cannot be removed.
+- `extras remove <p>@<x> --prune` and `--remove-target <path> --prune` take delivered files out
+  of the folder (single file restored, directory loses sync's files); without `--prune` they stay.
+  `--prune` on a top-level `remove` is an error.
+
+```bash
+skillshare extras init app@rules --target .claude/rules
+skillshare extras app@rules --add-target docs/rules
+skillshare extras remove app@rules --prune
+```
+
 ## extras list
 
-Show all configured extras with sync status per target.
+Show all configured extras with sync status per target. In global mode it also lists the
+extras a project declares, named `<project>@<extra>`, with `project` in `--json`; the TUI edits
+them like any other, and its remove (`d`) also takes their files out of the project folder.
 
 ```bash
 skillshare extras list
@@ -73,7 +97,7 @@ skillshare extras list --json
 skillshare extras list -p
 ```
 
-Statuses: `synced`, `drift`, `modified` (a single-file symlink or merge target replaced by a different real file), `not synced`, `no source`.
+Statuses: `synced`, `drift`, `modified` (a single-file symlink or merge target replaced by a different real file), `not synced`, `no source`, `holds files skillshare did not place` (a `symlink` target folder with files of the user's own; `--force` does not replace it, so move them out first).
 
 JSON output returns an array of:
 ```json
@@ -136,7 +160,7 @@ skillshare sync --all               # Skills + agents + extras + MCP
 Sync modes (per-target):
 - `merge` (default): per-file symlinks, preserves local files in target
 - `copy`: real-file copies
-- `symlink`: entire directory symlinked
+- `symlink`: entire directory symlinked; `--force` replaces a folder already there only when it holds nothing but what sync placed
 
 `--json` returns a non-zero exit status when extras sync has errors. For single-file extras, `--dry-run` also reports edits that would be backed up before replacement.
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type DiffTarget, type Target } from '../../api/client';
+import { api, ApiError, type DiffTarget, type ListingChange, type Target } from '../../api/client';
 import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import {
@@ -8,13 +8,18 @@ import {
   discardable,
   extraGroups,
   failureExplanation,
+  forceFixes,
   groupByFolder,
   groupInSync,
+  sharedTopFolder,
   HOOKS_CHANGED,
   hooksGroups,
+  listingFailure,
+  listingRows,
   MCP_CHANGED,
   mcpGroups,
   otherWarnings,
+  projectLabels,
   pendingCount,
   reviewSyncConfig,
   receivesSkill,
@@ -381,6 +386,33 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it("refuses a folder holding the user's own files, whatever force says", () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'symlink',
+        items: [
+          { action: 'update', file: 'rules', reason: 'holds files skillshare did not place' },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(
+      [false, true].map((force) => {
+        const groups = extraGroups(extras, force);
+        return [
+          groups[0].rows[0].text,
+          groups[0].rows[0].icon,
+          countChanges(groups),
+          countEdited(groups),
+        ];
+      }),
+    ).toEqual([
+      ['sync.row.extraHoldsOwnFiles', 'kept', 0, 0],
+      ['sync.row.extraHoldsOwnFiles', 'kept', 0, 0],
+    ]);
+  });
+
   it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
     const extras = [
       { mode: 'symlink', reason: 'drift' },
@@ -576,11 +608,27 @@ describe('runSync', () => {
           message: 'codex: sync failed: conflict - symlink points to /x',
           conflict: true,
         },
+        {
+          target: 'claude',
+          part: 'skill',
+          error: 'local edits would be lost: notes/SKILL.md',
+          message: 'claude: sync failed: local edits would be lost: notes/SKILL.md',
+          local_edits: true,
+        },
+        {
+          target: 'cursor',
+          part: 'skill',
+          error: 'links to other folders cannot move into the source: elsewhere',
+          message:
+            'cursor: sync failed: links to other folders cannot move into the source: elsewhere',
+        },
       ],
     });
     const { failures } = await runSync(run);
-    expect(failures).toEqual([
-      { target: 'codex', part: 'skill', error: 'conflict - symlink points to /x', conflict: true },
+    expect(failures.map((f) => [f.target, f.error, forceFixes(f)])).toEqual([
+      ['codex', 'conflict - symlink points to /x', true],
+      ['claude', 'local edits would be lost: notes/SKILL.md', true],
+      ['cursor', 'links to other folders cannot move into the source: elsewhere', false],
     ]);
   });
 
@@ -680,6 +728,16 @@ describe('groupByFolder', () => {
       { folder: 'security/', items: ['a', 'b'] },
       { folder: '', items: ['top'] },
     ]);
+  });
+});
+
+describe('sharedTopFolder', () => {
+  it('names the top folder every ignored name sits in', () => {
+    expect(sharedTopFolder(['pack/skills/a', 'pack/skills/b', 'pack/c'])).toBe('pack');
+  });
+
+  it('names none when the names do not share one', () => {
+    expect(sharedTopFolder(['pack/a', 'other/b', 'top'])).toBe('');
   });
 });
 
@@ -909,5 +967,64 @@ describe('receivesSkill', () => {
     expect(
       receivesSkill({ skill: 'pdf', target: 'copilot', status: 'na', reason, reasonCode }),
     ).toBe(expected);
+  });
+});
+
+describe('listingRows', () => {
+  const change = (action: ListingChange['action']): ListingChange => ({
+    targets: ['codex'],
+    file: '/home/me/.codex/config.toml',
+    key: 'skills.max_context_tokens',
+    action,
+    value: '3000',
+  });
+
+  it('keeps the keys a sync changes and drops the ones already in place', () => {
+    const rows = listingRows({
+      applied: true,
+      changes: [change('add'), change('update'), change('remove'), change('unchanged')],
+    });
+    expect(rows.map((r) => r.action)).toEqual(['add', 'update', 'remove']);
+  });
+
+  it('has no rows without settings', () => {
+    expect(listingRows(undefined)).toEqual([]);
+  });
+});
+
+describe('listingFailure', () => {
+  const failure = (data: unknown) => new ApiError(500, 'x', { code: 'internal', data });
+
+  it('returns the full result and the reason of a sync whose listing key was not written', () => {
+    const data = { listing_error: 'not a regular file', results: [{ target: 'codex' }] };
+    expect(listingFailure(failure(data))).toEqual({ resources: data, error: 'not a regular file' });
+  });
+
+  it.each([
+    ['another failed sync', failure(undefined)],
+    ['no results to show', failure({ listing_error: 'x' })],
+    ['a plain error', new Error('disk full')],
+  ])('is null for %s', (_, err) => {
+    expect(listingFailure(err)).toBeNull();
+  });
+});
+
+describe('projectLabels', () => {
+  const managed = [{ root: '~/code/site', path: '/home/me/code/site', name: 'web' }];
+
+  it("names a managed project's root, written either way, by the project's name", () => {
+    const labels = projectLabels(
+      ['~/code/site', '/home/me/code/site/'],
+      [{ ...managed[0], root: '/home/me/code/site' }],
+    );
+    expect([...labels.values()]).toEqual(['web', 'web']);
+  });
+
+  it('names another root by its folder, with parent folders while names would clash', () => {
+    const labels = projectLabels(
+      ['~/a/blog', '/home/me/a/blog/', '/client-a/web', '/client-b/web', '/x/web'],
+      managed,
+    );
+    expect([...labels.values()]).toEqual(['blog', 'blog', 'client-a/web', 'client-b/web', 'x/web']);
   });
 });

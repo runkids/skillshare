@@ -10,6 +10,7 @@ export const hookAgents = [
   'droid',
   'qwen',
   'antigravity',
+  'muse',
   'pi',
   'omp',
   'amp',
@@ -72,8 +73,10 @@ export interface HookChange {
   message?: string;
   inactiveReason?: string;
   events?: HookEventChanges;
+  /** Commands per native event: those the change writes, or, for an entry leaving the file, those it removes. */
+  commands?: Record<string, string[]>;
 }
-/** `fingerprint` covers the hook content the plan proposes, which `changes` (no contents) cannot show: equal shape, different command, different fingerprint. */
+/** `fingerprint` covers the hook content the plan proposes, which `changes` cannot show in full: equal shape, different command, different fingerprint. */
 /** `warnings`: advisory only, such as event names an Agent does not document; they never block. */
 export interface HookPlan {
   revision: string;
@@ -119,9 +122,16 @@ export interface HookUnmanaged {
   target: string;
   path: string;
   names: string[];
+  /** Per event of an ignored hooks list, the commands a hooks.external rule matched there. */
+  commands?: Record<string, string[]>;
   project?: string;
   /** False for sources Skillshare only lists, such as Codex inline TOML or Git config: import cannot take them over. */
   importable: boolean;
+}
+/** A hooks.external rule: exactly one of a command or a file name, * matching any run of characters. */
+export interface HookExternalRule {
+  command?: string;
+  file?: string;
 }
 export interface HookBackup {
   id: string;
@@ -138,6 +148,8 @@ export interface HookCandidate {
   warnings: string[];
   editable?: boolean;
   source?: string;
+  /** The folder an OpenCode v2 package was read from; a file rule can name it. */
+  package?: string;
 }
 /** A change to hooks Skillshare does not manage: `before` as the import listed them, `after` their replacement (left out removes them). `source` is the candidate's. */
 export interface HookNativeEdit {
@@ -184,6 +196,8 @@ export interface HookInventory {
     entries: Record<string, HookEntry>;
     projects?: Record<string, HookProject>;
     problems?: HookProblem[];
+    /** hooks.external rules, in config order. */
+    external?: HookExternalRule[];
   };
   /** Project roots that also have their own .skillshare/config.yaml. */
   projectConfigs?: string[];
@@ -195,6 +209,8 @@ export interface HookInventory {
   previewError: string;
   backups: HookBackup[];
   unmanaged: HookUnmanaged[];
+  /** Native hooks another tool owns, by hooks.external: never counted or offered for import. */
+  external?: HookUnmanaged[];
 }
 
 export interface HookGitInfo {
@@ -274,6 +290,14 @@ export const hooksApi = {
   previewCodexTrust: () => http.post<CodexTrustPlan>('/hooks/codex-trust/preview', {}),
   /** Records trust for the previewed hooks. Refused (409) when they changed since the preview. */
   trustCodex: (revision: string) => http.post<CodexTrustPlan>('/hooks/codex-trust', { revision }),
+  /** Adds one hooks.external rule to the config as it is now; a rule already there is kept once. */
+  addExternal: (rule: HookExternalRule) =>
+    http.post<{ ok: boolean }>('/hooks/external', { add: rule }),
+  removeExternal: (rule: HookExternalRule) =>
+    http.post<{ ok: boolean }>('/hooks/external', { remove: rule }),
+  /** Per rule, the unmanaged hooks it would name as another tool's. Writes nothing. */
+  matchExternal: async (rules: HookExternalRule[]) =>
+    (await http.post<{ matches: HookUnmanaged[][] }>('/hooks/external/match', { rules })).matches,
   previewRestore: (backupId: string) =>
     http.post<HookPlan>('/hooks/restore', { backupId, preview: true }),
   restore: (backupId: string, revision: string) =>

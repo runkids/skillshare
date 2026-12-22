@@ -34,32 +34,58 @@ func folderConflictSuggestion(c config.SkillsFolderConflict, cfg *config.Config,
 	for _, name := range c.Stop {
 		cmds = append(cmds, "`"+skillsOffCommand(name, isProject, cfg.Targets, cfg.Projects)+"`")
 	}
+	if c.KeepWritesNoSkills {
+		return fmt.Sprintf("%s prunes skills from %s on every sync; stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))
+	}
 	return fmt.Sprintf("Keep %s syncing skills to %s and stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))
 }
 
-func crossTargetDiscoverySuggestion(scanner string, writers []string, isProject bool) string {
+func crossTargetDiscoverySuggestion(scanner string, writers []string, isProject bool, cfg *config.Config) string {
 	// Point at the scanner first: removing it only affects that runtime, while
 	// removing a writer also hides skills from every other tool reading its path.
-	return fmt.Sprintf("Choose one authoritative route for %s-visible skills; %s already reads the path written by %s, so start by removing the %s target (preview with `%s`). Removing %s instead also affects other tools that read the same path.",
-		scanner, scanner, strings.Join(writers, ", "), scanner, targetRemoveDryRunCommand(isProject), strings.Join(writers, ", "))
+	remove := fmt.Sprintf("removing the %s target (preview with `%s`)", scanner, targetRemoveDryRunCommand(isProject))
+	if cfg.Targets[scanner].ProjectRoot() != "" {
+		// A project's target is not removed on its own.
+		remove = fmt.Sprintf("dropping %s from its project (`%s`)", scanner, skillsOffCommand(scanner, isProject, cfg.Targets, cfg.Projects))
+	}
+	return fmt.Sprintf("Choose one authoritative route for %s-visible skills; %s already reads the path written by %s, so start by %s. Removing %s instead also affects other tools that read the same path.",
+		scanner, scanner, strings.Join(writers, ", "), remove, strings.Join(writers, ", "))
 }
 
-// leakedSkillsSuggestion also names the most specific environment variable
-// that makes the runtime skip every one of paths, when one does.
-func leakedSkillsSuggestion(scanner, agent string, paths []string, isProject bool) string {
+// leakedSkillsSuggestion says to sync the skills to scanner too, or to turn
+// its skill sync off (offCmd) when that loses none, and to set skipVar, when
+// one is given, where scanner runs.
+func leakedSkillsSuggestion(scanner string, writers []string, offCmd, skipVar string) string {
 	s := fmt.Sprintf("These skills are not in %s's folder, but %s also reads other targets' folders. Sync them to %s too", scanner, scanner, scanner)
-	lookup := scanner
-	if agent != "" {
-		lookup = agent
+	if offCmd != "" {
+		s = fmt.Sprintf("Turn off skill sync for %s (`%s`) so it uses %s's skills", scanner, offCmd, strings.Join(writers, ", "))
 	}
-	disabledBy := config.AlsoScansDisabledBy(lookup, isProject)
-	for _, v := range disabledBy[paths[0]] {
-		if !slices.ContainsFunc(paths[1:], func(p string) bool { return !slices.Contains(disabledBy[p], v) }) {
-			s += ", or where " + scanner + " runs, set " + v + "=1"
-			break
-		}
+	if skipVar != "" {
+		s += ", or where " + scanner + " runs, set " + skipVar + "=1"
 	}
 	return s + "."
+}
+
+// scanSkipVar names the most specific environment variable that makes the
+// runtime skip every one of paths, or "" when none does. paths are resolved
+// folders; projectRoot is "" in global mode. A target of several tools gets no
+// variable: it would stop only one of them.
+func scanSkipVar(scanner string, tc config.TargetConfig, paths []string, projectRoot string) string {
+	tools := config.ScanTools(scanner, tc)
+	if len(tools) != 1 {
+		return ""
+	}
+	root := config.TargetScanRoot(tc, projectRoot)
+	disabledBy := make(map[string][]string)
+	for p, vars := range config.AlsoScansDisabledBy(tools[0], root != "") {
+		disabledBy[config.ScanPathIn(p, root)] = vars
+	}
+	for _, v := range disabledBy[paths[0]] {
+		if !slices.ContainsFunc(paths[1:], func(p string) bool { return !slices.Contains(disabledBy[p], v) }) {
+			return v
+		}
+	}
+	return ""
 }
 
 // checkSharedTargetPaths warns when two or more enabled targets resolve to the
@@ -110,11 +136,30 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 
 	details := make([]string, 0, len(collisions))
 	suggestions := make([]string, 0, len(collisions))
+	duplicates := 0
 	for _, c := range collisions {
+		// A project target that syncs no skills only prunes the folder.
+		var none []string
+		for _, name := range c.targets {
+			if !cfg.Targets[name].WritesSkills() {
+				none = append(none, name)
+			}
+		}
+		if len(c.targets)-len(none) >= 2 {
+			duplicates++
+		}
 		detail := fmt.Sprintf("%s ← %s", c.path, strings.Join(c.targets, ", "))
 		suggestion := sharedTargetPathsSuggestion(c.path, c.targets, isProject)
 		if conflict, ok := conflicts[c.path]; ok {
-			detail += " (different settings, so they undo each other on every sync)"
+			if len(none) > 0 {
+				verb := "syncs"
+				if len(none) > 1 {
+					verb = "sync"
+				}
+				detail += fmt.Sprintf(" (%s %s no skills, so each sync prunes what the others link there)", joinAnd(none), verb)
+			} else {
+				detail += " (different settings, so they undo each other on every sync)"
+			}
 			suggestion = folderConflictSuggestion(conflict, cfg, isProject)
 		}
 		ui.Warning("Shared path %s", detail)
@@ -125,6 +170,9 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 	}
 
 	msg := fmt.Sprintf("%d shared target path(s) — enabled targets writing to the same directory may produce duplicate skills in runtime pickers", len(collisions))
+	if duplicates == 0 {
+		msg = fmt.Sprintf("%d shared target path(s) — targets syncing the same directory undo each other's sync", len(collisions))
+	}
 	result.addCheckWithSuggestions("shared_target_paths", checkWarning, msg, details, suggestions)
 }
 
@@ -135,88 +183,64 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 // ~/.codex/skills primary plus its ~/.agents/skills also_scans means it sees
 // the universal target's content too). For a runtime that keeps one skill per
 // name, only the skills missing from its own folder count.
-func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProject bool, discovered []sync.DiscoveredSkill) {
+// projectRoot is "" in global mode.
+func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, projectRoot string, discovered []sync.DiscoveredSkill) {
+	isProject := projectRoot != ""
 	primaryByName := make(map[string]string, len(cfg.Targets))
 	for name, target := range cfg.Targets {
-		raw := target.SkillsConfig().Path
-		// A target with skills off neither writes nor counts as a scanner.
-		if raw == "" || !target.SkillsConfig().IsEnabled() {
+		// A target that syncs no skills neither writes nor counts as a scanner.
+		if !target.WritesSkills() {
 			continue
 		}
-		primaryByName[name] = filepath.Clean(config.ExpandPath(raw))
+		primaryByName[name] = filepath.Clean(config.ExpandPath(target.SkillsConfig().Path))
 	}
 
-	writersByPath := make(map[string][]string)
-	for name, path := range primaryByName {
-		writersByPath[path] = append(writersByPath[path], name)
+	written := make(map[string]bool, len(primaryByName))
+	for _, path := range primaryByName {
+		written[path] = true
 	}
 
 	// Say which written folders a runtime skips because of this environment:
 	// the runtime may run with another one.
 	var skipped []string
 	for _, scanner := range slices.Sorted(maps.Keys(primaryByName)) {
-		for _, s := range config.ScansTurnedOff(scanner, isProject) {
-			if _, written := writersByPath[filepath.Clean(s.Path)]; !written {
-				continue
+		tc := cfg.Targets[scanner]
+		root := config.TargetScanRoot(tc, projectRoot)
+		for _, tool := range config.ScanTools(scanner, tc) {
+			for _, s := range config.ScansTurnedOff(tool, root != "") {
+				if !written[config.ScanPathIn(s.Path, root)] {
+					continue
+				}
+				note := fmt.Sprintf("%s skips %s: %s is set in this environment", scanner, shortenPath(s.Path), s.EnvVar)
+				ui.Note(note)
+				skipped = append(skipped, note)
 			}
-			note := fmt.Sprintf("%s skips %s: %s is set in this environment", scanner, shortenPath(s.Path), s.EnvVar)
-			ui.Note(note)
-			skipped = append(skipped, note)
 		}
 	}
 
-	type pathOverlap struct {
-		sharedPath string
-		writers    []string
-		leaked     []string
-	}
 	type scannerOverlap struct {
 		scanner     string
 		scannerPath string
-		paths       []pathOverlap
+		paths       []sync.PathOverlap
 		// unknown means leaked may miss skills the scanner should not load.
 		unknown bool
+		// turnOff means the scanner loses no skill with its skill sync off.
+		turnOff bool
 	}
 	overlapsByScanner := make(map[string]*scannerOverlap)
 
-	for scanner := range primaryByName {
-		for _, p := range config.TargetScanPaths(scanner, cfg.Targets[scanner], isProject) {
-			resolved := filepath.Clean(p)
-			if resolved == primaryByName[scanner] {
-				// The scanner's own write path — checkSharedTargetPaths covers it.
-				continue
-			}
-			writers, ok := writersByPath[resolved]
-			if !ok {
-				continue
-			}
-			var others, leaked []string
-			unknown := false
-			for _, w := range writers {
-				if w == scanner {
-					continue
-				}
-				l, ok := sync.LeakedSkills(scanner, w, cfg.Targets, cfg.Mode, discovered)
-				if ok && len(l) == 0 {
-					continue
-				}
-				unknown = unknown || !ok
-				others = append(others, w)
-				leaked = append(leaked, l...)
-			}
-			if len(others) == 0 {
-				continue
-			}
-			sort.Strings(others)
-			slices.Sort(leaked)
-			so, exists := overlapsByScanner[scanner]
-			if !exists {
-				so = &scannerOverlap{scanner: scanner, scannerPath: primaryByName[scanner]}
-				overlapsByScanner[scanner] = so
-			}
-			so.unknown = so.unknown || unknown
-			so.paths = append(so.paths, pathOverlap{sharedPath: resolved, writers: others, leaked: slices.Compact(leaked)})
+	for _, o := range sync.PathOverlaps(cfg.Targets, projectRoot, cfg.Mode, discovered) {
+		if o.Scanner == "" {
+			// Targets syncing the same folder: checkSharedTargetPaths covers it.
+			continue
 		}
+		so, exists := overlapsByScanner[o.Scanner]
+		if !exists {
+			so = &scannerOverlap{scanner: o.Scanner, scannerPath: primaryByName[o.Scanner], turnOff: o.TurnOffSkills}
+			overlapsByScanner[o.Scanner] = so
+		}
+		so.unknown = so.unknown || o.Unknown
+		so.paths = append(so.paths, o)
 	}
 
 	if len(overlapsByScanner) == 0 {
@@ -233,16 +257,16 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 
 	details := skipped
 	var suggestions []string
+	var reported []sync.PathOverlap
 	for _, name := range scannerNames {
 		so := overlapsByScanner[name]
-		sort.Slice(so.paths, func(i, j int) bool { return so.paths[i].sharedPath < so.paths[j].sharedPath })
 
 		// Union of writers, leaked skills and paths for the summary line.
 		var writers, leaked, paths []string
 		for _, p := range so.paths {
-			writers = append(writers, p.writers...)
-			leaked = append(leaked, p.leaked...)
-			paths = append(paths, p.sharedPath)
+			writers = append(writers, p.Targets...)
+			leaked = append(leaked, p.Skills...)
+			paths = append(paths, p.Path)
 		}
 		slices.Sort(writers)
 		writers = slices.Compact(writers)
@@ -250,18 +274,28 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 		leaked = slices.Compact(leaked)
 
 		header := fmt.Sprintf("%s will see content from: %s", so.scanner, strings.Join(writers, ", "))
-		suggestion := crossTargetDiscoverySuggestion(so.scanner, writers, isProject)
+		suggestion := crossTargetDiscoverySuggestion(so.scanner, writers, isProject, cfg)
 		if !so.unknown {
 			header = fmt.Sprintf("%s loads %s missing from its own folder, from: %s", so.scanner, plural(len(leaked), "skill"), strings.Join(writers, ", "))
-			suggestion = leakedSkillsSuggestion(so.scanner, cfg.Targets[so.scanner].Agent, paths, isProject)
+			offCmd := ""
+			if so.turnOff {
+				offCmd = skillsOffCommand(so.scanner, isProject, cfg.Targets, cfg.Projects)
+			}
+			skipVar := scanSkipVar(so.scanner, cfg.Targets[so.scanner], paths, projectRoot)
+			suggestion = leakedSkillsSuggestion(so.scanner, writers, offCmd, skipVar)
+			for i := range so.paths {
+				so.paths[i].SkipVar = skipVar
+			}
 		}
+		// One detail line per reported overlap, last: the dashboard words them itself.
+		reported = append(reported, so.paths...)
 		ui.Warning("%s", header)
 		for _, p := range so.paths {
-			note := fmt.Sprintf("%s ← %s", shortenPath(p.sharedPath), strings.Join(p.writers, ", "))
-			detail := fmt.Sprintf("%s (%s) also scans %s ← %s", so.scanner, so.scannerPath, p.sharedPath, strings.Join(p.writers, ", "))
+			note := fmt.Sprintf("%s ← %s", shortenPath(p.Path), strings.Join(p.Targets, ", "))
+			detail := fmt.Sprintf("%s (%s) also scans %s ← %s", so.scanner, so.scannerPath, p.Path, strings.Join(p.Targets, ", "))
 			if !so.unknown {
-				note += ": " + strings.Join(p.leaked, ", ")
-				detail += " and loads skills missing from its own folder: " + strings.Join(p.leaked, ", ")
+				note += ": " + strings.Join(p.Skills, ", ")
+				detail += " and loads skills missing from its own folder: " + strings.Join(p.Skills, ", ")
 			}
 			ui.Note(note)
 			details = append(details, detail)
@@ -272,7 +306,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 	}
 
 	msg := fmt.Sprintf("%d target(s) overlap with other targets' content via cross-runtime discovery", len(scannerNames))
-	result.addCheckWithSuggestions("cross_target_discovery", checkWarning, msg, details, suggestions)
+	result.add(doctorCheck{Name: "cross_target_discovery", Status: checkWarning, Message: msg, Details: details, Suggestions: suggestions, Overlaps: reported})
 }
 
 // checkSharedSkillNames warns when two skills a target syncs share a name.

@@ -20,6 +20,7 @@ export const mcpTargets = [
   'junie',
   'kiro',
   'lmstudio',
+  'muse',
   'openclaw',
   'warp',
   'windsurf',
@@ -35,11 +36,11 @@ export interface MCPSettings {
 export interface MCPProject extends MCPSettings {
   /** Shared servers (`global: false` in mcp.servers) this root loads. */
   use?: string[];
-  /** What this root changes in a shared server it uses, keyed by the server's name. */
+  /** What this root changes in a shared server it uses, or in a global server for Pi, keyed by the server's name. */
   overrides?: Record<string, MCPOverride>;
   servers?: Record<string, MCPServer>;
 }
-/** A root's change to a shared server. targets and tools replace the server's; piOptions and options are merged into it key by key. */
+/** A root's change to a shared server. targets and tools replace the server's; piOptions and options are merged into it key by key. A global server takes only piOptions.exposure and piOptions.toolExposure. */
 export interface MCPOverride {
   targets?: string[];
   tools?: MCPToolPolicy;
@@ -80,7 +81,7 @@ export interface MCPMutation {
   settings?: MCPSettings;
   /** With `project` and `name`: turns that shared server on or off for the root. */
   using?: boolean;
-  /** With `project` and `name`: what the root changes in that shared server, replacing what it had; `{}` clears it. */
+  /** With `project` and `name`: what the root changes in that shared or global server, replacing what it had; `{}` clears it. */
   override?: MCPOverride;
   name?: string;
   server?: MCPServer;

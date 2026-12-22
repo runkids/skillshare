@@ -32,7 +32,7 @@ The same guided flow is available in a terminal:
 skillshare plugin add
 ```
 
-Claude Code, Codex, Copilot, Antigravity CLI, Grok, Pi, or OpenCode CLI must be installed **where the Skillshare backend runs**.
+Claude Code, Codex, Copilot, Antigravity CLI, Grok, Muse Code, Pi, or OpenCode CLI must be installed **where the Skillshare backend runs**.
 An Oh My Pi plugin whose `package.json` lists dependencies also needs bun there.
 For Codex, the CLI inside the Codex desktop app counts; on a machine where Codex is elsewhere, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli).
 Cursor and Antigravity desktop instead receive complete files in their local plugin directories.
@@ -42,8 +42,9 @@ A dashboard running inside a container cannot manage plugins installed only on
 the host machine. Use the local CLI, or run Skillshare beside the native clients.
 
 Install targets are **Claude Code, Codex, Cursor, Antigravity Desktop, Antigravity CLI,
-GitHub Copilot CLI, Pi, OpenCode, and Rex**. Grok requires native installation and trust
-before import. Kimi, Hermes, and Devin formats are discoverable; their automatic
+GitHub Copilot CLI, Muse Code, Pi, OpenCode, and Rex**. Grok requires native installation and trust
+before import. Muse Code runs a plugin's hooks and MCP servers only after you approve
+them with `muse plugins approve`; Skillshare never approves them. Kimi, Hermes, and Devin formats are discoverable; their automatic
 installation is unavailable and the interface explains why.
 Choose the format published for your target; Skillshare does not translate plugins
 between tools. Project mode supports Claude, Antigravity Desktop, Pi, and OpenCode.
@@ -54,7 +55,7 @@ stores. Choose the one you run.
 
 Choose **Import installed** and select a native installation. Importing records
 it without reinstalling, copying its authentication, or changing whether it is
-enabled in its Agent. Import is available for Claude, Codex, Copilot, Antigravity CLI, Grok, Pi, and OpenCode;
+enabled in its Agent. Import is available for Claude, Codex, Copilot, Antigravity CLI, Grok, Muse Code, Pi, and OpenCode;
 use **Add plugin** for Cursor, Antigravity local packages, and Rex.
 To import several at once, tick them (or an Agent's header) and choose
 **Import selected**; each is imported in turn and the dialog stays open.
@@ -104,6 +105,13 @@ sync**, not “enable inside the Agent.”
 - Tick the box at the start of rows, in any section, to act on them together. The bar
   at the bottom turns sync on or pauses it, updates what the last check found, or
   removes them. Each action skips the plugins it does not apply to.
+- To install a plugin on some machines and not others, open its menu on the machine
+  that differs and choose **Set for this machine only…**. Each Agent gets a switch for
+  this machine, with what the other machines get below it; **Restore** sets it back to
+  that. The choice stays in this machine's state, not the shared config, and the row
+  and its Agents show **This machine only**. Ticking an Agent in the row changes every
+  machine and drops this machine's own choice. The CLI equivalent is
+  [`--machine-local`](/docs/reference/commands/plugin#machine-local).
 
 In the dashboard, the **Sync** box at the top right of the Plugins page lists what
 the next sync would install or remove for each Agent. Its button opens a preview;
@@ -177,7 +185,9 @@ Antigravity replace managed local copies after checking for local edits; so does
 after `rex config check` accepts the new version. Pi and
 OpenCode update the reviewed snapshot. Oh My Pi removes its own installation and
 installs the reviewed commit again, without running OMP's native upgrade. Copilot and Antigravity CLI can refresh a
-reviewed source while preserving known enabled state. Grok updates stay in
+reviewed source while preserving known enabled state. Muse Code installs the
+refreshed snapshot again and keeps a plugin you disabled in Muse disabled; approve
+its hooks and MCP servers again afterwards. Grok updates stay in
 the native tool, and the dialog lists such installs apart under **Update inside
 the Agent**; see the command reference for imported-package limits. A source that
 no longer provides a compatible plugin is listed under **Cannot update**. An unreachable target is reported as failed with the reason, and the plugin's other Agents still update.

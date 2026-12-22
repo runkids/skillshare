@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | `serve`와 함께 사용: 건너뛸 skill과 그 이유를 나열하고, 편집 가능한 개수와 Executor index가 제공할 내용을 보여준 뒤 서버를 시작하지 않고 종료 |
 | `--no-tui` | 대화형 메뉴 비활성화; `tui: false`, `--json`, 또는 비터미널 입출력에서도 비활성화됨 |
 | `--revision ID` | add/import/remove 또는 `sync mcp`에 일치하는 미리보기 요구 |
+| `--replace-entry TARGET:SERVER` | `sync mcp`와 함께 사용: 그 Agent에서 해당 서버와 충돌하는 항목을 백업 후 source 정의로 교체하며, 충돌하는 모든 `mcp.projects` root에 적용. 반복 지정 가능. [아래](#take-over-an-entry-an-agent-already-has) 참고 |
 | `--global`, `-g` | global Skillshare 구성 사용 |
 | `--project`, `-p` | project Skillshare 구성 사용 |
 
@@ -76,7 +77,7 @@ noninteractive mode에서는 상태를 출력합니다. 이름 없이 noninterac
 이제 대신 무엇을 써야 하는지 알려주는 메시지와 함께 실패합니다.
 [0.22에서 Pi 업그레이드하기](#pi-migration)를 참고하세요.
 
-`sync mcp`는 scope flag, `--dry-run`, `--json`, `--no-tui`, `--revision`을 받습니다.
+`sync mcp`는 scope flag, `--dry-run`, `--json`, `--no-tui`, `--revision`, `--replace-entry`를 받습니다.
 `sync --all`은 skill, agent, extras, MCP + hooks를 포함하며, 일반 `sync`는 기존 리소스 동작을
 유지합니다. MCP 충돌은 `--all`이 다른 리소스를 변경하기 전에 확인됩니다. 리소스 유형과
 네이티브 파일은 하나의 트랜잭션이 아니라 별개의 작업입니다.
@@ -132,7 +133,7 @@ source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파�
 
 Client ID는 `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`입니다.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `muse`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`입니다.
 `--target`과 `--from`은 다른 명령이 Antigravity CLI를 부르는 이름인 `agy`와 `antigravity-cli`도
 `antigravity`로 받으며, source에는 `antigravity`가 저장됩니다.
 `grok`은 공식 xAI Grok CLI를 의미합니다. 서버 이름은 문자, 숫자, 점, 밑줄, 하이픈을
@@ -236,6 +237,7 @@ client에서 동작합니다.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/mcp-servers/) | `~/.config/muse/settings.json` | Global only | `mcpServers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
@@ -334,12 +336,22 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
 - VS Code는 `User/profiles/` 아래의 기본이 아닌 각 프로필마다 별도의 `mcp.json`을
   유지합니다. Skillshare는 기본 프로필의 파일을 관리합니다.
 
-환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
+환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, Muse Code(`env`만), OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
 Cline과 Windsurf에 대해 `${env:VARIABLE}`로 내보내집니다. Claude Desktop, Goose,
 Junie, LM Studio, Warp는 네이티브 보간이 검증되지 않았기 때문에 현재 `fromEnv`와
 `bearerToken` export를 거부합니다. 사용자 정의 자격 증명이 없는 연결을 사용하거나,
 지원되는 경우 수신 client에서 인증하세요. Skillshare는 참조를 평문으로 해석하지
 않습니다.
+
+Muse Code는 다른 설정과 함께 `settings.json`에 서버를 보관하며, `$XDG_CONFIG_HOME`이
+설정되어 있으면 `$XDG_CONFIG_HOME/muse` 아래의 파일을 사용합니다. Skillshare는 서버를 `mcpServers` 아래에
+`type: stdio` 또는 `streamable-http`로 작성하고, 파일에 `schema_version: 1`이 없으면 추가하며, 다른
+설정은 그대로 둡니다. `mcpServers`와 이전의 `mcp_servers`가 모두 있는 파일에서는 Muse가 MCP를 끄므로,
+서버를 `mcp_servers`에 두는 파일은 그대로 `transport: stdio` 또는 `streamable_http`로 작성합니다.
+이미 둘 다 있는 파일에서는 sync가 Skillshare가 작성한 서버를 `mcpServers`로 옮기고, 파일을 쓸 때 비게 된 `mcp_servers`를 제거합니다.
+그곳에 남은 항목은 이름을 알려 주어 직접 옮기거나 삭제하게 합니다. Muse는 `${VARIABLE}`을 `env`에서만 확장하고 헤더에서는 텍스트 그대로 보내므로,
+Muse에서는 `fromEnv` 헤더와 `bearerToken`을 거부합니다. 서버는 기본적으로 선택 사항입니다. Muse가 해당 서버
+없이 실행되면 안 되는 경우 `options: {muse: {required: true}}`를 설정하세요. 둘 다 있는 항목에서는 Muse가 MCP를 끄므로 Skillshare는 `mode`와 `required`를 한 항목에 함께 쓰지 않습니다.
 
 Antigravity는 원격 연결용 `serverUrl`을 포함한 현재 [공식 MCP 구성](https://antigravity.google/docs/mcp)을
 사용합니다. Skillshare는 이식 가능한 `url`을 자동으로 변환합니다. 이전
@@ -372,7 +384,7 @@ Kilo Code는 프로젝트 구성을 신뢰할 수 없는 것으로 취급합니�
 OpenCode와 Kilo Code는 `local`/`remote` 유형과 `{env:VARIABLE}` 참조를 사용하며,
 Grok은 `${VARIABLE}` 참조를 사용합니다. Skillshare가 이를 자동으로 변환합니다.
 Claude의 `"type": "streamable-http"`는 HTTP로 import됩니다. 비활성화된 연결은
-import를 차단합니다. Codex의 `startup_timeout_sec`나 Claude Code의 `alwaysLoad`처럼 이식 가능한
+import를 차단합니다. `npx -y foo`처럼 인수를 포함한 `command`는 경고와 함께 `npx`로 import되고 나머지는 `args`에 들어갑니다. Agent는 `command`를 하나의 실행 파일로 시작하기 때문입니다(Windows의 Pi도 1.8.0부터 동일). 첫 단어가 경로이거나 따옴표가 있는 명령은 그대로 유지됩니다. Codex의 `startup_timeout_sec`나 Claude Code의 `alwaysLoad`처럼 이식 가능한
 대응 항목이 없는 다른 네이티브 옵션은 해당 Agent의 [`options`](#agent-options) 아래로 import되므로,
 sync가 이를 해당 Agent에만 다시 작성합니다. 일반 텍스트 자격 증명이나 `null`처럼 `options`가 담을 수 없는 필드는
 경고와 함께 import에서 제외되며, sync는 Agent의 기존 항목에 이를 유지합니다. Pi는 내장 MCP를 사용합니다.
@@ -387,13 +399,14 @@ VS Code Stable의 기본 사용자 파일은 다음과 같습니다.
 Global Claude, Codex, Grok, Copilot, OpenCode 경로는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `GROK_HOME`, `COPILOT_HOME`, `OPENCODE_CONFIG_DIR`을 존중합니다. `OPENCODE_CONFIG`는
 관리되지 않습니다. Amp와 Goose는 `.config` 경로를 사용하는
-플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다.
+플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다. 절대 경로인 `GOOSE_PATH_ROOT`를 설정하면
+Goose의 파일은 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config/config.yaml`로 이동합니다.
 Project 대상은 선택한 프로젝트 루트를 기준으로 합니다. 프로젝트 신뢰, 서버 승인,
 인증은 여전히 수신 Agent의 책임입니다.
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`와 `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용)에 대해 MCP target이기도 합니다. 그 서버는 해당 Agent의 형식으로, 계정 자체의 파일에 작성됩니다. Claude는 `<config_dir>/.claude.json`, Codex는 `<config_dir>/config.toml`, OpenCode는 `<config_dir>/opencode.json`, Pi와 OMP는 `<config_dir>/mcp.json`입니다.
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`와 `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)에 대해 MCP target이기도 합니다. 그 서버는 해당 Agent의 형식으로, 계정 자체의 파일에 작성됩니다. Claude는 `<config_dir>/.claude.json`, Codex는 `<config_dir>/config.toml`, OpenCode는 `<config_dir>/opencode.json`, Pi와 OMP는 `<config_dir>/mcp.json`, Muse는 `<config_dir>/settings.json`입니다.
 
 ```yaml
 targets:
@@ -455,7 +468,8 @@ args, env, 자격 증명은 global 서버의 것을 그대로 씁니다. Pi의 `
 이전에는 이 항목을 잘못된 항목으로 보고합니다. global Pi 구성에 그 서버가 없는 머신에서는 Pi가 시작할 때
 덮어쓸 서버가 없다고 보고하고 나머지는 불러옵니다. 이 스위치는 global 서버에서 아무것도 필요로 하지 않으므로
 프로젝트 모드에서도 동작합니다. 이전 릴리스가 global 서버의 `command`나 `url`과 함께 쓴 항목은 다음 sync에서
-덮어쓰기 항목으로 다시 작성됩니다.
+덮어쓰기 항목으로 다시 작성됩니다. `mcp.projects`에서는 root가 같은 종류의 항목으로 global 서버의
+Pi `exposure`를 바꿀 수도 있습니다. [한 프로젝트에서만 global 서버의 Pi exposure 바꾸기](#override-a-global-server)를 참고하세요.
 
 ### OpenCode and Kilo Code
 
@@ -657,8 +671,41 @@ mcp:
 
 root가 실제로 로드하는 서버도 위의 모든 규칙을 따라야 하므로, override의 `targets`에
 account를 지정하거나 Pi에 없는 exposure를 설정할 수 없습니다. override는 그 root의 `use`에
-있는 서버만 지정할 수 있습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, global로
+있는 서버, 또는 Pi의 exposure만 바꾸는 global 서버([아래](#override-a-global-server))만 지정할 수 있습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, global로
 되돌리면 같은 저장에서 override도 제거됩니다.
+
+#### 한 프로젝트에서만 global 서버의 Pi exposure 바꾸기 {#override-a-global-server}
+
+모든 프로젝트에서 로드되는 서버도 override를 받을 수 있지만, Pi의 `exposure`와
+`toolExposure`만 가능합니다:
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # 모든 프로젝트
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # project02만
+```
+
+Sync는 `~/work/project02/.pi/mcp.json`에 `"internal-docs": {"exposure": "direct"}`를 작성합니다.
+Pi 1.0.1부터 `command`, `url`, `type`이 없는 항목은 global 서버의 이 필드만 바꾸며, global 서버의
+연결과 자격 증명은 그대로 유지됩니다. 서버에 [도구 정책](#tool-policy)이 있으면 항목에 `toolExposure`도
+들어가므로, 허용된 도구가 프로젝트의 exposure를 따릅니다. 다른 Agent는 global 항목을 프로젝트 항목으로
+대체하므로 아무것도 받지 않으며, `targets`, `tools`, `options`, 그 밖의 `piOptions`는 거부됩니다.
+
+Pi가 서버를 로드하지 않거나 root의 targets에 Pi가 없으면 아무것도 작성되지 않으며, sync plan이 이를
+알려 줍니다. 한 root에서 global 서버를 override하면서 그 서버를 끄거나 같은 이름의 자체 서버를 정의할
+수는 없습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, shared 서버로 만들면 같은 저장에서
+override도 제거됩니다. Pi의 `/mcp`에서 그 프로젝트의 서버를 끄면 항목을
+대체할 때까지 sync가 충돌을 보고하고, 그곳에서 바꾼 exposure는 다음 sync에서 되돌아갑니다. 그곳에서 서버를 끄려면 Skillshare에서 끄세요. override는 제거됩니다.
 
 `skillshare mcp list`는 shared 서버마다 `shared` 행을 추가하며, 이를 사용하는 프로젝트 또는
 `not used by any project`를 표시합니다. `mcp list --json`에는 최상위 `shared` 배열이 있습니다:
@@ -694,6 +741,9 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
 - MCP 페이지에서 서버의 대화상자에는 **Loads in**이 있습니다: **Every project** 또는
   **Chosen projects**. shared 서버가 있으면 목록이 **Global**과 **Only in chosen projects**로 나뉘고, shared 서버의 행에는 **N projects**가 표시됩니다. 그 행을 펼치거나 대화 상자에서 **Chosen projects**를 고르면 `mcp.projects`의 루트마다 체크박스가 나옵니다. **Save**는 체크하거나 해제한 모든 루트의 `use`에서 이름을 한 번에 추가하거나 제거합니다. **Add folder…**는 아직 목록에 없는 루트를 추가하며, 자체 `targets`가 없으므로 `mcp.targets`를 사용합니다. 같은 이름의 서버를 자체적으로 정의한 루트에는 **Has its own**과 그 이름이 표시됩니다. 각 루트의 화살표는 그 프로젝트의 **MCP** 탭을 엽니다. 체크 표시가 저장되거나 취소될 때까지(대화상자에서는 다른 필드도 포함해) 기다립니다.
 - shared 서버를 사용하는 프로젝트는 그 설정 일부를 [override](#override-a-shared-server)할 수 있습니다. MCP 페이지에서 행을 펼치면 그 서버를 쓰는 각 프로젝트의 override가 표시되고, override 없이 Pi의 tool exposure를 상속하면 그 값이 표시됩니다. 각 행에는 **Override** 또는 **Edit override**가 있으며, 행 헤더에는 override 개수가 표시됩니다. 서버 대화상자의 프로젝트 목록도 같은 내용을 버튼 없이 보여 줍니다. 프로젝트의 **MCP** 탭에서는 override한 서버에 **Overridden** 태그가 붙고, 그 아래 한 줄에 프로젝트가 바꾸는 내용이 표시되며, 연필 버튼을 누르면 같은 대화상자가 열립니다. 대화상자는 연결을 읽기 전용으로 보여 주고 Agents, **Pi tool exposure**(Pi만 읽으며 정보 아이콘에도 그렇게 적혀 있습니다), tool policy를 설정할 수 있게 하며, 각각 값을 고르기 전까지는 MCP 페이지를 따릅니다. **Reset to default**는 하나를 되돌립니다. 저장하면 root의 override가 교체되지만, 대화상자에 표시되지 않는 설정(다른 `piOptions`나 `options` 등)은 유지됩니다. shared 서버가 Pi의 `toolExposure`를 설정하면 Pi가 tool policy와 함께 쓰는 것을 거부하므로 도구는 잠깁니다.
+- Pi가 프로젝트에서 로드하는 global 서버에도 프로젝트의 **MCP** 탭에 같은 연필 버튼이 있어
+  [Pi exposure override](#override-a-global-server)를 설정할 수 있습니다. 그 대화상자는 **Pi tool exposure**만 제공합니다.
+  MCP 페이지에서는 그 서버의 행에 이런 override 수와 각 프로젝트 및 바꾼 내용이 표시되고, 프로젝트 링크로 그 프로젝트의 **MCP** 탭을 엽니다.
 - 꺼져 있는 서버는 꺼져 있는 Agent의 로고를 표시합니다. 켜져 있는 서버는 로드되는 Agent를 표시하고,
   같은 이름의 프로젝트 서버로 대체되면 아무것도 표시하지 않습니다. 프로젝트의 Agent 중 하나에
   프로젝트별 스위치가 없으면, 해당 행은 그 Agent에서는 서버가 여전히 로드된다고
@@ -704,7 +754,7 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
   MCP 페이지와 같이 동작합니다.
 - 탭의 Sync 박스에 있는 **Sync MCP**는 전체 MCP 계획을 작성하며, 그 변경 사항 중
   몇 개가 이 프로젝트 밖에 있는지 알려줍니다. 프로젝트 페이지 상단의 **Sync project**는
-  이 프로젝트의 skill, agent, MCP만 작성합니다.
+  이 프로젝트의 skill, agent, extras, MCP만 작성합니다.
 - MCP 페이지 하단의 **기본값**은 `mcp.targets`를 편집합니다.
 - 프로젝트 자체의 Agent 파일에 Skillshare가 관리하지 않는 서버가 있으면, 탭은 목록 위에
   **Import**와 함께 이를 알려줍니다. [아래](#unmanaged-servers) 참고.
@@ -844,7 +894,7 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 | 서버가 응답함: 이름과 버전, 프로토콜 버전, 도구 수와 그 추정 토큰 수 | info |
 | 원격 서버가 로그인을 요구함 (HTTP 401) | warning |
 | 명령을 시작할 수 없거나, 일찍 종료되었거나, 제한 시간 안에 응답하지 않음 | error |
-| 프로토콜 error, 지원되지 않는 프로토콜 버전, 또는 그 밖의 HTTP 상태 | error |
+| 프로토콜 error, 지원되지 않는 프로토콜 버전, 같은 페이지 커서를 반복하거나 제한 시간까지 페이지가 이어지는 도구 목록, 또는 그 밖의 HTTP 상태 | error |
 | 서버에 대한 첫 성공한 프로브: 도구 정의가 고정됨 | info |
 | 도구의 description 또는 입력 스키마가 고정 내용과 다르거나, 고정되지 않은 도구를 서버가 나열함 | warning |
 | 고정된 도구가 더 이상 나열되지 않음 | info |
@@ -936,7 +986,7 @@ source에서 `docs`를 제거하고, Skillshare가 이 서버를 위해 작성�
 파일에 대해 같은 안내를 표시하며, 그 import는 프로젝트의 파일을 읽어 서버를 그 프로젝트에
 저장합니다. Goose의 내장 확장처럼 연결할 대상이 없는 항목은 세지 않습니다.
 
-### Take over an entry an Agent already has
+### Agent가 이미 가진 항목 넘겨받기 {#take-over-an-entry-an-agent-already-has}
 
 Agent 파일이 이미 사용하는 이름으로 서버를 추가하면, sync는 그 항목을 덮어쓰지 않습니다.
 plan은 `existing entry is not managed` 충돌을 보고하고, 그 항목에 대해 선택할 때까지
@@ -947,7 +997,10 @@ plan은 `existing entry is not managed` 충돌을 보고하고, 그 항목에 �
   그대로 채택됩니다. `mcp.projects` 아래 폴더의 충돌이라면 버튼은 그 폴더의 파일을 읽고
   해당 project로 가져옵니다.
 - source 정의로 교체: 대시보드의 **Replace with source**, 또는 import의 `--replace`.
-  대시보드 버튼은 그 서버에서 충돌하는 모든 Agent의 항목을 한 번에 교체합니다.
+  대시보드 버튼은 그 서버에서 충돌하는 모든 Agent의 항목을 한 번에 교체합니다. 터미널에서는 교체할 Agent와
+  서버를 지정하세요: `skillshare sync mcp --replace-entry cursor:docs`. 플래그 하나로 그 서버의 항목이 Agent의
+  global 파일과 충돌하는 모든 `mcp.projects` 폴더에서 함께 교체됩니다. 더 교체하려면 플래그를 반복하세요.
+  다른 충돌은 여전히 sync를 막으며, `--dry-run`으로 결과를 미리 볼 수 있습니다.
 
 Agent마다 서버 버전이 다르면 원하는 것을 먼저 import하세요. import는 다른 Agent가 아직
 충돌 중이어도 그 Agent의 항목을 채택합니다. 나머지는 그다음에 교체하세요.
@@ -1091,6 +1144,7 @@ mcp:
 기존 파일만 바꿀 수 있습니다. 편집으로 파일을 만들거나 삭제하거나 이름을 바꿀 수 없습니다.
 쓰기는 원자적이고, 파일의 mode를 유지하며, source에 대한 다른 쓰기와 같은 링크 검사를 거칩니다.
 저장할 때마다 파일과 그 이전 revision 및 새 revision이 operation log에 `mcp serve`로 기록되고, 각 audit은 audit log(`skillshare log --audit`)에 기록됩니다.
+이전 내용은 [파일 이력](/docs/reference/commands/backup#file-history)에 남으므로 `skillshare backup files restore`로 되돌릴 수 있습니다.
 source에 레거시 `registry.yaml`이 남아 있는 동안에는 어떤 skill도 편집할 수 없습니다. 다른 명령을 실행하면 마이그레이션됩니다.
 target은 다음 `sync`에서 변경 사항을 받습니다.
 `skillshare mcp serve --check`는 제공 중인 skill 중 편집 가능한 개수를 보고합니다.
@@ -1231,7 +1285,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 `tools`를 설정할 수 없습니다. 두 flag는 `mcp add`, `mcp edit`, `mcp import`에서
 동작합니다. 목록은 쉼표로 구분하며, 빈 값은 해당 부분을 지웁니다. Pi가 도구를 어떻게
 제공하는지는 정책에 포함되지 않습니다. 이는 Pi의 `exposure`이며 [`piOptions`](#pi-options)에서
-설정합니다.
+설정합니다. 대시보드의 MCP 목록은 기본값이 아닌 exposure를 `Pi: 직접 호출` 같은 태그로 표시합니다.
 
 ### 각 Agent가 받는 내용 {#tool-policy-agents}
 
@@ -1397,7 +1451,7 @@ Pi 1.0.1부터 Pi의 `/mcp`는 `enabled`, `exposure`, `toolExposure`만 있는 �
 `disabled` 항목도 같은 덮어쓰기를 쓰므로, 정확히 `{"enabled": false}`인 덮어쓰기는 충돌이 아닙니다.
 sync가 스위치를 쓴 뒤 Pi에서 추가한 `exposure` 같은 Pi 설정은 sync가 관리하는 다른 Pi 항목처럼 유지되고,
 Pi에서 서버를 다시 켜면 충돌입니다. 프로젝트가 같은 이름의 서버를 정의하거나, sync가 쓰지 않은 덮어쓰기가
-`disabled` 항목과 다르면, 그 항목을 대체하거나
+`disabled` 항목이나 [exposure override](#override-a-global-server)와 다르면, 그 항목을 대체하거나
 Pi에서 덮어쓰기를 제거할 때까지 sync가 충돌을 보고합니다.
 
 Pi 1.0.4의 `--no-mcp`는 해당 실행에서 MCP를 비활성화합니다. `--tools`는 항목이 `mcp__`로 시작할 때만 MCP 도구를 필터링합니다. 동기화 후 서버를 사용할 수 없다면 이 실행 인수를 확인하세요.
@@ -1406,7 +1460,7 @@ Pi 1.0.4의 `--no-mcp`는 해당 실행에서 MCP를 비활성화합니다. `--t
 
 `piOptions`는 Pi 내장 MCP의 그 밖의 서버별 필드를 담습니다. Pi만 이를 받습니다.
 
-- `oauth.clientRegistration`은 `dcr`(Pi 기본값) 또는 `cimd`(Pi 1.0.1 이상)를 허용합니다. `cimd`에서는 `clientId`와 `clientName`을 지정할 수 없습니다. `callbackUrl`은 HTTP, 호스트는 `localhost` 또는 `127.0.0.1`, 경로는 `/callback`이어야 합니다. 인증 서버는 공개 클라이언트의 CIMD를 지원해야 합니다.
+- `oauth.clientRegistration`은 `auto`(Pi 1.5.0 이상의 기본값), `dcr`(1.5.0 이전 기본값) 또는 `cimd`(Pi 1.0.1 이상)를 허용합니다. `cimd`에서는 `clientId`와 `clientName`을 지정할 수 없습니다. `callbackUrl`은 HTTP, 호스트는 `localhost` 또는 `127.0.0.1`, 경로는 `/callback`이어야 합니다. 인증 서버는 공개 클라이언트의 CIMD를 지원해야 합니다.
 - `exposure`는 `codemode`(Pi 기본값), `codemode-deferred`(`codemode`의 이전 이름), `deferred`, `direct`,
   `hidden`을 받습니다. `toolExposure`는 도구 이름이나 와일드카드 패턴을 이 값 중 하나에
   대응시킵니다: 정확한 이름이 우선하고, 그다음 처음 일치하는 패턴이 적용됩니다.

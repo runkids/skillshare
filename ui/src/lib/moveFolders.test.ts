@@ -173,6 +173,7 @@ describe('canMove', () => {
       'a skill below a followed link',
       skill('mine/demo', { linkName: 'mine', linkTarget: '/elsewhere' }),
     ],
+    ['a skill an unpacked plugin owns', skill('aws-cdk', { bundle: 'aws-core' })],
   ])('refuses %s', (_, s) => expect(canMove(s)).toBe(false));
 });
 

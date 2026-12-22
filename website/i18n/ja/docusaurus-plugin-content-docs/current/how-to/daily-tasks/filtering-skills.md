@@ -110,7 +110,7 @@ flowchart TD
 | `skillshare sync` | 末尾に無視された Skill の数と名前 |
 | `skillshare status --json` | `.skillignore` の完全な統計（パターン、無視された Skill、有効なファイル） |
 | `skillshare doctor` | ヘルスチェックに `.skillignore` のパターン数と無視数を含む |
-| `skillshare ui` → Sync ページ | バッジ付きの折りたたみ可能な「Ignored by .skillignore」カード |
+| `skillshare ui` → Sync ページ | `.skillignore` で除外された skill の数。**ルールを見る** で Config の `.skillignore` が開き、除外された skill の一覧が横に表示される |
 
 ## 関連項目
 

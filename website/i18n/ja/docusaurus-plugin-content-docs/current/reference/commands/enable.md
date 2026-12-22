@@ -25,6 +25,12 @@ skillshare disable my-skill -p      # Project mode
 
 Skill 名はその名前のフォルダにあるすべての Skill を指すため、`enable inner` は `group/inner` と `other/inner` の両方に作用します。`group/inner` のような正確なパスや `group__inner` のような flat name は、その Skill だけを指します。`enable` は名前が指す各 Skill について、そのパスの行（list TUI とダッシュボードが書き込む行）も削除するため、`enable inner` は `group/inner` も削除します。各 `✓` 行には、書き込み・削除した行が表示されます。`disable` は、その行が Skill に一致する場合は入力した名前をそのまま書き込みます。どの行にも一致しない flat name の場合は、代わりに Skill のパスを書き込みます。
 
+トップレベル skill のパスと同じ名前は、その skill だけを指します。`/` を含まない行は任意の深さで名前に一致するため、同名のフォルダに別の skill がある場合（`matt-pocock/tdd` の隣に `tdd` がある場合など）、`disable tdd` はトップレベルだけに一致する `/tdd` を書き込みます。`enable tdd` はどちらの行も削除します。
+
+glob 文字を含まない Skill や Agent の名前・パスが何にも一致しない場合、`disable` はルールを書き込まず、終了ステータス 1 で終了します。先頭に `!` がある名前やパスも同じです。
+
+Skill と agent（`--kind agent`）の glob は、一致がなくても保存され、あとからインストールした項目にも適用されます。一致件数を表示するのは先頭に `!` がない glob だけで、0 件の場合は `!` の印が付きます。`disable --dry-run` はルールを書き込まず、その glob に一致するパスを一覧表示します。先頭に `!` があるルールは、一致する項目を再び対象に含めます。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -53,9 +59,96 @@ flowchart LR
 | `--project, -p` | Project の `.skillignore`（`.skillshare/skills/.skillignore`）を使用 |
 | `--global, -g` | グローバルの `.skillignore`（`~/.config/skillshare/.skillignore`）を使用 |
 | `--dry-run, -n` | 書き込まずにプレビュー |
+| `--json` | JSON として出力 |
 | `--help, -h` | ヘルプを表示 |
 
 `-p` も `-g` も指定しない場合、他のコマンドと同様にモードが自動検出されます。
+
+## JSON 出力
+
+`--json` は行、sync のヒント、dry-run のバナーを出力せず、JSON ドキュメントを 1 つだけ出力します。グローバルモードと Project モードのどちらでも同じです。
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| フィールド | 意味 |
+|-------|---------|
+| `results[].name` | 入力したままの引数 |
+| `results[].success` | 引数が適用された、またはすでに要求した状態だった |
+| `results[].disabled` | 引数が Skill を残す状態。`disable` の後は `true`、`enable` の後は `false`。パターンの場合は、テキスト出力と同じく、一致する各 Skill ではなく書き込んだルールを表します。たとえば `disable "!draft-*"` は再包含ルールを書き込み、`false` を返します。失敗した引数は、名前が指す一部の Skill が変更された場合でも、前の状態を返します |
+| `results[].error` | 引数が失敗した理由（別のルールが前の状態を維持している場合など）。名前が複数の Skill を指し、一部だけがブロックされた場合、残りの Skill は変更され、メッセージは `applied to N of M;` で始まり、ブロックされた各パスとその理由が続きます |
+| `results[].matched` | 先頭に `!` がない `disable` の glob の場合、テキスト出力の `(N skills matched)`（`--kind agent` では `(N agents matched)`）と同じ件数。一致が 0 件の glob も行を書き込み、`"matched": 0` を返す |
+| `summary.updated` | 行が書き込まれ、失敗しなかった引数 |
+| `summary.unchanged` | すでに要求した状態だった引数 |
+| `summary.failed` | 失敗した引数（他の Skill が変更された名前を含む） |
+| `ignore_file` | 書き込まれた ignore ファイル。`--kind agent` では `.agentignore` で終わる |
+| `dry_run` | `--dry-run` のとき `true` |
+
+引数ごとに 1 件の結果を、入力した順に返します。glob の場合は一致件数を返します。
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` は何も書き込まず、実行時と同じ結果と summary を返します。別のルールに阻まれる引数も失敗として報告しますが、終了ステータスは 0 です。glob の場合は、一致するパスを `matches` に一覧表示します（テキストのプレビューと同じ一覧です）。
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+すべての引数が成功または変更なしなら終了ステータス 0、いずれかの引数が失敗すると終了ステータス 1 で終了します。失敗した引数があってもドキュメントは出力され、その結果に `error` が入り、summary の `failed` に数えられます。
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+何も書き込む前に発生したエラー（不明なフラグ、名前なし、一致する Skill がない `disable` の名前、設定の読み込みエラーなど）は、エラーオブジェクトだけを出力し、終了ステータス 1 で終了します。
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 例
 
@@ -69,7 +162,7 @@ Next
 
 # glob パターンで無効化
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -87,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# プレビューには、enable が削除するパスの行も含めてすべての行が表示されます
+# プレビューは実行時と同じ結果を示します。削除する各行（パスの行を含む）か、
+# skill が変わらない理由が表示されます
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
@@ -111,7 +205,7 @@ $ skillshare enable draft-one
 
 複数がブロックされた場合は、それぞれに `✗` 行が出ます。反映された変更はそのまま残って `✓` で表示され、操作ログには `partial` として記録されます。`disable` が書いた行が、指定したすべての Skill で `!` ルールに上書きされる場合、その行は取り除かれ、ignore ファイルは元のままになります。
 
-`"draft-*"` のような glob 引数は単一の Skill を指さないため、この確認なしで書き込み・削除されます。
+glob は 1 行として追加または削除されます。一致件数はそのルール単体での件数です。一致した Skill が最終的に無効になるかどうかは、ほかのルールにも左右されます。
 
 ## フォルダ全体を無効化する
 
@@ -120,7 +214,7 @@ $ skillshare enable draft-one
 ```bash
 # frontend/ 配下のすべての Skill を無効化（深さを問わず）
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

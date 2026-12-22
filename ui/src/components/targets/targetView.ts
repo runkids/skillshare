@@ -140,6 +140,106 @@ export function patternMatches(pattern: string, name: string): boolean {
   return compiled.get(pattern)?.test(name) ?? false;
 }
 
+/**
+ * A preview row under filters newer than the preview, worked out here the way the server does (include, then exclude),
+ * so a switch answers before the next preview loads. Rows held back for other reasons keep the server's word.
+ */
+export function liveEntry(
+  entry: SyncMatrixEntry,
+  include: string[],
+  exclude: string[],
+): SyncMatrixEntry {
+  if (!['synced', 'excluded', 'not_included'].includes(entry.status)) return entry;
+  const name = patternName(entry);
+  if (include.length > 0 && !include.some((p) => patternMatches(p, name)))
+    return { ...entry, status: 'not_included', reason: '' };
+  const pattern = exclude.find((p) => patternMatches(p, name));
+  return pattern
+    ? { ...entry, status: 'excluded', reason: pattern }
+    : { ...entry, status: 'synced', reason: '' };
+}
+
+/** Whether a rule is a pattern rather than one name. */
+export const isGlob = (rule: string) => /[*?[\\]/.test(rule);
+
+/** Whether the server can read a pattern; it rejects the whole preview over one it cannot. */
+export function isValidPattern(pattern: string): boolean {
+  if (!compiled.has(pattern)) compiled.set(pattern, compilePattern(pattern));
+  return compiled.get(pattern) !== null;
+}
+
+/**
+ * The start that three or more exact rules share, cut after a - or _, when one pattern for it would match
+ * exactly the rows those rules match now, with the rules after merging; null when there is none.
+ */
+export function mergeablePrefix(
+  rules: string[],
+  names: string[],
+): { prefix: string; count: number; next: string[] } | null {
+  const exact = rules.filter((r) => !isGlob(r));
+  let best: { prefix: string; covered: string[] } | null = null;
+  for (const prefix of new Set(exact.flatMap(prefixes))) {
+    const covered = exact.filter((r) => r.startsWith(prefix));
+    if (covered.length < 3) continue;
+    if (
+      best &&
+      (covered.length < best.covered.length ||
+        (covered.length === best.covered.length && prefix.length <= best.prefix.length))
+    )
+      continue;
+    // Merging must not change today's result: the pattern catches only rows these rules already name.
+    const named = new Set(covered);
+    if (names.some((n) => n.startsWith(prefix) && !named.has(n))) continue;
+    best = { prefix, covered };
+  }
+  if (!best) return null;
+  const { prefix, covered } = best;
+  return {
+    prefix,
+    count: covered.length,
+    next: [...rules.filter((r) => !covered.includes(r)), `${prefix}*`],
+  };
+}
+
+/** Each start of a name that ends after a - or _. */
+const prefixes = (name: string) =>
+  [...name.matchAll(/[-_]/g)]
+    .map((m) => name.slice(0, (m.index ?? 0) + 1))
+    .filter((p) => p.length < name.length);
+
+// How many names a rule field suggests while typing.
+const SUGGESTED = 6;
+
+export interface RuleSuggestion {
+  value: string;
+  pattern: boolean;
+  count?: number;
+}
+
+/** What typing offers: the name as typed when it is one, a pattern for its start, then names that contain it. */
+export function suggestRules(
+  query: string,
+  names: string[] | undefined,
+  taken: string[],
+): RuleSuggestion[] {
+  const q = query.trim();
+  if (!q || !names) return [];
+  const count = (p: string) => names.filter((n) => patternMatches(p, n)).length;
+  const out: RuleSuggestion[] = [];
+  if (names.includes(q) && !taken.includes(q)) out.push({ value: q, pattern: false });
+  const pattern = isGlob(q) ? q : `${q}*`;
+  const matched = count(pattern);
+  if (isValidPattern(pattern) && !taken.includes(pattern) && (pattern === q || matched >= 2))
+    out.push({ value: pattern, pattern: true, count: matched });
+  const lower = q.toLowerCase();
+  for (const n of names) {
+    if (out.length >= SUGGESTED) break;
+    if (n !== q && n.toLowerCase().includes(lower) && !taken.includes(n))
+      out.push({ value: n, pattern: false });
+  }
+  return out;
+}
+
 export type RowAction = 'exclude' | 'include' | 'unexclude';
 
 /** The action a preview row offers and the filters after it, or null where naming the row can't change its result. */

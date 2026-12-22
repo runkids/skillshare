@@ -42,6 +42,18 @@ describe('targetFilterPatch', () => {
     ).toBeNull();
   });
 
+  // filepath.Match negates a class with `^` only: `[!x]` matches `!` or `x`, so it leaves `pdf` alone.
+  it('reads a class the way sync does, so a pattern sync does not apply leaves the switch free', () => {
+    expect(
+      targetFilterPatch(
+        entry('not_included'),
+        target({ include: ['docx'], exclude: ['[!d]*'] }),
+        'skill',
+        'pdf',
+      ),
+    ).toEqual({ include: ['docx', 'pdf'], exclude: undefined });
+  });
+
   it('adds a skill missing from the include list', () => {
     expect(
       targetFilterPatch(entry('not_included'), target({ include: ['docx'] }), 'skill', 'pdf'),
@@ -56,5 +68,17 @@ describe('targetFilterPatch', () => {
 
   it('leaves symlink-mode and targets-field decisions alone', () => {
     expect(targetFilterPatch(entry('na'), target({}), 'skill', 'pdf')).toBeNull();
+  });
+
+  // The Skills page's target switches write such names escaped (#1201); both pages must agree.
+  it('writes a name with glob characters as a literal pattern and turns it back on', () => {
+    const name = 'a[1]__b*';
+    expect(targetFilterPatch(entry('synced'), target({}), 'skill', name)).toEqual({
+      include: undefined,
+      exclude: ['a[[]1]__b[*]'],
+    });
+    expect(
+      targetFilterPatch(entry('excluded'), target({ exclude: ['a[[]1]__b[*]'] }), 'skill', name),
+    ).toEqual({ include: undefined, exclude: [] });
   });
 });

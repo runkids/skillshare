@@ -61,7 +61,7 @@ type Mutation struct {
 	Unmanage bool `json:"unmanage,omitempty"`
 }
 
-// Change deliberately carries no hook contents.
+// Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
 type Change struct {
 	Target string `json:"target"`
 	Path   string `json:"path"`
@@ -74,6 +74,9 @@ type Change struct {
 	InactiveReason string `json:"inactiveReason,omitempty"`
 	// Events names the native events this change writes into a shared hooks file.
 	Events *EventChanges `json:"events,omitempty"`
+	// Commands lists, per native event of a shared hooks file, the commands this
+	// change's registrations run, as written.
+	Commands map[string][]string `json:"commands,omitempty"`
 }
 
 // EventChanges is the event-level detail of a change to a shared hooks file: events
@@ -152,6 +155,8 @@ type SourceInfo struct {
 	Projects map[string]Project `json:"projects,omitempty"`
 	// Problems are entries listed above that sync refuses; every write waits for them.
 	Problems []Problem `json:"problems,omitempty"`
+	// External are the hooks.external rules, in config order.
+	External []External `json:"external,omitempty"`
 }
 
 // Problem is a hook the config holds but sync refuses. It stays listed so the rest
@@ -186,6 +191,9 @@ type Unmanaged struct {
 	Target  string   `json:"target"`
 	Path    string   `json:"path"`
 	Names   []string `json:"names"`
+	// Commands lists, per event of an ignored hooks list, the commands a hooks.external
+	// rule matched there.
+	Commands map[string][]string `json:"commands,omitempty"`
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`
@@ -202,6 +210,9 @@ type Inventory struct {
 	PreviewError string              `json:"previewError,omitempty"`
 	Backups      []Backup            `json:"backups"`
 	Unmanaged    []Unmanaged         `json:"unmanaged"`
+	// External are native hooks another tool owns, by hooks.external: listed, never
+	// counted as unmanaged or offered for import.
+	External []Unmanaged `json:"external"`
 	// ProjectConfigs are hooks.projects roots that have their own Skillshare config;
 	// the global config cannot manage them.
 	ProjectConfigs []string `json:"projectConfigs"`
@@ -229,6 +240,9 @@ type Candidate struct {
 	Editable bool `json:"editable,omitempty"`
 	// Source is the Antigravity block, Copilot file, or code-agent file an imported hook was read from.
 	Source string `json:"source,omitempty"`
+	// Package is the folder an OpenCode v2 package hook was read from. Unlike Source
+	// it is never adopted: a hooks.external file rule can name it.
+	Package string `json:"package,omitempty"`
 }
 
 // ConfigDirsFromEnv reads the Agent directory overrides Agents themselves honor.
@@ -270,7 +284,7 @@ func (s *Service) configDir(target string) (string, error) {
 		return d.base, err
 	}
 	if s.ProjectRoot != "" {
-		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
+		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "muse": ".muse", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
 		dir, ok := dirs[target]
 		if !ok {
 			return "", fmt.Errorf("unsupported hooks Agent %q", target)
@@ -313,6 +327,8 @@ func (s *Service) defaultConfigDir(target string) (string, error) {
 		return filepath.Join(xdg, "amp"), nil
 	case "opencode":
 		return filepath.Join(xdg, "opencode"), nil
+	case "muse":
+		return filepath.Join(xdg, "muse"), nil
 	}
 	return "", fmt.Errorf("unsupported hooks Agent %q", target)
 }
@@ -333,6 +349,12 @@ func (s *Service) nativePath(target string) (string, error) {
 		return filepath.Join(dir, "settings.json"), nil
 	case "codex", "cursor", "droid", "antigravity":
 		return filepath.Join(dir, "hooks.json"), nil
+	case "muse":
+		// A project keeps its hooks in their own file; settings.json is the user's.
+		if s.ProjectRoot != "" {
+			return filepath.Join(dir, "hooks.json"), nil
+		}
+		return filepath.Join(dir, "settings.json"), nil
 	case "copilot":
 		return filepath.Join(dir, "hooks"), nil
 	case "pi", "omp":

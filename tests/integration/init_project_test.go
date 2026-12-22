@@ -315,3 +315,41 @@ func TestInitProject_Headless_AddsDetectedTools(t *testing.T) {
 		t.Errorf("headless init -p should add detected tools, got:\n%s", cfg)
 	}
 }
+
+// The agents folder appears with the first agent, not at init.
+func TestInitProject_NoAgentsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+
+	result := sb.RunCLIInDir(projectRoot, "init", "-p", "--targets", "claude")
+	result.AssertSuccess(t)
+
+	if sb.FileExists(filepath.Join(projectRoot, ".skillshare", "agents")) {
+		t.Error("init -p should not create .skillshare/agents")
+	}
+}
+
+// With no agents folder after init, the first agent install creates it.
+func TestInitProject_FirstAgentInstallCreatesFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+	sb.RunCLIInDir(projectRoot, "init", "-p", "--targets", "claude").AssertSuccess(t)
+
+	repoDir := filepath.Join(sb.Home, "agent-repo")
+	os.MkdirAll(filepath.Join(repoDir, "agents"), 0755)
+	os.WriteFile(filepath.Join(repoDir, "agents", "my-agent.md"), []byte("# My Agent"), 0644)
+	initGitRepo(t, repoDir)
+
+	result := sb.RunCLIInDir(projectRoot, "install", "file://"+repoDir, "-p", "--yes")
+	result.AssertSuccess(t)
+
+	if !sb.FileExists(filepath.Join(projectRoot, ".skillshare", "agents", "my-agent.md")) {
+		t.Error("agent install should create .skillshare/agents/my-agent.md")
+	}
+}

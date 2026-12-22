@@ -138,7 +138,7 @@ func parseProjectArgs(args []string) (projectOptions, error) {
 			o.machineLocal = true
 		case "--shared":
 			o.shared = true
-		case "--skills", "--no-skills", "--agents", "--no-agents":
+		case "--skills", "--no-skills", "--agents", "--no-agents", "--git-exclude", "--no-git-exclude":
 			o.toggles[arg] = true
 		default:
 			if strings.HasPrefix(arg, "-") {
@@ -201,6 +201,9 @@ func parseProjectArgs(args []string) (projectOptions, error) {
 			}
 		}
 	}
+	if o.toggles["--git-exclude"] && o.toggles["--no-git-exclude"] {
+		return o, fmt.Errorf("--git-exclude and --no-git-exclude are contradictory")
+	}
 	if o.action == "add" && len(o.values["--target"]) == 0 {
 		return o, fmt.Errorf("project add requires --target")
 	}
@@ -216,7 +219,7 @@ func printProjectHelp() {
 			{"list", "List registered projects (default)"}, {"show <project>", "Show one project by name or root"}, {"add <root> --target T", "Add an existing project folder"}, {"add <root> --scan DIR --target T", "Also add each Git checkout below DIR, with the same settings"}, {"edit <project>", "Change only the specified settings, where they are saved"}, {"localize <project>", "Keep a copy on this machine only; config.yaml stays"}, {"share <project>", "Move a machine-only project into config.yaml"}, {"sync <project>", "Sync skills and agents to this project"}, {"remove <project>", "Detach skills and remove the project; agents stay"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--target T", "Replace targets; repeat or use a comma list"}, {"--name N", "Set name; --name= restores the basename"}, {"--skills, --no-skills", "Turn skills on (add default) or off"}, {"--agents, --no-agents", "Turn agents on or off (add default)"}, {"--skills-mode, --agents-mode MODE", "merge, symlink or copy; empty inherits"}, {"--skills-naming NAMING", "flat, standard or prefixed; empty inherits"}, {"--skills-include, --skills-exclude P", "Replace filter list; repeat; empty clears"}, {"--agents-include, --agents-exclude P", "Replace filter list; repeat; empty clears"}, {"--machine-local", "Add: save on this machine only, not in config.yaml"}, {"--shared", "Add: save in config.yaml despite projects_storage; remove: also remove config.yaml's copy"}, {"--scan DIR", "Add: also add Git checkouts below this folder of root; repeat; registered ones stay as they are"}, {"--sync", "Sync after add/edit; force is off"}, {"-n, --dry-run", "Preview without writing or prompting"}, {"--yes", "Skip the remove or share confirmation (remove --json requires it)"}, {"--json", "Output JSON"}, {"-g, --global", "Use the global config (always)"},
+			{"--target T", "Replace targets; repeat or use a comma list"}, {"--name N", "Set name; --name= restores the basename"}, {"--skills, --no-skills", "Turn skills on (add default) or off"}, {"--agents, --no-agents", "Turn agents on or off (add default)"}, {"--skills-mode, --agents-mode MODE", "merge, symlink or copy; empty inherits"}, {"--skills-naming NAMING", "flat, standard or prefixed; empty inherits"}, {"--skills-include, --skills-exclude P", "Replace filter list; repeat; empty clears"}, {"--agents-include, --agents-exclude P", "Replace filter list; repeat; empty clears"}, {"--git-exclude, --no-git-exclude", "List what sync delivers in the checkout's Git info/exclude, or stop"}, {"--machine-local", "Add: save on this machine only, not in config.yaml"}, {"--shared", "Add: save in config.yaml despite projects_storage; remove: also remove config.yaml's copy"}, {"--scan DIR", "Add: also add Git checkouts below this folder of root; repeat; registered ones stay as they are"}, {"--sync", "Sync after add/edit; force is off"}, {"-n, --dry-run", "Preview without writing or prompting"}, {"--yes", "Skip the remove or share confirmation (remove --json requires it)"}, {"--json", "Output JSON"}, {"-g, --global", "Use the global config (always)"},
 		}},
 	)
 }

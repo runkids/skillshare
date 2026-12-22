@@ -567,6 +567,62 @@ func TestHandleSync_ReportsPathOverlapCount(t *testing.T) {
 	}
 }
 
+func TestHandleSync_ProjectReportsPathOverlapCount(t *testing.T) {
+	// cursor's runtime also reads the project's .claude/skills, which claude writes to.
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "cursor"}})
+	addSkill(t, filepath.Join(root, ".skillshare", "skills"), "alpha")
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		PathOverlap int `json:"path_overlap"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if resp.PathOverlap != 2 {
+		t.Errorf("path_overlap = %d, want 2", resp.PathOverlap)
+	}
+}
+
+func TestHandleSync_GlobalReportsRegisteredProjectOverlap(t *testing.T) {
+	// goose reads the registered project's .claude/skills, which app@claude writes.
+	s, src := newTestServerWithTargets(t, map[string]string{})
+	addSkill(t, src, "alpha")
+	app := filepath.Join(t.TempDir(), "app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw, []byte("projects:\n  "+app+":\n    targets: [claude, goose]\n    skills: {}\n")...)
+	if err := os.WriteFile(cfgPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		PathOverlap int `json:"path_overlap"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if resp.PathOverlap != 2 {
+		t.Errorf("path_overlap = %d, want 2", resp.PathOverlap)
+	}
+}
+
 func TestHandleSync_ReportsFolderConflicts(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "agents-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})
@@ -738,7 +794,8 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
 	addSkill(t, src, "alpha")
-	external := t.TempDir()
+	// A broken link skillshare did not make is kept with a warning.
+	external := filepath.Join(t.TempDir(), "gone")
 	if err := os.Symlink(external, filepath.Join(tgtPath, "outside")); err != nil {
 		t.Fatal(err)
 	}
@@ -757,9 +814,9 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(resp.Warnings, func(w string) bool {
-		return strings.HasPrefix(w, "outside: symlink to external location")
+		return strings.HasPrefix(w, "outside: broken link to ")
 	}) {
-		t.Fatalf("expected external symlink prune warning, got %v", resp.Warnings)
+		t.Fatalf("expected broken link prune warning, got %v", resp.Warnings)
 	}
 }
 
@@ -866,6 +923,38 @@ func TestHandleSync_ReportsFailedTargetsApartFromWarnings(t *testing.T) {
 	want := []syncFailure{{Target: "linked", Part: "skill", Error: errText, Message: "linked: sync failed: " + errText, Conflict: true}}
 	if !slices.Equal(resp.Failed, want) {
 		t.Fatalf("expected %+v, got %+v", want, resp.Failed)
+	}
+}
+
+func TestHandleSync_ReportsLocalEditsThatForceDiscards(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	target := filepath.Join(t.TempDir(), "claude-skills")
+	if err := os.MkdirAll(filepath.Join(target, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("my version"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: target, Mode: "symlink"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	var resp struct {
+		Failed []syncFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || !resp.Failed[0].LocalEdits || resp.Failed[0].Conflict {
+		t.Fatalf("expected one local-edits failure, got %+v", resp.Failed)
 	}
 }
 

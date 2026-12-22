@@ -540,6 +540,110 @@ func TestScanContent_HiddenUnicode(t *testing.T) {
 	}
 }
 
+// Unicode builds emoji such as a person with a skin tone or a family with a
+// zero-width joiner between two emoji characters; next to any other character
+// the joiner still hides text.
+func TestScanContent_HiddenUnicodeEmojiJoiners(t *testing.T) {
+	visible := map[string]string{
+		"technologist with skin tone": "Test names like \U0001F469\U0001F3FD\u200D\U0001F4BB Priya",
+		"family":                      "\U0001F468\u200D\U0001F469\u200D\U0001F467 family",
+		"health worker":               "\U0001F9D1\u200D\u2695\uFE0F",
+		"rainbow flag":                "\U0001F3F3\uFE0F\u200D\U0001F308",
+		"pirate flag":                 "\U0001F3F4\u200D\u2620\uFE0F",
+		"heart on fire":               "\u2764\uFE0F\u200D\U0001F525",
+		"black cat":                   "\U0001F408\u200D\u2B1B",
+		"head shaking horizontally":   "\U0001F642\u200D\u2194\uFE0F",
+	}
+	for name, line := range visible {
+		t.Run("visible/"+name, func(t *testing.T) {
+			if hasRule(ScanContent([]byte(line), "SKILL.md"), "hidden-unicode-0") {
+				t.Errorf("emoji sequence %q reported as hidden unicode", line)
+			}
+		})
+	}
+
+	hidden := map[string]string{
+		"joiner between letters":          "hid\u200Dden",
+		"joiner at line start":            "\u200Dstart",
+		"joiner at line end":              "end\u200D",
+		"joiner after an emoji only":      "\U0001F469\u200Dabc",
+		"joiner before an emoji only":     "abc\u200D\U0001F469",
+		"joiner after the last emoji":     "\U0001F469\u200D",
+		"joiner after a lone selector":    "a\uFE0F\u200D\U0001F469",
+		"two joiners between emoji":       "\U0001F468\u200D\u200D\U0001F469",
+		"joiner between plain arrows":     "\u21A0\u200D\u21A0",
+		"joiner between mahjong tiles":    "\U0001F000\u200D\U0001F000",
+		"joiner between playing cards":    "\U0001F0A1\u200D\U0001F0A1",
+		"joiner between enclosed letters": "\U0001F130\u200D\U0001F130",
+		"joiner between dingbats":         "\u2766\u200D\u2766",
+		"joiner between block arrows":     "\u2B00\u200D\u2B00",
+		"joiner between digits":           "base6\u200D4",
+		"joiner between copyright signs":  "\u00A9\u200D\u00A9",
+		"hidden joiner beside an emoji":   "\U0001F468\u200D\U0001F469 and hid\u200Dden",
+		"zero-width space between emoji":  "\U0001F469\u200B\U0001F469",
+		"zero-width non-joiner in emoji":  "\U0001F469\u200C\U0001F469",
+		"word joiner between emoji":       "\U0001F469\u2060\U0001F469",
+		"byte order mark mid-line":        "\U0001F469\uFEFF\U0001F469",
+	}
+	for name, line := range hidden {
+		t.Run("hidden/"+name, func(t *testing.T) {
+			findings := ScanContent([]byte(line), "SKILL.md")
+			if !hasRule(findings, "hidden-unicode-0") {
+				t.Fatalf("%q: want a hidden-unicode-0 finding, got %+v", line, findings)
+			}
+			for _, f := range findings {
+				if f.RuleID == "hidden-unicode-0" && f.Severity != SeverityHigh {
+					t.Errorf("%q: want HIGH, got %s", line, f.Severity)
+				}
+			}
+		})
+	}
+}
+
+// The check stops at the first reportable character, like the plain regex
+// match it replaces, instead of collecting every match on a long line first.
+func TestHiddenUnicodeStopsAtFirstReportableMatch(t *testing.T) {
+	rules, err := loadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hidden rule
+	for _, r := range rules {
+		if r.ID == "hidden-unicode-0" {
+			hidden = r
+		}
+	}
+	line := strings.Repeat("\u200B", 10000)
+	if allocs := testing.AllocsPerRun(10, func() { hidden.matchesLine(line) }); allocs > 10 {
+		t.Errorf("matchesLine allocated %.0f times on a line of 10000 hidden characters", allocs)
+	}
+}
+
+// A user rule that only changes severity keeps the emoji check. A custom regex
+// under the same ID matches plainly, like every other replaced built-in rule.
+func TestHiddenUnicodeEmojiJoinerUserOverrides(t *testing.T) {
+	family := []byte("\U0001F468\u200D\U0001F469\u200D\U0001F467")
+	cases := map[string]struct {
+		overlay yamlRule
+		want    bool
+	}{
+		"severity override": {yamlRule{ID: "hidden-unicode-0", Severity: SeverityMedium}, false},
+		"custom regex": {yamlRule{ID: "hidden-unicode-0", Severity: SeverityHigh, Pattern: "hidden-unicode",
+			Message: "custom", Regex: "\u200D"}, true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			rules, err := compileRules(mergeYAMLRules(builtinYAML(), []yamlRule{tc.overlay}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hasRule(ScanContentWithRules(family, "SKILL.md", rules), "hidden-unicode-0"); got != tc.want {
+				t.Errorf("hidden-unicode-0 reported: want %v, got %v", tc.want, got)
+			}
+		})
+	}
+}
+
 func TestScanContent_InvisiblePayload(t *testing.T) {
 	// Unicode Tag Characters (U+E0001-U+E007F) — CRITICAL.
 	// These render as 0px wide but LLMs process them as tokens.
@@ -1663,8 +1767,12 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		// from flagging them as real secrets in source code.
 		{"google api key", "config: AIza" + "SyFakeKeyForTesting1234567890abcdef"},
 		{"aws access key", "aws_key = AKIA" + "IOSFODNN7EXAMPLE"},
+		{"aws temporary access key", "aws_key = ASIA" + "IOSFODNN7EXAMPLE"},
 		{"github classic pat", "token: ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
 		{"github secret pat", "secret: ghs_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github oauth token", "token: gho_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github user-to-server token", "token: ghu_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
+		{"github refresh token", "token: ghr_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"},
 		{"github fine-grained pat", "pat: github_pat_" + "11ABCDEFGH0123456789_abcdefghij"},
 		{"slack bot token", "SLACK_TOKEN=" + "xoxb-1234567890-abcdefghij"},
 		{"slack user token", "xoxp-" + "1234567890-abcdefghij"},
@@ -1675,6 +1783,9 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		{"rsa private key", "-----BEGIN RSA PRIVATE KEY-----"},
 		{"ec private key", "-----BEGIN EC PRIVATE KEY-----"},
 		{"openssh private key", "-----BEGIN OPENSSH PRIVATE KEY-----"},
+		{"pkcs8 private key", "-----BEGIN PRIVATE KEY-----"},
+		{"encrypted private key", "-----BEGIN ENCRYPTED PRIVATE KEY-----"},
+		{"pgp private key", "-----BEGIN PGP PRIVATE KEY BLOCK-----"},
 		{"generic api_key assignment", `api_key = "abcdefghijklmnopqrstuvwxyz1234"`},
 		{"generic secret_key assignment", `secret_key: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcd"`},
 		{"generic access_token", `access_token = "abcdefghijklmnopqrstuvwxyz1234"`},
@@ -1710,6 +1821,8 @@ func TestScanContent_HardcodedSecret(t *testing.T) {
 		{"normal sk- prefix", "sk-short"},
 		{"prose about keys", "Generate an API key from settings page"},
 		{"github_pat short", "github_pat_short"},
+		{"public key block", "-----BEGIN PUBLIC KEY-----"},
+		{"certificate block", "-----BEGIN CERTIFICATE-----"},
 	}
 	for _, tt := range safe {
 		t.Run("safe/"+tt.name, func(t *testing.T) {

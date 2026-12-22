@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CompletionSource } from '@codemirror/autocomplete';
@@ -44,6 +44,7 @@ import {
   lineOf,
   lintNative,
   timeoutUnit,
+  usesInterruptSource,
 } from './hookCatalog';
 import type { HookCatalog, HookDiagnostic } from './hookCatalog';
 import { dialogGhost } from '../../lib/exitGhost';
@@ -104,7 +105,10 @@ function useCompletions(agent: string, catalog: HookCatalog | undefined): Comple
             ? (
                 catalog?.[agent]?.events ??
                 eventSuggestions(agent).map((name) => ({ name, description: '' }))
-              ).map((e) => ({ label: e.name, detail: eventDescription(t, e.name, e.description) }))
+              ).map((e) => ({
+                label: e.name,
+                detail: eventDescription(t, agent, e.name, e.description),
+              }))
             : fieldNames(agent).map((label) => ({ label }));
       if (labels.length === 0) return null;
       return {
@@ -138,8 +142,10 @@ function useRowFields(agent: string, catalog: HookCatalog | undefined) {
       ...documented.map((e) => ({
         value: e.name,
         label: e.name,
-        description: eventDescription(t, e.name, e.description),
-        badge: e.matcher ? t('hooks.matcherBadge') : undefined,
+        description: eventDescription(t, agent, e.name, e.description),
+        badge: !e.matcher
+          ? undefined
+          : t(usesInterruptSource(agent, e.name) ? 'hooks.interruptSource' : 'hooks.matcherBadge'),
         group: t('hooks.eventsOf', { agent: hookLabel(agent) }),
       })),
     ],
@@ -149,7 +155,10 @@ function useRowFields(agent: string, catalog: HookCatalog | undefined) {
     pickEvent: (r: Row, event: string): Partial<Row> => ({
       event,
       shape: agent === 'antigravity' ? rowShape(agent, event) : r.shape,
-      ...(!eventHasMatcher(catalog, agent, event) && { matcher: '' }),
+      ...((!eventHasMatcher(catalog, agent, event) ||
+        usesInterruptSource(agent, r.event) !== usesInterruptSource(agent, event)) && {
+        matcher: '',
+      }),
     }),
   };
 }
@@ -167,6 +176,7 @@ function CommandCards({
   catalog,
 }: Pick<Props, 'agent' | 'draft' | 'onChange' | 'disabled' | 'catalog'>) {
   const t = useT();
+  const sourceHintId = useId();
   const [open, setOpen] = useState(draft.rows[0]?.id ?? '');
   const patch = (id: string, change: Partial<Row>) =>
     onChange({ ...draft, rows: draft.rows.map((r) => (r.id === id ? { ...r, ...change } : r)) });
@@ -184,6 +194,10 @@ function CommandCards({
         const shown = (key: 'event' | 'command' | 'timeout') => !rowBlank(r) && problems[key];
         const on = open === r.id;
         const title = t('hooks.commandN', { n: String(i + 1) });
+        const hasMatcher = fields.hasMatcher(r);
+        const interruptSource = hasMatcher && usesInterruptSource(agent, r.event);
+        const matcherLabel = t(interruptSource ? 'hooks.interruptSource' : 'hooks.matcher');
+        const hintId = interruptSource ? `${sourceHintId}-${r.id}` : undefined;
         return (
           <div key={r.id} className="[border-top:var(--sep)]">
             <div className="flex min-h-12 items-center gap-2 pl-4 pr-3">
@@ -224,7 +238,13 @@ function CommandCards({
             </div>
             <Reveal open={on}>
               <div className="flex flex-col gap-4 px-4 pb-[18px]">
-                <div className="flex items-end gap-2.5">
+                <div
+                  className={
+                    interruptSource
+                      ? 'grid grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_130px]'
+                      : 'flex items-end gap-2.5'
+                  }
+                >
                   <div className="ss-fld min-w-0 flex-1">
                     <span className="text-xs font-semibold text-ink-2">{t('hooks.event')}</span>
                     <Select
@@ -238,15 +258,16 @@ function CommandCards({
                       onChange={(event) => patch(r.id, fields.pickEvent(r, event))}
                     />
                   </div>
-                  {fields.hasMatcher(r) && (
+                  {hasMatcher && (
                     <div className="ss-fld min-w-0 flex-1">
-                      <span className="text-xs font-semibold text-ink-2">{t('hooks.matcher')}</span>
+                      <span className="text-xs font-semibold text-ink-2">{matcherLabel}</span>
                       <span className="ss-inp font-mono">
                         <input
                           value={r.matcher}
                           onChange={(e) => patch(r.id, { matcher: e.target.value })}
-                          placeholder={t('hooks.matcherPlaceholder')}
-                          aria-label={`${t('hooks.matcher')} ${i + 1}`}
+                          placeholder={interruptSource ? 'user' : t('hooks.matcherPlaceholder')}
+                          aria-label={`${matcherLabel} ${i + 1}`}
+                          aria-describedby={hintId}
                           disabled={disabled}
                         />
                       </span>
@@ -265,6 +286,14 @@ function CommandCards({
                       <span className="shrink-0 font-sans text-xs text-ink-3">{fields.unit}</span>
                     </span>
                   </div>
+                  {interruptSource && (
+                    <p
+                      id={hintId}
+                      className="col-span-2 row-start-2 text-xs text-ink-2 sm:col-span-3"
+                    >
+                      {t('hooks.interruptSourceHint')}
+                    </p>
+                  )}
                 </div>
                 <Expandable
                   title={`${title} · ${t('hooks.command')}`}
@@ -404,6 +433,10 @@ function ScriptFiles({
   );
 }
 
+// The top layer is drawn over the whole page, free of the dialog's clip, transform and stacking:
+// in WebKit the dialog's rounded clip cut the expanded editor, and a glass pane's edge lit over it.
+const hasTopLayer = () => 'showPopover' in HTMLElement.prototype;
+
 /**
  * An editor that grows to nearly the whole window, over the dialog, and back. It stays the same element, so the
  * editor keeps its text, cursor, lint and completion, and ⌘S still saves the dialog. Esc collapses it once the
@@ -420,22 +453,42 @@ function Expandable({
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
+  const topLayer = hasTopLayer();
+  const backdrop = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const backdropRef = useCallback((node: HTMLDivElement | null) => {
+    backdrop.current = node;
+    return dialogGhost(node);
+  }, []);
+  // The backdrop first, so the editor is above it. Collapsing drops the popover attribute, which
+  // takes the editor out of the top layer.
+  useLayoutEffect(() => {
+    if (!expanded || !topLayer) return;
+    backdrop.current?.showPopover();
+    panel.current?.showPopover();
+  }, [expanded, topLayer]);
+  // Popovers carry the browser's popover box (centred, fit-content, padded, bordered, scrolling,
+  // Canvas colours); these classes put back the layer's own.
+  const popover = topLayer ? 'm-0 h-auto w-auto max-h-none max-w-none overflow-visible' : '';
   return (
     <>
       {expanded && (
         <div
-          ref={dialogGhost}
-          className="animate-[ss-fade-in_.2s_ease-out] fixed inset-0 z-[70] bg-[rgba(20,19,18,.36)]"
+          ref={backdropRef}
+          popover={topLayer ? 'manual' : undefined}
+          className={`animate-[ss-fade-in_.2s_ease-out] fixed inset-0 z-[70] border-0 bg-[rgba(20,19,18,.36)] p-0 ${popover}`}
           aria-hidden="true"
           onClick={() => setExpanded(false)}
         />
       )}
       <div
+        ref={panel}
+        popover={expanded && topLayer ? 'manual' : undefined}
         role={expanded ? 'group' : undefined}
         aria-label={expanded ? title : undefined}
         className={
           expanded
-            ? 'fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 shadow-[var(--sh-dialog)]'
+            ? `fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 text-ink shadow-[var(--sh-dialog)] ${popover}`
             : 'ss-fld'
         }
         onKeyDown={(e) => {

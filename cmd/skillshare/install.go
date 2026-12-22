@@ -405,6 +405,15 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 
 // resolveInstallSource parses and resolves the install source
 func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *config.Config) (*install.Source, bool, error) {
+	// A bundle skill's name, such as aws/aws-cdk, can also parse as a GitHub
+	// shorthand, so refuse it before parsing.
+	if opts.Update || opts.Force || opts.DryRun {
+		if store, loadErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), ""); loadErr == nil {
+			if bErr := install.BundleSkillError(sourceArg, store.GetByPath(sourceArg)); bErr != nil {
+				return nil, false, bErr
+			}
+		}
+	}
 	source, err := install.ParseSourceWithOptions(sourceArg, parseOptsFromConfig(cfg))
 	if err == nil {
 		return source, false, nil
@@ -425,11 +434,14 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 
 // dispatchInstall routes to the appropriate install handler
 func dispatchInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
+	if source.Type == install.SourceTypeArchive && (opts.Track || opts.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter()) {
+		return installLogSummary{}, fmt.Errorf("archive sources support skills only, without Git tracking or refs")
+	}
 	if opts.Track {
 		return handleTrackedRepoInstall(source, cfg, opts)
 	}
 
-	if source.IsGit() {
+	if source.IsGit() || source.Type == install.SourceTypeArchive {
 		return handleGitInstall(source, cfg, opts)
 	}
 
@@ -486,6 +498,10 @@ func cmdInstall(args []string) error {
 		}
 		logInstallOp(config.ProjectConfigPath(cwd), parsed.sourceArg, start, err, summary)
 		if parsed.jsonOutput {
+			if errors.As(err, new(projectSetupError)) {
+				jsonUI.Flush()
+				return writeJSONError(err)
+			}
 			return jsonWriteResult(summary, err)
 		}
 		return err

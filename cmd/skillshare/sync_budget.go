@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
 )
@@ -108,7 +109,7 @@ func checkBudget(entries []analyzeTargetEntry, budget config.ContextBudgetConfig
 					Actual:    e.AlwaysLoaded.EstimatedTokens,
 					Budget:    alwaysThreshold,
 					Offenders: topOffenders(e.Skills, 3, true),
-					Unused:    e.Usage,
+					Unused:    unusedOnly(e.Usage),
 				})
 			}
 		}
@@ -257,6 +258,12 @@ func largestSkills(tokens map[string]int, n int) string {
 type contextCostJSON struct {
 	Groups   []contextCostGroup   `json:"groups"`
 	Warnings []contextCostWarning `json:"warnings,omitempty"`
+	// SkillListing names the targets whose listing is over their Agent's own limit.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
+	// ListingSettings is what sync wrote to the Agents' native listing keys.
+	ListingSettings *listing.Result `json:"listing_settings,omitempty"`
+	// ListingSettingsError is why a native listing key could not be read or written.
+	ListingSettingsError string `json:"listing_settings_error,omitempty"`
 }
 
 type contextCostGroup struct {
@@ -309,4 +316,15 @@ func buildContextCostJSON(entries []analyzeTargetEntry, budget config.ContextBud
 		result.Warnings = append(result.Warnings, cw)
 	}
 	return result
+}
+
+// unusedOnly is a target's unused total for the budget warning, without which
+// other targets counted the same loads: the warning shows no counts.
+func unusedOnly(u *usage.TargetUsage) *usage.TargetUsage {
+	if u == nil {
+		return nil
+	}
+	unused := *u
+	unused.Shared = nil
+	return &unused
 }

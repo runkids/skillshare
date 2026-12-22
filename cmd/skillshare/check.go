@@ -472,7 +472,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
 		case "dirty":
-			rows = append(rows, checkRow{ui.MarkWarn, r.Name, "uncommitted changes"})
+			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
 			rows = append(rows, checkRow{ui.MarkFail, r.Name, r.Message})
@@ -650,6 +650,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
+	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -660,7 +661,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 				continue
 			}
 			if len(groupMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 				continue
 			}
 			if !opts.json {
@@ -675,9 +676,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
+		// A bundle skill is checked with its unpacked plugin.
+		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+			resolveWarnings = append(resolveWarnings, bErr.Error())
+			continue
+		}
+
 		match, err := resolveByBasename(sourceDir, name, walks...)
 		if err != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
 		}
 		if !seen[match.name] {
@@ -888,6 +895,14 @@ type singleCheckResult struct {
 	next, why  string
 }
 
+// dirtyRepoText is the row of a tracked repo with uncommitted changes.
+func dirtyRepoText(r checkRepoResult) string {
+	if r.Behind > 0 {
+		return "uncommitted changes · " + plural(r.Behind, "commit") + " behind"
+	}
+	return "uncommitted changes"
+}
+
 // singleCheckStatus derives the row for a single-target check.
 func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
 	// Repo results
@@ -898,7 +913,10 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 		case "behind":
 			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
 		case "dirty":
-			return singleCheckResult{mark: ui.MarkWarn, text: "uncommitted changes"}
+			if r.Behind > 0 {
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}
+			}
+			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: r.Message}
 		default:

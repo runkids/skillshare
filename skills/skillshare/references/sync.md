@@ -22,6 +22,8 @@ skillshare sync --json         # JSON output
 skillshare sync -g             # Force global mode
 ```
 
+With `--json`, each `details` entry carries that target's `warnings` (unmatched include, an exclude that removes every included skill, failed prunes). `sync agents --json` prints `{"agents": [...], "duration": ...}` with one row per agent target in the same shape; `sync --all --json` adds those rows as `agents`.
+
 Before linking, `sync` adopts the install record of a skill moved by hand (`mv`) when exactly one unchanged copy with that name exists; it never removes a record. `--dry-run` adopts nothing.
 
 In project mode, adoption updates only the moved declared skill's config entry,
@@ -68,8 +70,10 @@ MCP settings; see [native-agents.md](native-agents.md) and [mcp.md](mcp.md).
 `skillshare sync plugins [name]` is an alias for `plugin sync [name]`.
 It uses native clients to install selected bindings and uninstall deselected ones,
 retaining their definitions. `plugin enable` / `plugin disable` only save selection.
-Plugins are excluded from `sync --all`; ordinary sync flags such as `--force` do
-not apply. See [plugins.md](plugins.md) for compatibility and recovery.
+Plugins are excluded from `sync --all` because plugin sync runs each Agent's native
+installer (network, snapshots, slower, more ways to fail); add `--plugins` to run it
+last (`sync --all --plugins`, no TUI, `plugins` in `--json`). Ordinary sync flags such
+as `--force` do not apply. See [plugins.md](plugins.md) for compatibility and recovery.
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -124,6 +128,8 @@ skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
 
+Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
+
 ## commit and Git scope
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
@@ -175,7 +181,7 @@ the source; editing a copy target does not. Inspect `diff` before collecting cop
 
 **Cross-machine sync (global):** Machine A: `push` → Machine B: `pull`. `pull` syncs
 only what `git_root` holds. Plugins, hooks and MCP live in `config.yaml`, which no
-scope tracks: run `sync --all` and `sync plugins` after `pull`, re-add plugins from an
+scope tracks: run `sync --all --plugins` after `pull`, re-add plugins from an
 HTTPS source on each machine (imports are not portable), and keep MCP in a
 `sources.mcp` file inside a `root`-scope repository to version it.
 

@@ -249,6 +249,14 @@
   },
   {
     "file": "cmd/skillshare/target.go",
+    "function": "copiesLeftWarning",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
+  },
+  {
+    "file": "cmd/skillshare/target.go",
     "function": "unlinkMergeMode",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -448,6 +456,22 @@
     "note": "Reconcile project agent metadata"
   },
   {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "config",
+    "note": "List Crush's global plugin scripts for its skills folders"
+  },
+  {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "config",
+    "note": "List the scripts of one Crush plugin"
+  },
+  {
     "file": "internal/git/info.go",
     "function": "HasLocalContent",
     "callee": "os.ReadDir",
@@ -608,6 +632,14 @@
     "note": "Read MCP backup records"
   },
   {
+    "file": "internal/listing/journal.go",
+    "function": "pruneBackups",
+    "callee": "os.ReadDir",
+    "root": "backupDir(dir)",
+    "reason": "backup",
+    "note": "Prune skill listing setting backups"
+  },
+  {
     "file": "internal/mcp/backups.go",
     "function": "(*Service).pruneBackups",
     "callee": "os.ReadDir",
@@ -654,14 +686,6 @@
     "root": "root",
     "reason": "plugin",
     "note": "Inspect local plugin inventory"
-  },
-  {
-    "file": "internal/plugin/rex.go",
-    "function": "(*Service).rexEntries",
-    "callee": "os.ReadDir",
-    "root": "root",
-    "reason": "plugin",
-    "note": "Inspect managed Rex plugins to regenerate the loader"
   },
   {
     "file": "internal/plugin/omp_extensions.go",
@@ -806,6 +830,14 @@
     "root": "walkRoot",
     "reason": "skill-dir",
     "note": "Read individual skill contents after resolving a followed root"
+  },
+  {
+    "file": "internal/sync/project_deliveries.go",
+    "function": "deliveredIn",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "target",
+    "note": "List a project target's links into the source so git_exclude can name them"
   },
   {
     "file": "internal/sync/detach_target.go",
@@ -969,6 +1001,14 @@
   },
   {
     "file": "internal/sync/extras.go",
+    "function": "OwnExtraFiles",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "extras",
+    "note": "Find files in a symlink-mode extra target that sync did not place"
+  },
+  {
+    "file": "internal/sync/extras.go",
     "function": "cleanEmptyParents",
     "callee": "os.ReadDir",
     "root": "dir",
@@ -1064,12 +1104,28 @@
     "note": "Copy individual skill directory contents"
   },
   {
-    "file": "internal/sync/sync.go",
-    "function": "mergeDirectories",
-    "callee": "filepath.Walk",
-    "root": "src",
+    "file": "internal/sync/manifest.go",
+    "function": "hasGitDir",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
     "reason": "target",
-    "note": "Merge existing target contents into source during migration"
+    "note": "Look for a repository in one copy of a target before sync replaces it"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "os.ReadDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Target entries to migrate before symlink mode replaces the folder"
+  },
+  {
+    "file": "internal/sync/symlink_migrate.go",
+    "function": "planMigration",
+    "callee": "filepath.Walk",
+    "root": "root",
+    "reason": "target",
+    "note": "Compare one target entry with the source during migration"
   },
   {
     "file": "internal/sync/discover_walk.go",
@@ -1150,6 +1206,46 @@
     "root": "\".\"",
     "reason": "hooks",
     "note": "Read native package files without following symlinks; dependencies excluded"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "copySkillDir",
+    "callee": "filepath.WalkDir",
+    "root": "src",
+    "reason": "clone",
+    "note": "Copy one plugin skill from the checkout into a temporary staging folder"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "discoverPlugins",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"plugins\")",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "skillsDir",
+    "reason": "clone",
+    "note": "The skills/ folder of a plugin in the checkout"
+  },
+  {
+    "file": "internal/plugin/rex.go",
+    "function": "(*Service).rexEntries",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Inspect managed Rex plugins to regenerate the loader"
   },
   {
     "file": "internal/plugin/rex.go",

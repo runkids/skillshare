@@ -3,7 +3,9 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,7 +35,7 @@ func TestDiscoverPreservesComponentsAndLeavesOutEscapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Candidates) != 1 || len(d.Candidates[0].Targets) != 6 {
+	if len(d.Candidates) != 1 || len(d.Candidates[0].Targets) != 7 {
 		t.Fatalf("unexpected discovery: %+v", d)
 	}
 	if err := os.Symlink("/etc/passwd", filepath.Join(root, "escape")); err != nil {
@@ -659,6 +661,9 @@ type fakeAgents struct {
 	failRemove int
 	stuck      bool
 	commands   []string
+	// marketInfo adds fields to a marketplace's entry in the native list, such as
+	// where it was added from.
+	marketInfo map[string]map[string]map[string]any
 }
 
 func (f *fakeAgents) market(bin string) map[string]string {
@@ -716,13 +721,14 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 		case command == "plugin list --json":
 			return json.Marshal(append([]Installed{}, f.installed[bin]...))
 		case command == "plugin marketplace list --json":
-			list := []map[string]string{}
+			list := []map[string]any{}
 			for name, root := range f.market(bin) {
+				entry := map[string]any{"name": name, "installLocation": root}
 				if bin == "codex" {
-					list = append(list, map[string]string{"name": name, "root": root})
-				} else {
-					list = append(list, map[string]string{"name": name, "installLocation": root})
+					entry = map[string]any{"name": name, "root": root}
 				}
+				maps.Copy(entry, f.marketInfo[bin][name])
+				list = append(list, entry)
 			}
 			if bin == "codex" {
 				return json.Marshal(map[string]any{"marketplaces": list})
@@ -792,6 +798,103 @@ func TestCodexUpdateAddsThePluginAgain(t *testing.T) {
 	applyPluginRequest(t, s, Request{Action: "update", Name: "demo", Targets: []string{"codex"}})
 	if len(agents.commands) != 1 || !strings.HasPrefix(agents.commands[0], "codex plugin add demo@") {
 		t.Fatalf("commands: %q", agents.commands)
+	}
+}
+
+func applyPluginOutcome(t *testing.T, s *Service, r Request) Outcome {
+	t.Helper()
+	p, err := s.Preview(context.Background(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.Apply(context.Background(), r, p.Revision)
+	if err != nil || result == nil || len(result.Results) != 1 {
+		t.Fatalf("apply: %+v %v", result, err)
+	}
+	return result.Results[0]
+}
+
+func TestCodexHookReviewOutcomeCoversInstallAndUpdate(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	writeFile(t, source, ".codex-plugin/plugin.json", `{"name":"demo","version":"1.0.0","skills":"./skills"}`)
+	writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh","statusMessage":"Loading plugin context"}]}]}}`)
+	writeFile(t, source, "hooks/session_start.sh", "#!/bin/sh\nprintf 'initial hook\\n'\n")
+
+	const wantKey = "plugins.outcome.codexHookReview"
+	wantMessage := "This Codex plugin declares hooks. Review them in /hooks. If an open session still reports the old error, resume it."
+	install := applyPluginOutcome(t, s, Request{Action: "add", Source: source, Targets: []string{"codex"}})
+	if install.Status != "installed" || !install.Guidance || install.MessageKey != wantKey || install.Message != wantMessage {
+		t.Fatalf("install outcome: %+v", install)
+	}
+	var encoded struct {
+		Results []struct {
+			MessageKey string `json:"messageKey"`
+		} `json:"results"`
+	}
+	raw, err := json.Marshal(&Result{Results: []Outcome{install}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &encoded); err != nil || len(encoded.Results) != 1 || encoded.Results[0].MessageKey != wantKey {
+		t.Fatalf("JSON outcome: %s %v", raw, err)
+	}
+
+	writeFile(t, source, "hooks/session_start.sh", "#!/bin/sh\nprintf 'updated hook\\n'\n")
+	update := applyPluginOutcome(t, s, Request{Action: "update", All: true})
+	if update.Status != "installed" || !update.Guidance || update.MessageKey != wantKey || update.Message != wantMessage {
+		t.Fatalf("update outcome: %+v", update)
+	}
+}
+
+func TestCodexHookReviewOutcomeCoversSupportedDeclarations(t *testing.T) {
+	for _, test := range []struct {
+		name, target, manifest, compatibility string
+		hooks                                 bool
+		portable                              bool
+		wantKey                               string
+	}{
+		{name: "codex without hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`},
+		{name: "codex default hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit empty hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":[]}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit null hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":null}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable OpenAI hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{"hooks":"./hooks/hooks.json"}}}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable compatibility hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable inline overrides compatibility", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{}}}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, portable: true},
+		{name: "portable default hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "claude with hooks", target: "claude", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			agents := &fakeAgents{version: "1.0.0"}
+			s := agents.service(t)
+			source := fixture(t)
+			if test.portable {
+				if err := os.Remove(filepath.Join(source, ".codex-plugin", "plugin.json")); err != nil {
+					t.Fatal(err)
+				}
+				if test.compatibility != "" {
+					writeFile(t, source, ".codex-plugin/plugin.json", test.compatibility)
+				}
+			}
+			manifest := ".codex-plugin/plugin.json"
+			if test.target == "claude" {
+				manifest = ".claude-plugin/plugin.json"
+			}
+			if test.portable {
+				manifest = "plugin.json"
+			}
+			writeFile(t, source, manifest, test.manifest)
+			if test.hooks {
+				writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh"}]}]}}`)
+			}
+			r := Request{Action: "add", Source: source, Targets: []string{test.target}}
+			outcome := applyPluginOutcome(t, s, r)
+			if outcome.MessageKey != test.wantKey {
+				t.Fatalf("message key = %q, want %q; outcome: %+v", outcome.MessageKey, test.wantKey, outcome)
+			}
+		})
 	}
 }
 
@@ -1263,5 +1366,211 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 			}
 			same()
 		})
+	}
+}
+
+// Issue #1189: a shared config binds packages to Agents whose CLI is not installed on
+// every machine; sync applies the rest and names what it left for that machine.
+// A second machine has no receipt yet, and may lack the source of a package bound only
+// to an Agent it does not have: sync skips that package without resolving its source.
+func TestSyncSkipsAMissingAgentWithoutResolvingItsSource(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	kept, gone := fixture(t), fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: kept, Plugin: "demo", Targets: []string{"claude"}})
+	applyPluginRequest(t, s, Request{Action: "add", Name: "elsewhere", Source: gone, Plugin: "demo", Targets: []string{"omp"}})
+	if err := os.Remove(s.statePath()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "omp CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("blocked = %v, skipped = %v, changes = %+v", p.Blocked, p.SkippedTargets, p.Changes)
+	}
+}
+
+// The shared config moved a package to a source this machine lacks, and the Agent with
+// the old installation is gone: sync skips it, not resolving the new source.
+func TestSyncSkipsAMissingAgentsReplacementWithoutResolvingItsSource(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	old, gone := fixture(t), filepath.Join(t.TempDir(), "moved")
+	applyPluginRequest(t, s, Request{Action: "add", Source: old, Plugin: "demo", Targets: []string{"omp"}})
+	config, err := os.ReadFile(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ConfigPath, []byte(strings.ReplaceAll(string(config), old, gone)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: bin + " CLI is not installed or not on PATH"}
+	}
+
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("blocked = %v, skipped = %v, changes = %+v", p.Blocked, p.SkippedTargets, p.Changes)
+	}
+}
+
+func TestSyncSkipsTargetsWhoseCLIIsNotInstalledHere(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "omp CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked {
+		t.Fatalf("sync blocked: %+v", p.Changes)
+	}
+	if !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("SkippedTargets = %v", p.SkippedTargets)
+	}
+	for _, c := range p.Changes {
+		switch c.Target {
+		case "claude":
+			if c.Action != "install" {
+				t.Errorf("claude change = %+v", c)
+			}
+		case "omp":
+			if c.Action != "skip" || c.Failed || c.MessageKey != "plugins.skip.cliMissing" {
+				t.Errorf("omp change = %+v", c)
+			}
+		}
+	}
+	result, err := s.Apply(context.Background(), Request{Action: "sync"}, p.Revision)
+	if err != nil {
+		t.Fatalf("apply: %+v %v", result, err)
+	}
+	if !slices.Equal(result.SkippedTargets, []string{"omp"}) || len(agents.installed["claude"]) != 1 {
+		t.Fatalf("result = %+v, claude = %+v", result, agents.installed["claude"])
+	}
+	// Naming the target keeps the failure.
+	if p, err = s.Preview(context.Background(), Request{Action: "sync", Targets: []string{"omp"}}); err != nil || !p.Blocked || len(p.SkippedTargets) != 0 {
+		t.Fatalf("named target: %+v %v", p, err)
+	}
+}
+
+// A removal waiting for a CLI that is not installed here must still be there once it is.
+func TestSyncSkippedTargetKeepsItsReceiptForALaterRun(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"claude"}})
+	readState := func() string {
+		files, _ := filepath.Glob(filepath.Join(s.StateDir, "plugins", "*", "state.json"))
+		if len(files) != 1 {
+			t.Fatalf("state files = %v", files)
+		}
+		raw, err := os.ReadFile(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	before := readState()
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "claude" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "claude CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if after := readState(); before != after {
+		t.Fatalf("skipped target changed its receipt\nbefore %s\nafter %s", before, after)
+	}
+	s.Run = run
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil || !slices.ContainsFunc(p.Changes, func(c Change) bool { return c.Target == "claude" && c.Action == "uninstall" }) {
+		t.Fatalf("the removal did not wait for the CLI: %+v %v", p, err)
+	}
+}
+
+// A Pi binding with a filtered registration is prepared before the host check; a missing
+// pi CLI must still skip it rather than block every other Agent's plugins.
+func TestSyncSkipsPiRegistrationWhenPiIsNotInstalledHere(t *testing.T) {
+	var commands []string
+	s := fakePiNpm(t, &commands)
+	source, _ := repairGitSource(t, "skip-pi")
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, SourceRef: "main", Targets: []string{"pi"}})
+	b := readState(t, s).packages["demo"].Bindings["pi"]
+	native, _ := s.piSettingsPath("pi")
+	relative, err := filepath.Rel(filepath.Dir(native), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]any{"packages": []any{map[string]any{"source": relative, "extensions": []string{"-extensions/demo.ts"}}}})
+	writePluginFile(t, filepath.Dir(native), filepath.Base(native), string(raw))
+	applyPluginRequest(t, s, Request{Action: "import", Name: "demo", From: "pi", Plugin: b.ID})
+	if readState(t, s).packages["demo"].Bindings["pi"].PiRegistration == "" {
+		t.Fatal("fixture lacks a Pi registration")
+	}
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "pi" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "pi CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"pi"}) {
+		t.Fatalf("plan = %+v", p.Changes)
+	}
+}
+
+// A CLI that is installed but fails is not "not installed here": sync still blocks on it.
+func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, errors.New("omp command failed; open the native client")
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Blocked || len(p.SkippedTargets) != 0 {
+		t.Fatalf("plan = %+v", p)
 	}
 }

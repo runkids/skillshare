@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -28,6 +28,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -38,7 +39,9 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -55,6 +58,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-hermes">Hermes</a>
   <a className="target-badge" href="#target-iflow">iFlow</a>
   <a className="target-badge" href="#target-jazz">Jazz</a>
+  <a className="target-badge" href="#target-jcode">JCode</a>
   <a className="target-badge" href="#target-junie">Junie</a>
   <a className="target-badge" href="#target-kilocode">Kilocode</a>
   <a className="target-badge" href="#target-kimchi">Kimchi</a>
@@ -66,6 +70,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -119,6 +124,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -129,7 +135,9 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -147,6 +155,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 <tr id="target-hermes"><td>hermes</td><td><code>&#126;/.hermes/skills</code></td><td><code>.hermes/skills</code></td></tr>
 <tr id="target-iflow"><td>iflow</td><td><code>&#126;/.iflow/skills</code></td><td><code>.iflow/skills</code></td></tr>
 <tr id="target-jazz"><td>jazz</td><td><code>&#126;/.jazz/skills</code></td><td><code>skills</code></td></tr>
+<tr id="target-jcode"><td>jcode</td><td><code>&#126;/.jcode/skills</code></td><td><code>.jcode/skills</code></td></tr>
 <tr id="target-junie"><td>junie</td><td><code>&#126;/.junie/skills</code></td><td><code>.junie/skills</code></td></tr>
 <tr id="target-kilocode"><td>kilocode</td><td><code>&#126;/.kilo/skills</code></td><td><code>.kilo/skills</code></td></tr>
 <tr id="target-kimchi"><td>kimchi</td><td><code>&#126;/.config/kimchi/harness/skills</code></td><td><code>.kimchi/skills</code></td></tr>
@@ -158,6 +167,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -203,6 +213,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 使用 `omp` 管理原生 skills、[MCP 設定](../commands/mcp.md#omp)與
 [程式碼 hooks](../commands/hooks.md#omp)。
 Skills 預設在全域會放到 `~/.omp/agent/skills`，在 project 中放到 `.omp/skills`。
+OMP 也會讀取全域的 `~/.agents/skills` 與 project 中的 `.agents/skills`（`universal` 同步的資料夾），以及 project 中的 `.claude/skills`，所以重疊檢查與 `analyze` 的使用次數都依此處理。只有在 `skills.enableClaudeUser` 設定開啟時它才會讀取 `~/.claude/skills`，預設是關閉的。
 只有省略 skill 路徑的全域 OMP 設定項目才遵循 `PI_CODING_AGENT_DIR`。
 會去除前後空白；空值或相對路徑使用標準預設路徑。若變數指向已宣告的 OMP 帳號
 `config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent/skills`，讓帳號篩選條件保持獨立。
@@ -234,16 +245,63 @@ OMP 啟動時執行。
 
 Rex 是 [plugin target](../commands/plugin.md#rex)，不是 skills target：請在 `skillshare plugin` 中使用 `--target rex`。Skillshare 不需要 rexd 即可安裝 Rex plugin 的設定程式碼，並在 Rex 的 `init.lua` 中加入一行來載入它。僅支援全域範圍。
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code、DeepSeek Harness 與 GitLab Duo
 
 上方列出的是預設路徑。對於內建的全域路徑，skillshare 也會遵循：
 
+- **Claw Code：** `CLAW_CONFIG_HOME` 選擇 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值會使用預設的 `~/.claw/skills`。其 project target 為 `.claw/skills`。Claw Code 也會讀取專案的 `.agents/skills`，以及共用的 `.omc/skills`、`.codex/skills`、`.claude/skills` 路徑與 `~/.claude/skills/omc-learned`。設定 `CLAW_CONFIG_HOME` 時，仍會掃描預設的 `~/.claw/skills`；`CODEX_HOME` 會加上 `$CODEX_HOME/skills`，`CLAUDE_CONFIG_DIR` 會加上 `$CLAUDE_CONFIG_DIR/skills` 與 `$CLAUDE_CONFIG_DIR/skills/omc-learned`。
 - **DeepSeek Harness：** `DSH_HOME` 會選擇 `<DSH_HOME>/skills`。空值或只有空白的值會使用預設路徑。該工具也會讀取 `~/.agents/skills` 與 project 的 `.agents/skills`；它的 project target 仍為 `.dsh/skills`。參見[原生 skill 探索文件](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)。
 - **GitLab Duo：** `GLAB_CONFIG_DIR` 會選擇 `<GLAB_CONFIG_DIR>/skills`；否則由 `XDG_CONFIG_HOME` 選擇 `<XDG_CONFIG_HOME>/gitlab/duo/skills`。兩者都未設定時，Windows 使用 `%APPDATA%\GitLab\duo\skills`，macOS/Linux 則使用 `~/.gitlab/duo/skills`。它的 project target 是 `skills`，不是 `.gitlab/duo/skills`。
 
 GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cli --enable-global-skills true` 或 `GITLAB_ENABLE_GLOBAL_SKILLS=true`。啟用全域 skills 時，它也會讀取共用的 `~/.agents/skills` 目錄。光是同步檔案並不會啟用探索。參見 [GitLab 的 Agent Skills 文件](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/)。
 
 請以與該工具相同的原生 home 覆寫設定來執行 skillshare。skillshare 設定中明確指定的 skills 路徑維持不變；工具專屬的設定以及其他共用根目錄（例如 `DSH_AGENTS_HOME`）需要明確指定 target 路徑。
+
+## Crow
+
+Crow 讀取 `universal` 的目錄 `~/.agents/skills`。在專案中，它讀取 `.agents/skills`，以及直到 Git 根目錄的其他隱藏目錄下的 `skills/`。如果有 `~/.agents/crow`，`skillshare init` 會將 Crow 列在 `universal` 下，共用目錄只同步一次。在專案中使用 `skillshare target add crow -p`。
+
+## CUGA
+
+只有在 `settings.toml` 中設定 `[skills] enabled = true`，且 `[skills] root` 維持預設值 `cuga` 時，CUGA 才會讀取 `.cuga/skills`。光是同步檔案並不會啟用探索。參見 [CUGA 的設定指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
+
+## JCode
+
+JCode 也會讀取全域的 `~/.agents/skills`，以及 project 中的 `.agents/skills` 與 `.claude/skills`，所以重疊檢查依此處理。這些資料夾中有同名 skill 時，JCode 只會載入其中一個。skillshare 不會跟隨 JCode 用於沙盒執行的 `JCODE_HOME`。它會把 JCode 自己的資料夾移到 `$JCODE_HOME/skills`，把上面的全域資料夾移到 `$JCODE_HOME/external/.agents/skills`；如果你設定了它，請為 `jcode` target 指定明確的 skills 路徑，此時 JCode 的重疊檢查結果並不準確。
+
+## Muse Code
+
+Muse Code 沒有自己的 project skills 資料夾，所以它的 project target 是共用的 `.agents/skills`。Muse 也會讀取全域的 `~/.agents/skills`、`~/.claude/skills` 與 `~/.codex/skills`，以及 project 中的 `.claude/skills` 與 `.codex/skills`，所以重疊檢查依此處理；Muse 的偏好設定可以關閉 `~/.claude` 與 `~/.codex` 資料夾。它的 skills 與 agents 會跟著 `XDG_CONFIG_HOME` 移動，MCP servers 也是如此（參見 [`~/.config` 底下的 Targets](#targets-under-config) 與 [`skillshare mcp`](../commands/mcp.md)）；skillshare 掃描 Codex 資料夾時不會跟隨 `CODEX_HOME`。若要使用第二個 Muse home，請新增一個 target，設定 `agent: muse`，並讓 `config_dir` 指向該 Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄（參見[某個 Agent 的另一個帳號](configuration.md#agent-config-dir)）；它支援 skills、agents、MCP servers 與 hooks，若把 `data_dir` 設為該 Muse 讀取為 `$XDG_DATA_HOME/muse` 的資料夾，也支援 plugin。請在 `XDG_CONFIG_HOME` 不是該 home 的 shell 中執行 skillshare，否則一般的 `muse` target 也會跟著移到那裡。Muse 的 hooks 參見 [`skillshare hooks`](../commands/hooks.md#native-destinations)；Muse 的 plugins 僅限 global 模式，參見 [`skillshare plugin`](../commands/plugin.md)。參見 [Muse Code 的擴充指南](https://dev.meta.ai/docs/muse-code/extending)。
+
+## `~/.config` 底下的 Targets {#targets-under-config}
+
+有些工具在 `XDG_CONFIG_HOME` 設為絕對路徑時，會把它們的 `~/.config` 資料夾移到 `$XDG_CONFIG_HOME`。對這些 targets，skillshare 會讓 skills、agents、指令檔與掃描的資料夾跟著移動：
+
+| Target | 會移動的資料夾 | 平台 |
+|--------|----------------|------|
+| `crush` | `crush`、`agents` | 全部 |
+| `goose` | `goose` | Linux、macOS |
+| `kilocode` | `kilo` | 全部 |
+| `muse` | `muse` | 全部 |
+| `opencode` | `opencode` | 全部 |
+| `zed` | `zed` | Linux |
+
+請用與工具相同的 `XDG_CONFIG_HOME`，以及與工具相同的下列資料夾變數，執行 skillshare。skillshare 會保留以下 `~/.config` 路徑：尚未確認會移動 skills 資料夾的 Amp 與 Devin、不會移動的 Kimi 與 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路徑是該 target 的 `~/.config` 預設路徑，它也會一起移動；其他路徑維持你設定的位置。在設定了這些變數中的任何一個時透過 `skillshare init`、`target add` 或 dashboard 新增 target，儲存的會是預設路徑，而不是變數所指的資料夾，所以 target 會持續跟隨該變數。下一次 sync 會在新資料夾建立 skills 連結，舊資料夾保持原樣。
+
+### 各工具自己的資料夾變數 {#tool-folder-variables}
+
+這些工具中，有些也會讀取自己的變數，用它取代該資料夾，且優先於 `XDG_CONFIG_HOME`。當它是絕對路徑時，skillshare 會跟隨它。Goose 會忽略相對路徑的值，其他工具則會依各自啟動的位置解析相對路徑，而 skillshare 無從得知那個位置，所以請給絕對路徑：
+
+| 變數 | Target | 會移動的內容 |
+|------|--------|--------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | Skills、agents 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.config/opencode` |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入變數所指的資料夾。Skills 留在 `~/.kilo/skills`，Kilo 仍會讀取該資料夾 |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和它掃描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，所有平台皆然。Skills 留在 `~/.agents/skills` |
+| `CRUSH_SKILLS_DIR` | `crush` | Skills 放入變數所指的資料夾，路徑可以用 `~` 或 `$HOME` 這類變數開頭。Crush 不會讀取其他全域 skills 資料夾 |
+
+沒有設定 `CRUSH_SKILLS_DIR` 時，Crush 的 `options.global_skills_paths` 設定也會取代它預設的 skills 資料夾。skillshare 會從 Crush 無論在哪裡啟動都會讀取的設定中讀取這個設定：非 Windows 系統上的 `/etc/crush/crush.json`、全域的 `crush.json` 與 `crushrc`（有設定 `CRUSH_GLOBAL_CONFIG` 時位於該資料夾）、Crush 的 data 資料夾（`CRUSH_GLOBAL_DATA`，沒有的話是 `XDG_DATA_HOME/crush`，再沒有則是 `~/.local/share/crush`，Windows 上則是 `%LOCALAPPDATA%\crush`）中的 `crush.json`，以及全域 `plugins` 資料夾中的腳本。清單包含 Crush 自己的 skills 資料夾（`~/.config/crush/skills`，或在 `XDG_CONFIG_HOME` 底下）時，skills 會放入該資料夾，否則放入清單中的第一個資料夾。skillshare 不會執行 `crushrc` 或 plugins。它只讀取它們最外層、位於任何可能 `exit` 或 `return` 的行之前的單純 `option global-skill-path` 行。其他行一律略過，例如寫在條件、迴圈或函式裡的行，或資料夾需要執行指令、或用到腳本自己設定的變數的行；無法解析的腳本也會略過。當這類行設定了資料夾時，請在 target 上設定明確的 `skills` 路徑。project 自己的 `crush.json`、`crushrc` 與 plugins 只在 Crush 從該 project 啟動時生效，所以不會移動 target。如果其中之一設定了這個清單，請把 target 的資料夾也加進去，否則 Crush 在該 project 裡讀不到你的 skills。
+
+當 `OPENCODE_CONFIG_DIR` 指向某個 [OpenCode 帳號](configuration.md#agent-config-dir)的 `config_dir` 時，這個 shell 屬於該帳號，所以一般的 `opencode` target 會維持使用 OpenCode 自己的資料夾。
 
 ## 別名
 
@@ -253,6 +311,8 @@ GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cl
 |-------|-------------|-------|
 | `agents` | `universal` | 舊名稱 |
 | `claude-code` | `claude` | 舊名稱 |
+| `claw-code` | `claw` | 完整產品名稱 |
+| `crow-cli` | `crow` | 完整產品名稱 |
 | `aider-desk` | `aiderdesk` | 帶連字號的變體 |
 | `codearts-agent` | `codearts` | 帶 agent 後綴 |
 | `code-studio` | `codestudio` | 帶連字號的變體 |

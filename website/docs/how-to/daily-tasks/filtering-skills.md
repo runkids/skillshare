@@ -111,7 +111,7 @@ flowchart TD
 | `skillshare sync` | Ignored skill count and names at the bottom |
 | `skillshare status --json` | Full `.skillignore` stats (patterns, ignored skills, active files) |
 | `skillshare doctor` | Health check includes `.skillignore` pattern count and ignored count |
-| `skillshare ui` → Sync page | Collapsible "Ignored by .skillignore" card with badge |
+| `skillshare ui` → Sync page | How many skills `.skillignore` skips; **See rules** opens the `.skillignore` file in Config, next to the list of skipped skills |
 
 ## See also
 

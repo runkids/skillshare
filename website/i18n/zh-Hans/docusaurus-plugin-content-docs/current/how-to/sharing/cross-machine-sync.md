@@ -164,7 +164,7 @@ skillshare push --pull -m "Update my-skill"
 ```bash
 skillshare pull
 skillshare sync --all              # 加上 agents、extras、MCP 和 hooks
-skillshare sync plugins --no-tui   # plugins 永远不包含在 --all 中
+skillshare sync plugins --no-tui   # plugins 仅在加 --plugins 时才包含在 --all 中
 ```
 
 ### MCP servers {#mcp-servers}
@@ -186,10 +186,13 @@ Skillshare 把凭据保存为 `fromEnv` 引用，从不保存实际的值。请�
 ### Plugins {#plugins}
 
 共享配置的 `plugins:` 区段可保存 version 2 的来源、ref 与目标选择。StateDir 应保留在每台机器上。如果单独管理各机器的配置，也可从 **Plugins → Share** 复制 add 命令。
+若要让某个 plugin 不在某台机器上安装，或只安装在一台机器上，请在那台机器上用 [`--machine-local`](/docs/reference/commands/plugin#machine-local) 或该 plugin 的 **只设置这台机器…** 菜单选择目标；共享的选择保持不变。
 
 在新机器上运行 `skillshare plugin sync`，检查来源并使用本机 snapshot 路径安装。检查与 commit 固定是各机器独立的；分支 ref 在安装或更新时解析，非交互 sync 可能安装比另一台机器检查时更新的 commit。若需要相同版本，请将 `source_ref` 设为 commit SHA。本地来源路径必须在每台机器上存在。
 
 native-only 声明显示**此机器需要导入**，sync 会跳过。请在每台机器的原生客户端中安装后，再运行 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`。导入已有来源声明只保存本机安装记录，其他机器的来源配置与安装保持不变。
+
+来自 Agent 自己 marketplace 的 Claude 或 Codex plugin，也可以改用原生 ID 共享：用 `--share` 导入一次，其他每台机器会在下次 sync 时从该 marketplace 安装。Skillshare 不会审查该内容，因此没有终端的 sync 会等待 `skillshare plugin sync --accept-native`。参见[跨机器共享的原生 ID](/docs/reference/commands/plugin#native-ids)。
 
 **首次 v2 编辑前，请升级所有写入端，并在共享 YAML 仍为旧格式时，于每台机器运行 `skillshare plugin list`。** 这会保存该机器的本地迁移信息。参阅 [plugin 状态与迁移](/docs/reference/commands/plugin#host-state)。
 

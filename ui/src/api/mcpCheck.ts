@@ -23,7 +23,14 @@ export interface MCPCheckReport {
   summary: { errors: number; warnings: number };
 }
 /** Why a probe failed, for the dashboard to phrase; `error` is the raw detail. */
-export type MCPProbeErrorKind = 'connect' | 'timeout' | 'auth' | 'protocol' | 'command' | 'unknown';
+export type MCPProbeErrorKind =
+  | 'connect'
+  | 'timeout'
+  | 'auth'
+  | 'protocol'
+  | 'incomplete'
+  | 'command'
+  | 'unknown';
 export interface MCPProbe {
   live?: { tools: number; toolNames?: string[] };
   errorKind?: MCPProbeErrorKind;

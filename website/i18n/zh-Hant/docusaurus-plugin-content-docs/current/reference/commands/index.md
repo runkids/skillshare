@@ -76,7 +76,7 @@ skillshare 所有指令的完整參考。
 | 指令 | 說明 |
 |---------|-------------|
 | [target](./target.md) | 管理 targets |
-| [project](/docs/reference/commands/project) | 管理專案資料夾並同步其 skills 與 agents |
+| [project](/docs/reference/commands/project) | 管理專案資料夾並同步其 skills、agents 與 extras |
 | [diff](./diff.md) | 顯示 source 與 targets 之間的差異 |
 
 ## Extras 管理

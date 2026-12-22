@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
 	"skillshare/internal/trash"
@@ -19,10 +20,6 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		DryRun:       dryRun,
 		Force:        force,
 		ProjectScope: true,
-	}
-
-	if err := ensureProjectConfig(root); err != nil {
-		return stats, nil, nil, nil, nil, nil, err
 	}
 
 	cfg, err := config.LoadProject(root)
@@ -140,7 +137,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(runtime.targets, nil, true, jsonOutput, "", discoveredSkills)
+		printSyncOverlapHint(runtime.targets, nil, root, jsonOutput, "", discoveredSkills)
 	}
 
 	// Compute context cost once — used by both text summary and JSON output
@@ -150,12 +147,20 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 	if analyzeErr == nil && len(analyzeEntries) > 0 {
 		attachCachedUsage(analyzeEntries, runtime.config.ContextBudget, runtime.targets, runtime.root)
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
+		// Project targets compare with the Agent's limit but never write the
+		// Agent's user-wide setting.
+		var listingWarnings []listing.Warning
+		if jsonOutput || !quiet {
+			listingWarnings = checkListing(analyzeEntries, runtime.targets, true, nil)
+		}
+		ctxCost = withListing(ctxCost, listingWarnings, nil, nil)
 
 		if !jsonOutput && !quiet {
 			printTokenSummary(analyzeEntries)
 			if violations := checkBudget(analyzeEntries, runtime.config.ContextBudget); len(violations) > 0 {
 				printBudgetWarning(violations, true)
 			}
+			printListingWarning(listingWarnings)
 		}
 	}
 

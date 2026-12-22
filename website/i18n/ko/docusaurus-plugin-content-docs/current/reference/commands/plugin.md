@@ -24,11 +24,20 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 일부 skill과 서버만
 ```
 
 `enable`과 `disable`은 Agent의 네이티브 활성화 상태가 아니라 **Skillshare의 sync 선택**을 변경합니다. target 선택을 해제하면 그 선택이 저장됩니다. 다음 `sync plugins`는 정의는 유지한 채 관리되는 설치를 제거합니다. 다시 선택하면 다음 sync에서 재설치할 수 있습니다. 관리되지 않는 plugin은 영향을 받지 않습니다. target을 추가하지는 않으며, 패키지에 바인딩이 없는 target을 지정하면 그것을 추가하는 `plugin add` 명령을 알려 주고 실패합니다.
 
 `--target` 없이 `add`하면(또는 대화형 선택에서 아무것도 고르지 않으면) plugin을 어디에도 설치하지 않고 Skillshare에서 관리합니다. 나중에 같은 source와 `--name`으로 target을 추가하거나 dashboard에서 해당 plugin의 행에서 선택할 수 있으며, 그때의 source가 설치됩니다. 이런 plugin은 마지막 target을 제거해도 관리 대상으로 남습니다. `--target` 없는 `remove NAME`은 Skillshare에서 제거합니다.
+
+### 이 컴퓨터만 {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local`은 선택을 공유 config 대신 이 머신의 plugin 상태에 저장하므로 다른 머신은 공유 선택을 그대로 유지합니다. 이 머신에서는 `sync plugins`, `update --all`, `check`가 이 선택을 따르고, `list`와 `inspect`는 target에 `enabled on this machine only` 또는 `disabled on this machine only`로 표시합니다. 공유 config가 이미 선택한 값을 고르면(예: 이미 활성화된 target에 `enable --machine-local`) 이 재정의가 해제되며, 공유 config도 함께 바꾸는 일반 `enable`이나 `disable`도 마찬가지입니다. target이나 패키지를 제거해도 해제됩니다. 다른 머신이 공유 config에서 제거한 경우에는 이 머신의 다음 sync나 다른 변경 때 해제됩니다.
 
 ## 명령
 
@@ -45,18 +54,28 @@ skillshare plugin prune --target omp --dry-run
 | `update [NAME \| --all]` | source 변경 사항을 검토하고 지원되는 네이티브 업데이트 작업을 사용 |
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
+| `unpack SOURCE` | [Agent Plugin을 unpack](#unpack)하여 plugin으로 설치하는 대신, 고른 skill과 MCP 서버를 독립 리소스로 가져옴 |
 | `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
-인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하세요.
+인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
+
+`sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
+
+Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지정할 수 있습니다. `discover`는 저장소, 폴더, ref를 표시합니다. `add`는 해당 위치에서 매니페스트를 읽고 `check`와 `update`에 사용할 폴더와 ref를 저장합니다. 브랜치가 사라져도 설치된 사본은 유지됩니다. Claude ID가 바뀌면 미리보기에 두 ID를 표시하고 중복 설치를 막습니다. 설정은 자동으로 이전되지 않습니다.
+
+훅을 선언하는 Codex 플러그인을 설치하거나 업데이트하면 성공 후 `/hooks`에서 검토하라는 안내가 표시됩니다. 열려 있는 세션에 이전 오류가 계속 표시되면 세션을 재개하세요.
 
 ## 옵션
 
 | Option | 의미 |
 |---|---|
-| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `pi`, `omp`, `opencode`, `herdr-app`, `rex`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
+| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, `rex`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
 | `--plugin NAME` | source marketplace에서 plugin 하나를 선택 |
 | `--name NAME` | 추가하거나 import할 때의 논리적 패키지 이름 |
-| `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
+| `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
+| `--share` | import한 plugin의 [네이티브 ID와 marketplace](#native-ids)를 공유 config에 기록하여 다른 머신이 Agent의 marketplace에서 설치하도록 합니다(Claude 또는 Codex에서 `import`) |
+| `--accept-native` | 공유 config가 선언한 [네이티브 ID](#native-ids)를 `sync` 또는 `update`가 Agent 자체 marketplace에서 설치하도록 허용합니다. 터미널이나 대시보드에서 승인할 수 없을 때 필요합니다 |
+| `--machine-local` | `enable` 또는 `disable`을 공유 config 대신 [이 컴퓨터만](#machine-local)을 위해 plugin 상태에 저장 |
 | `--all`, `-a` | 관리되는 모든 plugin 업데이트(`update` 전용, 패키지 이름이나 `--source-ref`와 함께 사용할 수 없음) |
 | `--dry-run`, `-n` | Skillshare나 Agent 설정을 변경하지 않고 미리보기 |
 | `--source-ref REF` | `discover`, `add`, `update`를 위한 Git 브랜치, 태그, 또는 커밋. 원격 source에만 해당 |
@@ -64,12 +83,78 @@ skillshare plugin prune --target omp --dry-run
 | `--place` | 모드의 패널을 사용 중인 Herdr 레이아웃에 반드시 추가하고, 추가할 수 없으면 실패 처리(`--target herdr-app`으로 모드 하나를 `add`할 때. [Herdr app](#herdr-app) 참고) |
 | `--no-place` | Herdr 모드의 파일만 추가하고 패널은 레이아웃에 추가하지 않음(`add` 전용) |
 | `--revision ID` | 미리보기 이후 source, 설정, 또는 네이티브 inventory가 변경되었으면 적용을 거부 |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | `unpack`이 유지할 skill을 선택(`--include-skills`는 `--skills`의 별칭). [unpack할 항목 선택](#unpack-selection) 참고 |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | MCP 서버에 대해 동일(`--include-mcp`는 `--mcp`의 별칭) |
+| `--into DIR` | unpack한 skill을 받는 skills source의 하위 디렉터리(`unpack`) |
+| `--force`, `-f` | `unpack`: plugin이 소유하지 않은 skill과 서버를 교체하고 로컬 편집을 덮어씀. unpack한 plugin의 `update`와 `remove`: 로컬 편집도 덮어쓰거나 제거. 교체되거나 제거된 skill은 trash로 이동. [소유권](#unpack-ownership) 참고 |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`(`--threshold`, `-T`) | unpack한 skill의 audit 옵션(`unpack`, unpack한 plugin의 `update`). [audit](#unpack-audit) 참고 |
+| `--yes`, `-y` | command, args, URL이 바뀐 MCP 서버를 묻지 않고 적용(`unpack`, unpack한 plugin의 `update`) |
 | `--json` | 기계가 읽을 수 있는 출력. TUI를 비활성화. 실패하면 0이 아닌 코드로 종료합니다. 이미 출력한 계획이나 결과가 실패를 알려 주며, 잘못된 설정 같은 그 밖의 실패는 `{"error": "..."}`를 출력합니다 |
 | `--no-tui` | 대화형 메뉴를 비활성화. `tui: false`도 준수 |
 | `--global`, `-g` | global Skillshare config와 네이티브 사용자 scope |
 | `--project`, `-p` | project config. Claude, Antigravity, Pi, OMP, 또는 OpenCode(global로 폴백하지 않음) |
 
 JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. source URL에 자격 증명을 넣지 마세요. 실패한 변경 작업도 target별로는 성공한 결과를 반환할 수 있습니다. 어떤 target이든 실패하면 CLI는 0이 아닌 코드로 종료됩니다. 재시도하기 전에 결과를 확인하세요.
+
+## Agent Plugin unpack {#unpack}
+
+`unpack`은 [Agent Plugin](https://agent-plugins.org/specification)(루트에 `plugin.json`이 있는 source)에서 skill과 이식 가능한 MCP 서버를 꺼내 독립 리소스로 보관합니다. skill은 skills source에, MCP 서버는 `mcp.servers`에 놓이므로 일반 `skillshare sync`가 구성된 모든 Agent에 기록합니다. 네이티브 plugin으로는 설치되지 않으며, hook, command, agent, 이식할 수 없는 서버는 unpack되지 않습니다. 결과에는 건너뛴 항목으로 나열됩니다.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # plugin에 든 항목 나열
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # Agent에 전달
+```
+
+`SOURCE`는 기존 디렉터리, `owner/repo`, HTTPS Git URL 또는 GitHub `tree` 링크입니다. `--source-ref REF`로 브랜치, 태그, 커밋을 고정합니다. source에 plugin이 여러 개 있으면 `--plugin NAME`으로 하나를 고릅니다. `--name NAME`은 Skillshare가 기록할 이름을 정합니다(기본값: plugin의 이름). 같은 plugin을 같은 이름으로 다시 unpack하면 선택이 바뀌지만, 그 이름으로 다른 plugin을 unpack하는 것은 거부됩니다.
+
+선택 플래그가 없으면 `unpack`은 터미널에서 묻습니다. `--no-tui`, `--json`이 있거나 터미널이 없으면 실패하고 plugin의 skill과 서버를 출력합니다. `--dry-run`은 그 목록을 출력하고 종료합니다. 선택과 함께 `--dry-run`을 쓰면 config, skill, 서버를 쓰지 않고 항목을 미리 봅니다. `--json`은 결과(`bundle`, `items`, `skipped`, `warnings`)를 출력합니다.
+
+### unpack할 항목 선택 {#unpack-selection}
+
+skill과 MCP 서버는 따로 고릅니다. 각각 다음 중 최대 하나를 지정합니다.
+
+| 플래그 | 의미 | plugin이 나중에 추가하는 항목 |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | 지정한 항목만(include 목록) | `new upstream ... (not selected)`로 보고되며 추가되지 않음 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 지정한 항목을 뺀 모든 항목 | 다음 `update`에서 추가됨 |
+| `--all-skills` / `--all-mcp` | 모든 항목(비어 있는 exclude 목록) | 다음 `update`에서 추가됨 |
+| `--no-skills` / `--no-mcp` | 이 종류는 아무것도 선택하지 않음 | 추가되지 않음 |
+
+두 종류 중 적어도 하나는 선택해야 하며, include에 지정한 이름이 plugin에 없으면 오류입니다. 다른 선택으로 `unpack`을 다시 실행하면 새 항목이 추가되고 더 이상 선택되지 않은 항목은 제거됩니다.
+
+`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다.
+
+### 소유권과 로컬 편집 {#unpack-ownership}
+
+unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skill은 skill 메타데이터에, 서버는 이 컴퓨터의 plugin 상태에 표시됩니다(plugin의 것과 동일한 project 서버는 새로 clone한 곳에서도 소유한 것으로 인식됩니다).
+
+- plugin이 소유하지 않은 같은 이름의 skill 또는 서버가 있으면 `unpack`이 중단됩니다. `--force`로 교체할 수 있으며, 교체되는 skill은 먼저 trash로 이동하므로 복원할 수 있습니다.
+- plugin이 기록한 뒤에 편집된 skill 또는 서버는 `update`에서 건너뛰고 `modified`로 보고합니다. `update --force`는 이를 덮어쓰며, 편집된 skill은 먼저 trash로 이동합니다.
+- 서버가 실행하는 내용(command, args, URL)이 바뀌는 업데이트는 확인할 때까지 중단됩니다. 터미널에서는 Skillshare가 묻고, 그 외에는 `--yes`를 붙여 다시 실행합니다. 확인은 표시된 커밋에 적용되므로 source가 앞서 나갔다면 거부됩니다.
+- `skillshare uninstall`, `move`, skill 단위 `update`, dashboard의 SKILL.md 편집기는 unpack된 skill을 거부하고 이곳을 안내합니다. 하나를 없애려면 `unpack`으로 선택을 바꾸세요.
+
+### Audit {#unpack-audit}
+
+모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 config의 `audit.block_threshold`, 그것도 없으면 기본값입니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
+
+### 범위와 `bundles` 기록 {#unpack-bundles}
+
+`unpack`은 `-g`와 `-p`를 따릅니다. 둘 다 없으면 현재 디렉터리에 project config가 있을 때 project 모드를, 없으면 global을 사용합니다. unpack한 plugin은 해당 범위의 `config.yaml`에서 `bundles:` 아래에 기록되며([`bundles`](../targets/configuration.md#bundles) 참고), 기록한 내용은 이 컴퓨터의 state 디렉터리에서 추적됩니다.
+
+### 일상 명령 {#unpack-commands}
+
+| 명령 | unpack한 plugin에 대한 동작 |
+|---|---|
+| `plugin list`, `plugin inspect NAME` | 추가한 skill 및 서버와 함께 **Unpacked plugins (bundles)** 아래에 나열됨. `--json`에는 `bundles` 키가 있음. `plugins:` 아래에 네이티브로도 설치된 plugin은 Agent가 중복 로드할 수 있으므로 표시됨 |
+| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음 |
+| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함 |
+| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄 |
+| `sync`, `sync plugins` | `sync plugins`는 네이티브 plugin만 처리함. unpack한 skill과 서버를 전달하려면 `skillshare sync`(또는 `sync --all`)를 실행함 |
+
+`skillshare update`와 `skillshare check`는 unpack한 skill을 건드리지 않으며, 여기서 plugin 이름을 지정하면 `plugin update` 또는 `plugin check`를 쓰라는 힌트와 함께 실패합니다. dashboard에서는 [Plugins 페이지](./ui.md)에서 관리합니다.
 
 ## Target 지원
 
@@ -88,6 +173,7 @@ JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. so
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, 루트의 `plugin.json` 또는 `agy`가 허용하는 Claude 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 네이티브 활성화 상태가 확인되고 활성화된 경우에만 검토된 source를 새로고침 |
 | Grok Build | `.grok-plugin/plugin.json` 또는 Claude 매니페스트 | import/remove만 가능. 설치에는 네이티브 trust 필요 | 아니요 | 네이티브로 업데이트 |
+| Muse Code | `.muse-plugin/plugin.json`, Claude 또는 Codex 매니페스트, 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 새로고침된 스냅샷을 다시 설치. Muse에서 비활성화한 plugin은 비활성화 유지 |
 | Kimi Code | `kimi.plugin.json` 또는 `.kimi-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Hermes | `.hermes-plugin/plugin.yaml` | discovery만 가능 | 아니요 | 자동화되지 않음 |
 | Devin | `.devin-plugin/plugin.json` | discovery만 가능 | 아니요 | 자동화되지 않음 |
@@ -98,7 +184,7 @@ Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 C
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, 그리고 `data_dir`가 있는 `muse`(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
 
 ```yaml
 targets:
@@ -113,6 +199,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 [`cli`](/docs/reference/targets/configuration#agent-config-dir)가 설정된 계정은 대신 그 호환 CLI(예: Pi 계정의 `omo`)를 같은 config 디렉터리에 대해 실행합니다. Pi 계정은 `SENPI_CODING_AGENT_DIR`와 `OMO_CODING_AGENT_DIR`도 설정합니다. Pi의 fork는 `PI_CODING_AGENT_DIR`보다 이 두 변수를 먼저 읽기 때문입니다. CLI를 찾을 수 없으면 작업이 실패하며, Skillshare가 Agent 자체 CLI로 대신 실행하지는 않습니다.
+
+Muse 계정은 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)가 있으면 plugin target이 됩니다. Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관하는데 `config_dir`은 이 위치를 포함하지 않으므로, Skillshare는 `config_dir`과 `data_dir`의 상위 폴더를 각각 `XDG_CONFIG_HOME`과 `XDG_DATA_HOME`으로 설정해 `muse`를 실행합니다. `data_dir`이 없는 Muse 계정에는 plugin이 없습니다. 그 계정의 Muse가 사용자 자신의 plugin 저장소를 함께 쓰게 되기 때문입니다.
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+그 Muse를 `XDG_CONFIG_HOME=~/muse-config`와 `XDG_DATA_HOME=~/muse-data`로 실행한다면 `config_dir: ~/muse-config/muse`와 `data_dir: ~/muse-data/muse`로 설정하세요.
+
+Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가리키면 `muse` target은 차단됩니다. 계정의 plugin을 사용자 자신의 것으로 관리하게 되기 때문입니다. 사용자 자신의 Muse plugin을 관리하려면 이 변수가 없는 셸에서 Skillshare를 실행하세요.
 
 계정은 자신이 속한 Agent의 작업을 그대로 수행하면서 바인딩은 자기 이름으로 따로 관리하므로, 한 계정에는 plugin을 설치하고 다른 계정에는 설치하지 않을 수 있습니다. 계정은 global scope에만 존재합니다. 프로젝트의 plugin은 특정 계정이 아니라 프로젝트에 속합니다. `--target`과 `--from`은 계정 이름을 받으며, 터미널 선택기와 대시보드의 Plugins 페이지는 이를 Agent 옆에 나열합니다.
 
@@ -277,7 +377,7 @@ Skillshare는 패키지를 실행하지 않고 읽기 때문에, 이 탭은 설�
 
 Pi로 동기화하는 프로젝트도 프로젝트 페이지에 같은 탭이 있습니다. 프로젝트 설정을 전역 설정 위에 적용했을 때 각 패키지가 무엇을 선택하는지 보여 주며, `pi (global)`에서 상속한 것인지 프로젝트 재정의인지 표시합니다. 스위치는 규칙을 프로젝트의 `.pi/settings.json`에만 저장하며, `pi config`와 같은 방식으로 씁니다. 전역 패키지에는 지정한 파일만 바꾸는 프로젝트 항목 `{"source": ..., "autoload": false, "extensions": [...]}`이 추가되고 전역 항목은 그대로 유지됩니다. 로컬 소스는 `.pi` 기준 상대 경로로, npm 또는 git 소스는 전역 설정에 적힌 그대로 씁니다. 이런 항목의 마지막 프로젝트 규칙을 제거하면 이전 등록의 filters가 활성화되지 않을 때만 항목을 제거하고, 그렇지 않으면 빈 winning override를 유지합니다. 명시적인 JSON `false`만 delta이며 `autoload: null`은 `false`가 아닙니다. 대응하는 전역 항목이 없고 `autoload: false`인 프로젝트 항목은 `+`로 지정한 파일만 로드합니다. 파일과 그 `.pi` 폴더는 적용할 때만 만들어집니다. 전역 설정과 Pi의 `trust.json`은 절대 쓰지 않으며, Skillshare가 대신 프로젝트를 신뢰하지도 않습니다. Pi는 프로젝트를 신뢰할 때만 프로젝트 설정을 사용합니다. 자격 증명이나 쿼리가 있는 전역 소스는 프로젝트에 복사하지 않으므로 그 패키지는 프로젝트에서 읽기 전용이며, 프로젝트 설정에 Skillshare가 읽을 수 없는 항목이 있으면 모든 패키지가 읽기 전용입니다. 적용 중에는 프로젝트 파일에 대한 Pi의 잠금을 유지하고, 쓰기 직전에 두 설정 파일과 패키지를 다시 확인합니다. Pi 자체의 `extensions` 폴더에 있는 extension([extras](./extras.md)가 그곳에 연결한 파일 포함)은 변경할 위치와 함께 읽기 전용으로 표시됩니다. 프로젝트는 자체 폴더(Pi는 프로젝트를 신뢰할 때만 읽음)와 전역 폴더를 표시합니다.
 
-OpenCode v1은 관리되는 entry 파일을, v2는 패키지 디렉터리를 `opencode.json` 또는 기존의 `opencode.jsonc`에 file URL로 등록하며, 주석과 관련 없는 항목은 유지합니다. Version 1은 `plugin`을 사용하고, version 2는 `plugins`를 사용합니다. `XDG_CONFIG_HOME`과 절대 경로의 global `OPENCODE_CONFIG`를 준수합니다. 모호하거나 지원되지 않는 override는 거부됩니다. Skillshare가 버전의 스키마를 선택할 수 있도록 OpenCode는 PATH에 있어야 합니다. [`hooks`](./hooks.md)가 같은 `plugins` 배열에 등록하는 v2 디렉터리 패키지(`plugins/skillshare-NAME`)는 hooks에 속하며, `plugin list`와 `plugin import`에는 표시되지 않습니다.
+OpenCode v1은 관리되는 entry 파일을, v2는 패키지 디렉터리를 `opencode.json` 또는 기존의 `opencode.jsonc`에 file URL로 등록하며, 주석과 관련 없는 항목은 유지합니다. Version 1은 `plugin`을 사용하고, version 2는 `plugins`를 사용합니다. `XDG_CONFIG_HOME`과 절대 경로의 global `OPENCODE_CONFIG`를 준수합니다. 모호하거나 지원되지 않는 override는 거부됩니다. Skillshare는 OpenCode CLI에 버전을 물어 스키마를 선택합니다. 대상은 [`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli)가 지정한 CLI, 없으면 PATH의 `opencode`, 그것도 없으면 OpenCode Desktop에 포함된 CLI입니다. [`hooks`](./hooks.md)가 같은 `plugins` 배열에 등록하는 v2 디렉터리 패키지(`plugins/skillshare-NAME`)는 hooks에 속하며, `plugin list`와 `plugin import`에는 표시되지 않습니다.
 
 로컬 OpenCode v1 source에는 빌드된 entry(`main`, 문자열 root export, 또는 `index.js`)가 필요합니다. v2는 디렉터리 로더를 사용하며, `name`과 문자열 root 또는 `./server` export, 또는 루트의 `server`/`index` 파일(`.ts`, `.tsx`, `.js`)이 필요합니다. `--entry`는 v2 디렉터리 로딩을 변경하지 않습니다. 조건부·폴백 server export는 거부합니다. `@opencode-ai/plugin`과 `@opencode/plugin` 모두 OpenCode 패키지를 식별합니다. manifest와 의존성 요구사항은 변경하지 않습니다. Skillshare는 빌드 스크립트를 실행하거나 source에 의존성을 설치하지 않습니다. 등록되었다고 해서 모듈이 성공적으로 로드되었다는 증거는 아닙니다. 다시 로드한 후 OpenCode를 확인하세요.
 
@@ -309,6 +409,8 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 
 Copilot과 Antigravity CLI 설치는 검토된 로컬 스냅샷을 사용합니다. import된 항목은 재설치를 위한 검토된 source가 없습니다: 제거 후에는 네이티브 클라이언트에서 설치하고 다시 sync하세요. Grok도 설치/재설치 전에 네이티브 trust가 필요합니다. Skillshare는 네이티브 trust 승인 플래그를 절대 제공하지 않습니다.
 
+Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse plugins remove`로 제거하며, 이때 plugin의 데이터 폴더는 남습니다. Muse는 manifest를 하나만 읽으며 순서는 Agent Plugins 루트 `plugin.json`, `.muse-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`입니다. Claude 또는 Codex 패키지에서는 skills, commands, hooks, MCP 서버를 실행하므로, 이 중 어느 것도 없는 패키지는 Muse에 제공되지 않습니다. skills와 commands는 plugin을 설치하면 바로 동작합니다. hooks, MCP 서버, agent 정의는 `muse plugins approve`를 실행하기 전까지 꺼져 있으며, Skillshare는 이 명령을 절대 실행하지 않습니다. 패키지가 바뀌면 승인된 항목도 다시 검토 상태로 돌아갑니다. Muse는 MCP 서버가 stdio가 아니거나 `env`를 설정한 plugin을 거부하며, 오류에는 이유를 보여 주는 `muse plugins validate` 명령이 표시됩니다.Muse plugin 이름은 소문자이므로, 다른 이름의 패키지는 차단됩니다. Muse에 사용자 자신의 폴더에서 설치한 같은 이름의 plugin이 이미 있으면 Skillshare는 그 위에 설치하거나 제거하지 않고 그대로 둡니다. Muse에서 비활성화한 plugin은 업데이트 후, 또는 `manage`나 소스 변경으로 교체된 후에도 비활성화된 상태로 유지됩니다. Muse의 project scope는 여전히 사용자 자신의 plugin 저장소에 설치하므로, Muse plugin은 global 전용입니다.
+
 ## 호환성과 경계
 
 - Claude는 자체 네이티브 `.claude-plugin/plugin.json` 패키지를 요구합니다.
@@ -323,7 +425,7 @@ Copilot과 Antigravity CLI 설치는 검토된 로컬 스냅샷을 사용합니�
 - Codex의 네이티브 project 설치는 이 adapter에서 제공되지 않습니다. global Codex 설치에 대해서는 sync 선택이 여전히 동작합니다.
 - Codex에는 update 명령이 없으므로, 업데이트는 갱신된 스냅샷에서 플러그인을 다시 add합니다. add는 항상 플러그인을 활성화하므로 Codex에서 비활성화된 플러그인은 건너뜁니다. Import한 Codex 플러그인은 `codex plugin marketplace upgrade NAME`으로 업데이트되며, 이는 Codex가 해당 마켓플레이스에서 설치한 모든 플러그인을 다시 설치합니다. Codex도 시작할 때 같은 작업을 합니다.
 - 업데이트는 실패한 Target과 이유를 보고하고 정상 Target은 계속 처리합니다. 의도적으로 건너뛴 항목은 이후 sync까지 보류됩니다. 드라이런은 전체 계획을 출력하며 실패 시 0이 아닌 코드로 종료합니다. 분리된 실패에는 JSON으로 `failed: true`가 표시됩니다.
-- import된 plugin은 원래의 marketplace identity를 유지합니다. `check`는 source가 없는 import된 plugin에 대해 release 가능 여부를 추론할 수 없습니다. 단, Pi의 npm 패키지는 npm에서 확인합니다. import한 Claude 또는 Codex plugin의 네이티브 marketplace가 사라지면 sync와 update는 해당 Target을 건너뛰고 이유를 알려 줍니다. 새 머신은 같은 이름의 marketplace가 있어도 명시적인 로컬 가져오기가 필요합니다. Agent에서 marketplace를 복원하거나, 해당 Target을 제거한 뒤 source에서 plugin을 다시 추가하세요. Skillshare는 import된 plugin을 임의로 다른 source로 옮기지 않습니다.
+- import된 plugin은 원래의 marketplace identity를 유지합니다. `check`는 source가 없는 import된 plugin에 대해 release 가능 여부를 추론할 수 없습니다. 단, Pi의 npm 패키지는 npm에서 확인합니다. import한 Claude 또는 Codex plugin의 네이티브 marketplace가 사라지면 sync와 update는 해당 Target을 건너뛰고 이유를 알려 줍니다. 새 머신은 같은 이름의 marketplace가 있어도 명시적인 로컬 가져오기가 필요합니다. 단, binding이 [native ID](#native-ids)를 선언한 경우는 예외입니다. Agent에서 marketplace를 복원하거나, 해당 Target을 제거한 뒤 source에서 plugin을 다시 추가하세요. Skillshare는 import된 plugin을 임의로 다른 source로 옮기지 않습니다.
 - Skillshare는 관리하는 Claude/Codex plugin마다 marketplace를 하나 등록하고 `skillshare-<plugin>-<hash>`로 이름을 붙입니다(이전 설치는 `skillshare-<hash>`를 유지). plugin을 제거하거나 제외하면 plugin이 이미 없더라도 그 marketplace도 제거하며, 실패한 정리는 다음 sync에서 다시 시도합니다. marketplace가 사라졌다면 update가 다시 등록합니다. 다른 경로에 있는 같은 이름의 등록과 import된 plugin의 marketplace는 건드리지 않습니다. 스냅샷과 네이티브 캐시는 유지됩니다.
 - 이 등록은 user 설정이든 project 설정이든 이 머신의 Skillshare 상태 디렉터리를 가리킵니다. Git이나 dotfile 관리 도구로 Agent 설정을 공유하면 다른 머신에는 없는 경로가 함께 옮겨집니다. 각 머신에서 source로부터 plugin을 추가하세요.
 - Claude는 skills 디렉터리에서 plugin manifest가 있는 skill 폴더도 `<name>@skills-dir`라는 plugin으로 읽으며, 같은 이름의 plugin은 하나만 불러옵니다. 같은 이름의 Claude plugin을 추가하면 미리보기에서 이를 알려 줍니다. 둘 중 하나의 이름을 바꾸거나 제거할 때까지 Claude는 plugin을 불러오고 skill 폴더는 건너뜁니다.
@@ -355,13 +457,13 @@ plugins:
         omp: {imported: true}
 ```
 
-네이티브 ID, 검토한 commit/digest/version, Pi 등록 참조와 대기 작업은 `<StateDir>/plugins/<config-path-hash>/state.json`(로컬 형식 version 1)에 저장합니다. StateDir는 기기마다 따로 유지하세요. 상태는 설정 파일의 **절대 경로**로 구분됩니다. 프로젝트나 설정을 이동하거나 이름을 바꾸면 새 상태 영역이 생기며 이전 설치는 추적하거나 정리하지 않습니다. 이동 전에 이전 설정으로 제거하거나 새 위치에서 명시적으로 관리·가져오세요.
+네이티브 ID, 검토한 commit/digest/version, Pi 등록 참조, 대기 작업, [이 컴퓨터만의 선택](#machine-local)은 `<StateDir>/plugins/<config-path-hash>/state.json`(로컬 형식 version 1)에 저장합니다. StateDir는 기기마다 따로 유지하세요. 상태는 설정 파일의 **절대 경로**로 구분됩니다. 프로젝트나 설정을 이동하거나 이름을 바꾸면 새 상태 영역이 생기며 이전 설치는 추적하거나 정리하지 않습니다. 이동 전에 이전 설정으로 제거하거나 새 위치에서 명시적으로 관리·가져오세요.
 
 sync, 일반 update, 검증, 실패와 재시도는 공유 선언을 바꾸지 않습니다. `update --source-ref`는 ref가 달라질 때만 선언을 변경합니다. 읽기는 로컬 작업 잠금 아래 레거시 증거를 저장하며 공유 YAML은 바꾸지 않습니다. 다른 작업이 잠금을 보유하면 해당 작업이나 다음 읽기에 저장을 맡깁니다. add, import, 선택, remove는 필요한 선언 변경을 저장하고 외부 변경을 감지합니다. 동시 Syncthing 편집을 병합하지는 않습니다.
 
 소스 검토와 commit 고정은 **기기별**입니다. 브랜치 ref는 해당 기기의 설치·업데이트 시점에 해석되므로 비대화형 sync가 다른 기기에서 검토한 것보다 새로운 commit을 설치할 수 있습니다. ref 변경도 기기별로 해석합니다. 모든 기기에서 같은 버전을 쓰려면 `source_ref`에 commit SHA를 지정하세요. 로컬 소스 경로도 각 기기에 있어야 합니다.
 
-native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되며 sync가 건너뜁니다. 네이티브 클라이언트에서 설치한 뒤 `plugin import LOCAL-ID --from TARGET --name NAME`을 실행하세요. 기존 소스 선언으로 가져오면 로컬 기록만 만들고 다른 기기의 소스나 설치를 바꾸지 않습니다. 검토한 소스의 동일 ID를 다시 가져와도 소스를 유지합니다. 명시적인 Pi `add npm:PACKAGE`는 설치 방법을 공유하고 Pi가 스크립트를 실행합니다. npm import는 native-only 선언을 만듭니다.
+native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되며 sync가 건너뜁니다. 네이티브 클라이언트에서 설치한 뒤 `plugin import LOCAL-ID --from TARGET --name NAME`을 실행하거나, [native ID](#native-ids)를 선언해 sync가 설치하게 하세요. 기존 소스 선언으로 가져오면 로컬 기록만 만들고 다른 기기의 소스나 설치를 바꾸지 않습니다. 검토한 소스의 동일 ID를 다시 가져와도 소스를 유지합니다. 명시적인 Pi `add npm:PACKAGE`는 설치 방법을 공유하고 Pi가 스크립트를 실행합니다. npm import는 native-only 선언을 만듭니다.
 
 가져오기는 원격 소스를 다운로드하지 않습니다. 직접 작성한 원격 소스 설정에 `plugin:`이 없다면 가져오기 전에 네이티브 패키지 이름을 `plugin:`에 지정하세요. 그러면 오프라인으로 패키지의 일치 여부를 확인할 수 있습니다. `plugin add`로 만든 설정에는 이 이름이 이미 기록되어 있습니다. 로컬 디렉터리 설정은 로컬에서 탐색할 수 있습니다.
 
@@ -372,6 +474,48 @@ native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되
 가져오기를 반복해도 공유 의도를 다시 쓰지 않습니다. 정리가 실패하면 다음 sync에서 재시도할 로컬 기록을 유지합니다. 이전 바이너리는 버전이 지정된 선언 필드를 알지 못하므로 v2를 쓸 수 없습니다.
 
 공유된 소스 관리 대상의 소스가 바뀌면 `plugin sync NAME`(또는 `plugin update NAME`)이 이전 설치 정리와 교체를 함께 검토합니다. OMP runtime link는 같은 계획에서 이전 설치가 정확히 그 링크를 소유함을 검증한 경우에만 해제 예정으로 취급합니다. 정리를 마친 뒤 교체본을 설치합니다. OMP는 새 소스를 먼저 다운로드하고 확인하므로, 소스를 읽을 수 없으면 이전 설치는 그대로 남습니다. 공유 cache와 플러그인 설정은 유지합니다. 다른 소유자의 링크, 실제 디렉터리, 소유권 충돌은 계속 교체를 차단합니다. 정리나 설치가 실패하면 sync를 다시 실행해 남은 로컬 작업을 재시도하세요.
+
+### 머신 간에 공유하는 네이티브 ID {#native-ids}
+
+Agent 자체 marketplace에서 설치한 Claude 또는 Codex plugin은 모든 머신에서
+같은 ID(예: `name@claude-plugins-official`)를 가집니다. binding에 소스 대신 이 ID를 선언하면
+새 머신이 네이티브로 설치합니다.
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native`는 Agent의 plugin ID이며 `NAME@MARKETPLACE` 형식입니다. `marketplace`는 선택 사항으로,
+GitHub `owner/repo` 또는 Git URL입니다. 이 머신에 marketplace가 아직 없으면 sync가 여기서
+marketplace를 추가합니다. 생략하면 marketplace가 없는 머신은 해당 이름을 알려 주는 메시지와 함께
+차단됩니다. `native` binding에는 소스 필드가 없습니다. Claude binding은 global과 project config
+모두에서 동작하고, Codex에는 프로젝트 설치가 없으므로 Codex binding은 global 전용입니다.
+
+Skillshare는 Agent의 marketplace에서 설치한 plugin을 검토하지 않습니다. 그래서 sync는
+승인된 경우에만 선언된 네이티브 ID를 설치합니다. 터미널 wizard와 대시보드의 Plugins 페이지는
+보여 준 계획을 적용할 때 이를 승인한 것으로 봅니다. `--no-tui`, `--json`, `sync --all --plugins`는
+안내를 남기고 건너뛰며, `skillshare plugin sync --accept-native`를 실행할 때까지 설치하지 않습니다.
+plugin이 이미 설치된 머신은 아무것도 실행하지 않고 기록만 합니다.
+
+이 선언을 작성하려면 Agent에 plugin을 설치한 다음 `--share`로 import하세요.
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+import는 Agent 자체 목록에서 marketplace를 추가한 위치를 읽어 binding의 소스를
+`native`와 `marketplace`로 바꿉니다. 로컬 폴더에서 추가했거나 ref에 고정된 marketplace는
+다른 머신이 같은 방식으로 추가할 수 없으므로 거부됩니다. 이전 소스에서 plugin을 설치한 머신은
+다음 승인된 sync에서 네이티브 설치로 전환됩니다. 소스 설치를 제거한 뒤 네이티브 ID를 설치합니다.
+그때까지는 소스 설치를 유지합니다. 같은 패키지 이름으로 다른 ID를 import한 머신도 같은 방식으로 전환되며, 계획에는 네이티브 설치보다 먼저 그 로컬 설치의 제거가 표시됩니다. marketplace를 먼저 추가해야 하면 계획에 추가할 소스가 표시됩니다. 대시보드의 import 대화상자에도 같은 선택이
+체크박스로 있습니다.
 
 공유 소스 설정이 바뀌어도 로컬 가져오기는 유지합니다. 이 기기를 공유 소스로 전환하려면 다음을 실행하세요.
 

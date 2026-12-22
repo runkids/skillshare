@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDownToLine,
-  Bot,
   ChevronDown,
   ChevronRight,
   CircleCheck,
@@ -15,7 +14,6 @@ import {
   Import,
   Minus,
   Plus,
-  Puzzle,
   RefreshCw,
   Square,
   SquareCheck,
@@ -24,7 +22,6 @@ import {
 } from 'lucide-react';
 import { api, formatTokenK, type SyncResponse } from '../api/client';
 import AgentIcon from '../components/AgentIcon';
-import AgentStack from '../components/AgentStack';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
 import SyncChangesDialog, { type SyncChangesTarget } from '../components/sync/SyncChangesDialog';
@@ -38,7 +35,7 @@ import { useStuck } from '../hooks/useStuck';
 import Spinner from '../components/Spinner';
 import Tooltip from '../components/Tooltip';
 import { useToast } from '../components/Toast';
-import { hookMessage, rootName } from '../components/hooks/hooksView';
+import { hookMessage } from '../components/hooks/hooksView';
 import MCPNotices from '../components/mcp/MCPNotices';
 import MCPBudgetWarnings from '../components/context/MCPBudgetWarnings';
 import { describeMessage, mcpClient } from '../components/mcp/mcpView';
@@ -48,15 +45,18 @@ import {
   receivesSkill,
   tally,
   extraGroups,
+  forceFixes,
   groupByFolder,
   groupInSync,
   HOOKS_CHANGED,
   reviewSyncConfig,
   MCP_CHANGED,
   otherWarnings,
+  projectLabels,
   resourceGroups,
   runSync,
   skippedHintKeys,
+  sharedTopFolder,
   shortSkillName,
   syncItems,
   type ChangeRow,
@@ -67,7 +67,10 @@ import {
 } from '../components/sync/syncView';
 import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
+import SyncTargets from '../components/sync/SyncTargets';
+import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
+import PathOverlapNotice from '../components/sync/PathOverlapNotice';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
 import SyncError from '../components/sync/SyncError';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
@@ -76,9 +79,11 @@ import { joinList } from '../components/targets/targetView';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { formatAgentDisplayName, formatTrackedRepoName } from '../lib/resourceNames';
+import { projectOf } from '../lib/resourceGrouping';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import {
   useDiffQuery,
+  useExtrasDiffQuery,
   useHooksQuery,
   useMcpOverBudget,
   useMcpQuery,
@@ -118,6 +123,18 @@ const PART_LABEL: Record<Part, string> = {
   mcp: 'MCP',
   hooks: 'Hooks',
 };
+// What exists only in targets, named by its kind when it is all one kind.
+const LOCAL_KEY = {
+  skill: 'sync.localIn.skill',
+  agent: 'sync.localIn.agent',
+  item: 'sync.localIn.item',
+} as const;
+const localKind = (items: { kind?: string }[]) =>
+  items.every((i) => i.kind === 'agent')
+    ? 'agent'
+    : items.some((i) => i.kind === 'agent')
+      ? 'item'
+      : 'skill';
 const PARTS = Object.keys(PART_LABEL) as Part[];
 const ALL_PARTS = new Set(PARTS);
 /** A section shows this many entries before a Show more row; a folder with more starts closed. */
@@ -198,13 +215,18 @@ export default function SyncPage() {
   const { toast } = useToast();
   const targets = useSyncedTargetsQuery();
   const diff = useDiffQuery();
-  const extras = useQuery({
-    queryKey: queryKeys.extrasDiff(),
-    queryFn: () => api.diffExtras(),
-    staleTime: staleTimes.extras,
-  });
+  const extras = useExtrasDiffQuery();
   const mcp = useMcpQuery({ staleTime: staleTimes.extras });
   const hooks = useHooksQuery({ staleTime: staleTimes.extras });
+  // Only to name the projects MCP and hooks files belong to, so they are read once a change has one.
+  const projectList = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => api.listProjects(),
+    staleTime: staleTimes.targets,
+    enabled: [...(mcp.data?.plan?.changes ?? []), ...(hooks.data?.plan?.changes ?? [])].some(
+      (c) => c.root,
+    ),
+  });
   const log = useQuery({
     queryKey: queryKeys.log('ops', 20, { cmd: 'sync' }),
     queryFn: () => api.listLog('ops', 20, { cmd: 'sync' }),
@@ -221,6 +243,8 @@ export default function SyncPage() {
   const [collecting, setCollecting] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState('');
+  // A skill listing key sync could not write; the rest of the sync ran.
+  const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
@@ -321,16 +345,47 @@ export default function SyncPage() {
       ? formatTrackedRepoName(relPaths.get(r.name) ?? r.name.replace(/__/g, '/'))
       : r.name;
   // A filter narrows what is listed; Sync still writes every target.
-  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap((i) => i.targets)))]
+  // An MCP or hooks row names its Agent and keeps its project apart, as the root it is declared
+  // under; read it as that project's target, `<project>@<tool>`, so it shows and filters as one.
+  // Each root's label is unique, so two folders of the same name stay two scopes.
+  const labels = projectLabels(
+    PARTS.flatMap((p) => items[p].flatMap((i) => (i.group.root ? [i.group.root] : []))),
+    projectList.data?.projects ?? [],
+  );
+  const targetsOf = (i: SyncItem) =>
+    i.group.root ? i.targets.map((n) => `${labels.get(i.group.root!)}@${n}`) : i.targets;
+  // MCP files are named by client, which can differ from the target's name.
+  const mcpTarget = (name: string) => {
+    const at = name.lastIndexOf('@') + 1;
+    return name.slice(0, at) + mcpClient(name.slice(at));
+  };
+  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap(targetsOf)))]
     .filter((name) => targetList.some((x) => x.name === name))
     .sort();
+  // With project targets the filter also offers each scope, valued '<project>@' ('@' for global)
+  // as byTargetOrProject keys them; target names never end with '@', so the two cannot clash.
+  // Scopes come from every change the filter can show, not only from targets: a folder added for
+  // MCP alone has no target, and an MCP file is named by its client.
+  const filterScopes = [
+    ...new Set(
+      PARTS.filter((p) => p !== 'extra').flatMap((p) =>
+        items[p].flatMap((i) => targetsOf(i).map(projectOf)),
+      ),
+    ),
+  ].sort();
+  const scoped = filterScopes.some(Boolean);
   // A target that no longer has changes (after a sync) drops out of the filter.
-  const only = filterNames.includes(filter) ? filter : '';
+  const only =
+    filterNames.includes(filter) || (scoped && filterScopes.some((s) => `${s}@` === filter))
+      ? filter
+      : '';
   const visible = (i: SyncItem) =>
     !only ||
     (i.group.part !== 'extra' &&
-      (i.targets.includes(only) ||
-        (i.group.part === 'mcp' && i.targets.includes(mcpClient(only)))));
+      (only.endsWith('@')
+        ? targetsOf(i).some((n) => `${projectOf(n)}@` === only)
+        : targetsOf(i).includes(only) ||
+          (i.group.part === 'mcp' && targetsOf(i).includes(mcpTarget(only)))));
   const isOpen = (key: string, byDefault: boolean) => expanded[key] ?? byDefault;
   const flip = (key: string, byDefault: boolean) =>
     setExpanded((e) => ({ ...e, [key]: !(e[key] ?? byDefault) }));
@@ -345,11 +400,16 @@ export default function SyncPage() {
   const sync = async () => {
     setRunning(true);
     setRunError('');
+    setListingError('');
     setOutcome(null);
     setFailures([]);
     setWritten(0);
     try {
-      const { resources: result, failures: failed } = await runSync({
+      const {
+        resources: result,
+        failures: failed,
+        listingError: listingFailed = '',
+      } = await runSync({
         resources:
           parts.has('skill') && parts.has('agent')
             ? 'both'
@@ -364,8 +424,10 @@ export default function SyncPage() {
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
+      else if (listingFailed) toast(t('sync.listing.failed'), 'warning');
       else {
         setWritten(count);
         toast(t('sync.toast.done'), 'success');
@@ -390,7 +452,7 @@ export default function SyncPage() {
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
   // Force shows where it matters: an edited copy, or a failure it would fix.
-  const showForce = edited > 0 || force || failures.some((f) => f.conflict);
+  const showForce = edited > 0 || force || failures.some(forceFixes);
   const lastFailed = !outcome && !!last && last.status !== 'ok';
   const lastFailedNames: string[] = Array.isArray(last?.args?.failed_targets)
     ? last.args.failed_targets
@@ -478,7 +540,7 @@ export default function SyncPage() {
         {g.project && (
           <span className="ss-tag shrink-0" title={g.project}>
             {g.part === 'hooks'
-              ? rootName(g.project)
+              ? labels.get(g.project)
               : t('sync.mcp.offList', { project: shortenHome(g.project) })}
           </span>
         )}
@@ -490,9 +552,7 @@ export default function SyncPage() {
             {shortenHome(g.path)}
           </span>
         )}
-        {g.part !== 'extra' && (
-          <AgentStack targets={i.targets} max={5} showRest iconSize={14} className="shrink-0" />
-        )}
+        {g.part !== 'extra' && <SyncTargets targets={targetsOf(i)} />}
         <span className="flex w-4 shrink-0 justify-center text-ink-3">
           {changes && <ChevronRight size={16} />}
         </span>
@@ -554,13 +614,7 @@ export default function SyncPage() {
                 <span className="flex-1 truncate text-ink-2">
                   <Tally marks={tally(inFolder.map(({ i }) => i.row))} />
                 </span>
-                <AgentStack
-                  targets={[...new Set(inFolder.flatMap(({ i }) => i.targets))]}
-                  max={5}
-                  showRest
-                  iconSize={14}
-                  className="shrink-0"
-                />
+                <SyncTargets targets={[...new Set(inFolder.flatMap(({ i }) => i.targets))]} />
                 <span className="w-4 shrink-0" />
               </button>
               <Reveal open={isOpenNow}>
@@ -608,37 +662,35 @@ export default function SyncPage() {
       )),
       ...(outcome?.context_cost?.warnings ?? []).map((w) => (
         <div key={`budget:${w.type}/${w.target}`} className="ss-note warn !items-center">
-          <Gauge size={16} className="!mt-0 self-start" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span>
-              <b>{t(w.type === 'always_loaded' ? 'sync.budget.always' : 'sync.budget.onDemand')}</b>{' '}
-              <span className="text-ink-2">
-                {t('sync.budget.detail', {
-                  actual: formatTokenK(w.actual),
-                  budget: formatTokenK(w.budget),
-                  target: w.target,
-                })}
-                {w.unused &&
-                  ` ${t(plural('sync.budget.unused', w.unused.unused_skills), {
-                    count: w.unused.unused_skills,
-                    days: w.unused.days,
-                    tokens: formatTokenK(w.unused.unused_tokens),
-                  })}`}
-              </span>
+          <Gauge size={16} className="!mt-0" />
+          <span className="min-w-0 flex-1">
+            <b className="text-warn">
+              {t(w.type === 'always_loaded' ? 'sync.budget.always' : 'sync.budget.onDemand')}
+            </b>{' '}
+            <span className="text-ink-2">
+              {t('sync.budget.detail', {
+                actual: formatTokenK(w.actual),
+                budget: formatTokenK(w.budget),
+                target: w.target,
+              })}
+              {w.top_offenders.length > 0 &&
+                ` ${t('sync.budget.mcpBiggest', {
+                  names: joinList(
+                    w.top_offenders
+                      .slice(0, 3)
+                      .map((o) => `${shortSkillName(o.name)} ${formatTokenK(o.tokens)}`),
+                    locale,
+                  ),
+                })}`}
+              {w.unused &&
+                ` ${t(plural('sync.budget.unused', w.unused.unused_skills), {
+                  count: w.unused.unused_skills,
+                  days: w.unused.days,
+                  tokens: formatTokenK(w.unused.unused_tokens),
+                })}`}
             </span>
-            {w.top_offenders.length > 0 && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-ink-3">{t('sync.budget.largest')}</span>
-                {w.top_offenders.slice(0, 3).map((o) => (
-                  <span key={o.name} className="ss-tag max-w-full gap-1.5 font-mono" title={o.name}>
-                    <span className="truncate">{shortSkillName(o.name)}</span>
-                    <span className="text-ink-3">{formatTokenK(o.tokens)}</span>
-                  </span>
-                ))}
-              </span>
-            )}
           </span>
-          <Link to="/context" className="ss-btn sm shrink-0">
+          <Link to="/context" className="shrink-0 font-semibold">
             {t('sync.budget.analyze')}
           </Link>
         </div>
@@ -649,18 +701,8 @@ export default function SyncPage() {
       outcome?.shared_names?.length ? (
         <SharedNameNotices key="shared" items={outcome.shared_names} />
       ) : null,
-      outcome?.path_overlap ? (
-        <div key="overlap" className="ss-note warn !items-center">
-          <TriangleAlert size={16} />
-          <span className="flex-1">
-            {t(plural('sync.pathOverlap', outcome.path_overlap), {
-              count: outcome.path_overlap,
-            })}
-          </span>
-          <Link to="/doctor" className="ss-btn sm">
-            {t('sync.openDoctor')}
-          </Link>
-        </div>
+      outcome?.path_overlaps?.length ? (
+        <PathOverlapNotice key="overlap" items={outcome.path_overlaps} />
       ) : null,
     ].filter(Boolean),
     agent: [],
@@ -707,17 +749,24 @@ export default function SyncPage() {
     const on = parts.has(p);
     if (!list.length && !notes.length) return null;
     const n = list.filter((i) => i.row.counts).length;
+    // A part with only notices (say, the budget warning after a sync) has nothing a box could
+    // leave out; one already left out keeps its box so it can be turned back on.
+    const choosable = !on || items[p].length > 0 || (p === 'mcp' && allConfig.migrationOnly);
     return (
       <section key={p} className="flex flex-col gap-2.5">
         <div className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Checkbox
-            size="sm"
-            label={PART_LABEL[p]}
-            className="text-[15px] font-semibold"
-            checked={on}
-            disabled={running}
-            onChange={() => setOff((s) => toggle(s, p) as Set<Part>)}
-          />
+          {choosable ? (
+            <Checkbox
+              size="sm"
+              label={PART_LABEL[p]}
+              className="text-[15px] font-semibold"
+              checked={on}
+              disabled={running}
+              onChange={() => setOff((s) => toggle(s, p) as Set<Part>)}
+            />
+          ) : (
+            <span className="text-[15px] font-semibold">{PART_LABEL[p]}</span>
+          )}
           {n > 0 && (
             <span className="text-[13px] text-ink-3">
               {t(plural('sync.changes', n), { count: n })}
@@ -764,7 +813,7 @@ export default function SyncPage() {
       <Tally marks={total} />
     </span>
   );
-  const filterSelect = filterNames.length > 1 && (
+  const filterSelect = filterNames.length + (scoped ? filterScopes.length : 0) > 1 && (
     <Select
       // Beside the pill buttons, the field takes their corners and padding, whatever the theme sets.
       className="min-w-36 [&_.ss-inp]:rounded-btn [&_.ss-inp]:px-3.5"
@@ -773,11 +822,32 @@ export default function SyncPage() {
       onChange={setFilter}
       options={[
         { value: '', label: t('sync.filter.all') },
-        ...filterNames.map((name) => ({
-          value: name,
-          label: name,
-          icon: <AgentIcon target={name} size={14} />,
-        })),
+        ...filterScopes.flatMap((s) => {
+          const names = filterNames.filter((name) => projectOf(name) === s);
+          return [
+            ...(scoped
+              ? [
+                  {
+                    value: `${s}@`,
+                    label: s || t('resources.targets.global'),
+                    mono: Boolean(s),
+                    icon: s ? <Folder size={14} /> : <Globe size={14} />,
+                    trailing:
+                      names.length > 0
+                        ? t(plural('sync.localIn.targets', names.length), { count: names.length })
+                        : undefined,
+                    separated: true,
+                  },
+                ]
+              : []),
+            ...names.map((name) => ({
+              value: name,
+              label: s ? name.slice(s.length + 1) : name,
+              triggerLabel: name,
+              icon: <AgentIcon target={name} size={14} />,
+            })),
+          ];
+        }),
       ]}
     />
   );
@@ -942,6 +1012,7 @@ export default function SyncPage() {
           force={force}
           onForce={() => setForce(true)}
         />
+        <ListingSettingsNotice settings={outcome?.listing_settings} error={listingError} />
       </div>
 
       {(loading || diff.error || done || (previewEmpty && !leftOut)) && (
@@ -1022,139 +1093,85 @@ export default function SyncPage() {
                 </div>
               ))}
               {local.length > 0 && (
-                <>
-                  <div className="ss-r !min-h-11 text-[13px]">
+                <div className="ss-r !min-h-11 text-[13px]">
+                  <ArrowDownToLine size={15} className="ml-6 shrink-0 text-ink-3" />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <b>
+                      {t(plural(LOCAL_KEY[localKind(local)], local.length), {
+                        count: local.length,
+                        target:
+                          localByTarget.length === 1
+                            ? localByTarget[0].target
+                            : t(plural('sync.localIn.targets', localByTarget.length), {
+                                count: localByTarget.length,
+                              }),
+                      })}
+                    </b>
+                    {local.length <= 3 &&
+                      localByTarget
+                        .flatMap(({ target, items: entries }) =>
+                          entries.map((i) => ({ target, i })),
+                        )
+                        .map(({ target, i }) => {
+                          const name =
+                            i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
+                          return (
+                            <span
+                              key={`${target}:${i.kind}:${i.skill}`}
+                              className="ss-tag max-w-full gap-1.5 font-mono"
+                              title={name}
+                            >
+                              <span className="truncate">{name}</span>
+                              {i.foreign && (
+                                <span
+                                  className="font-sans text-ink-3"
+                                  title={t('sync.local.foreignTip')}
+                                >
+                                  {t('sync.local.foreign')}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                    {collectable === 0 && (
+                      <span className="text-ink-2">{t('sync.local.hintForeign')}</span>
+                    )}
+                  </span>
+                  {collectable > 0 && (
                     <button
                       type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                      aria-expanded={open.has('local')}
-                      onClick={() => setOpen((s) => toggle(s, 'local'))}
+                      className="shrink-0 font-semibold"
+                      onClick={() => setCollecting(true)}
                     >
-                      {chevron(open.has('local'), 14)}
-                      <ArrowDownToLine size={15} className="shrink-0 text-ink-3" />
-                      <span>
-                        <b>{t(plural('sync.local', local.length), { count: local.length })}</b>{' '}
+                      {t('sync.local.collect')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {(
+                [
+                  ['sync.ignoredBy.skill', 'skillignore', skillIgnored],
+                  ['sync.ignoredBy.agent', 'agentignore', agentIgnored],
+                ] as const
+              )
+                .filter(([, , names]) => names.length > 0)
+                .map(([key, tab, names]) => {
+                  const folder = sharedTopFolder(names);
+                  return (
+                    <div key={tab} className="ss-r !min-h-11 text-[13px]">
+                      <EyeOff size={15} className="ml-6 shrink-0 text-ink-3" />
+                      <span className="min-w-0 flex-1">
+                        <b>{t(plural(key, names.length), { count: names.length })}</b>{' '}
                         <span className="text-ink-2">
-                          {t(collectable > 0 ? 'sync.local.hint' : 'sync.local.hintForeign')}
+                          {folder ? t('sync.ignored.from', { folder }) : t('sync.ignored.nowhere')}
                         </span>
                       </span>
-                    </button>
-                    {collectable > 0 && (
-                      <button
-                        type="button"
-                        className="shrink-0 font-semibold"
-                        onClick={() => setCollecting(true)}
-                      >
-                        {t('sync.local.collect')}
-                      </button>
-                    )}
-                  </div>
-                  <Reveal open={open.has('local')}>
-                    {open.has('local') ? (
-                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                        {localByTarget.map(({ target, items: entries }) => (
-                          <div key={target} className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2">
-                              <TargetChip target={target} label={target} />
-                              <span className="text-[12px] text-ink-3">{entries.length}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 pl-[5px] font-mono text-[12.5px]">
-                              {entries.map((i) => {
-                                const name =
-                                  i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
-                                return (
-                                  <span
-                                    key={`${i.kind}:${i.skill}`}
-                                    className="flex min-w-0 items-center gap-1.5"
-                                    title={name}
-                                  >
-                                    {i.kind === 'agent' ? (
-                                      <Bot size={13} className="shrink-0 text-ink-3" />
-                                    ) : (
-                                      <Puzzle size={13} className="shrink-0 text-ink-3" />
-                                    )}
-                                    <span className="truncate">{name}</span>
-                                    {i.foreign && (
-                                      <span
-                                        className="ss-tag shrink-0 font-sans"
-                                        title={t('sync.local.foreignTip')}
-                                      >
-                                        {t('sync.local.foreign')}
-                                      </span>
-                                    )}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </Reveal>
-                </>
-              )}
-              {ignored.length > 0 && (
-                <>
-                  <div className="ss-r !min-h-11 text-[13px]">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                      aria-expanded={open.has('ignored')}
-                      onClick={() => setOpen((s) => toggle(s, 'ignored'))}
-                    >
-                      {chevron(open.has('ignored'), 14)}
-                      <EyeOff size={15} className="shrink-0 text-ink-3" />
-                      <span>
-                        <b>
-                          {t(plural('sync.ignored', ignored.length), { count: ignored.length })}
-                        </b>{' '}
-                        <span className="text-ink-2">{t('sync.ignored.by')}</span>
-                      </span>
-                    </button>
-                    <Link to="/config" className="shrink-0 font-semibold">
-                      {t('sync.ignored.edit')}
-                    </Link>
-                  </div>
-                  <Reveal open={open.has('ignored')}>
-                    {open.has('ignored') ? (
-                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                        {(
-                          [
-                            ['Skills', '.skillignore', skillIgnored],
-                            ['Agents', '.agentignore', agentIgnored],
-                          ] as const
-                        )
-                          .filter(([, , names]) => names.length > 0)
-                          .map(([label, file, names]) => (
-                            <ScopeRow key={file} label={`${label} · ${names.length}`} sub={file}>
-                              <div className="flex flex-col gap-2">
-                                {groupByFolder(names).map(({ folder, items: names2 }) => (
-                                  <div key={folder} className="flex flex-col gap-1.5">
-                                    {folder && (
-                                      <div className="flex items-center gap-[7px] font-mono text-[12.5px] text-ink-2">
-                                        <Folder size={14} className="shrink-0 text-ink-3" />
-                                        {folder}
-                                      </div>
-                                    )}
-                                    <div
-                                      className={`grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
-                                    >
-                                      {names2.map((name) => (
-                                        <span key={name} className="truncate" title={folder + name}>
-                                          {name}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </ScopeRow>
-                          ))}
-                      </div>
-                    ) : null}
-                  </Reveal>
-                </>
-              )}
+                      <Link to={`/config?tab=${tab}`} className="shrink-0 font-semibold">
+                        {t('sync.ignored.rules')}
+                      </Link>
+                    </div>
+                  );
+                })}
               {resources.inSync.length > 0 && (
                 <>
                   <button
@@ -1171,9 +1188,7 @@ export default function SyncPage() {
                       })}
                     </b>
                     <span className="flex-1" />
-                    {!open.has('inSync') && (
-                      <AgentStack targets={resources.inSync} max={6} showRest iconSize={14} />
-                    )}
+                    {!open.has('inSync') && <SyncTargets targets={resources.inSync} max={6} />}
                   </button>
                   <Reveal open={open.has('inSync')}>
                     <div className="flex flex-col px-[18px] pb-[18px] pt-4 [border-top:var(--sep)] [&>*+*]:mt-3.5 [&>*+*]:pt-3.5 [&>*+*]:[border-top:var(--sep)]">

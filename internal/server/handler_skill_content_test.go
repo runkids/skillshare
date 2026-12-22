@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	syncpkg "skillshare/internal/sync"
 )
 
 func TestHandlePutSkillContent_WritesFile(t *testing.T) {
@@ -44,6 +45,75 @@ func TestHandlePutSkillContent_WritesFile(t *testing.T) {
 	}
 	if string(got) != body.Content {
 		t.Errorf("file content mismatch:\nwant: %q\ngot:  %q", body.Content, got)
+	}
+}
+
+// A save keeps the file it replaced in the file history, so a bad edit can be undone.
+func TestHandlePutSkillContent_KeepsTheReplacedVersion(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "my-skill")
+	addAgent(t, s.agentsSource(), "reviewer.md")
+	for _, tc := range []struct{ url, path, content string }{
+		{"/api/resources/my-skill/content", filepath.Join(src, "my-skill", "SKILL.md"), "---\nname: my-skill\n---\n# Edited"},
+		{"/api/resources/reviewer.md/content?kind=agent", filepath.Join(s.agentsSource(), "reviewer.md"), "---\nname: reviewer\n---\n# Edited"},
+	} {
+		before, err := os.ReadFile(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(skillContentRequest{Content: tc.content})
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, tc.url, bytes.NewReader(raw)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("PUT %s: expected 200, got %d: %s", tc.url, rr.Code, rr.Body.String())
+		}
+		assertKeptVersion(t, tc.path, string(before))
+	}
+}
+
+// A skill an unpacked plugin owns is changed from Plugins: an edited skill no
+// longer updates with its plugin.
+func TestHandlePutSkillContent_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "owned")
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "/plugins/demo/skills/owned", Bundle: "demo"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
+
+	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	req := httptest.NewRequest(http.MethodPut, "/api/resources/owned/content", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "skillshare plugin update demo") {
+		t.Fatalf("got %d %s, want 409 naming plugin demo", rr.Code, rr.Body.String())
+	}
+	if after, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md")); string(after) != string(before) {
+		t.Fatalf("SKILL.md changed to %q", after)
+	}
+}
+
+// A nested skill that only shares its folder name with a plugin's skill is the
+// user's own and stays editable.
+func TestHandlePutSkillContent_EditsANestedSkillNamedLikeABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "mygroup/pdf")
+	s.skillsStore.Set("pdf", &install.MetadataEntry{Source: "/plugins/docs/skills/pdf", Bundle: "docs"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	req := httptest.NewRequest(http.MethodPut, "/api/resources/mygroup__pdf/content", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want 200", rr.Code, rr.Body.String())
 	}
 }
 
@@ -146,6 +216,10 @@ func TestHandlePutSkillContent_RefusesLinkedSkillFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(shared); !strings.Contains(string(got), "# Shared") {
 		t.Fatalf("shared file was modified: %q", got)
+	}
+	// The refused file is not read through its link into the file history.
+	if files, err := syncpkg.ListFileBackups(); err != nil || len(files) != 0 {
+		t.Fatalf("file history = %+v, %v; want none", files, err)
 	}
 }
 
@@ -370,8 +444,38 @@ func TestHandlePutSkillContent_FollowedSourceLink(t *testing.T) {
 			if rr.Code != http.StatusOK || string(got) != edited {
 				t.Fatalf("follow on: %d %s, checkout = %q", rr.Code, rr.Body.String(), got)
 			}
+			// The history is kept under the path inside the source.
+			assertKeptVersion(t, filepath.Join(src, "_dev-skills", "foo", "SKILL.md"), original)
 		} else if rr.Code == http.StatusOK || string(got) != original {
 			t.Fatalf("follow off must refuse: %d, checkout = %q", rr.Code, got)
 		}
+	}
+}
+
+func TestHandlePatchSkillSource_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	if err := os.MkdirAll(filepath.Join(src, "owned"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "owned", "SKILL.md"), []byte("---\nname: owned\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "https://github.com/old/repo/owned", Bundle: "demo"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, _ := json.Marshal(patchSourceRequest{Source: "https://github.com/new/repo/owned"})
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/owned/source", bytes.NewReader(raw))
+	req.SetPathValue("name", "owned")
+	rr := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr, req)
+
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "skillshare plugin update demo") {
+		t.Fatalf("got %d %s, want 400 naming bundle demo", rr.Code, rr.Body.String())
+	}
+	if got := install.LoadMetadataOrNew(src).Get("owned").Source; got != "https://github.com/old/repo/owned" {
+		t.Errorf("source = %q, the refused patch rewrote it", got)
 	}
 }

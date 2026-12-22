@@ -128,7 +128,7 @@ Next
 
 ### `extras list`
 
-列出所有已設定的 extras 及其同步狀態。預設會啟動互動式 TUI。
+列出所有已設定的 extras 及其同步狀態。預設會啟動互動式 TUI。在 global 模式下，列表也會包含專案在 [`projects`](/docs/reference/targets/configuration#projects) 中宣告的 extras，名稱為 `<project>@<extra>`；TUI 可以像編輯其他 extra 一樣編輯它們：`e` 變更某個 target 的模式或 flatten 設定，`d` 移除該 extra，並把它投放的檔案從專案資料夾中取走。請參閱[專案的 extras](#project-extras)。
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -138,7 +138,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | Flag | Description |
 |------|-------------|
-| `--json` | JSON output（包含 `source_type`：`per-extra` / `extras_source` / `default`，以及設定時每個 target 的 `extension` 欄位） |
+| `--json` | JSON output（包含 `source_type`：`per-extra` / `extras_source` / `default`，設定時每個 target 的 `extension` 欄位，以及專案所宣告 extra 的 `project`） |
 | `--no-tui` | 停用互動式 TUI，改用純文字輸出 |
 | `--project, -p` | 使用 project mode 的 extras（`.skillshare/`） |
 | `--global, -g` | 使用 global 的 extras（`~/.config/skillshare/`） |
@@ -167,7 +167,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 若是[單一檔案 extra](#single-file-extras)，source 與每個 target 會顯示完整的檔案路徑，而不是目錄。
 
-已同步的列只會顯示圖示、路徑與模式；未同步的列則會附加狀態文字（`drift`、`modified`、`not synced`、`no source`）。有 transform extension 的 target 會以 `extension: <name>` 取代 sync 模式標示（其底層模式一律是 `copy`）。
+已同步的列只會顯示圖示、路徑與模式；未同步的列則會附加狀態文字（`drift`、`modified`、`not synced`、`no source`，或對於 `--force` 也不會取代的 `symlink` target 資料夾顯示 `holds files skillshare did not place`；此時列表會提示把這些檔案移走）。有 transform extension 的 target 會以 `extension: <name>` 取代 sync 模式標示（其底層模式一律是 `copy`）。
 
 ### `extras source`
 
@@ -227,6 +227,8 @@ skillshare extras <name> --help
 | `--project, -p` | 使用 project mode 的 extras（`.skillshare/`） |
 | `--global, -g` | 使用 global 的 extras（`~/.config/skillshare/`） |
 
+這裡的每個指令也都接受 `<project>@<extra>`，用於[專案的 extra](#project-extras)，其 target 路徑相對於專案資料夾。
+
 **Examples:**
 
 ```bash
@@ -264,9 +266,12 @@ skillshare extras rules --remove-target ~/.cursor/rules --prune
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 source 檔案會保留。目錄 extra 會保留已同步的 target。[單一檔案 extra](#single-file-extras) 會先還原 target，再移除設定項目；還原失敗時會保留設定，讓你重試。
+
+`--prune` 只適用於[專案的 extra](#project-extras)：在刪除宣告之前，先把該 extra 投放到專案資料夾中的內容取走。不加時只刪除宣告，已投放的檔案會保留。
 
 ### `extras collect`
 
@@ -301,6 +306,31 @@ skillshare extras collect rules --force
 
 ---
 
+## 專案的 extras {#project-extras}
+
+在 [`projects`](/docs/reference/targets/configuration#projects) 項目中宣告的 extra，在上述所有指令與 dashboard 中都以 `<project>@<extra>` 指定，其中 `<project>` 是專案的名稱。它們透過 global 設定管理：使用 `-p`，或在帶有 `.skillshare/` 的資料夾內，`<project>@<extra>` 這樣的名稱會失敗，並提示改用 `-g`。未知的專案會以 `project not found` 失敗。
+
+```bash
+# 目錄 extra：它的 target 相對於專案資料夾
+skillshare extras init app@rules --target .claude/rules
+
+# 沒有 --target 的單一檔案 extra 會投放到專案資料夾
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **儲存位置。** 修改會儲存到宣告該專案的地方：`config.yaml`，或對僅存在本機的專案，儲存到本機的 registry。結果會像任何專案修改一樣接受檢查，另外還有其他 extras 同樣要通過的檔案歸屬檢查。
+- **Target 路徑** 相對於專案資料夾，`.` 表示資料夾本身。資料夾內的絕對路徑會以相對路徑儲存。離開資料夾的路徑（如 `../x`）會被拒絕，並指出該資料夾。既有的 target 兩種寫法都可以指定。
+- **Source。** 未指定 `--source` 建立的目錄 extra 會得到 extras source 底下的 `source: projects/<project>/<extra>`，因此兩個目錄 extra 不會共用專案的整個資料夾。單一檔案 extra 沿用專案的預設資料夾 `projects/<project>`。相對的 `--source` 以 extras source 為基準解析。
+- **最後一個 target 會保留。** 沒有 `targets` 的 extra 會投放到專案資料夾，所以 `--remove-target` 會拒絕移除最後一個；請改為移除該 extra。目錄 extra 不能對資料夾本身使用 `symlink` 模式。
+- `remove` 與 `--remove-target` 上的 **`--prune`** 會清除不再投放的內容：單一檔案恢復原狀，目錄 extra 會失去 sync 放入的檔案，extension target 會清除其產生的檔案。不加時檔案會保留。資料夾不存在的專案也可以編輯。
+- 在 dashboard 中，專案的 extras 在其頁面的 **Extras** 分頁編輯：**Add extra**、**Edit target**、**Edit extra**（僅重新命名；磁碟上不會移動任何東西）與 **Remove**（會詢問是否把已投放的檔案從專案資料夾中取走）。**Extras** 頁面會列出它們，並連結到該分頁。
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -314,7 +344,7 @@ skillshare extras collect rules --force
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
-切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。
+切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
 
 ---
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -19,7 +20,10 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	if err != nil {
 		return err
 	}
+	return createAgentBackups(backupDir, targets, targetName, dryRun, time.Now())
+}
 
+func createAgentBackups(backupDir string, targets []agentTarget, targetName string, dryRun bool, snapshotTime time.Time) error {
 	start := time.Now()
 	var names []string
 	for _, at := range targets {
@@ -29,6 +33,7 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	}
 	width := ui.RowWidth(names...)
 
+	var errs []error
 	created, failed := 0, 0
 	for _, at := range targets {
 		if targetName != "" && at.name != targetName {
@@ -42,9 +47,10 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 			continue
 		}
 
-		backupPath, backupErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		backupPath, backupErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, snapshotTime)
 		if backupErr != nil {
 			ui.Row(ui.MarkFail, entryName, backupErr.Error(), width)
+			errs = append(errs, fmt.Errorf("%s: %w", entryName, backupErr))
 			failed++
 			continue
 		}
@@ -64,7 +70,7 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 		return nil
 	}
 	printBackupDone(created, failed, "agents of ", start)
-	return nil
+	return errors.Join(errs...)
 }
 
 // restoreAgentBackup restores agent target directories from backup.

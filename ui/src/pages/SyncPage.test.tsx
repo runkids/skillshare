@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Target } from '../api/client';
 import { mcpApi } from '../api/mcp';
 import { ToastProvider } from '../components/Toast';
@@ -14,6 +14,7 @@ vi.mock('../api/client', async (load) => ({
   ...(await load<typeof import('../api/client')>()),
   api: {
     listTargets: vi.fn(),
+    listProjects: vi.fn(() => Promise.resolve({ projects: [] })),
     listSkills: vi.fn(() => Promise.resolve({ resources: [] })),
     getSyncMatrix: vi.fn(() => Promise.resolve({ entries: [] })),
     diff: vi.fn(),
@@ -170,6 +171,43 @@ describe('Sync page folder conflicts', () => {
     expect(cells).toEqual(['merge', 'copy', 'all skills', 'excludes feature-radar*']);
     expect(screen.getByRole('link', { name: 'codex' })).toHaveAttribute('href', '/targets/codex');
   });
+
+  it('says a kept project target that declares no skills only prunes', async () => {
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('app@claude', { exclude: ['*'], project: '/home/me/app' }), target('mine')],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      ...(await api.diff()),
+      folder_conflicts: [
+        {
+          path: '/home/me/app/.claude/skills',
+          targets: ['app@claude', 'mine'],
+          keep: 'app@claude',
+          stop: ['mine'],
+          keep_writes_no_skills: true,
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText(
+        /app@claude syncs no skills to .*app\/\.claude\/skills, so each sync prunes what mine links there\./,
+      ),
+    ).toBeInTheDocument();
+    const columns = await screen.findAllByRole('columnheader');
+    expect(columns[0]).toHaveTextContent('app@claude · syncs no skills, prunes');
+  });
 });
 
 describe('Sync page last sync', () => {
@@ -260,6 +298,110 @@ describe('Sync page last sync', () => {
     expect(dialog).not.toHaveTextContent('old');
   });
 
+  it('narrows the list to one project or to the global targets', async () => {
+    const user = userEvent.setup();
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const changes = { claude: 'everywhere', 'web@claude': 'web-only', 'api@claude': 'api-only' };
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: Object.keys(changes).map((name) => target(name)),
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: Object.entries(changes).map(([name, skill]) => ({
+        target: name,
+        items: [{ skill, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(screen.getByText('web-only')).toBeInTheDocument();
+    expect(screen.queryByText('api-only')).not.toBeInTheDocument();
+    expect(screen.queryByText('everywhere')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('everywhere')).toBeInTheDocument();
+    expect(screen.queryByText('web-only')).not.toBeInTheDocument();
+  });
+
+  it("keeps a project's MCP changes under that project, even one with no skills, not under Global", async () => {
+    const user = userEvent.setup();
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('claude'), target('web@claude')],
+      sourceSkillCount: 1,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: ['claude', 'web@claude'].map((name) => ({
+        target: name,
+        items: [{ skill: `${name}-skill`, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    vi.mocked(api.listProjects).mockResolvedValue({
+      projects: [{ root: '~/code/site', path: '/home/me/code/site', name: 'web' }],
+    } as never);
+    const change = (name: string, path: string, root?: string) => ({
+      target: 'claude',
+      path,
+      name,
+      root,
+      action: 'add',
+    });
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+      plan: {
+        changes: [
+          change('global-server', '/home/me/.claude.json'),
+          change('site-server', '/home/me/code/site/.mcp.json', '~/code/site'),
+          // A folder added for MCP alone: no skills project, so no target names it.
+          change('blog-server', '/home/me/code/blog/.mcp.json', '~/code/blog'),
+          // Another folder named web: its own scope, not the web project's.
+          change('other-web-server', '/home/me/other/web/.mcp.json', '~/other/web'),
+        ],
+        blocked: false,
+        revision: 'r',
+        sourcePath: 'config.yaml',
+      },
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(await screen.findByText('site-server')).toBeInTheDocument();
+    expect(screen.queryByText('global-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('other-web-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^other\/web/ }));
+    expect(screen.getByText('other-web-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('global-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('blog-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^blog/ }));
+    expect(screen.getByText('blog-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+  });
+
   it('does not offer Discard all for a skill a symlink-mode target already exposes', async () => {
     const skill = (flatName: string) => ({
       name: flatName,
@@ -315,5 +457,156 @@ describe('Sync page last sync', () => {
     await waitFor(() => expect(api.getSyncMatrix).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: 'Discard all' })).toBeNull();
+  });
+});
+
+describe('Sync page skill listing settings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('codex')],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [{ target: 'codex', items: [{ skill: 'fresh', action: 'link', reason: 'new' }] }],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    vi.mocked(api.diffExtras).mockResolvedValue({ extras: [] });
+    vi.mocked(api.listLog).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+    } as never);
+  });
+
+  const run = async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Sync 1 change' }));
+  };
+
+  it('shows the sync result and the failure when a listing key could not be written', async () => {
+    const reason = 'skill listing limit: /home/me/.codex/config.toml must be a regular file';
+    vi.mocked(api.sync).mockRejectedValue(
+      new ApiError(500, reason, {
+        code: 'internal',
+        data: {
+          error: reason,
+          listing_error: reason,
+          results: [{ target: 'codex', status: 'merged' }],
+          warnings: ['other target warning'],
+        },
+      }),
+    );
+    await run();
+    // The toast says it too, so the notice is the one that carries the reason.
+    expect((await screen.findAllByText('Skill listing limit not written')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText('other target warning')).toBeInTheDocument();
+    // The failure shows once: as the notice, not again as a failed run.
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+  });
+
+  it('drops the skills checkbox once only the budget warning is left', async () => {
+    vi.mocked(api.sync).mockImplementation(async () => {
+      vi.mocked(api.diff).mockResolvedValue({
+        diffs: [{ target: 'codex', items: [] }],
+        ignored_count: 0,
+        ignored_skills: [],
+        ignore_root: '',
+        ignore_repos: [],
+      } as never);
+      return {
+        results: [{ target: 'codex', status: 'merged' }],
+        context_cost: {
+          groups: [],
+          warnings: [
+            { type: 'on_demand', target: 'codex', actual: 2000, budget: 1000, top_offenders: [] },
+          ],
+        },
+      } as never;
+    });
+    await run();
+    expect(await screen.findByText(/2\.0K \/ 1\.0K tokens/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Skills' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Sync page items a sync leaves alone', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('claude')],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diffExtras).mockResolvedValue({ extras: [] });
+    vi.mocked(api.listLog).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+    } as never);
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+  it('names an agent that exists only in a target and offers to collect it', async () => {
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [
+        {
+          target: 'claude',
+          items: [{ skill: 'helper.md', action: 'local', kind: 'agent', reason: 'local only' }],
+        },
+      ],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+    expect(await screen.findByText("1 agent in claude isn't in your source")).toBeInTheDocument();
+    expect(screen.getByText('helper')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collect into source' })).toBeInTheDocument();
+  });
+
+  it('counts ignored skills by their file and links to its rules', async () => {
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [],
+      ignored_count: 2,
+      ignored_skills: ['pack/skills/a', 'pack/skills/b'],
+      ignore_root: '',
+      ignore_repos: [],
+    });
+    renderPage();
+    expect(await screen.findByText('2 skills skipped by your .skillignore')).toBeInTheDocument();
+    expect(screen.getByText('All from pack; no target gets them.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See rules' })).toHaveAttribute(
+      'href',
+      '/config?tab=skillignore',
+    );
   });
 });

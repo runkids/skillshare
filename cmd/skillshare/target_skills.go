@@ -36,6 +36,10 @@ func setTargetSkillsGlobal(cfg *config.Config, name string, target config.Target
 		if err := config.TargetNamingModeError(sc.TargetNaming, cmp.Or(sc.Mode, cfg.Mode)); err != nil {
 			return fmt.Errorf("%w; set --mode copy first", err)
 		}
+		// It may also keep filters that keep nothing.
+		if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil {
+			return fmt.Errorf("skills: %w", err)
+		}
 	}
 	res, err := switchTargetSkills(name, enabled, dryRun, func() error {
 		target.EnsureSkills().SetEnabled(enabled)
@@ -56,6 +60,9 @@ func setTargetSkillsProject(cfg *config.ProjectConfig, idx int, enabled, dryRun 
 		sc := cfg.Targets[idx].SkillsConfig()
 		if err := config.TargetNamingModeError(sc.TargetNaming, sc.Mode); err != nil {
 			return fmt.Errorf("%w; set --mode copy first", err)
+		}
+		if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil {
+			return fmt.Errorf("skills: %w", err)
 		}
 	}
 	res, err := switchTargetSkills(name, enabled, dryRun, func() error {

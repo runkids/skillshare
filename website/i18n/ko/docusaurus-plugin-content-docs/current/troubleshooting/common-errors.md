@@ -139,6 +139,13 @@ skillshare target codex --skills=false
 
 대시보드의 **Sync** 페이지에도 같은 경고가 표시되며, 해당 target의 skill 동기화를 중지하는 버튼이 함께 제공됩니다. 두 target에 같은 filter, mode, target naming을 지정해도 해결됩니다.
 
+그중 하나가 skill을 선언하지 않은 등록된 프로젝트의 target이면, 아무것도 쓰지 않지만 sync할 때마다 폴더를 prune하므로 `sync`는 이를 알립니다. 해결 방법은 다른 target을 멈추는 것입니다:
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 등록된 프로젝트의 target(`<project>@<tool>`)에는 개별 skill 스위치가 없습니다. 프로젝트의 skills 설정이 모든 target에 적용되기 때문입니다. 이 경우 명령은 해당 도구만 프로젝트에서 빼는 `skillshare project edit <root> --target <나머지 도구>`이며, 그 target이 프로젝트의 유일한 target이면 `skillshare project edit <root> --no-skills`입니다.
 
 ### `sync seems stuck or slow`
@@ -502,7 +509,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** skill에 보이지 않는 유니코드 문자가 포함되어 있으며, 이는 복사-붙여넣기 흔적이거나 의도적인 난독화일 수 있습니다.
+**Cause:** skill에 보이지 않는 유니코드 문자가 포함되어 있으며, 이는 복사-붙여넣기 흔적이거나 의도적인 난독화일 수 있습니다. 두 이모지 사이의 zero-width joiner(가족 같은 이모지를 조합할 때 쓰임)는 보고하지 않습니다([Audit Engine](/docs/understand/audit-engine) 참고).
 
 **Solution:** 숨겨진 문자를 표시하는 에디터에서 파일을 열어 제거하거나, Source를 신뢰한다면 강제 설치하세요.
 
@@ -616,7 +623,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** `skillshare sync` (또는 `skillshare sync agents`)를 실행했는데, 설정된 Target 중 하나 이상이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 Claude, Cursor, Augment, OpenCode뿐이며, 다른 Target은 조용히 건너뜁니다.
+**Cause:** `skillshare sync`, `skillshare sync agents` 또는 `skillshare project add`, `edit`, `sync`를 실행했는데, 하나 이상의 Target이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target뿐이며, 다른 Target은 건너뜁니다.
 
 **Solutions:**
 
@@ -632,6 +639,8 @@ targets:
 ```
 
 그런 다음 `skillshare sync agents`를 다시 실행하세요.
+
+3. [`skillshare project`](/docs/reference/commands/project)로 등록한 프로젝트에서는 경고는 어떤 도구에도 project agents 폴더가 없어 agents가 갈 곳이 없다는 뜻입니다. 이 도구들의 폴더는 내장되어 있어 `config.yaml`로 추가할 수 없습니다. 경고를 그대로 두거나, `skillshare project edit <name> --target ...`로 해당 도구를 제외하거나, `--no-agents`로 agents를 끄세요.
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -697,7 +706,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요.
+이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요. Claude 또는 Codex plugin은 대신 [네이티브 ID를 공유](/docs/reference/commands/plugin#native-ids)하면 sync가 각 머신에 설치합니다.
 
 ---
 

@@ -437,6 +437,121 @@ targets:
 	}
 }
 
+const analyzeCleanSkill = "---\nname: good-skill\ndescription: Use this skill when you need to do good things and help users accomplish tasks efficiently\n---\n# Good Skill\nThis is the body content."
+
+func TestAnalyze_FailOn(t *testing.T) {
+	// warn-skill has one warning (no trigger phrase); bad-skill has errors.
+	warnSkill := "---\nname: warn-skill\ndescription: This analyzes CSV data and generates reports for the user every single day\n---\n# Warn\nBody."
+	badSkill := "---\nname: bad-skill\n---\n"
+
+	cases := []struct {
+		name     string
+		skills   map[string]string
+		args     []string
+		wantFail string // error text; empty means the gate passes
+	}{
+		{"clean source passes", map[string]string{"good-skill": analyzeCleanSkill}, []string{"--fail-on", "warning"}, ""},
+		{"warning passes an error gate", map[string]string{"warn-skill": warnSkill}, []string{"--fail-on", "error"}, ""},
+		{"warning fails a warning gate", map[string]string{"warn-skill": warnSkill}, []string{"--fail-on=warning"}, "1 skill has lint warnings or errors (--fail-on warning)"},
+		{"error fails an error gate", map[string]string{"bad-skill": badSkill, "warn-skill": warnSkill}, []string{"--fail-on", "error"}, "1 skill has lint errors (--fail-on error)"},
+		{"filter narrows the gate", map[string]string{"bad-skill": badSkill, "good-skill": analyzeCleanSkill}, []string{"--fail-on", "error", "--filter", "good"}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			for name, content := range tc.skills {
+				sb.CreateSkill(name, map[string]string{"SKILL.md": content})
+			}
+			target := sb.CreateTarget("claude")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+
+			text := sb.RunCLI(append([]string{"analyze"}, tc.args...)...)
+			jsonRun := sb.RunCLI(append([]string{"analyze", "--json"}, tc.args...)...)
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(jsonRun.Stdout), &parsed); err != nil {
+				t.Fatalf("--json output must stay valid JSON: %v\n%s", err, jsonRun.Stdout)
+			}
+			if tc.wantFail == "" {
+				text.AssertSuccess(t)
+				jsonRun.AssertSuccess(t)
+				return
+			}
+			text.AssertFailure(t)
+			text.AssertAnyOutputContains(t, tc.wantFail)
+			text.AssertOutputContains(t, "Lint issues")
+			jsonRun.AssertFailure(t)
+		})
+	}
+}
+
+func TestAnalyze_FailOn_ChecksSkillsThatReachNoTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("bad-skill", map[string]string{"SKILL.md": "---\nname: bad-skill\n---\n"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	result := sb.RunCLI("analyze", "--fail-on", "error")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+}
+
+func TestAnalyze_FailOn_ChecksTargetLocalSkillsWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	local := filepath.Join(target, "local-bad")
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("---\nname: local-bad\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n")
+
+	result := sb.RunCLI("analyze", "claude", "--fail-on", "error")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+
+	jsonRun := sb.RunCLI("analyze", "claude", "--json", "--fail-on", "error")
+	jsonRun.AssertFailure(t)
+	jsonRun.AssertOutputContains(t, "local-bad")
+}
+
+func TestAnalyze_ReportsTargetErrorWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n    include: [\"[\"]\n")
+
+	result := sb.RunCLI("analyze", "claude", "--no-tui")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "target claude")
+	result.AssertOutputNotContains(t, "No skills to analyze")
+}
+
+func TestAnalyze_FailOn_RejectsUnknownSeverity(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	result := sb.RunCLI("analyze", "--fail-on", "info")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "--fail-on must be error or warning")
+}
+
+func TestAnalyze_JSON_ReportsHiddenFilesInASkillFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("good-skill", map[string]string{"SKILL.md": analyzeCleanSkill, ".env": "TOKEN=x\n"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"rule": "hidden-files"`)
+	result.AssertOutputContains(t, "(.env)")
+}
+
 // claudeSkillLoad is the note Claude Code logs each time a skill loads; a tool-use
 // id marks a load Claude started, and none marks one the user typed.
 func claudeSkillLoad(id, dir, toolUse string) string {
@@ -588,6 +703,62 @@ func TestAnalyzeProject_JSON_CountsLoadsFromTheProjectFolderOnly(t *testing.T) {
 	if u := out.Targets[0].Skills[0].Usage; u == nil || u.Count != 1 {
 		t.Fatalf("deploy usage = %+v, want 1 load", u)
 	}
+}
+
+// codex and universal both sync to ~/.agents/skills, so one Codex load from there
+// counts for each; each says which other target counted it.
+func TestAnalyze_NamesTheTargetsThatCountedTheSameLoads(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("review", map[string]string{
+		"SKILL.md": "---\nname: review\ndescription: Reviews a change\n---\n# Review",
+	})
+	shared := filepath.Join(sb.Home, ".agents", "skills")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  codex:
+    path: ` + shared + `
+  universal:
+    path: ` + shared + `
+`)
+	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
+		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		Targets []struct {
+			Name  string `json:"name"`
+			Usage *struct {
+				Shared []string `json:"shared"`
+			} `json:"usage"`
+			Skills []struct {
+				Usage *struct {
+					Shared []string `json:"shared"`
+				} `json:"usage"`
+			} `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	want := map[string]string{"codex": "universal", "universal": "codex"}
+	for _, target := range out.Targets {
+		if target.Usage == nil || strings.Join(target.Usage.Shared, ",") != want[target.Name] {
+			t.Errorf("%s usage = %+v, want shared with %s", target.Name, target.Usage, want[target.Name])
+		}
+		if len(target.Skills) != 1 || target.Skills[0].Usage == nil || strings.Join(target.Skills[0].Usage.Shared, ",") != want[target.Name] {
+			t.Errorf("%s review usage = %+v, want shared with %s", target.Name, target.Skills, want[target.Name])
+		}
+	}
+	if len(out.Targets) != 2 {
+		t.Fatalf("targets = %d, want 2:\n%s", len(out.Targets), result.Stdout)
+	}
+
+	plain := sb.RunCLI("analyze", "universal", "--no-tui")
+	plain.AssertSuccess(t)
+	plain.AssertRowContains(t, "Also counted for", "codex")
 }
 
 func TestAnalyze_JSON_NoUsageWithoutRecentSessions(t *testing.T) {

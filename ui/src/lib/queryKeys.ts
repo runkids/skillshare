@@ -8,6 +8,7 @@ export const queryKeys = {
     all: ['skills'] as const,
     detail: (name: string) => ['skills', name] as const,
     detailOfKind: (name: string, kind?: string) => ['skills', name, kind] as const,
+    files: ['skill-file'] as const,
     file: (name: string, path: string) => ['skill-file', name, path] as const,
     localChanges: (relPath: string) => ['skill-local-changes', relPath] as const,
     upstreamChanges: (relPath: string) => ['skill-upstream-changes', relPath] as const,
@@ -136,6 +137,7 @@ export const queryKeys = {
   hooksCatalog: ['hooks', 'catalog'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
+  hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
   hooksSyncPreview: (project: string, replacing: readonly string[]) =>
     ['hooks-sync-preview', project, replacing] as const,
@@ -149,6 +151,12 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
+  bundles: ['bundles'] as const,
+  bundleCheck: ['bundles', 'check'] as const,
+  bundleDiscover: (...parts: unknown[]) => ['bundle-discover', ...parts] as const,
+  // Not under `bundles`: the dry run must not refetch once the real removal has run.
+  bundleRemovePreview: (name: string) => ['bundle-remove-preview', name] as const,
   hubConfig: ['hub-config'] as const,
   // Everything under `hub`, so invalidating `hub.drafts` also refreshes each draft.
   hub: {

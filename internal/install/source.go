@@ -100,6 +100,7 @@ const (
 	SourceTypeGitHub
 	SourceTypeGitHTTPS
 	SourceTypeGitSSH
+	SourceTypeArchive
 )
 
 func (t SourceType) String() string {
@@ -112,6 +113,8 @@ func (t SourceType) String() string {
 		return "git-https"
 	case SourceTypeGitSSH:
 		return "git-ssh"
+	case SourceTypeArchive:
+		return "archive"
 	default:
 		return "unknown"
 	}
@@ -153,7 +156,7 @@ type Source struct {
 }
 
 // GitHub URL pattern: github.com/owner/repo[/path/to/subdir]
-var githubPattern = regexp.MustCompile(`^(?:https?://)?github\.com/([^/]+)/([^/]+)(?:/(.+))?$`)
+var githubPattern = regexp.MustCompile(`^(?:https?://)?github\.com/([^/]+)/([^/]+)(?:/(.*))?$`)
 
 // Git SSH pattern: user@host:owner/repo[.git][//subdir]
 var gitSSHPattern = regexp.MustCompile(`^([^@:\s]+)@([^:\s]+):([^/]+)/(.+?)(?:\.git)?(?://(.+))?$`)
@@ -252,6 +255,9 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	// Check for local path first (starts with /, ~, or .)
 	if isLocalPath(input) {
 		return parseLocalPath(input, source)
+	}
+	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") && archiveExtension(u.Path) != "" {
+		return parseArchiveSource(u, source)
 	}
 
 	// Try Azure DevOps patterns (before generic HTTPS to avoid misparse)
@@ -402,7 +408,7 @@ func parseGitHub(matches []string, source *Source) (*Source, error) {
 	}
 	subdir := ""
 	if len(matches) > 3 {
-		subdir = matches[3]
+		subdir = strings.TrimRight(matches[3], "/")
 	}
 
 	// Handle GitHub web URL format: /tree/{ref}/path or /blob/{ref}/path.
@@ -863,6 +869,15 @@ func (s *Source) IsGit() bool {
 	return s.Type == SourceTypeGitHub ||
 		s.Type == SourceTypeGitHTTPS ||
 		s.Type == SourceTypeGitSSH
+}
+
+// recordedRepoURL is the repository URL metadata records for s: "" unless s is
+// a git source.
+func (s *Source) recordedRepoURL() string {
+	if !s.IsGit() {
+		return ""
+	}
+	return s.CloneURL
 }
 
 // GitHubOwner returns the repository owner for GitHub/GHE sources.

@@ -1,11 +1,11 @@
-import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { plural, useT } from '../../i18n';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import IconButton from '../IconButton';
 import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
-import { bindingLines } from './hookCatalog';
+import { bindingLines, usesInterruptSource } from './hookCatalog';
 import { commandSummary, describeChange, rowEvents, rowTitle } from './hooksImport';
 import type { ImportRow, NativeChange } from './hooksImport';
 import { hookMessage } from './hooksView';
@@ -16,6 +16,7 @@ const ADOPT_WARNING =
 
 interface Props {
   row: ImportRow;
+  agent: string;
   /** The target's name, for saying whose file a removal changes. */
   targetLabel: string;
   change?: NativeChange;
@@ -33,6 +34,8 @@ interface Props {
   onEdit?: () => void;
   onRemove?: () => void;
   onUndo: () => void;
+  /** Opens the dialog that ignores this hook; left out where no rule can reach it. */
+  onExternal?: () => void;
 }
 
 /**
@@ -41,6 +44,7 @@ interface Props {
  */
 export default function HooksImportRow({
   row,
+  agent,
   targetLabel,
   change,
   checked,
@@ -56,10 +60,12 @@ export default function HooksImportRow({
   onEdit,
   onRemove,
   onUndo,
+  onExternal,
 }: Props) {
   const t = useT();
   const removed = Boolean(change && 'remove' in change);
-  const before = rowEvents(row);
+  // A pending change shows against what it was made from, as saving it will replace.
+  const before = change?.before ?? rowEvents(row);
   const events = change && 'events' in change ? change.events : before;
   const binding = row.candidate.entry.bindings[row.target];
   const lines = bindingLines(binding?.events ? { ...binding, events } : binding);
@@ -167,6 +173,17 @@ export default function HooksImportRow({
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-0.5">
+            {onExternal && (
+              <Tooltip content={t('hooks.external.mark')}>
+                <IconButton
+                  title={undefined}
+                  icon={<EyeOff size={15} />}
+                  label={t('hooks.external.markFor', { name: row.candidate.name })}
+                  onClick={onExternal}
+                  disabled={busy}
+                />
+              </Tooltip>
+            )}
             {onEdit && onRemove && (
               <>
                 <Tooltip content={t('hooks.importEditAction')}>
@@ -221,7 +238,12 @@ export default function HooksImportRow({
                   {l.event !== title && <span className="font-mono text-ink">{l.event}</span>}
                   {l.matcher && (
                     <span>
-                      {t('hooks.matcher')} <span className="font-mono text-ink">{l.matcher}</span>
+                      {t(
+                        usesInterruptSource(agent, l.event)
+                          ? 'hooks.interruptSource'
+                          : 'hooks.matcher',
+                      )}{' '}
+                      <span className="font-mono text-ink">{l.matcher}</span>
                     </span>
                   )}
                 </span>

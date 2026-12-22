@@ -920,7 +920,7 @@ func promptAgentSelection(newAgents []agentInfo) ([]string, error) {
 	options := make([]ui.Option, len(newAgents))
 	values := make([]string, len(newAgents))
 	for i, agent := range newAgents {
-		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", agent.name, theme.Dim().Render(utils.FoldHomePath(agent.path)+" "+agent.description)), Value: agent.name}
+		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", agent.name, theme.Dim().Render(utils.FoldHomePath(agent.path)+" "+agent.description)), Value: agent.name, Name: agent.name}
 		values[i] = agent.name
 	}
 	names, err := ui.MultiSelect("Add which tools?", options, values)

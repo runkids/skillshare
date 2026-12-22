@@ -165,7 +165,7 @@ After pulling on another machine, apply the rest yourself:
 ```bash
 skillshare pull
 skillshare sync --all              # adds agents, extras, MCP and hooks
-skillshare sync plugins --no-tui   # plugins are never part of --all
+skillshare sync plugins --no-tui   # plugins join --all only with --plugins
 ```
 
 ### MCP servers {#mcp-servers}
@@ -189,6 +189,9 @@ Skillshare stores credentials as `fromEnv` references, never as values. Set thos
 Share the `plugins:` section of the config to share version 2 declarations: sources,
 refs and selected targets. Keep `StateDir` local on every machine. Alternatively,
 use **Plugins → Share** to copy an add command into a separately managed config.
+To keep a plugin off one machine, or install it on only one, choose its targets on
+that machine with [`--machine-local`](/docs/reference/commands/plugin#machine-local)
+or the plugin's **Set for this machine only…** menu; the shared selection stays as it is.
 
 On a new machine, run `skillshare plugin sync` to review and install source-managed
 plugins using local snapshot paths. Review and commit pinning are **per machine**:
@@ -202,6 +205,12 @@ them. Install in the native client, then run
 `skillshare plugin import LOCAL-ID --from TARGET --name NAME` on each machine.
 Importing into an existing source declaration only records a local receipt;
 other machines keep their source recipe and installation.
+
+A Claude or Codex plugin from the Agent's own marketplace can be shared by its
+native ID instead: import it once with `--share`, and every other machine installs
+it from that marketplace on its next sync. Skillshare does not review that content,
+so sync without a terminal waits for `skillshare plugin sync --accept-native`. See
+[native IDs shared across machines](/docs/reference/commands/plugin#native-ids).
 
 Before the first v2 edit, upgrade every writer and run `skillshare plugin list`
 on **each machine while the shared YAML is still legacy** to save its local

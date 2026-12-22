@@ -124,7 +124,11 @@ export function UninstallDialog({
                 )}
                 <span className="nm m flex-1 truncate">{formatTrackedRepoName(r.name)}</span>
                 <span className={`text-[13px] ${r.success ? 'text-ink-2' : 'text-bad'}`}>
-                  {r.success ? t('resources.uninstall.movedToTrash') : r.error}
+                  {r.success
+                    ? t('resources.uninstall.movedToTrash')
+                    : r.code === 'bundle_skill'
+                      ? t('resources.uninstall.bundleSkill')
+                      : r.error}
                 </span>
               </div>
             ))}

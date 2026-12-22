@@ -22,15 +22,45 @@ func getUpdatableSkillsImpl(sourceDir string) ([]string, error) {
 		if entry == nil || entry.Source == "" {
 			continue
 		}
-		// Skip tracked repos (they are handled separately), including an entry
-		// the old dashboard update rewrote as a regular install (#473).
+		// Skip tracked repos and unpacked plugin bundles (they are handled separately),
+		// including an entry the old dashboard update rewrote as a regular install (#473).
 		rel := KeyToRelPath(name, entry)
-		if entry.Tracked || IsTrackedCheckout(filepath.Join(sourceDir, rel)) {
+		if entry.Tracked || entry.Bundle != "" || IsTrackedCheckout(filepath.Join(sourceDir, rel)) {
 			continue
 		}
 		skills = append(skills, rel)
 	}
 	return skills, nil
+}
+
+// BundleSkillError refuses a per-skill update on a skill that an unpacked plugin
+// bundle owns: the bundle is the unit that is updated. Returns nil when entry is
+// nil or not bundle-owned.
+func BundleSkillError(name string, entry *MetadataEntry) error {
+	return bundleSkillError("update", name, entry)
+}
+
+// BundleSkillCheckError is BundleSkillError for check, which points at plugin check.
+func BundleSkillCheckError(name string, entry *MetadataEntry) error {
+	return bundleSkillError("check", name, entry)
+}
+
+func bundleSkillError(verb, name string, entry *MetadataEntry) error {
+	if entry == nil || entry.Bundle == "" {
+		return nil
+	}
+	return fmt.Errorf("skill %q comes from unpacked plugin %q; %s it with: skillshare plugin %s %s",
+		name, entry.Bundle, verb, verb, entry.Bundle)
+}
+
+// BundleSkillMoveError refuses moving a skill that an unpacked plugin bundle owns.
+// Returns nil when entry is nil or not bundle-owned.
+func BundleSkillMoveError(name string, entry *MetadataEntry) error {
+	if entry == nil || entry.Bundle == "" {
+		return nil
+	}
+	return fmt.Errorf("skill %q comes from unpacked plugin bundle %q and cannot be moved; unpack the bundle elsewhere with: skillshare plugin unpack <source> --into <folder>",
+		name, entry.Bundle)
 }
 
 // TrackedRepoMeta describes a tracked repository declared in metadata.

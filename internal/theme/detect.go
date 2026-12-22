@@ -5,13 +5,13 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
 	"golang.org/x/term"
 )
 
-// probeTimeout is the maximum time resolve() waits for an OSC 11 background
-// color query response. Chosen empirically: long enough for tmux passthrough
-// and slow SSH links, short enough to not stall CLI startup.
+// probeTimeout is the maximum time resolve() waits for the terminal to
+// answer the background color query. Long enough for tmux passthrough and
+// slow SSH links, short enough that a terminal which never answers (one a
+// script opens without a display) barely delays the command.
 const probeTimeout = 300 * time.Millisecond
 
 // resolve decides the theme at process start. It never returns nil.
@@ -87,8 +87,7 @@ var stdoutIsTerminal = func() bool { return term.IsTerminal(int(os.Stdout.Fd()))
 //   - CI env var set
 //   - TERM=dumb or empty
 //
-// On Windows returns true unconditionally because lipgloss uses WinAPI
-// instead of OSC 11 there.
+// On Windows returns true unconditionally because no query is sent there.
 func canDetect() bool {
 	if runtime.GOOS == "windows" {
 		return true
@@ -107,29 +106,4 @@ func canDetect() bool {
 		return false
 	}
 	return true
-}
-
-// probeBackgroundWithTimeout calls lipgloss.HasDarkBackground in a goroutine
-// and returns ("dark"|"light", true) on success or ("", false) on timeout.
-//
-// KNOWN LEAK: When the probe times out, the goroutine remains blocked
-// reading from stdin until the process exits. This is acceptable because
-// the leak occurs at most once per process and holds only a goroutine
-// (no file handles or locks). The alternative — a custom OSC 11 probe
-// with SetReadDeadline — would add ~50 lines of terminal protocol code
-// without a meaningful benefit.
-func probeBackgroundWithTimeout(timeout time.Duration) (Mode, bool) {
-	ch := make(chan bool, 1)
-	go func() {
-		ch <- lipgloss.HasDarkBackground()
-	}()
-	select {
-	case isDark := <-ch:
-		if isDark {
-			return ModeDark, true
-		}
-		return ModeLight, true
-	case <-time.After(timeout):
-		return "", false
-	}
 }

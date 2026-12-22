@@ -92,6 +92,7 @@ func (s *Service) Scan(root string, entry config.ManagedProject, dirs []string, 
 	if err != nil {
 		return ScanResult{}, err
 	}
+	root = utils.SlashTildePath(root)
 	abs := config.ExpandPath(root)
 	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 		return ScanResult{}, fmt.Errorf("%w: %s", ErrFolderNotFound, root)
@@ -173,7 +174,7 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 	var fresh []string
 	bases := map[string]int{}
 	for _, rel := range found {
-		key := filepath.Join(root, filepath.FromSlash(rel))
+		key := checkoutKey(root, rel)
 		row, err := registeredRow(cfg, key, entry, true, storage, cwd, home)
 		if err != nil {
 			return nil, nil, err
@@ -204,7 +205,7 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 			if derived[rel] != pass {
 				continue
 			}
-			key := filepath.Join(root, filepath.FromSlash(rel))
+			key := checkoutKey(root, rel)
 			child := entry
 			child.Name = ""
 			name := path.Base(rel)
@@ -228,6 +229,12 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 	}
 	slices.SortFunc(rows[1:], func(a, b ScanRow) int { return strings.Compare(a.Root, b.Root) })
 	return rows, adds, nil
+}
+
+// checkoutKey is the project key of the checkout at rel under root. Under a ~
+// root it uses / on every OS, like the keys StoredKey folds.
+func checkoutKey(root, rel string) string {
+	return utils.SlashTildePath(filepath.Join(root, filepath.FromSlash(rel)))
 }
 
 // registeredRow reports a folder that is already registered, nil otherwise.

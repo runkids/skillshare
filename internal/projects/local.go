@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"skillshare/internal/config"
 )
@@ -66,6 +67,16 @@ func configItem(cfg *config.Config, root string, p config.ManagedProject) Item {
 	v := item(root, p)
 	v.Origin, v.OriginPath = cfg.ProjectOrigin(root)
 	v.SharedCopy = v.Origin == OriginLocal && cfg.HasSharedProject(root)
+	v.GitExcludeOn = cfg.ProjectGitExclude(root)
+	// The config loaded, so the declaration resolves.
+	extras, _ := cfg.ProjectExtras(root, p)
+	for _, extra := range extras {
+		e := Extra{Name: strings.TrimPrefix(extra.Name, config.ProjectTargetName(v.Name, "")), File: extra.File, Source: extra.Source, Targets: []string{}}
+		for _, t := range extra.Targets {
+			e.Targets = append(e.Targets, t.Path)
+		}
+		v.Extras = append(v.Extras, e)
+	}
 	return v
 }
 

@@ -11,6 +11,12 @@ targets:
       global: "~/.agents/AGENTS.md"
       project: "AGENTS.md"
     aliases: [agents]
+    # Codex reads this folder as its own skills folder, so its limit and its
+    # setting apply. Other Agents only scan the folder next to their own.
+    skill_listing:
+      same_as: codex
+      reader: "Codex"
+      others: "Other Agents that scan this folder apply their own limits, if they document one"
   - name: amp
     skills:
       global: "~/.config/agents/skills"
@@ -31,6 +37,11 @@ targets:
       global: "~/.gemini/GEMINI.md"
       project: "AGENTS.md"
       same_as: gemini
+    # Source: https://antigravity.google/docs/skills (checked 2026-12-05)
+    skill_listing:
+      tokens: 20000
+      shared: true
+      overflow: "drops the largest entries and keeps their names"
   - name: antigravity-cli
     skills:
       global: "~/.gemini/antigravity-cli/skills"
@@ -90,7 +101,42 @@ targets:
       rules:
         global: "~/.claude/rules"
         project: ".claude/rules"
+    # Sources: https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction
+    # and https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short (checked 2026-12-05).
+    # Without a known context window the budget is 8,000 characters, per
+    # SLASH_COMMAND_TOOL_CHAR_BUDGET in https://code.claude.com/docs/en/env-vars
+    # (checked 2026-12-06); the comparison always assumes a known window.
+    # Most current models run with a 1M window by default, per
+    # https://code.claude.com/docs/en/model-config#extended-context (checked
+    # 2026-12-17). Measured on Claude Code 2.1.351: the budget is three
+    # characters per token of the share, 30,000 at 1M, its own skills (about
+    # 6,800) included, and descriptions are shortened before they are dropped.
+    # A skill with disable-model-invocation: true has its "Description not in
+    # context", per https://code.claude.com/docs/en/skills#control-who-invokes-a-skill
+    # (checked 2026-12-06), so it does not count.
+    skill_listing:
+      fraction: 0.01
+      window: 1000000
+      chars_per_token: 3
+      description_cap: 1536
+      hides_manual_only: true
+      overflow: "lists every skill by name, but shortens or drops descriptions to fit"
+      setting: {file: "settings.json", key: "skillListingBudgetFraction", unit: fraction, max: 1}
     aliases: [claude-code]
+  # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
+  # https://github.com/ultraworkers/claw-code/blob/0492eb3aa54312eab5ca338b5e7a5d554f86a648/rust/crates/commands/src/lib.rs#L3607-L3757
+  - name: claw
+    skills:
+      global: "~/.claw/skills"
+      project: ".claw/skills"
+    also_scans:
+      - {global: "~/.omc/skills", project: ".omc/skills"}
+      - {project: ".agents/skills"}
+      - {global: "~/.codex/skills", project: ".codex/skills"}
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+      - {global: "~/.claude/skills/omc-learned"}
+    aliases: [claw-code]
+    one_skill_per_name: true
   - name: codearts
     skills:
       global: "~/.codeartsdoer/skills"
@@ -142,6 +188,20 @@ targets:
     instructions:
       global: "~/.codex/AGENTS.md"
       project: "AGENTS.md"
+    # Sources: codex-rs/ext/skills/src/render.rs and skills.max_context_tokens in
+    # https://learn.chatgpt.com/docs/config-file/config-reference (checked 2026-12-05).
+    # Without a known context window the budget is 8,000 characters
+    # (DEFAULT_SKILL_METADATA_CHAR_BUDGET in render.rs at openai/codex
+    # 75ed70fb8c90b118e8c910a5a5561a5d4013dbf0, checked 2026-12-06).
+    # With one it is 2% of the model's context_window (skill_metadata_budget).
+    # Current models have 272,000 or 500,000 in models-manager/models.json at
+    # rust-v0.178.0 (checked 2026-12-17); the smallest is compared, so no
+    # model's shortened listing goes unreported.
+    skill_listing:
+      fraction: 0.02
+      window: 272000
+      overflow: "shortens descriptions, then omits skills with a warning"
+      setting: {file: "config.toml", key: "skills.max_context_tokens", unit: tokens, max: 10000}
   - name: commandcode
     skills:
       global: "~/.commandcode/skills"
@@ -174,7 +234,31 @@ targets:
     instructions:
       global: "~/.copilot/copilot-instructions.md"
       project: ".github/copilot-instructions.md"
+    # VS Code reads these skills too and caps their descriptions while its skill
+    # tool is on. Source: computeAutomaticInstructions.ts in microsoft/vscode (checked 2026-12-05)
+    # It leaves out a skill with disable-model-invocation: true before the cap, per
+    # https://github.com/microsoft/vscode/blob/546e503724123e12f12e2010ae78d32147d51783/src/vs/workbench/contrib/chat/common/promptSyntax/computeAutomaticInstructions.ts#L412-L425
+    # (checked 2026-12-06), so it does not count.
+    skill_listing:
+      chars: 15000
+      hides_manual_only: true
+      reader: "VS Code"
+      # Source: Copilot CLI changelog, dynamicRetrieval.skills (checked 2026-12-05)
+      others: "Copilot CLI picks skills per turn and documents no listing limit"
+      overflow: "VS Code lists the remaining skills by name only"
     aliases: [github-copilot]
+  # Crow scans hidden project skills folders up to the Git root, then ~/.agents/skills.
+  # https://github.com/crow-cli/crow-cli/blob/938da81a230e567f60f491b09cc4df7858c309a0/src/crow_cli/agent/prompt.py#L235-L263
+  - name: crow
+    detect: "~/.agents/crow"
+    skills:
+      global: "~/.agents/skills"
+      project: ".agents/skills"
+    instructions:
+      global: "~/.agents/AGENTS.md"
+      project: "AGENTS.md"
+      same_as: universal
+    aliases: [crow-cli]
   - name: crush
     skills:
       global: "~/.config/crush/skills"
@@ -184,6 +268,14 @@ targets:
       - {global: "~/.agents/skills", project: ".agents/skills"}
       - {global: "~/.claude/skills", project: ".claude/skills"}
       - {project: ".cursor/skills"}
+  # Project-only: CUGA's default root is .cuga/skills; its docs call ~/.config/cuga/skills
+  # the legacy global path, read only with root = "global_cuga".
+  # Source: get_skill_root in src/cuga/backend/skills/loader.py and "Agent skills" in docs/readme/configuration-guide.md
+  # https://github.com/cuga-project/cuga-agent/blob/61dc78f53593ff0af2faf4a0a090b43c785b332a/src/cuga/backend/skills/loader.py#L17-L91
+  # https://github.com/cuga-project/cuga-agent/blob/61dc78f53593ff0af2faf4a0a090b43c785b332a/docs/readme/configuration-guide.md#L246-L261
+  - name: cuga
+    skills:
+      project: ".cuga/skills"
   - name: cursor
     skills:
       global: "~/.cursor/skills"
@@ -346,10 +438,24 @@ targets:
       global: "~/.agents/AGENTS.md"
       project: "AGENTS.md"
       same_as: universal
+  # Source: Skill::load_global and load_project_local_dirs in crates/jcode-base/src/skill.rs
+  # https://github.com/1jehuang/jcode/blob/e99a913294fe7cf837e36f50bf7955163afde814/crates/jcode-base/src/skill.rs#L271-L362
+  - name: jcode
+    skills:
+      global: "~/.jcode/skills"
+      project: ".jcode/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      - {project: ".claude/skills"}
+    # JCode keys skills by name; a later same-named skill shadows the earlier one.
+    one_skill_per_name: true
   - name: junie
     skills:
       global: "~/.junie/skills"
       project: ".junie/skills"
+    agents:
+      global: "~/.junie/agents"
+      project: ".junie/agents"
     instructions:
       global: "~/.junie/AGENTS.md"
       project: "AGENTS.md"
@@ -432,6 +538,27 @@ targets:
     instructions:
       global: "~/.minimax/AGENTS.md"
       project: "AGENTS.md"
+  # Source: https://dev.meta.ai/docs/muse-code/extending (skills),
+  # https://dev.meta.ai/docs/muse-code/agents and
+  # https://dev.meta.ai/docs/muse-code/configuration (checked 2026-12-09).
+  # Project skills live only in the shared .agents/skills. config_dir is what Muse reads
+  # as $XDG_CONFIG_HOME/muse; Muse has no variable of its own.
+  - name: muse
+    config_dir: "~/.config/muse"
+    skills:
+      global: "~/.config/muse/skills"
+      project: ".agents/skills"
+    agents:
+      global: "~/.config/muse/agents"
+      project: ".agents/agents"
+    also_scans:
+      - {global: "~/.agents/skills"}
+      # Muse reads ~/.claude/skills and $CODEX_HOME/skills (~/.codex/skills when
+      # unset) by default; a user preference can turn both off.
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+      - {global: "~/.codex/skills", project: ".codex/skills"}
+    instructions:
+      project: "AGENTS.md"
   - name: mux
     skills:
       global: "~/.mux/skills"
@@ -446,6 +573,13 @@ targets:
     skills:
       global: "~/.omp/agent/skills"
       project: ".omp/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      # Project only: OMP reads ~/.claude/skills just with skills.enableClaudeUser,
+      # which is off by default; skills.enableClaudeProject is on.
+      - {project: ".claude/skills"}
+    # OMP keys skills by name; a later same-named skill is shadowed.
+    one_skill_per_name: true
     instructions:
       global: "~/.omp/agent/AGENTS.md"
       project: "AGENTS.md"
@@ -499,6 +633,8 @@ targets:
     skills:
       global: "~/.pi/agent/skills"
       project: ".pi/skills"
+    agents:
+      project: ".pi/agents"
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
     instructions:
@@ -552,6 +688,10 @@ targets:
       global: "~/.qwen/QWEN.md"
       project: "QWEN.md"
       import: true
+    # Source: environmentContext.ts in QwenLM/qwen-code (checked 2026-12-05)
+    skill_listing:
+      chars: 8000
+      overflow: "cuts descriptions to their first line"
     aliases: [qwen-code]
   - name: reasonix
     skills:

@@ -1,6 +1,7 @@
 import { scalarText } from '../../lib/scalarText';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Ellipsis, Pencil } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Ellipsis, Lock, Package, Pencil } from 'lucide-react';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Reveal from '../Reveal';
@@ -24,6 +25,7 @@ import MCPProjectPicker from './MCPProjectPicker';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
 import SharedStatus, { type SharedLookup } from './SharedStatus';
+import AgentStack from '../AgentStack';
 
 interface Props {
   rows: MatrixRow[];
@@ -43,6 +45,8 @@ interface Props {
   problems?: Record<string, MCPCheckFinding[]>;
   /** The projects that use each server that loads only in those (`global: false`). */
   users?: Record<string, string[]>;
+  /** The projects that override each global server, listed under its row. */
+  overriders?: Record<string, string[]>;
   /** The mcp.projects roots such a server can be ticked for. */
   roots?: string[];
   /** Saves the projects ticked for such a server; left out, they are not offered. */
@@ -51,12 +55,16 @@ interface Props {
   shared?: SharedLookup & { onOverride: (name: string, root: string) => void };
   /** Opens a project's MCP tab from the projects listed under a shared server. */
   onOpenProject?: (root: string) => void;
+  /** Project ticks not saved in another list on the page, which opening a project would drop. */
+  locked?: boolean;
   /** Hears whether any row has project ticks not saved yet, which leaving the page would drop. */
   onUnsavedChange?: (unsaved: boolean) => void;
   /** mcp.targets, which a server without its own targets follows. */
   defaults?: string[];
   /** Drops a server's own targets so it follows the defaults; left out, it is not offered. */
   onInherit?: (name: string) => void;
+  /** The unpacked plugin that owns a server, if any; its tag opens that plugin's menu. */
+  bundleOf?: (name: string) => string | undefined;
 }
 
 /**
@@ -73,13 +81,16 @@ export default function MCPServerList({
   disabled = false,
   problems = {},
   users = {},
+  overriders = {},
   roots = [],
   onProjects,
   shared,
   onOpenProject,
+  locked = false,
   onUnsavedChange,
   defaults = [],
   onInherit,
+  bundleOf,
 }: Props) {
   const t = useT();
   const [open, setOpen] = useState<string[]>([]);
@@ -98,6 +109,8 @@ export default function MCPServerList({
     [],
   );
   const anyUnsaved = unsavedRows.length > 0;
+  // Leaving the page drops unsaved ticks, so the project links wait for a save or revert.
+  const waitsForSave = locked || anyUnsaved;
   // Only a list holding unsaved ticks speaks, and it takes them back when they go or it unmounts,
   // so a clean list shown beside it never clears them.
   useEffect(() => {
@@ -143,7 +156,9 @@ export default function MCPServerList({
         const offered = row.server?.disabled
           ? targets.filter((x) => offTargets.includes(x))
           : targets;
-        const overrides = shared ? overridden(row.name) : 0;
+        // A server no Agent receives is not on a project's MCP tab, so there is nothing to open.
+        const overriddenIn = row.server?.targets?.length === 0 ? [] : (overriders[row.name] ?? []);
+        const overrides = (shared ? overridden(row.name) : 0) + overriddenIn.length;
         const selected = row.server ? targetsOf(row.name).filter((x) => offered.includes(x)) : [];
         const expanded = open.includes(row.name);
         const http = Boolean(row.server?.url);
@@ -160,7 +175,25 @@ export default function MCPServerList({
           text: t(`mcp.piExposureShort.${exposure}`, undefined, exposure),
           title: t(`mcp.piExposure.${exposure}`, undefined, exposure),
         };
-        const targetPill = (
+        // The default, also under its old name, needs no tag on the row.
+        const showsExposure =
+          selected.includes('pi') &&
+          !row.server?.disabled &&
+          !['codemode', 'codemode-deferred'].includes(exposure);
+        // A plugin's server changes from Plugins, its targets too.
+        const owner = row.server ? bundleOf?.(row.name) : undefined;
+        const targetPill = owner ? (
+          <span
+            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-ink-2"
+            title={t('bundle.manage.targetsInPlugins')}
+          >
+            {selected.length > 0 && (
+              <AgentStack targets={selected} max={6} showRest aria-hidden="true" />
+            )}
+            {inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
+            <Lock size={13} />
+          </span>
+        ) : (
           <TargetPill
             selected={selected}
             text={inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
@@ -180,10 +213,20 @@ export default function MCPServerList({
               <span className="flex min-w-0 items-center gap-2">
                 <span
                   title={row.name}
-                  className={`max-w-[45%] shrink-0 truncate font-mono font-semibold ${row.server ? '' : 'text-ink-3 line-through'}`}
+                  className={`max-w-[45%] truncate font-mono font-semibold ${row.server ? '' : 'text-ink-3 line-through'}`}
                 >
                   {row.name}
                 </span>
+                {owner && (
+                  <Link
+                    to="/plugins"
+                    className="ss-tag shrink-0"
+                    title={t('bundle.manage.managedBy', { name: owner })}
+                  >
+                    <Package size={11} className="shrink-0" />
+                    {owner}
+                  </Link>
+                )}
                 {row.server && Object.values(row.cells).some(writes) && (
                   <span className="ss-tag warn">{t('plugins.pending')}</span>
                 )}
@@ -211,6 +254,11 @@ export default function MCPServerList({
                     {t('mcp.tools.chip', { summary: toolSummary(t, row.server.tools) })}
                   </span>
                 )}
+                {showsExposure && (
+                  <span className="ss-tag" title={pi.title}>
+                    {t('mcp.override.partExposure', { value: pi.text })}
+                  </span>
+                )}
                 {!row.server && <span className="ss-st bad">{t('mcp.removedFromSource')}</span>}
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
                   {row.server && !row.server.disabled && describeEndpoint(row.server)}
@@ -219,7 +267,7 @@ export default function MCPServerList({
                 {row.server && (
                   <button
                     type="button"
-                    className="ss-ib -my-1.5 -mr-2"
+                    className="ss-ib -my-1.5 -mr-2 shrink-0"
                     aria-label={t('mcp.moreActions', { name: row.name })}
                     onClick={(e) => onMenu(e, row.name)}
                   >
@@ -232,6 +280,36 @@ export default function MCPServerList({
                   {users[row.name].map(shortenHome).join(', ')}
                 </span>
               )}
+              {row.server && overriddenIn.length > 0 && (
+                <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
+                  {overriddenIn.map((root) => (
+                    <span key={root} className="inline-flex min-w-0 items-center gap-1.5">
+                      {onOpenProject ? (
+                        <Button
+                          variant="link"
+                          className="min-h-6 min-w-0 font-mono !text-xs"
+                          title={waitsForSave ? t('mcp.projectsPick.openHint') : root}
+                          aria-label={t('mcp.projectsPick.open', { project: shortenHome(root) })}
+                          disabled={disabled || waitsForSave}
+                          onClick={() => onOpenProject(root)}
+                        >
+                          <span className="truncate">{shortenHome(root)}</span>
+                          <ArrowUpRight size={12} className="shrink-0" />
+                        </Button>
+                      ) : (
+                        <span className="truncate font-mono" title={root}>
+                          {shortenHome(root)}
+                        </span>
+                      )}
+                      <span className="shrink-0">
+                        {overrideParts(t, shared?.overrideOf(row.name, root), row.server).join(
+                          t('mcp.tools.partSeparator'),
+                        )}
+                      </span>
+                    </span>
+                  ))}
+                </span>
+              )}
               {(!row.server || row.server.disabled) && (
                 <span className="flex min-w-0 items-center gap-2 text-xs text-ink-3">
                   <span className="truncate">
@@ -241,7 +319,7 @@ export default function MCPServerList({
               )}
             </div>
             {problems[row.name] && <MCPCheckFindings findings={problems[row.name]} />}
-            <Reveal open={expanded && Boolean(row.server)} className="ss-rv">
+            <Reveal open={expanded && Boolean(row.server) && !owner} className="ss-rv">
               <div className="ss-r fold !min-h-0 flex-wrap gap-x-6 gap-y-3.5 !py-3.5">
                 <TargetToggles
                   offered={offered}

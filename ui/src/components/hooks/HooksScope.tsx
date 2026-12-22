@@ -107,6 +107,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const targets = data.targets;
   const accounts = project ? {} : hookAccounts(targets);
   const unmanaged = scopeUnmanaged(data, project);
+  // Another tool's hooks stay in their files too, so previews list them as left as is.
+  const untouched = [
+    ...unmanaged,
+    ...scopeUnmanaged({ ...data, unmanaged: data.external ?? [] }, project),
+  ];
   const backups = scopeBackups(data, project);
   // A conflict of one of this scope's own hooks opens the same take-over preview as the row menu.
   const ownConflicts = new Set(
@@ -213,7 +218,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </>
   );
   const actions = (
-    <span className="flex flex-wrap items-center justify-end gap-2.5">
+    <span className="flex flex-wrap items-center gap-2.5">
       {!project && (
         <SourcePathButton
           path={data.source.path}
@@ -250,7 +255,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         </div>
       )}
       <RailLayout
-        className="max-[900px]:grid-cols-1 max-[900px]:[&>*]:static max-[900px]:[&>*]:max-h-none [&>aside]:static [&>aside]:max-h-none"
+        className="[&>aside]:static"
         rail={
           <>
             {/* Removing the last hook leaves native changes pending, so the box also shows without a source entry. */}
@@ -465,7 +470,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           initial={editing ? { name: editing, entry: entries[editing] } : undefined}
           existingNames={names}
           project={project}
-          unmanaged={unmanaged}
+          unmanaged={untouched}
           onClose={() => setEditing(null)}
           onSaved={(synced) => done(t(synced ? 'hooks.toast.savedSynced' : 'hooks.toast.saved'))}
         />

@@ -370,6 +370,10 @@ func TestPlan_Refusals(t *testing.T) {
 			f.record("grp/demo")
 			f.store.Set("demo", &install.MetadataEntry{Source: "s/stale", Group: "grp"})
 		}, "archive", []string{"grp/demo"}, CodeAmbiguousRecord},
+		{"bundle_skill", func(t *testing.T, f *fixture) {
+			f.skill(t, "demo")
+			f.store.Set("demo", &install.MetadataEntry{Source: "s/plugin", Bundle: "demo-bundle"})
+		}, "archive", []string{"demo"}, CodeBundleSkill},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -383,6 +387,45 @@ func TestPlan_Refusals(t *testing.T) {
 			for _, item := range out.Items {
 				if item.Err == nil {
 					t.Fatalf("Run moved %s that Plan refused", item.Name)
+				}
+			}
+		})
+	}
+}
+
+// Every name in a conflict is refused, however many there are and whatever
+// their order, and an unrelated name still moves (#1443).
+func TestPlan_BatchConflictsRefuseEveryName(t *testing.T) {
+	tests := []struct {
+		name  string
+		names []string
+		want  map[string]Code // refusals; a name not listed moves
+	}{
+		{"three share a destination", []string{"a/x", "b/x", "c/x", "free"},
+			map[string]Code{"a/x": CodeDuplicateDest, "b/x": CodeDuplicateDest, "c/x": CodeDuplicateDest}},
+		{"five share a destination", []string{"a/x", "b/x", "free", "c/x", "d/x", "e/x"},
+			map[string]Code{"a/x": CodeDuplicateDest, "b/x": CodeDuplicateDest, "c/x": CodeDuplicateDest, "d/x": CodeDuplicateDest, "e/x": CodeDuplicateDest}},
+		{"a folder and two skills in it", []string{"team", "team/one", "team/two", "free"},
+			map[string]Code{"team": CodeOverlappingSources, "team/one": CodeOverlappingSources, "team/two": CodeOverlappingSources}},
+		{"the folder last", []string{"team/one", "free", "team/two", "team"},
+			map[string]Code{"team": CodeOverlappingSources, "team/one": CodeOverlappingSources, "team/two": CodeOverlappingSources}},
+		{"one name in both conflicts", []string{"a", "a/x", "b/x", "free"},
+			map[string]Code{"a": CodeOverlappingSources, "a/x": CodeOverlappingSources, "b/x": CodeDuplicateDest}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			for _, rel := range []string{"a/x", "b/x", "c/x", "d/x", "e/x", "team/one", "team/two", "free"} {
+				f.skill(t, rel)
+			}
+			for _, p := range f.plan(t, "archive", tt.names...) {
+				if code, refused := tt.want[p.Name]; refused {
+					wantRefusal(t, p, code)
+					if !strings.Contains(p.Err.Msg, p.From) {
+						t.Errorf("%s: message %q does not name it", p.Name, p.Err.Msg)
+					}
+				} else if p.Err != nil {
+					t.Errorf("%s: refused with %v, want it to move", p.Name, p.Err)
 				}
 			}
 		})
@@ -505,7 +548,7 @@ func TestPlan_SkillignoreWarningsAndLiteralRewrite(t *testing.T) {
 	f := newFixture(t)
 	f.skill(t, "demo")
 	f.skill(t, "globbed")
-	f.file(t, ".skillignore", "# keep\ndemo\n!other\n/globbed\n")
+	f.file(t, ".skillignore", "# keep\ndemo\n!other\n/glob*\n")
 	f.skill(t, "other")
 
 	planned := f.plan(t, "grp", "demo", "globbed")
@@ -523,7 +566,7 @@ func TestPlan_SkillignoreWarningsAndLiteralRewrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "# keep\ngrp/demo\n!other\n/globbed\n"; string(data) != want {
+	if want := "# keep\ngrp/demo\n!other\n/glob*\n"; string(data) != want {
 		t.Errorf(".skillignore = %q, want the literal rewritten in place: %q", data, want)
 	}
 }

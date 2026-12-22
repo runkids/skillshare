@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.37.1 — `skillshare plugin prune --target omp` は、以前の更新で残り、もう何も使っていない Oh My Pi の marketplace とキャッシュを削除します。OMP の更新は古いバージョンを外す前に新しいバージョンをダウンロードするようになり、ダウンロードに失敗しても plugin はインストールされたままです。`update` は記録したブランチとは別のブランチがチェックアウトされている追跡リポジトリをマージせずにスキップし、`plugin enable` と `disable` は plugin のバインディングがないターゲットに対して失敗し、plugin のスクリプトが残す Python の `__pycache__` フォルダーで sync が止まることはなくなりました。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.8 — Claude プラグインは同じ GitHub リポジトリ内のリリースブランチを追跡できます。Codex プラグインがフックを宣言している場合は `/hooks` での確認を促します。監査では、検出したメタデータアドレスが同じファイル内のどこで使われているかを表示します。Crow にも対応しました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 
@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # ガイド付き：ソース、plugin、target、確認
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin の同期は sync --all とは別
+skillshare sync plugins --dry-run     # sync --all に plugin が含まれるのは --plugins を付けたときのみ
 ```
 
 ツールにインストール済みの plugin は `plugin import` で管理下に置けます。

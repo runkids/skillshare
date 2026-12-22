@@ -20,11 +20,7 @@ import (
 // filter is invalid, or nothing was discovered); every skill in writer's folder
 // may then reach scanner.
 func LeakedSkills(scanner, writer string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) (leaked []string, known bool) {
-	scannerAgent := scanner
-	if a := targets[scanner].Agent; a != "" {
-		scannerAgent = a
-	}
-	if !config.LoadsOneSkillPerName(scannerAgent) || discovered == nil {
+	if !config.TargetLoadsOneSkillPerName(scanner, targets[scanner]) || discovered == nil {
 		return nil, false
 	}
 	// A symlink-mode folder is the source itself, .skillignore'd skills that
@@ -99,13 +95,4 @@ func isFile(path string) bool {
 
 func isSymlinkMode(target config.TargetConfig, defaultMode string) bool {
 	return cmp.Or(target.SkillsConfig().Mode, defaultMode) == "symlink"
-}
-
-// HarmlessOverlap returns a check for config.DetectPathOverlap: scanner reading
-// writer's folder is harmless when it loads nothing sync leaves out of its own.
-func HarmlessOverlap(targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) func(scanner, writer string) bool {
-	return func(scanner, writer string) bool {
-		leaked, known := LeakedSkills(scanner, writer, targets, defaultMode, discovered)
-		return known && len(leaked) == 0
-	}
 }

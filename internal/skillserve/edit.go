@@ -162,6 +162,12 @@ func (s *service) applyTool(_ context.Context, _ *mcp.CallToolRequest, in applyI
 	defer src.Close()
 	rel, err := src.Rel(path)
 	if err == nil {
+		err = src.CheckNoLink(rel)
+	}
+	if err == nil {
+		err = ssync.BackupContent(path, current, ssync.BackupReasonEdit)
+	}
+	if err == nil {
 		err = src.WriteFileAtomic(rel, p.content, info.Mode().Perm())
 	}
 	if errors.Is(err, sourcefs.ErrLink) {

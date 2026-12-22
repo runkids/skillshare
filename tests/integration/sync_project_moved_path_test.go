@@ -126,3 +126,19 @@ func TestSyncProject_MovedDefaultPath_KeepsDirOwnedByAnotherTarget(t *testing.T)
 		t.Error("a directory another configured target writes to must not be cleaned")
 	}
 }
+
+func TestSyncProject_MovedDefaultPath_MessageDoesNotClaimAMove(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectRoot := sb.SetupProjectDir()
+	sb.CreateProjectSkill(projectRoot, "shared-skill", map[string]string{"SKILL.md": "# Shared Skill"})
+	sb.WriteProjectConfig(projectRoot, "targets:\n  - claude\n  - goose\n")
+	sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+
+	// Dropping claude leaves its links in .claude/skills, which goose also reads.
+	// goose's default path did not move, so the message must not say it did.
+	sb.WriteProjectConfig(projectRoot, "targets:\n  - goose\n")
+	result := sb.RunCLIInDir(projectRoot, "sync", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Cleaned 1 leftover skill from .claude/skills: 'goose' also reads that folder; its skills are in .agents/skills")
+}

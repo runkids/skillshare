@@ -79,7 +79,7 @@ func (s *Server) changesFor(kind, name, file string) (func(target string) ([]ins
 	globalMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cloneTargets()
-	extras := s.extrasConfig()
+	extras := s.syncedExtras()
 	projectRoot := s.projectRoot
 	extrasSource := s.cfg.EffectiveExtrasSource()
 	isProject := s.IsProjectMode()

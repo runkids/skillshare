@@ -21,12 +21,23 @@ export const catalogEvent = (catalog: HookCatalog | undefined, agent: string, ev
 export const eventHasMatcher = (catalog: HookCatalog | undefined, agent: string, event: string) =>
   catalogEvent(catalog, agent, event)?.matcher ?? true;
 
+export const usesInterruptSource = (agent: string, event: string) =>
+  agent === 'claude' && event === 'Interrupt';
+
 /** An event's description in the dashboard's language; the catalog's English one when there is no translation. */
 export const eventDescription = (
   t: (key: string, params?: undefined, fallback?: string) => string,
+  agent: string,
   name: string,
   fallback: string,
-) => t(`hooks.events.${name.toLowerCase()}`, undefined, fallback);
+) =>
+  t(
+    usesInterruptSource(agent, name)
+      ? 'hooks.events.claudeInterrupt'
+      : `hooks.events.${name.toLowerCase()}`,
+    undefined,
+    fallback,
+  );
 export const timeoutUnit = (catalog: HookCatalog | undefined, agent: string) =>
   catalog?.[agent]?.timeoutUnit ?? 'seconds';
 
@@ -46,6 +57,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PreToolUse',
     qwen: 'PreToolUse',
     antigravity: 'PreToolUse',
+    muse: 'PreToolUse',
   },
   {
     claude: 'PostToolUse',
@@ -56,6 +68,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PostToolUse',
     qwen: 'PostToolUse',
     antigravity: 'PostToolUse',
+    muse: 'PostToolUse',
   },
   {
     claude: 'UserPromptSubmit',
@@ -65,6 +78,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'beforeSubmitPrompt',
     droid: 'UserPromptSubmit',
     qwen: 'UserPromptSubmit',
+    muse: 'UserPromptSubmit',
   },
   {
     claude: 'Stop',
@@ -75,6 +89,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'Stop',
     qwen: 'Stop',
     antigravity: 'Stop',
+    muse: 'Stop',
   },
   {
     claude: 'SessionStart',
@@ -84,6 +99,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionStart',
     droid: 'SessionStart',
     qwen: 'SessionStart',
+    muse: 'SessionStart',
   },
   {
     claude: 'SessionEnd',
@@ -93,6 +109,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionEnd',
     droid: 'SessionEnd',
     qwen: 'SessionEnd',
+    muse: 'SessionEnd',
   },
   {
     claude: 'SubagentStop',
@@ -101,6 +118,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'subagentStop',
     droid: 'SubagentStop',
     qwen: 'SubagentStop',
+    muse: 'SubagentStop',
   },
   {
     claude: 'PreCompact',
@@ -110,6 +128,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'preCompact',
     droid: 'PreCompact',
     qwen: 'PreCompact',
+    muse: 'PreCompact',
   },
   {
     claude: 'Notification',
@@ -117,7 +136,10 @@ const EQUIVALENTS: Record<string, string>[] = [
     copilot: 'notification',
     droid: 'Notification',
     qwen: 'Notification',
+    muse: 'Notification',
   },
+  { gemini: 'BeforeModel', antigravity: 'PreInvocation', muse: 'PreLLMCall' },
+  { gemini: 'AfterModel', antigravity: 'PostInvocation', muse: 'PostLLMCall' },
 ];
 
 /** `same`: the target has this event; `closest`: another name for the same moment; `none`: nothing close. */
@@ -171,22 +193,34 @@ export function copyDraft(
   from: string,
   to: string,
   source: BindingDraft,
-): { draft: BindingDraft; notes: CopyNote[] } {
+): { draft: BindingDraft; notes: CopyNote[]; sourceEvents: string[]; droppedMatchers: string[] } {
   const files = source.files.map((f) => ({ ...f, id: `${f.id}-${to}` }));
   const rows = draftRows(source);
   if (!rows)
     return {
       draft: { ...emptyBinding(to), mode: 'native', native: source.native, files },
       notes: [],
+      sourceEvents: [],
+      droppedMatchers: [],
     };
   const notes: CopyNote[] = [];
+  const droppedMatchers = new Set<string>();
   const copied = rows.map((r) => {
     const match = matchEvent(catalog, to, r.event);
     if (match.kind !== 'same' && !notes.some((n) => n.from === r.event))
       notes.push({ from: r.event, to: match.event, kind: match.kind });
+    const next = newRow(to, match.event);
+    const keepMatcher =
+      r.shape === 'group' &&
+      next.shape === 'group' &&
+      match.event &&
+      eventHasMatcher(catalog, to, match.event);
+    // Flat native rows keep the matcher inside the handler rather than on the row.
+    const matcher = r.shape === 'flat' ? r.handler.matcher : r.matcher;
+    if (!keepMatcher && typeof matcher === 'string' && matcher.trim()) droppedMatchers.add(r.event);
     return {
-      ...newRow(to, match.event),
-      matcher: match.event && eventHasMatcher(catalog, to, match.event) ? r.matcher : '',
+      ...next,
+      matcher: keepMatcher ? r.matcher : '',
       command: r.command,
       timeout: convertTimeout(r.timeout, timeoutUnit(catalog, from), timeoutUnit(catalog, to)),
     };
@@ -194,6 +228,8 @@ export function copyDraft(
   return {
     draft: { ...emptyBinding(to), rows: copied.length > 0 ? copied : [newRow(to)], files },
     notes,
+    sourceEvents: [...new Set(rows.map((r) => r.event))],
+    droppedMatchers: [...droppedMatchers],
   };
 }
 

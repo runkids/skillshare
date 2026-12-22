@@ -115,8 +115,8 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				switch mode {
 				case "merge":
 					if utils.IsLinkMode(targetFile, tInfo.Mode()) {
-						link, _ := os.Readlink(targetFile)
-						if link != sourceFile {
+						link, err := utils.ResolveLinkTarget(targetFile)
+						if err != nil || link != filepath.Clean(sourceFile) {
 							r.items = append(r.items, extraDiffItem{
 								action: "modify",
 								file:   rel,
@@ -161,6 +161,9 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 	case sync.ExtraLinkElsewhere:
 		return []extraDiffItem{{action: "modify", file: name, reason: "linked elsewhere (use --force)"}}
 	case sync.ExtraLinkNotLink:
+		if own, _ := sync.OwnExtraFiles(targetPath, sourceDir, 1); len(own) > 0 {
+			return []extraDiffItem{{action: "modify", file: name, reason: sync.ExtraFolderHoldsOwnFiles + " (move them out first)"}}
+		}
 		return []extraDiffItem{{action: "modify", file: name, reason: "not a symlink (local folder, use --force)"}}
 	}
 	return nil

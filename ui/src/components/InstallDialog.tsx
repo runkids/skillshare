@@ -82,6 +82,8 @@ const STEP = 10;
 const FOUND_PREVIEW = 5;
 /** Backend error code for a mixed-track-repo ambiguity (see internal/server/handler_install.go). */
 const TRACK_KIND_AMBIGUOUS = 'install.track_kind_ambiguous';
+/** Backend error code for tracking a part of a repo its sparse tracked checkout lacks (#1262). */
+const TRACKED_PART_MISSING = 'install.tracked_part_missing';
 const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
@@ -94,6 +96,7 @@ const WIDTH: Record<Tab | View, string> = {
 
 function isGitSource(s: string) {
   const v = s.trim();
+  if (/^https?:\/\/[^#?]+\.(?:zip|tar|tar\.gz|tgz)(?:[?#]|$)/i.test(v)) return false;
   if (!v || /^[/~.]/.test(v) || /^[a-zA-Z]:\\/.test(v)) return false;
   return v.includes('/') || v.startsWith('git@') || v.includes('://');
 }
@@ -113,6 +116,21 @@ function sourceKey(source: string): string {
 // with "/", "//" (SSH, file://) or ".git/" (GitLab, Bitbucket), and joined
 // every non-SSH source with "/" before #859.
 function discoveredSources(source: string, path: string): string[] {
+  if (/^https:\/\/[^#?]+\.(?:zip|tar|tar\.gz|tgz)(?:[?#]|$)/i.test(source)) {
+    const [base, fragment = ''] = source.split('#');
+    const selected = new URLSearchParams(fragment).get('skill');
+    const member =
+      path === '.'
+        ? selected || '.'
+        : [selected === '.' ? '' : selected, path].filter(Boolean).join('/');
+    // Match Go's url.QueryEscape, including punctuation encodeURIComponent keeps.
+    const selector =
+      member &&
+      encodeURIComponent(member)
+        .replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)
+        .replace(/%20/g, '+');
+    return [selector ? `${base}#skill=${selector}` : base];
+  }
   if (path === '.') return [source];
   const repo = source.trim().replace(/\/+$/, '');
   return [`${repo}/${path}`, `${repo}//${path}`, `${repo}.git/${path}`];
@@ -352,6 +370,23 @@ export default function InstallDialog({
           agents: readCount(e.params, 'agents'),
           onContinue: (k) => void withBusy('primary', () => runSingle({ ...opts, kind: k })),
         });
+        return;
+      }
+      if (e instanceof ApiError && e.code === TRACKED_PART_MISSING) {
+        // The server's message names CLI flags; say it with this dialog's switches.
+        const p = (e.params ?? {}) as Record<string, string | undefined>;
+        const vars = {
+          repo: p.repo,
+          held: p.held,
+          want: p.want || t('install.trackedPart.wholeRepo'),
+          dropped: p.dropped,
+          track: t('install.url.track'),
+          force: t('install.url.force'),
+        };
+        toast(
+          t(p.dropped ? 'install.trackedPart.missingDrops' : 'install.trackedPart.missing', vars),
+          'error',
+        );
         return;
       }
       const msg = (e as Error).message;

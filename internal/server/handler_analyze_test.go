@@ -112,7 +112,7 @@ func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
 	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","timestamp":"`+
 		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
 		filepath.Join(claudeDir, "used")+`"}]}}`+"\n"), 0644)
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), nil, s.skillsWalk())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,4 +131,28 @@ func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
 	if after := unused(); !strings.Contains(after, `"unused_skills":1`) {
 		t.Fatalf("no unused summary after analyze: %s", after)
 	}
+}
+
+// A listing within its limit is not a warning, but the target page still
+// shows how much of the limit it uses.
+func TestHandleAnalyze_ReportsListingUsageWithinTheLimit(t *testing.T) {
+	s, _ := newListingSyncServer(t)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, tgt := range resp.Targets {
+		if tgt.Name != "claude" {
+			continue
+		}
+		if len(tgt.SkillListing) != 0 || len(tgt.ListingUsage) != 1 || tgt.ListingUsage[0].Limit == 0 || tgt.ListingUsage[0].Listing > tgt.ListingUsage[0].Limit {
+			t.Fatalf("skill_listing %+v, listing_usage %+v", tgt.SkillListing, tgt.ListingUsage)
+		}
+		return
+	}
+	t.Fatalf("no claude in %s", rr.Body.String())
 }

@@ -174,7 +174,7 @@ func TestHooksCodexTrustNeedsARevisionInBothScopes(t *testing.T) {
 func TestHooksRoutesRejectRebindingHost(t *testing.T) {
 	s, _ := newTestServerWithExtras(t, nil, "")
 	s.addr = "127.0.0.1:19420"
-	for _, route := range []string{"GET /api/hooks", "POST /api/hooks", "POST /api/hooks/preview", "GET /api/hooks/changes", "POST /api/hooks/render", "POST /api/hooks/import", "POST /api/hooks/native", "POST /api/hooks/native/preview", "POST /api/hooks/restore", "POST /api/hooks/codex-trust/preview", "POST /api/hooks/codex-trust", "GET /api/hooks/catalog"} {
+	for _, route := range []string{"GET /api/hooks", "POST /api/hooks", "POST /api/hooks/preview", "GET /api/hooks/changes", "POST /api/hooks/render", "POST /api/hooks/import", "POST /api/hooks/native", "POST /api/hooks/native/preview", "POST /api/hooks/restore", "POST /api/hooks/external", "POST /api/hooks/external/match", "POST /api/hooks/codex-trust/preview", "POST /api/hooks/codex-trust", "GET /api/hooks/catalog"} {
 		method, path, _ := strings.Cut(route, " ")
 		req := httptest.NewRequest(method, path, strings.NewReader(`{}`))
 		req.RemoteAddr = "127.0.0.1:5555"
@@ -474,5 +474,47 @@ func TestHooksChanges_ShowsTheEventWithoutTheFilesSecrets(t *testing.T) {
 	}
 	if strings.Contains(rr.Body.String(), "settingsecret") {
 		t.Errorf("response shows the settings secret: %s", rr.Body.String())
+	}
+}
+
+// A rule added from the dashboard names the hooks it matches as another tool's, and
+// list shows the rule and those hooks; removing it brings them back.
+func TestHooksAPIExternalAddMatchRemove(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	home := hooksTestHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}]}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rule := `{"command":"*/moshi-hook *"}`
+	match := hooksPost(s, s.handleHooksExternalMatch, "/api/hooks/external/match", `{"rules":[`+rule+`]}`)
+	if match.Code != http.StatusOK || !strings.Contains(match.Body.String(), `"names":["Stop"]`) {
+		t.Fatalf("match: %d %s", match.Code, match.Body)
+	}
+	if w := hooksPost(s, s.handleHooksExternal, "/api/hooks/external", `{"add":`+rule+`}`); w.Code != http.StatusOK {
+		t.Fatalf("add: %d %s", w.Code, w.Body)
+	}
+	list := httptest.NewRecorder()
+	s.handleHooksList(list, httptest.NewRequest(http.MethodGet, "/api/hooks", nil))
+	var view struct {
+		Source struct {
+			External []hooks.External `json:"external"`
+		} `json:"source"`
+		Unmanaged []json.RawMessage `json:"unmanaged"`
+		External  []json.RawMessage `json:"external"`
+	}
+	if json.Unmarshal(list.Body.Bytes(), &view) != nil || len(view.Source.External) != 1 || len(view.Unmanaged) != 0 || len(view.External) != 1 {
+		t.Fatalf("list after add: %s", list.Body)
+	}
+	if w := hooksPost(s, s.handleHooksExternal, "/api/hooks/external", `{"remove":`+rule+`}`); w.Code != http.StatusOK {
+		t.Fatalf("remove: %d %s", w.Code, w.Body)
+	}
+	for _, body := range []string{`{}`, `{"add":` + rule + `,"remove":` + rule + `}`, `{"add":{"file":"a/b"}}`} {
+		if w := hooksPost(s, s.handleHooksExternal, "/api/hooks/external", body); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
 	}
 }

@@ -10,8 +10,8 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView, HoverCard } from "gpui-base";
 import { exec, hc, run, spaces, agents, focused, machines, shared, setShared, theme, settings, layout, openOverlay, closeOverlay, nextCommand, readTextFile, knownAgents, props as blockProps } from "herdr";
 import {
-  KINDS, SCOPES, DISCOVER, AUDIT,
-  parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, sourceGroups, counts,
+  KINDS, SCOPES, DISCOVER, AUDIT, NOT_RUN,
+  parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, toggleLook, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, inSyncPage, counts,
   cloneUrl, installResult, newerVersion, panelUpdate, updateState, ago, auditMessage, parseDiscover, parseAudit,
 } from "./model.js";
 import { createRunner, withShell } from "./jobs.js";
@@ -36,18 +36,20 @@ const PATHS = 'PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/
 const shell = withShell((command, args, on) => exec(command, args, { on }));
 const runner = createRunner({
   exec: (script, args, on) => shell(["-c", `${PATHS}\n${script}`, "skillshare-panel", ...args], on)
-    .catch((e) => ({ code: 127, stdout: "", stderr: String(e.message ?? e) })),
+    .catch((e) => ({ code: NOT_RUN, stdout: "", stderr: String(e.message ?? e) })),
   readText: (path, on) => readTextFile(path, { on }),
 });
 const { sh } = runner;
-// What operations.js and loader.js run things with, from a view's task. With lock, the caller
+// What operations.js and loader.js run things with, from a view's task: a session of its own, so
+// its calls on another machine queue for that machine's few slots (jobs.js). With lock, the caller
 // holds that machine's lock (channel.js), and every command keeps it fresh.
 const machineIO = (cx, { lock } = {}) => {
   const held = lock !== undefined, touch = () => { if (held) channel.touch(lock); };
+  const io = runner.session();
   return {
-    sh: (...a) => { touch(); return sh(...a); },
-    run: (...a) => { touch(); return runner.run(...a); },
-    job: (args, opt) => { touch(); return runner.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
+    sh: (...a) => { touch(); return io.sh(...a); },
+    run: (...a) => { touch(); return io.run(...a); },
+    job: (args, opt) => { touch(); return io.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
   };
 };
 
@@ -154,15 +156,18 @@ function find(node, id) {
 
 // ---- The tab-bar button ----
 
-// side "left": the block sits before the tabs, which draw the window controls on Linux and Windows.
+// side "left": the block sits before the tab bar, which draws the window controls on Linux and Windows.
 function toggle(side) {
-  const t = theme(), node = find(layout(), PANEL), on = node && !node.hidden;
-  return h_flex().size_full().when(side === "left", (el) => el.pl(10)).when(side !== "left", (el) => el.pr(10)).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-    .child(h_flex().id("toggle-skillshare").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-      .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
-      .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
-      .on_click(() => run("layout.toggle", { id: PANEL }))
-      .child(image("mods/skillshare/mark.svg").w(16).h(16).flex_none()).child("skillshare"));
+  const t = theme(), root = layout(), node = find(root, PANEL), on = node && !node.hidden, look = toggleLook(root);
+  const button = h_flex().id("toggle-skillshare").h(look.h).px(look.px).gap(look.gap).flex_none().items_center().rounded(look.rounded)
+    .text_size(look.text).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+    .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
+    .on_click(() => run("layout.toggle", { id: PANEL }))
+    .child(image("mods/skillshare/mark.svg").w(look.icon).h(look.icon).flex_none()).child("skillshare");
+  const bar = h_flex().size_full().when(side === "left", (el) => el.pl(look.pad)).when(side !== "left", (el) => el.pr(look.pad)).bg(t.chrome);
+  return look.strip
+    ? bar.items_end().child(h_flex().h(look.strip).items_center().child(button))
+    : bar.items_center().border_b(1).border_color(t.border).child(button);
 }
 
 // Every dialog draws its own card (frame "none"), so the whole card can fade and rise.
@@ -577,15 +582,16 @@ export default class Skillshare extends View {
       }
       const groupable = this.kind === "skills" || this.kind === "agents", bySource = groupable && shared(IN_SYNC_VIEW) !== "list";
       if (live.length) sections.push(this.groupHeader(t, "ok", `IN SYNC · ${live.length}`, t.muted, null).when(groupable, (el) => el.child(this.viewSwitch(t, bySource))));
-      if (bySource) {
-        const { groups: sources, rows: single } = sourceGroups(live);
-        for (const g of sources) {
-          const open = Boolean(this.query) || this.expanded.has(g.key);
-          sections.push(this.sourceNode(t, g, open));
-          if (open) sections.push(...g.items.map((i) => div().pl(16).child(this.row(t, i, showScope, ctx))));
-        }
-        sections.push(...rows(single));
-      } else sections.push(...rows(live));
+      const key = JSON.stringify([ctx.on, this.project, scope, this.kind, this.query, bySource]);
+      const page = inSyncPage(live, bySource, this.query, this.expanded, key === this.pageKey ? this.page : 0);
+      this.pageKey = key;
+      this.page = page.page;
+      if (page.start || page.end < page.total) sections.push(this.pageControls(t, page));
+      for (const source of page.sources) {
+        sections.push(this.sourceNode(t, source.group, source.rows.length > 0, source.firstPage));
+        for (const item of source.rows) sections.push(div().pl(16).child(this.row(t, item, showScope, ctx)));
+      }
+      sections.push(...rows(page.rows));
       if (off.length) sections.push(this.groupHeader(t, "off", `OFF · ${off.length}`, t.muted, null), ...rows(off));
       // Memory notes have no sync state, so they sit apart from the sync groups.
       if (groups.notes.length) sections.push(this.groupHeader(t, "notes", `MEMORY NOTES · ${groups.notes.length}`, t.muted, null), ...rows(groups.notes));
@@ -595,7 +601,7 @@ export default class Skillshare extends View {
     return v_flex().flex_1().min_h(0).child(kinds).child(tools)
       .children(progress.pending.length ? [div().px(14).py(6).child(note(t, `Still reading ${progress.pending.join(", ")}…`))] : [])
       .children(progress.errors.map((message) => div().px(14).py(6).child(note(t, message, t.ansi1))))
-      .child(div().id("list").flex_1().min_h(0).overflow_y_scrollbar().child(list));
+      .child(div().id(`list-${this.page}`).flex_1().min_h(0).overflow_y_scrollbar().child(list));
   }
 
   // The source on top as what it holds, and one line down to each target: what waits first by
@@ -648,10 +654,29 @@ export default class Skillshare extends View {
       (k, cx) => { setShared(IN_SYNC_VIEW, k === "list" ? "list" : null); cx.notify(); }, { h: 20, px: 8, r: 6, plain: true }); // plain: its labels must not change width when picked
   }
 
-  sourceNode(t, group, open) {
+  pageControls(t, { page, start, end, total }) {
+    const button = (id, label, next, enabled) => {
+      const opts = { h: 24, px: 8, size: S().label };
+      return enabled ? secondary(id, label, t, (_e, cx) => { this.page = next; cx.notify(); }, opts)
+        : disabledButton(id, label, t, opts);
+    };
+    return h_flex().px(18).py(4).gap(6).items_center()
+      .child(div().flex_1().text_size(S().label).text_color(t.muted).child(`${start + 1}–${end} of ${total}`))
+      .child(button("in-sync-prev", "Previous", page - 1, start > 0))
+      .child(button("in-sync-next", "Next", page + 1, end < total));
+  }
+
+  sourceNode(t, group, open, firstPage) {
     return h_flex().id(`src-${group.key}`).min_h(36).mx(8).px(10).gap(8).items_center().rounded(8).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
-      .on_click((_e, cx) => { if (this.expanded.has(group.key)) this.expanded.delete(group.key); else this.expanded.add(group.key); cx.notify(); })
+      .on_click((_e, cx) => {
+        if (this.expanded.has(group.key)) this.expanded.delete(group.key);
+        else {
+          this.expanded.add(group.key);
+          if (!this.query) this.page = firstPage;
+        }
+        cx.notify();
+      })
       .child(icon(open ? "chevron-down" : "chevron-right", 14, t.muted))
       .child(icon(group.repo ? "git" : "folder", 13, t.muted))
       .child(div().flex_1().min_w(0).truncate().text_size(S().body).font_medium().child(group.label))

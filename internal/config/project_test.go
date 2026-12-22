@@ -257,6 +257,48 @@ func TestProjectEffectiveSkillsSource_Absolute(t *testing.T) {
 	}
 }
 
+func TestProjectEffectiveSources_ExpandTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	cfg := &ProjectConfig{Sources: ProjectSources{
+		Skills: "~/store/skills",
+		Agents: "~/store/agents",
+		Extras: "~/store/extras",
+	}}
+	for name, got := range map[string]string{
+		"skills": cfg.EffectiveSkillsSource("/project"),
+		"agents": cfg.EffectiveAgentsSource("/project"),
+		"extras": cfg.EffectiveExtrasSource("/project"),
+	} {
+		if want := filepath.Join(home, "store", name); got != want {
+			t.Errorf("%s source = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestResolveProjectTargets_ExpandTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{
+		Name:   "custom",
+		Skills: &ResourceTargetConfig{Path: "~/out/skills"},
+		Agents: &ResourceTargetConfig{Path: "~/out/agents"},
+	}}}
+	targets, err := ResolveProjectTargets("/project", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := targets["custom"]
+	if got, want := tc.Skills.Path, filepath.Join(home, "out", "skills"); got != want {
+		t.Errorf("skills path = %q, want %q", got, want)
+	}
+	if got, want := tc.Agents.Path, filepath.Join(home, "out", "agents"); got != want {
+		t.Errorf("agents path = %q, want %q", got, want)
+	}
+}
+
 func TestProjectGitignoreTarget_UnderSkillshare(t *testing.T) {
 	root := "/project"
 	source := filepath.Join(root, ".skillshare", "skills")

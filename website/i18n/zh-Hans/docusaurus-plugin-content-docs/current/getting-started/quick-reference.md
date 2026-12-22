@@ -93,7 +93,7 @@ Project mode 支持 Claude、Antigravity、Pi 和 OpenCode。
 
 enable/disable 只保存选择结果。下一次 plugin sync 才会安装被选中的绑定，
 或卸载被取消选中的绑定（同时保留其定义）。
-Plugins 不包含在 `sync --all` 中。用 `--dry-run --json` 预览将要发生的变更；
+除非加上 `--plugins`，plugins 不包含在 `sync --all` 中。用 `--dry-run --json` 预览将要发生的变更；
 自动化场景请用 `--no-tui` 并显式给出输入。原生客户端要求与受支持的 Targets
 见 [plugin](/docs/reference/commands/plugin)。
 
@@ -103,7 +103,7 @@ Plugins 不包含在 `sync --all` 中。用 `--dry-run --json` 预览将要发�
 |---------|-------------|
 | `sync extras` | 同步非 skill 资源（rules、commands 等） |
 | `sync mcp` | 同步 MCP 连接设置 |
-| `sync --all` | 同步 skills + agents + extras + MCP + hooks（不含 plugins） |
+| `sync --all` | 同步 skills + agents + extras + MCP + hooks（plugins 仅在加 `--plugins` 时包含） |
 | `collect <target>` | 把 Target 中的 skills collect 回 Source |
 | `collect --all` | 从所有 Targets collect |
 | `backup [target]` | 创建备份 |
@@ -122,6 +122,7 @@ Plugins 不包含在 `sync --all` 中。用 `--dry-run --json` 预览将要发�
 | `analyze` | 分析上下文窗口占用（交互式 TUI） |
 | `analyze --filter <text>` | 按名称／路径子串过滤 skills |
 | `analyze --json` | 以 JSON 输出上下文占用 |
+| `analyze --fail-on <severity>` | 存在该严重级别（`error` 或 `warning`）及以上的 lint 问题时以退出码 1 结束 |
 | `doctor` | 诊断问题 |
 | `doctor --json` | 诊断问题（JSON 输出，供 CI 使用） |
 | `log` | 查看操作日志与审计日志 |

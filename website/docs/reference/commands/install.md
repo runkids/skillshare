@@ -53,6 +53,18 @@ skillshare install
 
 ## Source Formats
 
+### HTTPS Archives {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+The URL's path must end in `.zip`, `.tar`, `.tar.gz` or `.tgz`; the downloaded bytes decide the format, so a URL may use either extension for either format. Archives go through the usual skill discovery, selection (`-s`, `--name`, `--into`) and security audit. Downloads are limited to 10 MiB and extraction to 25 MiB and 1,000 entries; [environment variables](../appendix/environment-variables.md#archive-limits) raise these limits. Archives with unsafe paths, links or `.git` entries are rejected. A default name taken from the URL or an archive member becomes a valid skill name (`brief-1.0.0` becomes `brief-1-0-0`).
+
+Metadata keeps the URL, the selected member as `#skill=<path>` and a hash of the files it installed. [`check`](./check.md) and [`update`](./update.md) compare it with the same hash of the member's files in a fresh download, so a repacked archive or a change to another member is not an update. Archive sources install skills only, without Git tracking or refs; a version published under a new filename is installed from its new URL.
+
+A URL with a query (`?…`), such as a signed download link, can carry a token, so it is never written to metadata or project config. The skill still installs, with a warning, as an unmanaged copy: any earlier record or project config entry for that path is removed, `check` and `update` skip it, and the dashboard will not save such a URL as a skill's source. To update it, install the URL again with `--force` and the same `--name` and `--into`.
+
 ### GitHub Shorthand
 
 Use `owner/repo` format — automatically expands to `github.com/owner/repo`:
@@ -339,7 +351,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 skillshare install anthropics/skills --json
 ```
 
-JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only.
+JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only. When the project cannot be found or created, such as `install -p --dry-run` in a folder with no project, the output is only `{"error": "..."}`.
 
 For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
 
@@ -471,7 +483,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` only works when install resolves to a single skill.
 In `--track` mode, custom names are stored as tracked repo directories (auto-prefixed with `_`) and must not contain path separators or `..`.
-`--track` accepts a local path when that path is the root of a git repository (it is cloned like `file:///path`); for any other local folder, install it without `--track`. With `--track --force`, the existing tracked repo is replaced only after the new clone succeeds, so a failed reinstall keeps the old one; a local source (path or `file://` URL) that is, or lies inside, that tracked repo is refused.
+`--track` accepts a local path when that path is the root of a git repository (it is cloned like `file:///path`); for any other local folder, install it without `--track`. With `--track --force`, the existing tracked repo is replaced only after the new clone succeeds, so a failed reinstall keeps the old one; a local source (path or `file://` URL) that is, or lies inside, that tracked repo is refused. A tracked repo installed from a subdirectory holds only that subdirectory; tracking another subdirectory of the same repository is refused instead of skipped as already installed (see [Tracked Repositories](../../understand/tracked-repositories.md#installing-a-tracked-repo)).
 
 ```bash
 # ✅ Single skill (works)

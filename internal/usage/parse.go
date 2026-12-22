@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -67,8 +68,8 @@ func parseClaude(lines *lineReader, _ string) []Event {
 	}
 }
 
-// Codex and Pi have no skill tool: the agent reads SKILL.md with its ordinary
-// file tools, so a load is a tool call that names a SKILL.md path.
+// Codex, Pi and Oh My Pi have no skill tool: the agent reads SKILL.md with its
+// ordinary file tools, so a load is a tool call that names a SKILL.md path.
 var skillFile = func() *regexp.Regexp {
 	chars := `\p{L}\p{N}_~.@+/${},#%-`
 	if runtime.GOOS == "windows" {
@@ -127,17 +128,22 @@ func (l *loads) add(texts []string, cwd string, at time.Time) {
 				}
 				dir = filepath.Join(cwd, dir)
 			}
-			dir = filepath.Clean(dir)
-			if i, again := l.seen[dir]; again {
-				if at.After(l.events[i].At) {
-					l.events[i].At = at
-				}
-				continue
-			}
-			l.seen[dir] = len(l.events)
-			l.events = append(l.events, Event{Dir: dir, At: at})
+			l.record(dir, at)
 		}
 	}
+}
+
+// record counts one read of the skill in dir, at most once per log.
+func (l *loads) record(dir string, at time.Time) {
+	dir = filepath.Clean(dir)
+	if i, again := l.seen[dir]; again {
+		if at.After(l.events[i].At) {
+			l.events[i].At = at
+		}
+		return
+	}
+	l.seen[dir] = len(l.events)
+	l.events = append(l.events, Event{Dir: dir, At: at})
 }
 
 // skillDirsIn finds the folders whose SKILL.md a text names. A text with spaces is
@@ -315,7 +321,12 @@ type piLine struct {
 	Timestamp time.Time `json:"timestamp"`
 	Cwd       string    `json:"cwd"`
 	Message   struct {
-		Role    string `json:"role"`
+		Role     string `json:"role"`
+		ToolName string `json:"toolName"`
+		IsError  bool   `json:"isError"`
+		Details  struct {
+			ResolvedPath string `json:"resolvedPath"`
+		} `json:"details"`
 		Content []struct {
 			Type      string `json:"type"`
 			Name      string `json:"name"`
@@ -328,6 +339,20 @@ type piLine struct {
 var piReaders = map[string]bool{"read": true, "bash": true, "codemode": true}
 
 func parsePi(lines *lineReader, home string) []Event {
+	return parsePiLog(lines, home, false)
+}
+
+// parseOmp reads Oh My Pi's logs, which keep Pi's format. Oh My Pi also reads a skill
+// by URL, skill://<name>, which names no folder; the read's result records the file
+// the URL resolved to.
+func parseOmp(lines *lineReader, home string) []Event {
+	return parsePiLog(lines, home, true)
+}
+
+// skillURL starts the path of an Oh My Pi read that names a skill, not a file.
+const skillURL = "skill://"
+
+func parsePiLog(lines *lineReader, home string, resolved bool) []Event {
 	l := &loads{home: home, seen: map[string]int{}}
 	sessionKey := []byte(`"type":"session"`)
 	for {
@@ -346,7 +371,16 @@ func parsePi(lines *lineReader, home string) []Event {
 			l.cwd = p.Cwd
 			continue
 		}
-		if p.Type != "message" || p.Message.Role != "assistant" {
+		if p.Type != "message" {
+			continue
+		}
+		if m := p.Message; resolved && m.Role == "toolResult" {
+			if file := m.Details.ResolvedPath; m.ToolName == "read" && !m.IsError && filepath.IsAbs(file) && filepath.Base(file) == "SKILL.md" && !p.Timestamp.IsZero() {
+				l.record(filepath.Dir(file), p.Timestamp)
+			}
+			continue
+		}
+		if p.Message.Role != "assistant" {
 			continue
 		}
 		for _, part := range p.Message.Content {
@@ -355,6 +389,7 @@ func parsePi(lines *lineReader, home string) []Event {
 			}
 			var texts []string
 			strs(part.Arguments, &texts)
+			texts = slices.DeleteFunc(texts, func(t string) bool { return strings.HasPrefix(strings.TrimSpace(t), skillURL) })
 			l.add(texts, callCwd(decoded(part.Arguments), texts), p.Timestamp)
 		}
 	}

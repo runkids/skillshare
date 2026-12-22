@@ -25,6 +25,20 @@ func TestCheckBackupStatus_LockOnly(t *testing.T) {
 	}
 }
 
+// A recovery journal sync cannot read stops every global sync from writing
+// listing keys, so doctor reports it as an error.
+func TestCheckSkillListingState_ReportsAnUnreadableJournal(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "pending.json"), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	result := &doctorResult{}
+	captureStdout(t, func() { checkSkillListingState(result, filepath.Join(root, "state.json")) })
+	if result.errors != 1 || len(result.checks) != 1 || result.checks[0].Name != "skill_listing" || result.checks[0].Status != checkError {
+		t.Fatalf("unexpected checks: %+v", result.checks)
+	}
+}
+
 func TestFetchDoctorUpdateResultDevModeSimulatesUpdate(t *testing.T) {
 	oldVersion := version
 	version = "dev"
@@ -154,5 +168,18 @@ func TestDoctorLaterRecordsAFinishedCheckAtTheNextCheck(t *testing.T) {
 	}
 	if len(result.waiting) != 0 || len(result.checks) != 2 || result.checks[0].Name != "git_status" || result.checks[0].Status != checkPass {
 		t.Fatalf("checks = %+v, waiting = %d; want git_status recorded in its place", result.checks, len(result.waiting))
+	}
+}
+
+// Doctor counts a target's filter warnings as one warning, as its JSON summary
+// counts the one check that holds them.
+func TestAddFilterWarnings_CountsOneWarningPerCheck(t *testing.T) {
+	result := &doctorResult{}
+	row := func(mark, kind, text string) {}
+
+	addFilterWarnings(result, row, "skills", "claude", []string{"first", "second"})
+
+	if result.warnings != 1 || len(result.checks) != 1 || result.checks[0].Status != checkWarning {
+		t.Fatalf("warnings = %d, checks = %+v; want one warning and one warning check", result.warnings, result.checks)
 	}
 }

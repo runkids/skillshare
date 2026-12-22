@@ -1,7 +1,9 @@
 package mcp
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,12 +13,16 @@ import (
 )
 
 // Additional clients share the portable model but differ in file scope and
-// native field names. Empty refPrefix means interpolation is not verified.
+// native field names. Empty refPrefix means interpolation is not verified;
+// envRefsOnly means the client expands references only in env.
+// typeKey names the field that holds localType or remoteType; empty means "type".
 type clientFormat struct {
-	key, localType, remoteType, urlKey, refPrefix string
-	globalPath, projectPath                       string
-	stdioOnly                                     bool
+	key, typeKey, localType, remoteType, urlKey, refPrefix string
+	globalPath, projectPath                                string
+	stdioOnly, envRefsOnly                                 bool
 }
+
+func (f clientFormat) typeField() string { return cmp.Or(f.typeKey, "type") }
 
 // piAdapterPath is pi-mcp-adapter's file next to Pi's built-in mcp.json. Since 0.23.0
 // Skillshare only reads it, to import from it, and removes the entries it wrote there.
@@ -25,7 +31,7 @@ func piAdapterPath(path string) string {
 }
 
 var clientFormats = map[string]clientFormat{
-	"pi":             {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".pi/agent/mcp.json", projectPath: ".pi/mcp.json"},
+	"pi":             {key: "mcpServers", typeKey: "transport", urlKey: "url", refPrefix: "${", globalPath: ".pi/agent/mcp.json", projectPath: ".pi/mcp.json"},
 	"omp":            {key: "mcpServers", localType: "stdio", remoteType: "http", urlKey: "url", refPrefix: "${", globalPath: ".omp/agent/mcp.json", projectPath: ".omp/mcp.json"},
 	"amp":            {key: "amp.mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".config/amp/settings.json", projectPath: ".amp/settings.json"},
 	"claude-desktop": {key: "mcpServers", urlKey: "url", stdioOnly: true},
@@ -38,9 +44,12 @@ var clientFormats = map[string]clientFormat{
 	"junie":          {key: "mcpServers", urlKey: "url", globalPath: ".junie/mcp/mcp.json", projectPath: ".junie/mcp/mcp.json"},
 	"kiro":           {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".kiro/settings/mcp.json", projectPath: ".kiro/settings/mcp.json"},
 	"lmstudio":       {key: "mcpServers", urlKey: "url", globalPath: ".lmstudio/mcp.json"},
-	"openclaw":       {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
-	"warp":           {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
-	"windsurf":       {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
+	// Muse also reads a project .mcp.json, the file Claude Code uses; Skillshare writes only
+	// the user settings.json. A file that still keeps servers under mcp_servers keeps them there.
+	"muse":     {key: "mcpServers", localType: "stdio", remoteType: "streamable-http", urlKey: "url", refPrefix: "${", envRefsOnly: true, globalPath: ".config/muse/settings.json"},
+	"openclaw": {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
+	"warp":     {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
+	"windsurf": {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
 }
 
 func (s *Service) additionalClientPath(target string, format clientFormat) (string, error) {
@@ -148,9 +157,22 @@ func (s *Service) additionalClientPath(target string, format clientFormat) (stri
 			}
 			return filepath.Join(dir, "mcp-config.json"), nil
 		}
+	case "muse":
+		// A Muse account's config_dir is what that Muse reads as $XDG_CONFIG_HOME/muse.
+		if dir, _ := s.configDir(target); dir != "" {
+			if !filepath.IsAbs(dir) {
+				return "", fmt.Errorf("muse config directory must be absolute")
+			}
+			return filepath.Join(dir, "settings.json"), nil
+		}
+		return filepath.Join(xdg, target, "settings.json"), nil
 	case "amp":
-		return filepath.Join(xdg, "amp", "settings.json"), nil
+		return filepath.Join(xdg, target, "settings.json"), nil
 	case "goose":
+		// Goose keeps its config under an absolute GOOSE_PATH_ROOT on every platform.
+		if root := s.ConfigDirs["goose"]; root != "" {
+			return filepath.Join(root, "config", "config.yaml"), nil
+		}
 		if platform == "windows" {
 			return filepath.Join(appdata, "Block", "goose", "config", "config.yaml"), nil
 		}
@@ -163,14 +185,19 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	if format.stdioOnly && s.URL != "" {
 		return nil, fmt.Errorf("%s supports stdio in its config file; configure remote connectors in the client", target)
 	}
-	if format.refPrefix == "" {
-		if s.BearerToken != nil {
-			return nil, fmt.Errorf("%s: fromEnv is not supported because native environment interpolation is not documented", target)
+	if format.refPrefix == "" || format.envRefsOnly {
+		reason, checked := "native environment interpolation is not documented", []map[string]Value{s.Env, s.Headers}
+		if format.envRefsOnly {
+			// The header would carry the text ${NAME}.
+			reason, checked = "it expands references only in env", checked[1:]
 		}
-		for _, values := range []map[string]Value{s.Env, s.Headers} {
+		if s.BearerToken != nil {
+			return nil, fmt.Errorf("%s: fromEnv is not supported because %s", target, reason)
+		}
+		for _, values := range checked {
 			for _, v := range values {
 				if v.FromEnv != "" {
-					return nil, fmt.Errorf("%s: fromEnv is not supported because native environment interpolation is not documented", target)
+					return nil, fmt.Errorf("%s: fromEnv is not supported because %s", target, reason)
 				}
 			}
 		}
@@ -201,11 +228,12 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 		}
 		return out
 	}
+	typeKey := format.typeField()
 	out := map[string]any{}
 	if s.Command != "" {
 		out["command"] = s.Command
 		if format.localType != "" {
-			out["type"] = format.localType
+			out[typeKey] = format.localType
 		}
 		if len(s.Args) > 0 {
 			out["args"] = s.Args
@@ -218,7 +246,7 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	} else {
 		out[format.urlKey] = s.URL
 		if format.remoteType != "" {
-			out["type"] = format.remoteType
+			out[typeKey] = format.remoteType
 		}
 		headers := values(s.Headers)
 		if s.BearerToken != nil {
@@ -277,8 +305,35 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	return out, nil
 }
 
+// museSpelled spells a Muse entry for the key that holds it: mcpServers names the transport in
+// type, mcp_servers in transport, with streamable_http. Muse turns MCP off for an entry with a
+// legacy field beside its canonical one, so required replaces mode.
+func museSpelled(entry map[string]any, legacy bool) map[string]any {
+	if entry == nil {
+		return nil
+	}
+	out := maps.Clone(entry)
+	from, to, remote := "transport", "type", "streamable-http"
+	if legacy {
+		from, to, remote = "type", "transport", "streamable_http"
+	}
+	if kind, ok := out[from]; ok {
+		delete(out, from)
+		if kind == "streamable-http" || kind == "streamable_http" {
+			kind = remote
+		}
+		out[to] = kind
+	}
+	if _, ok := out["required"]; ok {
+		delete(out, "mode")
+	}
+	return out
+}
+
 func additionalManagedFields(target string) []string {
-	if target == "hermes" {
+	// Muse's transport is the legacy spelling of type: managing both keeps the hash of an entry
+	// Skillshare wrote with it, and a rewrite never carries both.
+	if target == "hermes" || target == "muse" {
 		return []string{"type", "transport", "command", "args", "env", "url", "headers", "enabled", "disabled"}
 	}
 	if target == "openclaw" {
@@ -294,7 +349,7 @@ func additionalManagedFields(target string) []string {
 	if target == "goose" {
 		return []string{"type", "name", "cmd", "args", "envs", "env_keys", "uri", "headers", "enabled", "disabled"}
 	}
-	return []string{"type", "command", "args", "env", "url", format.urlKey, "headers", "enabled", "disabled"}
+	return []string{"type", format.typeField(), "command", "args", "env", "url", format.urlKey, "headers", "enabled", "disabled"}
 }
 
 var openClawEnvName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)

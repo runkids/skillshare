@@ -28,6 +28,8 @@ func TestUsageFact(t *testing.T) {
 			"14 times in 30 days · 12 by the agent, 2 typed · last 2 days ago"},
 		{"agent that cannot tell who", &usage.SkillUsage{Count: 3, LastUsed: ago(25 * time.Hour)}, codex,
 			"3 times in 30 days · last 1 day ago"},
+		{"counted for another target too", &usage.SkillUsage{Count: 2, LastUsed: ago(2 * time.Hour), Shared: []string{"universal"}}, codex,
+			"2 times in 30 days · last today · also counted for universal"},
 	}
 	for _, tc := range cases {
 		if got := usageFact(tc.skill, tc.target, now); got != tc.want {

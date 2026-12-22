@@ -24,11 +24,20 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 一部の skill とサーバーのみ
 ```
 
 `enable` と `disable` は **Skillshare の sync 選択**を変更するものであり、Agent 側のネイティブな enabled 状態を変更するものではありません。Target の選択を外すとその選択が保存されます。次の `sync plugins` で、定義自体は残したままその管理下インストールが削除されます。再び選択すると、次の sync で再インストールできるようになります。管理外の plugin には影響しません。target を追加することはなく、パッケージにバインディングのない target を指定すると、それを追加する `plugin add` コマンドを示して失敗します。
 
 `--target` なしの `add`（またはインタラクティブな選択で何も選ばない場合）は、plugin をどこにもインストールせずに Skillshare で管理します。後から同じ source と `--name` で target を追加するか、dashboard でその plugin の行から選べます。その時点の source がインストールされます。このような plugin は最後の target を外しても管理下に残ります。`--target` なしの `remove NAME` で Skillshare から削除します。
+
+### このマシンだけ {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local` は、選択を共有設定ではなくこのマシンの plugin 状態に保存するため、ほかのマシンは共有設定の選択のままです。このマシンでは `sync plugins`、`update --all`、`check` がこの選択に従い、`list` と `inspect` は target に `enabled on this machine only` または `disabled on this machine only` と表示します。共有設定がすでに選んでいる内容を選んだ場合（たとえば、すでに有効な target への `enable --machine-local`）は、この上書きが解除されます。共有設定も変更する通常の `enable` や `disable` でも同様です。target や package を削除したときも解除されます。ほかのマシンが共有設定から削除した場合は、このマシンの次の sync やほかの変更のときに解除されます。
 
 ## コマンド
 
@@ -45,18 +54,28 @@ skillshare plugin prune --target omp --dry-run
 | `update [NAME \| --all]` | Source の変更を確認し、対応するネイティブ更新操作を使用 |
 | `enable / disable [NAME]` | 次の sync に target を含める / 除外する |
 | `remove [NAME]` | 管理下のバインディングをアンインストールし、その定義を削除 |
+| `unpack SOURCE` | [Agent Plugin を unpack](#unpack) し、plugin としてインストールする代わりに、選んだ skill と MCP サーバーを単独のリソースとして取り込む |
 | `prune --target omp` | 以前の更新が残した、どこからも使われていない [OMP のマーケットプレイスと cache](#omp-prune) を削除 |
 
-引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません** — `sync plugins` を明示的に使ってください。
+引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません**。`sync plugins` を明示的に使うか、`--plugins` を付けて（`sync --all --plugins`）plugin sync を最後のステップとして実行してください。
+
+`sync` は、この環境に CLI がインストールされていない Agent をスキップします。共有 config が一部の環境にしかない Agent に package をバインドしていても動作します。スキップした Agent ごとに `skipped: omp (not installed here)` のような行を 1 行表示し、残りを適用して終了コードは 0 のままです。`--json` では `skippedTargets` に一覧されます。スキップした binding は宣言、レシート、保留中の削除を保持するため、CLI をインストールした後の次の sync で完了します。その source は取得しないため、この環境に存在しなくてもかまいません。そのような環境で `sync --target omp` を指定した場合、インストール済みでも失敗する CLI、ほかのすべてのアクションは、これまでどおりブロックされます。
+
+Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。
+
+フックを宣言する Codex プラグインのインストールや更新に成功すると、Skillshare は `/hooks` での確認を促します。開いているセッションに以前のエラーが残る場合は、そのセッションを再開してください。
 
 ## オプション
 
 | オプション | 意味 |
 |---|---|
-| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`pi`、`omp`、`opencode`、`herdr-app`、`rex`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
+| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`、`rex`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
 | `--plugin NAME` | source のマーケットプレイスから 1 つの plugin を選択 |
 | `--name NAME` | 追加またはインポート時の論理的な package 名 |
-| `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
+| `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
+| `--share` | インポートした plugin の[ネイティブ ID と marketplace](#native-ids) を共有設定に記録し、他のマシンが Agent の marketplace からインストールできるようにします（Claude または Codex からの `import`） |
+| `--accept-native` | 共有設定が宣言する[ネイティブ ID](#native-ids) を、Agent 自身の marketplace から `sync` または `update` でインストールすることを許可します。ターミナルやダッシュボードで承認できない場合に必要です |
+| `--machine-local` | `enable` または `disable` を共有設定ではなく、[このマシンだけ](#machine-local)の plugin 状態に保存 |
 | `--all`, `-a` | すべての管理下 plugin を更新（`update` のみ。package 名や `--source-ref` とは併用不可） |
 | `--dry-run`, `-n` | Skillshare または Agent の設定を変更せずにプレビュー |
 | `--source-ref REF` | `discover`、`add`、`update` 用の git ブランチ、タグ、またはコミット。リモート source のみ |
@@ -64,12 +83,78 @@ skillshare plugin prune --target omp --dry-run
 | `--place` | mod のパネルを使用中の Herdr レイアウトへ必ず追加し、追加できない場合は失敗にする（`--target herdr-app` での mod 1 つの `add`。[Herdr app](#herdr-app) を参照） |
 | `--no-place` | Herdr mod のファイルだけを追加し、パネルはレイアウトに追加しない（`add` のみ） |
 | `--revision ID` | プレビュー以降に source、設定、またはネイティブインベントリが変わっていた場合に適用を拒否 |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | `unpack` が残す skill を選択（`--include-skills` は `--skills` の別名）。[unpack する内容の選択](#unpack-selection)を参照 |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | MCP サーバーについて同様（`--include-mcp` は `--mcp` の別名） |
+| `--into DIR` | unpack した skill を受け取る skills source のサブディレクトリ（`unpack`） |
+| `--force`, `-f` | `unpack`: plugin が所有していない skill とサーバーを置き換え、ローカルでの編集を上書きする。unpack 済み plugin の `update` と `remove`: ローカルでの編集も上書き・削除する。置き換えられた skill や削除された skill は trash に移る。[所有権](#unpack-ownership)を参照 |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | unpack した skill の audit オプション（`unpack`、unpack 済み plugin の `update`）。[audit](#unpack-audit)を参照 |
+| `--yes`, `-y` | command、args、URL が変わった MCP サーバーを確認なしで適用（`unpack`、unpack 済み plugin の `update`） |
 | `--json` | 機械可読な出力。TUI を無効化。失敗時は 0 以外で終了します。出力済みのプラン・結果がその失敗を示し、無効な設定などその他の失敗では `{"error": "..."}` を出力します |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false` でも同様 |
 | `--global`, `-g` | global Skillshare config とネイティブユーザースコープ |
 | `--project`, `-p` | project config。Claude、Antigravity、Pi、OMP、または OpenCode（global へのフォールバックはなし） |
 
 JSON 出力には source パスとネイティブ識別子が含まれます。source URL に認証情報を含めないでください。ある変更操作が失敗しても、target 単位では成功した結果が返る場合があります。いずれかの target が失敗すると CLI は非ゼロ終了コードを返します。再試行する前に結果を確認してください。
+
+## Agent Plugin を unpack する {#unpack}
+
+`unpack` は、[Agent Plugin](https://agent-plugins.org/specification)（ルートに `plugin.json` があるソース）から skill と移植可能な MCP サーバーを取り出し、単独のリソースとして保持します。skill は skills source に、MCP サーバーは `mcp.servers` に置かれるため、通常の `skillshare sync` で設定済みのすべての Agent に書き込まれます。ネイティブ plugin としてはインストールされず、hook、command、agent、移植できないサーバーは unpack されません。結果ではスキップしたものとして一覧されます。
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # plugin の内容を一覧表示
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # Agent に届ける
+```
+
+`SOURCE` は既存のディレクトリ、`owner/repo`、HTTPS Git URL、または GitHub の `tree` リンクです。`--source-ref REF` でブランチ、タグ、コミットを固定できます。ソースに複数の plugin がある場合は `--plugin NAME` で 1 つ選びます。`--name NAME` は Skillshare が記録する名前を設定します（デフォルトは plugin の名前）。同じ plugin を同じ名前で再度 unpack すると選択が変わりますが、その名前で別の plugin を unpack することは拒否されます。
+
+選択フラグがない場合、`unpack` はターミナルで確認します。`--no-tui`、`--json`、またはターミナルがない場合は失敗し、plugin の skill とサーバーを出力します。`--dry-run` ではその一覧を出力して終了します。選択と一緒に `--dry-run` を指定すると、config、skill、サーバーを書き込まずに項目をプレビューします。`--json` は結果（`bundle`、`items`、`skipped`、`warnings`）を出力します。
+
+### unpack する内容の選択 {#unpack-selection}
+
+skill と MCP サーバーは別々に選びます。それぞれ、次のうち多くても 1 つを指定します。
+
+| フラグ | 意味 | plugin が後から追加する項目 |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | 指定した項目のみ（include リスト） | `new upstream ... (not selected)` と報告され、追加されない |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 指定した項目以外のすべて | 次の `update` で追加される |
+| `--all-skills` / `--all-mcp` | すべて（空の exclude リスト） | 次の `update` で追加される |
+| `--no-skills` / `--no-mcp` | この種類は何も選ばない | 追加されない |
+
+2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
+
+`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。
+
+### 所有権とローカルでの編集 {#unpack-ownership}
+
+unpack した plugin は、自分が書き込んだ skill とサーバーを所有します。skill は skill のメタデータに、サーバーはこのマシンの plugin 状態に印が付きます（plugin のものと同一の project サーバーは、新しい clone でも所有されているものと認識されます）。
+
+- plugin が所有していない同名の skill またはサーバーがあると、`unpack` は停止します。`--force` で置き換えられ、置き換えられた skill は先に trash に移るため復元できます。
+- plugin が書き込んだ後に編集された skill やサーバーは、`update` でスキップされ、`modified` と報告されます。`update --force` で上書きされ、編集された skill は先に trash に移ります。
+- サーバーの実行内容（command、args、URL）が変わる更新は、確認するまで停止します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- `skillshare uninstall`、`move`、skill 単位の `update`、dashboard の SKILL.md エディターは、unpack された skill を拒否し、ここへ誘導します。削除するには、`unpack` で選択を変更してください。
+
+### Audit {#unpack-audit}
+
+すべての skill は書き込み前に audit されます。ブロックしきい値以上の検出があると、何も書き込まれる前に unpack（または update）全体が停止します。しきい値は `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`、または `c|h|m|l|i`）、なければ config の `audit.block_threshold`、それもなければデフォルトです。`--accept-audit` は処理を続行し、レビューしたコミットについて検出を承認済みとして記録するため、以降の update で再び止まることはありません。`--skip-audit` はスキャンを省略します。この 2 つは別のフラグです。承認は記録を残し、スキップは残しません。
+
+### スコープと `bundles` の記録 {#unpack-bundles}
+
+`unpack` は `-g` と `-p` に従います。どちらもない場合、カレントディレクトリに project config があれば project モード、なければ global を使います。unpack した plugin は、そのスコープの `config.yaml` の `bundles:` に記録され（[`bundles`](../targets/configuration.md#bundles) を参照）、書き込んだ内容はこのマシンの state ディレクトリで追跡されます。
+
+### 日常のコマンド {#unpack-commands}
+
+| コマンド | unpack 済み plugin に対する動作 |
+|---|---|
+| `plugin list`, `plugin inspect NAME` | 追加した skill とサーバーとともに **Unpacked plugins (bundles)** の下に一覧される。`--json` には `bundles` キーがある。`plugins:` でネイティブにもインストールされている plugin には、Agent が重複して読み込む可能性があるため印が付く |
+| `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない |
+| `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する |
+| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
+| `sync`, `sync plugins` | `sync plugins` はネイティブ plugin のみを扱う。unpack した skill とサーバーを届けるには `skillshare sync`（または `sync --all`）を実行する |
+
+`skillshare update` と `skillshare check` は unpack した skill に触れません。そこで plugin 名を指定すると、`plugin update` または `plugin check` を使うよう促すヒントとともに失敗します。dashboard では [Plugins ページ](./ui.md)で管理できます。
 
 ## Target 対応表
 
@@ -88,6 +173,7 @@ JSON 出力には source パスとネイティブ識別子が含まれます。s
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、ルートの `plugin.json`、または `agy` が受け付ける Claude マニフェスト | Yes | No | reviewed された source を更新（ネイティブな enabled 状態がわかっており enabled の場合のみ） |
 | GitHub Copilot CLI | `.plugin/plugin.json`、`.github/plugin/plugin.json`、Claude マニフェスト、または Agent Plugins ルートマニフェスト | Yes | No | reviewed された source を更新（ネイティブな enabled 状態がわかっており enabled の場合のみ） |
 | Grok Build | `.grok-plugin/plugin.json` または Claude マニフェスト | インポート/削除のみ。インストールにはネイティブな trust が必要 | No | ネイティブに update |
+| Muse Code | `.muse-plugin/plugin.json`、Claude または Codex マニフェスト、または Agent Plugins ルートマニフェスト | Yes | No | 更新後のスナップショットを再インストール。Muse で無効にしたプラグインは無効のまま |
 | Kimi Code | `kimi.plugin.json` または `.kimi-plugin/plugin.json` | 検出のみ | No | 自動化されていない |
 | Hermes | `.hermes-plugin/plugin.yaml` | 検出のみ | No | 自動化されていない |
 | Devin | `.devin-plugin/plugin.json` | 検出のみ | No | 自動化されていない |
@@ -99,7 +185,7 @@ Claude Code の [mod](https://code.claude.com/docs/en/plugins/mods/overview) は
 
 ### Agent の別のアカウント {#accounts}
 
-[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi` については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR` を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
+[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi`、および `data_dir` を持つ `muse`（後述）については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR` を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
 
 ```yaml
 targets:
@@ -114,6 +200,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 [`cli`](/docs/reference/targets/configuration#agent-config-dir) を設定したアカウントは、代わりにその互換 CLI（Pi アカウントなら `omo` など）を同じ Config ディレクトリに対して実行します。Pi のアカウントでは `SENPI_CODING_AGENT_DIR` と `OMO_CODING_AGENT_DIR` も設定します。Pi の fork は `PI_CODING_AGENT_DIR` より先にこの 2 つを読むためです。CLI が見つからない場合、操作は失敗します。Skillshare が Agent 本体の CLI に切り替えることはありません。
+
+Muse のアカウントは、[`data_dir`](/docs/reference/targets/configuration#agent-config-dir) を持つ場合に plugin の Target になります。Muse はインストール済みの plugin を `$XDG_DATA_HOME/muse` に保存しますが、`config_dir` はそこをカバーしないため、Skillshare は `config_dir` と `data_dir` の 1 つ上のフォルダを `XDG_CONFIG_HOME` と `XDG_DATA_HOME` に設定して `muse` を実行します。`data_dir` のない Muse アカウントには plugin がありません。その Muse がご自身の plugin ストアを共有してしまうためです。
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+その Muse を `XDG_CONFIG_HOME=~/muse-config` と `XDG_DATA_HOME=~/muse-data` で起動している場合は、`config_dir: ~/muse-config/muse` と `data_dir: ~/muse-data/muse` を設定します。
+
+Skillshare を実行するシェルの `XDG_DATA_HOME` がアカウントのストアを指しているときは、`muse` Target はブロックされます。アカウントの plugin をご自身のものとして管理してしまうためです。ご自身の Muse plugin を管理するには、この変数のないシェルから Skillshare を実行してください。
 
 アカウントは、所属する Agent の操作をそのまま引き継ぎ、自分の名前で独自のバインディングを保持します。そのため、一方のアカウントにだけ plugin をインストールすることもできます。アカウントは global スコープにのみ存在します。project の plugin は、1 つのアカウントではなく project に属します。`--target` と `--from` はアカウント名を受け付け、ターミナルのピッカーとダッシュボードの Plugins ページでは Agent と並んで一覧表示されます。
 
@@ -379,7 +479,7 @@ Skillshare はパッケージを実行せずに読み取るため、このタブ
 
 Pi に同期するプロジェクトにも、プロジェクトページに同じタブがあります。プロジェクトの設定をグローバルの設定に重ねた結果、各パッケージで何が選択されるかを示し、`pi (global)` から継承したものかプロジェクトの上書きかを表示します。スイッチはルールをプロジェクトの `.pi/settings.json` だけに保存し、`pi config` と同じ方法で書きます。グローバルのパッケージには、指定したファイルだけを変更するプロジェクトエントリ `{"source": ..., "autoload": false, "extensions": [...]}` が追加され、グローバルのエントリはそのままです。ローカルのソースは `.pi` からの相対パスで、npm や git のソースはグローバル設定の記述どおりに書かれます。そのようなエントリの最後のプロジェクトルールを削除した場合、以前の登録の filters が有効にならないときだけエントリを削除します。それ以外は空の winning override を保持します。明示的な JSON `false` だけが delta を意味し、`autoload: null` は `false` ではありません。対応するグローバルエントリがなく `autoload: false` のプロジェクトエントリは、`+` で指定したファイルだけを読み込みます。ファイルとその `.pi` フォルダは適用したときにだけ作成されます。グローバル設定と Pi の `trust.json` は書き込まれず、Skillshare が代わりにプロジェクトを信頼することもありません。Pi はプロジェクトを信頼している場合にだけプロジェクトの設定を使います。認証情報やクエリを含むグローバルのソースはプロジェクトにコピーされないため、そのパッケージはプロジェクトでは読み取り専用です。プロジェクトの設定に Skillshare が読み取れないエントリがある場合は、すべてのパッケージが読み取り専用になります。適用時は Pi のプロジェクトファイルのロックを保持し、書き込む直前に両方の設定ファイルとパッケージを再確認します。Pi 自身の `extensions` フォルダにある拡張機能（[extras](./extras.md) がそこにリンクしたファイルを含む）は、変更する場所とともに読み取り専用で一覧表示されます。プロジェクトは自身のフォルダ（Pi はプロジェクトを信頼している場合にだけ読み込みます）とグローバルのフォルダを表示します。
 
-OpenCode v1 は管理下のエントリファイルを、v2 はパッケージディレクトリを `opencode.json` または既存の `opencode.jsonc` にファイル URL として登録し、コメントや無関係なエントリを保持します。version 1 は `plugin` を、version 2 は `plugins` を使用します。`XDG_CONFIG_HOME` と絶対パスの global `OPENCODE_CONFIG` は尊重されます。曖昧または非対応のオーバーライドは拒否されます。Skillshare が version のスキーマを選択できるよう、OpenCode は PATH 上にある必要があります。
+OpenCode v1 は管理下のエントリファイルを、v2 はパッケージディレクトリを `opencode.json` または既存の `opencode.jsonc` にファイル URL として登録し、コメントや無関係なエントリを保持します。version 1 は `plugin` を、version 2 は `plugins` を使用します。`XDG_CONFIG_HOME` と絶対パスの global `OPENCODE_CONFIG` は尊重されます。曖昧または非対応のオーバーライドは拒否されます。Skillshare は OpenCode CLI にバージョンを問い合わせてスキーマを選びます。対象は、[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli) で指定した CLI、なければ PATH 上の `opencode`、それもなければ OpenCode Desktop に同梱の CLI です。
 v2 のディレクトリパッケージのうち、[`hooks`](./hooks.md) が同じ `plugins` 配列に登録するもの（`plugins/skillshare-NAME`）は hooks の管理下にあり、`plugin list` と `plugin import` には表示されません。
 
 ローカルの OpenCode v1 source にはビルド済みのエントリ（`main`、文字列のルート export、または `index.js`）が必要です。v2 はディレクトリローダーを使い、`name` と文字列のルートまたは `./server` export、あるいはルートの `server`/`index` ファイル（`.ts`、`.tsx`、`.js`）を必要とします。`--entry` は v2 のディレクトリ読み込みを変更しません。条件付き・フォールバックの server export は拒否します。`@opencode-ai/plugin` と `@opencode/plugin` のどちらも OpenCode パッケージの識別に使われます。manifest と依存関係の要件は変更しません。Skillshare はビルドスクリプトを実行したり、source に依存関係をインストールしたりしません。登録はモジュールが正常にロードされたことの証明ではありません。再読み込み後に OpenCode を確認してください。
@@ -412,6 +512,8 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 
 Copilot と Antigravity CLI のインストールは、reviewed されたローカルスナップショットを使用します。インポートには再インストール用の reviewed source がありません。削除後は、ネイティブクライアントでインストールしてから再度 sync してください。Grok もインストール/再インストール前にネイティブな trust が必要です。Skillshare はネイティブな trust の承認フラグを提供しません。
 
+Muse Code は、レビュー済みのスナップショットを `muse plugins install` でインストールし、`muse plugins remove` で削除します。remove ではプラグインのデータフォルダは残ります。Muse が読み込むマニフェストは 1 つで、優先順位は Agent Plugins ルートの `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` の順です。Claude または Codex のパッケージでは skills、commands、hooks、MCP サーバーを実行するため、これらのいずれも持たないパッケージは Muse の対象として提示されません。skills と commands はプラグインのインストール後すぐに動作します。hooks、MCP サーバー、agent 定義は、`muse plugins approve` を実行するまで無効のままです。Skillshare がこのコマンドを実行することはなく、パッケージに変更があると、承認済みのものもレビューに戻ります。Muse は、MCP サーバーが stdio でない、または `env` を設定しているプラグインを拒否します。エラーには、理由を確認できる `muse plugins validate` コマンドが示されます。Muse のプラグイン名は小文字のため、それ以外の名前のパッケージはブロックされます。Muse に、ご自身のフォルダからインストールした同名の plugin がすでにある場合、Skillshare はそれを上書きも削除もせず、そのまま残します。Muse で無効にした plugin は、更新後、または `manage` やソースの変更で置き換えられた後も無効のままです。Muse の plugin は global のみです。Muse の project スコープは、依然としてご自身の plugin ストアにインストールするためです。
+
 ## 互換性と制約
 
 - Claude はネイティブな `.claude-plugin/plugin.json` package を必要とします。
@@ -426,7 +528,7 @@ Copilot と Antigravity CLI のインストールは、reviewed されたロー�
 - Codex のネイティブな project インストールは、このアダプタでは提供されません。global の Codex インストールに対する sync 選択は引き続き機能します。
 - Codex には update コマンドがないため、update は更新後のスナップショットからプラグインを再度 add します。add は常にプラグインを有効にするため、Codex で無効化されたプラグインはスキップされます。Import した Codex プラグインは `codex plugin marketplace upgrade NAME` で更新されます。これは Codex がその marketplace からインストールしたすべてのプラグインを再インストールするもので、Codex も起動時に同じことを行います。
 - update は失敗した Target とその理由を報告し、正常な Target の処理を続けます。意図的なスキップは後の sync まで保留されます。ドライランは全プランを表示し、失敗時は 0 以外で終了します。分離された失敗には JSON で `failed: true` が付きます。
-- インポートされた plugin は元のマーケットプレイス identity を保持します。`check` は、source のないインポート済み plugin についてリリースの有無を推測できません。ただし Pi の npm パッケージは npm で確認します。インポートした Claude または Codex の plugin のネイティブ marketplace がなくなった場合、sync と update はその Target をスキップして理由を示します。新しいマシンでは、同名の marketplace があっても明示的なローカル import が必要です。Agent で marketplace を復元するか、その Target を削除して source から plugin を追加し直してください。Skillshare がインポート済み plugin を勝手に別の source へ移すことはありません。
+- インポートされた plugin は元のマーケットプレイス identity を保持します。`check` は、source のないインポート済み plugin についてリリースの有無を推測できません。ただし Pi の npm パッケージは npm で確認します。インポートした Claude または Codex の plugin のネイティブ marketplace がなくなった場合、sync と update はその Target をスキップして理由を示します。新しいマシンでは、同名の marketplace があっても明示的なローカル import が必要です。ただし binding が [native ID](#native-ids) を宣言している場合は不要です。Agent で marketplace を復元するか、その Target を削除して source から plugin を追加し直してください。Skillshare がインポート済み plugin を勝手に別の source へ移すことはありません。
 - Skillshare は管理下の Claude/Codex plugin ごとに marketplace を 1 つ登録し、`skillshare-<plugin>-<hash>` と名付けます（以前のインストールは `skillshare-<hash>` のまま）。plugin を削除または除外すると、plugin がすでになくてもその marketplace も削除し、失敗したクリーンアップは次回の sync で再試行します。marketplace がなくなっていた場合、update で再登録します。別のパスにある同名の登録とインポート済み plugin の marketplace には触れません。スナップショットとネイティブキャッシュは保持されます。
 - これらの登録は、user 設定でも project 設定でも、このマシンの Skillshare 状態ディレクトリを指します。Git や dotfile マネージャーで Agent の設定を共有すると、ほかのマシンには存在しないパスが持ち込まれます。各マシンで source から plugin を追加してください。
 - Claude は、skills ディレクトリ内で plugin manifest を持つ skill フォルダも `<name>@skills-dir` という plugin として読み込み、同じ名前の plugin は 1 つしか読み込みません。同名の Claude plugin を追加するとプレビューでそのことを伝えます。名前を変えるかどちらかを削除するまで、Claude は plugin を読み込み、skill フォルダはスキップします。
@@ -458,13 +560,13 @@ plugins:
         omp: {imported: true}
 ```
 
-ネイティブ ID、確認済みの commit/digest/version、Pi 登録参照、保留中の操作は `<StateDir>/plugins/<config-path-hash>/state.json`（ローカル形式 version 1）に保存します。StateDir はマシンごとに保持してください。状態は設定ファイルの**絶対パス**で識別されます。プロジェクトや設定を移動・改名すると新しい状態領域になり、以前のインストールは追跡も削除もされません。移動前に旧設定から削除するか、移動先で明示的に管理・インポートしてください。
+ネイティブ ID、確認済みの commit/digest/version、Pi 登録参照、保留中の操作、[このマシン独自の選択](#machine-local)は `<StateDir>/plugins/<config-path-hash>/state.json`（ローカル形式 version 1）に保存します。StateDir はマシンごとに保持してください。状態は設定ファイルの**絶対パス**で識別されます。プロジェクトや設定を移動・改名すると新しい状態領域になり、以前のインストールは追跡も削除もされません。移動前に旧設定から削除するか、移動先で明示的に管理・インポートしてください。
 
 sync、通常の update、検証、失敗、再試行は共有宣言を書き換えません。`update --source-ref` は ref が変わったときだけ宣言を更新します。読み取りはローカルの操作ロックの下で旧形式の証拠を保存し、共有 YAML は変更しません。ロック使用中は保存を次の操作または読み取りに任せます。add、import、選択、remove は必要な宣言変更を保存し、外部変更を検出します。同時の Syncthing 編集はマージできません。
 
 ソースの確認と commit の固定は**マシンごと**です。ブランチ ref はそのマシンでのインストール・更新時に解決されるため、非対話 sync が別のマシンで確認したものより新しい commit をインストールすることがあります。ref の変更も各マシンで解決します。全マシンで同じ版を使うには `source_ref` に commit SHA を指定してください。ローカルのソースパスも各マシンに必要です。
 
-native-only ターゲットは「このマシンでインポートが必要」と表示され、sync はスキップします。ネイティブクライアントでインストール後、`plugin import LOCAL-ID --from TARGET --name NAME` を実行してください。同じインポートを繰り返しても、共有宣言が同じなら YAML は書き換えません。既存のソース宣言へのローカル import はローカル記録だけを作り、他のマシンのソースやインストールを変えません。確認済みソースの同じ ID を再 import してもソースは保持されます。Pi の明示的な `add npm:PACKAGE` はインストール手順を共有し、Pi がスクリプトを実行します。npm import は native-only 宣言を作ります。
+native-only ターゲットは「このマシンでインポートが必要」と表示され、sync はスキップします。ネイティブクライアントでインストール後、`plugin import LOCAL-ID --from TARGET --name NAME` を実行するか、[native ID](#native-ids) を宣言して sync にインストールさせてください。同じインポートを繰り返しても、共有宣言が同じなら YAML は書き換えません。既存のソース宣言へのローカル import はローカル記録だけを作り、他のマシンのソースやインストールを変えません。確認済みソースの同じ ID を再 import してもソースは保持されます。Pi の明示的な `add npm:PACKAGE` はインストール手順を共有し、Pi がスクリプトを実行します。npm import は native-only 宣言を作ります。
 
 `import` はリモートソースを取得しません。手書きのリモートソース設定に `plugin:` がない場合は、インポート前にネイティブパッケージ名を `plugin:` に指定してください。これによりオフラインで同一性を確認できます。`plugin add` で作成した設定には、この名前がすでに記録されています。ローカルディレクトリの設定はローカルで検出できます。
 
@@ -475,6 +577,51 @@ native-only ターゲットは「このマシンでインポートが必要」�
 同じインポートを繰り返しても共有の意図は書き換えません。クリーンアップが失敗すると再試行できるローカル記録が残り、次の sync で再試行します。古いバイナリはバージョン付きの宣言フィールドを認識しないため v2 を書き込めません。
 
 共有するソース管理対象のソースが変わった場合、`plugin sync NAME`（または `plugin update NAME`）は古いインストールの cleanup と置換をまとめて確認します。OMP の runtime link を解放予定として扱うのは、同じ計画がそのリンクの所有権を検証できた場合だけです。cleanup 後に置換をインストールします。OMP では新しいソースを先にダウンロードして確認するため、ソースを読めない場合は古いインストールがそのまま残ります。共有 cache とプラグイン設定は保持します。他の所有者のリンク、実ディレクトリ、所有権の競合は引き続き置換をブロックします。cleanup やインストールが失敗した場合は、sync を再実行して残りのローカル操作を再試行してください。
+
+### マシン間で共有するネイティブ ID {#native-ids}
+
+Agent 自身の marketplace からインストールした Claude または Codex の plugin は、
+どのマシンでも同じ ID（例: `name@claude-plugins-official`）を持ちます。binding にソースの代わりにこの ID を
+宣言すると、新しいマシンはネイティブにインストールします。
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native` は Agent の plugin ID で、`NAME@MARKETPLACE` の形式です。`marketplace` は省略可能で、
+GitHub の `owner/repo` または Git URL を指定します。このマシンにまだ marketplace がない場合、sync は
+そこから marketplace を追加します。省略すると、marketplace がないマシンでは、その名前を示すメッセージとともに
+ブロックされます。`native` binding にソース関連のフィールドはありません。Claude の binding は
+global と project の両方の設定で使えます。Codex にはプロジェクト単位のインストールがないため、
+Codex の binding は global 専用です。
+
+Skillshare は、Agent の marketplace からインストールされた plugin をレビューしません。そのため sync は、
+承認された場合にのみ宣言済みのネイティブ ID をインストールします。ターミナルのウィザードと
+ダッシュボードの Plugins ページでは、表示されたプランを適用することで承認したことになります。
+`--no-tui`、`--json`、`sync --all --plugins` ではメモを残してスキップされ、
+`skillshare plugin sync --accept-native` を実行するまでインストールされません。plugin がすでに
+インストールされているマシンでは、何も実行せずに記録だけを行います。
+
+この宣言を書き込むには、Agent に plugin をインストールしてから `--share` を付けてインポートします。
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+インポートは、Agent 自身の一覧から marketplace の追加元を読み取り、binding のソースを
+`native` と `marketplace` に置き換えます。ローカルフォルダから追加された marketplace や ref に
+固定された marketplace は、他のマシンが同じ方法で追加できないため拒否されます。以前のソースから
+plugin をインストールしたマシンは、次に承認された sync でネイティブインストールに切り替わります。
+ソースのインストールを削除してから、ネイティブ ID をインストールします。それまでは
+ソースのインストールが維持されます。同じパッケージ名で別の ID をインポートしたマシンも同じように切り替わり、プランにはネイティブインストールの前に、そのローカルインストールの削除が表示されます。marketplace を先に追加する必要がある場合、プランには追加元のソースが表示されます。ダッシュボードのインポートダイアログにも、同じ選択肢が
+チェックボックスとして用意されています。
 
 共有ソースの設定が変わってもローカルのインポートは保持します。このマシンを共有ソースへ切り替えるには、次を実行してください。
 

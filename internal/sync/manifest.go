@@ -2,6 +2,7 @@ package sync
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,9 @@ import (
 
 	"skillshare/internal/utils"
 )
+
+// errGitDir stops hasGitDir's walk at the first .git folder.
+var errGitDir = errors.New("git folder found")
 
 // ManifestFile is the filename for the sync manifest.
 const ManifestFile = ".skillshare-manifest.json"
@@ -23,7 +27,10 @@ type Manifest struct {
 	Managed map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
 	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
 	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
-	Naming  map[string]string `json:"naming,omitempty"`  // entry name → target_naming that produced it, copy mode only
+	// SourceDirs maps an extension output to the source folder of the extra
+	// that converted it, so an extra sharing the target folder leaves it alone.
+	SourceDirs map[string]string `json:"source_dirs,omitempty"`
+	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill it
 	// was copied from, copy mode only. A name passes between skills when a
 	// shared name appears or goes, so an unchanged mtime alone is not enough.
@@ -87,9 +94,15 @@ const CopyToLinkReason = "copy mode copy (sync replaces with link)"
 
 // OwnsCopy reports whether dir is still the copy that copy mode made for name:
 // the manifest records a checksum (not a merge-mode link) and the folder still
-// hashes to it, so nothing the user edited is lost when it is replaced.
+// hashes to it, so nothing the user edited is lost when it is replaced. A
+// repository in it is the user's too: the hash and copy mode both leave .git out.
 // ignorePatterns are the effective patterns the copy was made under.
 func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
+	return m.copyUnedited(name, dir, ignorePatterns) && !hasGitDir(dir)
+}
+
+// copyUnedited is OwnsCopy for the files sync copied, whatever .git holds.
+func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool {
 	if m == nil {
 		return false
 	}
@@ -99,6 +112,21 @@ func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 	}
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
 	return err == nil && sum == recorded
+}
+
+// hasGitDir reports whether dir holds a .git folder at any depth. A folder
+// that cannot be read counts, as what it holds is unknown.
+func hasGitDir(dir string) bool {
+	err := filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return errGitDir
+		}
+		return nil
+	})
+	return err != nil
 }
 
 // copyHashPatterns keeps the default patterns and the rules that re-include
@@ -184,8 +212,12 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("broken link to %s that skillshare did not create, kept (delete it yourself, or sync with --force)", dest)}
 	case force:
 		return OrphanLinkVerdict{RemoveReason: "external symlink (force)"}
-	default:
+	case inManifest:
+		// skillshare synced this name, and something else put a link there since.
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("symlink to external location (%s), kept", dest)}
+	default:
+		// A live link another tool or the user made is theirs, like their folders.
+		return OrphanLinkVerdict{}
 	}
 }
 

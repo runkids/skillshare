@@ -25,6 +25,12 @@ skillshare disable my-skill -p      # Project mode
 
 skill 名称指向所有位于同名文件夹中的 skill，因此 `enable inner` 会同时作用于 `group/inner` 和 `other/inner`。像 `group/inner` 这样的确切路径，或像 `group__inner` 这样的 flat name，只指向该 skill。对于名称指向的每个 skill，`enable` 也会移除其路径那一行（list TUI 和 dashboard 写入的行），因此 `enable inner` 也会移除 `group/inner`；每个 `✓` 行显示实际写入或移除的那一行。如果输入的名称作为一行能匹配该 skill，`disable` 会按输入写入；flat name 无法被任何一行匹配，因此会改为写入该 skill 的路径。
 
+若某个名称同时是顶层 skill 的路径，则只指向该 skill。不含 `/` 的一行会在任意深度匹配该名称，因此当同名文件夹中还有另一个 skill 时（例如 `tdd` 与 `matt-pocock/tdd` 并存），`disable tdd` 会写入 `/tdd`，它只匹配顶层。`enable tdd` 会移除这两行。
+
+如果不含通配符的 skill 或 agent 名称或路径没有匹配项，`disable` 会在写入任何规则前以状态码 1 退出。以 `!` 开头的名称或路径也会做同样的检查。
+
+skill 和 agent（`--kind agent`）的 glob 即使当前没有匹配项也会保存，方便应用到以后安装的资源。只有不以 `!` 开头的 glob 才会显示匹配数量，零匹配时用 `!` 提醒。`disable --dry-run` 会列出这些 glob 匹配的路径，不写入规则。以 `!` 开头的规则会重新纳入匹配的资源。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -53,9 +59,96 @@ flowchart LR
 | `--project, -p` | 使用 project 的 `.skillignore`（`.skillshare/skills/.skillignore`） |
 | `--global, -g` | 使用 global 的 `.skillignore`（`~/.config/skillshare/.skillignore`） |
 | `--dry-run, -n` | 预览而不写入 |
+| `--json` | 以 JSON 输出 |
 | `--help, -h` | 显示帮助 |
 
 当既未指定 `-p` 也未指定 `-g` 时会自动检测模式（与其他命令相同）。
+
+## JSON 输出
+
+`--json` 只输出一个 JSON 文档，不输出行、sync 提示或 dry-run 横幅；在 global 和 project 模式下都是如此。
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| 字段 | 含义 |
+|-------|---------|
+| `results[].name` | 与输入完全一致的参数 |
+| `results[].success` | 该参数已应用，或已处于请求的状态 |
+| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。对于模式，它描述的是写入的规则，与文本输出一致，而不是每个匹配的 skill：`disable "!draft-*"` 写入一条重新纳入规则并报告 `false`。失败的参数报告原状态，即使它指向的部分 skill 已被更改 |
+| `results[].error` | 参数失败的原因（例如另一条规则使其保持原状态）。当一个名称指向多个 skill 且只有部分被阻挡时，其余 skill 仍会被更改，消息以 `applied to N of M;` 开头，后接每个被阻挡的路径及原因 |
+| `results[].matched` | 对于不以 `!` 开头的 `disable` glob，为文本输出 `(N skills matched)`（使用 `--kind agent` 时为 `(N agents matched)`）中的数量。零匹配的 glob 仍会写入其行，并报告 `"matched": 0` |
+| `summary.updated` | 写入了行且未失败的参数 |
+| `summary.unchanged` | 已处于请求状态的参数 |
+| `summary.failed` | 失败的参数，包括其他 skill 已被更改的名称 |
+| `ignore_file` | 写入的 ignore 文件。使用 `--kind agent` 时以 `.agentignore` 结尾 |
+| `dry_run` | 使用 `--dry-run` 时为 `true` |
+
+每个参数对应一个结果，按输入顺序排列。glob 会报告匹配数量。
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` 不写入任何内容，报告与实际运行相同的结果和 summary，包括会被其他规则阻挡的参数，但退出状态仍为 0。glob 会在 `matches` 中列出会匹配的路径（与文本预览相同）。
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+当所有参数都成功或无需更改时，命令以退出码 0 结束；任一参数失败时以退出码 1 结束。即使有参数失败，仍会输出文档，该结果带有 `error`，并计入 summary 的 `failed`。
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+在写入任何内容之前发生的错误（未知标志、未提供名称、`disable` 的名称匹配不到 skill、config 加载错误等）只输出错误对象，并以退出码 1 结束。
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 示例
 
@@ -69,7 +162,7 @@ Next
 
 # 按 glob 模式禁用
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -87,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# 预览会列出每一行，包括 enable 会移除的路径行
+# 预览显示实际运行的结果：将移除的每一行（包括路径行），
+# 或 skill 保持不变的原因
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
@@ -111,7 +205,7 @@ $ skillshare enable draft-one
 
 若有多个被阻挡，每个都会有自己的 `✗` 行。已生效的更改会保留并以 `✓` 显示，操作日志会将这次运行记为 `partial`。如果 `disable` 写入的行对它指定的每个 skill 都被 `!` 规则覆盖，这一行会被移除，ignore 文件保持原样。
 
-像 `"draft-*"` 这样的 glob 参数不对应单一 skill，因此会直接写入或删除，不做这项检查。
+glob 会作为一行写入或移除。匹配数量只计算这条规则的匹配项，其他规则仍会影响匹配到的 skill 最终是否被禁用。
 
 ## 禁用整个文件夹
 
@@ -120,7 +214,7 @@ $ skillshare enable draft-one
 ```bash
 # 禁用 frontend/ 下的所有 skill（任意深度）
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.37.1 — `skillshare plugin prune --target omp`, önceki güncellemelerin geride bıraktığı ve artık hiçbir şeyin kullanmadığı Oh My Pi marketplace'lerini ve önbelleğini kaldırıyor; bir OMP güncellemesi artık eskisini kaldırmadan önce yeni sürümü indiriyor, böylece indirme başarısız olursa plugin kurulu kalıyor. `update`, kaydettiği dalın dışında bir dalda checkout edilmiş takip edilen bir repoyu içine merge etmek yerine atlıyor; `plugin enable` ve `disable`, plugin'in bağlantısı olmayan bir hedefte başarısız oluyor; bir plugin'in betiklerinin bıraktığı Python `__pycache__` klasörleri artık sync'i engellemiyor. [plugin başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.8 — Claude eklentileri artık aynı GitHub deposundaki bir sürüm dalını izleyebilir. Codex eklentisi kancalar tanımlıyorsa Skillshare bunları `/hooks` ile incelemenizi hatırlatır. Denetim, işaretlenen meta veri adresinin aynı dosyada nerede kullanıldığını gösterir. Crow desteği de eklendi. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 
@@ -264,7 +264,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # rehberli: kaynak, eklenti, hedefler, inceleme
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # eklentiler sync --all komutundan ayrı eşitlenir
+skillshare sync plugins --dry-run     # sync --all eklentileri yalnızca --plugins ile içerir
 ```
 
 Mevcut yerel kurulumlar `plugin import` ile devralınabilir.

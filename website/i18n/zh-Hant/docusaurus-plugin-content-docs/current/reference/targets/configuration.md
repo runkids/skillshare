@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 檔案的 Git worktree 與 submodule 也是 checkout：`update --all` 會略過它們，dashboard 會拒絕更新它們。
 
 :::warning Update 會改動真實的 checkout
-`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其本機變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
+`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其未提交的變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
 :::
 
 #### 安全防護 {#safety-guards}
@@ -248,7 +248,7 @@ skillshare sync
 
 連結資料夾的根目錄包含 `SKILL.md` 時也適用；`uninstall` 會拒絕移除該根層 skill。請使用 dashboard 的 **Unlink** 或 `skillshare unlink _dev-skills`，只移除連結而不改動目標資料夾。
 
-dashboard 的 Target 分配寫入 frontmatter 時，也遵守這個寫入邊界：巢狀的 `SKILL.md` 連結會被拒絕，不會修改連結目標。批次分配會回報該 Skill 的拒絕原因，並繼續處理一般 Skill。
+dashboard 的 **Remove the targets limit** 寫入 frontmatter 時，也遵守這個寫入邊界：巢狀的 `SKILL.md` 連結會被拒絕，不會修改連結目標，其他 Skill 仍會照常更新。
 
 替換被跟隨連結內的 Skill 時，會保留舊 Skill 直到替換成功；複製失敗會還原舊內容。傳入內容中的連結會複製為實際檔案或目錄，目標不存在的連結會跳過。
 
@@ -341,13 +341,14 @@ targets:
     config_dir: ~/.codex-work    # Skill 會放到 ~/.codex-work/skills
 ```
 
-Codex 也會讀取共用的 `~/.agents/skills`，但一個帳號只擁有自己的目錄，因此它的 Skill 會放到 `<config_dir>/skills`。Pi 與 OMP 的運作方式相同。Claude 和 OpenCode 另外有 agents 目錄。
+Codex 也會讀取共用的 `~/.agents/skills`，但一個帳號只擁有自己的目錄，因此它的 Skill 會放到 `<config_dir>/skills`。Pi 與 OMP 的運作方式相同。Claude、OpenCode 和 Muse 另外有 agents 目錄。
 
 | 欄位 | 說明 |
 |-------|-------------|
-| `agent` | 內建的 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`） |
+| `agent` | 內建的 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄，因此是名為 `muse` 的資料夾，例如 `~/.muse-work/muse`） |
 | `config_dir` | 該帳號的 config 目錄。必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，且只能由一個 Target 使用 |
 | `cli` | 選填。用相容的 CLI 取代 Agent 本身來執行這個帳號的 [plugin 指令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填 `PATH` 上的名稱，或絕對路徑（可以用 `~` 開頭）。只能是一個執行檔、不帶參數；shell alias 不會生效 |
+| `data_dir` | 僅限 Muse 帳號，選填。該帳號的 Muse 讀取為 `$XDG_DATA_HOME/muse` 的資料夾，也是它安裝 [plugin](/docs/reference/commands/plugin#accounts) 的位置：名為 `muse` 的資料夾，例如 `~/.local/share/muse-work/muse`，而不是 `~/.local/share/muse`，且只能由一個 target 使用。沒有它，該帳號就沒有 plugin |
 
 沿用 Agent 指令的相容 CLI 可以執行這個帳號的 plugin。例如 omo 是以 Pi 為基礎：
 
@@ -420,6 +421,38 @@ targets:
 
 路徑、模式與篩選條件都會保留在設定中，供你之後重新開啟 Skills 時使用。可以用 `skillshare target <name> --skills=false` 設定（同時會移除資料夾中指向 source 的連結），或以 `--no-skills` 新增 Target。詳見 [Skills 開啟或關閉](/docs/reference/commands/target#skills-off)。
 
+#### Skill 清單上限 {#skills-listing-budget}
+
+有些 Agent 只會把自身上限以內的 Skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 與 `analyze` 會把每個 Target 的清單與該上限比較（參見 [sync — Skill 清單上限](/docs/reference/commands/sync#skill-listing-limits)）。在 Agent 有對應設定時，`skills.listing_budget` 可以提高這個上限，`sync` 會把該值寫入 Agent 自己的設定：
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 預設上限 | `listing_budget` 的單位 | 寫入位置 |
+|-------|---------------|--------------------------|------------|
+| `claude` | context 視窗的 1%（1M 時為 30,000 個字元，200K 時為 6,000 個字元），每個 skill 的 `description` 與 `when_to_use` 合計在 1,536 個字元處截斷（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 視窗比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | context 視窗的 2%（272K 時為 5,440 token，500K 時為 10,000 token） | token 數，不超過 `10000` 的整數 | `config.toml` 中的 `skills.max_context_tokens` |
+| `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 當作自己的資料夾讀取） | 與 `codex` 相同的 token 數 | Codex 的 `skills.max_context_tokens` |
+| `copilot` | 讀取同一資料夾的 VS Code 中為 15,000 個字元（Copilot CLI 沒有文件化的上限），`disable-model-invocation: true` 的 skill 不列出 | 字元數，僅比較 | 不寫入 |
+| `qwen` | 8,000 個字元 | 字元數，僅比較 | 不寫入 |
+| `antigravity` | 20,000 token，與 MCP 工具、子代理和工作流程共用（加上已統計的 MCP 工具） | token 數，僅比較 | 不寫入 |
+
+- 該檔案位於 Agent 的 config 目錄中：`~/.claude` 與 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目錄。[另一個帳號](#agent-config-dir)的 Target 會寫入它自己的 `config_dir`；當環境變數指向某個帳號的目錄時，一般 Target 仍使用預設目錄。如果 `sync` 有時在設定了該變數的環境中執行、有時沒有（例如設定了它的 shell 和 dashboard），鍵會寫入兩個目錄，而且兩處都跟著 `listing_budget` 的值，直到將它移除；鍵已被刪除的目錄不會再寫入。
+- 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。全域 Target 的 `listing_budget` 遇到在 skillshare 之外設定的值時以該值為準，因為 `sync` 不會覆寫它。`listing_budget` 無效，或 codex 與 universal 等兩個 target 為同一個鍵設定了不同的值時，Agent 也保留自己的值。全域 `sync` 在寫入鍵之後比較，`--dry-run` 則與將要寫入的值比較。專案內的設定檔（如 `.claude/settings.json`）不會被讀取。視窗比例對 Claude Code 以 1M 比較，對 Codex 以 272K 比較。對於 Claude Code，skillshare 只以預設上限計算 `description`。
+- 全域 `sync`（無論來自 CLI 或 dashboard）會寫入該鍵。專案 Target 只做比較，絕不變更 Agent 的使用者層級設定。
+- `sync` 只寫入它自己設定的鍵。它會保留檔案的其餘部分（包括註解），並把寫入的內容記錄在 state 目錄下的 `listing/state.json`。別人設定或變更過的值會被回報並維持原樣。
+- 每次寫入前，`sync` 會把被取代的值保存在 `listing/backups/`（每個檔案保留最新 20 個），並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。在一個 `sync` 寫入這些鍵時啟動的另一個 `sync` 會報錯停止；`sync` 執行期間被變更的鍵會維持原樣，並使這次執行失敗，之後可再次執行 `sync`。
+- 移除 `listing_budget` 後，下一次 `sync` 會從寫入過該鍵的每個目錄中再次移除它，除非該鍵在這段期間被變更過。`sync` 加到 `config.toml` 的 `[skills]` 表格在變空後會一併移除。
+- `sync --dry-run` 會顯示變更但不寫入。無法讀取或寫入的鍵會讓 sync 失敗。
+- 對於 Agent 沒有已知上限的 Target，`listing_budget` 會被忽略並發出警告，該 Target 照常同步。
+
 ### `include` / `exclude`（Target 篩選條件） {#include--exclude-target-filters}
 
 使用每個 Target 各自的篩選條件，控制在 **merge 與 copy 模式**下要同步哪些 Skill。
@@ -437,6 +470,8 @@ targets:
 規則：
 - 比對的對象是 Target 的 flat 名稱（例如 `team__frontend__ui`）
 - 比對不到任何 skill 的 `include` 模式會被回報，因為這樣的 target 不會同步任何東西，還會移除先前由正確模式連結的條目。即使 `target_naming: standard` 讓 target 目錄顯示 SKILL.md 的裸名稱，filters 用的仍是 flat 名稱
+- 把 `include` 選中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）也會被回報，因為該 target 得不到任何 skill。agent filters 會同時得到這兩種警告，`doctor` 會把它們全部回報出來
+- `include` 清單搭配只由 `*` 組成的 `exclude` 模式（例如 `exclude: ["*"]`）是無效設定，因為永遠不會同步任何內容：`sync` 會跳過該 target 並回報錯誤，`status` 與 `doctor` 也會顯示它，`target` 與 `project` 指令、target list TUI 和儀表板都會拒絕儲存。沒有 `include` 的 `exclude: ["*"]` 仍然可以使用
 - `include` 會先套用
 - `exclude` 會在 include 之後套用
 - 樣式語法使用 Go 的 `filepath.Match`（`*`、`?`、`[...]`）
@@ -649,6 +684,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 選用，預設為 projects_git_exclude
+    extras:                  # 選用，屬於這個專案的 extras
+      - name: <name>
+        file: <file>         # 選用，與頂層 extra 相同
+        source: <dir>        # 選用，預設為 extras Source 底下的 projects/<name>
+        targets:             # 選用，預設為該資料夾
+          - path: <dir>      # 相對於該資料夾，或絕對路徑
 ```
 
 **範例：**
@@ -663,6 +705,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # 來自 extras/projects/api-server/AGENTS.md
 ```
 
 `targets` 中的每一項都是一個[支援的 Target](./supported-targets.md)名稱。Skillshare 會寫入該工具在此資料夾內的 project 路徑，例如 `claude` 的 `.claude/skills` 與 `.claude/agents`。不需要設定 `path`。
@@ -673,6 +718,8 @@ projects:
 - **找不到的資料夾會被跳過。** 全域 Skill 同步只用一則警告彙總缺失的 project 資料夾數量，不會重新建立你已經搬移或刪除的 project。執行 `skillshare project list` 查看完整清單，或用 `skillshare project list --json` 讀取各項的 `missing` 欄位。
 - **`target` 與 `collect` 不會動到 projects。** `skillshare target` 只會列出並編輯 `targets` 區塊，`collect` 也不會把 project 自己的 skills 拉回 source。使用 [`skillshare project`](/docs/reference/commands/project) 新增、編輯、同步或移除專案，也可以使用 dashboard 的 **Projects** 頁面。
 - 帶有 `targets` frontmatter 欄位的 skill 會依工具比對，因此 `targets: [claude]` 會涵蓋 `shop-web@claude`。
+- **`git_exclude: true`** 會把 sync 放進該資料夾的內容列入 checkout 的 `.git/info/exclude`，使其在本機的 `git status` 中不出現。當 [`projects_git_exclude`](#projects-git-exclude) 開啟時，`false` 可只為某一個專案關閉。請參閱[讓同步的檔案不出現在 git status 中](/docs/reference/commands/project#git-exclude)。
+- **`extras`** 是屬於該專案的 [extras](#extras)，欄位與頂層 extra 相同。`source` 預設為 extras Source 底下的 `projects/<name>`，相對的 `source` 以 extras Source 為基準解析。`targets` 預設為該資料夾，相對的 `path` 以該資料夾為基準解析，且不能超出該資料夾。目錄 extra 不能在該資料夾本身使用 `symlink` 模式，因為那會把資料夾換成連結。它們會與其他 extras 一起同步（`sync --all`、`sync extras`），也會隨專案一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式呈現，例如 `api-server@instructions`；只宣告了 extras 的專案同樣適用。資料夾不存在時不會寫入任何內容。重新命名專案時，預設的 `source` 會隨名稱一起移動，因此若要保留同一個資料夾，請設定 `source`。它們會隨專案一起移到本機的 registry，也可以移回（`project localize`、`project share`），`project show` 會列出它們，`project remove` 會把它們從資料夾中移除。如果頂層目錄 extra 的 source 資料夾包含某個專案 extra 的 source，它會把該專案的檔案一併同步，因此 sync 會拒絕它；名為 `projects` 的頂層 extra 就屬於這種情況，除非其中一個設定了 `source`。`skillshare extras` 用名稱 `<project>@<extra>` 編輯它們，dashboard 則在專案的 **Extras** 分頁中編輯，target 路徑相對於專案資料夾；請參閱[專案的 extras](/docs/reference/commands/extras#project-extras)。
 
 同樣這些資料夾的 MCP servers 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 底下，以相同的資料夾為 key。設為 `global: false` 的 server 只會在以 `use` 列出它的資料夾中載入；請參閱[與指定的 projects 共用 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。逐步設定教學請參見[多個 Projects，一份 Config](/docs/how-to/recipes/many-projects-one-config)。
 
@@ -690,6 +737,16 @@ projects_storage: machine-local
 ```
 
 當你新增的資料夾很少存在於其他機器上時，請使用 `machine-local`。`skillshare project add --shared` 或 `--machine-local` 可為單一專案覆寫該設定，儀表板的 **新增專案** 對話框也以該設定作為初始值。既有的專案維持原位；用 `skillshare project share` 或 `skillshare project localize` 移動。請參閱[專案的儲存位置](/docs/reference/commands/project#local-registrations)。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+每個專案 `git_exclude` 的預設值。為 `true` 時，sync 會在每個專案 checkout 中，把放進該 checkout 的內容列入其 `.git/info/exclude`。預設為 `false`。
+
+```yaml
+projects_git_exclude: true
+```
+
+專案自己的 `git_exclude`，或 `skillshare project edit --git-exclude` / `--no-git-exclude`，會覆寫該設定。請參閱[讓同步的檔案不出現在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 ### `extras` {#extras}
 
@@ -745,6 +802,36 @@ Extras 在 Global 與 Project mode 下都能運作。在 Project mode 下，Sour
 :::
 
 使用細節請參閱 [sync extras](/docs/reference/commands/sync#sync-extras)。
+
+### `bundles` {#bundles}
+
+被解開為獨立 skills 與 MCP 伺服器的 Agent Plugin。由 [`plugin unpack`](../commands/plugin.md#unpack) 與 dashboard 的 Plugins 頁面寫入；`plugin update` 與 `plugin check` 讀取。專案設定有相同的鍵，其中 skills 放進專案的 skills source。
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| 欄位 | 必填 | 說明 |
+|-------|----------|-------------|
+| `source` | 是 | 讀取 plugin 的目錄、`owner/repo` 或 HTTPS Git URL |
+| `name` | 否 | 解開後 plugin 的名稱（預設：`plugin`）；以字母或數字開頭，之後可用字母、數字、`.`、`_` 或 `-`；在檔案內唯一 |
+| `source_ref` | 否 | 要跟隨的 Git branch、tag 或 commit |
+| `plugin` | 否 | source 含有多個 plugin 時，要解開哪一個 |
+| `into` | 否 | skills source 下接收 skills 的相對子目錄 |
+| `skills` | 否 | skill 名稱的 `include` 或 `exclude` 清單（不可同時使用）。`exclude: []` 表示選取所有 skills，包括之後新增的。省略 `skills` 則不解開任何 skill |
+| `mcp` | 否 | 伺服器名稱的 `include` 或 `exclude` 清單（不可同時使用），加上 `targets`，即伺服器寫入的 Agents。沒有 `targets` 時，伺服器遵循 MCP 預設值；`targets: []` 表示不寫入任何 Agent。省略 `mcp` 則不解開任何伺服器 |
+
+每個 bundle 寫入的內容（擁有權、commit、雜湊）保存在本機的 state 中，而不在這個檔案裡。請用 `plugin unpack` 修改，不要手動編輯檔案；無效的項目會使 `plugin check` 與 `plugin update` 失敗、`plugin list` 發出警告，並指出該項目。
 
 ### `ignore`
 

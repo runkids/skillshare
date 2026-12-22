@@ -112,6 +112,21 @@ func TestGitRoot_InitRootScope(t *testing.T) {
 	}
 }
 
+// init leaves the agents folder out, except as the git root it puts a repo in.
+func TestGitRoot_InitAgentsScopeCreatesFolder(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	result := sb.RunCLI("init", "--no-copy", "--no-targets", "--no-skill", "--git", "--git-root", "agents")
+	result.AssertSuccess(t)
+
+	if _, err := os.Stat(filepath.Join(filepath.Dir(sb.ConfigPath), "agents", ".git")); err != nil {
+		t.Errorf("expected a repo in the agents folder: %v", err)
+	}
+}
+
 // init --git-root root must add config.yaml to a pre-existing .gitignore that
 // lacks it, so a root-scope commit never tracks machine-specific config.
 func TestGitRoot_InitRootScope_AppendsConfigToExistingGitignore(t *testing.T) {

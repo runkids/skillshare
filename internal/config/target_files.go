@@ -40,6 +40,9 @@ func fileSpec(name string, tc TargetConfig, project bool) (targetSpec, bool) {
 	if !project && tc.Agent != "" && tc.ConfigDir != "" {
 		return globalSpec(tc.Agent)
 	}
+	if spec, ok := tc.ownSpec(name); ok && !project {
+		return spec, true
+	}
 	// Plain targets retain environment-selected homes; accounts use canonical templates.
 	specs, _ := loadTargetSpecs()
 	for _, spec := range specs {

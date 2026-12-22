@@ -43,6 +43,7 @@ type uninstallMode struct {
 	gitignoreEntry  func(t *uninstallTarget) string // "" leaves .gitignore alone
 	afterRemove     func(removed map[string]bool)   // extra state cleanup, may be nil
 	preflight       uninstallPreflightMessages
+	bundleDeclared  func(bundle string) bool // whether bundles: still declares it
 }
 
 // items describes the targets to the shared uninstall operation.
@@ -71,7 +72,49 @@ func (m *uninstallMode) options() uninstall.Options {
 		TrashDir:     m.trashDir,
 		Store:        m.store,
 		GitignoreDir: m.gitignoreDir,
+
+		BundleDeclared: m.bundleDeclared,
 	}
+}
+
+// withoutBundleSkills drops the skills a declared unpacked plugin bundle owns,
+// since the next bundle update would install them again. A group that holds
+// some is replaced by its other skills. refused names each skill dropped.
+func (m *uninstallMode) withoutBundleSkills(targets []*uninstallTarget) (kept []*uninstallTarget, refused []uninstall.BundleSkillError) {
+	opts := m.options()
+	seen := map[string]bool{}
+	keep := func(t *uninstallTarget) {
+		if !seen[t.path] {
+			seen[t.path] = true
+			kept = append(kept, t)
+		}
+	}
+	for _, t := range targets {
+		owned := uninstall.BundleSkills(uninstall.Item{Name: t.name, Path: t.path}, opts)
+		if len(owned) == 0 {
+			keep(t)
+			continue
+		}
+		refused = append(refused, owned...)
+		ownedNames := map[string]bool{}
+		for _, o := range owned {
+			ownedNames[o.Name] = true
+		}
+		if ownedNames[t.name] {
+			continue
+		}
+		// resolveGroupSkills fails on a group with no skill left; none is kept then.
+		skills, err := resolveGroupSkills(t.name, m.sourceDir, m.walk)
+		if err != nil {
+			continue
+		}
+		for _, sk := range skills {
+			if !ownedNames[sk.name] {
+				keep(sk)
+			}
+		}
+	}
+	return kept, refused
 }
 
 // uninstallPreflightMessages reports tracked-repo git checks.
@@ -299,6 +342,27 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		ui.Warning("It looks like '*' was expanded by your shell into file names.")
 		ui.Note("To uninstall all skills, use: skillshare uninstall --all")
 		return globErr
+	}
+
+	// An unpacked plugin bundle owns its skills; --force does not override it.
+	if len(targets) > 0 {
+		kept, refused := mode.withoutBundleSkills(targets)
+		if len(refused) > 0 {
+			if len(targets) == 1 && refused[0].Name == targets[0].name {
+				var err error = &refused[0]
+				if opts.jsonOutput {
+					return jsonError(err)
+				}
+				return err
+			}
+			for _, r := range refused {
+				resolveWarnings = append(resolveWarnings, r.Error())
+				if !opts.jsonOutput {
+					ui.Warning("Skipping %s", r.Error())
+				}
+			}
+			targets = kept
+		}
 	}
 
 	// --- Phase 2: VALIDATE ---
@@ -717,4 +781,19 @@ func uninstallNames(targets []*uninstallTarget) (names, recordOnly []string) {
 		}
 	}
 	return names, recordOnly
+}
+
+// bundleDeclaredForScope answers whether bundles: of the scope (global for an
+// empty projectRoot) still declares a bundle. A bundles: section that cannot
+// be read counts as declared, so an unreadable config never frees a skill the
+// bundle would install again.
+func bundleDeclaredForScope(projectRoot string) func(string) bool {
+	return func(name string) bool {
+		svc, err := bundleServiceForProjectRoot(projectRoot)
+		if err != nil {
+			return true
+		}
+		ok, err := svc.HasBundle(name)
+		return err != nil || ok
+	}
 }

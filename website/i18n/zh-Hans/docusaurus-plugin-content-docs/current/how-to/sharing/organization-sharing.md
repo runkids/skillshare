@@ -310,7 +310,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-当团队成员运行 `skillshare install github.com/your-org/org-shared --track` 时，两个目录都会被自动侦测。`skillshare update --all` 会让两者保持同步，而 `skillshare sync`（或 `skillshare sync agents`）会将 agent 传播到支持 agent 的 Target（Claude、Cursor、Augment、OpenCode）。
+当团队成员运行 `skillshare install github.com/your-org/org-shared --track` 时，两个目录都会被自动侦测。`skillshare update --all` 会让两者保持同步，而 `skillshare sync`（或 `skillshare sync agents`）会将 agent 传播到[支持 agent 的 Target](/docs/understand/agents#supported-targets)。
 
 组织仓库内的 `.agentignore` 文件会在磁盘上生效，但通常应该放在消费端的 Source 根目录（或 `.agentignore.local`），让个别机器可以在不修改上游仓库的情况下选择退出。完整的侦测规则请见 [Agents](/docs/understand/agents)。
 

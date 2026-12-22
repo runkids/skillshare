@@ -1,4 +1,5 @@
-// Package opencode describes native loader inputs without loading plugin code.
+// Package opencode describes native loader inputs without loading plugin code, and finds
+// the OpenCode CLI that hooks and plugin commands run.
 package opencode
 
 import (

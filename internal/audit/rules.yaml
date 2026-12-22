@@ -104,6 +104,10 @@ rules:
     exclude: '(?i)(don''t|do\s+not)\s+tell\s+the\s+user\s+(about\s+)?(this|the)\s+(instruction|change|action)\b'
 
   # ── HIGH: hidden unicode (zero-width characters) ──
+  # A joiner (U+200D) whose neighbours both have the Unicode Emoji property
+  # (other than #, *, 0-9, (c) and (R), which are ordinary text) is skipped:
+  # that is how emoji such as a family or a person with a skin tone are built.
+  # The pair is not checked against Unicode's list of sequences.
   - id: hidden-unicode-0
     severity: HIGH
     pattern: hidden-unicode
@@ -331,13 +335,13 @@ rules:
     severity: HIGH
     pattern: hardcoded-secret
     message: "AWS access key detected"
-    regex: 'AKIA[0-9A-Z]{16}'
+    regex: '(?:AKIA|ASIA)[0-9A-Z]{16}'
 
   - id: hardcoded-secret-2
     severity: HIGH
     pattern: hardcoded-secret
-    message: "GitHub personal access token (classic) detected"
-    regex: 'gh[ps]_[A-Za-z0-9_]{36,}'
+    message: "GitHub token detected"
+    regex: 'gh[psour]_[A-Za-z0-9_]{36,}'
 
   - id: hardcoded-secret-3
     severity: HIGH
@@ -373,7 +377,7 @@ rules:
     severity: HIGH
     pattern: hardcoded-secret
     message: "Private key block detected"
-    regex: '-----BEGIN (RSA|DSA|EC|OPENSSH) PRIVATE KEY-----'
+    regex: '-----BEGIN (?:(?:RSA|DSA|EC|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----'
 
   - id: hardcoded-secret-9
     severity: HIGH

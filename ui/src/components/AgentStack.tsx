@@ -6,7 +6,7 @@ interface Props extends Omit<ComponentPropsWithoutRef<'span'>, 'children'> {
   targets: readonly string[];
   /** Logos past this many are left out. */
   max?: number;
-  /** Ends the stack with a `+N` for the logos left out. */
+  /** Ends the stack with a `+N` for the logos left out; one logo past `max` is drawn instead of a `+1`. */
   showRest?: boolean;
   size?: AgentTileSize;
   iconSize?: number;
@@ -24,7 +24,7 @@ export default function AgentStack({
   className,
   ...props
 }: Props) {
-  const { shown, rest } = splitStack(targets, max);
+  const { shown, rest } = splitStack(targets, max, showRest);
   return (
     <span {...props} className={className ? `ss-stack ${className}` : 'ss-stack'}>
       {shown.map((target) => (

@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # 自分の編集を残したまま upstrea
 skillshare update agents --all       # すべての tracked/updatable agent を更新
 ```
 
+### HTTPS アーカイブの更新
+
+`update` は記録した URL をダウンロードし、インストール時のファイルと異なる場合にのみ選択したメンバーを再インストールします。ダウンロード・展開・監査に失敗しても、インストール済みの内容は変わりません。ローカル編集は通常どおり保護されますが、アーカイブ Skill では `--merge` で編集をマージできず、`--force` は upstream の内容に戻します。クエリを含む URL からインストールした Skill には記録された URL がないため、`update` はスキップします。代わりに、その URL を `--force` と同じ `--name`・`--into` を付けて再インストールしてください。
+
 ## 使うタイミング
 
 - tracked repository に新しいコミットがある（`check` で発見）
@@ -42,7 +46,7 @@ flowchart TD
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -68,7 +72,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | すべての tracked repos/skills を更新、または `update agents --all` として使う場合はすべての agents を更新。[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にある tracked repo は、あなた自身のチェックアウトであるため警告付きでスキップされます。名前を指定して更新してください |
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
-| `--force, -f` | ローカルの変更を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
+| `--force, -f` | 未コミットの変更と skill への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 | `--skip-audit` | security audit gate をスキップ |
@@ -110,7 +114,7 @@ skillshare update --all --json
 }
 ```
 
-取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。
+取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。自分のコミットが upstream と競合した tracked repo も、`--force` の有無にかかわらず `conflict` 項目になります。
 
 バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
@@ -134,6 +138,8 @@ tracked repos が metadata に宣言されているがディスク上に存在�
 
 `missing_tracked_repos` フィールドは、欠落している tracked repos がない場合は省略されます。
 
+update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
+
 ### Agent の JSON 出力
 
 ```bash
@@ -151,7 +157,7 @@ skillshare update agents --all --json
 }
 ```
 
-取りうる agent の `status` の値には `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local`、`error` が含まれます。`error` の Agent は、リモートに到達できない、metadata を読めないなどの理由で確認できなかったものです。この場合、コマンドは Agent を最新と報告せず、0 以外の終了コードで終了します。
+取りうる agent の `status` の値には `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local`、`error` が含まれます。`error` の Agent は、リモートに到達できない、metadata を読めないなどの理由で確認できなかったものです。この場合、コマンドは Agent を最新と報告せず、0 以外の終了コードで終了します。skill と同じく、失敗した agent の update にはトップレベルの `error` フィールドにメッセージが入ります。
 
 ## Agents の更新
 
@@ -275,6 +281,10 @@ Next
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
+
+## 展開したプラグインの Skill
+
+展開したプラグイン（`bundles:` に記載）が追加した Skill は、プラグインと一緒に `skillshare plugin update <name>` で更新します。`skillshare update` と `skillshare check` はこれに触れません。`--all` と `--group` はスキップし、その Skill やプラグインの名前を指定すると、`plugin update`（または `plugin check`）コマンドを示すヒント付きで失敗します。プラグインと同じ名前の Skill、グループ、追跡リポジトリがあれば、そちらが優先されます。編集した Skill はプラグインと一緒に更新されなくなるため、ダッシュボードでも SKILL.md は保存できません。
 
 ## 新しい Skill のインストール（`--discover`） {#discover}
 
@@ -431,6 +441,10 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` はここでは使えません。独自の変更があるリポジトリは付けてもそのまま残り、`--all` の場合も含めてその旨が表示されます。`--force` はリポジトリの未コミットの変更をすべて破棄し、監査の検出結果があっても更新を進めます。リポジトリで自分が作り、まだプッシュしていないコミットは残し、`--force` なしの `update` と同じように upstream をマージします。両方が同じ行を変更していた場合、`update` は何も変更せずにファイル名を示し、`--all` のときもエラーで終了します。checkout 内で git を使ってマージしてください。そのようなコミットがなければ、upstream が履歴を書き換えていても、`--force` はリポジトリを upstream に合わせます。
+
+未コミットの変更がすでに upstream のファイルと同じであれば、更新は止まりません。これは、Syncthing などのファイル同期がリポジトリのファイルだけを別のマシンに運び、`.git` を運ばない場合に起こります。`update` は fetch してから checkout 全体を upstream と比較します。すべてのファイルが一致し、stage された変更がなく、checkout に独自の commit もなければ、新しい commit を監査し、ファイルを書き換えずに branch をその commit に進めて、更新済みとして報告します。それ以外の場合は更新を拒否し、自分で加えた変更を先に、残りを `(already matches upstream)` 付きで表示します。`--dry-run` は fetch しないため、このようなリポジトリも未コミットの変更ありとして報告します。監査でブロックされた場合も、ファイルは別のツールが置いたものなので checkout に残ります。
+
 skillshare がリポジトリの git status を読み取れない場合、そのリポジトリの更新は `failed to check git status` で失敗します。`--force` を使うとこのチェックをスキップします。
 
 tracked repo は、クローンしたブランチを記録します。`--branch` で指定したブランチ、または指定しなかった場合はリモートのデフォルトブランチです。チェックアウトが別のブランチや detached HEAD になっているとき、pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` は pull しません。`checked out feature, tracking main` のような理由を示してそのリポジトリをスキップし、エラーで終了します。これは `--all` や `--force` を使っても同じで、`--dry-run` でも同じように報告されます。元のブランチに切り替えてから、もう一度更新してください:
@@ -514,7 +528,7 @@ skillshare update --all -p --skip-audit  # security audit gate をスキップ
 
 ### コンフリクトの処理
 
-未コミットの変更がある tracked repos はデフォルトでブロックされます。
+未コミットの変更がある tracked repos はデフォルトでブロックされます。ただしグローバルモードと同じく、すべてのファイルがすでに upstream と一致していれば更新されます。
 
 ```bash
 # オプション 1: まず変更をコミットする

@@ -83,7 +83,7 @@ func checklistOptions(items []checklistItemData) []ui.Option {
 		if item.desc != "" {
 			label = fmt.Sprintf("%-*s  %s", width, item.label, theme.Dim().Render(item.desc))
 		}
-		options[i] = ui.Option{Label: label, Value: strconv.Itoa(i)}
+		options[i] = ui.Option{Label: label, Value: strconv.Itoa(i), Name: item.label}
 	}
 	return options
 }

@@ -310,7 +310,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-팀원이 `skillshare install github.com/your-org/org-shared --track`을 실행하면 두 디렉터리 모두 자동으로 수집됩니다. `skillshare update --all`은 둘 다 동기화 상태로 유지하며, `skillshare sync`(또는 `skillshare sync agents`)는 agent를 지원하는 Target(Claude, Cursor, Augment, OpenCode)에 agent를 전파합니다.
+팀원이 `skillshare install github.com/your-org/org-shared --track`을 실행하면 두 디렉터리 모두 자동으로 수집됩니다. `skillshare update --all`은 둘 다 동기화 상태로 유지하며, `skillshare sync`(또는 `skillshare sync agents`)는 [agent를 지원하는 Target](/docs/understand/agents#supported-targets)에 agent를 전파합니다.
 
 Org repo 내부의 `.agentignore` 파일은 디스크에서 존중되지만, 각 머신이 업스트림 저장소를 편집하지 않고도 opt-out할 수 있도록 일반적으로 소비자의 Source 루트(또는 `.agentignore.local`)에 두는 것이 좋습니다. 전체 발견 규칙은 [Agents](/docs/understand/agents)를 참고하세요.
 

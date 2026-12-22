@@ -17,10 +17,6 @@ import (
 
 // diffProjectAgents computes agent diffs for project mode.
 func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.Time) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	rt, err := loadProjectRuntime(root)
 	if err != nil {
 		return err
@@ -240,6 +236,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
 
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
@@ -266,8 +263,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 				r.syncCount++
 				continue
 			}
-			absLink, err := utils.ResolveLinkTarget(targetPath)
-			if err != nil {
+			if _, err := utils.ResolveLinkTarget(targetPath); err != nil {
 				r.items = append(r.items, copyDiffEntry{
 					action: "modify",
 					name:   flatName,
@@ -279,8 +275,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 				r.syncCount++
 				continue
 			}
-			absSource, _ := filepath.Abs(agent.AbsPath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !sync.IsSymlinkToSource(targetPath, agent.AbsPath) {
 				r.items = append(r.items, copyDiffEntry{
 					action: "modify",
 					name:   flatName,
@@ -295,7 +290,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		}
 
 		reason := "local copy (sync --force to replace)"
-		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		switch copyAction(agent) {
 		case "":
 			continue
 		case "update":

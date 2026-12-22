@@ -57,11 +57,16 @@ skillshare 的目录布局与文件位置。
 │   ├── <config-identity>.yaml # 本机项目注册表
 │   └── <config-identity>.lock # 串行化项目修改
 ├── plugins/<config-path-hash>/
-│   ├── state.json
+│   ├── state.json           # 本机 plugin 回执、迁移提示与选择
 │   └── .operation.lock
 ├── logs/                    # 操作日志（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全审计扫描
+├── listing/
+│   ├── state.json           # sync 写入的 Agent skill 列表键（skills.listing_budget）
+│   ├── operation.lock       # 保证同一时间只有一个 sync 写入这些键
+│   ├── pending.json         # 尚未记录的写入日志（由下一次 sync 完成）
+│   └── backups/             # 每次写入替换的值（每个文件保留最新 20 个）
 ├── mcp/                     # MCP 同步状态（自动管理）
 │   ├── state.json           # 记录 Skillshare 拥有哪些原生条目
 │   ├── tool-pins.json       # mcp check --live 记录的工具定义哈希
@@ -170,9 +175,10 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 条目中为 `agent`，skill 条目省略；`tracked` 标记被追踪的仓库（以 `_` 为前缀）；`group` 是条目安装到的文件夹 |
 | `version`、`commit`、`tree_hash` | 已安装的版本；`commit` 是完整 SHA，project 模式会把它锁定在 `skills.lock.json` |
 | `file_hashes` | 各文件的 hash，`audit` 用来检测文件是否被修改 |
+| `content_hash` | HTTPS 归档 skills：从归档安装的文件整体的 hash，`check` 和 `update` 用它与归档现在的文件比较 |
 | `installed_at`、`layout` | 安装时间，以及本地安装是单个文件还是目录 |
 | `audit_accepted` | 通过 `--force` 接受的 audit findings，条目被改写时仍会保留 |
-| `target_overrides` | 在 dashboard 为被追踪仓库内的 skill 设置的 targets，让该仓库的 `SKILL.md` 保持不变 |
+| `target_overrides` | 被追踪仓库内 skill 的 targets，保存在这里以让该仓库的 `SKILL.md` 保持不变；空列表表示所有 target。早期的 dashboard 会设置它们，Skills 页面的 **Remove the targets limit** 会把覆盖设置为空列表 |
 | `source_baselines` | 每个来源仓库在你上次安装或更新时有哪些 skills，让 `check` 判断之后新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
@@ -278,7 +284,7 @@ draft-*
 
 ## Agent Files
 
-Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源目录中，并同步到支持 agent 的 target（Claude、Cursor、Augment、OpenCode）。
+Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源目录中，并同步到[支持 agent 的 target](/docs/understand/agents#supported-targets)。
 
 ### Agent source directory
 
@@ -287,7 +293,7 @@ Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源�
 .skillshare/agents/               # 项目模式
 ```
 
-Agent 来源目录会由 `skillshare init` 与 `skills/` 一起自动创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
+Agent 来源目录由第一个添加 agent 的命令创建，而不是由 `skillshare init` 创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
 
 ### Agent file format
 

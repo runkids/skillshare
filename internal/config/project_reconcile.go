@@ -394,7 +394,8 @@ func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataSto
 		if entry == nil || entry.Source == "" {
 			continue
 		}
-		if entry.Kind == "agent" {
+		// An unpacked plugin's skills are declared by its bundles: entry.
+		if entry.Kind == "agent" || entry.Bundle != "" {
 			continue
 		}
 		if _, ok := existing[name]; ok {

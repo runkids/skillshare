@@ -1,9 +1,13 @@
-import { optimisticTargets } from '../lib/optimisticTargets';
-import { TARGET_FRONTMATTER, isTargetRefusal, targetFailureText } from '../lib/targetFailures';
 import { useResourceToggle } from '../hooks/useResourceToggle';
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bot,
   ChevronDown,
@@ -26,6 +30,7 @@ import {
   List,
   Link2,
   Loader2,
+  Package,
   Plus,
   Power,
   Puzzle,
@@ -64,6 +69,7 @@ import {
   withAncestors,
   SOURCE_LABEL,
   SOURCE_ORDER,
+  canUninstall,
   type FolderGroup,
   type Group,
   type Nest,
@@ -75,6 +81,7 @@ import { useRepoUpdate } from '../hooks/useRepoUpdate';
 import { useT, plural } from '../i18n';
 import Reveal from '../components/Reveal';
 import AgentStack from '../components/AgentStack';
+import GroupTargets, { TargetPanel, type PanelAnchor } from '../components/resources/GroupTargets';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -87,7 +94,7 @@ import { resolveSource } from '../components/SourceBadge';
 import SegmentedControl from '../components/SegmentedControl';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
-import TargetMenu, { SkillContextMenu } from '../components/TargetMenu';
+import { SkillContextMenu } from '../components/TargetMenu';
 import Tooltip from '../components/Tooltip';
 import SkillTree from '../components/resources/SkillTree';
 import type { SelectMode } from '../components/resources/SkillTree';
@@ -95,6 +102,8 @@ import TreeDetailPane from '../components/resources/TreeDetailPane';
 import type { PaneSubject } from '../components/resources/TreeDetailPane';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { MoveDialog } from '../components/resources/MoveDialog';
+import DuplicatesDialog from '../components/resources/DuplicatesDialog';
+import { duplicateNames, repoLabel } from '../lib/duplicates';
 import { canMove, canMoveFolder } from '../lib/moveFolders';
 import LinkFolderDialog from '../components/resources/LinkFolderDialog';
 import UnlinkFolderDialog from '../components/resources/UnlinkFolderDialog';
@@ -108,18 +117,20 @@ import {
   isRepoRoot,
   rangeIds,
   selectedSkills,
-  skillsUnder,
-  summarize,
 } from '../components/resources/tree';
-import type { TargetSummary, TreeRow } from '../components/resources/tree';
+import type { TreeRow } from '../components/resources/tree';
 import { useToast } from '../components/Toast';
+import { editedSkills } from '../components/bundles/bundleView';
+import { useBundles } from '../components/bundles/useBundles';
 import TrashPage from './TrashPage';
 import UpdatePage, { countUpdates, updateUnits, useCheckStatuses } from './UpdatePage';
 import { useDiffQuery, useSkillsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
-import { invalidate } from '../lib/queryEvents';
 import { bulkGhost } from '../lib/exitGhost';
 import { useHeldWhileClosing } from '../hooks/usePresence';
 import { useStuck } from '../hooks/useStuck';
+import { splitStack } from '../lib/splitStack';
+import { useMeasure } from '../hooks/useMeasure';
+import { listColumns } from '../lib/listColumns';
 import Tabs, { TabLink } from '../components/Tabs';
 
 type Kind = Skill['kind'];
@@ -130,11 +141,8 @@ type Tone = 'ok' | 'off';
 type Point = { x: number; y: number };
 type MenuState =
   | { mode: 'item'; skill: Skill; point: Point }
-  | { mode: 'folder'; path: string; summary: TargetSummary; point: Point }
   | { mode: 'repo'; repo: string; point: Point }
   | { mode: 'moveFolder'; path: string; point: Point }
-  | { mode: 'skill'; skill: Skill; point: Point }
-  | { mode: 'bulk'; names: string[]; point: Point }
   | { mode: 'add'; point: Point };
 
 const EMPTY: Skill[] = [];
@@ -241,12 +249,11 @@ function TargetStack({
   const t = useT();
   if (names.length === 0) return <span className="text-ink-3">—</span>;
   const { global, projects } = splitTargets(names);
+  const { shown, rest } = splitStack(global, max, true);
   const icons = global.length > 0 && (
     <>
-      <AgentStack targets={global} max={max} iconSize={14} />
-      {global.length > max && (
-        <span className="ml-1.5 text-xs text-ink-3">+{global.length - max}</span>
-      )}
+      <AgentStack targets={shown} iconSize={14} />
+      {rest > 0 && <span className="ml-1.5 text-xs text-ink-3">+{rest}</span>}
     </>
   );
   if (reachable.length === 0)
@@ -308,11 +315,17 @@ function menuPoint(e: ReactMouseEvent, align: 'start' | 'end' = 'start'): Point 
 export default function ResourcesPage({ kind }: { kind: Kind }) {
   const t = useT();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const isAgent = kind === 'agent';
 
   const { data, isPending, error } = useSkillsQuery();
+  // Which plugin skills the user edited: the update check knows, and it runs only for skills.
+  // Plugins checks the plugins; this only reads what that check found.
+  const { checks: bundleChecks } = useBundles({ check: false });
+  const edited = useMemo(
+    () => new Set([...bundleChecks.values()].flatMap((c) => [...editedSkills(c)])),
+    [bundleChecks],
+  );
   const { data: trashData } = useQuery({
     queryKey: queryKeys.trash,
     queryFn: () => api.listTrash(),
@@ -330,9 +343,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [unlinking, setUnlinking] = useState<SourceLink | null>(null);
   const { matrix, getSkillTargets } = useSyncMatrix();
-  // The project count needs room, and the wider column fits more icons; without projects nothing changes.
   const hasProjects = matrix.some((e) => projectOf(e.target));
-  const targetsCol = hasProjects ? 'w-[360px]' : 'w-[140px]';
+  // The list's width sizes the targets column and whether the source column fits. listColumns
+  // counts on the 150px source, 120px status and 30px actions cells the rows below draw.
+  const [listRef, listWidth] = useMeasure<HTMLDivElement>('clientWidth', 16);
+  const cols = listColumns(listWidth, hasProjects);
+  const targetsCol = { width: cols.targets };
   const { updating, update } = useRepoUpdate();
   const [checks] = useCheckStatuses();
   const [params, setParams] = useSearchParams();
@@ -368,6 +384,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     [kind, source, status, target, folder, group],
   );
   const [view, setView] = useState<ViewType>(loadView);
+  const showSource = group !== 'source' && view === 'list' && cols.source;
   const [limit, setLimit] = useState(STEP);
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
   const [showDesc, setShowDesc] = useState(loadShowDesc);
@@ -378,15 +395,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   });
   // The toolbar sticks to the top; its height places the list header and group heads under it.
   const [sentinel, stuck] = useStuck();
-  const bar = useRef<HTMLDivElement>(null);
-  const [barHeight, setBarHeight] = useState(0);
-  useEffect(() => {
-    const box = bar.current;
-    if (!box || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(box.offsetHeight));
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [tab, isPending]);
+  const [bar, barHeight] = useMeasure<HTMLDivElement>('offsetHeight');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // The tree view selects folders and skills by row id, apart from the list's checkboxes.
   const [treeSel, setTreeSel] = useState<Set<string>>(new Set());
@@ -394,6 +403,18 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [menu, setMenu] = useState<MenuState | null>(null);
   // The last opened menu, still rendered while it fades out after menu goes back to null.
   const shownMenu = useHeldWhileClosing(menu, menu !== null);
+  // The target switches for one skill, a selection or a tree folder; apart from menu, as the
+  // context menu that opens it closes as it does.
+  const [targets, setTargets] = useState<{ pool: Skill[]; name: string; at: PanelAnchor } | null>(
+    null,
+  );
+  const shownTargets = useHeldWhileClosing(targets, targets !== null);
+  const openTargets = (pool: Skill[], name: string, point: Point) =>
+    setTargets({
+      pool,
+      name,
+      at: { left: point.x, right: point.x, top: point.y, bottom: point.y },
+    });
   const [uninstalling, setUninstalling] = useState<Skill[] | null>(null);
   // Skills picked for the move dialog (with how many selected ones cannot move), or a whole folder.
   const [moving, setMoving] = useState<{
@@ -405,6 +426,23 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const all = data?.resources ?? EMPTY;
   const items = useMemo(() => all.filter((s) => s.kind === kind), [all, kind]);
+  // Skills installed more than once from one repo path (#1201); agents have none.
+  const duplicates = useMemo(
+    () => (isAgent ? [] : (data?.duplicates ?? [])),
+    [isAgent, data?.duplicates],
+  );
+  const dupNames = useMemo(() => duplicateNames(duplicates), [duplicates]);
+  // The dialog lives in the URL so the dashboard and Doctor can open it.
+  const dedupeOpen = !isAgent && params.has('dedupe') && duplicates.length > 0;
+  const setDedupe = (open: boolean) =>
+    setParams(
+      (p) => {
+        if (open) p.set('dedupe', '1');
+        else p.delete('dedupe');
+        return p;
+      },
+      { replace: true },
+    );
   const sourceLinks = useMemo(
     () => (isAgent ? [] : (data?.sourceLinks ?? [])),
     [isAgent, data?.sourceLinks],
@@ -486,14 +524,19 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     () => new Map(groupByFolder(items, []).map((g) => [g.key, g.items])),
     [items],
   );
+  // Each source group's skills before filtering: its target switch covers all of them.
+  const sourcePools = useMemo(
+    () => new Map(groupBySource(items, []).map((g) => [g.key, g.items])),
+    [items],
+  );
   // Group sizes before filtering, so a filtered header reads "1 / 9 skills".
   const groupTotals = useMemo(
     () =>
       new Map<string, number>([
-        ...groupBySource(items, []).map((g) => [`g:${g.key}`, g.items.length] as const),
+        ...[...sourcePools].map(([key, list]) => [`g:${key}`, list.length] as const),
         ...[...folderPools].map(([key, list]) => [`f:${key}`, list.length] as const),
       ]),
-    [items, folderPools],
+    [sourcePools, folderPools],
   );
   const tree = useMemo(() => buildTree(filtered, shownLinks), [filtered, shownLinks]);
   const treeRows = useMemo(
@@ -600,8 +643,6 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   /* -- Mutations -- */
 
-  const refreshAfterTargets = () => void invalidate(queryClient, 'skillSyncChanged');
-
   const { toggleOne, toggleMany } = useResourceToggle({
     onOne: ({ s, disable }) => {
       const kindLabel = isAgent ? 'Agent' : 'Skill';
@@ -640,86 +681,6 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     },
     onError: (err) => toast(err.message, 'error'),
   });
-
-  const setTargets = useMutation({
-    mutationFn: ({ name, target }: { name: string; target: string | null }) =>
-      api.setSkillTargets(name, target),
-    onMutate: ({ name, target }) => optimisticTargets(queryClient, kind, name, target),
-    onSuccess: (_, { name, target }) =>
-      toast(
-        target
-          ? t('resources.toast.nowAvailableIn', { name, target })
-          : t('resources.toast.limitRemoved', { name }),
-        'success',
-      ),
-    onError: (err, _, restoreTargets) => {
-      restoreTargets?.();
-      toast(
-        isTargetRefusal(err) ? t('resources.targets.error.target_frontmatter') : err.message,
-        'error',
-      );
-    },
-    onSettled: refreshAfterTargets,
-  });
-
-  const setFolderTargets = useMutation({
-    mutationFn: ({ folder, target }: { folder: string; target: string | null }) =>
-      api.batchSetTargets(folder, target),
-    onSuccess: (res, { folder: path, target }) => {
-      const folder = formatTrackedRepoName(path);
-      if (res.errors.length > 0)
-        toast(
-          targetFailureText(
-            t,
-            res.updated,
-            // The server lists a failure's name and code at the same index as its message.
-            res.errors.map((message, i) => {
-              const failure = res.error_details?.[i];
-              return failure?.error_code === TARGET_FRONTMATTER
-                ? { detail: failure.name, refused: true }
-                : { detail: message, refused: false };
-            }),
-          ),
-          'warning',
-        );
-      else if (res.updated === 0 && res.unchanged)
-        toast(t('resources.batchToggle.toast.noChange'), 'info');
-      else if (res.updated === 0 && res.skipped > 0)
-        toast(t('resources.folder.noEditableSkills', { folder }), 'error');
-      else
-        toast(
-          target
-            ? t('resources.folder.skillsUpdated', { count: res.updated, folder, target })
-            : t('resources.folder.limitRemoved', { count: res.updated, folder }),
-          'success',
-        );
-    },
-    onError: (err: Error) => toast(err.message, 'error'),
-    onSettled: refreshAfterTargets,
-  });
-
-  const setManyTargets = async (names: string[], target: string | null) => {
-    const results = await Promise.allSettled(names.map((n) => api.setSkillTargets(n, target)));
-    const failures = results.flatMap((r, i) => {
-      if (r.status !== 'rejected') return [];
-      const refused = isTargetRefusal(r.reason);
-      const reason = r.reason instanceof Error ? r.reason.message : r.reason;
-      return [{ detail: refused ? names[i] : `${names[i]}: ${reason}`, refused }];
-    });
-    if (failures.length === 0)
-      toast(
-        target
-          ? t(plural('resources.bulk.targetsSet', names.length), { count: names.length, target })
-          : t(plural('resources.bulk.limitRemoved', names.length), { count: names.length }),
-        'success',
-      );
-    else
-      toast(
-        targetFailureText(t, names.length - failures.length, failures),
-        failures.length === names.length ? 'error' : 'warning',
-      );
-    refreshAfterTargets();
-  };
 
   /* -- Selection & filters -- */
 
@@ -921,6 +882,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     ) : null;
   };
 
+  /**
+   * A group head's origin or link target and its counts. It takes only the room the name leaves:
+   * the origin gives way first, then the counts truncate.
+   */
+  const headDetail = (origin: ReactNode, target: string | undefined, counts: ReactNode) => (
+    <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+      {origin}
+      {target && (
+        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={target}>
+          {target}
+        </span>
+      )}
+      <span className="max-w-full shrink-0 truncate text-ink-3">{counts}</span>
+    </span>
+  );
+
   const groupToggle = (key: string, label: string, list: Skill[]) => {
     // A group with nothing to show, such as an unfollowed link, has nothing to open; the slot
     // stays so its icon lines up with the others.
@@ -940,11 +917,23 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   };
 
   const groupHead = (g: Group, asLabel: boolean) => {
-    const Icon = g.link ? Link2 : SOURCE_ICON[g.source];
-    const name = g.link?.name ?? formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]);
+    const Icon = g.bundle ? Package : g.link ? Link2 : SOURCE_ICON[g.source];
+    const name =
+      g.bundle ??
+      g.link?.name ??
+      (g.upstream
+        ? repoLabel(g.upstream)
+        : formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]));
+    const pool = sourcePools.get(g.key) ?? [];
+    const disabled = pool.filter((s) => s.disabled).length;
     const meta = [
       g.link?.warning ?? groupCount(`g:${g.key}`, g.items.length),
       g.repo && !g.link ? g.items[0].branch : '',
+      !isAgent && !g.link && pool.length > 0
+        ? disabled === 0
+          ? t('resources.group.allEnabled')
+          : t(plural('resources.group.disabled', disabled), { count: disabled })
+        : '',
     ];
     return (
       <div
@@ -955,23 +944,47 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {groupBox(g.items, name)}
         {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
-        {g.link ? (
-          <b className="font-mono">{g.link.name}</b>
+        {g.bundle ? (
+          <b className="min-w-0 truncate">{g.bundle}</b>
+        ) : g.link ? (
+          <b className="min-w-0 truncate font-mono">{g.link.name}</b>
         ) : g.repo ? (
-          <b className="font-mono">{formatTrackedRepoName(g.repo)}</b>
+          <b className="min-w-0 truncate font-mono">{formatTrackedRepoName(g.repo)}</b>
+        ) : g.upstream ? (
+          <b className="min-w-0 truncate font-mono" title={g.upstream}>
+            {name}
+          </b>
         ) : (
-          <b>{SOURCE_LABEL[g.source]}</b>
+          <b className="min-w-0 truncate">{SOURCE_LABEL[g.source]}</b>
         )}
+        {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-        {g.repo && !g.link && repoOrigin(g.repo, g.items)}
-        {g.link && (
-          <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-            {g.link.target}
+        {dupSets(g.items)}
+        {headDetail(
+          g.repo && !g.link ? repoOrigin(g.repo, g.items) : null,
+          g.link?.target,
+          meta.filter(Boolean).join(' · '),
+        )}
+        {!isAgent && asLabel && pool.length > 0 && (
+          <GroupTargets name={name} pool={pool} align="end" />
+        )}
+        {!isAgent && asLabel && (g.link ? unlinkButton(g.link) : g.repo && repoActions(g.repo))}
+        {!isAgent && !asLabel && (
+          // Lined up with the rows' columns: the switch sits over the targets they list.
+          <span className="flex shrink-0 items-center gap-3">
+            <span className="flex shrink-0" style={targetsCol}>
+              {pool.length > 0 && <GroupTargets name={name} pool={pool} />}
+            </span>
+            <span className="hidden w-[120px] @md:block" />
+            {g.link ? (
+              unlinkButton(g.link)
+            ) : g.repo ? (
+              repoActions(g.repo)
+            ) : (
+              <span className="w-[30px]" />
+            )}
           </span>
         )}
-        <span className="shrink-0 text-ink-3">{meta.filter(Boolean).join(' · ')}</span>
-        <span className="flex-1" />
-        {!isAgent && (g.link ? unlinkButton(g.link) : g.repo && repoActions(g.repo))}
       </div>
     );
   };
@@ -997,35 +1010,24 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       ) : (
         <Folder size={15} className="shrink-0 text-ink-2" />
       )}
-      <b className={g.key ? 'font-mono' : ''}>{folderLabel(g)}</b>
+      <b className={`min-w-0 truncate ${g.key ? 'font-mono' : ''}`}>{folderLabel(g)}</b>
       {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-      {g.repo && !g.link && repoOrigin(g.key, g.items)}
-      {g.link && (
-        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-          {g.link.target}
-        </span>
+      {dupSets(g.items)}
+      {headDetail(
+        g.repo && !g.link ? repoOrigin(g.key, g.items) : null,
+        g.link?.target,
+        g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length),
       )}
-      <span className="shrink-0 text-ink-3">
-        {g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length)}
-      </span>
-      {g.link && !isAgent && (
-        <>
-          <span className="flex-1" />
-          {unlinkButton(g.link)}
-        </>
-      )}
+      {g.link && !isAgent && unlinkButton(g.link)}
       {movable(g) && (
-        <>
-          <span className="flex-1" />
-          <button
-            type="button"
-            className="ss-ib"
-            aria-label={t('resources.table.actions')}
-            onClick={(e) => openFolderMenu(e, g.key)}
-          >
-            <Ellipsis size={16} />
-          </button>
-        </>
+        <button
+          type="button"
+          className="ss-ib"
+          aria-label={t('resources.table.actions')}
+          onClick={(e) => openFolderMenu(e, g.key)}
+        >
+          <Ellipsis size={16} />
+        </button>
       )}
     </div>
   );
@@ -1049,6 +1051,30 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       </span>
     ) : null;
   /** The skill's own `metadata.version`, when its frontmatter has one. */
+  const dupTag = (s: Skill) =>
+    dupNames.has(s.flatName) ? (
+      <span className="ss-tag warn shrink-0" title={t('duplicates.tagHint')}>
+        {t('duplicates.tag')}
+      </span>
+    ) : null;
+  /** How many duplicated skills have a copy among items. */
+  const dupSets = (items: Skill[]) => {
+    if (!duplicates.length) return null;
+    const names = new Set(items.map((s) => s.flatName));
+    const n = duplicates.filter((d) => d.copies.some((c) => names.has(c.flatName))).length;
+    return n > 0 ? (
+      <span className="ss-tag warn shrink-0">
+        {t(plural('duplicates.groupTag', n), { count: n })}
+      </span>
+    ) : null;
+  };
+  /** A plugin skill the user changed: the next update of its plugin skips it. */
+  const editedTag = (s: Skill) =>
+    s.bundle && edited.has(s.relPath) ? (
+      <span className="ss-tag warn shrink-0" title={t('bundle.manage.editedHint')}>
+        {t('bundle.manage.edited')}
+      </span>
+    ) : null;
   const versionTag = (s: Skill) =>
     s.metadataVersion ? (
       <span className="ss-tag shrink-0 max-w-[10rem] font-mono" title={s.metadataVersion}>
@@ -1108,7 +1134,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     return (
       <div
         key={s.flatName}
-        className={`ss-r ${selected.has(s.flatName) ? 'sel' : ''}`}
+        className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(s.flatName) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         {selectBox(s)}
@@ -1128,6 +1154,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {dupTag(s)}
+            {editedTag(s)}
             {versionTag(s)}
             {branchTag(s)}
             {pkg && pill(s, pkg)}
@@ -1143,13 +1171,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             </span>
           )}
         </span>
-        {group !== 'source' && view === 'list' && (
+        {showSource && (
           <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
         )}
-        <span className={targetsCol}>
-          <TargetStack names={synced} reachable={reachable} max={hasProjects ? 8 : 4} />
+        {/* Narrow: a second line under the name. */}
+        <span className="order-last flex w-full items-center gap-3 pl-7 @md:contents">
+          <span className="shrink-0" style={targetsCol}>
+            <TargetStack names={synced} reachable={reachable} max={cols.icons} />
+          </span>
+          <span className="w-[120px]">{status$(tone, label)}</span>
         </span>
-        <span className="w-[120px]">{status$(tone, label)}</span>
         {actionsButton(s)}
       </div>
     );
@@ -1184,6 +1215,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             manual only
           </span>
         )}
+        {dupTag(s)}
+        {editedTag(s)}
         {versionTag(s)}
         {branchTag(s)}
         {pkg && pill(s, pkg)}
@@ -1294,6 +1327,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {dupTag(s)}
+            {editedTag(s)}
             {versionTag(s)}
             {branchTag(s)}
           </span>
@@ -1433,21 +1468,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
               toggleMany.mutate({ kind, names: list.map((s) => s.flatName), enable })
             }
             onToggleOne={(s) => toggleOne.mutate({ s, disable: !s.disabled })}
-            onSetTargets={(e) => {
-              const point = menuPoint(e);
-              if (subject.type === 'folder')
-                setMenu({
-                  mode: 'folder',
-                  path: subject.node.path,
-                  summary: summarize(skillsUnder(subject.node)),
-                  point,
-                });
-              else if (subject.type === 'skill')
-                setMenu({ mode: 'skill', skill: subject.skill, point });
-              else if (subject.type === 'multi')
-                setMenu({ mode: 'bulk', names: subject.skills.map((s) => s.flatName), point });
-            }}
-            onUninstall={() => setUninstalling(treeSkills)}
+            onUninstall={() => setUninstalling(treeSkills.filter(canUninstall))}
             move={paneMove}
             syncedTo={subject.type === 'skill' && syncedCell(subject.skill)}
             repoActions={
@@ -1514,12 +1535,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         ) : (
           <span className="flex-1">{t('resources.col.name')}</span>
         )}
-        {group !== 'source' && view === 'list' && (
-          <span className="w-[150px]">{t('resources.col.source')}</span>
-        )}
-        <span className={targetsCol}>{t('resources.col.targets')}</span>
-        <span className="w-[120px]">{t('resources.col.status')}</span>
-        <span className="w-[30px]" />
+        {showSource && <span className="w-[150px]">{t('resources.col.source')}</span>}
+        <span className="hidden shrink-0 @md:block" style={targetsCol}>
+          {t('resources.col.targets')}
+        </span>
+        <span className="hidden w-[120px] @md:block">{t('resources.col.status')}</span>
+        <span className="hidden w-[30px] @md:block" />
       </div>
     );
     let body: React.ReactNode;
@@ -1553,7 +1574,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       );
     }
     content = (
-      <div className="ss-list stick">
+      <div ref={listRef} className="ss-list stick @container">
         {header}
         {body}
       </div>
@@ -1660,6 +1681,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 </div>
               </div>
             )}
+
+          {duplicates.length > 0 && (
+            <section className="ss-list">
+              <div className="ss-r !min-h-0 bg-warn-bg text-[13px]">
+                <TriangleAlert size={16} className="shrink-0 text-warn" />
+                <span className="flex-1 break-words">
+                  {t(plural('duplicates.notice', duplicates.length), {
+                    count: duplicates.length,
+                  })}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => setDedupe(true)}>
+                  {t('duplicates.choose')}
+                </Button>
+              </div>
+            </section>
+          )}
 
           {/* Pulled up so the controls sit 16px under the tabs; the marker stays one flex gap above the bar, as before. */}
           <div ref={sentinel} aria-hidden className="-mt-[52px] h-0" />
@@ -1935,13 +1972,14 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={(e) =>
-                    setMenu({
-                      mode: 'bulk',
-                      names: selectedItems.map((s) => s.flatName),
-                      point: menuPoint(e),
-                    })
-                  }
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setTargets({
+                      pool: selectedItems,
+                      name: countLabel(t, kind, selectedItems.length),
+                      at: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
+                    });
+                  }}
                 >
                   <Target size={15} />
                   {t('resources.setTargets')}
@@ -1958,7 +1996,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                   {t('move.menu.skill')}
                 </Button>
               )}
-              <Button variant="secondary" size="sm" onClick={() => setUninstalling(selectedItems)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!selectedItems.some(canUninstall)}
+                onClick={() => setUninstalling(selectedItems.filter(canUninstall))}
+              >
                 <Trash2 size={15} />
                 {t('resources.contextMenu.uninstall')}
               </Button>
@@ -1975,15 +2018,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           )}
 
           {shownMenu?.mode === 'item' && (
-            <TargetMenu
+            <SkillContextMenu
               open={menu?.mode === 'item'}
               anchorPoint={shownMenu.point}
-              currentTargets={shownMenu.skill.targets ?? null}
-              label={t('resources.contextMenu.availableIn')}
-              showTargets={!isAgent}
-              onSelect={(target) => setTargets.mutate({ name: shownMenu.skill.flatName, target })}
               onClose={() => setMenu(null)}
-              extraItems={[
+              items={[
+                ...(!isAgent
+                  ? [
+                      {
+                        key: 'targets',
+                        label: t('resources.setTargets'),
+                        icon: <Target size={14} />,
+                        onSelect: () =>
+                          openTargets([shownMenu.skill], shownMenu.skill.name, shownMenu.point),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'detail',
                   label: t('resources.contextMenu.viewDetail'),
@@ -2011,50 +2061,31 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                       },
                     ]
                   : []),
-                {
-                  key: 'uninstall',
-                  label: t(
-                    shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
-                      ? 'resources.contextMenu.uninstallRepo'
-                      : 'resources.contextMenu.uninstall',
-                  ),
-                  icon: <Trash2 size={14} />,
-                  danger: true,
-                  onSelect: () => setUninstalling([shownMenu.skill]),
-                },
+                ...(canUninstall(shownMenu.skill)
+                  ? [
+                      {
+                        key: 'uninstall',
+                        label: t(
+                          shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
+                            ? 'resources.contextMenu.uninstallRepo'
+                            : 'resources.contextMenu.uninstall',
+                        ),
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        onSelect: () => setUninstalling([shownMenu.skill]),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}
-          {shownMenu?.mode === 'folder' && (
-            <TargetMenu
-              open={menu?.mode === 'folder'}
-              flat
-              anchorPoint={shownMenu.point}
-              currentTargets={shownMenu.summary.targets}
-              isUniform={shownMenu.summary.isUniform}
-              onSelect={(target) => setFolderTargets.mutate({ folder: shownMenu.path, target })}
-              onClose={() => setMenu(null)}
-            />
-          )}
-          {shownMenu?.mode === 'skill' && (
-            <TargetMenu
-              open={menu?.mode === 'skill'}
-              flat
-              anchorPoint={shownMenu.point}
-              currentTargets={shownMenu.skill.targets ?? null}
-              onSelect={(target) => setTargets.mutate({ name: shownMenu.skill.flatName, target })}
-              onClose={() => setMenu(null)}
-            />
-          )}
-          {shownMenu?.mode === 'bulk' && (
-            <TargetMenu
-              open={menu?.mode === 'bulk'}
-              flat
-              anchorPoint={shownMenu.point}
-              currentTargets={null}
-              isUniform={false}
-              onSelect={(target) => setManyTargets(shownMenu.names, target)}
-              onClose={() => setMenu(null)}
+          {shownTargets && (
+            <TargetPanel
+              open={targets !== null}
+              onClose={() => setTargets(null)}
+              anchor={shownTargets.at}
+              name={shownTargets.name}
+              pool={shownTargets.pool}
             />
           )}
           {shownMenu?.mode === 'add' && (
@@ -2127,6 +2158,21 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                     setUninstalling(items.filter((s) => repoOf(s) === shownMenu.repo)),
                 },
               ]}
+            />
+          )}
+
+          {dedupeOpen && (
+            <DuplicatesDialog
+              sets={duplicates}
+              busy={toggleMany.isPending}
+              onDisable={(names) =>
+                toggleMany.mutate(
+                  { kind, names, enable: false },
+                  // A partial failure keeps the picks open for another try.
+                  { onSuccess: (res) => res.summary.failed === 0 && setDedupe(false) },
+                )
+              }
+              onClose={() => setDedupe(false)}
             />
           )}
 

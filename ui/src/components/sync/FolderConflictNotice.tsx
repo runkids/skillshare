@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { FolderConflict, Target } from '../../api/client';
-import { useI18n, useT } from '../../i18n';
+import { plural, useI18n, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import { projectUrl } from '../projects/projectView';
@@ -62,10 +62,16 @@ export default function FolderConflictNotice({
       <div className="flex items-start gap-2.5">
         <TriangleAlert size={16} className="mt-0.5 shrink-0 text-warn" />
         <span className="min-w-0 flex-1">
-          {t('sync.folderConflict.text', {
-            names: joinList(conflict.targets, locale),
-            path: shortenHome(conflict.path),
-          })}
+          {conflict.keep_writes_no_skills
+            ? t(plural('sync.folderConflict.prunes', conflict.stop.length), {
+                name: conflict.keep,
+                path: shortenHome(conflict.path),
+                names: joinList(conflict.stop, locale),
+              })
+            : t('sync.folderConflict.text', {
+                names: joinList(conflict.targets, locale),
+                path: shortenHome(conflict.path),
+              })}
         </span>
       </div>
       <div className="flex flex-wrap gap-2 pl-[26px]">
@@ -100,9 +106,14 @@ export default function FolderConflictNotice({
                     scope="col"
                     className="break-words pb-1 pr-4 pt-2 text-[12px] font-medium text-ink-3"
                   >
-                    {x.name === conflict.keep
-                      ? t('sync.folderConflict.keeps', { name: x.name })
-                      : x.name}
+                    {x.name !== conflict.keep
+                      ? x.name
+                      : t(
+                          conflict.keep_writes_no_skills
+                            ? 'sync.folderConflict.keepsPruning'
+                            : 'sync.folderConflict.keeps',
+                          { name: x.name },
+                        )}
                   </th>
                 ))}
               </tr>

@@ -140,6 +140,13 @@ skillshare target codex --skills=false
 
 In the dashboard, the **Sync** page shows the same warning with a button that stops syncing skills for that target. Giving both targets the same filters, mode and target naming also works.
 
+When one of them belongs to a registered project that declares no skills, it writes nothing but still prunes the folder on every sync, so `sync` says that instead and the fix is to stop the other targets:
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 A target from a registered project (`<project>@<tool>`) has no skills switch of its own, because a project's skills setting covers all its targets. For one, the command drops only that tool from the project, `skillshare project edit <root> --target <other tools>`, or turns skills off with `skillshare project edit <root> --no-skills` when it is the project's only target.
 
 ### `sync seems stuck or slow`
@@ -539,7 +546,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation.
+**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
 **Solution:** Open the file in an editor that shows hidden characters and remove them, or force install if you trust the source.
 
@@ -653,7 +660,7 @@ See [Target Filters](/docs/reference/targets/configuration#include--exclude-targ
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** You ran `skillshare sync` (or `skillshare sync agents`) and one or more configured targets don't define an agents directory. Only Claude, Cursor, Augment, and OpenCode have built-in agent paths; other targets are silently skipped.
+**Cause:** You ran `skillshare sync`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
 
 **Solutions:**
 
@@ -669,6 +676,8 @@ targets:
 ```
 
 Then re-run `skillshare sync agents`.
+
+3. For a project registered with [`skillshare project`](/docs/reference/commands/project), the warning means none of its tools has a project agents folder, so its agents go nowhere. Their folders are built in, so `config.yaml` cannot add one: leave the warning, drop the tools with `skillshare project edit <name> --target ...`, or turn agents off with `--no-agents`.
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -741,7 +750,7 @@ skillshare install <repo> --kind agent --all --force
 1. Restore the marketplace and install or update the plugin in the native client. Import its local ID into the declared package if it needs rebinding.
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
-A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name.
+A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
 
 ---
 

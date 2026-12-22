@@ -25,6 +25,12 @@ skillshare disable my-skill -p      # Project mode
 
 skill 이름은 그 이름의 폴더에 있는 모든 skill을 가리키므로, `enable inner`는 `group/inner`와 `other/inner` 모두에 적용됩니다. `group/inner` 같은 정확한 경로나 `group__inner` 같은 flat name은 그 skill 하나만 가리킵니다. `enable`은 이름이 가리키는 각 skill에 대해 그 경로의 줄(list TUI와 대시보드가 쓰는 줄)도 제거하므로, `enable inner`는 `group/inner`도 제거합니다. 각 `✓` 행에는 쓰거나 제거한 줄이 표시됩니다. `disable`은 그 줄이 skill과 일치하면 입력한 이름을 그대로 쓰고, 어떤 줄로도 일치시킬 수 없는 flat name이면 대신 skill의 경로를 씁니다.
 
+최상위 skill의 경로와 같은 이름은 그 skill 하나만 가리킵니다. `/`가 없는 줄은 어떤 깊이에서든 이름과 일치하므로, 같은 이름의 폴더에 다른 skill이 있으면(예: `matt-pocock/tdd` 옆에 `tdd`가 있는 경우) `disable tdd`는 최상위에만 일치하는 `/tdd`를 씁니다. `enable tdd`는 두 줄 모두 제거합니다.
+
+glob 문자가 없는 skill 또는 agent 이름이나 경로에 일치하는 항목이 없으면 `disable`은 규칙을 기록하지 않고 상태 코드 1로 종료합니다. 앞에 `!`가 붙은 이름이나 경로도 같은 방식으로 검사합니다.
+
+skill과 agent(`--kind agent`)의 glob은 일치하는 항목이 없어도 저장되므로 나중에 설치하는 항목에 적용할 수 있습니다. 앞에 `!`가 없는 glob에만 일치 개수가 표시되며, 일치 항목이 0개이면 `!` 표시가 붙습니다. `disable --dry-run`은 규칙을 기록하지 않고 이 glob에 일치하는 경로를 나열합니다. `!`로 시작하는 규칙은 일치하는 항목을 다시 포함합니다.
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -53,9 +59,96 @@ flowchart LR
 | `--project, -p` | project `.skillignore` 사용(`.skillshare/skills/.skillignore`) |
 | `--global, -g` | global `.skillignore` 사용(`~/.config/skillshare/.skillignore`) |
 | `--dry-run, -n` | 작성하지 않고 미리보기 |
+| `--json` | JSON으로 출력 |
 | `--help, -h` | 도움말 표시 |
 
 `-p`와 `-g` 둘 다 지정하지 않으면 다른 명령과 마찬가지로 mode가 자동 감지됩니다.
+
+## JSON 출력
+
+`--json`은 행, sync 힌트, dry-run 배너 없이 JSON 문서 하나만 출력합니다. global mode와 project mode 모두에서 같습니다.
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| 필드 | 의미 |
+|-------|---------|
+| `results[].name` | 입력한 그대로의 인수 |
+| `results[].success` | 인수가 적용되었거나 이미 요청한 상태였음 |
+| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 패턴의 경우 텍스트 출력과 마찬가지로 일치하는 각 skill이 아니라 기록한 규칙을 나타냅니다. 예를 들어 `disable "!draft-*"`는 다시 포함하는 규칙을 기록하고 `false`를 보고합니다. 실패한 인수는 이름이 가리키는 일부 skill이 변경된 경우에도 이전 상태를 보고 |
+| `results[].error` | 인수가 실패한 이유(다른 규칙이 이전 상태를 유지하는 경우 등). 이름이 여러 skill을 가리키고 일부만 차단되면 나머지는 그대로 변경되며, 메시지는 `applied to N of M;`로 시작하고 차단된 각 경로와 그 이유가 이어집니다 |
+| `results[].matched` | `!`로 시작하지 않는 `disable` glob의 경우 텍스트 출력의 `(N skills matched)`(`--kind agent`에서는 `(N agents matched)`)와 같은 개수. 일치하는 항목이 없는 glob도 줄을 기록하고 `"matched": 0`을 보고 |
+| `summary.updated` | 줄이 기록되었고 실패하지 않은 인수 |
+| `summary.unchanged` | 이미 요청한 상태였던 인수 |
+| `summary.failed` | 실패한 인수(다른 skill이 변경된 이름 포함) |
+| `ignore_file` | 기록된 ignore 파일. `--kind agent`에서는 `.agentignore`로 끝남 |
+| `dry_run` | `--dry-run`일 때 `true` |
+
+인수마다 결과가 하나씩, 입력한 순서대로 나옵니다. glob은 일치 개수를 보고합니다.
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run`은 아무것도 기록하지 않고 실행했을 때와 같은 결과와 summary를 보고합니다. 다른 규칙에 막힐 인수도 실패로 보고하지만 종료 상태는 0입니다. glob의 경우 일치하는 경로를 `matches`에 나열합니다(텍스트 미리보기와 같은 목록).
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+모든 인수가 성공하거나 변경 사항이 없으면 종료 코드 0, 하나라도 실패하면 종료 코드 1로 종료합니다. 실패한 인수가 있어도 문서는 출력되며, 해당 결과에 `error`가 들어가고 summary의 `failed`에 집계됩니다.
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+아무것도 기록하기 전에 발생한 오류(알 수 없는 플래그, 이름 없음, 일치하는 skill이 없는 `disable` 이름, config 로드 오류 등)는 오류 객체만 출력하고 종료 코드 1로 종료합니다.
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 예시
 
@@ -69,7 +162,7 @@ Next
 
 # Disable by glob pattern
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -87,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# 미리보기는 enable이 제거하는 경로 줄을 포함해 모든 줄을 보여 줍니다
+# 미리보기는 실행 결과를 그대로 보여 줍니다. 제거할 각 줄(경로 줄 포함)이나
+# skill이 그대로인 이유를 표시합니다
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
@@ -111,7 +205,7 @@ $ skillshare enable draft-one
 
 여러 개가 막히면 각각 `✗` 행이 출력됩니다. 적용된 변경은 그대로 유지되어 `✓`로 표시되고, 작업 로그에는 `partial`로 기록됩니다. `disable`이 쓴 줄이 지정한 모든 skill에서 `!` 규칙에 덮어써지면 그 줄은 다시 제거되어 ignore 파일이 원래대로 유지됩니다.
 
-`"draft-*"` 같은 glob 인자는 특정 skill 하나를 가리키지 않으므로 이 확인 없이 쓰거나 지웁니다.
+glob은 한 줄로 추가되거나 제거됩니다. 일치 개수는 해당 규칙만 적용한 결과입니다. 일치한 skill이 최종적으로 비활성화되는지는 다른 규칙에도 영향을 받습니다.
 
 ## 폴더 전체 비활성화
 
@@ -120,7 +214,7 @@ $ skillshare enable draft-one
 ```bash
 # Disable every skill under frontend/ (any depth)
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

@@ -214,17 +214,22 @@ func unionKeys(a, b map[string]any) []string {
 // shows.
 func Scrubbed(old, new string) string {
 	oldLines, newLines := strings.Split(old, "\n"), strings.Split(new, "\n")
-	hiddenOld := map[string]bool{}
+	allOld, hiddenOld := map[string]bool{}, map[string]bool{}
 	for i, line := range oldLines {
-		oldLines[i] = scrub(line)
-		hiddenOld[oldLines[i]] = true
+		scrubbed := scrub(line)
+		oldLines[i] = scrubbed
+		allOld[scrubbed] = true
+		if scrubbed != line {
+			hiddenOld[scrubbed] = true
+		}
 	}
 	added := addedLines(old, new)
 	for i, line := range newLines {
-		newLines[i] = scrub(line)
-		if added[i] && hiddenOld[newLines[i]] {
-			newLines[i] += changedMark
+		scrubbed := scrub(line)
+		if added[i] && (hiddenOld[scrubbed] || (scrubbed != line && allOld[scrubbed])) {
+			scrubbed += changedMark
 		}
+		newLines[i] = scrubbed
 	}
 	return Lines(strings.Join(oldLines, "\n"), strings.Join(newLines, "\n"))
 }

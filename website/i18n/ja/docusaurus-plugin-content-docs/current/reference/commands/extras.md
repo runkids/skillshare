@@ -128,7 +128,7 @@ Source ファイルがまだ存在しない場合、Source の行の末尾に `(
 
 ### `extras list`
 
-設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。
+設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。グローバルモードでは、プロジェクトが [`projects`](/docs/reference/targets/configuration#projects) で宣言した Extras も一覧に含まれ、`<project>@<extra>` という名前で表示されます。TUI ではそれらも他の extras と同じように編集できます。`e` で Target のモードや flatten 設定を変更し、`d` で extra を削除して、それが配置したファイルを project フォルダーから取り除きます。[project の Extras](#project-extras) を参照してください。
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -138,7 +138,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | フラグ | 説明 |
 |------|-------------|
-| `--json` | JSON 出力（`source_type`: `per-extra` / `extras_source` / `default`、および設定されている場合は Target ごとの `extension` フィールドを含む） |
+| `--json` | JSON 出力（`source_type`: `per-extra` / `extras_source` / `default`、設定されている場合は Target ごとの `extension` フィールド、およびプロジェクトが宣言する Extras の `project` を含む） |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |
 | `--project, -p` | Project モードの Extras（`.skillshare/`）を使用 |
 | `--global, -g` | グローバルの Extras（`~/.config/skillshare/`）を使用 |
@@ -167,7 +167,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 [単一ファイルの Extras](#single-file-extras) では、Source と各 Target にディレクトリではなくファイルのフルパスが表示されます。
 
-sync 済みの行にはアイコン、パス、モードのみが表示されます。未 sync の行にはステータス語（`drift`、`modified`、`not synced`、`no source`）が追記されます。変換拡張子（extension）を持つ Target は、sync モードの代わりに `extension: <name>` と表示されます（実際のモードは常に `copy` です）。
+sync 済みの行にはアイコン、パス、モードのみが表示されます。未 sync の行にはステータス語（`drift`、`modified`、`not synced`、`no source`、または `--force` でも置き換えられない `symlink` Target フォルダーに対する `holds files skillshare did not place`。この場合、一覧にはそれらのファイルを移動するよう案内が表示されます）が追記されます。変換拡張子（extension）を持つ Target は、sync モードの代わりに `extension: <name>` と表示されます（実際のモードは常に `copy` です）。
 
 ### `extras source`
 
@@ -227,6 +227,8 @@ skillshare extras <name> --help
 | `--project, -p` | Project モードの Extras（`.skillshare/`）を使用 |
 | `--global, -g` | グローバルの Extras（`~/.config/skillshare/`）を使用 |
 
+ここにあるすべてのコマンドは、[project の extra](#project-extras) を指す `<project>@<extra>` も受け付けます。その場合、Target のパスは project フォルダーからの相対パスです。
+
 **例:**
 
 ```bash
@@ -264,9 +266,12 @@ TUI（`e` キー）と Web UI の Target メニューからも操作できます
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 Source ファイルは残ります。ディレクトリの Extras は sync 済みの Target を残します。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
+
+`--prune` は [project の extra](#project-extras) にのみ適用されます。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
 
 ### `extras collect`
 
@@ -301,6 +306,31 @@ skillshare extras collect rules --force
 
 ---
 
+## project の Extras {#project-extras}
+
+[`projects`](/docs/reference/targets/configuration#projects) のエントリー内で宣言された extra は、上記のすべてのコマンドとダッシュボードで `<project>@<extra>` として指定します。`<project>` は project の名前です。これらは global 設定から管理します。`-p` を付けた場合や `.skillshare/` のあるフォルダー内では、`<project>@<extra>` という名前はエラーになり、`-g` を使うよう案内されます。存在しない project は `project not found` で失敗します。
+
+```bash
+# ディレクトリの extra: Target は project フォルダーからの相対パス
+skillshare extras init app@rules --target .claude/rules
+
+# Target を指定しない単一ファイルの extra は project フォルダーに配置される
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **保存先。** 編集は project を宣言している場所に保存されます。`config.yaml`、またはこのマシンだけに置いた project ではこのマシンのレジストリです。結果は通常の project 編集と同様に検証され、他の extras と同じファイル所有権のチェックも行われます。
+- **Target のパス** は project フォルダーからの相対パスで、`.` はフォルダー自体を指します。フォルダー内の絶対パスは相対パスに変換して保存されます。`../x` のようにフォルダーの外へ出るパスは、フォルダー名を示して拒否されます。既存の Target はどちらの形式でも指定できます。
+- **Source。** `--source` なしで作成したディレクトリの extra には、extras source 配下の `source: projects/<project>/<extra>` が設定されるため、2 つのディレクトリの extra が project のフォルダー全体を共有することはありません。単一ファイルの extra は project の既定のフォルダー `projects/<project>` を使い続けます。相対パスの `--source` は extras source を基準に解決されます。
+- **最後の Target は残ります。** `targets` のない extra はフォルダーに配置されるため、`--remove-target` は最後の 1 つを拒否します。その場合は extra を削除してください。ディレクトリの extra は、フォルダー自体に `symlink` モードを使えません。
+- **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
+- ダッシュボードでは、project の extras はその project のページの **Extras** タブで編集します。**Add extra**、**Edit target**、**Edit extra**（名前の変更のみ。ディスク上では何も移動しません）、**Remove**（配置したファイルを project フォルダーから取り除くか確認します）が使えます。**Extras** ページには一覧が表示され、そのタブへのリンクがあります。
+
 ## Sync モード
 
 | モード | 動作 |
@@ -314,7 +344,7 @@ Developer Mode がオフの Windows では、`merge` は各ファイルをリン
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
 
-モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。`--force` は不要です — シンボリックリンクは常に安全に置き換えられます。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。
+モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。`--force` は不要です — シンボリックリンクは常に安全に置き換えられます。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。`--force` が置き換えるのは、sync が配置したもの（source へのリンク、source のファイルと今も一致するコピー（`flatten` が付けた名前のものも含む）、そして sync がそのフォルダーの `.skillshare-manifest.json` に記録し、あなたが編集していない extension の出力と Windows のコピー）だけが入ったフォルダーです。extension の出力は、sync がそれを書き込んだとき、または最新であると確認したときに記録されるため、古い Skillshare で作られた出力も、extension を設定したまま sync を 1 回実行すれば対象になります。ユーザー自身のファイルも入っているフォルダーは残され、sync は最初の数件を報告します。それらを移動してから、もう一度 sync してください。`skillshare diff` とダッシュボードは、そのようなフォルダーを `holds files skillshare did not place` と表示します。
 
 ---
 

@@ -16,17 +16,20 @@ import (
 )
 
 // cmdBackupFiles handles `skillshare backup files`: the versions skillshare
-// saved of single files (instruction files, shared-file targets) before
-// rewriting them.
+// saved of single files (instruction files, shared-file targets, and source
+// files edited from the dashboard or over MCP) before rewriting them.
 func cmdBackupFiles(mode runMode, args []string) error {
 	cwd, _ := os.Getwd()
 	if mode == modeAuto && projectConfigExists(cwd) {
 		mode = modeProject
 	}
 	applyModeLabel(mode)
-	root := ""
+	var scope []string
 	if mode == modeProject {
-		root = cwd
+		var err error
+		if scope, err = projectFileScope(cwd); err != nil {
+			return err
+		}
 	}
 
 	sub := "list"
@@ -40,12 +43,12 @@ func cmdBackupFiles(mode runMode, args []string) error {
 
 	switch sub {
 	case "list", "ls":
-		return backupFilesList(root)
+		return backupFilesList(scope)
 	case "show":
 		if len(args) != 1 {
 			return fmt.Errorf("usage: skillshare backup files show <path>")
 		}
-		return backupFilesShow(root, args[0])
+		return backupFilesShow(scope, args[0])
 	case "restore":
 		var positional []string
 		unlink, dryRun := false, false
@@ -62,33 +65,62 @@ func cmdBackupFiles(mode runMode, args []string) error {
 		if len(positional) != 2 {
 			return fmt.Errorf("usage: skillshare backup files restore <path> <id> [--unlink] [--dry-run]")
 		}
-		return backupFilesRestore(root, positional[0], positional[1], unlink, dryRun)
+		return backupFilesRestore(scope, positional[0], positional[1], unlink, dryRun)
 	default:
 		return fmt.Errorf("unknown backup files command %q (use list, show, or restore)", sub)
 	}
 }
 
-// resolveBackupFilePath makes path absolute and, in project mode (root set),
-// requires it to be inside the project.
-func resolveBackupFilePath(root, path string) (string, error) {
+// projectFileScope lists the folders whose files belong to the project at
+// root: the project itself and its skills and agents sources, which may live
+// outside it.
+func projectFileScope(root string) ([]string, error) {
+	scope := []string{root}
+	if !projectConfigExists(root) {
+		return scope, nil
+	}
+	cfg, err := config.LoadProject(root)
+	if err != nil {
+		return nil, err
+	}
+	return append(scope, cfg.EffectiveSkillsSource(root), cfg.EffectiveAgentsSource(root)), nil
+}
+
+// inFileScope reports whether path is inside one of scope's folders; an empty
+// scope (global mode) holds every file.
+func inFileScope(scope []string, path string) bool {
+	if len(scope) == 0 {
+		return true
+	}
+	for _, dir := range scope {
+		if sync.PathInside(dir, path) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveBackupFilePath makes path absolute and, in project mode (scope set),
+// requires it to belong to the project.
+func resolveBackupFilePath(scope []string, path string) (string, error) {
 	abs, err := filepath.Abs(config.ExpandPath(path))
 	if err != nil {
 		return "", err
 	}
-	if root != "" && !sync.PathInside(root, abs) {
+	if !inFileScope(scope, abs) {
 		return "", fmt.Errorf("%s is outside the project (use -g for global file history)", abs)
 	}
 	return abs, nil
 }
 
-func backupFilesList(root string) error {
+func backupFilesList(scope []string) error {
 	files, err := sync.ListFileBackups()
 	if err != nil {
 		return err
 	}
 	var shown []sync.FileBackup
 	for _, f := range files {
-		if root == "" || sync.PathInside(root, f.Path) {
+		if inFileScope(scope, f.Path) {
 			shown = append(shown, f)
 		}
 	}
@@ -109,8 +141,8 @@ func backupFilesList(root string) error {
 	return nil
 }
 
-func backupFilesShow(root, path string) error {
-	abs, err := resolveBackupFilePath(root, path)
+func backupFilesShow(scope []string, path string) error {
+	abs, err := resolveBackupFilePath(scope, path)
 	if err != nil {
 		return err
 	}
@@ -146,9 +178,9 @@ func fileVersionLabel(v sync.FileBackupVersion) string {
 	return v.Kind + "/" + v.Reason
 }
 
-func backupFilesRestore(root, path, id string, unlink, dryRun bool) error {
+func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) error {
 	start := time.Now()
-	abs, err := resolveBackupFilePath(root, path)
+	abs, err := resolveBackupFilePath(scope, path)
 	if err != nil {
 		return err
 	}
@@ -192,14 +224,14 @@ func backupFilesRestore(root, path, id string, unlink, dryRun bool) error {
 }
 
 func printBackupFilesHelp() {
-	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files and targets of\nshared files) before it rewrote or replaced them.",
+	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files, targets of shared\nfiles, and skill or agent files edited from the dashboard or over MCP) before it\nrewrote or replaced them.",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list", "List files with saved versions (default)"},
 			{"show <path>", "List the versions of one file, newest first"},
 			{"restore <path> <id>", "Put a version back; the current content is saved first"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"-p, --project", "Only files inside the current project"},
+			{"-p, --project", "Only files in the current project or its skills and agents sources"},
 			{"-g, --global", "All files (default outside a project)"},
 			{"--unlink", "Replace a symlink at <path> with a regular file"},
 			{"-n, --dry-run", "Preview the restore without changing anything"},

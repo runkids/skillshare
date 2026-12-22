@@ -134,7 +134,7 @@ func (f *Follow) check(path string) (string, os.FileInfo, bool) {
 	// inventory that would hold back pruning.
 	target, err := utils.ResolveLinkTarget(path)
 	if err != nil {
-		return f.skip(name, unavailableReason(err), true)
+		return f.skip(name, UnavailableReason(err), true)
 	}
 	target = canonicalPath(target)
 	if reason, unavailable := f.refuse(target); reason != "" {
@@ -142,7 +142,7 @@ func (f *Follow) check(path string) (string, os.FileInfo, bool) {
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return f.skip(name, unavailableReason(err), true)
+		return f.skip(name, UnavailableReason(err), true)
 	}
 	if !info.IsDir() {
 		// A link to a file (e.g. a shared .skillignore) is not a directory
@@ -151,7 +151,7 @@ func (f *Follow) check(path string) (string, os.FileInfo, bool) {
 	}
 	dir, err := os.Open(path)
 	if err != nil {
-		return f.skip(name, unavailableReason(err), true)
+		return f.skip(name, UnavailableReason(err), true)
 	}
 	dir.Close()
 	return target, namedInfo{info, name}, true
@@ -190,14 +190,14 @@ func (f *Follow) Allow(target string) error {
 	}
 	info, err := os.Stat(target)
 	if err != nil {
-		return errors.New(unavailableReason(err))
+		return errors.New(UnavailableReason(err))
 	}
 	if !info.IsDir() {
 		return errors.New("target is not a directory")
 	}
 	dir, err := os.Open(target)
 	if err != nil {
-		return errors.New(unavailableReason(err))
+		return errors.New(UnavailableReason(err))
 	}
 	return dir.Close()
 }
@@ -219,11 +219,12 @@ func (f *Follow) recordWalkError(link, target, path string, err error) {
 	// A vanished child is an ordinary race, not an unavailable inventory.
 	// Losing the target itself, or failing to read any subtree, is incomplete.
 	if err != nil && (path == target || !os.IsNotExist(err)) {
-		f.skip(filepath.Base(link), unavailableReason(err), true)
+		f.skip(filepath.Base(link), UnavailableReason(err), true)
 	}
 }
 
-func unavailableReason(err error) string {
+// UnavailableReason says why a link target could not be read.
+func UnavailableReason(err error) string {
 	switch {
 	case os.IsNotExist(err):
 		return "target is missing"

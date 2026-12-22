@@ -26,6 +26,12 @@ skillshare disable my-skill -p      # Project mode
 
 A skill name refers to every skill in a folder of that name, so `enable inner` affects both `group/inner` and `other/inner`. An exact path such as `group/inner`, or a flat name such as `group__inner`, refers to that skill alone. For each skill a name refers to, `enable` also removes the line for its path (the line the list TUI and dashboard write), so `enable inner` removes `group/inner` too; each `✓` row shows the line that was written or removed. `disable` writes the name as typed when that line matches the skill; a flat name, which no line can match, writes the skill's path instead.
 
+A name that is also a top-level skill's path refers to that skill alone. A line without `/` matches its name at any depth, so when another skill sits in a folder of that name, such as `tdd` beside `matt-pocock/tdd`, `disable tdd` writes `/tdd`, which matches only the top level. `enable tdd` removes either line.
+
+If a skill or agent name or path contains no glob characters and matches nothing, `disable` exits with status 1 before writing any rules. This also applies to names and paths prefixed with `!`.
+
+Globs for skills and agents (`--kind agent`) are saved even when they match nothing, so they can apply to future installs. Only plain globs show a match count, with a `!` marker for zero matches. `disable --dry-run` lists the paths those globs match without writing the rules. A rule that starts with `!` re-includes matching resources.
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -54,9 +60,105 @@ After enabling or disabling, run `skillshare sync` to apply the change to target
 | `--project, -p` | Use project `.skillignore` (`.skillshare/skills/.skillignore`) |
 | `--global, -g` | Use global `.skillignore` (`~/.config/skillshare/.skillignore`) |
 | `--dry-run, -n` | Preview without writing |
+| `--json` | Output JSON |
 | `--help, -h` | Show help |
 
 Mode is auto-detected when neither `-p` nor `-g` is specified (same as other commands).
+
+## JSON Output
+
+`--json` prints exactly one JSON document, with no rows, sync hint or dry-run
+banner, in global and project mode.
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `results[].name` | The argument exactly as typed |
+| `results[].success` | The argument was applied or was already in the requested state |
+| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. For a pattern, it describes the rule that was written, as the text output does, not each matching skill: `disable "!draft-*"` writes a re-inclusion rule and reports `false`. A failed argument reports its previous state, even when some of the skills it names were changed |
+| `results[].error` | Why the argument failed, for example another rule keeps it in its previous state. When a name covers several skills and only some are blocked, the others are still changed, and the message starts with `applied to N of M;` followed by each blocked path and its reason |
+| `results[].matched` | For a `disable` glob that is not `!`-prefixed, the count the text output prints as `(N skills matched)`, or `(N agents matched)` with `--kind agent`. A glob that matches nothing keeps its line and reports `"matched": 0` |
+| `summary.updated` | Arguments whose lines were written and that did not fail |
+| `summary.unchanged` | Arguments already in the requested state |
+| `summary.failed` | Arguments that failed, including a name whose other skills were changed |
+| `ignore_file` | The ignore file that was written. It ends with `.agentignore` with `--kind agent` |
+| `dry_run` | `true` under `--dry-run` |
+
+There is one result per argument, in the order typed. A glob reports its number
+of matches:
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` writes nothing and reports what the run would: the same results and
+summary, including an argument another rule would block. It exits with status 0
+even then. A glob also lists the paths it would hit in `matches`, the same list
+the text preview prints:
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+The command exits with status 0 when every argument succeeds or is unchanged,
+and status 1 when any argument fails. A failed argument still prints the
+document, with `error` on that result and `failed` counted in the summary:
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+An error before anything is written, such as an unknown flag, no name, a
+`disable` name that matches no skill, or a config load error, prints only the
+error object and exits with status 1:
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## Examples
 
@@ -70,7 +172,7 @@ Next
 
 # Disable by glob pattern
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -88,7 +190,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# The preview lists every line, including the path lines enable removes
+# The preview shows what the run would do: each line it would remove,
+# path lines included, or why a skill stays as it is
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
@@ -112,7 +215,7 @@ $ skillshare enable draft-one
 
 When several are blocked, each gets its own `✗` row. Changes that did take effect are kept and shown with `✓`, and the operation log records the run as `partial`. A line `disable` wrote that a `!` rule overrides for every skill it names is removed again, so the ignore file is left as it was.
 
-A glob argument such as `"draft-*"` names no single skill, so it is written or removed without this check.
+A glob is written or removed as a single line. The match count is for that rule alone. Other rules can affect whether a matching skill ends up disabled.
 
 ## Disable a Whole Folder
 
@@ -121,7 +224,7 @@ A glob argument such as `"draft-*"` names no single skill, so it is written or r
 ```bash
 # Disable every skill under frontend/ (any depth)
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

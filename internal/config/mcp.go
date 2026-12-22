@@ -80,6 +80,8 @@ func (c *MCPConfig) decode(node *yaml.Node) error {
 			}
 		}
 	}
+	// Only now: a section that does not parse is kept as written.
+	mcp.SlashProjectKeys(c.Projects)
 	return nil
 }
 

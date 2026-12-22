@@ -189,7 +189,7 @@ skillshare sync
 `.git` 파일이 있는 Git worktree와 submodule도 체크아웃입니다. `update --all`은 이들을 건너뛰며 대시보드는 업데이트를 거부합니다.
 
 :::warning update는 실제 checkout을 변경합니다
-`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 로컬 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
+`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 커밋하지 않은 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
 :::
 
 #### 안전 장치 {#safety-guards}
@@ -248,7 +248,7 @@ skillshare sync
 
 링크된 폴더 바로 아래에 `SKILL.md`가 있는 경우도 같습니다. 해당 루트 skill의 `uninstall`은 거부됩니다. 대시보드의 **Unlink** 또는 `skillshare unlink _dev-skills`로 대상을 변경하지 않고 링크만 제거하세요.
 
-대시보드의 Target 할당이 frontmatter를 쓸 때도 같은 쓰기 경계가 적용됩니다. 중첩된 `SKILL.md` 링크는 대상을 변경하지 않고 거부합니다. 일괄 할당은 해당 Skill의 거부 사유를 보고하고 일반 Skill 처리를 계속합니다.
+대시보드의 **Remove the targets limit**이 frontmatter를 쓸 때도 같은 쓰기 경계가 적용됩니다. 중첩된 `SKILL.md` 링크는 대상을 변경하지 않고 거부하며, 나머지 Skill은 계속 업데이트됩니다.
 
 따라가는 링크 내부의 Skill을 교체할 때는 교체가 성공할 때까지 기존 Skill을 보존하고, 복사가 실패하면 복원합니다. 가져오는 콘텐츠의 링크는 실제 파일이나 디렉터리로 복사하며, 대상이 없는 링크는 건너뜁니다.
 
@@ -341,13 +341,14 @@ targets:
     config_dir: ~/.codex-work    # skills는 ~/.codex-work/skills로
 ```
 
-Codex는 공유되는 `~/.agents/skills`도 읽지만, 계정은 자기 디렉터리만 소유하므로 그 skill은 `<config_dir>/skills`로 갑니다. Pi와 OMP도 같은 방식입니다. Claude와 OpenCode는 agents 디렉터리도 가집니다.
+Codex는 공유되는 `~/.agents/skills`도 읽지만, 계정은 자기 디렉터리만 소유하므로 그 skill은 `<config_dir>/skills`로 갑니다. Pi와 OMP도 같은 방식입니다. Claude, OpenCode, Muse는 agents 디렉터리도 가집니다.
 
 | Field | Description |
 |-------|-------------|
-| `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`) |
+| `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리이므로 `~/.muse-work/muse`처럼 이름이 `muse`인 폴더) |
 | `config_dir` | 해당 계정의 config 디렉터리. 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리가 아니어야 하며, 하나의 target만 사용 |
 | `cli` | 선택 사항. 이 계정의 [plugin 명령](/docs/reference/commands/plugin#accounts)을 Agent 자체 대신 호환 CLI로 실행합니다(예: Pi의 `omo`). `PATH`에 있는 이름이나 절대 경로(`~`로 시작 가능). 인수 없는 실행 파일 하나만 가능하며, shell alias는 인식되지 않음 |
+| `data_dir` | Muse 계정 전용, 선택 사항. 그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로, [plugin](/docs/reference/commands/plugin#accounts)이 설치되는 곳입니다. 이름이 `muse`인 폴더(예: `~/.local/share/muse-work/muse`, `~/.local/share/muse`는 불가)이며 하나의 target만 사용할 수 있습니다. 없으면 그 계정에는 plugin이 없습니다 |
 
 Agent의 명령을 그대로 따르는 호환 CLI라면 이 계정의 plugin을 실행할 수 있습니다. 예를 들어 omo는 Pi를 기반으로 합니다.
 
@@ -425,6 +426,38 @@ targets:
 
 경로, 모드, 필터는 나중에 skills를 다시 켤 때를 위해 config에 남아 있습니다. `skillshare target <name> --skills=false`로 설정하면 폴더에서 source로 향하는 링크도 함께 제거되며, `--no-skills`로 target을 추가할 수도 있습니다. [Skills 켜기/끄기](/docs/reference/commands/target#skills-off)를 참조하세요.
 
+#### Skill 목록 한도 {#skills-listing-budget}
+
+일부 Agent는 skill의 이름과 설명을 자체 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`와 `analyze`는 각 target의 목록을 그 한도와 비교합니다([sync — Skill 목록 한도](/docs/reference/commands/sync#skill-listing-limits) 참조). Agent에 이를 위한 설정이 있으면 `skills.listing_budget`으로 한도를 높일 수 있으며, `sync`가 그 값을 Agent 자체 설정에 씁니다:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 기본 한도 | `listing_budget` 단위 | 기록 위치 |
+|-------|---------------|--------------------------|------------|
+| `claude` | 컨텍스트 윈도우의 1%(1M에서 30,000자, 200K에서 6,000자), 각 skill의 `description`과 `when_to_use`는 합쳐서 1,536자에서 잘림(`skillListingMaxDescChars`), `disable-model-invocation: true`인 skill은 목록에 없음 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
+| `codex` | 컨텍스트 윈도우의 2%(272K에서 5,440 token, 500K에서 10,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
+| `universal` | Codex의 한도 (Codex는 `~/.agents/skills`를 자신의 폴더로 읽음) | `codex`와 같은 token 수 | Codex의 `skills.max_context_tokens` |
+| `copilot` | 같은 폴더를 읽는 VS Code에서 15,000자 (Copilot CLI는 문서화된 한도 없음), `disable-model-invocation: true`인 skill은 목록에 없음 | 문자 수, 비교만 함 | 없음 |
+| `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
+| `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
+
+- 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다. 환경 변수를 설정한 셸과 대시보드처럼 `sync`를 환경 변수가 있을 때와 없을 때 모두 실행하면, 키는 두 디렉터리에 모두 쓰이고, `listing_budget`을 제거할 때까지 양쪽 모두 그 값을 따릅니다. 키가 삭제된 디렉터리에는 다시 쓰지 않습니다.
+- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. 윈도우에 대한 비율은 Claude Code는 1M, Codex는 272K를 기준으로 비교합니다. Claude Code의 경우 skillshare는 `description`만 기본 상한으로 셉니다.
+- CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
+- `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
+- 각 쓰기 전에 `sync`는 바꾸는 값을 `listing/backups/`(파일마다 최신 20개)에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다.
+- `listing_budget`을 제거하면 다음 `sync`가 키를 썼던 모든 디렉터리에서 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
+- `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 읽거나 쓸 수 없는 키가 있으면 sync가 실패합니다.
+- 알려진 한도가 없는 Agent의 target에서는 `listing_budget`이 경고와 함께 무시되고, target은 평소처럼 sync됩니다.
+
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}
 
 **merge 및 copy 모드**에서 어떤 skill이 동기화될지 제어하려면 Target별 필터를 사용하세요.
@@ -442,6 +475,8 @@ targets:
 Rules:
 - 매칭 대상은 Target의 flat 이름입니다 (예: `team__frontend__ui`)
 - 어떤 skill에도 일치하지 않는 `include` 패턴은 보고됩니다. 그런 target은 아무것도 동기화하지 못하고 이전 패턴이 링크한 항목을 제거하기 때문입니다. `target_naming: standard`로 Target 폴더에 SKILL.md 이름만 표시되어도 filter는 flat 이름을 기준으로 합니다
+- `include`가 고른 skill을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["t*"]`)도 보고됩니다. 그런 target은 skill을 하나도 받지 못하기 때문입니다. Agent filter에는 두 경고가 모두 적용되며, `doctor`가 이를 모두 보고합니다
+- `include`와 `*`로만 이루어진 `exclude` 패턴(예: `exclude: ["*"]`)을 함께 쓰면 아무것도 sync되지 않으므로 잘못된 설정입니다. `sync`는 그 target을 건너뛰고 오류를 보고하며, `status`와 `doctor`도 이를 표시합니다. `target`과 `project` 명령, target list TUI, 대시보드는 이 설정을 저장하지 않습니다. `include` 없는 `exclude: ["*"]`는 계속 사용할 수 있습니다
 - `include`가 먼저 적용됨
 - `include` 이후에 `exclude`가 적용됨
 - 패턴 문법은 Go의 `filepath.Match` (`*`, `?`, `[...]`)를 사용
@@ -654,6 +689,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 옵션, 기본값은 projects_git_exclude
+    extras:                  # 옵션, 이 프로젝트에 속한 extras
+      - name: <name>
+        file: <file>         # 옵션, 최상위 extra와 동일
+        source: <dir>        # 옵션, 기본값은 extras source 아래의 projects/<name>
+        targets:             # 옵션, 기본값은 폴더
+          - path: <dir>      # 폴더 기준 상대 경로 또는 절대 경로
 ```
 
 **Example:**
@@ -668,6 +710,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # extras/projects/api-server/AGENTS.md에서
 ```
 
 `targets`의 각 항목은 [supported target](./supported-targets.md) 이름입니다. Skillshare는 폴더 내부의 해당 tool의 프로젝트 경로에 기록합니다. 예를 들어 `claude`의 경우 `.claude/skills`와 `.claude/agents`입니다. 설정할 `path`는 없습니다.
@@ -678,6 +723,8 @@ projects:
 - **폴더가 없으면 건너뜁니다.** 전역 Skill 동기화는 없는 프로젝트 폴더 수를 경고 한 줄로 요약하며, 이동하거나 삭제한 프로젝트를 다시 만들지 않습니다. `skillshare project list`로 전체 목록을 확인하거나 `skillshare project list --json`으로 각 항목의 `missing` 필드를 읽을 수 있습니다.
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
+- **`git_exclude: true`**는 sync가 폴더에 배치한 항목을 checkout의 `.git/info/exclude`에 나열하여 이 기기의 `git status`에 나타나지 않게 합니다. [`projects_git_exclude`](#projects-git-exclude)가 켜져 있을 때 `false`는 프로젝트 하나에서만 끕니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
+- **`extras`**는 프로젝트에 속한 [extras](#extras)이며, 최상위 extra와 필드가 같습니다. `source`의 기본값은 extras source 아래의 `projects/<name>`이고, 상대 `source`는 extras source를 기준으로 해석됩니다. `targets`의 기본값은 폴더이며, 상대 `path`는 폴더를 기준으로 해석되고 폴더 밖으로 나갈 수 없습니다. 디렉터리 extra는 폴더 자체에 `symlink` mode를 쓸 수 없습니다. 폴더가 링크로 바뀌기 때문입니다. 다른 extras와 함께(`sync --all`, `sync extras`), 그리고 프로젝트와 함께(`project sync`, `--sync`) `<name>@<extra>`(예: `api-server@instructions`)로 sync되며, extras만 선언한 프로젝트도 해당됩니다. 폴더가 없으면 아무것도 배치되지 않습니다. 프로젝트 이름을 바꾸면 기본 `source`도 이름을 따라 옮겨지므로, 폴더 하나를 계속 쓰려면 `source`를 지정하세요. 프로젝트와 함께 이 기기의 레지스트리로 이동했다가 다시 돌아옵니다(`project localize`, `project share`). `project show`가 이를 나열하고, `project remove`는 폴더에서 이를 제거합니다. source 폴더가 프로젝트 extra의 source를 포함하는 최상위 디렉터리 extra는 그 프로젝트의 파일까지 sync하게 되므로 sync가 거부합니다. `projects`라는 이름의 최상위 extra는 둘 중 하나에 `source`를 지정하지 않으면 여기에 해당합니다. `skillshare extras`는 `<project>@<extra>`라는 이름으로, 대시보드는 프로젝트의 **Extras** 탭에서 이들을 편집하며, target 경로는 프로젝트 폴더 기준 상대 경로입니다. [프로젝트의 extra](/docs/reference/commands/extras#project-extras)를 참고하세요.
 
 같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. `global: false`로 설정한 서버는 `use`에 나열한 폴더에서만 로드됩니다. [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)를 참고하세요. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
 
@@ -695,6 +742,16 @@ projects_storage: machine-local
 ```
 
 추가하는 폴더가 다른 기기에는 거의 없을 때 `machine-local`을 사용하세요. `skillshare project add --shared` 또는 `--machine-local`로 프로젝트 하나에 대해 이 설정을 재정의할 수 있으며, 대시보드의 **프로젝트 추가** 대화상자도 이 설정을 초기값으로 사용합니다. 기존 프로젝트는 있던 곳에 그대로 남으며, `skillshare project share` 또는 `skillshare project localize`로 옮깁니다. [프로젝트 저장 위치](/docs/reference/commands/project#local-registrations)를 참고하세요.
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+각 프로젝트의 `git_exclude` 기본값입니다. `true`이면 sync는 모든 프로젝트 checkout에서 폴더에 배치한 항목을 해당 checkout의 `.git/info/exclude`에 나열합니다. 기본값은 `false`입니다.
+
+```yaml
+projects_git_exclude: true
+```
+
+프로젝트 자체의 `git_exclude` 또는 `skillshare project edit --git-exclude` / `--no-git-exclude`가 이 설정을 재정의합니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
 
 ### `extras` {#extras}
 
@@ -750,6 +807,36 @@ Extras는 global mode와 project mode 모두에서 동작합니다. Project mode
 :::
 
 사용법에 대한 자세한 내용은 [sync extras](/docs/reference/commands/sync#sync-extras)를 참고하세요.
+
+### `bundles` {#bundles}
+
+독립 skill과 MCP 서버로 unpack된 Agent Plugin입니다. [`plugin unpack`](../commands/plugin.md#unpack)과 dashboard의 Plugins 페이지가 기록하며, `plugin update`와 `plugin check`가 읽습니다. project config에도 같은 키가 있으며, 이때 skill은 project의 skills source로 갑니다.
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| 필드 | 필수 | 설명 |
+|-------|----------|-------------|
+| `source` | 예 | plugin을 읽어 올 디렉터리, `owner/repo` 또는 HTTPS Git URL |
+| `name` | 아니요 | unpack한 plugin의 이름(기본값: `plugin`). 영문자 또는 숫자로 시작하고 이어서 영문자, 숫자, `.`, `_`, `-`를 쓸 수 있으며, 파일 안에서 고유해야 함 |
+| `source_ref` | 아니요 | 따라갈 Git 브랜치, 태그 또는 커밋 |
+| `plugin` | 아니요 | source에 plugin이 여러 개일 때 unpack할 plugin |
+| `into` | 아니요 | skill을 받는 skills source의 상대 하위 디렉터리 |
+| `skills` | 아니요 | skill 이름의 `include` 또는 `exclude` 목록(둘 다는 불가). `exclude: []`는 나중에 추가되는 것을 포함해 모든 skill을 선택함. `skills`를 생략하면 skill을 unpack하지 않음 |
+| `mcp` | 아니요 | 서버 이름의 `include` 또는 `exclude` 목록(둘 다는 불가)과, 서버를 기록할 Agent인 `targets`. `targets`가 없으면 서버는 MCP 기본값을 따름. `targets: []`는 어느 Agent에도 기록하지 않음. `mcp`를 생략하면 서버를 unpack하지 않음 |
+
+각 bundle이 기록한 내용(소유권, 커밋, 해시)은 이 파일이 아니라 머신 로컬 state에 보관됩니다. 파일을 직접 고치지 말고 `plugin unpack`으로 편집하세요. 잘못된 항목이 있으면 `plugin check`와 `plugin update`는 실패하고 `plugin list`는 경고하며, 모두 해당 항목을 지목합니다.
 
 ### `ignore`
 

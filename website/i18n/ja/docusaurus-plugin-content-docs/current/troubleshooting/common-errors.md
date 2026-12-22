@@ -148,6 +148,13 @@ skillshare target codex --skills=false
 
 ダッシュボードの **Sync** ページにも同じ警告が表示され、その Target の Skill の Sync を停止するボタンがあります。両方の Target に同じフィルター、mode、target naming を設定する方法でも解決できます。
 
+そのうち一方が Skill を宣言していない登録済みプロジェクトの Target の場合、何も書き込みませんが sync のたびにフォルダーを prune するため、`sync` はそのことを示します。解決策は他の Target を止めることです：
+
+```
+! app@claude syncs no skills to ~/work/app/.claude/skills, so each sync prunes what mine links there
+  keep one: skillshare target mine --skills=false
+```
+
 登録済みプロジェクトの Target（`<project>@<tool>`）には個別の Skill スイッチがありません。プロジェクトの skills 設定がすべての Target に適用されるためです。その場合のコマンドは、そのツールだけをプロジェクトから外す `skillshare project edit <root> --target <残りのツール>` か、それがプロジェクト唯一の Target なら `skillshare project edit <root> --no-skills` です。
 
 ### `sync seems stuck or slow`
@@ -541,7 +548,7 @@ skillshare install <source> --force
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
-Unicode 文字が含まれている。
+Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
 
 **解決策:** 隠し文字を表示できるエディタでファイルを開いて削除するか、Source を信頼する場合は
 強制インストールしてください。
@@ -666,9 +673,8 @@ targets:
 
 ### 警告: `No agents folder: <targets>`
 
-**原因:** `skillshare sync`（または `skillshare sync agents`）を実行したが、設定済みの
-Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
-Claude、Cursor、Augment、OpenCode のみで、他の Target は黙ってスキップされます。
+**原因:** `skillshare sync`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
+[Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target のみで、他の Target はスキップされます。
 
 **解決策:**
 
@@ -685,6 +691,8 @@ targets:
 ```
 
 その後 `skillshare sync agents` を再実行してください。
+
+3. [`skillshare project`](/docs/reference/commands/project) に登録したプロジェクトでは、警告は、どのツールにもプロジェクトの agents フォルダーがなく、agents の配置先がないことを意味します。それらのフォルダーは組み込みのため、`config.yaml` で追加することはできません。警告をそのままにするか、`skillshare project edit <name> --target ...` でそのツールを外すか、`--no-agents` で agents をオフにしてください。
 
 ### `backup is not supported in project mode (except for agents)`
 
@@ -761,7 +769,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。
+このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
 
 ---
 

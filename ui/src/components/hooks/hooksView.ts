@@ -19,6 +19,7 @@ export const hookLabel = (agent: string) =>
     droid: 'Droid',
     qwen: 'Qwen Code',
     antigravity: 'Antigravity',
+    muse: 'Muse Code',
     pi: 'Pi',
     omp: 'Oh My Pi',
     amp: 'Amp',

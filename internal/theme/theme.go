@@ -8,6 +8,10 @@
 //  3. SKILLSHARE_THEME=auto (or unset) → probe terminal background
 //  4. Fallback to dark palette
 //
+// Get also tells lipgloss the result, so call it before anything renders a
+// lipgloss adaptive color (main does so at startup); otherwise lipgloss asks
+// the terminal itself and may wait five seconds for an answer.
+//
 // Usage from TUI code:
 //
 //	style := theme.Primary()
@@ -19,7 +23,11 @@
 //	fmt.Printf("%s%s%s\n", ansi.Success, "done", ansi.Reset)
 package theme
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // Mode represents the user's resolved theme preference.
 type Mode string
@@ -61,6 +69,10 @@ func Get() *Theme {
 	once.Do(func() {
 		current = resolve()
 		current.Plain = !stdoutIsTerminal()
+		// Adaptive colors in lipgloss, bubbles and huh would otherwise ask
+		// the terminal again, with termenv's five-second wait, possibly
+		// while a Bubble Tea program owns the terminal.
+		lipgloss.SetHasDarkBackground(current.Mode != ModeLight)
 	})
 	return current
 }

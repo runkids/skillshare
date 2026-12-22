@@ -27,6 +27,11 @@ func (s *Server) handleExtrasPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, _, ok := config.SplitProjectTarget(r.PathValue("name")); ok {
+		s.previewProjectExtra(w, r.PathValue("name"), body.Include, body.Exclude)
+		return
+	}
+
 	s.mu.RLock()
 	extras := s.extrasConfig()
 	idx := slices.IndexFunc(extras, func(e config.ExtraConfig) bool { return e.Name == r.PathValue("name") })
@@ -77,6 +82,11 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 	}
 	if body.Path == "" || body.Target.Path == "" {
 		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		in := body.Target
+		s.editTargetProjectExtra(w, r, start, name, body.Path, config.ExtraTargetConfig{Path: in.Path, Mode: in.Mode, Flatten: in.Flatten, Extension: in.Extension, As: in.As, Include: in.Include, Exclude: in.Exclude})
 		return
 	}
 
@@ -174,6 +184,10 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body")
 		}
+		return
+	}
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		s.renameProjectExtra(w, r, start, name, body.Name, body.Source)
 		return
 	}
 

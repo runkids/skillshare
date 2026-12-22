@@ -2,14 +2,16 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
 // SkillsAlsoReadBy names the configured targets with skills switched off whose
 // tool still reads the skills folder of target name, as its own default folder
-// or one it also scans (universal's ~/.agents/skills is read by gemini and pi).
-// Only built-in tools are known readers; custom targets never appear. It
-// returns nil when name has skills off itself. projectRoot is "" in global
+// or one it also scans (universal's ~/.agents/skills is read by gemini, pi and omp).
+// Only built-in tools are known readers, an account target reading as its
+// Agent; custom targets never appear. It returns nil when name has skills off
+// itself. projectRoot is "" in global
 // mode; in project mode, target paths are absolute (ResolveProjectTargets).
 func SkillsAlsoReadBy(targets map[string]TargetConfig, name, projectRoot string) []string {
 	tc, ok := targets[name]
@@ -25,8 +27,27 @@ func SkillsAlsoReadBy(targets map[string]TargetConfig, name, projectRoot string)
 		if other == name || otc.SkillsConfig().IsEnabled() {
 			continue
 		}
-		if toolReadsSkills(other, folder, projectRoot) {
+		if targetReadsSkills(other, otc, folder, projectRoot) {
 			names = append(names, other)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// SkillsFolderReadBy names the configured targets, other than those leaving,
+// whose tool reads folder without syncing its own skills into it, with skills
+// on or off: what stays in folder reaches those tools too. Only built-in tools
+// are known readers. projectRoot is "" in global mode.
+func SkillsFolderReadBy(targets map[string]TargetConfig, folder, projectRoot string, leaving map[string]bool) []string {
+	folder = filepath.Clean(ExpandPath(folder))
+	var names []string
+	for name, tc := range targets {
+		if leaving[name] || (tc.SkillsConfig().IsEnabled() && skillsFolder(tc) == folder) {
+			continue
+		}
+		if targetReadsSkills(name, tc, folder, projectRoot) {
+			names = append(names, name)
 		}
 	}
 	sort.Strings(names)
@@ -68,7 +89,7 @@ func SkillsReadFrom(targets map[string]TargetConfig, name, projectRoot string) [
 		if other == name || !otc.SkillsConfig().IsEnabled() {
 			continue
 		}
-		if folder := skillsFolder(otc); folder != "" && folder != own && toolReadsSkills(name, folder, projectRoot) {
+		if folder := skillsFolder(otc); folder != "" && folder != own && targetReadsSkills(name, targets[name], folder, projectRoot) {
 			names = append(names, other)
 		}
 	}
@@ -84,15 +105,42 @@ func skillsFolder(tc TargetConfig) string {
 	return filepath.Clean(ExpandPath(raw))
 }
 
-// toolReadsSkills reports whether the built-in tool name reads folder.
-func toolReadsSkills(name, folder, projectRoot string) bool {
-	for _, p := range RuntimeScanPaths(name, projectRoot != "") {
-		if projectRoot != "" && !filepath.IsAbs(p) {
-			p = filepath.Join(projectRoot, p)
-		}
-		if filepath.Clean(p) == folder {
+// targetReadsSkills reports whether the tool of target name reads folder. An
+// account target reads what its Agent reads, with the paths inside the Agent's
+// config directory moved into its own (TargetScanPaths).
+func targetReadsSkills(name string, tc TargetConfig, folder, projectRoot string) bool {
+	if tc.projectRoot != "" {
+		return slices.Contains(TargetScanFolders(name, tc, projectRoot), folder)
+	}
+	if tc.Agent == "" && !tc.ownFolders {
+		return ToolReadsSkills(name, folder, projectRoot)
+	}
+	return scansFolder(TargetScanPaths(name, tc, projectRoot != ""), folder, projectRoot)
+}
+
+// ToolReadsSkills reports whether the built-in tool name reads folder, a cleaned
+// absolute path. projectRoot is "" in global mode.
+func ToolReadsSkills(name, folder, projectRoot string) bool {
+	return scansFolder(RuntimeScanPaths(name, projectRoot != ""), folder, projectRoot)
+}
+
+// scansFolder reports whether one of paths is folder, a project's relative
+// paths taken from projectRoot.
+func scansFolder(paths []string, folder, projectRoot string) bool {
+	for _, p := range paths {
+		if ScanPathIn(p, projectRoot) == folder {
 			return true
 		}
 	}
 	return false
+}
+
+// ScanPathIn returns a scan path as a cleaned folder path. A project's scan
+// paths are relative and are taken from projectRoot, which is "" in global
+// mode, so they compare with the absolute paths project targets resolve to.
+func ScanPathIn(p, projectRoot string) string {
+	if projectRoot != "" && !filepath.IsAbs(p) {
+		p = filepath.Join(projectRoot, p)
+	}
+	return filepath.Clean(p)
 }

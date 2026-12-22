@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown, Ellipsis, Loader2, Package } from 'lucide-react';
+import { Check, ChevronDown, Ellipsis, HardDrive, Loader2, Package } from 'lucide-react';
 import {
   bindingStatus,
   bindingVersion,
@@ -24,7 +24,7 @@ import Spinner from '../Spinner';
 import { agentReasons } from './agentReasons';
 import SourceHint from './SourceHint';
 import { pluginErrorMessage } from './pluginError';
-import { groupBySource, groupKey, packageSource } from './pluginsFlow';
+import { groupBySource, groupKey, packageRecipe, packageSource } from './pluginsFlow';
 import { useT } from '../../i18n';
 import { useAppContext } from '../../context/AppContext';
 import { shortenPath } from '../../lib/paths';
@@ -33,6 +33,17 @@ import PiPackageIcon from '../PiPackageIcon';
 import { queryKeys } from '../../lib/queryKeys';
 
 const STACK = 6;
+
+/** Marks a selection this machine has on its own, which other machines do not share. */
+export function LocalTag() {
+  const t = useT();
+  return (
+    <span className="ss-tag shrink-0" title={t('plugins.local.tagHint')}>
+      <HardDrive size={11} aria-hidden="true" />
+      {t('plugins.local.tag')}
+    </span>
+  );
+}
 
 interface Props {
   inventory: PluginInventory;
@@ -58,6 +69,8 @@ interface Props {
   /** Packages ticked for the selection bar; without `onTick` the rows have no boxes. */
   ticked?: Set<string>;
   onTick?: (names: string[], on: boolean) => void;
+  /** Rows after the plugins, in the same card: the unpacked plugins. */
+  children?: ReactNode;
 }
 
 /**
@@ -74,6 +87,7 @@ export default function PluginList(props: Props) {
           <Row key={members[0]} name={members[0]} {...props} />
         ),
       )}
+      {props.children}
     </div>
   );
 }
@@ -110,14 +124,8 @@ function Tile({ kind, logo }: { kind: Props['kind']; logo?: string }) {
  */
 // ponytail: one discovery per plugin per session; give it a refresh control if sources change under an open dashboard.
 function useSourceCandidate(inventory: PluginInventory, name: string) {
-  const pack = inventory.packages[name];
-  const bindings = Object.values(pack.bindings);
-  const from = bindings.find((b) => b?.source);
-  // A plugin with no Agent yet has only what was recorded when it was added.
-  const recipe = from?.source ?? pack.source;
+  const { source: recipe, sourceRef, entry, plugin } = packageRecipe(inventory.packages[name]);
   const source = recipe?.startsWith('npm:') ? undefined : recipe;
-  const sourceRef = from?.sourceRef ?? pack.sourceRef;
-  const entry = bindings.find((b) => b?.entry)?.entry ?? pack.entry;
   const found = useQuery({
     // The name picks the snapshot: two plugins of one source can be at different commits.
     queryKey: queryKeys.pluginDiscover(source, sourceRef, entry, name),
@@ -126,7 +134,6 @@ function useSourceCandidate(inventory: PluginInventory, name: string) {
     staleTime: Infinity,
     retry: false,
   });
-  const plugin = bindings.find((b) => b?.plugin)?.plugin ?? pack.plugin;
   const candidate =
     found.data?.candidates.find((c) => c.name === plugin) ??
     (found.data?.candidates.length === 1 ? found.data.candidates[0] : undefined);
@@ -189,7 +196,7 @@ function Group({ members, ...props }: Props & { members: string[] }) {
         )}
         <Tile kind={props.kind} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             <span title={source} className="truncate font-mono font-semibold">
               {label}
             </span>
@@ -288,6 +295,7 @@ function Row({
   const { recipe, source, entry, found, candidate, logo } = useSourceCandidate(inventory, name);
   const meta = parts.join(', ');
   const rowBusy = working === name;
+  const hasLocal = bindings.some(([, b]) => b.machineLocal);
   if (bindings.length === 0) {
     const known = pack.version ?? candidate?.version;
     if (known) versions.push(known);
@@ -340,7 +348,7 @@ function Row({
         {/* Under its group's tile, so its name lines up with the group's. */}
         {nested ? <span className="w-[26px] flex-none" /> : <Tile kind={kind} logo={logo} />}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             <span title={name} className="truncate font-mono font-semibold">
               {name}
             </span>
@@ -397,6 +405,7 @@ function Row({
                 ) === 'plugins.importRetained',
             ) && <span className="ss-tag">{t('plugins.importRetained')}</span>}
             {bindings.length === 0 && <span className="ss-tag">{t('plugins.noAgentsYet')}</span>}
+            {hasLocal && <LocalTag />}
             {onlyTag && <span className="ss-tag">{t(onlyTag)}</span>}
           </span>
           {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
@@ -474,12 +483,13 @@ function Row({
                 <Toggle
                   target={target}
                   label={pluginTargets[target]?.label ?? target}
-                  title={b.id}
+                  title={b.id || b.native}
                   on={on}
                   applying={working === `${name}:${target}`}
                   disabled={busy || !!b.cleanup || !!b.contextChanged}
                   onClick={() => onToggle(name, target, !on)}
                 />
+                {b.machineLocal && <LocalTag />}
                 {state && <span className={`ss-tag ${todo ? 'warn' : ''}`}>{t(state)}</span>}
               </span>
             );
@@ -526,6 +536,7 @@ function Row({
               }
             />
           ))}
+          {hasLocal && <span className="w-full text-xs text-ink-3">{t('plugins.local.note')}</span>}
           {found.isFetching && (
             <span className="flex items-center gap-2 text-[13px] text-ink-3">
               <Spinner size="sm" />

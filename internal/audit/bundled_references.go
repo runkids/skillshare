@@ -19,8 +19,12 @@ var bundledCodePrefixes = []string{"./", "../", "scripts/", "references/", "asse
 
 func bundledCodePath(s string) string {
 	s = filepath.ToSlash(s)
-	if strings.HasPrefix(s, "path:") {
-		return strings.TrimPrefix(s, "path:")
+	if target, ok := strings.CutPrefix(s, "path:"); ok {
+		// A quoted value is a JSON or YAML field shown as code, not a declaration.
+		if value := strings.TrimSpace(target); strings.HasPrefix(value, `"`) || strings.HasPrefix(value, "'") {
+			return ""
+		}
+		return target
 	}
 	s = bundledLineSuffix.ReplaceAllString(s, "")
 	if strings.ContainsAny(s, " \t\r\n*?{}<>$") || len(filepath.Ext(s)) < 2 {

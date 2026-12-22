@@ -46,6 +46,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   fail with a message. See [Upgrading Pi from 0.22](#upgrading-pi-from-022).
 - Preview with `skillshare sync mcp --dry-run --json`, then apply with
   `skillshare sync mcp --revision <revision>` to reject a stale plan.
+- A conflict with an unmanaged Agent entry blocks sync. `skillshare sync mcp --replace-entry
+  <target>:<server>` (repeatable) backs that entry up and writes the source definition, in
+  every `mcp.projects` root where it conflicts.
 - `mcp check [name...] [--json] [--no-dns]` writes no config file; without `--live` it starts nothing
   and writes nothing. It exits 1
   on an error (unset `fromEnv` variable, command not on PATH, client rule, conflict);
@@ -97,12 +100,14 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `audit_blocked` (any finding at or above `audit.block_threshold` not accepted with
   `install --force`; findings are marked new or existing), `expired`. No create, delete
   or rename. Apply re-checks the whole skill. Saves are logged as `mcp serve`, audits in
-  `audit.log`. A legacy `registry.yaml` keeps every skill read-only until migrated.
+  `audit.log`; the old content stays in `backup files` history (reason `edit`). A legacy `registry.yaml` keeps every skill read-only until migrated.
 - With `--http`, the same server and token also publish an index for Executor's
   `wellKnownSkills` loader at `/.well-known/agent-skills/index.json` (Executor's format,
   not discovery draft v0.2). It leaves out skills Executor would reject (non-text
   `metadata`/`license`/`allowed-tools`, a file over 2 MB or not UTF-8, a file name with `%` or `\`, a name used twice)
   and errors past 1,000 files, 20 MB, or a 2 MB `index.json`; narrow with `--target`. `--check` lists them.
+- Import moves arguments written into `command` (`npx -y foo`) to `args`, with a warning, unless the
+  first word is a path or the text has quotes: Agents start `command` as one executable.
 - Noninteractive `import` without a name only lists candidates. Use `--replace` only
   when replacing is intended.
 - An `update` with the message `same settings, laid out one field per line` is a
@@ -144,7 +149,7 @@ mcp:
 
 Client IDs: `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`, `grok`,
 `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`, `goose`, `hermes`,
-`junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
+`junie`, `kiro`, `lmstudio`, `muse`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
 `antigravity-cli` as `antigravity`. Scope and transport support vary by
 client; the website's MCP command reference lists every native destination and limit.
 Names such as `company-docs` (letters, digits, hyphens) work across all clients.
@@ -204,7 +209,8 @@ setups usually go wrong.
   name, and `mcp import --from <name>` reads that file. `claude` (`CLAUDE_CONFIG_DIR`) writes
   `<dir>/.claude.json`, `codex` (`CODEX_HOME`) writes `<dir>/config.toml`, `opencode` (`OPENCODE_CONFIG_DIR`)
   writes `<dir>/opencode.json`, `pi` and `omp`
-  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`. Global scope only; a project
+  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`, `muse` (`$XDG_CONFIG_HOME/muse`) writes
+  `<dir>/settings.json`. Global scope only; a project
   uses the Agent's own name, and a project's off switch goes to every account that has the
   server.
 - Account shell overrides: when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or
@@ -353,7 +359,7 @@ skillshare mcp add docs --url https://example.com/mcp --target pi --pi-options '
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-- `oauth.clientRegistration` accepts `dcr` (Pi default) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
+- `oauth.clientRegistration` accepts `auto` (Pi 1.5.0+, its default), `dcr` (the default before 1.5.0) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
 - `exposure` sits next to `tools` and also sets how allowed tools are offered. Prefer
   `tools` over `toolExposure`; a server cannot set both.
 - JSON replaces the source options. A cleared field is removed from Pi's file when
@@ -525,6 +531,12 @@ mcp:
     `targets` and `tools` replace the server's, `piOptions` and `options` merge key by key.
     `command`, `args`, `url`, `headers` and `env` cannot be overridden. Dropping the server from
     that root's `use`, removing it, or making it global drops the override.
+  - An override of a global server (one not marked `global: false`) takes only
+    `piOptions.exposure` and `piOptions.toolExposure`. Sync writes them, with the
+    `toolExposure` a tool policy needs, as Pi's project override in that root's `.pi/mcp.json`;
+    nothing goes to other Agents, or when Pi does not load the server there. A root cannot also
+    turn that server off or define its own of that name. Turning it off there, removing it, or
+    making it shared drops the override. The project's **MCP** tab has a pencil for it.
   - No command edits `use` or `overrides`, and existing per-project copies are not converted. Edit
     `config.yaml`, or use the dashboard: **Loads in** in the server dialog or
     **Projects** in a shared server's expanded row on the **MCP** page, and

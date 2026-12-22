@@ -110,6 +110,9 @@ func cmdDiff(args []string) error {
 
 	var cmdErr error
 	if mode == modeProject {
+		if err := requireProjectConfig(cwd, opts.jsonOutput); err != nil {
+			return err
+		}
 		cmdErr = cmdDiffProject(cwd, targetName, kind, opts, start)
 	} else {
 		cmdErr = cmdDiffGlobal(targetName, kind, opts, start)
@@ -531,8 +534,8 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
-	if len(cfg.Extras) > 0 {
-		extrasResults = collectExtrasDiff(cfg.Extras, func(extra config.ExtraConfig) string {
+	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
+		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}
@@ -850,6 +853,8 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			}
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: reason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			r.syncCount++
+		} else if raw, err := os.Readlink(dstDir); err == nil && !filepath.IsAbs(raw) && utils.SameDir(dstDir, srcDir) {
+			continue
 		} else if !manifest.OwnsLink(skill, dstDir, source) {
 			// Another tool's link on the skill's name: sync keeps it, like a local copy.
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.ForeignLinkReason, isSync: true, srcDir: srcDir, dstDir: dstDir})

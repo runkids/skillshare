@@ -5,7 +5,12 @@ see [native-agents.md](native-agents.md). These examples use skills unless speci
 
 ## install
 
-Install skills from local path or git repository.
+Install skills from local paths, Git repositories or HTTPS URLs whose path ends in
+`.zip`, `.tar`, `.tar.gz` or `.tgz`. Archive skills use the normal discovery, selection and audit; `check` and
+`update` compare the files each skill was installed with to its member in the archive. Archives support skills only,
+without Git tracking or refs. A URL with a query is never recorded: the skill
+installs with a warning as an unmanaged copy, `check` and `update` skip it, and
+installing the URL again with `--force` and the same `--name`/`--into` updates it.
 
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens
@@ -120,7 +125,10 @@ choose merge/copy mode before relying on them.
 Use `-p` instead of `-g` throughout for a project. Add `--branch BRANCH` to
 follow a specific upstream branch. Tracked repositories must follow a branch;
 to pin a tag or commit, install without `--track`. Use a source such as
-`owner/repo/skills` to track only that Git subdirectory. Review audit findings
+`owner/repo/skills` to track only that Git subdirectory. A repository has one
+tracked folder: a second subdirectory of it is refused with `--track`, so
+install it without `--track` (or select skills with `-s`); `--track --force`
+replaces the checkout and drops the subdirectory it held. Review audit findings
 before applying; do not use `--force` as a noninteractive shortcut.
 
 Later, run `check _team -g --json`, `update _team -g`, then `sync -g` (each with
@@ -148,7 +156,7 @@ or `--kind agent` to choose which resource to manage.
 | `--exclude <name>` | Skip specific skills during multi-skill install (repeatable) |
 | `--skip-audit` | Skip security audit for this install |
 | `--audit-threshold <t>` / `--threshold <t>` / `-T <t>` | Override block threshold for this run (`critical\|high\|medium\|low\|info`; shorthand: `c\|h\|m\|l\|i`, plus `crit`, `med`) |
-| `--json` | Noninteractive JSON; selects all when no skill/agent filter is given; requires `--force` to overwrite existing items; reports skipped names in `skipped`; retains audit blocking; when every skill fails or is blocked it exits non-zero with an `error` field naming each one, while a partial skill failure lists names in `failed` and exits 0; any failed agent exits non-zero; with `--frozen`, any mismatch exits 1 and its skills are listed in `failed` |
+| `--json` | Noninteractive JSON; selects all when no skill/agent filter is given; requires `--force` to overwrite existing items; reports skipped names in `skipped`; retains audit blocking; when every skill fails or is blocked it exits non-zero with an `error` field naming each one, while a partial skill failure lists names in `failed` and exits 0; any failed agent exits non-zero; with `--frozen`, any mismatch exits 1 and its skills are listed in `failed`; a project that cannot be found or created (such as `-p --dry-run` in a folder with no project) prints only `{"error"}` |
 | `--dry-run, -n` | Preview |
 | `--frozen` | With `-p` and no source: fail unless every remote skill matches `.skillshare/skills.lock.json` (missing entry, other source, no full commit, other commit, local changes, or files that differ from the locked `tree_hash`); installs only missing skills at the locked commit and never moves an installed copy; never writes the lockfile or `config.yaml`; rejects `--dry-run`, `--force`, a source argument, global mode, and a project with no config. `--json` adds a `frozen` array |
 
@@ -225,8 +233,10 @@ skillshare update --all --discover  # Also install skills added upstream since t
 skillshare update my-skill -p       # Update project skill
 skillshare update _team-skills -p   # Pull tracked repo in project
 skillshare update --all -p          # All project remote/tracked skills
-skillshare update _repo --force -p  # Discard local changes
+skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 ```
+
+**Unpacked plugin skills** (`bundles:`) update with their plugin: `skillshare plugin update <name>`. `update` and `check` skip them in `--all`/`--group` and refuse them by name, pointing at `plugin update` or `plugin check`. In the dashboard they are managed from the Plugins page, and their SKILL.md is not editable.
 
 ### Flags
 
@@ -234,8 +244,8 @@ skillshare update _repo --force -p  # Discard local changes
 |------|-------------|
 | `--all, -a` | Update all tracked repos and skills with metadata |
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
-| `--force, -f` | Discard local changes and force update |
-| `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero |
+| `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero |
+| `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip security audit gate |
 | `--json` | JSON output |
@@ -247,7 +257,7 @@ skillshare update _repo --force -p  # Discard local changes
 With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.
 
-**Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again. A tracked repo checked out on another branch than the one it records is skipped with an error (`checked out feature, tracking main`), and `--force` does not change that; `git switch` back first.
+**Safety:** Tracked repos with uncommitted changes are skipped, unless every file already is the upstream file (a file sync copied them without `.git`); then the new commit is audited and the branch moves without writing files. The refusal marks such paths `(already matches upstream)`; `--dry-run` does not compare. Repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again. A tracked repo checked out on another branch than the one it records is skipped with an error (`checked out feature, tracking main`), and `--force` does not change that; `git switch` back first.
 
 Only one skillshare process updates a Git checkout at a time; another waits up to a minute, then fails with `another skillshare process is still updating <path>`.
 
@@ -293,6 +303,8 @@ skillshare uninstall --group frontend --dry-run
 skillshare uninstall my-skill --json
 # Unresolved inputs and reasons also appear in "failed", including dry runs.
 ```
+
+**Plugin bundle skills:** a skill that an unpacked plugin bundle under `bundles:` owns is refused, `--force` included (code `bundle_skill` in `--json`); groups and batches skip it. Deselect it from the bundle instead: `skillshare plugin unpack <source> --name <bundle> --skills <the skills to keep>`, or **Choose skills and MCP servers…** on the dashboard's Plugins page.
 
 **Tracked repo names:** `uninstall org/team` accepts the shorthand for `org/_team` installed with `--into org`. An existing skill or folder at the typed path wins; use `org/_team` to explicitly remove the repo. Ambiguous short names require the full path.
 
@@ -342,7 +354,7 @@ Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].c
 `skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
-`name_collision`, `ambiguous_record`. A folder holding a tracked repo is refused as a whole before anything is renamed.
+`name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.
 The exit code is non-zero when `failed` is not empty.
 
 **After move:** `skillshare sync`. Move does not sync, so old target links dangle until then.

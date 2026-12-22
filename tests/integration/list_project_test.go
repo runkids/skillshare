@@ -99,7 +99,9 @@ func TestListProject_AutoDetectsMode(t *testing.T) {
 	result.AssertOutputContains(t, "Skills · project")
 }
 
-func TestListProject_PartialInit_RepairsMissingConfig(t *testing.T) {
+// list only reads, so it leaves a partial project alone and points to init,
+// which repairs the missing config.
+func TestListProject_PartialInit_InitRepairsMissingConfig(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -111,11 +113,15 @@ func TestListProject_PartialInit_RepairsMissingConfig(t *testing.T) {
 		t.Fatalf("mkdir project target dir: %v", err)
 	}
 
-	result := sb.RunCLIInDir(projectRoot, "list", "-p")
-	result.AssertSuccess(t)
-	result.AssertOutputContains(t, "No skills installed")
-
 	cfgPath := filepath.Join(projectRoot, ".skillshare", "config.yaml")
+	result := sb.RunCLIInDir(projectRoot, "list", "-p")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "project not initialized: run 'skillshare init -p' first")
+	if sb.FileExists(cfgPath) {
+		t.Fatal("list wrote a config into the partial project")
+	}
+
+	sb.RunCLIInDir(projectRoot, "init", "-p").AssertSuccess(t)
 	if !sb.FileExists(cfgPath) {
 		t.Fatalf("expected repaired config file at %s", cfgPath)
 	}

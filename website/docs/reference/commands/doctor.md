@@ -140,7 +140,8 @@ Each target shows sub-items for **skills** and **agents** (when agents are confi
   - `merge` mode: skipped (local skills are expected)
   - `copy` mode: manifest-managed copies are ignored; only local colliding copies are warned
 - Shared skill names: under `standard` or `prefixed` naming, two skills a target syncs share a `name:`. Sync gives them their full path names, but a tool that loads skills by name may load only one, so doctor warns and lists them
-- Valid include/exclude glob patterns
+- Include/exclude filters for skills and agents: an invalid glob pattern is an error. An `include` pattern that matches nothing in the source, and an `exclude` that removes everything the `include` selects (such as `include: [tdd]` with `exclude: ["t*"]`), are warnings that name the target, because it gets nothing from them. `--json` reports them as `skills_filter_<target>` and `agents_filter_<target>` checks
+- An `include` list with an `exclude` pattern made only of `*`, such as `exclude: ["*"]`, is an error, because sync rejects that target
 - Naming and mode: a target that resolves to `prefixed` outside copy mode is an error, because sync would skip it
 - Info-level per-target compatibility hint when applicable (example target priority: `cursor` → `antigravity` → `copilot` → `opencode`; no hint when these targets are absent)
 
@@ -167,6 +168,8 @@ When the targets sharing a path have different `include` or `exclude` filters, `
 
 A target from a registered project (`<project>@<tool>`) has no skills switch of its own, because a project's skills setting covers all its targets. For one, the command drops only that tool from the project, `skillshare project edit <root> --target <other tools>`, or turns skills off with `skillshare project edit <root> --no-skills` when it is the project's only target.
 
+A project that declares no skills still has a target for each of its tools, and every sync prunes the skills other targets link into that folder. When it shares a folder, doctor says so instead of "different settings", keeps the project's target, and suggests stopping the others; the message no longer warns of duplicate skills when that is the only kind of shared path.
+
 **`cross_target_discovery`** — fires when an enabled target's runtime is documented to also scan a directory another enabled target writes to. For example, a config left over from an older setup still points `codex` at the legacy `~/.codex/skills`, while `universal` writes to `~/.agents/skills` — which Codex also reads. Enabling both makes Codex see universal's content on top of its own.
 
 ```text
@@ -185,7 +188,7 @@ OpenCode keeps one skill per name across `~/.claude/skills`, `~/.agents/skills`,
 
 When a writer such as `claude` uses symlink mode and `opencode` does not, its folder is the source itself, so the check cannot tell which skills OpenCode receives there and shows the general warning.
 
-Resolution: sync those skills to `opencode` too, or set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` (or `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`, which also skips `.agents/skills`) where OpenCode runs. skillshare only sees its own environment: when the variable is also set where you run skillshare, `doctor`, `sync`, and the dashboard treat that folder as skipped, and `doctor` notes it:
+Resolution: when every skill `opencode` receives also goes to the folder it reads, turn its skill sync off (`skillshare target opencode --skills=false`, or the **Sync skills to opencode** switch on its target page in the dashboard) so it uses that folder's skills; the suggestion says so. Otherwise sync those skills to `opencode` too. Either way, you can instead set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` (or `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`, which also skips `.agents/skills`) where OpenCode runs. skillshare only sees its own environment: when the variable is also set where you run skillshare, `doctor`, `sync`, and the dashboard treat that folder as skipped, and `doctor` notes it:
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -193,9 +196,15 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 If OpenCode starts with a different environment, for example from a desktop launcher, set the variable there as well.
 
-`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` the skills each target receives.
+OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project's `.claude/skills` and its own folder, so the same check applies to it: it warns only about skills it loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own. OMP reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default, so skillshare does not count that folder.
 
-**`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped.
+JCode (`jcode`) keeps one skill per name too, across `~/.agents/skills`, a project's `.agents/skills` and `.claude/skills`, and its own folder, so the same check applies: it warns only about skills JCode loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own.
+
+`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
+
+In global mode, `cross_target_discovery` also checks each [registered project](./project.md)'s targets against the folders their tools read in that project: `app@goose` reads the `.claude/skills` that `app@claude` writes. Global `sync` and the dashboard count these overlaps too. Tools that share a folder are one target; it reads what each of them reads, and counts as keeping one skill per name only when all of them do. Its suggestion drops the tool from the project, as described above, since a project's target cannot be removed on its own.
+
+**`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped. An [account target](../targets/configuration.md#agent-config-dir) is checked under its own name: it reads its Agent's folders, with its own config directory's skills folder in place of the default account's, and the same project folders.
 
 ```text
 ! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
@@ -203,11 +212,33 @@ If OpenCode starts with a different environment, for example from a desktop laun
 
 Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md), or keep one of them out of that folder with include/exclude filters.
 
+**`project_git_exclude`** — runs in global mode when a [registered project](./project.md) has [`git_exclude`](./project.md#git-exclude) on. It warns about a project folder that is not inside a Git work tree, and about a delivered path the repository already tracks, which `info/exclude` cannot hide. Without such a project the check does not run.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+Resolution: stop tracking the file (`git rm --cached`) if it should not be committed, or keep it and accept that its changes show in `git status`.
+
 ### Version
 
 - CLI version
 - skillshare skill version, with a warning when a newer skill is published (`skillshare upgrade --skill`) or when `.skillignore` disables it (`skillshare enable skillshare`)
 - Checks for available updates
+
+### Duplicate Installs
+
+Warns when one skill is installed more than once from the same repository and path, from any branch, for example once at the top level and once into a group folder. Each copy has its own folder and name, so every copy syncs to every target, and a target exclude written for one copy's name misses the others.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+The suggested `skillshare disable` keeps the first copy of each skill, one inside a folder when there is one. Disabled copies, tracked repositories and local skills are not counted, so the warning clears once one copy of each is left enabled. The dashboard's Skills page offers the same choice per skill and can compare the copies' files first.
 
 ### Skill Integrity
 
@@ -270,6 +301,7 @@ in `skillshare plugin check`. Shows `info` when no package is configured.
 - Skill-level `targets:` field validation (warns on unknown target names)
 - Last backup timestamp (global mode)
 - Trash status (item count, total size, oldest item age)
+- Skill listing limits (global mode): an error when the `listing/pending.json` journal or the `listing/state.json` record under the state directory cannot be read, which stops every global `sync` from writing the Agents' [listing keys](./sync.md#skill-listing-limits) until it is repaired; otherwise how many keys skillshare wrote, when it wrote any
 - Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`.
 
 :::note Project Mode
@@ -407,6 +439,8 @@ skillshare doctor --json
 Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used for informational checks (e.g., `.skillignore` not found) that are neither passing nor failing. Info checks count toward `total` but not toward `pass`, `warnings`, or `errors`.
 
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
+
+`cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
 
 ### Exit Codes
 

@@ -135,6 +135,11 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The edit may drop projects; their git exclude blocks are cleared below.
+	var before []string
+	for root := range s.cfg.Projects {
+		before = append(before, root)
+	}
 
 	var body struct {
 		Raw string `json:"raw"`
@@ -213,6 +218,8 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "config saved but failed to reload: "+err.Error())
 		return
 	}
+	s.reconcileGitExclude(true)
+	s.clearRemovedGitExclude(before)
 
 	s.writeOpsLog("config", "ok", start, map[string]any{
 		"scope": "ui",
@@ -233,11 +240,13 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 
 	isProjectMode := projectRoot != ""
 
+	// The plain targets' defaults, which an account's shell must not move into the account.
+	plain := &config.Config{Targets: targets}
 	var defaults map[string]config.TargetConfig
 	if isProjectMode {
 		defaults = config.ProjectTargets()
 	} else {
-		defaults = (&config.Config{Targets: targets}).DefaultTargets()
+		defaults = plain.DefaultTargets()
 	}
 
 	type availTarget struct {
@@ -265,7 +274,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 	if isProjectMode {
 		agentDefaults = config.ProjectAgentTargets()
 	} else {
-		agentDefaults = config.DefaultAgentTargets()
+		agentDefaults = plain.DefaultAgentTargets()
 	}
 
 	items := make([]availTarget, 0, len(defaults))
@@ -293,12 +302,17 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 		if agentTC, ok := agentDefaults[name]; ok {
 			item.AgentPath = agentTC.Path
 		}
-		if it, ok := config.LookupInstructions(name, isProjectMode); ok {
+		if it, ok := plain.LookupInstructions(name, isProjectMode); ok {
 			item.InstructionsFile = filepath.Base(it.Path)
 			item.InstructionsPath = it.Path
 		}
 		if !isProjectMode {
-			item.ConfigDir = config.AgentConfigDir(name)
+			// The folder the target's paths are in, so the account preview can move them.
+			if item.ConfigDir = config.AgentConfigDir(name); item.ConfigDir != "" {
+				if home := plain.AgentHomeOverride(name); home != "" {
+					item.ConfigDir = home
+				}
+			}
 		}
 		items = append(items, item)
 	}
@@ -311,7 +325,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 			if other.Name == items[i].Name || !present(other) {
 				continue
 			}
-			for _, p := range config.RuntimeScanPaths(other.Name, isProjectMode) {
+			for _, p := range config.TargetScanPaths(other.Name, targets[other.Name], isProjectMode) {
 				if filepath.Clean(config.ExpandPath(p)) == folder {
 					items[i].ReadBy = append(items[i].ReadBy, other.Name)
 					break

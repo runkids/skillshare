@@ -8,6 +8,18 @@ GitHub repo, git URL, 또는 로컬 경로에서 skill을 추가합니다.
 
 Tracked repo의 Agent별 복사본이 더 적은 논리 Skill을 나타내면 `Found N skills, M variants`를 표시합니다. 모든 물리 변형은 Source에 유지되며 merge/copy Sync는 일치하는 Agent의 지침을 선택합니다.
 
+### HTTPS 아카이브 {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+URL 경로는 `.zip`, `.tar`, `.tar.gz` 또는 `.tgz`로 끝나야 합니다. 형식은 다운로드한 바이트로 판단하므로, 어느 형식이든 URL에는 이 확장자 중 무엇이든 쓸 수 있습니다. 아카이브는 일반 skill 탐색, 선택(`-s`, `--name`, `--into`), 보안 감사를 거칩니다. 다운로드는 10 MiB, 압축 해제는 25 MiB와 항목 1,000개로 제한되며, [환경 변수](../appendix/environment-variables.md#archive-limits)로 이 제한을 늘릴 수 있습니다. 안전하지 않은 경로, 링크 또는 `.git` 항목이 있는 아카이브는 거부합니다. URL 또는 아카이브 멤버에서 가져온 기본 이름은 유효한 skill 이름으로 바꿉니다(`brief-1.0.0`은 `brief-1-0-0`).
+
+메타데이터에는 URL, `#skill=<path>` 형식의 선택 멤버, 설치한 파일 전체의 해시를 기록합니다. [`check`](./check.md)와 [`update`](./update.md)는 새로 다운로드한 멤버의 파일로 같은 해시를 구해 비교하므로, 아카이브를 다시 패킹하거나 다른 멤버가 바뀐 것은 업데이트로 보지 않습니다. 아카이브 소스는 skill만 설치하며 Git 추적이나 참조는 지원하지 않습니다. 새 파일명으로 게시된 버전은 새 URL로 설치합니다.
+
+서명된 다운로드 링크처럼 쿼리(`?…`)가 있는 URL은 토큰을 담을 수 있으므로 메타데이터나 프로젝트 설정에 기록하지 않습니다. skill은 경고와 함께 관리되지 않는 복사본으로 설치됩니다. 해당 경로에 있던 이전 기록이나 프로젝트 설정 항목은 제거되고, `check`와 `update`는 이를 건너뛰며, 대시보드도 이 URL을 skill의 소스로 저장하지 않습니다. 업데이트하려면 `--force`와 같은 `--name`, `--into`를 붙여 해당 URL을 다시 설치하세요.
+
 ## 개요
 
 ```mermaid
@@ -332,7 +344,7 @@ skillshare sync
 skillshare install anthropics/skills --json
 ```
 
-JSON 출력만으로는 기존 skill과 agent를 덮어쓰지 않습니다. 덮어쓰려면 `--force`를 명시하세요. 중복 검사로 건너뛴 이름은 `skipped` 배열에 표시되며, 다른 충돌은 `error` 또는 `failed`로 보고됩니다. `skills` 배열에는 설치된 이름만 포함됩니다.
+JSON 출력만으로는 기존 skill과 agent를 덮어쓰지 않습니다. 덮어쓰려면 `--force`를 명시하세요. 중복 검사로 건너뛴 이름은 `skipped` 배열에 표시되며, 다른 충돌은 `error` 또는 `failed`로 보고됩니다. `skills` 배열에는 설치된 이름만 포함됩니다. 프로젝트가 없는 폴더에서 실행한 `install -p --dry-run`처럼 프로젝트를 찾거나 만들 수 없으면 `{"error": "..."}`만 출력합니다.
 
 명시적으로 지정한 비추적 skill 소스에 `--dry-run --json`을 추가하면 설치하지 않고 `{name, path}` 객체의 `planned` 배열을 받을 수 있습니다. 이름은 CLI의 설치 이름이며, Git 경로는 선택한 하위 디렉터리를 포함한 저장소 루트 기준 상대 경로입니다. 로컬 skill은 `.`을 사용합니다. 검색, `.skillignore`, 선택 규칙이 적용되며 JSON 모드에서 필터가 없으면 모두 선택됩니다. `skills`는 계속 설치된 이름만 보고하므로 dry-run에서는 비어 있습니다. 검색 후 선택한 skill이 없으면 `planned: []`를 반환합니다. 추적 및 설정 파일 기반 설치는 이 필드를 제공하지 않습니다. 기존 설치 대상과 다른 경로의 중복 설치는 이 읽기 전용 미리보기를 막지 않습니다.
 
@@ -464,7 +476,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name`은 install이 단일 skill로 해석될 때만 동작합니다.
 `--track` 모드에서는 커스텀 이름이 tracked repo 디렉터리로 저장되며(자동으로 `_`가 접두사로 붙음), path separator나 `..`를 포함할 수 없습니다.
-`--track`은 경로가 git 저장소의 루트이면 로컬 경로도 받습니다(`file:///path`처럼 clone됩니다). 그 외의 로컬 폴더는 `--track` 없이 설치하세요. `--track --force`는 새 clone이 성공한 뒤에만 기존 tracked repo를 교체하므로, 재설치가 실패해도 기존 repo는 남습니다. 그 tracked repo 자체이거나 그 안에 있는 로컬 소스(경로 또는 `file://` URL)는 거부됩니다.
+`--track`은 경로가 git 저장소의 루트이면 로컬 경로도 받습니다(`file:///path`처럼 clone됩니다). 그 외의 로컬 폴더는 `--track` 없이 설치하세요. `--track --force`는 새 clone이 성공한 뒤에만 기존 tracked repo를 교체하므로, 재설치가 실패해도 기존 repo는 남습니다. 그 tracked repo 자체이거나 그 안에 있는 로컬 소스(경로 또는 `file://` URL)는 거부됩니다. 하위 폴더에서 설치한 tracked repo에는 그 하위 폴더만 들어 있습니다. 같은 repo의 다른 하위 폴더를 추적하려고 하면 이미 설치된 것으로 건너뛰지 않고 거부됩니다([Tracked Repo](../../understand/tracked-repositories.md#installing-a-tracked-repo) 참조).
 
 ```bash
 # ✅ 단일 skill (동작함)

@@ -7,15 +7,15 @@ import (
 
 // Normalize native dialects before applying the common import validation.
 func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
-	if target == "pi" {
-		if kind, exists := entry["transport"]; exists {
-			entry["type"] = kind
-			delete(entry, "transport")
-		}
-	}
 	format, ok := clientFormats[target]
 	if !ok {
 		return
+	}
+	if field := format.typeField(); field != "type" {
+		if kind, exists := entry[field]; exists {
+			entry["type"] = kind
+			delete(entry, field)
+		}
 	}
 	if target == "openclaw" {
 		switch transport, set := entry["transport"]; {
@@ -34,6 +34,18 @@ func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
 				c.Problems = append(c.Problems, "Hermes transport is not supported; only stdio and Streamable HTTP can be imported")
 			}
 			delete(entry, "transport")
+		}
+	}
+	if target == "muse" {
+		// mcp_servers entries name the transport the older way.
+		if kind, set := entry["transport"]; set {
+			if entry["type"] == nil {
+				entry["type"] = kind
+			}
+			delete(entry, "transport")
+		}
+		if entry["type"] == "streamable_http" {
+			entry["type"] = "http"
 		}
 	}
 	if target == "gemini" && entry["url"] != nil {

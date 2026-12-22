@@ -36,7 +36,7 @@ func cmdUninstallProject(args []string, root string) error {
 		setupUI.Flush()
 		return writeJSONError(err)
 	}
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return fail(err)
 	}
 
@@ -86,7 +86,8 @@ func cmdUninstallProject(args []string, root string) error {
 				ui.Warning("Failed to update the project config and %s: %v", install.LockFileName, err)
 			}
 		},
-		preflight: projectUninstallPreflight,
+		preflight:      projectUninstallPreflight,
+		bundleDeclared: bundleDeclaredForScope(root),
 	}
 	return runUninstallSkills(opts, mode, args, start)
 }

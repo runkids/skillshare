@@ -140,6 +140,32 @@ func TestCalcSkillContext_NoSkillMd(t *testing.T) {
 	}
 }
 
+func TestCalcContextFromContent_ManualOnly(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{
+		{"true", true},
+		{"True", true},
+		{`"true"`, true},
+		{"false", false},
+		{`"no"`, false},
+		{"", false},
+	} {
+		fm := "---\nname: a\ndescription: b\n"
+		if tc.value != "" {
+			fm += "disable-model-invocation: " + tc.value + "\n"
+		}
+		sc, err := calcContextFromContent([]byte(fm + "---\nbody\n"))
+		if err != nil {
+			t.Fatalf("%q: %v", tc.value, err)
+		}
+		if sc.ManualOnly != tc.want || sc.Description != "b" {
+			t.Errorf("%q: ManualOnly = %v, Description = %q; want %v", tc.value, sc.ManualOnly, sc.Description, tc.want)
+		}
+	}
+}
+
 func TestCalcContextFromContent_BodyLines(t *testing.T) {
 	sc, err := calcContextFromContent([]byte("---\nname: a\n---\n\nline one\nline two\nline three\n"))
 	if err != nil {

@@ -130,7 +130,8 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		}
 
 		// Skill with metadata (centralized store)
-		if entry := store.GetByPath(rel); entry != nil && entry.Source != "" {
+		// Unpacked plugin bundle skills are updated through their bundle.
+		if entry := store.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 			matches = append(matches, updateTarget{name: rel, path: logicalPath, isRepo: false, meta: entry})
 			return filepath.SkipDir
 		}

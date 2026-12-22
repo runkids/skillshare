@@ -37,7 +37,7 @@ type AnalyzeContext struct {
 	// --- Skill-scope fields (populated after Walk completes) ---
 	ReferenceRoot      string // physical bundle root for contained reference checks
 	SkillPath          string
-	SourceURL          string // git clone URL from .skillshare-meta.json (empty for local)
+	NewSource          *string // repository of a copy .metadata.json does not describe yet; nil reads the store
 	MDFiles            []mdFileInfo
 	FileCache          map[string][]byte
 	TierProfile        TierProfile

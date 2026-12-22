@@ -197,7 +197,7 @@ func buildTargetTUIItems(isProject bool, cwd string) ([]targetTUIItem, error) {
 				skillSyncText: skillSyncText,
 				agentConfig:   config.ResourceTargetConfig{Mode: agentSummaryMode(agentSummary), Include: agentSummaryInclude(agentSummary), Exclude: agentSummaryExclude(agentSummary)},
 				agentSummary:  agentSummary,
-				namingErr:     resolved.NamingModeConfigError(""),
+				configErr:     targetConfigError(resolved, ""),
 			})
 		}
 	} else {
@@ -223,7 +223,7 @@ func buildTargetTUIItems(isProject bool, cwd string) ([]targetTUIItem, error) {
 				skillSyncText: skillSyncText,
 				agentConfig:   config.ResourceTargetConfig{Mode: agentSummaryMode(agentSummary), Include: agentSummaryInclude(agentSummary), Exclude: agentSummaryExclude(agentSummary)},
 				agentSummary:  agentSummary,
-				namingErr:     t.NamingModeConfigError(cfg.Mode),
+				configErr:     targetConfigError(t, cfg.Mode),
 				defaultMode:   cfg.Mode,
 			})
 		}
@@ -744,6 +744,9 @@ func (m targetListTUIModel) doAddPattern(name, scope, filterType, pattern string
 				} else {
 					targetCfg.Exclude = append(targetCfg.Exclude, pattern)
 				}
+				if err := config.FilterExcludesAllError(targetCfg.Include, targetCfg.Exclude); err != nil {
+					return "", err
+				}
 				break
 			}
 		}
@@ -761,6 +764,9 @@ func (m targetListTUIModel) doAddPattern(name, scope, filterType, pattern string
 			targetCfg.Include = append(targetCfg.Include, pattern)
 		} else {
 			targetCfg.Exclude = append(targetCfg.Exclude, pattern)
+		}
+		if err := config.FilterExcludesAllError(targetCfg.Include, targetCfg.Exclude); err != nil {
+			return "", err
 		}
 		cfg.Targets[name] = t
 		if err := cfg.Save(); err != nil {
@@ -976,8 +982,8 @@ func (m targetListTUIModel) renderTargetDetail(item targetTUIItem) string {
 	if sc.IsEnabled() {
 		row("Mode", item.skillsMode())
 		row("Naming", config.EffectiveTargetNaming(sc.TargetNaming))
-		if item.namingErr != nil {
-			row("Warning", theme.Warning().Render(item.namingErr.Error()))
+		if item.configErr != nil {
+			row("Warning", theme.Warning().Render(item.configErr.Error()))
 		}
 	}
 	row("Sync", item.skillSync)

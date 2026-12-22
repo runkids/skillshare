@@ -8,6 +8,18 @@ sidebar_position: 3
 
 Tracked repo 的 Agent 專屬副本代表較少的邏輯 Skill 時，安裝會顯示 `Found N skills, M variants`。所有實體變體都會保留在 Source；merge/copy Sync 會選擇符合 Agent 的指令。
 
+### HTTPS 封存檔 {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+URL 路徑必須以 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 結尾；格式由下載的內容決定，因此 URL 可用任一副檔名對應任一格式。封存檔沿用一般的技能探索、選取（`-s`、`--name`、`--into`）和安全稽核。下載上限為 10 MiB，解壓縮上限為 25 MiB 和 1,000 個項目；可用[環境變數](../appendix/environment-variables.md#archive-limits)提高這些上限。含有不安全路徑、連結或 `.git` 項目的封存會被拒絕。取自 URL 或封存成員的預設名稱會轉換為有效的技能名稱（`brief-1.0.0` 變為 `brief-1-0-0`）。
+
+中繼資料記錄 URL、以 `#skill=<path>` 表示的選取成員，以及所安裝檔案的整體雜湊。[`check`](./check.md) 和 [`update`](./update.md) 會對重新下載的成員檔案計算同樣的雜湊並比對，因此重新打包的封存檔或其他成員的變更不算更新。封存檔來源僅安裝技能，不支援 Git 追蹤或參照；以新檔名發布的版本需從其新 URL 安裝。
+
+含查詢參數（`?…`）的 URL，例如簽署過的下載連結，可能帶有 token，因此永遠不會寫入中繼資料或專案設定。技能仍會安裝並顯示警告，成為不受管理的副本：該路徑原有的紀錄或專案設定項目會被移除，`check` 和 `update` 會略過它，dashboard 也不會把這類 URL 存成技能的來源。要更新時，請用 `--force` 並帶上相同的 `--name` 和 `--into` 重新安裝該 URL。
+
 ## 總覽
 
 ```mermaid
@@ -332,7 +344,7 @@ skillshare sync
 skillshare install anthropics/skills --json
 ```
 
-僅使用 JSON 輸出會保留既有的 skill 與 agent。覆寫時請明確加上 `--force`。`skipped` 陣列回報因重複檢查而略過的名稱；其他衝突會傳回 `error` 或列在 `failed` 中。`skills` 陣列僅包含已安裝的名稱。
+僅使用 JSON 輸出會保留既有的 skill 與 agent。覆寫時請明確加上 `--force`。`skipped` 陣列回報因重複檢查而略過的名稱；其他衝突會傳回 `error` 或列在 `failed` 中。`skills` 陣列僅包含已安裝的名稱。找不到也無法建立專案時（例如在沒有專案的資料夾執行 `install -p --dry-run`），只會輸出 `{"error": "..."}`。
 
 對明確指定、非追蹤的 skill 來源，加上 `--dry-run --json` 可取得 `planned` 陣列，內含 `{name, path}`，不會安裝。名稱是 CLI 的安裝名稱；Git 路徑相對於儲存庫根目錄（包含選取的子目錄），本機 skill 則使用 `.`。清單遵循探索、`.skillignore` 與選取規則；JSON 模式未指定篩選條件時會全選。`skills` 仍只回報已安裝名稱，在 dry-run 中保持空陣列。探索後沒有選取的 skill 時回傳 `planned: []`；追蹤與設定檔安裝不提供此欄位。 既有目的地與跨路徑的重複安裝不會阻擋此唯讀預覽。
 
@@ -464,7 +476,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` 只在 install 解析出單一 skill 時才有效。
 在 `--track` 模式下，自訂名稱會以 tracked repo 目錄儲存（自動加上 `_` 前綴），且不得包含路徑分隔符或 `..`。
-`--track` 也接受本機路徑，前提是該路徑是 git repository 的根目錄（會像 `file:///path` 一樣被 clone）；其他本機資料夾請不要加 `--track` 安裝。使用 `--track --force` 時，只有在新的 clone 成功後才會取代現有的 tracked repo，因此重新安裝失敗時舊的 repo 會保留；若本機來源（路徑或 `file://` URL）就是該 tracked repo 或位於其中，會被拒絕。
+`--track` 也接受本機路徑，前提是該路徑是 git repository 的根目錄（會像 `file:///path` 一樣被 clone）；其他本機資料夾請不要加 `--track` 安裝。使用 `--track --force` 時，只有在新的 clone 成功後才會取代現有的 tracked repo，因此重新安裝失敗時舊的 repo 會保留；若本機來源（路徑或 `file://` URL）就是該 tracked repo 或位於其中，會被拒絕。從子目錄安裝的 tracked repo 只包含該子目錄；追蹤同一 repository 的另一個子目錄會被拒絕，而不是當作已安裝而略過（參見 [Tracked Repositories](../../understand/tracked-repositories.md#installing-a-tracked-repo)）。
 
 ```bash
 # ✅ 單一 skill（可行）

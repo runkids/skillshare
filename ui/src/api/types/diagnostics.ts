@@ -1,3 +1,5 @@
+import type { PathOverlap } from './sync';
+
 export interface VersionCheck {
   autoCheckEnabled?: boolean;
   autoCheckConfigured?: boolean;
@@ -28,6 +30,8 @@ export interface DoctorCheck {
   message: string;
   details?: string[];
   suggestions?: string[];
+  /** cross_target_discovery: the overlaps its details describe, one detail line each, last */
+  overlaps?: PathOverlap[];
 }
 
 export interface DoctorSummary {
@@ -87,6 +91,8 @@ export interface AnalyzeSkillUsage {
   by_user?: number;
   by_agent?: number;
   last_used?: string;
+  /** Other targets that counted some of these loads too. */
+  shared?: string[];
 }
 
 export interface AnalyzeTargetUsage {
@@ -96,6 +102,10 @@ export interface AnalyzeTargetUsage {
   who: boolean;
   unused_skills: number;
   unused_tokens: number;
+  /** Set for a target that keeps no log, such as universal: the agents whose logs counted it. */
+  from?: string[];
+  /** Other targets that counted some of the same loads, such as codex and universal, which share ~/.agents/skills. */
+  shared?: string[];
 }
 
 export interface AnalyzeTarget {
@@ -106,6 +116,48 @@ export interface AnalyzeTarget {
   skills: AnalyzeSkill[];
   /** Absent when the tool keeps no usage data, or has no session in the window. */
   usage?: AnalyzeTargetUsage;
+  /** Each Agent reading this target's folder whose listing is over its own limit, so it hides some descriptions. */
+  skill_listing?: AnalyzeSkillListing[];
+  /** Each Agent reading this target's folder, with its listing against its limit, over or not. */
+  listing_usage?: AnalyzeSkillListing[];
+}
+
+/** A target whose skill listing (names and descriptions) is over its Agent's limit. */
+export interface AnalyzeSkillListing {
+  target: string;
+  agent: string;
+  /** What listing and limit count: estimated tokens, or characters. */
+  unit: 'tokens' | 'chars';
+  listing: number;
+  limit: number;
+  /** Set when the limit is a share of the context window, compared at window tokens. */
+  fraction?: number;
+  window?: number;
+  /** Set when the skills share the limit with other entries; `listing` then includes `pool_tokens`. */
+  shared?: boolean;
+  /** MCP tool definitions the last live check counted toward a shared limit. */
+  pool_tokens?: number;
+  /** MCP servers of the target no live check has counted yet. */
+  pool_uncounted?: number;
+  /** The program whose limit this is, when several read the target's folder. */
+  reader?: string;
+  /** How the other programs reading the folder list skills, in English. */
+  others?: string;
+  limit_source: 'default' | 'listing_budget' | 'agent setting';
+  overflow: string;
+  /** The Agent's own key for the limit, which skills.listing_budget writes. */
+  setting?: string;
+  /** The target whose folder `target` shares with other Agents. */
+  group?: string;
+  /** Other targets writing the same folder for the same Agent setting, compared once with this one. */
+  also?: string[];
+  /**
+   * The global target whose skills.listing_budget a global sync writes to `setting`. Unset when the
+   * Agent has no setting, when a project target's own skills.listing_budget sets the limit, which
+   * only changes the comparison, when the target's budget does not apply because sync refuses or
+   * cannot write it, and when a global target's limit is the value already in the Agent's setting.
+   */
+  budget_target?: string;
 }
 
 export interface AnalyzeResponse {

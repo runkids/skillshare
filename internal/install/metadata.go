@@ -67,6 +67,10 @@ type MetadataEntry struct {
 	Commit      string            `json:"commit,omitempty"` // full SHA; the lockfile records it
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
 	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
+	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
+	// ContentHash digests an archive skill's installed file hashes. Carried
+	// FileHashes may change; this stays the upstream baseline.
+	ContentHash string `json:"content_hash,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -219,7 +223,7 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 // entries without recorded hashes and missing directories are never reported;
 // a directory that cannot be hashed is, so update does not overwrite it.
 func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow) bool {
-	if e == nil || e.Tracked || e.RepoURL == "" || len(e.FileHashes) == 0 {
+	if !e.hasRemoteFileHashes() {
 		return false
 	}
 	if _, err := os.Stat(dir); err != nil {
@@ -242,6 +246,16 @@ func (e *MetadataEntry) AgentLocallyModified(file string) bool {
 	}
 	hash, err := utils.FileHashFormatted(file)
 	return err != nil || hash != e.FileHashes[filepath.Base(file)]
+}
+
+// IsArchive reports whether the entry was installed from an HTTPS archive.
+func (e *MetadataEntry) IsArchive() bool {
+	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
+}
+
+// hasRemoteFileHashes is shared by modification detection and inspection.
+func (e *MetadataEntry) hasRemoteFileHashes() bool {
+	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsArchive()) && len(e.FileHashes) > 0
 }
 
 // MatchesDeclaration reports whether this plain-skill record still installs
@@ -281,30 +295,66 @@ func (s *MetadataStore) KeysUnder(relPath string) []string {
 
 // MovePath re-keys what the store holds for the directory from, and for
 // everything below it, to the same places below to: the entries with their
-// Group, and the audit findings accepted for a path without an entry of its
-// own. It returns how many entries moved.
+// Group, the accepted audit findings, and the target overrides. It returns
+// how many entries moved.
 func (s *MetadataStore) MovePath(from, to string) int {
+	if from == to {
+		return 0
+	}
 	keys := s.KeysUnder(from)
+	type movedEntry struct {
+		oldKey string
+		newKey string
+		entry  *MetadataEntry
+	}
+	moved := make([]movedEntry, 0, len(keys))
 	for _, key := range keys {
 		entry := s.Entries[key]
 		newKey := to + strings.TrimPrefix(filepath.ToSlash(KeyToRelPath(key, entry)), from)
-		s.MoveEntry(key, newKey)
-		entry.Group = ""
-		if idx := strings.LastIndex(newKey, "/"); idx >= 0 {
-			entry.Group = newKey[:idx]
-		}
+		moved = append(moved, movedEntry{oldKey: key, newKey: newKey, entry: entry})
+		delete(s.Entries, key)
 	}
-	var stray []string
-	for old := range s.AuditAccepted {
+	for _, m := range moved {
+		m.entry.Group = ""
+		if idx := strings.LastIndex(m.newKey, "/"); idx >= 0 {
+			m.entry.Group = m.newKey[:idx]
+		}
+		s.Set(m.newKey, m.entry)
+	}
+
+	movedAudit := make(map[string][]string)
+	for old, val := range s.AuditAccepted {
 		if old == from || strings.HasPrefix(old, from+"/") {
-			stray = append(stray, old)
+			movedAudit[to+strings.TrimPrefix(old, from)] = val
+			delete(s.AuditAccepted, old)
 		}
 	}
-	for _, old := range stray {
-		s.AuditAccepted[to+strings.TrimPrefix(old, from)] = s.AuditAccepted[old]
-		delete(s.AuditAccepted, old)
+	for _, m := range moved {
+		delete(s.AuditAccepted, m.oldKey)
+		delete(s.AuditAccepted, m.newKey)
 	}
+	for dst, val := range movedAudit {
+		s.AuditAccepted[dst] = val
+	}
+
+	rekeyPathPrefix(s.TargetOverrides, from, to)
 	return len(keys)
+}
+
+func rekeyPathPrefix(m map[string][]string, from, to string) {
+	if len(m) == 0 || from == to {
+		return
+	}
+	moved := make(map[string][]string)
+	for old, val := range m {
+		if old == from || strings.HasPrefix(old, from+"/") {
+			moved[to+strings.TrimPrefix(old, from)] = val
+			delete(m, old)
+		}
+	}
+	for dst, val := range moved {
+		m[dst] = val
+	}
 }
 
 // Extract returns a copy of what RemoveByNames drops for relPath: the
@@ -578,6 +628,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		Layout:      meta.Layout,
 		Branch:      meta.Branch,
 		Commit:      meta.Commit,
+		ContentHash: meta.ContentHash,
 	}
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
 		return nil
@@ -723,21 +774,23 @@ func MetadataPath(dir string) string {
 
 // SetFromSource creates an entry from a Source and stores it. Returns the entry.
 func (s *MetadataStore) SetFromSource(name string, src *Source) *MetadataEntry {
-	entry := &MetadataEntry{
-		Source:      src.Raw,
-		Type:        src.MetaType(),
-		InstalledAt: time.Now(),
-		Branch:      src.Branch,
-		Commit:      src.Commit,
-	}
-	if src.IsGit() {
-		entry.RepoURL = src.CloneURL
-	}
-	if src.HasSubdir() {
-		entry.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
-	}
+	entry := &MetadataEntry{InstalledAt: time.Now()}
+	entry.SetSource(src)
 	s.Entries[name] = entry
 	return entry
+}
+
+// SetSource replaces source identity and invalidates its old remote baselines.
+// Installed file hashes, time and placement still describe the installed copy.
+func (e *MetadataEntry) SetSource(src *Source) {
+	if e.Source == src.Raw {
+		return
+	}
+	e.Source, e.Type = src.Raw, src.MetaType()
+	e.RepoURL = src.recordedRepoURL()
+	e.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
+	e.Branch, e.Commit = src.Branch, src.Commit
+	e.Version, e.TreeHash, e.Layout, e.ContentHash = "", "", "", ""
 }
 
 // ComputeEntryHashes walks skillPath and populates FileHashes with sha256 digests.

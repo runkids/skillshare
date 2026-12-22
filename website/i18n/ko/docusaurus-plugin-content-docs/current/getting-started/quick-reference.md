@@ -93,7 +93,7 @@ Project mode는 Claude, Antigravity, Pi, OpenCode를 지원합니다.
 
 enable/disable은 선택 상태만 저장합니다. 다음 플러그인 Sync에서 선택된 바인딩이
 설치되고, 선택 해제된 바인딩은 정의는 유지한 채 제거됩니다.
-플러그인은 `sync --all`에서 제외됩니다. 변경 사항을 미리 보려면 `--dry-run --json`을,
+플러그인은 `--plugins`를 붙이지 않으면 `sync --all`에서 제외됩니다. 변경 사항을 미리 보려면 `--dry-run --json`을,
 자동화에는 명시적인 입력과 함께 `--no-tui`를 사용하세요. 네이티브 클라이언트 요구 사항과
 지원 Target은 [plugin](/docs/reference/commands/plugin)을 참고하세요.
 
@@ -103,7 +103,7 @@ enable/disable은 선택 상태만 저장합니다. 다음 플러그인 Sync에�
 |---------|-------------|
 | `sync extras` | Skill이 아닌 리소스(rules, commands 등) Sync |
 | `sync mcp` | MCP 연결 설정 Sync |
-| `sync --all` | Skill + Agent + extras + MCP + hooks Sync (플러그인 제외) |
+| `sync --all` | Skill + Agent + extras + MCP + hooks Sync (플러그인은 `--plugins`를 붙일 때만) |
 | `collect <target>` | Target의 Skill을 Source로 수집 |
 | `collect --all` | 모든 Target에서 수집 |
 | `backup [target]` | 백업 생성 |
@@ -122,6 +122,7 @@ enable/disable은 선택 상태만 저장합니다. 다음 플러그인 Sync에�
 | `analyze` | 컨텍스트 윈도우 사용량 분석 (대화형 TUI) |
 | `analyze --filter <text>` | 이름/경로 부분 문자열로 Skill 필터링 |
 | `analyze --json` | 컨텍스트 사용량을 JSON으로 출력 |
+| `analyze --fail-on <severity>` | 지정한 심각도(`error` 또는 `warning`) 이상의 lint 문제가 있으면 종료 코드 1 |
 | `doctor` | 문제 진단 |
 | `doctor --json` | 문제 진단 (CI용 JSON 출력) |
 | `log` | 작업 및 감사 로그 보기 |

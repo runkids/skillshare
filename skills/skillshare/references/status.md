@@ -16,6 +16,8 @@ Project mode output includes: source path, targets with sync mode, remote skills
 
 **Sync drift detection:** Warns when targets have fewer linked skills than source (merge mode). Example: `⚠ claude: 3 skill(s) not synced (12/15 linked)`. Run `skillshare sync` to fix.
 
+**Filter warnings:** `status` also reports an include filter that matches nothing and an exclude filter that removes everything the include selects, for skills and agents. In `--json` they appear as `filter_warnings` on each entry in `targets` and `agents.targets`. An include list with an exclude made only of `*` is invalid config that sync skips; status reports it as `invalid config, sync skips this target: ...`.
+
 In Windows copy fallback, agent counts in `status` and `doctor` distinguish identical unowned files as `local preserved` (for example, `0/1 linked, 1 local preserved`). Up-to-date managed copies still count as linked.
 
 ## diff
@@ -78,6 +80,8 @@ Diagnose configuration and environment issues. Also checks sync drift for skills
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
 
+A skill installed more than once from the same repository and path, from any branch (for example once at the top level and once into a group folder) is a `duplicate_installs` warning: every copy syncs, and a target exclude for one copy's name misses the others. Its suggestion disables all but one copy (`skillshare disable tdd` writes `/tdd` when `matt-pocock/tdd` also exists, so only the top-level copy stops). `status` shows the count as `· N installed twice` and `duplicate_count` in JSON.
+
 ```bash
 skillshare doctor
 ```
@@ -88,13 +92,19 @@ Use `skillshare analyze --json` to inspect description/body size and estimated c
 cost per target. Estimates describe loaded skill text, not measured billing or cache savings.
 Use `--no-tui` for plain terminal output. A whole-source run also lists MCP tool-definition
 tokens per MCP target (and `--json` adds `mcp`) once `skillshare mcp check --live` has counted
-servers. The lint warns when a SKILL.md body passes 500 lines (`body-too-long`).
+servers. The lint warns when a SKILL.md body passes 500 lines (`body-too-long`) or about 5000
+tokens, when name and description pass about 300 tokens, and on hidden files or symlinks in
+the skill folder. `skillshare analyze --fail-on error` (or `warning`) exits 1 when any source
+skill has lint issues at that severity or worse, for CI.
 
-For Claude Code, Codex and Pi targets, `analyze` also reads the tool's own session logs
-(read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
+For Claude Code, Codex, Pi and OMP targets (and targets they read, such as `universal`), `analyze` also reads the tool's own session logs
+(read-only; for Pi also the folder `PI_CODING_AGENT_SESSION_DIR`, or an absolute or `~` `sessionDir` in its global
+`settings.json`, names, but not `--session-dir` or a relative or project `sessionDir`) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
 Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
 `usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,
-which is not the same as unused. `sync`'s budget warning repeats the unused total from the
+which is not the same as unused. `usage.shared` (on a target and on each skill) names other targets that
+counted some of the same loads (such as `codex` and `universal`, which share `~/.agents/skills`), so
+do not add their counts. `sync`'s budget warning repeats the unused total from the
 last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 
 ## updates

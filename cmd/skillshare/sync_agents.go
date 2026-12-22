@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -26,6 +25,23 @@ type agentSyncStats struct {
 	// warnings are the lines a quiet run did not print: each target's own
 	// warnings, and the agent files it kept because they are not skillshare's.
 	warnings []string
+	// rows are the --json rows, one per target with an agents path.
+	rows []syncJSONTargetDetail
+}
+
+// writeAgentsJSON writes the --json output of sync agents: a row per synced
+// target, then one per target its config left out. warnings are about the run as
+// a whole, such as a backup that failed.
+func writeAgentsJSON(rows []syncJSONTargetDetail, invalid map[string]error, warnings []string, start time.Time, err error) error {
+	rows = append([]syncJSONTargetDetail{}, rows...)
+	for _, name := range slices.Sorted(maps.Keys(invalid)) {
+		rows = append(rows, syncJSONTargetDetail{Name: name, Error: invalidConfigMessage(invalid[name])})
+	}
+	output := syncAgentsJSONOutput{Agents: rows, Duration: formatDuration(start), Warnings: warnings}
+	if err != nil {
+		output.Error = err.Error()
+	}
+	return writeJSONResult(&output, err)
 }
 
 // keptLocalAgentsWarning names the agent files a target kept, and the flag
@@ -64,7 +80,8 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		}
 	}
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller; init's first sync, quiet too, makes no backup.
 	if !dryRun && !jsonOutput {
 		backupDir, agentTargets, backupErr := resolveGlobalAgentBackupContextFromCfg(cfg)
 		if backupErr != nil {
@@ -134,10 +151,17 @@ func resolveAgentTargetPath(tc config.TargetConfig, builtinAgents map[string]con
 func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, start time.Time) error {
 	projCfg, err := config.LoadProject(projectRoot)
 	if err != nil {
-		return fmt.Errorf("cannot load project config: %w", err)
+		err = fmt.Errorf("cannot load project config: %w", err)
+		if jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
 	}
 	warnings, invalid, validErr := config.ValidateProjectConfigForSync(projCfg, projectRoot)
 	if validErr != nil {
+		if jsonOutput {
+			return writeJSONError(validErr)
+		}
 		return validErr
 	}
 	invalidNames := slices.Sorted(maps.Keys(invalid))
@@ -149,28 +173,35 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 			ui.Error("%s: %s", name, invalidConfigMessage(invalid[name]))
 		}
 	}
-	agentFailed, agentErr := syncAgentsProject(projectRoot, invalid, dryRun, force, jsonOutput, start)
+	var backupWarnings []string
+	if jsonOutput && !dryRun {
+		backupWarnings = backupProjectAgentsJSON(projectRoot, invalid)
+	}
+	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, dryRun, force, jsonOutput, start)
 	if agentErr == nil && len(invalidNames) > 0 {
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
 	logSyncOp(config.ProjectConfigPath(projectRoot), syncLogStats{
 		Targets:       len(projCfg.Targets),
-		FailedTargets: mergeFailedTargets(agentFailed, invalidNames),
+		FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 		DryRun:        dryRun,
 		Force:         force,
 		ProjectScope:  true,
 	}, start, agentErr)
+	if jsonOutput {
+		return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
+	}
 	return agentErr
 }
 
 // syncAgentsProject syncs agents for project mode using .skillshare/agents/ as source
 // and project-level target agent paths.
-// Targets in skip are left out. Returns the targets that failed and any error.
-func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force, jsonOutput bool, start time.Time) ([]string, error) {
+// Targets in skip are left out. Returns the totals and any error.
+func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
 	// Load project config first to resolve agents source path.
 	projCfg, loadErr := config.LoadProject(projectRoot)
 	if loadErr != nil {
-		return nil, fmt.Errorf("cannot load project config: %w", loadErr)
+		return agentSyncStats{}, fmt.Errorf("cannot load project config: %w", loadErr)
 	}
 
 	agentsSource := projCfg.EffectiveAgentsSource(projectRoot)
@@ -180,14 +211,14 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 			if !jsonOutput {
 				fmt.Println(theme.Dim().Render("No project agents folder (" + utils.FoldHomePath(agentsSource) + ")"))
 			}
-			return nil, nil
+			return agentSyncStats{}, nil
 		}
-		return nil, fmt.Errorf("cannot access project agents: %w", err)
+		return agentSyncStats{}, fmt.Errorf("cannot access project agents: %w", err)
 	}
 
 	allAgents, err := resource.AgentKind{}.Discover(agentsSource)
 	if err != nil {
-		return nil, fmt.Errorf("cannot discover project agents: %w", err)
+		return agentSyncStats{}, fmt.Errorf("cannot discover project agents: %w", err)
 	}
 	agents := resource.ActiveAgents(allAgents)
 
@@ -200,7 +231,8 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 
 	builtinAgents := config.ProjectAgentTargets()
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller.
 	if !dryRun && !jsonOutput {
 		backupDir := backup.ProjectBackupDir(projectRoot)
 		defer func() {
@@ -248,8 +280,7 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 			return resolveExtension(ext, projectExtensionsDir(projectRoot))
 		},
 	})
-	stats, err := renderAgentRun(results, len(agents), dryRun, jsonOutput, start)
-	return stats.failed, err
+	return renderAgentRun(results, len(agents), dryRun, jsonOutput, start)
 }
 
 // renderAgentRun prints one row per target and the closing line. Shared by
@@ -273,6 +304,7 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			continue
 		}
 		targetCount++
+		row := syncJSONTargetDetail{Name: r.Name, Mode: r.Mode, Warnings: slices.Clone(r.Warnings)}
 
 		if r.Err != nil {
 			if !jsonOutput {
@@ -280,6 +312,8 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			}
 			totals.failed = append(totals.failed, r.Name)
 			syncErr = fmt.Errorf("some agent targets failed to sync")
+			row.Error = r.Err.Error()
+			totals.rows = append(totals.rows, row)
 			continue
 		}
 		if r.SyncErr != nil {
@@ -288,8 +322,10 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			}
 			totals.failed = append(totals.failed, r.Name)
 			syncErr = fmt.Errorf("some agent targets failed to sync")
+			row.Error = "agent sync failed: " + r.SyncErr.Error()
 		}
 		if !r.Synced {
+			totals.rows = append(totals.rows, row)
 			continue
 		}
 
@@ -315,10 +351,16 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 		switch {
 		case r.Mode == "symlink" && len(r.Skipped) > 0:
 			// Symlink mode links the whole folder, so what it kept is the folder.
-			totals.warnings = append(totals.warnings, r.Name+": kept the agents folder as it is (sync agents --force replaces it with a link to the source)")
+			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
+			row.Warnings = append(row.Warnings, kept)
+			totals.warnings = append(totals.warnings, kept)
 		case len(r.Skipped) > 0:
-			totals.warnings = append(totals.warnings, keptLocalAgentsWarning(r.Name, r.Skipped))
+			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
+			row.Warnings = append(row.Warnings, kept)
+			totals.warnings = append(totals.warnings, kept)
 		}
+		row.Linked, row.Local, row.Updated, row.Pruned = stats.linked, stats.local, stats.updated, stats.pruned
+		totals.rows = append(totals.rows, row)
 		totals.linked += stats.linked
 		totals.local += stats.local
 		totals.updated += stats.updated
@@ -327,8 +369,7 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 
 	if !jsonOutput {
 		if len(skippedTargets) > 0 {
-			sort.Strings(skippedTargets)
-			ui.Note(fmt.Sprintf("No agents folder: %s", strings.Join(skippedTargets, ", ")))
+			ui.Note(noAgentsFolder(skippedTargets))
 		}
 		fmt.Println()
 		switch {
@@ -369,4 +410,10 @@ func collectAgentTargetPathsProject(projectRoot string) map[string]bool {
 		paths = append(paths, resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot))
 	}
 	return sync.AgentTargetPaths(projCfg.EffectiveAgentsSource(projectRoot), paths)
+}
+
+// noAgentsFolder names the targets or tools an agent sync skipped because they
+// have no agents folder.
+func noAgentsFolder(names []string) string {
+	return "No agents folder: " + strings.Join(slices.Sorted(slices.Values(names)), ", ")
 }

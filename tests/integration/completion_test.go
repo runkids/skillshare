@@ -26,6 +26,16 @@ func TestCompletion_Updates_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_AnalyzeFailOn_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "fail-on")
+	}
+}
+
 func TestCompletion_Bash_OutputsScript(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -137,10 +147,16 @@ func TestCompletion_MCPCheck_AllShells(t *testing.T) {
 		// Match the MCP client list, rather than Hermes's and OpenClaw's independent skill/plugin target lists.
 		if shell == "powershell" {
 			result.AssertOutputContains(t, "'goose', 'hermes', 'junie'")
-			result.AssertOutputContains(t, "'lmstudio', 'openclaw', 'warp'")
+			result.AssertOutputContains(t, "'lmstudio', 'muse', 'openclaw', 'warp'")
 		} else {
 			result.AssertOutputContains(t, "goose hermes junie")
-			result.AssertOutputContains(t, "lmstudio openclaw warp")
+			result.AssertOutputContains(t, "lmstudio muse openclaw warp")
+		}
+		// The Agents target add --agent takes, Muse included.
+		if shell == "powershell" {
+			result.AssertOutputContains(t, "'pi', 'omp', 'muse')")
+		} else {
+			result.AssertOutputContains(t, "opencode pi omp muse")
 		}
 		result.AssertOutputContains(t, "timeout")
 		for _, flag := range []string{"tools-allow", "tools-deny", "http-allow-insecure"} {
@@ -195,6 +211,75 @@ func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
 		"fish":       "install' -l frozen",
 		"powershell": "'-y', '--frozen'",
 		"nushell":    "--frozen                 # Fail unless skills match the lockfile",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
+func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--force -f --accept-audit --yes -y --skip-audit",
+		"zsh":        "'--accept-audit[Accept audit findings (unpack, update)]'",
+		"fish":       "plugin' -l yes -s y",
+		"powershell": "'-f', '--accept-audit', '--yes', '-y'",
+		"nushell":    "--accept-audit\n    --yes(-y)",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
+// Muse is a plugin target for both --target and --from, in every shell.
+func TestCompletion_PluginTargetsIncludeMuse_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		want := "copilot grok muse kimi"
+		if shell == "powershell" {
+			want = "'copilot', 'grok', 'muse', 'kimi'"
+		}
+		if got := strings.Count(result.Stdout, want); got != 2 {
+			t.Errorf("%s: %q appears %d times, want 2 (--target and --from)", shell, want, got)
+		}
+	}
+}
+
+func TestCompletion_PluginMachineLocal_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--accept-native --machine-local",
+		"zsh":        "'--machine-local[Save the selection on this machine only (enable, disable)]'",
+		"fish":       "plugin' -l machine-local -d",
+		"powershell": "'--accept-native', '--machine-local'",
+		"nushell":    "--accept-native\n    --machine-local",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
+func TestCompletion_PluginShareAndAcceptNative_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--skip-audit --share --accept-native",
+		"zsh":        "'--accept-native[Install declared native IDs (sync, update)]'",
+		"fish":       "plugin' -l share -d",
+		"powershell": "'--skip-audit', '--share', '--accept-native'",
+		"nushell":    "--share\n    --accept-native",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -312,11 +397,11 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 	defer sb.Cleanup()
 
 	for shell, want := range map[string][2]string{
-		"bash":       {"add disable edit enable import list remove restore sync", "--keep-files --trust --yes -y"},
-		"zsh":        {"(add disable edit enable import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
-		"fish":       {"-a 'add disable edit enable import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
+		"bash":       {"add disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
+		"zsh":        {"(add disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
+		"fish":       {"-a 'add disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
 		"powershell": {"@{ Name = 'sync'; Desc = 'Hooks sync' }", "'--keep-files', '--trust', '--yes', '-y'"},
-		"nushell":    {"[add disable edit enable import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
+		"nushell":    {"[add disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -362,7 +447,7 @@ COMP_WORDS=(skillshare hooks '')
 COMP_CWORD=2
 _skillshare
 printf '%s\n' "${COMPREPLY[@]}"
-`, "bash", destPath), "add", "disable", "edit", "enable", "import", "list", "remove", "restore", "sync")
+`, "bash", destPath), "add", "disable", "edit", "enable", "external", "import", "list", "remove", "restore", "sync")
 	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
 source "$1"
 COMP_WORDS=(skillshare sync '')
@@ -370,6 +455,20 @@ COMP_CWORD=2
 _skillshare
 printf '%s\n' "${COMPREPLY[@]}"
 `, "bash", destPath), "agents", "extras", "mcp", "hooks", "plugins")
+	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
+source "$1"
+COMP_WORDS=(skillshare hooks external '')
+COMP_CWORD=3
+_skillshare
+printf '%s\n' "${COMPREPLY[@]}"
+`, "bash", destPath), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
+source "$1"
+COMP_WORDS=(skillshare hooks external add --)
+COMP_CWORD=4
+_skillshare
+printf '%s\n' "${COMPREPLY[@]}"
+`, "bash", destPath), "--command", "--file", "--dry-run")
 	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
 source "$1"
 COMP_WORDS=(skillshare mcp check --)
@@ -454,6 +553,11 @@ func TestCompletion_Fish_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory '"), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory write --'"), "--from", "--version")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external '"), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add --'"), "--command", "--file", "--dry-run")
+	if got := completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add '"); slices.Contains(got, "remove") {
+		t.Errorf("fish offers subcommands after one: %q", got)
+	}
 }
 
 func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
@@ -483,6 +587,8 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory write --"), "--from", "--version")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external "), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external add --"), "--command", "--file", "--dry-run")
 }
 
 func TestCompletion_Memory_AllShells(t *testing.T) {
@@ -503,6 +609,24 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 				result.AssertOutputContains(t, flag)
 			}
 		})
+	}
+}
+
+func TestCompletion_HooksExternal_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {"enable external import", `hooks_external_flags="--command --file`},
+		"zsh":        {"enable external import", "'1:command:(list add remove)'", "'--command["},
+		"fish":       {"enable external import", "-a 'list add remove'", "hooks external' -l command"},
+		"powershell": {"Name = 'external'", "'hooks external' = @(", "'hooks external' = '--command'"},
+		"nushell":    {"enable external import", `export extern "skillshare hooks external"`, "--command: string"},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, s := range want {
+			result.AssertOutputContains(t, s)
+		}
 	}
 }
 
@@ -544,6 +668,52 @@ func TestCompletion_Move_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_EnableDisableJSON_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// These shells name the command in the same line as the flag.
+	for shell, want := range map[string]string{
+		"bash":       `enable_flags="--dry-run -n --kind --json --help -h"`,
+		"fish":       "-n '__fish_skillshare_using_command enable' -l json",
+		"powershell": "'enable' = '--dry-run', '-n', '--kind', '--json'",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+
+	// zsh and nushell repeat the same rows for enable and disable, so check
+	// each command's own block.
+	for shell, blocks := range map[string][][2]string{
+		"zsh": {
+			{"enable)\n", "disable)\n"},
+			{"disable)\n", "analyze)\n"},
+		},
+		"nushell": {
+			{`export extern "skillshare enable" [`, `export extern "skillshare disable" [`},
+			{`export extern "skillshare disable" [`, `export extern "skillshare analyze" [`},
+		},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, block := range blocks {
+			start := strings.Index(result.Stdout, block[0])
+			if start < 0 {
+				t.Fatalf("%s completion missing %q", shell, block[0])
+			}
+			rest := result.Stdout[start+len(block[0]):]
+			end := strings.Index(rest, block[1])
+			if end < 0 {
+				t.Fatalf("%s completion missing %q after %q", shell, block[1], block[0])
+			}
+			if !strings.Contains(rest[:end], "--json") {
+				t.Errorf("%s completion for %q is missing --json", shell, strings.TrimSpace(block[0]))
+			}
+		}
+	}
+}
+
 // These assertions are scoped to project so another command cannot satisfy them.
 func TestCompletion_Project_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
@@ -568,7 +738,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -700,6 +870,23 @@ func TestCompletion_UpdateMerge_AllShells(t *testing.T) {
 		"fish":       "using_command update' -l merge",
 		"powershell": "'--force', '-f', '--merge'",
 		"nushell":    "--merge                  # Merge upstream changes into local edits",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
+func TestCompletion_ExtrasRemovePrune_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `extras_remove_flags="--force -f --prune --help -h"`,
+		"zsh":        "'--prune[Project extras: also take delivered files out]'",
+		"fish":       "using_subcommand extras remove' -l prune",
+		"powershell": "'--add-target', '--remove-target', '--prune'",
+		"nushell":    "# With --remove-target, or remove of a project extra: delete managed files",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

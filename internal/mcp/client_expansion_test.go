@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var expandedClients = []string{"amp", "claude-desktop", "cline", "copilot", "factory", "gemini", "goose", "junie", "kiro", "lmstudio", "openclaw", "warp", "windsurf"}
+var expandedClients = []string{"amp", "claude-desktop", "cline", "copilot", "factory", "gemini", "goose", "junie", "kiro", "lmstudio", "muse", "openclaw", "warp", "windsurf"}
 
 func TestExpandedScopeProtection(t *testing.T) {
 	s := testService(t)
@@ -180,7 +180,7 @@ func TestExpandedClientPaths(t *testing.T) {
 		"cline":   ".cline/data/settings/cline_mcp_settings.json",
 		"copilot": ".copilot/mcp-config.json", "factory": ".factory/mcp.json", "gemini": ".gemini/settings.json",
 		"goose": ".config/goose/config.yaml", "junie": ".junie/mcp/mcp.json", "kiro": ".kiro/settings/mcp.json",
-		"lmstudio": ".lmstudio/mcp.json", "warp": ".warp/.mcp.json", "windsurf": ".codeium/windsurf/mcp_config.json",
+		"lmstudio": ".lmstudio/mcp.json", "muse": ".config/muse/settings.json", "warp": ".warp/.mcp.json", "windsurf": ".codeium/windsurf/mcp_config.json",
 	}
 	for target, relative := range want {
 		path, err := s.nativePath(target)
@@ -189,7 +189,7 @@ func TestExpandedClientPaths(t *testing.T) {
 		}
 	}
 	s.ProjectRoot = t.TempDir()
-	for _, target := range []string{"claude-desktop", "cline", "goose", "lmstudio", "windsurf"} {
+	for _, target := range []string{"claude-desktop", "cline", "goose", "lmstudio", "muse", "windsurf"} {
 		if _, err := s.nativePath(target); err == nil {
 			t.Errorf("unsupported project path: %s", target)
 		}
@@ -270,5 +270,96 @@ func TestClinePath(t *testing.T) {
 		if got, err := s.nativePath("cline"); err != nil || got != abs(want) {
 			t.Fatalf("override %v: %q %v", *dirs, got, err)
 		}
+	}
+}
+
+// Muse's canonical entries name the transport in "type", and Muse fails every command on a
+// settings file without schema_version, which also holds its other settings.
+func TestMuseSettings(t *testing.T) {
+	entry, err := Render("muse", Server{URL: "https://example.com/mcp"})
+	if err != nil || entry["type"] != "streamable-http" || entry["transport"] != nil {
+		t.Fatalf("remote: %v %v", entry, err)
+	}
+	n, err := ParseNative("muse", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := n.Edit(map[string]map[string]any{"docs": entry})
+	if err != nil || !strings.HasPrefix(string(created), "{\n  \"schema_version\": 1,\n  \"mcpServers\": {\n    \"docs\": {\n") {
+		t.Fatalf("new file: %s %v", created, err)
+	}
+	n, err = ParseNative("muse", []byte(`{"schema_version": 1, "telemetry": {"enabled": false}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, _ := Render("muse", Server{Command: "tool"})
+	updated, err := n.Edit(map[string]map[string]any{"tool": local})
+	if err != nil || strings.Count(string(updated), "schema_version") != 1 || !strings.Contains(string(updated), `"telemetry"`) || !strings.Contains(string(updated), `"type": "stdio"`) {
+		t.Fatalf("existing file: %s %v", updated, err)
+	}
+	n, err = ParseNative("muse", []byte(`{"telemetry": {"enabled": false}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repaired, err := n.Edit(map[string]map[string]any{"tool": local}); err != nil || !strings.Contains(string(repaired), `"schema_version":1`) {
+		t.Fatalf("file without schema_version: %s %v", repaired, err)
+	}
+	items, err := Import("", updated, "")
+	if err != nil || len(items) != 1 || len(items[0].Problems) != 0 || items[0].Server.Command != "tool" {
+		t.Fatalf("pasted settings: %+v %v", items, err)
+	}
+}
+
+// Muse expands ${NAME} only in a stdio server's env; a header would carry the text ${NAME}.
+func TestMuseReferencesOnlyInEnv(t *testing.T) {
+	if entry, err := Render("muse", Server{Command: "tool", Env: map[string]Value{"TOKEN": {FromEnv: "KEY"}}}); err != nil || entry["env"].(map[string]string)["TOKEN"] != "${KEY}" {
+		t.Fatalf("env: %v %v", entry, err)
+	}
+	for _, server := range []Server{
+		{URL: "https://example.com/mcp", BearerToken: &Value{FromEnv: "KEY"}},
+		{URL: "https://example.com/mcp", Headers: map[string]Value{"X-Key": {FromEnv: "KEY"}}},
+	} {
+		if _, err := Render("muse", server); err == nil {
+			t.Errorf("%+v: rendered a reference Muse sends as text", server)
+		}
+	}
+}
+
+// Muse's settings.json has schema_version; its manual shows mcp_servers without it, and entries
+// there name their transport.
+func TestMuseDetectsPastedJSON(t *testing.T) {
+	for paste, want := range map[string]string{
+		`{"mcp_servers": {"my-tools": {"transport": "stdio", "command": "my-mcp-server", "args": []}}}`: "muse",
+		`{"schema_version": 1, "mcpServers": {"tools": {"type": "stdio", "command": "tool"}}}`:          "muse",
+		`{"transport": "streamable_http", "url": "https://example.com/mcp"}`:                            "muse",
+		`{"transport": "stdio", "command": "tool", "mode": "optional"}`:                                 "muse",
+		`{"transport": "stdio", "command": "tool"}`:                                                     "pi",
+	} {
+		if got := detectJSONFormat([]byte(paste)); got != want {
+			t.Errorf("%s: %s, want %s", paste, got, want)
+		}
+	}
+}
+
+// An absolute GOOSE_PATH_ROOT moves Goose's config.yaml to <root>/config on every platform;
+// Goose ignores a relative one.
+func TestGoosePathRoot(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GOOSE_PATH_ROOT", root)
+	s := testService(t)
+	s.ConfigDirs = ConfigDirsFromEnv()
+	s.ConfigDirs["xdg"], s.ConfigDirs["appdata"] = filepath.Join(s.Home, "xdg"), filepath.Join(s.Home, "roaming")
+	for _, platform := range []string{"linux", "windows"} {
+		s.Platform = platform
+		if path, err := s.nativePath("goose"); err != nil || path != filepath.Join(root, "config", "config.yaml") {
+			t.Errorf("%s: %s %v", platform, path, err)
+		}
+	}
+	t.Setenv("GOOSE_PATH_ROOT", "relative")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	s.ConfigDirs = ConfigDirsFromEnv()
+	s.Platform = "linux"
+	if path, err := s.nativePath("goose"); err != nil || path != filepath.Join(s.Home, ".config", "goose", "config.yaml") {
+		t.Errorf("relative: %s %v", path, err)
 	}
 }

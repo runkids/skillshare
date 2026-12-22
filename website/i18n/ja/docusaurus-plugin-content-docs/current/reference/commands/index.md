@@ -76,7 +76,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | コマンド | 説明 |
 |---------|-------------|
 | [target](./target.md) | ターゲットを管理 |
-| [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent の同期を管理 |
+| [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent・extras の同期を管理 |
 | [diff](./diff.md) | ソースとターゲットの差分を表示 |
 
 ## Extras 管理

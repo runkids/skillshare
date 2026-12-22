@@ -96,10 +96,10 @@ sync が手動で移動した宣言済み skill を引き継ぐときは、そ�
 
 Project の設定はパスではなく target 名を保存するため、target は組み込みのデフォルトパスに従います。ツールがそのデフォルトを変更すると — goose と openhands が `.agents/skills` を採用したときのように — skillshare が以前のディレクトリに書き込んだ Skill が残り、ツールは両方の場所を読み込んですべての Skill を二重に一覧表示してしまいます。
 
-Project sync はそれらを削除します。明示的な `path:` を持たない各 target について、その target のランタイムがあわせてスキャンするディレクトリを調べ、そのうち設定済みのどの target も書き込まないディレクトリから、skillshare が作成したエントリを削除します。自分で作成したフォルダや、project の外を指すシンボリックリンクが変更されることはありません。
+Project sync はそれらを削除します。明示的な `path:` を持たない各 target について、その target のランタイムがあわせてスキャンするディレクトリを調べ、そのうち設定済みのどの target も書き込まないディレクトリから、skillshare が作成したエントリを削除します。自分で作成したフォルダや、project の外を指すシンボリックリンクが変更されることはありません。別の target が読むフォルダを持つ target を `.skillshare/config.yaml` から削除したときも、同じクリーンアップが実行されます。たとえば `claude` を削除して `goose` を残すと、goose の sync が `.claude/skills` に skillshare が残したリンクを削除します。`target remove` はそれらのリンクをコピーに置き換えるため、このクリーンアップの対象にはなりません。代わりに、まだそれらを読む target を警告で示します。
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 target に明示的な `path:` を設定すると、その target はクリーンアップの対象外になります。また `--dry-run` は、何も変更せずに削除される対象をプレビューします。
@@ -122,7 +122,7 @@ skillshare sync -f           # 短縮形
 
 | フラグ | 短縮形 | 説明 |
 |------|-------|-------------|
-| `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は除く） |
+| `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
 | `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode） |
 | `--json` | | JSON として出力 |
@@ -178,7 +178,28 @@ skillshare sync --json
 
 `ignored_count` と `ignored_skills` フィールドは、`.skillignore`（および存在する場合は `.skillignore.local`）によって除外された skill を示します。これらは discovery 時にフィルタリングされ、どの target にも到達しません。`.skillignore.local` が有効な場合、テキスト出力には `.local` の source ヒントが含まれます。パターンの構文については [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) を参照してください。
 
-`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
+`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。 sync の前に backup できなかった target も `backup failed for <target>` として、古い backup の整理に失敗した場合も `backup cleanup failed` としてここに記載されますが、sync は続行されます。`sync agents --json` も、これを最上位の `warnings` で報告します。
+
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
+
+`sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
 
 ### 実行内容
 
@@ -196,6 +217,8 @@ flowchart TD
     S2 --> COPY --> S3
     S2 --> SYMLINK --> S3
 ```
+
+[project](./project.md) の [`git_exclude`](./project.md#git-exclude) がオンの場合、sync がそのフォルダーに配置したものは、その checkout の `.git/info/exclude` にも記載されます。dry run ではこのファイルに触れません。
 
 ### target が失敗した場合 {#when-a-target-fails}
 
@@ -353,6 +376,8 @@ targets:
 
 - マッチングは flat target 名（例: `team__frontend__ui`）に対して行われます
 - どの Skill にも一致しない `include` パターンは報告されます。そういう Target は何も同期せず、以前のパターンがリンクしていたものを削除してしまうためです。`target_naming: standard` や `prefixed` で Target ディレクトリが SKILL.md の名前に基づく場合でも、フィルターは flat 名を使います
+- `include` が選んだすべての Skill を除外してしまう `exclude`（`include: [tdd]` と `exclude: ["t*"]` の組み合わせなど）も報告されます。その Target には Skill が一つも残らないためです。Agent のフィルターには両方の警告が適用されます
+- `include` と、`*` だけでできた `exclude` パターン（`exclude: ["*"]` など）の組み合わせは、何も sync されないため無効な設定になる。`sync` はその Target をスキップしてエラーを報告し、`status` と `doctor` もそれを表示する。`target` と `project` コマンド、target list の TUI、ダッシュボードはこの設定を保存しない。`include` のない `exclude: ["*"]` は引き続き使える
 - `include` が最初に適用され、その後 `exclude` が適用されます
 - `diff`、`status`、`doctor`、および UI の drift 検出はすべてフィルター済みの期待セットを使用します
 - symlink mode では、フィルターは無視されます
@@ -552,7 +577,7 @@ skillshare sync agents       # agents のみを sync
 skillshare sync --all        # skills + agents + extras + MCP + hooks を sync
 ```
 
-Agent sync は 3 つすべての mode（merge、copy、symlink）をサポートし、target に設定された mode に一致します。Developer Mode がオフの Windows では、merge mode は agent ファイルをリンクする代わりにコピーし、`! <target>: agents file links need Windows Developer Mode; copying instead` と表示します。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。`agents` パス定義を持つ target のみが agent sync を受け取ります — 現在は Claude、Cursor、OpenCode、Augment です。全リストは [Agents — Supported Targets](/docs/understand/agents#supported-targets) を参照してください。
+Agent sync は 3 つすべての mode（merge、copy、symlink）をサポートし、target に設定された mode に一致します。Developer Mode がオフの Windows では、merge mode は agent ファイルをリンクする代わりにコピーし、`! <target>: agents file links need Windows Developer Mode; copying instead` と表示します。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。`agents` パス定義を持つ target のみが agent sync を受け取ります。全リストは [Agents — Supported Targets](/docs/understand/agents#supported-targets) を参照してください。
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
@@ -561,7 +586,7 @@ Orphan のクリーンアップ、`.agentignore` フィルタリング、target 
 ## Plugin の Sync
 
 `sync plugins [name]` は [`plugin sync`](./plugin.md) のエイリアスです。Plugins は
-`sync --all` から**除外され**、skill sync mode の代わりにネイティブなインストール操作を使用します。
+`sync --all` から**除外され**（`--plugins` を付けた場合を除く）、skill sync mode の代わりにネイティブなインストール操作を使用します。
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -571,9 +596,13 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` と `plugin disable` は target の選択のみを保存します。次の plugin
 sync は選択されたバインディングをインストールし、選択解除されたものを定義を保持したまま
 uninstall します。管理対象外の plugins は影響を受けません。Plugin sync は `--target`、
-`--dry-run`、`--json`、`--no-tui`、`--revision`、mode フラグを受け付けます。`--force`、
-`--quiet`、`--all` のような通常の sync オプションは適用されません。ネイティブクライアントの要件、
+`--dry-run`、`--json`、`--no-tui`、`--revision`、mode フラグを受け付けます。`--force` と
+`--quiet` は適用されず、`sync plugins` 自体は `--all` を受け付けません（`sync --all --plugins` を使ってください）。ネイティブクライアントの要件、
 project スコープ、部分的な失敗からの復旧については [plugin](./plugin.md) を参照してください。
+
+`plugin sync` は、この環境に CLI がインストールされていない Agent をスキップし、Agent ごとに `skipped: <agent> (not installed here)` を 1 行表示します。`--json` では `skippedTargets` に一覧されます。`--target` で指定した場合は引き続き失敗します。インストール済みでも失敗する CLI は、引き続き sync をブロックします。
+
+Plugin を `--all` に含めるには `--plugins` を付けます（`skillshare sync --all --plugins`）。Skills、agents、extras、MCP、hooks はファイルを書くだけですが、plugin sync は各 Agent のネイティブインストーラーを実行するため、ネットワークを使い、source スナップショットの準備に時間がかかり、失敗の要因も増えます。そのため opt-in です。plugin sync は他のすべての後に最後のステップとして実行され、`sync plugins`（`--target` なし）と同じ動作で、plugin TUI は開きません。`--force` と `--quiet` はこのステップには適用されません。plugin が失敗するとコマンドは 0 以外で終了し、extras を含め、前のいずれかのステップが失敗した場合は plugin ステップは実行されません。`--json` では結果が `plugins` に追加されます。`--all` なしの `--plugins` はエラーです。
 
 ## Extras の Sync {#sync-extras}
 
@@ -594,7 +623,7 @@ skillshare sync --all             # skills + agents + extras + MCP + hooks を s
 extras sync にエラーがある場合、`--json` はゼロ以外の終了コードを返します。`sync --all` も、`--json` の有無にかかわらず、extras の target が失敗するとゼロ以外の終了コードで終了します。ソースディレクトリが存在しない extra は作成されず、ヒントを表示してスキップされます。単一ファイルの Extras では、`--dry-run` が置き換え前にバックアップされる編集内容も示します。
 
 :::info 両方の mode をサポート
-`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。
+`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。global mode では、[`projects:`](/docs/reference/targets/configuration#projects) エントリー内で宣言された extras も sync され、名前は `<project>@<extra>` になります。
 :::
 
 ### 設定
@@ -712,7 +741,27 @@ context_budget:
    Run `skillshare analyze` for details.
 ```
 
-`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi の target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
+`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi、OMP の target と、それらが読む `universal` などの target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
+
+### Skill 一覧の上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は Claude Code、Copilot、Qwen Code では文字数、それ以外では推定トークン数です。コンテキストウィンドウに対する割合で指定された上限は、その Agent の現在のモデルが持つウィンドウで比較されます。Claude Code では 1M で、その 1% は 30,000 文字です。200K のセッション（古いモデル、または `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）では 6,000 文字しかないため、`sync` の警告なしに Claude Code が説明を隠すことがあります。Codex の 2% は 5,440 トークンとして比較されます。これは現在のモデルで最小の 272K ウィンドウに対する割合です。Claude Code 自身の skill がその文字数のうち約 7,000 文字を使い、skillshare は自身が同期する skill だけを数えるため、上限をいくらか下回っていても Claude Code が説明を短縮することがあります。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。universal target は Codex が自分のフォルダーとして読む `~/.agents/skills` に書き込むため、Codex の上限と比較されます。codex target が同じフォルダーに書き込む場合、比較は 1 回だけです。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Claude Code と VS Code は `disable-model-invocation: true` の skill を一覧に載せないため、そうした skill は claude と copilot の target では数えません。Claude Code の skill ごとの上限 1,536 文字は `description` と `when_to_use` を合わせたもので、`skillListingMaxDescChars` で変更できます。skillshare は `description` だけをデフォルトの上限で数えます。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+この警告は `warn_always_loaded_tokens` の警告に加えて表示され、`warn_always_loaded_tokens` はどの Agent でも同じままです。上限は、target の [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) が適用される場合はその値、なければ Agent 自身の設定にすでにある値、それもなければドキュメントに記載されたデフォルトです。このうち警告に名前が示されるのは前の 2 つです。グローバル target の `listing_budget` は、`sync` が書き込めるときに適用されます。値が無効な場合、キーに skillshare の外で設定された値がある場合、または codex と universal のように 2 つの target が同じキーに異なる値を設定した場合は、Agent が自身の値を保ち、比較にはその値を使います。グローバル target の上限が Agent の設定にすでにある値の場合、`sync` はその値を変更しないため、警告は `listing_budget` ではなくその設定で上げるよう示します。グローバルな `sync` は、Agent 自身の設定がある場合、そこに `listing_budget` を書き込みます:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` は書き込んだ後に比較するため、警告には Agent がそれ以降読む値が使われます。`--dry-run` は `Would set` と表示し、何も書き込まず、書き込んだ場合に残る値と比較します。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示し、Agent が引き続き適用するその値と比較します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。各書き込みの前に、`sync` は置き換える値を state ディレクトリの `listing/backups/` に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。書き込みが失敗した場合、500 レスポンスにも、その実行で同期された内容が `listing_error` とともに含まれます。
 
 ### MCP ツール定義
 
@@ -732,7 +781,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared` と `pool_tokens`（`listing` に含まれる MCP ツール定義）と `pool_uncounted`（まだ数えられていない MCP サーバー）、`reader` と `others`（その上限を適用するプログラムと、同じフォルダーを読む他のプログラムでの一覧の扱い）、`overflow`、`setting`、フォルダーを複数の Agent が共有するときに `target` が属する解析対象を示す `group`、同じ Agent の設定で同じフォルダーに書き込み、この 1 回の比較が代表する他のターゲットを示す `also`、上限を決める `skills.listing_budget` を持つグローバルターゲットを示す `budget_target`。`budget_target` は通常そのターゲット自身（独自の `config_dir` を持つアカウントターゲットを含む）で、プロジェクトのターゲットでは Agent のグローバルターゲットです。Agent に skillshare が書き込む設定がないとき、比較だけを変えるプロジェクトのターゲット自身の `skills.listing_budget` が上限を決めるとき、ターゲットの budget を `sync` が拒否するか書き込めないため適用されないとき、およびグローバルターゲットの上限が Agent の設定にすでにある値のときは含まれません）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
 
 ---
 

@@ -57,11 +57,16 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
 ├── plugins/<config-path-hash>/
-│   ├── state.json
+│   ├── state.json           # このマシン固有の plugin レシート、移行ヒント、選択
 │   └── .operation.lock
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── listing/
+│   ├── state.json           # sync が書き込んだ Agent の skill 一覧キー（skills.listing_budget）
+│   ├── operation.lock       # これらのキーを一度に 1 つの sync だけが書き込むようにする
+│   ├── pending.json         # まだ記録されていない書き込みのジャーナル（次の sync が完了させる）
+│   └── backups/             # 各書き込みが置き換えた値（ファイルごとに最新 20 件）
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
@@ -175,9 +180,10 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `kind`、`tracked`、`group` | `kind` は Agent のエントリでは `agent`、Skill では省略されます。`tracked` は Tracked repo（`_` プレフィックス付き）を示し、`group` はエントリのインストール先フォルダです |
 | `version`、`commit`、`tree_hash` | インストール済みのリビジョン。`commit` は完全な SHA で、Project モードでは `skills.lock.json` に固定されます |
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
+| `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
 | `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
-| `target_overrides` | Tracked repo 内の Skill に Dashboard から設定した Targets。repo の `SKILL.md` は変更されません |
+| `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |
 | `source_baselines` | 各ソースリポジトリが前回のインストールまたは更新時点で持っていた skill。`check` がその後に追加された skill を判断するために使います（[upstream で追加された Skill](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
@@ -297,8 +303,7 @@ draft-*
 
 ## Agent ファイル
 
-Agent は Skill とは別のリソース種別です。隣接する Source ディレクトリに存在し、Agent 対応の
-Target（Claude、Cursor、Augment、OpenCode）に Sync されます。
+Agent は Skill とは別のリソース種別です。隣接する Source ディレクトリに存在し、[Agent に対応する Target](/docs/understand/agents#supported-targets)に Sync されます。
 
 ### Agent の Source ディレクトリ
 
@@ -307,7 +312,7 @@ Target（Claude、Cursor、Augment、OpenCode）に Sync されます。
 .skillshare/agents/               # Project mode
 ```
 
-Agent の Source は、`skills/` と共に `skillshare init` によって自動的に作成されます。Global の場所は
+Agent の Source は `skillshare init` ではなく、Agent を追加する最初のコマンドによって作成されます。Global の場所は
 `agents_source` config フィールドで上書きできます。Project mode は常に `.skillshare/agents/` を
 使います。
 

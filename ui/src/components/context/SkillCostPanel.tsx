@@ -6,6 +6,7 @@ import { AlertCircle, AlertTriangle, Puzzle, Search, X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { AnalyzeSkill, AnalyzeTarget, AnalyzeTargetUsage } from '../../api/client';
 import AgentIcon from '../AgentIcon';
+import { targetLabel } from '../mcp/mcpView';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
@@ -18,6 +19,7 @@ import { formatSkillDisplayName } from '../../lib/resourceNames';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
 import CostSortHeader from './CostSortHeader';
+import SkillListingWarning from './SkillListingWarning';
 import { kTokens, nextCostSort, sortSkillCosts, type SkillCostSort } from './contextCost';
 
 const STEP = 100;
@@ -171,6 +173,10 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           actions,
         )}
 
+      {current.skill_listing?.map((w) => (
+        <SkillListingWarning key={w.target} warning={w} />
+      ))}
+
       <div className={`ss-counts ${usage ? '!grid-cols-4' : '!grid-cols-3'}`}>
         <div>
           <span className="flex flex-col gap-[3px]">
@@ -287,7 +293,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           description={t('analyze.noMatch.description')}
         />
       ) : (
-        <div className="ss-list">
+        <div className="ss-list @container">
           <div
             className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
             role="region"
@@ -295,7 +301,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
             tabIndex={0}
           >
             <table
-              className={`ss-cost-table ${usage ? '!min-w-[550px] sm:!min-w-[660px]' : '!min-w-[440px] sm:!min-w-[540px]'}`}
+              className={`ss-cost-table ${usage ? '!min-w-[550px] @2xl:!min-w-[660px]' : '!min-w-[440px] @2xl:!min-w-[540px]'}`}
             >
               <caption id={captionId} className="sr-only">
                 {t('context.tab.skills')}
@@ -309,17 +315,17 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                     <CostSortHeader
                       label={t('analyze.col.used', { days: usage.days })}
                       direction={sort.column === 'usage' ? sort.direction : undefined}
-                      className="w-[110px] sm:w-[122px]"
+                      className="w-[110px] @2xl:w-[122px]"
                       onSort={() => sortBy('usage')}
                     />
                   )}
-                  <th scope="col" className="w-[100px] sm:w-[122px]">
+                  <th scope="col" className="w-[100px] @2xl:w-[122px]">
                     {t('analyze.col.alwaysLoaded')}
                   </th>
                   <CostSortHeader
                     label={t('analyze.col.onDemand')}
                     direction={sort.column === 'onDemand' ? sort.direction : undefined}
-                    className="w-[164px] sm:w-[252px]"
+                    className="w-[164px] @2xl:w-[252px]"
                     onSort={() => sortBy('onDemand')}
                   />
                 </tr>
@@ -337,28 +343,32 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                           <span className="ss-cat sm skill" aria-hidden="true">
                             <Puzzle size={14} />
                           </span>
-                          <span
-                            className="nm m min-w-0 truncate"
-                            title={s.local ? s.path : undefined}
-                          >
-                            {skillLabel(s)}
-                          </span>
-                          {s.lint_issues?.length ? (
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                             <span
-                              className="ss-tag warn shrink-0"
-                              title={s.lint_issues.map((i) => i.message).join(' · ')}
+                              className="nm m min-w-0 truncate"
+                              title={s.local ? s.path : undefined}
                             >
-                              {ruleLabel(s.lint_issues[0].rule)}
+                              {skillLabel(s)}
                             </span>
-                          ) : null}
-                          {s.local && (
-                            <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
-                          )}
-                          {s.disabled && (
-                            <span className="ss-tag warn shrink-0">
-                              {t('analyze.tag.disabled')}
-                            </span>
-                          )}
+                            {s.lint_issues?.length ? (
+                              <span
+                                className="ss-tag warn max-w-full"
+                                title={s.lint_issues.map((i) => i.message).join(' · ')}
+                              >
+                                <span className="truncate leading-[17px]">
+                                  {ruleLabel(s.lint_issues[0].rule)}
+                                </span>
+                              </span>
+                            ) : null}
+                            {s.local && (
+                              <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
+                            )}
+                            {s.disabled && (
+                              <span className="ss-tag warn shrink-0">
+                                {t('analyze.tag.disabled')}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       </th>
                       {usage && (
@@ -413,13 +423,41 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         {usage && (
           <>
             <br />
-            {t('analyze.footnoteUsage', { days: usage.days })}
+            {usage.from?.length ? (
+              <UsageFrom target={current.name} days={usage.days} agents={usage.from} />
+            ) : (
+              t('analyze.footnoteUsage', { days: usage.days })
+            )}
+            {usage.shared?.length ? (
+              <>
+                <br />
+                {t('analyze.footnoteUsageShared', { targets: usage.shared.join(', ') })}
+              </>
+            ) : null}
           </>
         )}
       </p>
 
       {detail && <SkillDialog skill={detail} usage={usage} onClose={() => setDetail(null)} />}
     </div>
+  );
+}
+
+/** Which agents' logs counted a target that keeps none, drawn as their logos; the locale decides where they go. */
+function UsageFrom({ target, days, agents }: { target: string; days: number; agents: string[] }) {
+  const [before, after] = useT()('analyze.footnoteUsageFrom', { target, days }).split('{agents}');
+  return (
+    <>
+      {before}
+      <span className="inline-flex gap-1 align-[-3px]">
+        {agents.map((agent) => (
+          <span key={agent} role="img" aria-label={targetLabel(agent)} title={targetLabel(agent)}>
+            <AgentIcon target={agent} size={15} />
+          </span>
+        ))}
+      </span>
+      {after}
+    </>
   );
 }
 

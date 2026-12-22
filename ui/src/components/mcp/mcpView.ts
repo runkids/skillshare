@@ -101,6 +101,47 @@ export function sharedUsers(source?: {
   return users;
 }
 
+/** The projects that override each global server; removing it or making it shared drops those overrides. */
+export function globalOverrides(source?: {
+  servers: Record<string, MCPServer>;
+  projects?: Record<string, MCPProject>;
+}): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const root of Object.keys(source?.projects ?? {}).sort()) {
+    for (const name of Object.keys(source?.projects?.[root].overrides ?? {})) {
+      const server = source?.servers[name];
+      if (!server || isShared(server)) continue;
+      (out[name] ??= []).push(root);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether a change belongs on the MCP page: a global file, a shared server's entry in a
+ * project that uses it, or a global server's Pi entry in a project, which only its override
+ * writes, or removes once cleared. A project's own server of that name and its switches stay
+ * on that project's tab.
+ */
+export const inPageScope =
+  (
+    source:
+      | { servers: Record<string, MCPServer>; projects?: Record<string, MCPProject> }
+      | undefined,
+    users: Record<string, string[]>,
+  ) =>
+  (change: { name: string; target: string; root?: string; switch?: boolean }) => {
+    if (!change.root || users[change.name]?.includes(change.root)) return true;
+    const server = source?.servers[change.name];
+    return (
+      change.target === 'pi' &&
+      !change.switch &&
+      Boolean(server) &&
+      !isShared(server) &&
+      !source?.projects?.[change.root]?.servers?.[change.name]
+    );
+  };
+
 /**
  * Where a shared server goes: in each project that uses it, the targets that project's
  * override names, else the server's own, else the project's, else the default. Used by no
@@ -131,6 +172,28 @@ export function sharedTargets(
  * override applied, and the targets it goes to in that project. Targets and tools replace the
  * server's; piOptions and options are merged into it key by key.
  */
+/**
+ * Whether a project's override of a global server has a Pi entry to change, as sync decides:
+ * Pi, or an account of it, loads the server and is among the project's targets.
+ */
+export function globalOverrideReachesPi(
+  source: {
+    targets?: string[] | null;
+    servers: Record<string, MCPServer>;
+    projects?: Record<string, MCPProject>;
+    accounts?: Record<string, { agent: string }>;
+  },
+  name: string,
+  root: string,
+) {
+  const pi = (x: string) => x === 'pi' || source.accounts?.[x]?.agent === 'pi';
+  const defaults = source.targets ?? [];
+  return (
+    (source.servers[name]?.targets ?? defaults).some(pi) &&
+    (source.projects?.[root]?.targets ?? defaults).some(pi)
+  );
+}
+
 export function sharedInRoot(
   source: {
     targets?: string[] | null;
@@ -500,6 +563,7 @@ export const parsePiOptions = (
       const oauth = options.oauth;
       if (
         'clientRegistration' in oauth &&
+        oauth.clientRegistration !== 'auto' &&
         oauth.clientRegistration !== 'dcr' &&
         oauth.clientRegistration !== 'cimd'
       )
@@ -792,6 +856,7 @@ export const targetLabel = (target: string) =>
     junie: 'Junie',
     kiro: 'Kiro',
     lmstudio: 'LM Studio',
+    muse: 'Muse Code',
     openclaw: 'OpenClaw',
     warp: 'Warp',
     windsurf: 'Windsurf',
@@ -853,6 +918,8 @@ const legacyNoticeKeys: Record<string, string> = {
     'mcp.notice.piToolsDropped',
 };
 const ADAPTER_OPTIONS = /^Pi's built-in MCP does not read (.+); the next sync removes them: (.+)$/;
+const OVERRIDE_NO_PI =
+  /^mcp\.projects: (.+) overrides Pi's exposure of (.+), but Pi does not load it there; nothing is written for it$/;
 export const mcpNotice = (
   t: (key: string, params?: Record<string, string>) => string,
   notice: string,
@@ -863,6 +930,8 @@ export const mcpNotice = (
   if (key) return t(key, { names: notice.slice(cut + 2) });
   const adapter = ADAPTER_OPTIONS.exec(notice);
   if (adapter) return t('mcp.notice.adapterOptions', { fields: adapter[1], names: adapter[2] });
+  const noPi = OVERRIDE_NO_PI.exec(notice);
+  if (noPi) return t('mcp.notice.overrideNoPi', { project: noPi[1], name: noPi[2] });
   const policy = parseToolNotice(notice);
   if (!policy) return notice;
   const parts = policy.gaps.map((gap) => t(toolGapKey(gap))).join(t('mcp.tools.partSeparator'));

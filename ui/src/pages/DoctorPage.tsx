@@ -1,12 +1,4 @@
-import {
-  type CSSProperties,
-  Fragment,
-  type MouseEvent,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, Fragment, type MouseEvent, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -20,13 +12,16 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react';
-import { api, type DoctorCheck } from '../api/client';
+import { api, type DoctorCheck, type DuplicateSet } from '../api/client';
+import { joinList } from '../components/targets/targetView';
 import Button from '../components/Button';
 import CopyButton from '../components/CopyButton';
+import { PathOverlapItems } from '../components/sync/PathOverlapNotice';
 import PageHeader from '../components/PageHeader';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import { useAppContext } from '../context/AppContext';
-import { useT, plural } from '../i18n';
+import { useI18n, useT, plural } from '../i18n';
+import { setKey, skillLabel } from '../lib/duplicates';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
@@ -35,6 +30,7 @@ import { resourceHref } from '../lib/resourceNames';
 import { segSlide } from '../lib/segSlide';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import { useStuck } from '../hooks/useStuck';
+import { useMeasure } from '../hooks/useMeasure';
 import { doctorFromChecks, doctorWithUpdatePolicy, withStreamedCheck } from '../lib/doctorUpdates';
 import {
   DOCTOR_CATEGORIES,
@@ -81,13 +77,7 @@ export default function DoctorPage() {
   const [streamed, setStreamed] = useState<DoctorCheck[]>([]);
   // The filter bar sticks to the top; its height places the panes and the file heads under it.
   const [sentinel, stuck] = useStuck();
-  const [barHeight, setBarHeight] = useState(0);
-  const bar = useCallback((el: HTMLElement | null) => {
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [bar, barHeight] = useMeasure<HTMLDivElement>('offsetHeight');
 
   const overview = useOverviewQuery();
   const policy = useUpdatePolicy();
@@ -351,9 +341,11 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
   const Icon = ICON[group.status];
   const { files, others } = findingsByFile(group.checks);
   // Doctor names a file by its skill's folder; the skill list says where that folder ends.
-  const skills = (useSkillsQuery({ enabled: files.length > 0 }).data?.resources ?? []).filter(
-    (r) => r.kind === 'skill',
-  );
+  // Installed-twice sets come with the skill list, which knows whether the copies differ.
+  const dupCheck = group.name === 'duplicate_installs' && group.status === 'warning';
+  const { data: skillList } = useSkillsQuery({ enabled: files.length > 0 || dupCheck });
+  const skills = (skillList?.resources ?? []).filter((r) => r.kind === 'skill');
+  const duplicates = dupCheck ? (skillList?.duplicates ?? []) : [];
   const rules = [...new Set(files.flatMap((f) => f.findings.map((x) => x.rule)))];
   const single = group.checks.length === 1 ? group.checks[0] : null;
   const counts = (['error', 'warning'] as const)
@@ -367,7 +359,18 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
     .filter(Boolean)
     .join(', ');
   const message = (check: DoctorCheck) =>
-    check.status === 'pending' ? t('update.check.checking') : check.message;
+    check.status === 'pending'
+      ? t('update.check.checking')
+      : // One detail line per set of copies; the Go message is English.
+        check.name === 'duplicate_installs' && check.details?.length
+        ? t(plural('doctor.duplicates.summary', check.details.length), {
+            count: check.details.length,
+          })
+        : check.overlaps?.length
+          ? t(plural('doctor.overlap.summary', scannerCount(check.overlaps)), {
+              count: scannerCount(check.overlaps),
+            })
+          : check.message;
   // One check speaks for itself; several are summed up, and listed one by one below.
   const summary = single && files.length === 0 ? message(single) : counts;
 
@@ -392,6 +395,11 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
           )}
           {summary && <p className="text-[13px] break-words text-ink-2">{summary}</p>}
         </div>
+        {duplicates.length > 0 && (
+          <Link to="/skills?dedupe=1" className="ss-btn sm shrink-0">
+            {t('duplicates.choose')}
+          </Link>
+        )}
       </div>
 
       {files.map((file) => {
@@ -465,13 +473,21 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
       })}
 
       {others.map((check, i) => {
-        const details = check.details ?? [];
-        const suggestions = check.suggestions ?? [];
+        // Overlaps word their detail lines and suggestions in the dashboard's language.
+        const overlaps = check.overlaps ?? [];
+        const details = (check.details ?? []).slice(
+          0,
+          (check.details?.length ?? 0) - overlaps.length,
+        );
+        // Without a fix of their own for every overlap, the CLI's suggestions stay.
+        const fixed = overlaps.length > 0 && overlaps.every((o) => o.turn_off_skills || o.skip_var);
+        const suggestions = fixed ? [] : (check.suggestions ?? []);
         const showMessage = !single;
         if (
           !showMessage &&
           details.length === 0 &&
           suggestions.length === 0 &&
+          overlaps.length === 0 &&
           check.name !== 'skillignore'
         )
           return null;
@@ -483,7 +499,12 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
             {showMessage && (
               <span className={`ss-st wrap ${ST[check.status]}`}>{message(check)}</span>
             )}
-            {details.length > 0 && <DetailList name={check.name} details={details} />}
+            {overlaps.length > 0 && <PathOverlapItems items={overlaps} />}
+            {check.name === 'duplicate_installs' && duplicates.length > 0 ? (
+              <DuplicateDetails sets={duplicates} />
+            ) : (
+              details.length > 0 && <DetailList name={check.name} details={details} />
+            )}
             {check.name === 'skillignore' && (
               <Link to="/config?tab=skillignore" className="ss-btn sm self-start">
                 <Pencil size={14} />
@@ -506,6 +527,44 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
         );
       })}
     </>
+  );
+}
+
+/** Each skill installed more than once, under the repo it came from. */
+function DuplicateDetails({ sets }: { sets: DuplicateSet[] }) {
+  const t = useT();
+  const { locale } = useI18n();
+  const repos = [...new Set(sets.map((s) => s.repo))];
+  return (
+    <div className="flex flex-col gap-3">
+      {repos.map((repo) => {
+        const list = sets.filter((s) => s.repo === repo);
+        const twice = list.every((s) => s.copies.length === 2);
+        return (
+          <div key={repo} className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-semibold text-ink-3">
+              {t(twice ? 'doctor.duplicates.twice' : 'doctor.duplicates.more', { repo })}
+            </span>
+            <ul className="flex flex-col gap-1.5">
+              {list.map((s) => (
+                <li key={setKey(s)} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="w-[110px] shrink-0 truncate font-mono text-[12.5px] font-semibold text-ink">
+                    {skillLabel(s)}
+                  </span>
+                  <span className="font-mono text-[12.5px] text-ink-2">
+                    {joinList(
+                      s.copies.map((c) => c.relPath),
+                      locale,
+                    )}
+                  </span>
+                  {s.differ && <span className="ss-tag warn">{t('duplicates.differ')}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -544,4 +603,9 @@ function DetailList({ name, details }: { name: string; details: string[] }) {
       ))}
     </ul>
   );
+}
+
+/** Targets that read another target's folder, each counted once. */
+function scannerCount(overlaps: { scanner?: string }[]) {
+  return new Set(overlaps.map((o) => o.scanner)).size;
 }

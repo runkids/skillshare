@@ -175,6 +175,31 @@ func TestImportDetectsPastedJSONFormat(t *testing.T) {
 	}
 }
 
+func TestImportDetectsPiBySchema(t *testing.T) {
+	if got := detectJSONFormat([]byte(`{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"docs":{"command":"npx","protocol":"2026-07-28"}}}`)); got != "pi" {
+		t.Fatalf("format = %q", got)
+	}
+	candidates, err := Import("pi", []byte(`{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"docs":{"command":"npx","protocol":"2026-07-28"}}}`), "")
+	if err != nil || len(candidates) != 1 || len(candidates[0].Problems) != 0 || candidates[0].Server.PiOptions["protocol"] != "2026-07-28" {
+		t.Fatalf("%+v %v", candidates, err)
+	}
+}
+
+func TestImportMovesArgumentsOutOfCommand(t *testing.T) {
+	candidates, err := Import("pi", []byte(`{"mcpServers":{"docs":{"command":"npx -y docs-mcp"}}}`), "")
+	if err != nil || len(candidates) != 1 || candidates[0].Server.Command != "npx" || !slices.Equal(candidates[0].Server.Args, []string{"-y", "docs-mcp"}) || len(candidates[0].Warnings) != 1 {
+		t.Fatalf("%+v %v", candidates, err)
+	}
+}
+
+func TestSplitCommandLineKeepsPathsWhole(t *testing.T) {
+	for _, command := range []string{`C:\Program Files\nodejs\npx.cmd`, "/opt/my tools/mcp", `npx -y "docs mcp"`, "FOO=1 npx docs", "npx"} {
+		if got, args, ok := SplitCommandLine(command, nil); ok || got != command || args != nil {
+			t.Fatalf("%s: %q %q %v", command, got, args, ok)
+		}
+	}
+}
+
 func TestDetectedClients(t *testing.T) {
 	s := testService(t)
 	paths := s.ClientPaths()

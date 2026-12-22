@@ -16,6 +16,7 @@ import huaweiColor from '@lobehub/icons-static-svg/icons/huawei-color.svg?url';
 import junieColor from '@lobehub/icons-static-svg/icons/junie-color.svg?url';
 import kiroColor from '@lobehub/icons-static-svg/icons/kiro-color.svg?url';
 import langchainColor from '@lobehub/icons-static-svg/icons/langchain-color.svg?url';
+import minimaxColor from '@lobehub/icons-static-svg/icons/minimax-color.svg?url';
 import mistralColor from '@lobehub/icons-static-svg/icons/mistral-color.svg?url';
 import openclawColor from '@lobehub/icons-static-svg/icons/openclaw-color.svg?url';
 import qoderColor from '@lobehub/icons-static-svg/icons/qoder-color.svg?url';
@@ -25,11 +26,11 @@ import snowflakeColor from '@lobehub/icons-static-svg/icons/snowflake-color.svg?
 import traeColor from '@lobehub/icons-static-svg/icons/trae-color.svg?url';
 import zencoderColor from '@lobehub/icons-static-svg/icons/zencoder-color.svg?url';
 import clineMono from '@lobehub/icons-static-svg/icons/cline.svg?url';
+import commandcodeMono from '@lobehub/icons-static-svg/icons/commandcode.svg?url';
 import cursorMono from '@lobehub/icons-static-svg/icons/cursor.svg?url';
 import githubcopilotMono from '@lobehub/icons-static-svg/icons/githubcopilot.svg?url';
 import gooseMono from '@lobehub/icons-static-svg/icons/goose.svg?url';
 import grokMono from '@lobehub/icons-static-svg/icons/grok.svg?url';
-import ibmMono from '@lobehub/icons-static-svg/icons/ibm.svg?url';
 import kimiMono from '@lobehub/icons-static-svg/icons/kimi.svg?url';
 import nousresearchMono from '@lobehub/icons-static-svg/icons/nousresearch.svg?url';
 import opencodeMono from '@lobehub/icons-static-svg/icons/opencode.svg?url';
@@ -39,10 +40,17 @@ import roocodeMono from '@lobehub/icons-static-svg/icons/roocode.svg?url';
 import windsurfMono from '@lobehub/icons-static-svg/icons/windsurf.svg?url';
 import zaiMono from '@lobehub/icons-static-svg/icons/zai.svg?url';
 // Not in lobehub; from simple-icons (CC0).
+// gitlab: https://github.com/simple-icons/simple-icons/blob/develop/icons/gitlab.svg, in its brand #FC6D26.
+import gitlabColor from '../assets/agents/gitlab-color.svg?url';
+// ibm: lobehub's ibm.svg (MIT) in IBM Blue 50, which reads in both themes; lobehub ships it only monochrome.
+import ibmColor from '../assets/agents/ibm-color.svg?url';
 import atlassianColor from '../assets/agents/atlassian-color.svg?url';
 import kilocodeColor from '../assets/agents/kilocode-color.svg?url';
 import lmstudioColor from '../assets/agents/lmstudio-color.svg?url';
 import ompColor from '../assets/agents/omp-color.svg?url';
+// Not in the pinned lobehub version: its muse-color.svg (MIT, @lobehub/icons-static-svg 1.107.0) on a
+// white disc, as lobehub's Muse.Avatar, so the dark blue stays readable in the dark theme.
+import museColor from '../assets/agents/muse-color.svg?url';
 import positColor from '../assets/agents/posit-color.svg?url';
 // Vendor logo (MIT repo): https://raw.githubusercontent.com/esengine/DeepSeek-Reasonix/studio/desktop/electron/assets/icon.svg
 import reasonixColor from '../assets/agents/reasonix-color.svg?url';
@@ -54,6 +62,8 @@ import mcpjamColor from '../assets/agents/mcpjam-color.svg?url';
 // pi: https://pi.dev/logo-auto.svg, cropped to the mark; its colors are the brand's in the MIT repo,
 // https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/components/pi-logo.ts
 import piColor from '../assets/agents/pi-color.svg?url';
+// continue: Apache-2.0, https://github.com/continuedev/continue/blob/main/extensions/intellij/src/main/resources/icons/continue.svg
+import continueMono from '../assets/agents/continue.svg?url';
 // pochi: Apache-2.0, https://github.com/TabbyML/pochi/blob/main/packages/vscode/assets/icons/pochi-logo.svg
 import pochiMono from '../assets/agents/pochi.svg?url';
 import coderMono from '../assets/agents/coder.svg?url';
@@ -69,6 +79,7 @@ import herdrMono from '../assets/agents/herdr.svg?url';
 // marks stand in where the product has none (cortex, vibe, comate, codearts, …).
 const colored: Record<string, string> = {
   amp: ampColor,
+  bob: ibmColor,
   antigravity: antigravityColor,
   'antigravity-cli': antigravityColor,
   claude: claudecodeColor,
@@ -78,11 +89,14 @@ const colored: Record<string, string> = {
   codex: codexColor,
   comate: baiduColor,
   cortex: snowflakeColor,
+  // CUGA is IBM Research's; the parent-company mark stands in.
+  cuga: ibmColor,
   deepagents: langchainColor,
   'deepseek-harness': deepseekColor,
   devin: devinColor,
   gemini: geminiColor,
   git: gitColor,
+  'gitlab-duo': gitlabColor,
   iflow: alibabaColor,
   jazz: jazzColor,
   junie: junieColor,
@@ -91,6 +105,8 @@ const colored: Record<string, string> = {
   lingma: alibabacloudColor,
   lmstudio: lmstudioColor,
   mcpjam: mcpjamColor,
+  'minimax-code': minimaxColor,
+  muse: museColor,
   omp: ompColor,
   openclaw: openclawColor,
   pi: piColor,
@@ -110,8 +126,9 @@ const colored: Record<string, string> = {
 // Black/white marks (or color files that rely on black/currentColor) are masked
 // over currentColor so they follow the text color in light and dark themes.
 const mono: Record<string, string> = {
-  bob: ibmMono,
   cline: clineMono,
+  commandcode: commandcodeMono,
+  continue: continueMono,
   copilot: githubcopilotMono,
   cursor: cursorMono,
   droid: factoryMono,

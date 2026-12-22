@@ -21,21 +21,34 @@ PRs work best for **small, focused changes**:
 - Bug fixes with a clear reproduction
 - Typo and documentation corrections
 - Small improvements (a few files, under ~200 lines of meaningful change)
+- Small features (see below)
 
-These can go straight to a PR (still link to an issue if one exists).
+These can go straight to a PR. Link an issue if one exists; a small feature needs one (below).
 
-### Feature Ideas
+### Small Features
 
-For new features or large changes:
+A small, self-contained feature can go straight to a PR, linked to an issue that describes it. For example:
+
+- Adding a built-in target
+- A new flag, output field, or `--json` output for an existing command
+- Another addition in a few files that leaves existing behavior unchanged
+
+### Larger Features and Design Changes
+
+These need the `approved` label on their issue before a PR is opened:
+
+- New commands, config keys, or file formats
+- Changes to how an existing flow behaves, such as sync, install, or pull
+- Work that touches several areas, or that would be split into a series of PRs
+
+For these:
 
 1. **Open an issue** to describe the idea and the problem it solves
 2. **Submit a proposal** — copy [`proposals/TEMPLATE.md`](proposals/TEMPLATE.md), fill it in, and open a PR to `proposals/`
 
-Approved proposals will be added to the roadmap. Implementation is handled by the maintainer to ensure consistency with the project's architecture and codebase conventions.
+Approval is the `approved` label on the issue, added by the maintainer once the direction is settled, and approved proposals are added to the roadmap. After that, you can open a PR that implements it, linked to the issue, or leave the implementation to the maintainer. A PR for a larger feature or design change without the label may be closed without review. If you are not sure which kind yours is, ask in the issue first.
 
-Approval is the `approved` label on the issue, added by the maintainer. A feature or large-change PR needs a linked issue with that label; without it, the PR may be closed without review.
-
-> **Note:** Due to the nature of this project, most feature PRs won't be merged directly — but every contribution is valuable. Your PR serves as a concrete reference that shapes the final implementation.
+> **Note:** A feature PR is not guaranteed to be merged, even with approval. To keep the project's architecture and code conventions consistent, the maintainer may build the feature differently and use your PR as a reference. Every contribution is valuable either way: it shapes the final implementation.
 
 ### AI-Assisted Contributions
 
@@ -45,11 +58,12 @@ AI coding tools are welcome; skillshare is built for them. Fully autonomous cont
 - **Answer reviews yourself.** Don't paste review comments into a model and post its reply unchecked.
 - **Don't split to fit.** Splitting one change into several PRs to stay under the size guideline doesn't make it small.
 - **Keep claims checkable.** Statements such as "approved" or "tests pass" in a PR must match what the issue and CI show.
+- **Check before you open.** If your agent loads this repository's project skills, ask it to run `skillshare-contribution-check` before opening a PR. It checks the change against this guide.
 
 ### PR Checklist
 
 - [ ] Linked to an issue (required for features, recommended for bug fixes)
-- [ ] Features and large changes: the linked issue has the `approved` label
+- [ ] Larger features and design changes: the linked issue has the `approved` label
 - [ ] I've reviewed every line of the diff and can explain it
 - [ ] Tests included and passing (`make check`)
 - [ ] No unrelated changes in the diff

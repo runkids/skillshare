@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"skillshare/internal/opencode"
 )
 
 func TestOpenCodePackageLifecycle(t *testing.T) {
@@ -342,5 +344,25 @@ func TestOpenCodeAccountProbesItsOwnCLI(t *testing.T) {
 	save(t, e.service, Mutation{Name: "native", Entry: &Entry{Bindings: map[string]Binding{"work": {Code: "export default {}\n"}, "opencode": {Code: "export default {}\n"}}}})
 	if !exists(filepath.Join(work, "plugins/skillshare-native/package.json")) || !exists(filepath.Join(e.home, ".config/opencode/plugins/skillshare-native.ts")) {
 		t.Fatal("each OpenCode home must follow its own CLI version")
+	}
+}
+
+// SKILLSHARE_OPENCODE_CLI replaces only the default opencode. An account whose cli is
+// "opencode" keeps probing that name.
+func TestOpenCodeAccountNamedOpenCodeIgnoresEnvironment(t *testing.T) {
+	t.Setenv(opencode.CLIEnv, "/opt/opencode-desktop")
+	e := newEnv(t)
+	work := filepath.Join(e.home, "work")
+	must(t, os.MkdirAll(work, 0755))
+	e.service.Accounts = map[string]Account{"work": {Agent: "opencode", Dir: work, CLI: "opencode"}}
+	e.service.OpenCodeVersion = func(bin string) (string, error) {
+		if bin == "opencode" {
+			return "2.3.0", nil
+		}
+		return "1.18.31", nil
+	}
+	save(t, e.service, Mutation{Name: "native", Entry: &Entry{Bindings: map[string]Binding{"work": {Code: "export default {}\n"}, "opencode": {Code: "export default {}\n"}}}})
+	if !exists(filepath.Join(work, "plugins/skillshare-native/package.json")) || !exists(filepath.Join(e.home, ".config/opencode/plugins/skillshare-native.ts")) {
+		t.Fatal("the account must probe its configured opencode, and only the default must use SKILLSHARE_OPENCODE_CLI")
 	}
 }

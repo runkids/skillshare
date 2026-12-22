@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -106,9 +107,12 @@ func cmdBackup(args []string) error {
 		return fmt.Errorf("backup is not supported in project mode (except for agents)")
 	}
 
-	if kind == kindAgents {
+	switch {
+	case mode == modeProject || kind == kindAgents:
 		err = createAgentBackup(mode, cwd, targetName, dryRun)
-	} else {
+	case kind == kindAll:
+		err = createAllBackups(targetName, dryRun)
+	default:
 		err = createBackup(targetName, dryRun)
 	}
 
@@ -120,10 +124,43 @@ func cmdBackup(args []string) error {
 		if err != nil {
 			e.Message = err.Error()
 		}
-		oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+		logConfig := config.ConfigPath()
+		if mode == modeProject {
+			logConfig = config.ProjectConfigPath(cwd)
+		}
+		oplog.WriteWithLimit(logConfig, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	}
 
 	return err
+}
+
+func createAllBackups(targetName string, dryRun bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	backupDir, agents, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	if err != nil {
+		return err
+	}
+
+	// Unfiltered backups share a snapshot namespace. Never let a skills
+	// entry stand in for another target's agents on a case-insensitive disk.
+	if targetName == "" {
+		skills := make(map[string]string, len(cfg.Targets))
+		for name := range cfg.Targets {
+			skills[strings.ToLower(name)] = name
+		}
+		for _, target := range agents {
+			entryName := target.name + "-agents"
+			if name, exists := skills[strings.ToLower(entryName)]; exists {
+				return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target before backing up all targets", entryName, name)
+			}
+		}
+	}
+
+	at := time.Now()
+	return errors.Join(createSkillBackups(cfg, targetName, dryRun, at), createAgentBackups(backupDir, agents, targetName, dryRun, at))
 }
 
 func createBackup(targetName string, dryRun bool) error {
@@ -131,7 +168,10 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	return createSkillBackups(cfg, targetName, dryRun, time.Now())
+}
 
+func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at time.Time) error {
 	targets := cfg.Targets
 	if targetName != "" {
 		if t, exists := cfg.Targets[targetName]; exists {
@@ -163,14 +203,16 @@ func createBackup(targetName string, dryRun bool) error {
 
 	spinner := ui.StartSpinner("Backing up targets...")
 	var results []backupResult
+	var errs []error
 	created := 0
 	failed := 0
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), at)
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			failed++
 			continue
 		}
@@ -195,7 +237,7 @@ func createBackup(targetName string, dryRun bool) error {
 
 	fmt.Println()
 	printBackupDone(created, failed, "", spinner.Started())
-	return nil
+	return errors.Join(errs...)
 }
 
 // printBackupDone closes a backup run; what names the backed-up folders

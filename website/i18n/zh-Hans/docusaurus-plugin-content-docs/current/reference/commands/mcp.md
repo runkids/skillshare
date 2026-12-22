@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | 与 `serve` 一起使用：列出会被跳过的 skill 及原因、可编辑的数量，以及 Executor 索引会提供的内容，然后退出，不提供服务 |
 | `--no-tui` | 禁用交互式菜单；`tui: false`、`--json` 或非终端输入/输出也会禁用它 |
 | `--revision ID` | 要求 add/import/remove 或 `sync mcp` 匹配指定的 preview |
+| `--replace-entry TARGET:SERVER` | 与 `sync mcp` 一起使用：备份后，用 source 定义替换该 Agent 中该 server 的冲突条目，作用于每个存在冲突的 `mcp.projects` root。可重复。参见[下文](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 配置 |
 | `--project`, `-p` | 使用 project Skillshare 配置 |
 
@@ -75,7 +76,7 @@ skillshare sync --all
 现在使用它们会失败，并提示应改用什么。参见
 [从 0.22 升级 Pi](#pi-migration)。
 
-`sync mcp` 接受作用域标志、`--dry-run`、`--json`、`--no-tui` 和 `--revision`。
+`sync mcp` 接受作用域标志、`--dry-run`、`--json`、`--no-tui`、`--revision` 和 `--replace-entry`。
 `sync --all` 包含 skills、agents、extras 和 MCP + hooks；普通的 `sync` 保持其
 现有的资源行为。在 `--all` 更改其他资源之前会先检查 MCP 冲突。
 资源类型与原生文件是各自独立的操作，而非单一事务。
@@ -133,7 +134,7 @@ Skillshare 配置中。schema 是仓库中的 `schemas/mcp.schema.json`。
 
 Client ID 有 `claude`、`codex`、`cursor`、`vscode`、`opencode`、`kilocode`、
 `grok`、`antigravity`、`amp`、`claude-desktop`、`cline`、`copilot`、`factory`、`gemini`、
-`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`openclaw`、`warp`、`windsurf`、`pi` 和 `omp`。
+`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`muse`、`openclaw`、`warp`、`windsurf`、`pi` 和 `omp`。
 `--target` 和 `--from` 也接受 `agy` 和 `antigravity-cli`（其他命令对 Antigravity CLI 的称呼），
 并将它们视为 `antigravity`；source 中保存的是 `antigravity`。
 `grok` 指的是官方的 xAI Grok CLI。Server 名称使用字母、
@@ -236,6 +237,7 @@ skillshare mcp edit docs --target claude   # 把它加回来
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | 仅限 Global | `mcpServers` |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/mcp-servers/) | `~/.config/muse/settings.json` | 仅限 Global | `mcpServers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | 仅限 Global | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | 仅限 Global | `mcpServers` |
@@ -331,11 +333,21 @@ client 还没写入文件时，打开最近一个已存在的文件夹。这样�
   Skillshare 管理的是默认 profile 的文件。
 
 环境引用对 Amp、Copilot CLI、
-Factory、Gemini CLI、Hermes Agent、Kiro 和 OpenClaw（仅限大写名称）导出为 `${VARIABLE}`，对 Cline 和 Windsurf 导出为
+Factory、Gemini CLI、Hermes Agent、Kiro、Muse Code（仅限 `env`）和 OpenClaw（仅限大写名称）导出为 `${VARIABLE}`，对 Cline 和 Windsurf 导出为
 `${env:VARIABLE}`。Claude Desktop、Goose、Junie、LM Studio 和 Warp 目前会拒绝
 `fromEnv` 和 `bearerToken` 的导出，因为它们的原生插值方式尚未得到验证。
 请使用不带自定义凭据的连接，或在受支持的情况下在接收方
 client 中进行认证。Skillshare 绝不会将引用解析为明文。
+
+Muse Code 将其 server 保存在 `settings.json` 中，与其他设置放在一起；
+设置了 `$XDG_CONFIG_HOME` 时，位于 `$XDG_CONFIG_HOME/muse` 下。Skillshare 会把它们写在 `mcpServers` 下，
+使用 `type: stdio` 或 `streamable-http`，在文件缺少 `schema_version: 1` 时补上，并且不会改动
+其他设置。文件同时有 `mcpServers` 和较旧的 `mcp_servers` 时，Muse 会关闭 MCP，因此 server 原本放在
+`mcp_servers` 的文件会保持不变，写成 `transport: stdio` 或 `streamable_http`。文件已经同时有两者时，
+sync 会把 Skillshare 写入的 server 移到 `mcpServers`，写入文件时若 `mcp_servers` 已清空就移除它；留在那里的条目会列出名称，由你自行移动或删除。
+Muse 只在 `env` 中展开 `${VARIABLE}`，放在 header 中会被当作文本发送，因此 Muse 会拒绝
+`fromEnv` header 和 `bearerToken`。Server 默认是可选的；若某个 server 是 Muse 运行时不可缺少的，
+请设置 `options: {muse: {required: true}}`。Skillshare 不会在同一个 entry 中同时写入 `mode` 和 `required`，因为那会让 Muse 关闭 MCP。
 
 Antigravity 使用当前的[官方 MCP 配置](https://antigravity.google/docs/mcp)，
 包括用于远程连接的 `serverUrl`。Skillshare 会自动转换可移植的 `url`。
@@ -368,6 +380,7 @@ mode 下，Skillshare 会拒绝使用了 `fromEnv` 或 `bearerToken` 的 Kilo Co
 OpenCode 和 Kilo Code 使用 `local`/`remote` 类型以及 `{env:VARIABLE}` 引用；Grok 使用
 `${VARIABLE}` 引用。Skillshare 会自动转换这些格式。Claude 的
 `"type": "streamable-http"` 会作为 HTTP 导入。已禁用的连接会阻止导入。
+像 `npx -y foo` 这样把参数写在 `command` 里的条目，会导入为 `npx`，其余部分放入 `args`，并附带警告：Agent 会把 `command` 当作单一可执行文件启动，Windows 上的 Pi 自 1.8.0 起也是如此。第一个词是路径、或含引号的命令保持原样。
 其他没有可移植等价形式的原生选项，例如 Codex 的
 `startup_timeout_sec` 或 Claude Code 的 `alwaysLoad`，会导入到该 Agent 的 [`options`](#agent-options) 下，
 因此 sync 会把它们写回该 Agent，而不会写入其他 Agent。`options` 无法容纳的字段，例如明文凭据或 `null`，
@@ -382,13 +395,14 @@ VS Code Stable 的默认用户文件是：
 
 Global 的 Claude、Codex、Grok、Copilot 和 OpenCode 路径会遵循 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、
 `GROK_HOME`、`COPILOT_HOME` 和 `OPENCODE_CONFIG_DIR`。`OPENCODE_CONFIG` 不受管理。Amp 和 Goose 在使用其
-`.config` 路径的平台上会遵循 `XDG_CONFIG_HOME`。
+`.config` 路径的平台上会遵循 `XDG_CONFIG_HOME`。设置绝对路径的 `GOOSE_PATH_ROOT` 时，
+Goose 的文件在所有平台上都会移到 `<GOOSE_PATH_ROOT>/config/config.yaml`。
 Project 目标位置是相对于所选项目根目录的。Project 信任、
 server 批准和身份验证仍是接收方 Agent 自身的责任。
 
 ### 某个 Agent 的另一个账号 {#accounts}
 
-声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 MCP target，适用于 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）。它的 server 会以该 Agent 的格式，写入这个账号自己的文件：Claude 为 `<config_dir>/.claude.json`，Codex 为 `<config_dir>/config.toml`，OpenCode 为 `<config_dir>/opencode.json`，Pi 和 OMP 为 `<config_dir>/mcp.json`。
+声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 MCP target，适用于 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。它的 server 会以该 Agent 的格式，写入这个账号自己的文件：Claude 为 `<config_dir>/.claude.json`，Codex 为 `<config_dir>/config.toml`，OpenCode 为 `<config_dir>/opencode.json`，Pi 和 OMP 为 `<config_dir>/mcp.json`，Muse 为 `<config_dir>/settings.json`。
 
 ```yaml
 targets:
@@ -448,7 +462,8 @@ Pi 会用项目中的同名条目整条替换 global 条目，但 Pi 1.0.1 起�
 都沿用 global server。Pi 的 `/mcp` 写的也是同样的条目。Pi 1.0.1 之前会把它当作无效条目报告。
 在 global Pi 配置没有该 server 的机器上，Pi 启动时会报告没有可覆盖的 server，其余配置照常加载。
 这个开关不需要 global server 的任何内容，所以项目模式也能用。旧版本写入的、带有 global server
-`command` 或 `url` 的条目，会在下次同步时改写为覆盖条目。
+`command` 或 `url` 的条目，会在下次同步时改写为覆盖条目。在 `mcp.projects` 下，根目录也可以用
+同样的条目修改 global server 的 Pi `exposure`；参见[只在一个项目中修改 global server 的 Pi exposure](#override-a-global-server)。
 
 ### OpenCode 和 Kilo Code
 
@@ -643,8 +658,40 @@ mcp:
 | `options` | 按 Agent 和 key 合并进 server 的值 |
 
 根目录实际加载的 server 也必须符合上面的所有规则，因此 override 的 `targets` 不能指定账号，
-也不能设置 Pi 没有的 exposure。override 只能指定该根目录 `use` 中的 server。在该根目录关闭
+也不能设置 Pi 没有的 exposure。override 只能指定该根目录 `use` 中的 server，或只修改 Pi exposure 的 global server（见[下文](#override-a-global-server)）。在该根目录关闭
 这个 server、移除它，或把它改回 global，都会在同一次保存中移除 override。
+
+#### 只在一个项目中修改 global server 的 Pi exposure {#override-a-global-server}
+
+在每个项目中都加载的 server 也可以 override，但只限 Pi 的 `exposure` 和 `toolExposure`：
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # 所有项目
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # 仅 project02
+```
+
+Sync 会把 `"internal-docs": {"exposure": "direct"}` 写入 `~/work/project02/.pi/mcp.json`。
+Pi 1.0.1 起，没有 `command`、`url` 或 `type` 的条目只改 global server 的这些字段，连接和凭据
+都沿用 global server。当该 server 有[工具策略](#tool-policy)时，条目还会带上 `toolExposure`，
+使允许的工具跟随该项目的 exposure。其他 Agent 会用项目条目整条替换 global 条目，所以它们
+不会得到任何内容；`targets`、`tools`、`options` 和其他 `piOptions` 都会被拒绝。
+
+当 Pi 不加载该 server，或该根目录的 targets 不含 Pi 时，不会写入任何内容，同步计划会说明这一点。
+同一个根目录不能既 override 某个 global server，又关闭它或自己定义同名 server。在该根目录关闭
+这个 server、移除它，或把它改为共享 server，都会在同一次保存中移除 override。在 Pi 的 `/mcp`
+中为该项目关闭这个 server，同步会报告冲突，直到你替换该条目；在那里改的 exposure 会在下次同步时改回来；要在那里关闭
+server，请在 Skillshare 中关闭，这会移除 override。
 
 `skillshare mcp list` 会为每个共享 server 增加一个 `shared` 行，列出使用它的项目，
 或显示 `not used by any project`。`mcp list --json` 有一个顶层的 `shared` 数组：
@@ -677,6 +724,9 @@ mcp:
 - 在 MCP 页面上，server 的对话框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共享 server，列表就会分成 **Global** 和 **Only in chosen projects** 两区，共享 server 的行会显示 **N projects**。展开该行，或在对话框中选择 **Chosen projects**，会为 `mcp.projects` 的每个根目录列出一个勾选框。**Save** 会一次性在所有勾选或取消勾选的根目录的 `use` 中加入或移除该名称。**Add folder…** 会加入尚未列出的根目录；它没有自己的 `targets`，所以使用 `mcp.targets`。若某个根目录自己定义了同名 server，会标上 **Has its own** 和该名称。每个列出的根目录上的箭头会打开该项目的 **MCP** 标签页；它会等到勾选（在对话框中还包括其他字段）已保存或放弃后才执行。
 - 使用共享 server 的项目可以 [override](#override-a-shared-server) 其中一部分设置。在 MCP 页面展开该行，每个使用该 server 的项目都会显示它的 override；若项目继承了 Pi 的 tool exposure，则显示该值，并带有 **Override** 或 **Edit override**；行标题会统计 override 的数量。server 对话框中的项目列表也显示相同内容，但没有按钮。在项目的 **MCP** 标签页上，被 override 的 server 会带 **Overridden** 标签，其下一行说明该项目改了什么，铅笔按钮会打开同一个对话框。对话框以只读方式显示连接，并提供 Agents、**Pi tool exposure**（只有 Pi 会读取，其信息图标也这样说明）和 tool policy，三者在你选择值之前都跟随 MCP 页面；**Reset to default** 可清除其中一项。保存会替换该根目录的 override，并保留对话框不显示的设置，例如其他 `piOptions` 或 `options`。当共享 server 设置了 Pi 的 `toolExposure` 时，工具会被锁定，因为 Pi 不接受与它并用的 tool policy。
+- Pi 在该项目中加载的 global server，在项目的 **MCP** 标签页上也有同样的铅笔按钮，
+  用于 [override Pi 的 exposure](#override-a-global-server)。它的对话框只提供 **Pi tool exposure**。
+  在 MCP 页面上，该 server 的行会统计这些 override，并列出每个项目及其改动，点项目链接可打开它的 **MCP** 标签页。
 - 已关闭的 server 会显示它在哪些 Agent 中被关闭的 logo。已开启的 server 会显示加载它的 Agent；
   被同名的项目 server 取代时则不显示。如果项目的某个 Agent 没有
   按项目的开关，该行会说明这个 server 在那里仍会加载。如果某个条目列出了自己的
@@ -685,7 +735,7 @@ mcp:
 - 标签页右侧的 **Agents** 列表显示该 project 的 Agent、project 专属服务器发往的 Agent，
   以及文件已在 project 中的其他 Agent，附带文件名和 **Copy path**。**View file**、**Open folder** 和 **Open in editor** 与 MCP 页面相同。
 - 该标签页 Sync 框中的 **Sync MCP** 会写入整个 MCP 计划，并说明其中有多少更改
-  位于此项目之外。项目页面顶部的 **Sync project** 只写入此项目的 skills、agents 和 MCP。
+  位于此项目之外。项目页面顶部的 **Sync project** 只写入此项目的 skills、agents、extras 和 MCP。
 - **默认值** 位于 **MCP** 标签页底部，用于编辑 `mcp.targets`。
 - 当项目自己的 Agent 文件中有 Skillshare 未管理的 server 时，该标签页会在列表上方
   说明这一点，并提供 **Import**。参见[下文](#unmanaged-servers)。
@@ -818,7 +868,7 @@ skillshare mcp check docs --live --timeout 30s --json
 | server 已响应：它的名称和版本、协议版本、工具数量及其估算 token 数 | info |
 | 远程 server 需要登录（HTTP 401） | warning |
 | 命令无法启动、提前退出，或未及时响应 | error |
-| 协议错误、不支持的协议版本，或其他任何 HTTP 状态 | error |
+| 协议错误、不支持的协议版本、重复同一个分页 cursor 或到时间限制仍未结束的工具列表，或其他任何 HTTP 状态 | error |
 | server 的首次成功探测：它的工具定义被固定（pin） | info |
 | 某个工具的 description 或输入 schema 与固定值不同，或 server 列出了未被固定的工具 | warning |
 | 已固定的工具不再被列出 | info |
@@ -903,7 +953,7 @@ server，反之亦然。若要重新管理某个条目，请 import 它。
 它的导入会读取该项目的文件，并把 server 保存到该项目。没有可连接对象的条目
 （例如 Goose 的内置扩展）不计入。
 
-### 接管 Agent 已有的条目
+### 接管 Agent 已有的条目 {#take-over-an-entry-an-agent-already-has}
 
 当你以某个 Agent 文件已在使用的名称添加 server 时，sync 不会覆写该条目。
 计划会报告冲突 `existing entry is not managed`，并且在你为该条目做出选择之前
@@ -913,7 +963,10 @@ server，反之亦然。若要重新管理某个条目，请 import 它。
   **Import from** 按钮，例如 **Import from Cursor**。与 source 相符的条目会按原样被接管。若 conflict 位于
   `mcp.projects` 下的文件夹，按钮会读取该文件夹的文件，并导入到那个 project。
 - 用 source 定义替换它：仪表盘中的 **Replace with source**，或在 import 时使用
-  `--replace`。仪表盘按钮会一次替换该 server 所有有冲突的 Agent 条目。
+  `--replace`。仪表盘按钮会一次替换该 server 所有有冲突的 Agent 条目。在终端中，
+  请指明要替换的 Agent 和 server：`skillshare sync mcp --replace-entry cursor:docs`。一个标志即可覆盖
+  该 server 在 Agent 的 global 文件中，以及每个存在冲突的 `mcp.projects` 文件夹中的条目。
+  要替换更多条目，请重复该标志；其他冲突仍会阻止 sync，`--dry-run` 可预览结果。
 
 若各 Agent 的 server 版本不同，先导入你要的那个。即使其他 Agent 仍有冲突，导入也会
 接管该 Agent 的条目；之后再替换其余的。
@@ -1054,6 +1107,7 @@ mcp:
 只能修改现有文件：编辑不能创建、删除或重命名文件。写入是原子的，保留文件的权限模式，
 并与对 source 的其他写入经过相同的链接检查。每次保存都会记录到操作日志中，
 类型为 `mcp serve`，并附带该文件及其旧的和新的 revision，每次审计则记录在审计日志中（`skillshare log --audit`）。
+旧内容会保留在[文件历史](/docs/reference/commands/backup#file-history)中，可以用 `skillshare backup files restore` 找回。
 只要 source 中仍有旧版 `registry.yaml`，就没有任何 skill 可编辑；运行任何其他命令都会迁移它。target 会在下一次 `sync` 时收到更改。
 `skillshare mcp serve --check` 会报告所提供的 skill 中有多少可编辑。
 
@@ -1189,7 +1243,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 如果 `deny` 列表移除了 `allow` 保留的所有工具，就会报错。`disabled` 条目不能设置
 `tools`。这两个标志可用于 `mcp add`、`mcp edit` 和 `mcp import`；列表用逗号分隔，
 空值会清除对应的部分。Pi 如何提供工具不属于策略：那是 Pi 的 `exposure`，在
-[`piOptions`](#pi-options) 中设置。
+[`piOptions`](#pi-options) 中设置。仪表盘的 MCP 列表会用标签显示非默认的 exposure，例如 `Pi：直接`。
 
 ### 各 Agent 收到的内容 {#tool-policy-agents}
 
@@ -1339,14 +1393,14 @@ Pi 1.0.1 起，Pi 的 `/mcp` 可以在项目中添加只有 `enabled`、`exposur
 用来覆盖同名的 global server。它不是 server，所以导入会跳过它。`disabled` 条目写入的也是这种覆盖，
 所以恰好是 `{"enabled": false}` 的覆盖不算冲突。同步写入开关后，你在 Pi 中为它添加的 Pi 设置（例如
 `exposure`）会像其他由同步管理的 Pi 条目一样保留；在 Pi 中把 server 重新打开则算冲突。如果项目定义了
-同名的 server，或不是同步写入的覆盖与 `disabled` 条目不同，同步会报告冲突，直到你替换该条目，或在 Pi
+同名的 server，或不是同步写入的覆盖与 `disabled` 条目或 [exposure override](#override-a-global-server) 不同，同步会报告冲突，直到你替换该条目，或在 Pi
 中移除这个覆盖。
 
 ### 其他 Pi 设置 {#pi-options}
 
 `piOptions` 保存 Pi 内置 MCP 的其他单个 server 字段。只有 Pi 会收到它们。
 
-- `oauth.clientRegistration` 接受 `dcr`（Pi 默认）或 `cimd`（Pi 1.0.1+）。使用 `cimd` 时不可设置 `clientId` 或 `clientName`；`callbackUrl` 必须使用 HTTP、主机为 `localhost` 或 `127.0.0.1`，路径为 `/callback`。授权服务器必须支持公开客户端的 CIMD。
+- `oauth.clientRegistration` 接受 `auto`（Pi 1.5.0+ 的默认值）、`dcr`（1.5.0 之前的默认值）或 `cimd`（Pi 1.0.1+）。使用 `cimd` 时不可设置 `clientId` 或 `clientName`；`callbackUrl` 必须使用 HTTP、主机为 `localhost` 或 `127.0.0.1`，路径为 `/callback`。授权服务器必须支持公开客户端的 CIMD。
 - `exposure` 接受 `codemode`（Pi 默认）、`codemode-deferred`（`codemode` 的旧名称）、
   `deferred`、`direct` 或 `hidden`。`toolExposure` 把工具名称或通配符映射到上述某个值：精确名称优先，
   其次是第一个匹配的通配符。导入和 JSON/YAML 转换会保留通配符的顺序。`exposure` 也决定

@@ -50,7 +50,7 @@ func TestInventoryJoinsARunningReadOfAnAgent(t *testing.T) {
 	s, _, _ := fakeClaude(t)
 	s.HostReads = &HostReads{}
 	started, release := make(chan struct{}), make(chan struct{})
-	go s.HostReads.read(t.Context(), "\x00claude\x00\x00\x00", func(context.Context) Host {
+	go s.HostReads.read(t.Context(), "\x00claude\x00\x00\x00\x00", func(context.Context) Host {
 		close(started)
 		<-release
 		return Host{Target: "claude", Status: HostReady, Version: "shared", Installed: []Installed{}}

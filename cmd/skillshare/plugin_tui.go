@@ -108,7 +108,11 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		for _, c := range d.Candidates {
 			if c.Problem == "" {
 				candidates = append(candidates, c)
-				items = append(items, checklistItemData{label: c.Name, desc: c.Description + " · " + strings.Join(c.Components, ", ")})
+				desc := c.Description + " · " + strings.Join(c.Components, ", ")
+				if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
+					desc = folder.String()
+				}
+				items = append(items, checklistItemData{label: c.Name, desc: desc})
 			}
 		}
 		if len(candidates) == 0 {
@@ -288,6 +292,11 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	o.noTUI = true
 	if r.Action == "inspect" || r.Action == "check" {
 		return executePlugin(s, o)
+	}
+	if r.Action == "sync" || r.Action == "update" {
+		// The plan below lists each native install, and nothing applies until it is confirmed.
+		r.AcceptNative = true
+		o.request = r
 	}
 	p, err := s.Preview(ctx, r)
 	if err != nil {

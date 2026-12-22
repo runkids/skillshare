@@ -7,7 +7,7 @@ sidebar_position: 6
 skill과 함께 관리되는 단일 파일 `.md` 리소스 — 동일한 sync, 감사, 생명주기를 가지지만 형태가 다릅니다.
 
 :::tip 언제 중요한가요?
-일부 AI CLI(Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid)는 **skill**(`SKILL.md`를 포함하는 디렉터리)과 **agent**(독립적인 `.md` 파일)를 구분합니다. target이 agent를 지원한다면, skillshare는 단일 source of truth로부터 둘 다 관리할 수 있습니다.
+일부 AI CLI(Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, Junie, Muse Code, 확장을 통한 Pi)는 **skill**(`SKILL.md`를 포함하는 디렉터리)과 **agent**(독립적인 `.md` 파일)를 구분합니다. target이 agent를 지원한다면, skillshare는 단일 source of truth로부터 둘 다 관리할 수 있습니다.
 :::
 
 ## Skill vs Agent
@@ -112,6 +112,13 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
+| `pi` | — | `.pi/agents` |
+
+`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode 등 위의 일부 `~/.config` 경로가 이동합니다. [`~/.config` 아래의 Target](../reference/targets/supported-targets.md#targets-under-config)을 참고하세요.
+
+Pi에서 agent 파일을 읽으려면 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 같은 확장이 필요합니다. Skillshare는 확장 설치 여부와 관계없이 파일을 동기화합니다. 이 확장은 신뢰하지 않는 프로젝트의 agent를 읽지 않습니다.
 
 `agents` 항목이 없는 target(대다수)은 skill만 받습니다.
 
@@ -157,7 +164,7 @@ targets:
 - `extension`은 `copy` mode를 암시합니다. `extension`이 있는 target에 `mode: merge` 또는 `mode: symlink`를 설정하면 오류입니다.
 - Extension은 extras가 사용하는 것과 동일합니다: 단순 이름은 `~/.config/skillshare/extensions/`(project mode에서는 `.skillshare/extensions/`) 아래에서 해석되고, 경로는 그대로 사용됩니다. 스크립트 계약은 [Extension transforms](/docs/reference/commands/extras#extension-transforms)를 참고하세요.
 - extension이 파일 확장자를 변경하면 orphan 정리도 새 이름을 따라가므로, target이 `tutor.toml`을 받으면 남아 있던 `tutor.md` 사본이 제거됩니다.
-- 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다.
+- 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다. `.skillshare-manifest.json`에 기록된 이전 변환 결과와, merge mode에서 만든 agents source 링크는 삭제됩니다. 직접 작성하거나 수정한 파일, 기록을 남기지 않던 버전의 변환 결과처럼 그 밖의 파일은 그대로 남습니다.
 
 웹 대시보드에서는 target의 **Agents** 탭에서 이를 설정합니다.
 
@@ -290,7 +297,7 @@ flowchart TD
 Agent는 skill과 동일한 방식으로 project mode에서 동작합니다:
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project

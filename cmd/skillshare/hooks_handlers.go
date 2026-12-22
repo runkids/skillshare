@@ -54,7 +54,7 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 	printHooksSource(inv.Source.Path)
 	var labels []string
 	labels = append(labels, slices.Collect(maps.Keys(inv.Source.Entries))...)
-	for _, u := range inv.Unmanaged {
+	for _, u := range slices.Concat(inv.Unmanaged, inv.External) {
 		labels = append(labels, u.Target)
 	}
 	width := ui.RowWidth(labels...)
@@ -85,6 +85,10 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 			mark, status = ui.MarkNone, "left as is "
 		}
 		ui.Row(mark, u.Target, status+ui.DimText("· "+utils.FoldHomePath(u.Path)+": "+strings.Join(u.Names, ", ")), width)
+	}
+	// hooks.external names these as another tool's: listed, nothing to act on.
+	for _, u := range inv.External {
+		ui.Row(ui.MarkNone, u.Target, "external "+ui.DimText("· "+utils.FoldHomePath(u.Path)+": "+strings.Join(u.Names, ", ")), width)
 	}
 	if len(inv.Source.Entries) == 0 {
 		fmt.Println()

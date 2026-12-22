@@ -47,6 +47,7 @@ type updateJSONOutput struct {
 	// seen without installing them, in the form check --json reports them.
 	NewSkills           []checkNewSkill             `json:"new_skills"`
 	MissingTrackedRepos *missingTrackedReposSummary `json:"missing_tracked_repos,omitempty"`
+	Error               string                      `json:"error,omitempty"`
 }
 
 // missingTrackedReposSummary aggregates tracked repos declared in metadata whose
@@ -270,7 +271,7 @@ func cmdUpdate(args []string) error {
 				skillDir := filepath.Dir(path)
 				rel, _ := filepath.Rel(walkRoot, skillDir)
 				if rel != "." && !seen[rel] {
-					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" {
+					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 						seen[rel] = true
 						targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
 					}
@@ -296,6 +297,7 @@ func cmdUpdate(args []string) error {
 	} else {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
+		bundleNames := configuredBundleNames("", &resolveWarnings)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
@@ -326,7 +328,7 @@ func cmdUpdate(args []string) error {
 					continue
 				}
 				if len(groupMatches) == 0 {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+					resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 					continue
 				}
 				ui.Note(fmt.Sprintf("'%s' is a group — expanding to %s", name, plural(len(groupMatches), "updatable skill")))
@@ -339,9 +341,14 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
+			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
+
 			match, err := resolveByBasename(sourcePath, name, walk)
 			if err != nil {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
 			}
 			if !seen[match.name] {
@@ -454,6 +461,10 @@ func cmdUpdate(args []string) error {
 
 // updateOutputJSON converts an update result to JSON and writes to stdout.
 func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.Time, updateErr error) error {
+	// No result means the update never started, so there is nothing to count.
+	if result == nil && updateErr != nil {
+		return writeJSONError(updateErr)
+	}
 	output := updateJSONOutput{
 		DryRun:    dryRun,
 		Duration:  formatDuration(start),
@@ -475,6 +486,9 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 				Hint:  missingTrackedRepoHint(isProject),
 			}
 		}
+	}
+	if updateErr != nil {
+		output.Error = updateErr.Error()
 	}
 	return writeJSONResult(&output, updateErr)
 }
@@ -556,8 +570,8 @@ func printUpdateHelp() {
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-a, --all", "Update all tracked repos + skills with metadata"},
 			{"-G, --group <name>", "Update all updatable skills in a group (repeatable)"},
-			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged"},
-			{"-f, --force", "Discard local changes, proceed despite audit findings,\nand reinstall skills already at the upstream commit"},
+			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged.\nDoes not apply to tracked repos"},
+			{"-f, --force", "Discard uncommitted changes and skill edits, proceed despite\naudit findings, and reinstall skills already at the upstream commit"},
 			{"-n, --dry-run", "Preview without making changes"},
 			{"--skip-audit", "Skip security audit"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
@@ -582,7 +596,7 @@ func printUpdateHelp() {
 			helpRow{"skillshare update --all -T high", "Use HIGH threshold for this run"},
 			helpRow{"skillshare update --all --dry-run", "Preview updates"},
 			helpRow{"skillshare update my-skill --merge", "Keep your edits and merge upstream"},
-			helpRow{"skillshare update _team --force", "Discard changes and update"},
+			helpRow{"skillshare update _team --force", "Discard uncommitted changes and update"},
 			helpRow{"skillshare update --all --prune", "Update all + remove stale skills"},
 			helpRow{"skillshare update --all --discover", "Update all + install skills added upstream"},
 			helpRow{"skillshare update agents --all", "Update all agents"},

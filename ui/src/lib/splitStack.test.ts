@@ -14,6 +14,17 @@ describe('splitStack', () => {
     expect(splitStack(['a', 'b', 'c'].slice(0, count), 3).rest).toBe(0);
   });
 
+  it('draws the last item instead of a +1 when the rest is shown', () => {
+    expect(splitStack(['a', 'b', 'c', 'd'], 3, true)).toEqual({
+      shown: ['a', 'b', 'c', 'd'],
+      rest: 0,
+    });
+  });
+
+  it('keeps a +2 when the rest is shown', () => {
+    expect(splitStack(['a', 'b', 'c', 'd', 'e'], 3, true).rest).toBe(2);
+  });
+
   it('draws every item without a max', () => {
     expect(splitStack(['a', 'b', 'c'])).toEqual({ shown: ['a', 'b', 'c'], rest: 0 });
   });

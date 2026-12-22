@@ -57,11 +57,16 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 │   ├── <config-identity>.yaml # 로컬 프로젝트 레지스트리
 │   └── <config-identity>.lock # 프로젝트 변경 직렬화
 ├── plugins/<config-path-hash>/
-│   ├── state.json
+│   ├── state.json           # 이 머신 전용 plugin 영수증, 마이그레이션 힌트, 선택
 │   └── .operation.lock
 ├── logs/                    # 작업 로그 (JSONL)
 │   ├── operations.log       # install, sync, update 등
 │   └── audit.log            # 보안 Audit 스캔
+├── listing/
+│   ├── state.json           # sync가 기록한 Agent skill 목록 키 (skills.listing_budget)
+│   ├── operation.lock       # 이 키를 한 번에 하나의 sync만 쓰게 함
+│   ├── pending.json         # 아직 기록되지 않은 쓰기의 저널 (다음 sync가 마무리)
+│   └── backups/             # 각 쓰기가 바꾼 값 (파일마다 최신 20개)
 ├── mcp/                     # MCP Sync 상태 (자동 관리)
 │   ├── state.json           # Skillshare가 소유한 네이티브 항목
 │   ├── tool-pins.json       # mcp check --live가 기록한 도구 정의 해시
@@ -170,9 +175,10 @@ ignore:
 | `kind`, `tracked`, `group` | `kind`는 Agent 항목이면 `agent`이고 Skill에서는 생략됩니다. `tracked`는 Tracked 저장소(`_` 접두사)를 표시하고, `group`은 항목이 설치된 폴더입니다 |
 | `version`, `commit`, `tree_hash` | 설치된 리비전. `commit`은 전체 SHA이며, Project 모드에서는 `skills.lock.json`에 고정됩니다 |
 | `file_hashes` | 파일별 hash. `audit`가 변경된 파일을 감지하는 데 사용합니다 |
+| `content_hash` | HTTPS 아카이브 skill: 아카이브에서 설치한 파일 전체의 hash. `check`와 `update`가 아카이브의 현재 파일과 비교합니다 |
 | `installed_at`, `layout` | 설치 시각과 로컬 설치가 단일 파일인지 디렉터리인지 여부 |
 | `audit_accepted` | `--force`로 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
-| `target_overrides` | Tracked 저장소 안의 Skill에 Dashboard에서 지정한 Targets. 저장소의 `SKILL.md`는 변경되지 않습니다 |
+| `target_overrides` | Tracked 저장소 안의 Skill의 Targets. 저장소의 `SKILL.md`가 변경되지 않도록 여기에 보관되며, 빈 목록은 모든 Target을 뜻합니다. 이전 Dashboard가 설정했으며, Skills 페이지의 **Remove the targets limit**은 재정의를 빈 목록으로 설정합니다 |
 | `source_baselines` | 각 소스 저장소가 마지막 설치 또는 업데이트 시점에 가지고 있던 skill. `check`가 그 이후 추가된 skill을 판단하는 데 씁니다([upstream에 새로 추가된 Skill](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---
@@ -278,7 +284,7 @@ draft-*
 
 ## Agent 파일
 
-Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Source 디렉터리에 위치하며, Agent를 지원하는 Target(Claude, Cursor, Augment, OpenCode)에 Sync됩니다.
+Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Source 디렉터리에 위치하며, [Agent를 지원하는 Target](/docs/understand/agents#supported-targets)에 Sync됩니다.
 
 ### Agent Source 디렉터리
 
@@ -287,7 +293,7 @@ Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Sourc
 .skillshare/agents/               # Project mode
 ```
 
-Agent Source는 `skillshare init`에 의해 `skills/`와 함께 자동으로 생성됩니다. `agents_source` 설정 필드로 Global 위치를 재정의할 수 있으며, Project mode는 항상 `.skillshare/agents/`를 사용합니다.
+Agent Source는 `skillshare init`이 아니라 agent를 추가하는 첫 명령이 생성합니다. `agents_source` 설정 필드로 Global 위치를 재정의할 수 있으며, Project mode는 항상 `.skillshare/agents/`를 사용합니다.
 
 ### Agent 파일 형식
 

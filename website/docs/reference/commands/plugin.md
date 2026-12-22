@@ -27,6 +27,7 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # Only some skills and servers
 ```
 
 `enable` and `disable` change **Skillshare's sync selection**, not the Agent's native
@@ -41,6 +42,22 @@ the plugin in Skillshare without installing it anywhere. Add targets later with 
 same source and `--name`, or from the plugin's row in the dashboard; that install
 uses the source as it is then. Such a plugin stays managed when its last target is
 removed. `remove NAME` without `--target` removes it from Skillshare.
+
+### This machine only {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local` saves the selection in this machine's plugin state instead of
+the shared config, so other machines keep the shared selection. Here, `sync plugins`,
+`update --all` and `check` follow it, and `list` and `inspect` mark the target
+`enabled on this machine only` or `disabled on this machine only`. Choosing what the
+shared config already selects, such as `enable --machine-local` for a target it
+enables, drops the override, and so does a plain `enable` or `disable`, which also
+changes the shared config. Removing the target or package drops it too; when
+another machine removes it from the shared config, this machine drops it on its
+next sync or other change.
 
 ## Commands
 
@@ -57,6 +74,7 @@ removed. `remove NAME` without `--target` removes it from Skillshare.
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
+| `unpack SOURCE` | [Unpack an Agent Plugin](#unpack) into standalone skills and MCP servers you choose, instead of installing it as a plugin |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 Bare commands prompt for missing inputs in a terminal. Noninteractive mutation
@@ -66,16 +84,32 @@ Updating one package for several Agents (no `--target`, or more than one) works 
 same way per Agent: a failed Agent is reported with its reason,
 the others still update, and the command exits non-zero. When no other Agent has
 anything to update, or the update names a single `--target`, it is blocked instead.
-`sync --all` does **not** include plugins; use `sync plugins` explicitly.
+`sync` skips an Agent whose CLI is not installed on this machine, so a shared
+config can bind packages to Agents that only some machines have. It prints one
+line per skipped Agent, such as `skipped: omp (not installed here)`, applies the
+rest, and still exits 0; `--json` lists them in `skippedTargets`. A skipped
+binding keeps its declaration, receipt and any pending removal, so the next sync
+with the CLI installed finishes them. Its source is not fetched, so it need not
+exist on this machine. `sync --target omp` on such a machine, a
+CLI that is installed but failing, and every other action still block.
+`sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
+`--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
+
+Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
+
+After a successful install or update of a Codex plugin that declares hooks, Skillshare reminds you to review them in `/hooks`. If an open session still reports the old error, resume it.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `pi`, `omp`, `opencode`, `herdr-app`, `rex`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, `rex`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
-| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--share` | Record the imported plugin's [native ID and marketplace](#native-ids) in shared config, so other machines install it from the Agent's marketplace (`import` from Claude or Codex) |
+| `--accept-native` | Let `sync` or `update` install the [native IDs](#native-ids) shared config declares, from the Agent's own marketplace; needed when no terminal or dashboard review approves them |
+| `--machine-local` | Save `enable` or `disable` for [this machine only](#machine-local), in its plugin state instead of the shared config |
 | `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
@@ -83,6 +117,12 @@ anything to update, or the update names a single `--target`, it is blocked inste
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | Choose which skills `unpack` keeps (`--include-skills` is an alias of `--skills`); see [choosing what to unpack](#unpack-selection) |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | The same for MCP servers (`--include-mcp` is an alias of `--mcp`) |
+| `--into DIR` | Subdirectory of the skills source that receives the unpacked skills (`unpack`) |
+| `--force`, `-f` | `unpack`: replace skills and servers the plugin does not own, and overwrite local edits. `update` and `remove` of an unpacked plugin: also overwrite or remove local edits. A replaced or removed skill goes to the trash. See [ownership](#unpack-ownership) |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL` (`--threshold`, `-T`) | Audit options for unpacked skills (`unpack`; `update` of an unpacked plugin). See [audit](#unpack-audit) |
+| `--yes`, `-y` | Apply an MCP server whose command, args or URL changed without asking (`unpack`; `update` of an unpacked plugin) |
 | `--json` | Machine-readable output; disables TUI. A failure exits nonzero: a printed plan or result reports it, and any other failure, such as an invalid configuration, prints `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -91,6 +131,66 @@ anything to update, or the update names a single `--target`, it is blocked inste
 JSON output includes source paths and native identifiers. Do not put credentials
 in source URLs. A failed mutation can still return successful per-target outcomes;
 the CLI exits nonzero when any target fails. Inspect the result before retrying.
+
+## Unpack an Agent Plugin {#unpack}
+
+`unpack` takes the skills and portable MCP servers out of an [Agent Plugin](https://agent-plugins.org/specification) (a source with a root `plugin.json`) and keeps them as standalone resources. Skills land in your skills source and MCP servers in `mcp.servers`, so ordinary `skillshare sync` writes them to every configured Agent. Nothing is installed as a native plugin, and hooks, commands, agents and non-portable servers are not unpacked; the result lists them as skipped.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # List what the plugin contains
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # Deliver them to the Agents
+```
+
+`SOURCE` is an existing directory, `owner/repo`, an HTTPS Git URL, or a GitHub `tree` link; `--source-ref REF` pins a branch, tag or commit. When the source holds several plugins, pick one with `--plugin NAME`. `--name NAME` sets the name Skillshare records (default: the plugin's name); unpacking the same plugin again under the same name changes its selection, but another plugin under that name is refused.
+
+Without a selection flag, `unpack` asks in a terminal. With `--no-tui`, `--json` or no terminal it fails and prints the plugin's skills and servers; with `--dry-run` it prints that discovery and exits. `--dry-run` with a selection previews the items without writing config, skills or servers. `--json` prints the result (`bundle`, `items`, `skipped`, `warnings`).
+
+### Choosing what to unpack {#unpack-selection}
+
+Skills and MCP servers are chosen separately. For each, give at most one of:
+
+| Flag | Meaning | Items the plugin adds later |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | Only the named items (include list) | Reported as `new upstream ... (not selected)`; not added |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | Everything except the named items | Added by the next `update` |
+| `--all-skills` / `--all-mcp` | Everything (an exclude list that is empty) | Added by the next `update` |
+| `--no-skills` / `--no-mcp` | None of this kind | Not added |
+
+At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
+
+`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have.
+
+### Ownership and local edits {#unpack-ownership}
+
+An unpacked plugin owns the skills and servers it wrote. Skills are marked in the skill metadata, servers in this machine's plugin state (a project server identical to the plugin's is recognized as owned on a fresh clone).
+
+- A skill or server with the same name that the plugin does not own stops `unpack`. `--force` replaces it; a replaced skill goes to the trash first, so it can be restored.
+- A skill or server edited since the plugin wrote it is skipped by `update` and reported as `modified`. `update --force` overwrites it; an edited skill goes to the trash first.
+- An update that changes what a server runs (its command, args or URL) stops until you confirm it. In a terminal Skillshare asks; otherwise rerun with `--yes`. The confirmation applies to the commit shown, so a source that moved is refused.
+- `skillshare uninstall`, `move`, per-skill `update` and the dashboard's SKILL.md editor refuse an unpacked skill and point back here. To drop one, change the selection with `unpack`.
+
+### Audit {#unpack-audit}
+
+Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else `audit.block_threshold` from the config, else the default. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
+
+### Scope and the `bundles` record {#unpack-bundles}
+
+`unpack` follows `-g` and `-p`; without either it uses project mode when the current directory has a project config, otherwise global. Each unpacked plugin is recorded under `bundles:` in that scope's `config.yaml` (see [`bundles`](../targets/configuration.md#bundles)), and what it wrote is tracked in this machine's state directory.
+
+### Day-to-day commands {#unpack-commands}
+
+| Command | On an unpacked plugin |
+|---|---|
+| `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
+| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing |
+| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours); `--force` removes it too. `--dry-run` previews |
+| `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
+
+`skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).
 
 ## Target support
 
@@ -109,6 +209,7 @@ the CLI exits nonzero when any target fails. Inspect the result before retrying.
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, root `plugin.json`, or Claude manifest accepted by `agy` | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | GitHub Copilot CLI | `.plugin/plugin.json`, `.github/plugin/plugin.json`, Claude manifest, or Agent Plugins root manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
 | Grok Build | `.grok-plugin/plugin.json` or Claude manifest | Import/remove only; native trust required for install | No | Update natively |
+| Muse Code | `.muse-plugin/plugin.json`, Claude or Codex manifest, or Agent Plugins root manifest | Yes | No | Install the refreshed snapshot again; a plugin disabled in Muse stays disabled |
 | Kimi Code | `kimi.plugin.json` or `.kimi-plugin/plugin.json` | Discovery only | No | Not automated |
 | Hermes | `.hermes-plugin/plugin.yaml` | Discovery only | No | Not automated |
 | Devin | `.devin-plugin/plugin.json` | Discovery only | No | Not automated |
@@ -126,7 +227,7 @@ A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs 
 
 ### Another account of an Agent {#accounts}
 
-A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
+A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir` (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
 
 ```yaml
 targets:
@@ -141,6 +242,20 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 An account with [`cli`](/docs/reference/targets/configuration#agent-config-dir) runs that compatible CLI instead, such as `omo` for a Pi account, against the same config directory. A Pi account also sets `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`, which Pi forks read before `PI_CODING_AGENT_DIR`. If the CLI cannot be found, the operation fails; Skillshare does not fall back to the Agent's own.
+
+A Muse account is a plugin target when it has [`data_dir`](/docs/reference/targets/configuration#agent-config-dir). Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which `config_dir` does not cover, so Skillshare runs `muse` with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders above `config_dir` and `data_dir`. A Muse account without `data_dir` gets no plugins, because its Muse would share your own plugin store.
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+If you start that Muse with `XDG_CONFIG_HOME=~/muse-config` and `XDG_DATA_HOME=~/muse-data`, set `config_dir: ~/muse-config/muse` and `data_dir: ~/muse-data/muse`.
+
+When `XDG_DATA_HOME` in the shell running Skillshare points at an account's store, the `muse` target is blocked, since it would manage the account's plugins as yours. Run Skillshare from a shell without it to manage your own Muse plugins.
 
 The account takes the operations of the Agent it belongs to and keeps its own bindings under its own name, so a plugin can be installed in one account and not in the other. Accounts exist in global scope only: a project's plugins belong to the project, not to one account. `--target` and `--from` accept the account name, and the terminal picker and the dashboard's Plugins page list it next to the Agents.
 
@@ -638,7 +753,9 @@ OpenCode v1 registers the managed entry file; v2 registers the package directory
 existing `opencode.jsonc`, preserving comments and unrelated entries. Version 1
 uses `plugin`; version 2 uses `plugins`. `XDG_CONFIG_HOME` and an absolute global
 `OPENCODE_CONFIG` are respected; ambiguous or unsupported overrides are rejected.
-OpenCode must be on PATH so Skillshare can choose the version's schema.
+Skillshare asks the OpenCode CLI for its version to choose the schema: the one
+[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli)
+names, otherwise `opencode` on PATH, otherwise the CLI that OpenCode Desktop bundles.
 A v2 directory package that [`hooks`](./hooks.md) registers in the same `plugins`
 array (`plugins/skillshare-NAME`) belongs to hooks; `plugin list` and
 `plugin import` do not show it.
@@ -709,6 +826,22 @@ no reviewed source for reinstall: after removal, install in the native client an
 sync again. Grok also requires native trust before install/reinstall. Skillshare
 never supplies native trust approval flags.
 
+Muse Code installs the reviewed snapshot with `muse plugins install` and removes it
+with `muse plugins remove`, which keeps the plugin's data folder. Muse reads one
+manifest, in this order: an Agent Plugins root `plugin.json`, `.muse-plugin/plugin.json`,
+`.claude-plugin/plugin.json`, then `.codex-plugin/plugin.json`. Of a Claude or Codex
+package it runs skills, commands, hooks and MCP servers, so a package with none of
+them is not offered to Muse. Skills and commands work once the plugin is installed.
+Hooks, MCP servers and agent definitions stay off until you run
+`muse plugins approve`, which Skillshare never runs, and any change to the package
+sends approved ones back to review. Muse refuses a plugin whose MCP server is not
+stdio or sets `env`; the error names the `muse plugins validate` command that shows
+why. Muse plugin names are lowercase, so a package named otherwise is blocked. When
+Muse already has a plugin of that name installed from a folder of your own, Skillshare
+leaves it alone: it neither installs over it nor removes it. A plugin you disabled in Muse stays disabled after an update,
+or after `manage` or a source change replaces it. Muse plugins are global only, because Muse's project scope still installs into
+your own plugin store.
+
 ## Compatibility and boundaries
 
 - Claude requires its native `.claude-plugin/plugin.json` package.
@@ -753,7 +886,8 @@ never supplies native trust approval flags.
   package in Pi, which it checks against npm. If an
   imported Claude or Codex plugin's native marketplace is gone, sync and update
   skip that target and say so. A new machine requires an explicit local import,
-  even if a marketplace with the same name exists. Restore the marketplace in the Agent, or remove
+  even if a marketplace with the same name exists, unless the binding declares a
+  [native ID](#native-ids). Restore the marketplace in the Agent, or remove
   the target and add the plugin again from its source; Skillshare never moves an
   imported plugin to another source on its own.
 - Skillshare registers one marketplace per managed Claude/Codex plugin, named
@@ -810,7 +944,8 @@ plugins:
 ```
 
 Each machine keeps native IDs, reviewed commits/digests/versions, private Pi
-registration references and pending operations under
+registration references, pending operations and its
+[own selections](#machine-local) under
 `<StateDir>/plugins/<config-path-hash>/state.json` (local format version 1).
 State is keyed by the config's **absolute path**. Moving or renaming a project
 folder or config starts a new state namespace. Previous installs are not
@@ -829,7 +964,8 @@ machine can install a newer commit. A ref change also resolves locally. Set
 `source_ref` to a commit SHA to pin all machines to the same revision.
 Local source paths remain user input and must exist on each machine.
 Native-only targets show **Import required on this machine**: install natively,
-then run `plugin import LOCAL-ID --from TARGET --name NAME` on that machine.
+then run `plugin import LOCAL-ID --from TARGET --name NAME` on that machine, or
+declare a [native ID](#native-ids) so sync installs it.
 Repeating that import records the local ID without rewriting identical intent.
 Importing into an existing source-managed target records only a local receipt;
 other machines keep their source recipe and working installation. Reimporting
@@ -871,6 +1007,56 @@ for OMP, the new source is downloaded and checked first, so when it can't be rea
 the old installation stays as it was. Shared cache and plugin settings are retained. Foreign links, real directories,
 and competing owners still block replacement. If cleanup or installation fails,
 run sync again to retry the remaining local work.
+
+### Native IDs shared across machines {#native-ids}
+
+A Claude or Codex plugin installed from the Agent's own marketplace has the same
+ID on every machine, such as `name@claude-plugins-official`. A binding can declare
+that ID instead of a source, so a new machine installs it natively:
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native` is the Agent's plugin ID, `NAME@MARKETPLACE`. `marketplace` is optional:
+a GitHub `owner/repo` or a Git URL that sync adds the marketplace from when this
+machine does not have it yet. Without it, a machine missing the marketplace
+blocks with a message naming it. A `native` binding has no source fields. A
+Claude binding works in global and project config; a Codex binding is global
+only, since Codex has no project installation.
+
+Skillshare does not review a plugin installed from the Agent's marketplace. Sync
+therefore installs a declared native ID only when it is approved: the terminal
+wizard and the dashboard's Plugins page approve it when you apply the plan they
+showed, and `--no-tui`, `--json` and `sync --all --plugins` skip it with a note
+until you run `skillshare plugin sync --accept-native`. A machine where the
+plugin is already installed records it without running anything.
+
+To write this declaration, install the plugin in the Agent and import it with
+`--share`:
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+The import reads where the marketplace was added from in the Agent's own list and
+replaces the binding's source with `native` and `marketplace`. A marketplace
+added from a local folder or pinned to a ref is refused, because other machines
+cannot add it the same way. A machine that installed the plugin from the old
+source switches to the native install on its next approved sync: the source
+install is removed, then the native ID is installed. Until then it keeps the
+source install. A machine that imported a different ID under the same package
+name switches the same way, and the review lists the removal of that local
+install before the native install. When the marketplace has to be added first,
+the review names the source it is added from. The dashboard's import dialog has
+the same choice as a checkbox.
 
 A local import remains installed when its shared source recipe changes. To switch
 to the shared source recipe on this machine, run:

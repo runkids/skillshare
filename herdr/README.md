@@ -34,7 +34,8 @@ of them, Skillshare copies it once as `<name>-skillshare`, adds the panel to the
 and switches to it. Later mods go into that copy too, even if you went back to the
 original.
 
-For a layout without a standard tab bar and workspace, use the
+Skillshare finds the tab bar by its mod, `tabs` or `sheet-tabs`. For a layout without
+exactly one of those and one workspace, use the
 [manual placement recipe](skillshare-mod/RECIPE.md#add-to-the-existing-window).
 The [complete layout package](skillshare/README.md) is separate and is not required.
 

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { dialogGhost } from '../lib/exitGhost';
+import { topDialog } from '../lib/topDialog';
 
 const maxWidthClass = {
   sm: 'max-w-sm',
@@ -53,11 +54,18 @@ export default function DialogShell({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       // An inner control that used the key (an editor's completion list) keeps the dialog open.
-      if (e.key === 'Escape' && !preventClose && !e.defaultPrevented) onClose();
+      if (e.key !== 'Escape' || preventClose || e.defaultPrevented) return;
+      // Every open dialog hears the key: only the one in front closes, so a dialog opened over
+      // another does not take the one below with it.
+      const top = topDialog();
+      if (top && !top.contains(trapRef.current)) return;
+      // The key is used: a dialog below whose listener runs later, once this one is gone, stays.
+      e.preventDefault();
+      onClose();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [open, preventClose, onClose]);
+  }, [open, preventClose, onClose, trapRef]);
 
   // Prevent background scroll while modal is open
   useEffect(() => {

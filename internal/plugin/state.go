@@ -19,7 +19,12 @@ type declaration struct {
 	Plugin    string `yaml:"plugin,omitempty" json:"plugin,omitempty"`
 	Entry     string `yaml:"entry,omitempty" json:"entry,omitempty"`
 	Imported  bool   `yaml:"imported,omitempty" json:"imported,omitempty"`
-	Sync      *bool  `yaml:"sync,omitempty" json:"-"`
+	// Native is an imported binding's native ID, shared so that a machine without
+	// it installs it from the Agent's own marketplace. Marketplace is where that
+	// marketplace is added from when the machine does not have it yet.
+	Native      string `yaml:"native,omitempty" json:"native,omitempty"`
+	Marketplace string `yaml:"marketplace,omitempty" json:"marketplace,omitempty"`
+	Sync        *bool  `yaml:"sync,omitempty" json:"-"`
 }
 type packageDeclaration struct {
 	Source    string                 `yaml:"source,omitempty"`
@@ -43,6 +48,8 @@ type localBinding struct {
 	Legacy *receipt `json:"legacy,omitempty"`
 	// LegacySeen survives cleanup so unchanged v1 YAML cannot recreate ownership.
 	LegacySeen bool `json:"legacySeen,omitempty"`
+	// Sync is this machine's selection; it overrides the shared declaration's (#1169).
+	Sync *bool `json:"sync,omitempty"`
 }
 type localState struct {
 	Version  int                                `json:"version"`
@@ -52,7 +59,7 @@ type localState struct {
 
 func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
 func (b declaration) runtime() Binding {
-	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported}
+	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
 	if piNpm(b) {
 		r.Source = ""
 	} // Pi's npm contract has no snapshot.
@@ -66,28 +73,38 @@ func (s *Service) operationLockPath() string {
 	return filepath.Join(s.managedRoot(), ".operation.lock")
 }
 
+// agentConfigDir is the config directory a Claude or Codex target's CLI reads: an
+// account's directory, else the one its environment variable names, else ~/.claude
+// or ~/.codex.
+func (s *Service) agentConfigDir(target string) string {
+	if a, ok := s.account(target); ok {
+		return a.Dir
+	}
+	agent := s.agentOf(target)
+	if dir := os.Getenv(accountEnv[agent]); dir != "" {
+		return dir
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "."+agent)
+}
+
 // storeIdentity prevents an old receipt from removing a plugin in a new account.
 func (s *Service) storeIdentity(target string) string {
 	a, account := s.account(target)
 	home, _ := os.UserHomeDir()
 	dir := a.Dir
 	agent := s.agentOf(target)
+	if account && agent == "muse" {
+		dir = a.DataDir
+	}
 	if !account {
 		switch agent {
 		case "pi":
 			dir, _ = s.piSettingsPath(target)
 		case "opencode":
 			dir, _ = s.openCodeConfigPath(target)
-		case "claude":
-			dir = os.Getenv(accountEnv[agent])
-			if dir == "" {
-				dir = filepath.Join(home, ".claude")
-			}
-		case "codex":
-			dir = os.Getenv(accountEnv[agent])
-			if dir == "" {
-				dir = filepath.Join(home, ".codex")
-			}
+		case "claude", "codex":
+			dir = s.agentConfigDir(target)
 		case "omp":
 			dir = ompPluginRoot(home, "omp") + "\x00" + ompDefaultCacheRoot()
 		case "rex":
@@ -96,6 +113,8 @@ func (s *Service) storeIdentity(target string) string {
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":
 			dir = herdrHome()
+		case "muse":
+			dir = museDataDir()
 		default:
 			dir = home
 		}
@@ -178,12 +197,21 @@ func (s *Service) compose(d *document) {
 				imported := r.Binding.Imported || r.Binding.Source == "" && r.Intent == (declaration{Imported: true}).fingerprint()
 				b.Imported = decl.Imported || imported
 				b.ImportRetained = imported && !decl.Imported && r.Intent != decl.fingerprint()
-				b.Cleanup = !imported && r.Intent != decl.fingerprint() && (r.Binding.Source != decl.Source || r.Binding.Plugin != decl.Plugin || r.Binding.Entry != decl.Entry || decl.Imported)
+				b.Cleanup = !imported && r.Intent != decl.fingerprint() && (r.Binding.Source != decl.Source || r.Binding.Plugin != decl.Plugin || r.Binding.Entry != decl.Entry || decl.Imported) ||
+					// A local import of another ID gives way to a declared native ID, as a source install does.
+					imported && decl.Native != "" && r.Binding.ID != "" && r.Binding.ID != decl.Native
 				b.ContextChanged = r.Store != s.storeIdentity(target)
-				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 				if local.Pending != nil && local.Pending.Intent == decl.fingerprint() {
 					b.Pending = local.Pending.Action
 				}
+			}
+			b.MachineLocal = local.Sync != nil
+			if b.MachineLocal {
+				shared := b.Selected()
+				b.Sync, b.SharedSync = local.Sync, &shared
+			}
+			if r != nil {
+				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 			}
 			pack.Bindings[target] = b
 		}
@@ -242,8 +270,9 @@ func (d *document) manageRecipe(name, target string) (declaration, bool) {
 	}
 	if decl.Imported || decl.Source == "" {
 		pack := d.intent[name]
-		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry, Sync: decl.Sync}
+		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
 	}
+	decl.Sync = b.Sync
 	// An npm package offers no manage: Pi installs it from npm, and OMP's copy is its own add.
 	return decl, decl.Source != "" && !isNpmSource(decl.Source)
 }
@@ -269,6 +298,17 @@ func (s *Service) saveState(d *document) error {
 	if !bytes.Equal(current, d.stateRaw) {
 		return fmt.Errorf("plugin local state changed; preview again")
 	}
+	// A selection lasts only as long as its shared target: once the target leaves
+	// shared config, by a remove here or on another machine, the next write drops
+	// it, so a later re-add follows shared config (#1169).
+	for name, targets := range d.state.Bindings {
+		for target, local := range targets {
+			if _, declared := d.intent[name].Bindings[target]; local.Sync != nil && !declared {
+				local.Sync = nil
+				d.putLocal(name, target, local)
+			}
+		}
+	}
 	data, err := json.MarshalIndent(d.state, "", "  ")
 	if err != nil {
 		return err
@@ -287,7 +327,7 @@ func (s *Service) saveState(d *document) error {
 	return nil
 }
 func (d *document) putLocal(name, target string, b localBinding) {
-	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen {
+	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen && b.Sync == nil {
 		delete(d.state.Bindings[name], target)
 		if len(d.state.Bindings[name]) == 0 {
 			delete(d.state.Bindings, name)
@@ -444,7 +484,7 @@ func (s *Service) sourceChange(ctx context.Context, name, target string, decl de
 
 // sourceChangeReplacing is sourceChange for a target whose current binding is being removed.
 func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string, decl declaration, all bool, cleanup *ompRemoval, replacing string) (Change, error) {
-	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
+	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing, reconciling: true}, cleanup)
 	if err != nil {
 		return sourceChangeFailure(name, target, all, err)
 	}
@@ -489,8 +529,16 @@ func sourceChangeFailure(name, target string, all bool, err error) (Change, erro
 
 // Prepare the replacement before scheduling cleanup, so a failed batch target
 // keeps its existing local installation and cleanup receipt.
-func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name, target string, decl declaration, declared bool, removal Change) ([]Change, error) {
+func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name, target string, decl declaration, declared bool, removal Change, h Host) ([]Change, error) {
 	changes := []Change{removal}
+	if r.Action != "remove" && declared && decl.Native != "" && (decl.Sync == nil || *decl.Sync) {
+		// The native install replaces the previous one; one not yet approved keeps it.
+		c := s.nativeChange(name, target, decl, Binding{Sync: decl.Sync}, h, r)
+		if c.Action != "install" && c.Action != "import" {
+			return []Change{c}, nil
+		}
+		return append(changes, c), nil
+	}
 	if r.Action != "remove" && declared && (decl.Sync == nil || *decl.Sync) && !decl.Imported {
 		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), removal.ompRemoval)
 		if err != nil {
@@ -502,6 +550,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		if c.Failed {
 			return []Change{c}, nil
 		}
+		c.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, removal.ID)
 		changes = append(changes, c)
 	}
 	return changes, nil
@@ -547,6 +596,7 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 			return nil, err
 		}
 		install = s.prepareChange(ctx, r, d, host, install, removal.ompRemoval)
+		install.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, b.ID)
 		if install.Action != "blocked" && install.Action != "skip" {
 			changes = append(changes, removal)
 		}

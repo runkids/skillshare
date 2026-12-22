@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -20,6 +21,7 @@ type analyzeOptions struct {
 	json       bool
 	noTUI      bool
 	filter     string
+	failOn     ssync.LintSeverity // exit 1 on lint issues at or above it; empty means never
 }
 
 type analyzeSkillEntry struct {
@@ -41,6 +43,7 @@ type analyzeSkillEntry struct {
 	targetNames []string
 	description string
 	displayName string // see ssync.SkillLabel; empty means Name
+	manualOnly  bool   // disable-model-invocation: true, which some Agents leave out of the listing
 }
 
 // label is the name text output shows; Name stays the identity in JSON.
@@ -67,12 +70,15 @@ type analyzeTargetEntry struct {
 
 type analyzeOutput struct {
 	Targets []analyzeTargetEntry `json:"targets"`
+	// SkillListing names the targets whose listing is over their Agent's own limit.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
 	// MCP is per MCP target, a list separate from the skill targets above.
 	MCP *mcpToolCostsJSON `json:"mcp,omitempty"`
 }
 
 type analyzeLoadResult struct {
 	targets []analyzeTargetEntry
+	listing []listing.Warning // targets over their Agent's listing limit
 	err     error
 }
 
@@ -143,6 +149,18 @@ func parseAnalyzeArgs(args []string) (*analyzeOptions, bool, error) {
 			if opts.filter == "" {
 				return nil, false, fmt.Errorf("--filter requires a non-empty value")
 			}
+		case arg == "--fail-on":
+			if i+1 >= len(args) {
+				return nil, false, fmt.Errorf("--fail-on requires a value")
+			}
+			i++
+			if err := setAnalyzeFailOn(opts, args[i]); err != nil {
+				return nil, false, err
+			}
+		case strings.HasPrefix(arg, "--fail-on="):
+			if err := setAnalyzeFailOn(opts, strings.TrimPrefix(arg, "--fail-on=")); err != nil {
+				return nil, false, err
+			}
 		case arg == "--help" || arg == "-h":
 			return nil, true, nil
 		case strings.HasPrefix(arg, "-"):
@@ -157,11 +175,111 @@ func parseAnalyzeArgs(args []string) (*analyzeOptions, bool, error) {
 	if opts.targetName != "" {
 		opts.verbose = true
 	}
+	if opts.failOn != "" {
+		opts.noTUI = true // a gate reports and exits
+	}
 	return opts, false, nil
 }
 
+func setAnalyzeFailOn(opts *analyzeOptions, raw string) error {
+	switch severity := ssync.LintSeverity(raw); severity {
+	case ssync.LintError, ssync.LintWarning:
+		opts.failOn = severity
+		return nil
+	}
+	return fmt.Errorf("--fail-on must be error or warning")
+}
+
+// lintFailure is one skill that fails the --fail-on gate.
+type lintFailure struct {
+	name   string
+	issues []ssync.LintIssue
+}
+
+// lintFailures lists the skills --fail-on rejects. It checks every skill in
+// the source, so a skill that reaches no target still counts; with a target
+// named it checks that target's skills. --filter narrows both.
+func lintFailures(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEntry, opts *analyzeOptions) []lintFailure {
+	if opts.failOn == "" {
+		return nil
+	}
+	lower := strings.ToLower(opts.filter)
+	var failures []lintFailure
+	add := func(name string, issues []ssync.LintIssue) {
+		var failing []ssync.LintIssue
+		for _, issue := range issues {
+			if ssync.LintSeverityAtLeast(issue.Severity, opts.failOn) {
+				failing = append(failing, issue)
+			}
+		}
+		if len(failing) > 0 {
+			failures = append(failures, lintFailure{name: name, issues: failing})
+		}
+	}
+	if opts.targetName != "" {
+		for _, entry := range entries {
+			for _, s := range entry.Skills {
+				if skillMatchesFilter(s, lower) {
+					add(s.label(), s.LintIssues)
+				}
+			}
+		}
+	} else {
+		for _, s := range discovered {
+			if !s.Disabled && strings.Contains(strings.ToLower(s.RelPath), lower) {
+				add(s.RelPath, s.LintIssues)
+			}
+		}
+	}
+	slices.SortFunc(failures, func(a, b lintFailure) int { return cmp.Compare(a.name, b.name) })
+	return failures
+}
+
+// lintGateError is the error --fail-on exits with, or nil when the gate passes.
+func lintGateError(failures []lintFailure, opts *analyzeOptions) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	level := "errors"
+	if opts.failOn == ssync.LintWarning {
+		level = "warnings or errors"
+	}
+	verb := "have"
+	if len(failures) == 1 {
+		verb = "has"
+	}
+	return fmt.Errorf("%s %s lint %s (--fail-on %s)", plural(len(failures), "skill"), verb, level, opts.failOn)
+}
+
+// reportLintFailures prints the issues behind a failed gate and returns its error.
+func reportLintFailures(failures []lintFailure, opts *analyzeOptions) error {
+	err := lintGateError(failures, opts)
+	if err == nil {
+		return nil
+	}
+	ui.Section("Lint issues")
+	labels := make([]string, len(failures))
+	for i, f := range failures {
+		labels[i] = f.name
+	}
+	width := ui.RowWidth(labels...)
+	for _, f := range failures {
+		for i, issue := range f.issues {
+			mark, label := ui.MarkWarn, ""
+			if issue.Severity == ssync.LintError {
+				mark = ui.MarkFail
+			}
+			if i == 0 {
+				label = f.name
+			}
+			ui.Row(mark, label, issue.Message, width)
+		}
+	}
+	return err
+}
+
 func cmdAnalyze(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--filter")
+	mode, rest, err := parseModeArgs(args, "--filter", "--fail-on")
 	if err != nil {
 		return err
 	}
@@ -196,6 +314,7 @@ func printAnalyzeHelp() {
 			{"-g, --global", "Analyze global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON"},
 			{"--filter <text>", "Filter skills by name/path (case-insensitive substring)"},
+			{"--fail-on <severity>", "Exit 1 when a skill has lint issues at or above error or warning"},
 			{"--no-tui", "Disable interactive TUI"},
 		}},
 		helpExamples(
@@ -204,6 +323,7 @@ func printAnalyzeHelp() {
 			helpRow{"skillshare analyze claude", "Details for claude target"},
 			helpRow{"skillshare analyze --json", "JSON output"},
 			helpRow{"skillshare analyze --filter api", "Show only skills matching \"api\""},
+			helpRow{"skillshare analyze --fail-on error", "Fail a CI check on lint errors"},
 			helpRow{"skillshare analyze -p", "Project mode"},
 		),
 	)
@@ -217,7 +337,7 @@ func runAnalyze(opts *analyzeOptions) error {
 	}
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, cfg) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), cfg.SkillsWalk())
+			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.SkillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -226,22 +346,22 @@ func runAnalyze(opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, cfg.Targets, "", false)
-			return analyzeLoadResult{targets: entries}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false, nil)}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
-	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
+	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
 }
 
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
-func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
 	}
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, walk)
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, ignorePatterns, walk)
 	if err != nil {
 		if sp != nil {
 			sp.Fail("Analysis failed")
@@ -260,10 +380,19 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		}
 		return nil
 	}
-	if len(discovered) == 0 {
-		if sp != nil {
-			sp.Stop()
+	// A target folder can hold skills of its own, so an empty source does not
+	// mean there is nothing to report or lint.
+	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
+	if sp != nil {
+		sp.Stop()
+	}
+	if err != nil {
+		if opts.json {
+			return writeJSONError(err)
 		}
+		return err
+	}
+	if len(discovered) == 0 && len(entries) == 0 {
 		if opts.json {
 			out := &analyzeOutput{}
 			if wantMCP {
@@ -277,43 +406,48 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		}
 		return nil
 	}
-
-	if sp != nil {
-		sp.Stop()
-	}
-
-	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
-	if err != nil {
-		if opts.json {
-			return writeJSONError(err)
+	// A named target is counted with the targets that read the same logs, so it can
+	// name those that counted the same loads. One whose skills cannot be listed, or
+	// that has none, counts nothing.
+	counted := entries
+	if opts.targetName != "" {
+		for _, other := range usage.SharingLogs(opts.targetName, targets, projectRoot) {
+			if other == opts.targetName {
+				continue
+			}
+			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil {
+				counted = append(counted, more...)
+			}
 		}
-		return err
 	}
-	attachUsage(entries, targets, projectRoot, false)
+	attachUsage(counted, targets, projectRoot, false)
+	entries = counted[:len(entries)]
+	failures := lintFailures(discovered, entries, opts)
 
 	if opts.json {
+		gateErr := lintGateError(failures, opts)
 		if opts.filter != "" && len(entries) > 0 {
 			entry := entries[0]
 			total := len(entry.Skills)
 			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
 			entry.Skills = matched
 			summarizeUsage(&entry)
-			return writeJSON(&analyzeFilteredOutput{
+			return writeJSONResult(&analyzeFilteredOutput{
 				Usage:           entry.Usage,
 				Filter:          opts.filter,
 				MatchedCount:    len(matched),
 				TotalCount:      total,
 				FilteredSummary: summary,
 				Skills:          matched,
-			})
+			}, gateErr)
 		} else if opts.filter != "" {
-			return writeJSON(&analyzeFilteredOutput{Filter: opts.filter})
+			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Targets: entries}
+		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
-		return writeJSON(out)
+		return writeJSONResult(out, gateErr)
 	}
 
 	if opts.filter != "" {
@@ -337,7 +471,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		if wantMCP {
 			printAnalyzeMCP(mcpScope, budget.MCPToolThreshold())
 		}
-		return nil
+		return reportLintFailures(failures, opts)
 	}
 	printAnalyze(entries, opts.verbose)
 
@@ -345,11 +479,17 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		fmt.Println()
 		printBudgetWarning(violations, false)
 	}
+	if opts.filter == "" {
+		if listingWarnings := checkListing(entries, targets, projectRoot != "", nil); len(listingWarnings) > 0 {
+			fmt.Println()
+			printListingWarning(listingWarnings)
+		}
+	}
 
 	if wantMCP {
 		printAnalyzeMCP(mcpScope, budget.MCPToolThreshold())
 	}
-	return nil
+	return reportLintFailures(failures, opts)
 }
 
 // printAnalyzeMCP lists the MCP targets' tool definitions after the skill targets.
@@ -416,6 +556,7 @@ func buildAnalyzeEntries(
 				targetNames:       s.Targets,
 				description:       s.Description,
 				displayName:       ssync.SkillLabel(name, target, s),
+				manualOnly:        s.ManualOnly,
 			})
 		}
 
@@ -494,11 +635,18 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 	if unused != "" {
 		unusedLabel = fmt.Sprintf("Not used in %d days", e.Usage.Days)
 	}
-	width := ui.RowWidth("Always loaded", "On-demand max", unusedLabel)
+	sharedLabel := ""
+	if e.Usage != nil && len(e.Usage.Shared) > 0 {
+		sharedLabel = "Also counted for"
+	}
+	width := ui.RowWidth("Always loaded", "On-demand max", unusedLabel, sharedLabel)
 	ui.Row(ui.MarkNone, "Always loaded", formatTokensStr(e.AlwaysLoaded.EstimatedTokens)+" tokens", width)
 	ui.Row(ui.MarkNone, "On-demand max", formatTokensStr(e.OnDemandMax.EstimatedTokens)+" tokens", width)
 	if unused != "" {
 		ui.Row(ui.MarkNone, unusedLabel, unused, width)
+	}
+	if sharedLabel != "" {
+		ui.Row(ui.MarkNone, sharedLabel, strings.Join(e.Usage.Shared, ", "), width)
 	}
 	if !showTopN || len(e.Skills) == 0 {
 		return

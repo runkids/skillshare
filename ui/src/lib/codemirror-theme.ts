@@ -18,7 +18,7 @@ const handEditorTheme = EditorView.theme({
     caretColor: 'var(--ink)',
     padding: '10px 0',
   },
-  '.cm-cursor': {
+  '.cm-cursor, .cm-dropCursor': {
     borderLeftColor: 'var(--ink)',
     borderLeftWidth: '2px',
   },

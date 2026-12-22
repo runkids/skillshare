@@ -191,7 +191,7 @@ If the source file does not exist yet, the source line ends with `(not found)` a
 
 ### `extras list`
 
-List all configured extras and their sync status. Launches an interactive TUI by default.
+List all configured extras and their sync status. Launches an interactive TUI by default. In global mode the list also includes the extras a project declares in [`projects`](/docs/reference/targets/configuration#projects), named `<project>@<extra>`. The TUI edits them like any other: `e` changes a target's mode or flatten setting and `d` removes the extra and takes the files it delivered out of the project folder. See [Extras of a project](#project-extras).
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -201,7 +201,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | Flag | Description |
 |------|-------------|
-| `--json` | JSON output (includes `source_type`: `per-extra` / `extras_source` / `default`, and a per-target `extension` field when set) |
+| `--json` | JSON output (includes `source_type`: `per-extra` / `extras_source` / `default`, a per-target `extension` field when set, and `project` for an extra a project declares) |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `--project, -p` | Use project-mode extras (`.skillshare/`) |
 | `--global, -g` | Use global extras (`~/.config/skillshare/`) |
@@ -230,7 +230,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 For a [single-file extra](#single-file-extras), the source and each target show the full file path instead of the directory.
 
-A synced row shows only its icon, path, and mode; non-synced rows append a status word (`drift`, `modified`, `not synced`, `no source`). Targets with a transform extension are labeled `extension: <name>` in place of the sync mode (their underlying mode is always `copy`).
+A synced row shows only its icon, path, and mode; non-synced rows append a status word (`drift`, `modified`, `not synced`, `no source`, or `holds files skillshare did not place` for a `symlink` target folder that `--force` will not replace; the list then says to move those files out). Targets with a transform extension are labeled `extension: <name>` in place of the sync mode (their underlying mode is always `copy`).
 
 ### `extras source`
 
@@ -293,6 +293,8 @@ skillshare extras <name> --help
 | `--project, -p` | Use project-mode extras (`.skillshare/`) |
 | `--global, -g` | Use global extras (`~/.config/skillshare/`) |
 
+Every command here also takes `<project>@<extra>` for an [extra of a project](#project-extras), with target paths relative to the project folder.
+
 **Examples:**
 
 ```bash
@@ -334,9 +336,12 @@ Remove an extra from configuration.
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 Source files are kept. Directory extras leave synced targets in place. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+
+`--prune` applies to an [extra of a project](#project-extras) only: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
 ### `extras collect`
 
@@ -371,6 +376,31 @@ skillshare extras collect rules --force
 
 ---
 
+## Extras of a project {#project-extras}
+
+An extra declared inside a [`projects`](/docs/reference/targets/configuration#projects) entry is addressed as `<project>@<extra>`, where `<project>` is the project's name, in every command above and in the dashboard. They are managed from the global config: with `-p`, or inside a folder that has `.skillshare/`, a `<project>@<extra>` name fails and tells you to use `-g`. An unknown project fails with `project not found`.
+
+```bash
+# A directory extra: its target is relative to the project folder
+skillshare extras init app@rules --target .claude/rules
+
+# A single-file extra with no --target delivers to the project folder
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **Where it is saved.** The edit goes to the place that declares the project: `config.yaml`, or this machine's registry for a project kept on this machine only. The result is checked like any project edit, plus the file-ownership checks other extras get.
+- **Target paths** are relative to the project folder, and `.` is the folder itself. An absolute path inside the folder is stored relative. A path that leaves the folder, such as `../x`, is refused and names the folder. Existing targets can be named by either form.
+- **Source.** A directory extra created without `--source` gets `source: projects/<project>/<extra>` under the extras source, so two directory extras never share the project's whole folder. A single-file extra keeps the project's default folder, `projects/<project>`. A relative `--source` resolves against the extras source.
+- **The last target stays.** An extra with no `targets` delivers to the folder, so `--remove-target` refuses the last one; remove the extra instead. A directory extra cannot use `symlink` mode on the folder itself.
+- **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. Without it the files stay. A project whose folder is missing can still be edited.
+- In the dashboard, a project's extras are edited on its page, in the **Extras** tab: **Add extra**, **Edit target**, **Edit extra** (rename only; nothing moves on disk) and **Remove**, which offers to take the delivered files out of the project folder. The **Extras** page lists them and links to that tab.
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -385,7 +415,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 

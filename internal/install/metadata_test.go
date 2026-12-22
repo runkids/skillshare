@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 	"time"
@@ -335,6 +336,41 @@ func TestMetadataStore_SetFromSource(t *testing.T) {
 	}
 	if !store.Has("review") {
 		t.Error("entry not stored")
+	}
+}
+
+// SetSource drops every baseline of the old source and keeps the installed copy's.
+func TestMetadataEntry_SetSource(t *testing.T) {
+	const zip = "https://host/pack.zip#skill=brief"
+	installed := time.Unix(100, 0).UTC()
+	for _, to := range []string{zip, "https://host/new.zip#skill=brief", "https://github.com/team/repo/brief", t.TempDir()} {
+		e := &MetadataEntry{Source: zip, Type: "archive-subdir", Subdir: "brief", ContentHash: "old-content",
+			RepoURL: "https://old/repo.git", Version: "abcdef0", Commit: "abcdef0123456789abcdef0123456789abcdef01",
+			TreeHash: "old-tree", Branch: "main", Layout: LayoutDirectory, InstalledAt: installed,
+			FileHashes: map[string]string{"SKILL.md": "sha256:1"}}
+		before := *e
+		target, err := ParseSource(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.SetSource(target)
+		if to == zip {
+			if !reflect.DeepEqual(*e, before) {
+				t.Errorf("same source changed the entry: %+v", e)
+			}
+			continue
+		}
+		wantRepo := ""
+		if target.IsGit() {
+			wantRepo = target.CloneURL
+		}
+		if e.Source != to || e.Type != target.MetaType() || e.RepoURL != wantRepo || e.Subdir != target.Subdir || e.ContentHash != "" ||
+			e.Version != "" || e.TreeHash != "" || e.Commit != target.Commit || e.Branch != target.Branch || e.Layout != "" {
+			t.Errorf("%s: kept the old source's provenance: %+v", to, e)
+		}
+		if !e.InstalledAt.Equal(installed) || !reflect.DeepEqual(e.FileHashes, before.FileHashes) {
+			t.Errorf("%s: reset the installed baseline", to)
+		}
 	}
 }
 
@@ -674,5 +710,63 @@ func TestWriteMetaToStore_SameFiles(t *testing.T) {
 				t.Fatalf("version = %q, want %q", got, tc.wantVersion)
 			}
 		})
+	}
+}
+
+func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("frontend/skill-a", &MetadataEntry{Source: "github.com/org/repo", Group: "frontend"})
+	store.SetTargetOverride("frontend/skill-a", []string{"claude"})
+	store.SetTargetOverride("frontend/skill-b", []string{})
+	store.SetTargetOverride("frontend-other/skill-c", []string{"cursor"})
+
+	store.MovePath("frontend", "archive/frontend")
+
+	gotA, okA := store.TargetOverrides["archive/frontend/skill-a"]
+	if !okA || len(gotA) != 1 || gotA[0] != "claude" {
+		t.Fatalf("archive/frontend/skill-a override = %v (ok=%v), want [claude]", gotA, okA)
+	}
+	gotB, okB := store.TargetOverrides["archive/frontend/skill-b"]
+	if !okB || gotB == nil || len(gotB) != 0 {
+		t.Fatalf("archive/frontend/skill-b override = %#v (ok=%v), want non-nil empty slice", gotB, okB)
+	}
+	if _, stale := store.TargetOverrides["frontend/skill-a"]; stale {
+		t.Fatal("old override frontend/skill-a was not removed")
+	}
+	if gotC := store.TargetOverrides["frontend-other/skill-c"]; len(gotC) != 1 || gotC[0] != "cursor" {
+		t.Fatalf("unrelated override modified: %v", gotC)
+	}
+
+	// Self-move must be a no-op rather than deleting AuditAccepted/TargetOverrides.
+	self := NewMetadataStore()
+	self.AuditAccepted = map[string][]string{"a/sub": {"rule-1"}}
+	self.SetTargetOverride("a/sub", []string{"claude"})
+	self.MovePath("a/sub", "a/sub")
+	if len(self.AuditAccepted["a/sub"]) != 1 || len(self.TargetOverrides["a/sub"]) != 1 {
+		t.Fatalf("self-move dropped records: audit=%v overrides=%v", self.AuditAccepted, self.TargetOverrides)
+	}
+
+	// Overlapping prefix move must preserve nested entries deterministically.
+	for range 50 {
+		ov := NewMetadataStore()
+		ov.AuditAccepted = map[string][]string{
+			"a/sub":     {"r1"},
+			"a/sub/sub": {"r2"},
+		}
+		ov.SetTargetOverride("a/sub", []string{"t1"})
+		ov.SetTargetOverride("a/sub/sub", []string{"t2"})
+		ov.MovePath("a/sub", "a")
+		if got := ov.AuditAccepted["a"]; len(got) != 1 || got[0] != "r1" {
+			t.Fatalf("overlap audit[a] = %v, want [r1]", got)
+		}
+		if got := ov.AuditAccepted["a/sub"]; len(got) != 1 || got[0] != "r2" {
+			t.Fatalf("overlap audit[a/sub] = %v, want [r2]", got)
+		}
+		if got := ov.TargetOverrides["a"]; len(got) != 1 || got[0] != "t1" {
+			t.Fatalf("overlap override[a] = %v, want [t1]", got)
+		}
+		if got := ov.TargetOverrides["a/sub"]; len(got) != 1 || got[0] != "t2" {
+			t.Fatalf("overlap override[a/sub] = %v, want [t2]", got)
+		}
 	}
 }

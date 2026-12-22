@@ -8,6 +8,18 @@ sidebar_position: 3
 
 Tracked repo 的代理专属副本代表较少的逻辑 Skill 时，安装会显示 `Found N skills, M variants`。所有实体变体都会保留在 Source；merge/copy Sync 会选择符合代理的指令。
 
+### HTTPS 归档 {#https-zip-archives}
+
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
+
+URL 路径必须以 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 结尾；格式由下载的内容决定，因此 URL 可以用任一扩展名对应任一格式。归档沿用常规的技能发现、选择（`-s`、`--name`、`--into`）和安全审计。下载上限为 10 MiB，解压上限为 25 MiB 和 1,000 个条目；可用[环境变量](../appendix/environment-variables.md#archive-limits)提高这些上限。包含不安全路径、链接或 `.git` 条目的归档会被拒绝。取自 URL 或归档成员的默认名称会转换为有效的技能名称（`brief-1.0.0` 变为 `brief-1-0-0`）。
+
+元数据记录 URL、以 `#skill=<path>` 表示的所选成员，以及所安装文件的整体哈希。[`check`](./check.md) 和 [`update`](./update.md) 会对重新下载的成员文件计算同样的哈希并比较，因此重新打包的归档或其他成员的变更不算更新。归档源仅安装技能，不支持 Git 跟踪或引用；以新文件名发布的版本需从其新 URL 安装。
+
+含查询参数（`?…`）的 URL，例如签名下载链接，可能带有令牌，因此绝不会写入元数据或项目配置。技能仍会安装并显示警告，成为不受管理的副本：该路径原有的记录或项目配置条目会被移除，`check` 和 `update` 会跳过它，dashboard 也不会把这类 URL 保存为技能的来源。要更新时，请用 `--force` 并带上相同的 `--name` 和 `--into` 重新安装该 URL。
+
 ## 概述
 
 ```mermaid
@@ -332,7 +344,7 @@ skillshare sync
 skillshare install anthropics/skills --json
 ```
 
-仅使用 JSON 输出会保留已有的 skill 和 agent。覆盖时请显式添加 `--force`。`skipped` 数组报告因重复检查而跳过的名称；其他冲突会返回 `error` 或列在 `failed` 中。`skills` 数组仅包含已安装的名称。
+仅使用 JSON 输出会保留已有的 skill 和 agent。覆盖时请显式添加 `--force`。`skipped` 数组报告因重复检查而跳过的名称；其他冲突会返回 `error` 或列在 `failed` 中。`skills` 数组仅包含已安装的名称。找不到也无法创建项目时（例如在没有项目的文件夹中运行 `install -p --dry-run`），只输出 `{"error": "..."}`。
 
 对明确指定、非跟踪的 skill 来源，加上 `--dry-run --json` 可取得 `planned` 数组，包含 `{name, path}`，不会安装。名称是 CLI 的安装名称；Git 路径相对于仓库根目录（包含选取的子目录），本地 skill 使用 `.`。列表遵循发现、`.skillignore` 和选择规则；JSON 模式未指定筛选条件时会全选。`skills` 仍只报告已安装名称，在 dry-run 中保持空数组。发现后没有选中的 skill 时返回 `planned: []`；跟踪与配置文件安装不提供此字段。 现有目标和跨路径的重复安装不会阻止此只读预览。
 
@@ -464,7 +476,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` 仅在安装解析为单个 Skill 时有效。
 在 `--track` 模式下，自定义名称会作为 tracked repo 目录存储（自动加上 `_` 前缀），且不能包含路径分隔符或 `..`。
-`--track` 也接受本地路径，前提是该路径是 git 仓库的根目录（会像 `file:///path` 一样被 clone）；其他本地文件夹请不要加 `--track` 安装。使用 `--track --force` 时，只有在新的 clone 成功后才会替换现有的 tracked repo，因此重新安装失败时旧的 repo 会保留；若本地来源（路径或 `file://` URL）就是该 tracked repo 或位于其中，会被拒绝。
+`--track` 也接受本地路径，前提是该路径是 git 仓库的根目录（会像 `file:///path` 一样被 clone）；其他本地文件夹请不要加 `--track` 安装。使用 `--track --force` 时，只有在新的 clone 成功后才会替换现有的 tracked repo，因此重新安装失败时旧的 repo 会保留；若本地来源（路径或 `file://` URL）就是该 tracked repo 或位于其中，会被拒绝。从子目录安装的 tracked repo 只包含该子目录；跟踪同一仓库的另一个子目录会被拒绝，而不是当作已安装而跳过（参见 [Tracked Repositories](../../understand/tracked-repositories.md#installing-a-tracked-repo)）。
 
 ```bash
 # ✅ 单个 Skill（可行）

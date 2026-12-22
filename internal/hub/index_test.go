@@ -130,6 +130,8 @@ func TestBuildIndex_DescriptionVariants(t *testing.T) {
 		wantTags    []string
 	}{
 		{"name: test\ndescription: Simple text", "Simple text", nil},
+		{"name: test\nDESCRIPTION: Uppercase key", "Uppercase key", nil},
+		{"name: test\ndescription: Description: builds release notes", "Description: builds release notes", nil},
 		{"name: test\ndescription: \"Quoted text\"", "Quoted text", nil},
 		{"name: test\ndescription: 'Single quoted'", "Single quoted", nil},
 		{"name: test\ndescription: |", "", nil},

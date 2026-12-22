@@ -996,6 +996,25 @@ func TestHandleExtrasDiff_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 	}
 }
 
+// A real folder that holds the user's own files is reported as such, since
+// force does not replace it.
+func TestBuildExtrasDiffItems_SymlinkModeFolderWithOwnFiles(t *testing.T) {
+	sourceDir := t.TempDir()
+	targetDir := filepath.Join(t.TempDir(), "rules")
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("# Mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "symlink", false, "")
+	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "holds files skillshare did not place"}}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("got %+v, want %+v", items, want)
+	}
+}
+
 func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
 	sourceDir := t.TempDir()
 	targetDir := filepath.Join(t.TempDir(), "rules")

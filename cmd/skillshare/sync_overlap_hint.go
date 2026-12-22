@@ -17,18 +17,27 @@ import (
 // share a folder with different settings undo each other's sync, so they get
 // a specific line and the command to keep one; any other overlap keeps the
 // brief line pointing at `doctor`.
-func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, isProject, jsonOutput bool, defaultMode string, discovered []sync.DiscoveredSkill) {
+// projectRoot is "" in global mode.
+func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, projectRoot string, jsonOutput bool, defaultMode string, discovered []sync.DiscoveredSkill) {
 	if jsonOutput {
 		return
 	}
-	conflicts, rest := sync.TargetFolderConflicts(targets, isProject, defaultMode, sync.HarmlessOverlap(targets, defaultMode, discovered))
-	printSyncFolderConflicts(conflicts, rest, isProject, targets, projects)
+	conflicts, rest := sync.TargetFolderConflicts(targets, defaultMode, sync.PathOverlaps(targets, projectRoot, defaultMode, discovered))
+	printSyncFolderConflicts(conflicts, rest, projectRoot != "", targets, projects)
 }
 
 // printSyncFolderConflicts renders prepared diagnostics without rediscovering targets.
 func printSyncFolderConflicts(conflicts []config.SkillsFolderConflict, rest int, isProject bool, targets map[string]config.TargetConfig, projects map[string]config.ManagedProject) {
 	for _, c := range conflicts {
-		ui.Warning("%s sync skills to %s with different settings, so each sync undoes the other", joinAnd(c.Targets), shortenPath(c.Path))
+		if c.KeepWritesNoSkills {
+			verb := "links"
+			if len(c.Stop) > 1 {
+				verb = "link"
+			}
+			ui.Warning("%s syncs no skills to %s, so each sync prunes what %s %s there", c.Keep, shortenPath(c.Path), joinAnd(c.Stop), verb)
+		} else {
+			ui.Warning("%s sync skills to %s with different settings, so each sync undoes the other", joinAnd(c.Targets), shortenPath(c.Path))
+		}
 		for _, name := range c.Stop {
 			fmt.Println(ui.DimText("  keep one: " + skillsOffCommand(name, isProject, targets, projects)))
 		}

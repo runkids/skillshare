@@ -7,7 +7,6 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/projects"
-	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -16,7 +15,7 @@ type projectScanRow struct {
 	projects.ScanRow
 	Sync   *projectSyncJSON `json:"sync,omitempty"`
 	Error  string           `json:"error,omitempty"`
-	synced *ssync.ExecuteResult
+	synced *projectSyncRun
 }
 
 type projectScanJSON struct {
@@ -37,6 +36,10 @@ func runProjectScan(o projectOptions, cfg *config.Config, service *projects.Serv
 	result := projectResult{Result: scan.Result}
 	for _, w := range scan.Warnings {
 		result.Warnings = append(result.Warnings, w.String())
+	}
+	// Every folder the scan registers gets these settings; a skipped one keeps its own.
+	if slices.ContainsFunc(scan.Rows, func(row projects.ScanRow) bool { return row.Result != projects.ScanSkipped }) {
+		result.Warnings = append(result.Warnings, noProjectAgentsWarning(entry)...)
 	}
 	if !o.dryRun && result.Registration == "updated" {
 		logProject(cfg, "project", "add", root, "ok", nil, start, map[string]any{"scan": o.values["--scan"], "added": scan.Added()})

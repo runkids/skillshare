@@ -47,10 +47,21 @@ export interface PluginRequest {
   names?: string[];
   targets?: PluginTarget[];
   from?: PluginTarget;
+  /** Record an import's native ID in shared config, so other machines install it natively. */
+  share?: boolean;
+  /** Let sync install a declared native ID, which comes from the Agent's own marketplace. */
+  acceptNative?: boolean;
+  /** With enable or disable: save the selection for this machine only, not in shared config. */
+  machineLocal?: boolean;
 }
+/** The Agents whose imports can be shared as a native ID. */
+export const nativeShareTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
+  ['claude', 'codex'].includes(definitions.find((d) => d.target === target)?.agent ?? target);
 export interface PluginBinding {
   refChanged?: boolean;
   imported?: boolean;
+  /** The native ID shared config asks this target to install from the Agent's marketplace. */
+  native?: string;
   importRetained?: boolean;
   cleanup?: boolean;
   contextChanged?: boolean;
@@ -66,6 +77,10 @@ export interface PluginBinding {
   version?: string;
   pending?: string;
   sync?: boolean;
+  /** This machine selects on its own; `sync` is then this machine's value. */
+  machineLocal?: boolean;
+  /** What shared config selects; sent only with `machineLocal`. Otherwise it is `sync !== false`. */
+  sharedSync?: boolean;
   components?: string[];
 }
 export interface NativePlugin {
@@ -115,7 +130,11 @@ export interface PluginInventory {
  */
 export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][number]) => {
   if (b.contextChanged) return '';
-  if (b.imported && !b.id) return '';
+  if (b.imported && !b.id) {
+    // A declared native ID: sync installs it from the Agent's marketplace, or records one already there.
+    if (!b.native || b.sync === false || !host || host.error || host.status !== 'ready') return '';
+    return host.installed.some((i) => i.id === b.native) ? 'import' : 'install';
+  }
   const exists = host?.installed.some((i) => i.id === b.id);
   // The plugin is gone but the marketplace Skillshare registered for it is still there.
   const leftover =
@@ -129,11 +148,14 @@ export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][num
   if (b.pending) return b.pending === 'install' && exists && !b.piRegistration ? '' : b.pending;
   return !host || host.error || exists ? '' : 'install';
 };
+/** What shared config selects for a binding, which this machine may override. */
+export const sharedSelected = (b: PluginBinding) =>
+  b.machineLocal ? b.sharedSync !== false : b.sync !== false;
 /** Local binding state shown beside the existing target checkbox. */
 export const bindingStatus = (b: PluginBinding, host?: PluginInventory['hosts'][number]) => {
   if (b.contextChanged) return 'plugins.accountChanged';
   if (b.cleanup) return 'plugins.cleanup';
-  if (b.imported && !b.id) return 'plugins.importRequired';
+  if (b.imported && !b.id) return b.native ? 'plugins.nativeRequired' : 'plugins.importRequired';
   if (syncAction(b, host)) return 'plugins.pending';
   if (b.importRetained) return 'plugins.importRetained';
   if (!host) return '';
@@ -244,6 +266,7 @@ export interface PluginCandidate {
     string,
     {
       manifest: string;
+      gitSubdir?: { repo: string; path: string; ref: string };
       path?: string;
       version?: string;
       logo?: string;

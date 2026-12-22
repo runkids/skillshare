@@ -511,9 +511,10 @@ targets:
 	os.WriteFile(filepath.Join(externalDir, "SKILL.md"), []byte("# External"), 0644)
 	os.Symlink(externalDir, filepath.Join(targetPath, "ext-skill"))
 
-	// Sync without force — external symlink should be preserved (with warning)
+	// Sync without force keeps the external symlink as the user's own, without a warning
 	result = sb.RunCLI("sync")
 	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "ext-skill:")
 
 	if !sb.IsSymlink(filepath.Join(targetPath, "ext-skill")) {
 		t.Error("valid external symlink should be preserved without --force")

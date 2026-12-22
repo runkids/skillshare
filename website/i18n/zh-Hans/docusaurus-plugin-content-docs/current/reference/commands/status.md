@@ -57,6 +57,8 @@ Version  CLI 0.24.0 · skill 0.21.12
 
 Source 与 tracked 仓库按逻辑 skill 计数：对应的代理专用副本算作一个 skill。实体数量不同时，文本输出会同时显示两者，例如 `2 skills, 4 variants`。Target 的 linked/copied 数量仍是该 target 选取的实体条目数。
 
+当同一个 skill 从相同的仓库和路径被安装多次时，source 行会加上数量，例如 `9 skills · 3 installed twice`，JSON 输出中的 `duplicate_count` 即为该数量。运行 [`doctor`](./doctor.md#duplicate-installs) 可查看这些副本。
+
 ### Tracked Repositories
 
 列出通过 `--track` 安装的 git 仓库及各自的 skill 数量。`✓` 表示仓库没有未提交的更改；`!` 会附上 `uncommitted changes`，或在无法读取 git status 时附上错误信息。
@@ -140,6 +142,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}
@@ -176,6 +179,8 @@ skillshare status --json
 `skill_count` 是逻辑 skill 数；`variant_count` 是实体来源条目数。顶层与每个 tracked 仓库都包含这两个字段。Target 的 `synced_count` 仍是实体数量。
 
 Target 的 `warning` 字符串可指出配置错误（例如在 copy 以外的 mode 使用 `prefixed` naming），或 symlink mode 的代理路由限制；文本会说明如何处理。
+
+`targets` 或 `agents.targets` 中的 Target 可以带有 `filter_warnings`，即 `sync` 为它报告的 include/exclude 问题：不匹配 Source 中任何内容的 include 过滤器，或把 include 过滤器选中的内容全部排除的 exclude 过滤器。文本输出会把它们打印在 targets 表格下方。symlink mode 会忽略过滤器，因此不会出现；Source 无法完整读取时也不会出现。`include` 搭配只由 `*` 组成的 `exclude` 是 sync 会跳过的无效配置，无论哪种 mode 都会以 `invalid config, sync skips this target: ...` 显示在这里。
 
 无法读取 git status 的 tracked repo 会显示 `"status": "unknown"`，`message` 中包含错误信息；此时 `dirty` 为 false，且没有意义。
 

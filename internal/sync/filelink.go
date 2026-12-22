@@ -106,6 +106,20 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
+// recordSourceDir remembers which extra's source folder rel was converted
+// from, so a merge extra sharing the folder can tell it from its own.
+func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
+	key := filepath.ToSlash(rel)
+	if t.m.SourceDirs[key] == sourceDir {
+		return
+	}
+	if t.m.SourceDirs == nil {
+		t.m.SourceDirs = make(map[string]string)
+	}
+	t.m.SourceDirs[key] = sourceDir
+	t.changed = true
+}
+
 // sourceMatches reports whether rel was converted from srcPath's current
 // content. An output recorded before source fingerprints existed has no
 // entry and is taken as current; the next sync records it.
@@ -126,6 +140,10 @@ func (t *copyTracker) forget(rel string) {
 	}
 	if _, ok := t.m.Sources[key]; ok {
 		delete(t.m.Sources, key)
+		t.changed = true
+	}
+	if _, ok := t.m.SourceDirs[key]; ok {
+		delete(t.m.SourceDirs, key)
 		t.changed = true
 	}
 }
@@ -166,21 +184,29 @@ func (t *copyTracker) save() error {
 	return WriteManifest(t.dir, t.m)
 }
 
-// AgentCopyAction is what an agent sync in mode does to agent's file in
-// targetDir when that file is not a link: "" leaves it, as it already holds the
-// source's content; "update" rewrites it; "relink" replaces a copy made while
-// file links were unavailable with a link; "skip" keeps it as a local file
-// unless sync is forced.
-func AgentCopyAction(mode, targetDir string, agent resource.DiscoveredResource) string {
-	switch {
-	case EffectiveMode(mode) == "copy": // copy mode overwrites any file that differs
-	case EffectiveMode(mode) != "merge" || !loadCopyTracker(targetDir).owns(agent.FlatName):
-		return "skip"
-	case canCreateFileLink():
-		return "relink"
+// AgentCopyActions returns a func that tells what an agent sync in mode does to
+// agent's file in targetDir when that file is not a link: "" leaves it, as it
+// already holds the source's content; "update" rewrites it; "relink" replaces a
+// copy made while file links were unavailable with a link; "skip" keeps it as a
+// local file unless sync is forced. The manifest is read once, here, so ask one
+// func about all agents of a target.
+func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
+	mode = EffectiveMode(mode)
+	var copies *copyTracker
+	if mode == "merge" {
+		copies = loadCopyTracker(targetDir)
 	}
-	if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
-		return ""
+	return func(agent resource.DiscoveredResource) string {
+		switch {
+		case mode == "copy": // copy mode overwrites any file that differs
+		case mode != "merge" || !copies.owns(agent.FlatName):
+			return "skip"
+		case canCreateFileLink():
+			return "relink"
+		}
+		if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+			return ""
+		}
+		return "update"
 	}
-	return "update"
 }

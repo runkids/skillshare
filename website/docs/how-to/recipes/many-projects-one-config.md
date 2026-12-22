@@ -116,10 +116,10 @@ See [`mcp`: manage several projects](/docs/reference/commands/mcp#manage-several
 ## Variations
 
 - **A folder outside the tool paths**: a target is just a name and a path, so `skillshare target add project01 ~/work/project01/some/folder` still works for a folder no tool's project path covers. When such a target does point at a tool's project path, the dashboard's **Projects** page offers to convert it.
-- **Commit or ignore**: in `copy` mode Skillshare also writes `.skillshare-manifest.json` into the target folder to track what it copied. Commit it with the skills, or add it to `.gitignore`.
+- **Commit or ignore**: in `copy` mode Skillshare also writes `.skillshare-manifest.json` into the target folder to track what it copied. Commit it with the skills, or add it to `.gitignore`. To keep everything sync delivers out of `git status` on your machine only, turn on [`git_exclude`](/docs/reference/commands/project#git-exclude).
 - **Path overlap warning**: if a project folder is one another target already uses, `sync` prints a path overlap warning. Run `skillshare doctor` to see which targets share it.
 - **Same server in several projects**: use `global: false` and `use`, as above, instead of a copy per project. See [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). Existing copies are not converted; move one by hand.
-- **One project needs a different setting**: list the shared server under that root's `overrides`, such as Pi's `exposure: direct`, instead of a copy. The connection stays shared. See [Change a shared server in one project](/docs/reference/commands/mcp#override-a-shared-server).
+- **One project needs a different setting**: list the shared server under that root's `overrides`, such as Pi's `exposure: direct`, instead of a copy. The connection stays shared. See [Change a shared server in one project](/docs/reference/commands/mcp#override-a-shared-server). A server that loads in every project can take an override of Pi's exposure only; see [Change Pi's exposure of a global server in one project](/docs/reference/commands/mcp#override-a-global-server).
 - **Shared projects**: teammates who clone the project do not get your global config. When the setup must travel with the repo, use [project mode](/docs/how-to/recipes/skill-per-project-workflow).
 
 ## Related

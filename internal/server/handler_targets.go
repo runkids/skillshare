@@ -19,7 +19,8 @@ type targetItem struct {
 	Project                     string   `json:"project,omitempty"` // root of the project this target belongs to
 	Agent                       string   `json:"agent,omitempty"`   // the built-in Agent this is another config directory of
 	ConfigDir                   string   `json:"configDir,omitempty"`
-	CLI                         string   `json:"cli,omitempty"` // the executable that runs its plugin commands, when not the Agent's own
+	CLI                         string   `json:"cli,omitempty"`     // the executable that runs its plugin commands, when not the Agent's own
+	DataDir                     string   `json:"dataDir,omitempty"` // what a Muse account reads as $XDG_DATA_HOME/muse
 	Path                        string   `json:"path"`
 	Mode                        string   `json:"mode"`
 	TargetNaming                string   `json:"targetNaming"`
@@ -51,6 +52,9 @@ type targetItem struct {
 	// SkillsSharedWith names the other targets with skills on that write to this
 	// target's skills folder, so the page can warn when their settings differ.
 	SkillsSharedWith []string `json:"skillsSharedWith,omitempty"`
+	// SkillListing is the skill listing limit the target's Agent applies,
+	// for an Agent that documents one.
+	SkillListing *targetSkillListing `json:"skillListing,omitempty"`
 }
 
 var detachSkillsTarget = ssync.DetachSkillsTarget
@@ -117,6 +121,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 			Agent:        target.Agent,
 			ConfigDir:    target.ConfigDir,
 			CLI:          target.CLI,
+			DataDir:      target.DataDir,
 			Path:         sc.Path,
 			Mode:         mode,
 			TargetNaming: config.EffectiveTargetNaming(sc.TargetNaming),
@@ -196,6 +201,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 
 		items = append(items, item)
 	}
+	attachSkillListing(items, targets, isProjectMode)
 
 	// Count source skills for drift detection
 	counts := ssync.SkillCounts{}
@@ -223,6 +229,7 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		Agent     string `json:"agent"`
 		ConfigDir string `json:"configDir"`
 		CLI       string `json:"cli"`
+		DataDir   string `json:"dataDir"`
 		// Instructions optionally names the instruction file of a custom target.
 		Instructions *config.TargetInstructionsConfig `json:"instructions"`
 		// SkillsEnabled false adds the target with skills off (default true).
@@ -249,7 +256,7 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "target already exists: "+body.Name)
 			return
 		}
-		path, err := s.cfg.AddAgentConfigDirTarget(body.Name, body.Agent, body.ConfigDir, body.CLI)
+		path, err := s.cfg.AddAgentConfigDirTarget(body.Name, body.Agent, body.ConfigDir, body.CLI, body.DataDir)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -354,16 +361,23 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	// Another target writing the same folder (codex and universal) still owns its
 	// links; a target with skills off no longer manages its folder.
+	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
-		if status, err := s.detachSkillsTarget(sc.Path); err != nil {
+		kept := ssync.ManagedCopies(sc.Path)
+		report, status, err := s.detachSkillsTarget(sc.Path)
+		if err != nil {
 			writeError(w, status, err.Error())
 			return
+		}
+		if len(kept) > 0 || len(report.CopiedBack) > 0 {
+			if warning := ssync.CopiesAlsoReadWarning(s.cfg.Targets, sc.Path, s.projectRoot, map[string]bool{name: true}); warning != "" {
+				warnings = append(warnings, warning)
+			}
 		}
 	}
 
 	// Read the MCP config before it is saved without the target: afterwards its own
 	// name no longer resolves, so the config no longer loads.
-	var warnings []string
 	if target.Agent != "" {
 		if warning := mcp.ReferenceWarning(s.configPath(), name); warning != "" {
 			warnings = append(warnings, warning)
@@ -438,6 +452,7 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		AgentExclude   *[]string `json:"agent_exclude"`
 		AgentExtension *string   `json:"agent_extension"` // "" = clear
 		SkillsEnabled  *bool     `json:"skills_enabled"`
+		ListingBudget  *float64  `json:"listing_budget"` // 0 = clear
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -536,6 +551,33 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	if body.SkillsEnabled != nil {
 		target.Skills.SetEnabled(*body.SkillsEnabled)
 	}
+	if body.ListingBudget != nil {
+		if _, ok := config.TargetSkillListing(name, target); !ok {
+			writeError(w, http.StatusBadRequest, name+" has no skill listing limit to set")
+			return
+		}
+		target.Skills.ListingBudget = nil
+		if v := *body.ListingBudget; v != 0 {
+			target.Skills.ListingBudget = &v
+		}
+		if err := config.ValidateListingBudget(name, target); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	// Only a filter edit, or turning skills on (an off target may keep any
+	// filters), checks the filters, so other settings stay editable.
+	if body.Include == nil && body.Exclude == nil && (body.SkillsEnabled == nil || !*body.SkillsEnabled) {
+	} else if filterErr := config.FilterExcludesAllError(target.SkillsConfig().Include, target.SkillsConfig().Exclude); filterErr != nil {
+		writeError(w, http.StatusBadRequest, "skills: "+filterErr.Error())
+		return
+	}
+	if body.AgentInclude == nil && body.AgentExclude == nil {
+	} else if filterErr := config.FilterExcludesAllError(target.AgentsConfig().Include, target.AgentsConfig().Exclude); filterErr != nil {
+		writeError(w, http.StatusBadRequest, "agents: "+filterErr.Error())
+		return
+	}
 
 	s.cfg.Targets[name] = target
 
@@ -568,6 +610,9 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 				if body.AgentExclude != nil {
 					s.projectCfg.Targets[i].EnsureAgents().Exclude = *body.AgentExclude
 				}
+				if body.ListingBudget != nil {
+					sk.ListingBudget = target.Skills.ListingBudget
+				}
 				if body.AgentExtension != nil {
 					ag := s.projectCfg.Targets[i].EnsureAgents()
 					if *body.AgentExtension != "" {
@@ -598,7 +643,7 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hasFilter := body.Include != nil || body.Exclude != nil || body.AgentInclude != nil || body.AgentExclude != nil
-	hasSetting := body.Mode != nil || body.TargetNaming != nil || body.AgentMode != nil || body.AgentExtension != nil || body.SkillsEnabled != nil
+	hasSetting := body.Mode != nil || body.TargetNaming != nil || body.AgentMode != nil || body.AgentExtension != nil || body.SkillsEnabled != nil || body.ListingBudget != nil
 	action := "filter"
 	if hasSetting && hasFilter {
 		action = "settings+filter"
@@ -612,6 +657,9 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.SkillsEnabled != nil {
 		logArgs["skills_enabled"] = *body.SkillsEnabled
+	}
+	if body.ListingBudget != nil {
+		logArgs["listing_budget"] = *body.ListingBudget
 	}
 	if detach != nil {
 		logArgs["removed"] = len(detach.Removed)
@@ -658,9 +706,10 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 }
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
-func (s *Server) detachSkillsTarget(path string) (int, error) {
-	if _, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()}); err != nil {
-		return http.StatusInternalServerError, err
+func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	if err != nil {
+		return report, http.StatusInternalServerError, err
 	}
-	return 0, nil
+	return report, 0, nil
 }

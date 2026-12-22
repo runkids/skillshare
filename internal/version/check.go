@@ -196,13 +196,10 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 
 	cache, _ := loadCache()
 
-	// If current version >= cached latest, clear stale cache (user may have manually updated)
+	// If current version > cached latest, clear stale cache (user may have manually updated)
 	if cache != nil && cache.LatestVersion != "" {
-		currentOlderThanCached, err := compareVersions(currentVersion, cache.LatestVersion)
-		if err != nil {
-			ClearCache()
-			cache = nil
-		} else if !currentOlderThanCached {
+		cachedOlderThanCurrent, err := compareVersions(cache.LatestVersion, currentVersion)
+		if err != nil || cache.LatestVersion == "dev" || cachedOlderThanCurrent {
 			ClearCache()
 			cache = nil
 		}

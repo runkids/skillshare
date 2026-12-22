@@ -437,6 +437,8 @@ type planner struct {
 	order   []string
 	// events is each change's event detail: event -> added, updated or removed.
 	events map[string]map[string]string
+	// commands is each change's commands per event, as its registrations write them.
+	commands map[string]map[string][]string
 }
 
 func changeKey(target, path, root, entry string) string {
@@ -451,6 +453,19 @@ func (pl *planner) event(target, path, root, entry, event, kind string) {
 	}
 	if pl.events[key][event] != "updated" {
 		pl.events[key][event] = kind
+	}
+}
+
+// command records the commands one registration of a change runs.
+func (pl *planner) command(target, path, root, entry, event string, element any) {
+	key := changeKey(target, path, root, entry)
+	for _, h := range hookHandlers(element) {
+		if commands := handlerCommands(h); len(commands) > 0 {
+			if pl.commands[key] == nil {
+				pl.commands[key] = map[string][]string{}
+			}
+			pl.commands[key][event] = append(pl.commands[key][event], commands...)
+		}
 	}
 }
 
@@ -524,7 +539,7 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		return nil, err
 	}
 	p := &Plan{SourcePath: source.ConfigPath, Changes: []Change{}, Warnings: append([]string{}, d.warnings...), source: source, stateBytes: stateBytes, adoptedFiles: map[string]record{}, state: ledger{Version: 1, Records: maps.Clone(state.Records), Created: maps.Clone(state.Created), NewFiles: maps.Clone(state.NewFiles), Dirs: maps.Clone(state.Dirs)}}
-	pl := &planner{s: s, source: source, p: p, replace: replace, adopt: adopt, parked: map[string]bool{}, changes: map[string]*Change{}, events: map[string]map[string]string{}}
+	pl := &planner{s: s, source: source, p: p, replace: replace, adopt: adopt, parked: map[string]bool{}, changes: map[string]*Change{}, events: map[string]map[string]string{}, commands: map[string]map[string][]string{}}
 	for _, name := range sortedKeys(source.Entries) {
 		p.Warnings = append(p.Warnings, eventWarnings(name, source.Entries[name], s.agentOf)...)
 	}
@@ -674,6 +689,7 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	for _, key := range pl.order {
 		c := pl.changes[key]
 		c.Events = pl.eventChanges(key)
+		c.Commands = pl.commands[key]
 		// The reason is reported once in Warnings, not repeated in every row's message.
 		if c.Target == "git" && c.Action != "conflict" && p.gitInactive[c.Root] != "" {
 			c.InactiveReason = p.gitInactive[c.Root]
@@ -896,6 +912,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 	for _, w := range want {
 		key := elementKey(owner, w.root, path, w.event, w.entry, w.ordinal)
 		wanted[key] = true
+		pl.command(target, path, w.root, w.entry, w.event, w.value)
 		wantHash := elementHash(w.value)
 		next := record{Owner: owner, Target: target, Path: path, Root: w.root, Entry: w.entry, Event: w.event, Ordinal: w.ordinal, Hash: wantHash}
 		items := doc.events[w.event]
@@ -1016,6 +1033,11 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			continue
 		}
 		if i, ok := located[key]; ok {
+			if len(wantEvents[r.Root+"\x00"+r.Entry]) == 0 {
+				// Only an entry leaving the file reports what it takes out; one that
+				// stays reports only what it writes.
+				pl.command(target, path, r.Root, r.Entry, r.Event, doc.events[r.Event][i])
+			}
 			f.ops = append(f.ops, elementOp{Key: key, Event: r.Event, Index: i, Before: doc.events[r.Event][i]})
 			delete(p.state.Records, key)
 			touch(r.Root, r.Entry, r.Event, doc.events[r.Event][i], nil)
@@ -1030,7 +1052,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		pl.note(target, path, r.Root, r.Entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare, so it is not removed; explicitly replace to stop managing it")
 	}
 	f.created = p.state.Created[path] || !doc.hasSection && slices.ContainsFunc(f.ops, func(op elementOp) bool { return op.Value != nil })
-	after, positions, err := doc.edit(f.ops, track, f.created)
+	after, positions, err := doc.edit(path, f.ops, track, f.created)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

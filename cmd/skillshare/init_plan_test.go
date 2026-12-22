@@ -148,6 +148,29 @@ func TestSameTree_ComparesContent(t *testing.T) {
 	}
 }
 
+func TestDetectCLIDirectories_CrowUsesUniversal(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, dir := range []string{"skills", "crow"} {
+		if err := os.MkdirAll(filepath.Join(home, ".agents", dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, d := range detectCLIDirectories() {
+			if d.name == "crow" {
+				t.Fatal("Crow would sync the shared directory twice")
+			}
+			if d.name == "universal" {
+				found = slices.Contains(d.via, "crow")
+			}
+		}
+		if found != (dir == "crow") {
+			t.Fatalf("after creating .agents/%s, detected Crow via universal = %t", dir, found)
+		}
+	}
+}
+
 func TestDetectCLIDirectories_OMPRequiresOwnInstall(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

@@ -139,7 +139,8 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
   - `merge` 模式：跳过（本地 skills 是预期存在的）
   - `copy` 模式：忽略由 manifest 管理的副本；只警告本地冲突的副本
 - 重名 skill：在 `standard` 或 `prefixed` 命名下，target 同步的两个 skill 有相同的 `name:`。sync 会让它们改用完整路径名称，但按名称加载 skill 的工具可能只加载其中一个，所以 doctor 会警告并列出它们
-- 有效的 include/exclude glob 模式
+- Skills 与 agents 的 include/exclude filters：无效的 glob 模式会报错。在 source 中匹配不到任何内容的 `include` 模式，以及把 `include` 选中的内容全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）都会给出警告并标明 target，因为该 target 什么都得不到。`--json` 会把它们报告为 `skills_filter_<target>` 与 `agents_filter_<target>` 检查
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是错误，因为 sync 会拒绝该 target
 - Naming 与 mode：在 copy 以外的模式下解析为 `prefixed` 的 target 会被标为错误，因为 sync 会跳过它
 - 适用时给出的 info 级别的每个 target 兼容性提示（示例 target 优先级：`cursor` → `antigravity` → `copilot` → `opencode`；这些 targets 都不存在时不给提示）
 
@@ -167,6 +168,8 @@ Doctor 会在三类重复 skill 风险到达运行时选择器之前将其标记
 
 已注册项目的 target（`<project>@<tool>`）没有单独的 skills 开关，因为项目的 skills 设置作用于它的所有 target。此时命令只会把该工具从项目中移除：`skillshare project edit <root> --target <其余工具>`；如果它是项目唯一的 target，则为 `skillshare project edit <root> --no-skills`。
 
+未声明 skills 的项目仍为每个工具保留一个 target，每次 sync 都会 prune 其他 target 链接到该文件夹的 skills。这类 target 共享文件夹时，doctor 会改为说明这一点（而不是“different settings”），保留项目的 target，并建议停止其他 target；若共享路径只有这一类，消息不再警告重复 skills。
+
 **`cross_target_discovery`** —— 当某个已启用 target 的运行时文档说明它也会扫描
 另一个已启用 target 写入的目录时触发。例如，沿用旧设置的配置仍让 `codex` 指向旧版的
 `~/.codex/skills`，而 `universal` 写入 `~/.agents/skills` —— Codex 同样会读取这个目录。
@@ -188,7 +191,7 @@ OpenCode 在 `~/.claude/skills`、`~/.agents/skills` 和自己的文件夹之间
 
 如果写入方（例如 `claude`）使用 symlink mode 而 `opencode` 没有，那个文件夹就是 source 本身，检查无法判断 OpenCode 会从中加载哪些 skill，因此显示一般的警告。
 
-解决方法：把这些 skill 也同步给 `opencode`，或在运行 OpenCode 的环境设置 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，连 `.agents/skills` 也跳过）。skillshare 只看得到自己的环境：运行 skillshare 的环境也设置了这个变量时，`doctor`、`sync` 和 dashboard 会把该文件夹当成已跳过，`doctor` 也会注明：
+解决方法：如果 `opencode` 收到的 skill 都也会同步到它会读的文件夹，就关闭它的 Skills 同步（`skillshare target opencode --skills=false`，或仪表板目标页的 **同步 Skills 到 opencode** 开关），让它改用那个文件夹的 skill；suggestion 也会这样提示。否则把这些 skill 也同步给 `opencode`。两种情况都可以改为在运行 OpenCode 的环境设置 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，连 `.agents/skills` 也跳过）。skillshare 只看得到自己的环境：运行 skillshare 的环境也设置了这个变量时，`doctor`、`sync` 和 dashboard 会把该文件夹当成已跳过，`doctor` 也会注明：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -196,9 +199,15 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 如果 OpenCode 是从其他环境启动（例如桌面快捷方式），那边也要设置这个变量。
 
-`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode` 还会看每个 target 拿到哪些 skill。
+OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。OMP 只在 `skills.enableClaudeUser` 设置开启时才读 `~/.claude/skills`，默认是关闭的，所以 skillshare 不计入这个文件夹。
 
-**`cross_scope_skill_names`** —— 当某个项目文件夹为某个工具提供的 skill，与该工具同样会读取的全局文件夹中另一个 skill 同名（文件夹名或 `name:`）时触发，例如 `~/.claude/skills` 与项目的 `.claude/skills`。skillshare 会同时写入两者。工具加载哪一个由工具自己的规则决定，所以编辑其中一份，实际运行的未必是它。在全局模式下，该检查会将[已注册的项目](./project.md)与全局 targets 比较；`doctor -p` 则将项目与全局配置比较，没有全局配置时跳过此检查。同步到两个范围的同一 skill、或内容相同的副本不会被报告。symlink 模式的 targets 会被跳过。
+JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。
+
+`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
+
+在全局模式下，`cross_target_discovery` 也会拿[已注册项目](./project.md)的每个 target，对照其工具在该项目里读取的文件夹来检查：`app@goose` 会读取 `app@claude` 写入的 `.claude/skills`。全局 `sync` 和 dashboard 也会计入这些重叠。共用同一文件夹的工具合为一个 target，它会读取每个工具读取的内容；只有所有工具都按名称只保留一个 skill 时，才视为如此。项目的 target 不能单独移除，所以建议会如上所述，把该工具从项目中移除。
+
+**`cross_scope_skill_names`** —— 当某个项目文件夹为某个工具提供的 skill，与该工具同样会读取的全局文件夹中另一个 skill 同名（文件夹名或 `name:`）时触发，例如 `~/.claude/skills` 与项目的 `.claude/skills`。skillshare 会同时写入两者。工具加载哪一个由工具自己的规则决定，所以编辑其中一份，实际运行的未必是它。在全局模式下，该检查会将[已注册的项目](./project.md)与全局 targets 比较；`doctor -p` 则将项目与全局配置比较，没有全局配置时跳过此检查。同步到两个范围的同一 skill、或内容相同的副本不会被报告。symlink 模式的 targets 会被跳过。[其他账号的 target](../targets/configuration.md#agent-config-dir) 以自己的名称检查：它读取 Agent 读取的文件夹，但用自己 config 目录下的 skills 文件夹取代默认账号的，项目文件夹则与 Agent 相同。
 
 ```text
 ! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
@@ -206,11 +215,33 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 解决方法：为每一对中的一个重命名（其文件夹名以及 SKILL.md 中的 `name:`），或用 include/exclude 过滤器让其中一个不进入该文件夹。
 
+**`project_git_exclude`** —— 在全局模式下，当某个[已注册的项目](./project.md)开启了 [`git_exclude`](./project.md#git-exclude) 时运行。它会对不在 Git 工作树内的项目文件夹发出警告，也会对仓库已经跟踪、`info/exclude` 无法隐藏的放入路径发出警告。没有这样的项目时，该检查不会运行。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解决方法：如果该文件不应提交，就停止跟踪它（`git rm --cached`）；如果要保留，就接受它的更改会显示在 `git status` 中。
+
 ### Version
 
 - CLI 版本
 - skillshare skill 版本；有较新的 skill 发布时会给出警告（`skillshare upgrade --skill`），被 `.skillignore` 禁用时也会给出警告（`skillshare enable skillshare`）
 - 检查是否有可用更新
+
+### 重复安装 {#duplicate-installs}
+
+当同一个 skill 从相同的仓库和路径被安装多次（不论分支）时给出警告，例如一次安装在顶层，一次安装到分组文件夹中。每个副本都有自己的文件夹和名称，因此所有副本都会同步到每个 target，而针对某个副本名称写下的 target exclude 对其他副本不生效。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+建议执行的 `skillshare disable` 会保留每个 skill 的第一个副本；若有位于文件夹内的副本，则保留该副本。已禁用的副本、tracked 仓库和本地 skill 不计入，因此每个 skill 只剩一个已启用的副本后警告就会消失。dashboard 的 Skills 页面也能按 skill 做同样的选择，并可先比较各副本的文件。
 
 ### Skill Integrity
 
@@ -268,6 +299,7 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 - Skill 级别的 `targets:` 字段验证（对未知 target 名称发出警告）
 - 最近一次备份的时间戳（global mode）
 - Trash 状态（条目数量、总大小、最旧条目的存续时间）
+- Skill 列表上限（global mode）：state 目录下的 `listing/pending.json` 日志或 `listing/state.json` 记录无法读取时报错，在修复之前，每次 global `sync` 都无法写入 Agent 的[列表键](./sync.md#skill-listing-limits)；否则在 skillshare 写入过键时，显示写入了多少个键
 - targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。
 
 :::note Project Mode
@@ -407,6 +439,8 @@ skillshare doctor --json
 
 某些警告级别的检查（如 `shared_target_paths`、`cross_target_discovery`）还会包含一个可选的
 `suggestions` 数组，给出可执行的修复步骤。当没有可建议的内容时，该字段会被省略。
+
+`cross_target_discovery` 还会在可选的 `overlaps` 数组中列出重叠，每个目标额外读取的文件夹一项：`scanner`、写入方 `targets`、`path`、从那里加载的 `skills`、无法判断时的 `unknown`、关闭 scanner 的 Skills 同步也不会少 skill 时的 `turn_off_skills`，以及能用环境变量让工具跳过该文件夹时的 `skip_var`。`details` 的最后几行逐项描述同样的重叠。
 
 ### 退出代码
 

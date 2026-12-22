@@ -4,6 +4,7 @@
 package sourcelink
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -99,6 +100,31 @@ func Remove(source, trashDir, name string) (string, error) {
 		return "", fmt.Errorf("failed to move to trash: %w", err)
 	}
 	return trashPath, nil
+}
+
+// Check reports a request that fails wherever the source is: a name that is
+// not first-level, or a target that is missing or not a folder. Create checks
+// these again along with the source's own rules; Check lets a caller reject the
+// request before it sets anything up.
+func Check(target, name string) error {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = DefaultName(abs)
+	}
+	if err := checkName(name); err != nil {
+		return err
+	}
+	info, err := os.Stat(abs)
+	switch {
+	case err != nil:
+		return errors.New(sourcewalk.UnavailableReason(err))
+	case !info.IsDir():
+		return errors.New("target is not a directory")
+	}
+	return nil
 }
 
 // checkName refuses a name that is not a single entry directly under the

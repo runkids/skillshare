@@ -261,6 +261,27 @@ func TestPiExtensionsAPIAccountAndUnsupportedVersion(t *testing.T) {
 	}
 }
 
+func TestPiExtensionsAPINamedProjectInheritsGlobalPluginName(t *testing.T) {
+	s, pkg := newPiExtensionsServer(t, "0.99.2")
+	writeFiles(t, os.Getenv("PI_CODING_AGENT_DIR"), map[string]string{"settings.json": `{"packages":["` + pkg + `"]}`})
+	writeFiles(t, filepath.Join(s.cfg.Targets["acme@pi"].ProjectRoot(), ".pi"), map[string]string{"settings.json": `{}`})
+	service := s.pluginService()
+	req := plugin.Request{Action: "import", Name: "my-tools", From: "pi", Plugin: pkg}
+	plan, err := service.Preview(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Apply(t.Context(), req, plan.Revision); err != nil {
+		t.Fatal(err)
+	}
+
+	w := piRequest(t, s, http.MethodGet, "/api/targets/acme@pi/pi-extensions", "")
+	view := decodePi[plugin.PiExtensionsView](t, w)
+	if w.Code != http.StatusOK || len(view.Packages) != 1 || view.Packages[0].Shape != "global" || view.Packages[0].ManagedBy != "my-tools" {
+		t.Fatalf("inherited package: %d %s", w.Code, w.Body.String())
+	}
+}
+
 // A project change is saved to the project's .pi/settings.json only: the global
 // settings stay byte for byte, the apply is logged under the project target, and
 // the project's revision is refused by the global target.

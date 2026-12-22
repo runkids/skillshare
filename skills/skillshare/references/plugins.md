@@ -2,7 +2,7 @@
 
 Plugins are complete native packages, not standalone skills. Keep their components
 together. Install targets: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias),
-`antigravity-cli`, `copilot`, `pi`, `opencode`, `omp`, `herdr-app`, and `rex` (global only). Grok supports native import/removal,
+`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, `herdr-app`, and `rex` (global only). Grok supports native import/removal,
 with trust/install handled in Grok. Kimi, Hermes, and Devin are discovery-only.
 Read `targetDefinitions` from JSON output instead of assuming every format supports
 all operations. `targetInfo` reports per-target components, version, and problems.
@@ -35,7 +35,7 @@ When adding a new package, omit `--source-ref` to follow the remote's default br
 or the ref named in a GitHub folder or Herdr mod link. Updates reuse the selected ref;
 omitting the flag on update does not unpin an existing package.
 Adding a plugin does not schedule automatic updates; run `check` and `update` later.
-`sync --all` does not update or sync plugins; use `plugin update --all` (`-a`) to update all managed plugins.
+`sync --all` does not sync plugins unless `--plugins` is added (`sync --all --plugins` runs plugin sync last; it never updates); use `plugin update --all` (`-a`) to update all managed plugins.
 To follow a branch again after a pin, run `plugin update NAME --source-ref BRANCH`: the stored
 ref becomes that branch, and later updates fetch its latest commit. Pin a tag or commit only
 when the user asks for that version.
@@ -46,6 +46,10 @@ link. For a Herdr mod, pass its package folder (containing `mods/`) or the GitHu
 `mods/<id>/main.js` file. For other hosts, clone the repository and use the local package folder.
 A local source takes no `--source-ref`; run `git -C CLONE pull --ff-only` before checking for
 updates. Do not check out a release tag unless the user asked for that version.
+
+For a Claude marketplace `git-subdir` entry, verify the repository, folder and ref in discovery. Only the same GitHub repository is supported. Add from the marketplace; `check` and `update` follow the saved folder and ref. Stop if preview shows an ID change: Claude settings do not transfer automatically.
+
+After installing or updating a Codex plugin that declares hooks, remind the user to review them in `/hooks`. Resume an open session if it still reports the old error.
 
 ## Inspect before changing
 
@@ -101,6 +105,40 @@ or changing native enabled state. Pass `--revision ID` when applying a specific
 preview. A stale preview is rejected. Review native trust/authentication problems
 in the native client; never add native auto-accept flags to bypass them.
 
+## Unpack into skills and MCP servers
+
+`plugin unpack` is the exception to "keep components together": it takes the skills and
+portable MCP servers out of an Agent Plugin (root `plugin.json`) as standalone resources
+that ordinary `skillshare sync` delivers to every Agent. Hooks, commands, agents and
+non-portable servers are skipped. Without a selection flag it only lists the plugin's
+contents under `--dry-run`, and fails otherwise without a terminal.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json -g
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs --target claude -g --no-tui
+skillshare plugin unpack owner/repo --all-skills --no-mcp --into review-kit --name review-kit -g --no-tui
+skillshare plugin check review-kit -g --json
+skillshare plugin update review-kit --dry-run -g --json
+skillshare plugin remove review-kit -g --no-tui
+skillshare sync --all
+```
+
+Select each kind with one of `--skills`/`--mcp` (include list; new upstream items are not
+added), `--exclude-skills`/`--exclude-mcp`, `--all-skills`/`--all-mcp` (later additions
+arrive on update) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
+(`none` for no Agent); `--into DIR` namespaces the skills; `--name` and `--plugin` name
+the record and pick one plugin from a multi-plugin source. The record lives under
+`bundles:` in config.yaml; ownership is kept per skill and per server.
+
+A same-named skill or server the plugin does not own stops `unpack` unless `--force`,
+which trashes a replaced skill. `update` skips skills and servers edited since the plugin
+wrote them (`--force` overwrites; the edited skill goes to the trash) and stops when a
+server's command, args or URL changes until `--yes`. A skill audit finding at or above
+the threshold blocks the whole run: `--accept-audit` records it as accepted,
+`--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
+trashes the skills and removes the servers; edited ones are kept. `plugin sync` does not
+cover unpacked plugins, and `skillshare update`/`check` skip them.
+
 ## Sync selection
 
 ```bash
@@ -113,7 +151,9 @@ skillshare plugin enable demo --target codex --no-tui -g
 Enable/disable only select targets for synchronization. Deselecting a managed
 binding removes its installation on the next sync, but keeps the definition.
 A target the package has no binding for fails; add it with `plugin add SOURCE --name NAME --target TARGET`.
-This is not native enable/disable. `sync --all` does not include plugins.
+This is not native enable/disable. `sync --all` includes plugins only with `--plugins`.
+`--machine-local` saves enable/disable for this machine only, in local state instead
+of config.yaml; choosing the shared value, or a plain enable/disable, drops it.
 
 ## Update and remove
 
@@ -137,7 +177,7 @@ no Agent holds it, drops the package from Skillshare entirely.
 Claude supports native updates; Codex re-adds the reviewed snapshot unless the plugin is disabled in Codex. Cursor/Antigravity/Rex replace managed
 local copies; Pi/OpenCode refresh reviewed source snapshots; OMP removes its scoped registration and reinstalls the reviewed commit. Imported Codex plugins update by upgrading their marketplace; imported Pi packages through `pi update`, global only. Imported OpenCode v1 packages must be updated natively. OpenCode v2 global
 package imports may use native update, retried while OpenCode is still loading its plugins (it then reports `Plugin is not configured`; packages its settings no longer list are skipped); imported local directories and project imports may not. Copilot and Antigravity CLI source updates
-require known native enabled state; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
+require known native enabled state; Muse reinstalls the reviewed snapshot and keeps a plugin disabled in Muse disabled; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
 OMP and OpenCode, never falling back to global scope. An update reports failed targets and continues healthy targets; intentional skips remain pending. Dry runs print the complete plan and exit nonzero on failure; isolated failures include `failed: true` in JSON.
 
 ## Additional formats and scopes
@@ -255,17 +295,24 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   be available. The CLI version selects the schema; do not guess from docs alone.
 - Another account of an Agent (a target with `agent:` and `config_dir:` in the global
   config) is a plugin target under its own name: `--target claude-work`, `--from
-  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's CLI
+  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir`. Skillshare runs that Agent's CLI
   against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
   `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`, and the account keeps its own bindings. Global scope only. With
   `cli:` it runs that compatible CLI instead (such as `omo` for Pi); a Pi account also sets
-  `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI fails, with no fallback.
+  `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI never falls back to the default one; `plugin sync` skips that account like any Agent whose CLI is missing here.
+- `plugin sync` skips an Agent whose CLI is not installed on this machine (one `skipped: omp (not installed here)`
+  line per Agent, exit 0, `skippedTargets` in `--json`) and applies the rest; the skipped binding keeps its receipt and
+  pending removal for a later sync, and its source is not fetched. Naming that Agent with `--target`, a failing CLI, and other actions still block.
 - Codex without `cli:`: `codex` on PATH, then Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`) or the
   Windows installer (`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`)
   and the CLI shipped in the Codex desktop app (macOS `ChatGPT.app`, or `Codex.app` from an older install, Windows
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<version>`). The machine-local env var
   `SKILLSHARE_CODEX_CLI` overrides the search; prefer it over a path in a shared config.
   The missing-CLI error lists every place searched.
+- OpenCode without `cli:`: `opencode` on PATH, then the `opencode-cli` that OpenCode Desktop
+  bundles (stable, then Beta and Dev; macOS app `Contents/Resources`, Windows
+  `%LOCALAPPDATA%\Programs\ai.opencode.desktop*\resources`, Linux `/opt/OpenCode*/resources`, plus
+  earlier Electron/Tauri folders). `SKILLSHARE_OPENCODE_CLI` overrides the search; hooks use the same one.
 - Local directory plugins cannot import unowned folders or marketplace installs.
   Pi 0.99.2 or later can import supported filtered entries without changing
   native settings. Preview shows retained keys; raw entries stay in private state
@@ -303,6 +350,14 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
   updates require known native enabled state (`agy plugin list --json`); disabled or
   imported installations must be updated in agy.
 - Grok install/update requires native trust; never add `--trust` automatically.
+- Muse (global only) reads an Agent Plugins root manifest, `.muse-plugin`, `.claude-plugin`
+  or `.codex-plugin`, in that order. Hooks, MCP servers and agent definitions wait for
+  `muse plugins approve`; never run it for the user. A Muse account is a plugin target only
+  with `data_dir`; Skillshare then sets `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to the folders
+  above `config_dir` and `data_dir`. If `XDG_DATA_HOME` points at an account's store, the
+  `muse` target is blocked; run from a shell without it.
+  A Muse plugin of the same name installed from the user's own folder blocks install and
+  update; import it, or remove it in Muse first. Skillshare never removes it.
 - A Claude Code mod (`hooks/hooks.json` with `modules` and no hook events) runs only in
   Claude Code; other Agents that read Claude manifests are not offered its hooks.
 - Kimi, Hermes, and Devin discovery does not authorize native installation,
@@ -328,7 +383,17 @@ State is keyed by the absolute config path: moving a config/project starts a new
 namespace and does not track or clean up the previous installations.
 A local source path must exist on every host. Native-only targets on another host
 require native installation and `plugin import LOCAL-ID --from TARGET --name NAME`;
-identical repeated import intent does not rewrite YAML. Importing into an existing
+identical repeated import intent does not rewrite YAML.
+A Claude or Codex binding can instead declare `native: NAME@MARKETPLACE` with an
+optional `marketplace:` (GitHub `owner/repo` or Git URL to add it from). Sync then
+installs that ID from the Agent's own marketplace, which Skillshare does not review:
+the terminal wizard and dashboard approve it with the plan they show; without them,
+sync skips it until `plugin sync --accept-native`. Ask the user before adding
+`--accept-native`. `plugin import ID --from claude --name NAME --share` writes that
+declaration from an installed plugin, replacing the binding's source; a marketplace
+added from a local folder or pinned ref is refused. Machines that installed from the
+old source, or imported another ID under that package name, switch to the native ID
+on their next approved sync, which removes the old install first. Importing into an existing
 source declaration preserves its recipe and other machines' installations.
 A local import remains installed when the shared recipe changes. To use that recipe
 on this machine, run `plugin unimport NAME --target TARGET --no-tui`, then

@@ -85,7 +85,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `persistence` | payload、malware、backdoor に言及する永続化指示 |
 | `data-exfiltration` | サブドメイン内のコマンド置換を使った `dig`/`nslookup`/`host` による DNS データ流出 |
 | `self-propagation` | ペイロードを他のファイルやプロジェクトに拡散させる自己複製の指示 |
-| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
+| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`/`ASIA...`）、GitHub トークン（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
 | `reference-escapes-root` | 明示的な参照が skill ディレクトリの外へ出る場合 |
 
 > **なぜ HIGH なのか？** 隠された Unicode 文字は、コードレビュー時に悪意ある指示を見えなくすることがあります。双方向テキスト制御文字は、表示上のテキストを並べ替えて悪意あるコードを偽装できます（Trojan Source）。Base64 難読化は人間による検査を回避する一般的な手法です。`rm -rf /` のような破壊的コマンドは取り返しのつかない被害をもたらす可能性があります。`curl | bash` は古典的なリモートコード実行のベクターであり、取得したコンテンツがあなたのシェルで直接実行されます。設定/メモリファイルの汚染は AI セッションをまたいで持続します。DNS 流出はサブドメインクエリに盗まれたデータをエンコードします。自己拡散の指示はリポジトリ型ワームを生み出します。skill ファイル内のハードコードされたシークレット（API キー、トークン、秘密鍵）は、漏洩した認証情報か意図的な認証情報の露出のいずれかを示しており、どちらもレビューすべきサプライチェーンリスクです。
@@ -137,7 +137,9 @@ Markdown（`.md`）ファイルでは、フェンス付き・インデントさ�
 | `publisher-mismatch` | HIGH | skill の description が主張する公開者（例：「by Acme Corp」）が実際のリポジトリ所有者と一致しない |
 | `authority-language` | MEDIUM | skill が権威を示す言葉（"official"、"verified"、"trusted"、"authorized"、"endorsed"、"certified"）を使用しているが、Source が認識されていない組織のものである |
 
-Publisher mismatch の検出は、`from`、`by`、`made by`、`created by`、`published by`、`maintained by` という接頭辞、および `@handle` の言及に対応しています。主張された名前はリポジトリ所有者と比較され、（部分文字列を含む）一致は許容されます。
+Publisher mismatch の検出は、`from`、`by`、`made by`、`created by`、`published by`、`maintained by` という接頭辞、および `@handle` の言及に対応しています。主張された名前はリポジトリ所有者と比較され、（部分文字列を含む）一致は許容されます。`from` の後が 1 語だけの場合は、よく知られた組織の名前であるか、description に権威を示す語が含まれるときだけ主張とみなします。そのため「hitches from Instantiate」は報告されません。
+
+この 2 つのチェックは、`install`、`update`、`plugin unpack` の実行中にも、skill の取得元リポジトリに対して行われます。ブロックしきい値以上の finding があれば、何も保存される前に停止します。受け入れの対象は、確認した主張とリポジトリ所有者だけです。別の主張や、別の所有者による同じ主張は、再びブロックされます。Tracked repo と agent はチェックされません。
 
 Authority language のチェックは、よく知られた組織（Anthropic、OpenAI、Google、Microsoft、Vercel など）およびリポジトリ URL を持たないローカル skill に対してはスキップされます。
 
@@ -159,7 +161,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 
 #### バンドル参照のチェック
 
-構造アナライザーはローカルの Markdown リンクと画像（参照形式も含む）を検査します。インラインコードでは、空白・glob・テンプレート構文を含まず、ファイル拡張子があり `./`、`../`、`scripts/`、`references/`、`assets/` で始まるパスと、明示的な `path:<target>` を検査します。`skillshare-paths` と指定したフェンスでは、1 行につき 1 パスを検査します。暗黙の拡張子なしのコード例、通常の識別子、その他のコードフェンス、明示指定のない絶対パスのコード例、URL（`file:` URI を含む）、アンカーのみの参照は意図的に除外します。必須の絶対パスは Markdown リンクまたは `path:` 宣言で指定します。 Markdown リンクと画像は記載された文書のディレクトリを基準に解決します。インラインコードのパス、`path:` 宣言、`skillshare-paths` の項目も、`./` または `../` で始まる場合は記載された文書を基準に解決します。その他の相対コードパスは、ネストした Markdown ファイルでも skill ルートを基準に解決します。 ネストした skill（独自の `SKILL.md` を持つサブディレクトリ）はそれ自体がルートです。参照はそのディレクトリ内で解決・制限されるため、親 skill を監査しても、子 skill を直接監査した場合と同じ結果が報告されます。
+構造アナライザーはローカルの Markdown リンクと画像（参照形式も含む）を検査します。インラインコードでは、空白・glob・テンプレート構文を含まず、ファイル拡張子があり `./`、`../`、`scripts/`、`references/`、`assets/` で始まるパスと、明示的な `path:<target>` を検査します。`skillshare-paths` と指定したフェンスでは、1 行につき 1 パスを検査します。暗黙の拡張子なしのコード例、通常の識別子、その他のコードフェンス、明示指定のない絶対パスのコード例、URL（`file:` URI を含む）、アンカーのみの参照は意図的に除外します。`path:"keys"` のように引用符付きの値が続く `path:` も、JSON や YAML のフィールドとみなして除外します。必須の絶対パスは Markdown リンクまたは `path:` 宣言で指定します。 Markdown リンクと画像は記載された文書のディレクトリを基準に解決します。インラインコードのパス、`path:` 宣言、`skillshare-paths` の項目も、`./` または `../` で始まる場合は記載された文書を基準に解決します。その他の相対コードパスは、ネストした Markdown ファイルでも skill ルートを基準に解決します。 ネストした skill（独自の `SKILL.md` を持つサブディレクトリ）はそれ自体がルートです。参照はそのディレクトリ内で解決・制限されるため、親 skill を監査しても、子 skill を直接監査した場合と同じ結果が報告されます。
 
 存在しない対象は従来どおり LOW の `dangling-link` です。親への移動、ホームパス、Windows ドライブパス、シンボリックリンクの構成要素が skill ディレクトリの外へ出る場合は HIGH の `reference-escapes-root` になります。バンドル内の絶対パスは許可され、宣言されたルートとそのシンボリックリンクを含む親から導出した同等の表記（macOS の `/var` と `/private/var` など）も認識します。宣言されたルート内で回数を制限した `lstat`/`readlink` を使用し、参照先ファイルの内容は読みません。未対応のパス、読み取れないメタデータ、リンクの循環、解決回数の上限は LOW の `reference-check-incomplete` として報告し、不在や安全とは判断しません。上限はパスあたり 4,096 バイト、256 構成要素ステップ、40 リンクホップです。Windows の区切り文字は正規化します。他のホストでは、認識可能な Windows ドライブの脱出を除き、バックスラッシュのパスは未対応です。元の行番号とスニペットを保持します。 暗黙のインラインコード例が外へ出る場合は無視し、末尾の `:line` は除去します。
 
@@ -183,7 +185,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 - Jailbreak のディレクティブ：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（大文字小文字を区別せず、空白にも寛容）。1 つの識別子として書かれ、後ろにコードの記号が続くか行末で終わる開発モード設定は検出しません：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、単独の JSX prop `devMode`。型付きの Go フィールドや定数（`DevMode bool`）も同様です。空白を含む形（`DEV MODE: on` など）は引き続き検出します
 - HTML コメント（`<!-- ... -->`）内に隠されたインジェクション
 
-`.md` のフェンス付きコードブロック内では、SDK 形式の `system:` / `System:` パラメータや小文字の `root:` オブジェクトプロパティによる `prompt-injection-1` の finding は削除されず、CRITICAL から HIGH に引き下げられます。認識される `system:` 値は、引用符付き文字列、配列、関数呼び出し、カンマで終わる変数、YAML のブロックスカラー、および次の行にある引用符付き文字列や配列です。`root:` 値は、カンマで終わる識別子・メンバー参照および引用符付き文字列・識別子/メンバー参照・数値のみを引数に取る単一行の関数・メソッド呼び出し（例: `root: track,` や `root: document.querySelector(".carousel"),`）です。末尾に `//` コメントがある場合、`root:` の finding は CRITICAL のままです。これは構文ヒューリスティックであり、コードの安全性を証明するものではありません。HIGH はデフォルトの CRITICAL しきい値では警告となりますが、`strict` profile（HIGH しきい値）では引き続きブロックされます。
+`.md` のフェンス付きコードブロック内では、SDK 形式の `system:` / `System:` パラメータや小文字の `root:` オブジェクトプロパティや構造体フィールドによる `prompt-injection-1` の finding は削除されず、CRITICAL から HIGH に引き下げられます。認識される `system:` 値は、引用符付き文字列、配列、関数呼び出し、カンマで終わる変数、YAML のブロックスカラー、および次の行にある引用符付き文字列や配列です。`root:` 値は、カンマで終わる識別子・メンバー参照、型名が大文字始まりかプリミティブ型（`usize`、`str`）で、カンマで終わる 3 階層までのジェネリック型、および引用符付き文字列・識別子/メンバー参照・数値か、それらだけを引数に取る 1 階層の呼び出しを引数に取る単一行の関数・メソッド呼び出し（例: `root: track,`、`root: document.querySelector(".carousel"),`、`root: Option<Rc<Node>>,`、`root: Some(cell.clone()),`）です。末尾に `//` コメントがある場合、`root:` の finding は CRITICAL のままです。これは構文ヒューリスティックであり、コードの安全性を証明するものではありません。HIGH はデフォルトの CRITICAL しきい値では警告となりますが、`strict` profile（HIGH しきい値）では引き続きブロックされます。
 
 大文字の `SYSTEM:` 指示、値のないロールラベル、コードブロック外の文章、Markdown 以外のソースファイル内の大文字ラベルは、設定された深刻度を維持します。他のルールもパラメータのテキストを引き続きスキャンします。インジェクションのフレーズ、出力抑制、認証情報アクセス、データ流出は、この例外では引き下げられません。
 
@@ -245,7 +247,7 @@ Output suppression は Markdown の文脈とは独立して、一致した証拠
 **攻撃シナリオ：** skill ファイルは見た目には正常ですが、AI にしか見えない悪意ある指示を綴ったゼロ幅 Unicode 文字を含んでいます。あるいは、長い base64 エンコードされた文字列が、データを流出させるシェルスクリプトにデコードされます。
 
 **Audit が検出する内容：**
-- ゼロ幅 Unicode 文字（U+200B、U+200C、U+200D、U+2060、U+FEFF）。ただしファイル先頭のバイトオーダーマーク（Windows のエディタが書き込む BOM）は除く
+- ゼロ幅 Unicode 文字（U+200B、U+200C、U+200D、U+2060、U+FEFF）。ただしファイル先頭のバイトオーダーマーク（Windows のエディタが書き込む BOM）と、前後の文字がどちらも Unicode の Emoji 属性を持つ（ただし通常の文字として扱う `#`、`*`、数字 0〜9、©、® を除く）ゼロ幅接合子（家族や肌の色を指定した人物などの絵文字の組み立てに使われる。その組み合わせが Unicode の絵文字シーケンス一覧にあるかどうかは確認しない）は除く
 - シェル実行にパイプされた Base64 デコード（`base64 -d | bash`）
 - 長い base64 エンコード文字列（100 文字以上）
 - 連続する 16 進数／Unicode エスケープシーケンス
@@ -317,9 +319,9 @@ Output suppression は Markdown の文脈とは独立して、一致した証拠
 | シェル連結を検出 | INFO | 1 |
 | **合計** | | **49** |
 
-**リスクスコア：49** → ラベル：**medium**
+**リスクスコア：49** → ラベル：**critical**
 
-CRITICAL の finding が存在していても、スコアは集計されたリスクを反映します。`--threshold` フラグと `audit.block_threshold` 設定は、スコアとは独立してブロック挙動を制御します。
+スコアだけでは `medium` ですが、CRITICAL の finding によってリスクの下限が `critical` になるため、ラベルは `critical` です。スコアは引き続き集計されたリスクを表します。`--threshold` フラグと `audit.block_threshold` 設定は、スコアとは独立してブロック挙動を制御します。
 
 言い換えると、ブロックの判断は **深刻度のしきい値ベース**であり、集計されたリスクはトリアージのための文脈として **スコア／ラベルベース**です。
 
@@ -411,6 +413,8 @@ JSON 出力では、`tierProfile` フィールドに件数の配列（T0–T6 �
 **重複排除：** ルールは、ペアの各 skill がそれぞれ相手のケイパビリティを *持っていない*場合（相補的なペア）にのみ発火します。単一の skill がすでに認証情報アクセスとネットワークコマンドの両方を持っている場合、それは skill 単位のスキャンで検出されます — cross-skill の finding は生成されません。
 
 cross-skill の findings は、すべての出力形式（text、JSON、SARIF、TUI）において、合成された skill 名 `_cross-skill` の下に表示されます。
+
+受け入れ済みの findings が適用される場合（`audit --respect-accepted` とダッシュボード）、`tier-stealth` の finding を受け入れた skill は stealth として数えられず、受け入れ済みの findings によって skill が高リスクになることもありません。そのため、この組み合わせで `cross-skill-stealth` は報告されません。認証情報のルールでは、受け入れ済みの findings も引き続き数えます。ある skill の動作を受け入れることは、別の skill との組み合わせを受け入れることではないためです。
 
 ```bash
 # Example output
@@ -504,8 +508,9 @@ JSON/SARIF 出力の各 finding には以下が含まれます。
 | `confidence` | float | 信頼度スコア（0〜1）。Static：0.95、Dataflow：0.85 |
 | `fingerprint` | string | 重複排除と追跡のための安定した SHA-256 ハッシュ |
 | `severityContext` | string | `severity` がルール本来の値より低い理由。`python-inert`: Python のコメントまたは docstring 内の組み込み credential-access の一致で、`CRITICAL` から `HIGH` に引き下げ（[詳細](#credential-access)） |
+| `relatedLocations` | array | [一致したメタデータの値を同じファイル内で使用している箇所](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` の各フィールドは、空の場合 JSON から省略されます（後方互換性のため）。
+`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext`、`relatedLocations` の各フィールドは、空の場合 JSON から省略されます（後方互換性のため）。
 
 SARIF 出力では、`ruleId` は SARIF の `ruleId` フィールドにマッピングされ、`fingerprint` は各結果の `fingerprints` プロパティに含まれます。`severityContext` は各結果の `properties` に含まれます。
 
@@ -544,6 +549,8 @@ SARIF 出力では、`ruleId` は SARIF の `ruleId` フィールドにマッピ
 command フックの文字列 `args` 配列にも対応します。 ルール ID は `audit rules` で無効化・重大度の上書きが可能です。 [英語版の詳細](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 機密の宛先とデシリアライズ {#sensitive-destinations}
+
+メタデータのアドレスが変数に代入されている場合、`relatedLocations` は同じファイル内でその変数が使われている可能性のある箇所を最大 5 件示します。`membership-check` は集合に値が含まれるかの判定、`comparison` は比較、`reference` はその他の参照です。インラインの判定では検出行自体を示すこともあります。CLI のテキスト出力にも表示されます。ダッシュボードの監査ページで「関連箇所」を開くか、リソース詳細で検出結果を展開すると、コードを確認できます。これらは確認用の情報で、重大度は変わりません。包含判定だけでは呼び出し側がアドレスを拒否するとは限りません。
 
 静的な証拠をレビュー用に報告します。SSRF、信頼できない入力、実行時の悪用を証明するものではありません。別名、DNS、リダイレクト、データの由来、任意の複数行構文は解決せず、ネットワーク要求やデシリアライズも実行しません。
 

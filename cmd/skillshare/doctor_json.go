@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 
 	versioncheck "skillshare/internal/version"
 )
@@ -29,6 +30,8 @@ type doctorCheck struct {
 	Details         []string `json:"details,omitempty"`
 	Suggestions     []string `json:"suggestions,omitempty"`
 	UpdateAvailable bool     `json:"update_available,omitempty"`
+	// Overlaps lets the dashboard word cross_target_discovery in its own language.
+	Overlaps []sync.PathOverlap `json:"overlaps,omitempty"`
 }
 
 type doctorOutput struct {

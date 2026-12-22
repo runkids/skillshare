@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.37.1 — `skillshare plugin prune --target omp`는 이전 업데이트가 남기고 더 이상 아무것도 쓰지 않는 Oh My Pi marketplace와 캐시를 지웁니다. OMP 업데이트는 이제 이전 버전을 제거하기 전에 새 버전을 내려받으므로, 다운로드가 실패해도 plugin은 설치된 채로 남습니다. `update`는 기록된 브랜치가 아닌 다른 브랜치가 체크아웃된 추적 저장소를 병합하지 않고 건너뛰며, `plugin enable`과 `disable`은 plugin에 바인딩이 없는 대상에서 실패하고, plugin 스크립트가 남기는 Python `__pycache__` 폴더는 더 이상 sync를 막지 않습니다. [plugin 레퍼런스 →](https://skillshare.runkids.cc/ko/docs/reference/commands/plugin) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.8 — Claude 플러그인이 같은 GitHub 저장소의 릴리스 브랜치를 추적할 수 있습니다. Codex 플러그인이 훅을 선언하면 `/hooks`에서 검토하도록 안내합니다. 감사 결과에는 감지된 메타데이터 주소가 같은 파일의 어디에서 쓰이는지 표시됩니다. Crow도 지원합니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # 안내형: 소스, plugin, target, 확인
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin 동기화는 sync --all과 별도
+skillshare sync plugins --dry-run     # sync --all은 --plugins를 붙일 때만 plugin을 포함
 ```
 
 도구에 이미 설치된 plugin은 `plugin import`로 관리 대상에 포함할 수 있습니다.
