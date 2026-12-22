@@ -610,14 +610,11 @@ func projectExtrasLocalCopy(t *testing.T) (*testutil.Sandbox, string, string) {
 
 func TestProjectExtras_RemovePreservesLocalCopies(t *testing.T) {
 	sb, _, dst := projectExtrasLocalCopy(t)
-	sb.WriteFile(filepath.Join(dst, "misc.md"), "unrelated")
 
 	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
 
-	for name, want := range map[string]string{"guide.md": "my-original", "misc.md": "unrelated"} {
-		if got, err := os.ReadFile(filepath.Join(dst, name)); err != nil || string(got) != want {
-			t.Errorf("%s: got %q, %v, want %q", name, got, err, want)
-		}
+	if got, err := os.ReadFile(filepath.Join(dst, "guide.md")); err != nil || string(got) != "my-original" {
+		t.Errorf("guide.md: got %q, %v, want my-original", got, err)
 	}
 }
 

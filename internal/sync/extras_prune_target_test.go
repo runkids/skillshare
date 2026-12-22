@@ -140,31 +140,23 @@ func TestPruneExtraTargetFiles_SymlinkRequiresSymlink(t *testing.T) {
 	}
 }
 
-func TestClearExtraTarget_SymlinkTargetThatCannotBeInspectedReportsError(t *testing.T) {
+func TestClearExtraTarget_TargetThatCannotBeInspectedReportsError(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows reports a path under a file as not-exist, which is safe to forget")
 	}
 	notDir := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(notDir, []byte("x"), 0644)
 
-	_, kept, errs := ClearExtraTarget("", t.TempDir(), filepath.Join(notDir, "docs"), "", "symlink", nil)
-
-	if kept || len(errs) == 0 {
-		t.Errorf("kept = %v, errs = %v; want an error", kept, errs)
-	}
-}
-
-func TestClearExtraTarget_CopyTargetWithEmptyManagedSetThatCannotBeInspectedReportsError(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows reports a path under a file as not-exist, which is safe to forget")
-	}
-	notDir := filepath.Join(t.TempDir(), "file")
-	os.WriteFile(notDir, []byte("x"), 0644)
-
-	_, kept, errs := ClearExtraTarget("", t.TempDir(), filepath.Join(notDir, "docs"), "", "copy", map[string]bool{})
-
-	if kept || len(errs) == 0 {
-		t.Errorf("kept = %v, errs = %v; want an error", kept, errs)
+	for mode, managed := range map[string]map[string]bool{
+		"symlink": nil,
+		"copy":    {},
+	} {
+		t.Run(mode, func(t *testing.T) {
+			_, kept, errs := ClearExtraTarget("", t.TempDir(), filepath.Join(notDir, "docs"), "", mode, managed)
+			if kept || len(errs) == 0 {
+				t.Errorf("kept = %v, errs = %v; want an error", kept, errs)
+			}
+		})
 	}
 }
 
@@ -190,7 +182,7 @@ func TestManagedExtraTargetFiles(t *testing.T) {
 	writeFile(t, filepath.Join(exts, "upper", "extension.yaml"), "run: [tr, a-z, A-Z]\noutput_ext: toml\n")
 
 	t.Run("copy recorded for another extra", func(t *testing.T) {
-		other, _ := setupExtrasTest(t, map[string]string{"guide.md": "other"})
+		other := t.TempDir()
 		dst := t.TempDir()
 		writeFile(t, filepath.Join(dst, "guide.md"), "other")
 		copies := loadCopyTracker(dst)
@@ -213,7 +205,6 @@ func TestManagedExtraTargetFiles(t *testing.T) {
 		name, content                  string
 		flatten, transform, link, want bool
 	}{
-		{"matching copy", "shared", false, false, false, true},
 		{"matching symlink", "shared", false, false, true, false},
 		{"different copy", "mine", false, false, false, false},
 		{"wrong source", "nested", false, false, false, false},

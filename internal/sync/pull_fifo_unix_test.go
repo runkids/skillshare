@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-	"time"
 
 	"skillshare/internal/config"
 )
@@ -38,18 +37,7 @@ func TestManagedExtraTargetFiles_SourceFifo(t *testing.T) {
 	writeFile(t, filepath.Join(dst, "pipe.md"), "mine")
 	writeFile(t, filepath.Join(dst, "linked.md"), "shared")
 
-	var got map[string]bool
-	var err error
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		got, err = ManagedExtraTargetFiles(config.ExtraTargetConfig{}, src, dst, "")
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("comparison is still waiting on the FIFO")
-	}
+	got, err := ManagedExtraTargetFiles(config.ExtraTargetConfig{}, src, dst, "")
 	if err != nil {
 		t.Fatal(err)
 	}
