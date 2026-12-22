@@ -1,6 +1,6 @@
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { Components } from 'react-markdown';
 import {
@@ -103,9 +103,9 @@ const str = (v: unknown) =>
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 export default function ResourceDetailPage() {
-  const { name } = useParams<{ name: string }>();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const name = decodeURIComponent(pathname.split('/')[2]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();

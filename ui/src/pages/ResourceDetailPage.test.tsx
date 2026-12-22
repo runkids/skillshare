@@ -7,6 +7,7 @@ import { api, type AuditFinding, type Skill } from '../api/client';
 import { gitRefs } from '../api/hubDrafts';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
+import { resourceHref } from '../lib/resourceNames';
 import ResourceDetailPage from './ResourceDetailPage';
 
 vi.mock('../api/client', async (load) => ({
@@ -413,6 +414,19 @@ it('offers no merge when a branch switch hits local edits', async () => {
   await user.click(within(switchDialog).getByRole('button', { name: 'Switch and reinstall' }));
   const dialog = await screen.findByRole('dialog', { name: 'Modified locally' });
   expect(within(dialog).queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+});
+
+it('preserves a literal %2F in the requested agent path', async () => {
+  const agent: Skill = {
+    name: 'a%2Fb',
+    kind: 'agent',
+    flatName: 'team__a%2Fb.md',
+    relPath: 'team/a%2Fb.md',
+    sourcePath: '/agents/team/a%2Fb.md',
+    isInRepo: false,
+  };
+  renderDetail(resourceHref(agent), [agent], []);
+  await waitFor(() => expect(api.getResource).toHaveBeenLastCalledWith(agent.relPath, 'agent'));
 });
 
 it('saves and disables the nested agent when two paths share a flat name', async () => {
