@@ -989,10 +989,41 @@ func InstallAgentFromDiscovery(discovery *DiscoveryResult, agent AgentInfo, dest
 	return installAgentFromDiscoveryInternal(discovery, agent, destFile, opts, false)
 }
 
-func UpdateAgentFromDiscovery(discovery *DiscoveryResult, agent AgentInfo, destDir string, opts InstallOptions) (*InstallResult, error) {
-	opts.SourceDir = skillsRootFor(filepath.Join(destDir, filepath.Base(agent.Path)), opts)
-	destFile := filepath.Join(destDir, filepath.FromSlash(installAgentRelativePath(agent)))
-	return installAgentFromDiscoveryInternal(discovery, agent, destFile, opts, true)
+// UpdateInstalledAgent updates the agent installed as key (its path below
+// agentsDir, without .md) from discovery. The new version replaces that file,
+// wherever the repository keeps it. entry is the agent's metadata.
+func UpdateInstalledAgent(discovery *DiscoveryResult, entry *MetadataEntry, agentsDir, key string, opts InstallOptions) (*InstallResult, error) {
+	agent := discovery.InstalledAgent(entry, key)
+	if agent == nil {
+		return nil, ErrAgentNotInRepository
+	}
+	opts.SourceDir = agentsDir
+	destFile := filepath.Join(agentsDir, filepath.FromSlash(key)+path.Ext(agent.Path))
+	return installAgentFromDiscoveryInternal(discovery, *agent, destFile, opts, true)
+}
+
+// ErrAgentNotInRepository reports an installed agent its repository no longer has.
+var ErrAgentNotInRepository = errors.New("not found in repository")
+
+// InstalledAgent returns the agent that entry was installed from as key: the
+// one at the recorded path or, when the repository moved the file, the only
+// one with that name. It returns nil when neither exists, since folders can
+// hold different agents with the same name.
+func (d *DiscoveryResult) InstalledAgent(entry *MetadataEntry, key string) *AgentInfo {
+	var named []*AgentInfo
+	for i := range d.Agents {
+		agent := &d.Agents[i]
+		if entry != nil && agent.Path == entry.Subdir {
+			return agent
+		}
+		if agent.Name == path.Base(key) {
+			named = append(named, agent)
+		}
+	}
+	if len(named) == 1 {
+		return named[0]
+	}
+	return nil
 }
 
 // computeSingleFileHash computes the sha256 hash for a single file.

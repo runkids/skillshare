@@ -178,6 +178,65 @@ func TestUpdate_Agents_RepeatedUpdatesKeepSource(t *testing.T) {
 	}
 }
 
+// Regression for #1570: agents kept in folders are updated where they were
+// installed, each from its own file even when two folders use the same name.
+func TestUpdate_Agents_InFolders(t *testing.T) {
+	for _, into := range []string{"", "team"} {
+		for _, args := range [][]string{{"--all"}, {"core/helper", "docs/helper", "top"}} {
+			t.Run(into+"/"+args[0], func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+				repoDir := filepath.Join(sb.Home, "agent-folders")
+				files := []string{"core/helper", "docs/helper", "top"}
+				write := func(version string) {
+					for _, name := range files {
+						sb.WriteFile(filepath.Join(repoDir, "agents", filepath.FromSlash(name)+".md"), "# "+name+" "+version+"\n")
+					}
+				}
+				write("v1")
+				initGitRepo(t, repoDir)
+				install := []string{"install", "file://" + repoDir, "--kind", "agent", "--all", "--skip-audit"}
+				update := []string{"update", "agents", "--skip-audit"}
+				if into != "" {
+					install = append(install, "--into", into)
+				}
+				for _, arg := range args {
+					if arg != "--all" && into != "" {
+						arg = into + "/" + arg
+					}
+					update = append(update, arg)
+				}
+				sb.RunCLI(install...).AssertSuccess(t)
+				write("v2")
+				run(t, repoDir, "git", "commit", "-am", "v2")
+
+				sb.RunCLI(update...).AssertSuccess(t)
+
+				agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+				installed := 0
+				_ = filepath.WalkDir(agentsDir, func(path string, _ os.DirEntry, _ error) error {
+					if strings.HasSuffix(path, ".md") {
+						installed++
+					}
+					return nil
+				})
+				if installed != len(files) {
+					t.Errorf("%d agent files after the update, want %d", installed, len(files))
+				}
+				for _, name := range files {
+					if got := sb.ReadFile(filepath.Join(agentsDir, into, filepath.FromSlash(name)+".md")); got != "# "+name+" v2\n" {
+						t.Errorf("%s = %q, want its own v2", name, got)
+					}
+				}
+				if out := sb.RunCLI("check", "agents"); strings.Contains(out.Stdout, "update available") {
+					t.Errorf("check still offers the update:\n%s", out.Stdout)
+				}
+			})
+		}
+	}
+}
+
 // Regression for #1013: a source naming one agent file installs only that
 // agent, and update reads the next version back from its recorded source.
 func TestInstall_AgentFileSource_InstallsAndUpdates(t *testing.T) {

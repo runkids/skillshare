@@ -26,6 +26,7 @@ func agentDiscoveryFixture(t *testing.T, content string) (*DiscoveryResult, Agen
 	}
 	return &DiscoveryResult{
 		RepoPath: repo,
+		Agents:   []AgentInfo{agent},
 		Source:   &Source{Type: SourceTypeLocalPath, Raw: repo, Path: repo},
 	}, agent
 }
@@ -112,7 +113,7 @@ func TestDiscoveredAgent_RefusesDestinationLinks(t *testing.T) {
 				opts := InstallOptions{Kind: "agent", SourceDir: root, Force: operation == "force"}
 				var err error
 				if operation == "update" {
-					_, err = UpdateAgentFromDiscovery(discovery, agent, root, opts)
+					_, err = UpdateInstalledAgent(discovery, nil, root, "team/reviewer", opts)
 				} else {
 					_, err = InstallAgentFromDiscovery(discovery, agent, root, opts)
 				}
@@ -160,7 +161,7 @@ func TestDiscoveredAgent_BlockedAuditPreservesInstalledContent(t *testing.T) {
 			}
 			opts.Force = true
 			if update {
-				_, err = UpdateAgentFromDiscovery(discovery, agent, root, opts)
+				_, err = UpdateInstalledAgent(discovery, nil, root, "team/reviewer", opts)
 			} else {
 				_, err = InstallAgentFromDiscovery(discovery, agent, root, opts)
 			}
@@ -288,14 +289,14 @@ func TestDiscoveredAgent_InstallUpdateMetadataAndDryRun(t *testing.T) {
 	if err != nil || result.Action != "skipped" {
 		t.Fatalf("existing install must skip: %+v, %v", result, err)
 	}
-	result, err = UpdateAgentFromDiscovery(discovery, agent, destDir, InstallOptions{Into: opts.Into, DryRun: true})
+	result, err = UpdateInstalledAgent(discovery, nil, root, key, InstallOptions{DryRun: true})
 	if err != nil || result.Action != "would reinstall from source" {
 		t.Fatalf("dry run update: %+v, %v", result, err)
 	}
 	if data, err := os.ReadFile(dest); err != nil || string(data) != "# Reviewer\nReview changes carefully.\n" {
 		t.Fatalf("skip/dry run changed installed agent: %q, %v", data, err)
 	}
-	result, err = UpdateAgentFromDiscovery(discovery, agent, destDir, opts)
+	result, err = UpdateInstalledAgent(discovery, nil, root, key, InstallOptions{})
 	if err != nil || result.Action != "updated" || len(result.Warnings) != 0 {
 		t.Fatalf("update: %+v, %v", result, err)
 	}
@@ -342,7 +343,7 @@ func TestDiscoveredAgent_FollowPolicyAndLinkedSourceRoot(t *testing.T) {
 			if err := os.WriteFile(resolveDiscoveredAgentSourcePath(discovery, agent), []byte("# Updated reviewer\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := UpdateAgentFromDiscovery(discovery, agent, root, opts); err != nil {
+			if _, err := UpdateInstalledAgent(discovery, nil, root, "team/reviewer", opts); err != nil {
 				t.Fatal(err)
 			}
 			dest := filepath.Join(external, agent.FileName)
@@ -439,6 +440,28 @@ func TestAgentBlobPath_InstallAndCheckAgree(t *testing.T) {
 		}
 		if recorded && AgentBlobPath(raw, full) != file {
 			t.Errorf("%s: install records %q, check looks up %q", tc.input, file, AgentBlobPath(raw, full))
+		}
+	}
+}
+
+func TestInstalledAgent_MovedOrAmbiguous(t *testing.T) {
+	d := &DiscoveryResult{Agents: []AgentInfo{
+		{Name: "helper", Path: "agents/a/helper.md"},
+		{Name: "helper", Path: "agents/b/helper.md"},
+		{Name: "solo", Path: "agents/new/solo.md"},
+	}}
+	for _, tc := range []struct{ key, recorded, want string }{
+		{"b/helper", "agents/b/helper.md", "agents/b/helper.md"},
+		{"old/solo", "agents/old/solo.md", "agents/new/solo.md"}, // moved upstream
+		{"c/helper", "agents/c/helper.md", ""},                   // could be either
+		{"gone", "agents/gone.md", ""},
+	} {
+		got := ""
+		if agent := d.InstalledAgent(&MetadataEntry{Subdir: tc.recorded}, tc.key); agent != nil {
+			got = agent.Path
+		}
+		if got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.key, got, tc.want)
 		}
 	}
 }
