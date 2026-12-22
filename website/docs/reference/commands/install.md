@@ -329,8 +329,8 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check. If the new version fails to install or is blocked, the installed skill is kept |
 | `--update` | `-u` | Update if exists (git pull or reinstall) |
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
-| `--with-setup[=parts]` | | Review selected agents and hooks on global tracked installs. |
-| `--accept-setup=<revision>` | | Accept the exact revision from a reviewed preview. |
+| `--with-setup[=parts]` | | Review and set up a repository’s hooks on a global `--track` install. Select targets with e.g. `hooks@codex` (default: all matching). |
+| `--accept-setup=<revision>` | | Accept the exact revision from a reviewed preview. Requires `--with-setup`. |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
@@ -347,7 +347,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
-## Follow a tracked skill’s agents and hooks
+## Follow a tracked repository’s hooks
 
 ```bash
 skillshare install owner/editor --track --with-setup -g --dry-run
@@ -355,35 +355,50 @@ skillshare install owner/editor --track --with-setup -g
 skillshare sync --all -g
 ```
 
-Review the files, commands and destinations before confirming. To select a subset, use
-`--with-setup=agents@claude,agents@codex,hooks@codex`. The default selects matching
-configured targets on first install and follows those parts on later reviews. The preview lists
-parts that disappeared for removal. Pass a new list to change the selection.
-Only accepting the preview removes old definitions and their managed agent links.
-Run `skillshare sync --all -g` to apply hook changes.
-For automation, preview with `--dry-run --json`, review the checkout and `setup` object,
-then repeat with `--accept-setup=<setup.revision>`. Never auto-accept a new revision.
+`--with-setup` reads `hooks/hooks.json` from a whole repository installed globally and offers
+its hooks to your Claude Code and Codex targets. The preview shows the hook commands and a
+revision. Accept it at the prompt, then sync. For automation, preview with
+`--dry-run --json`, review the repository and the `setup` object, then repeat with
+`--accept-setup=<setup.revision>`. Never accept a new revision automatically. If the
+repository or your config changes after the preview, preview again.
 
-Global whole-repository installs only. The generated extras follow Markdown files in
-`agents/claude/` and `agents/opencode/` and TOML files in `agents/codex/`.
-Use a separate agent directory for each host. Setup rejects a directory symlink
-and any filename another tracked setup already claims, even before the first sync.
-If you use `--agent-mode symlink`, switch to merge mode and verify that the
-agent directory is a real directory before adding host-specific agents.
-On POSIX, Claude Code and Codex can also use `PreToolUse` and `Stop` commands from
-`hooks/hooks.json`. Use a positive timeout and a literal command such as
-`node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same form with `${PLUGIN_ROOT}`.
-No commands are inferred from a README. Use agent-only selection for unsupported hooks.
-Avoid duplicate manual or native plugin registrations.
+To choose targets, use `--with-setup=hooks@codex` (comma-separated for several). Later reviews
+keep that choice until you pass a new list, and the preview lists the parts it would remove.
 
-`update` fetches changes. Use `sync --all -g` for agent additions and removals.
-Hooks keep running from a local snapshot until you repeat the install review and sync
-on that machine. Any file change can affect a script, including a dependency change.
-`status -g --json` reports pending reviews under `setup_warnings`. Host trust is separate.
-The checkout must be link-free and at most 128 MiB excluding Git metadata.
-Leave the generated `tracked_setups` ownership records intact. After uninstall,
-run `sync hooks -g` to withdraw the hooks. Old snapshots stay in the local state
-directory so a retained native command still has its files.
+A hook is accepted only if all of these hold; otherwise the whole setup is refused:
+
+- The event is `PreToolUse` or `Stop`, and the system is not Windows.
+- The command has the form `node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same with
+  `${PLUGIN_ROOT}`. The script is a `.js`, `.cjs` or `.mjs` file directly in `hooks/`, with no arguments.
+- It has type `command` and a positive `timeout`. Only `matcher` and `statusMessage` may be added.
+
+The repository must contain no links and be at most 128 MiB, not counting Git metadata.
+Setup is also refused when a Skillshare plugin already uses the same source.
+
+Hooks run from a reviewed local copy, not from the checkout. Its path is written as `$HOME/...`
+when Skillshare's state folder is under your home folder, and as an absolute path otherwise.
+`update` fetches changes, but the hooks stay on the reviewed copy until you repeat the install
+and sync. A repeat reviews the existing checkout, and its text preview (not `--json`) lists the
+files changed since the last approval on this machine. It is refused if `--branch` names anything but the checked-out branch.
+`status -g --json` lists pending reviews under `setup_warnings`. Each machine needs its own
+review, and Claude Code or Codex may still ask you to trust the hook.
+
+To turn the hook off, find its `tracked-...` name with `skillshare hooks list -g` and run
+`skillshare hooks disable <name> --sync -g`. Accepting a later review turns it back on.
+After `uninstall`, run `skillshare sync hooks -g` to remove the hooks from each target. The
+reviewed copies are kept. Do not edit `tracked_setups` in the config.
+
+`--with-setup` does not set up agents. To follow a publisher's agent folders, add one
+[extra](./extras.md) per folder, pointing at the checkout in your skills source:
+
+```bash
+skillshare extras init editor-claude-agents -g \
+  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
+  --target ~/.claude/agents
+skillshare sync extras -g
+```
+
+After each `update`, `sync extras -g` picks up added and removed files.
 
 ## JSON Output
 

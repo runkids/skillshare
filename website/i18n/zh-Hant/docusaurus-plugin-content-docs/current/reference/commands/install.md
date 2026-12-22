@@ -322,8 +322,8 @@ skillshare sync
 | `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變 |
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
-| `--with-setup[=parts]` | | 在全域追蹤安裝時審查代理程式和掛鉤。 |
-| `--accept-setup=<revision>` | | 僅接受已審查的預覽版本。 |
+| `--with-setup[=parts]` | | 在全域追蹤安裝時審查並設定 repo 的 hook（例如 `hooks@codex`）。 |
+| `--accept-setup=<revision>` | | 僅接受已審查預覽的 revision。需要 `--with-setup`。 |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
 | `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
 | `--agent <names>` | `-a` | 從 repo 中選擇特定 agents（以逗號分隔） |
@@ -340,15 +340,24 @@ skillshare sync
 | `--frozen` | | 與 `-p` 一起使用，且不帶 source 參數。任何遠端 skill 與 `.skillshare/skills.lock.json` 不一致時失敗，且不會寫入鎖定檔（見[CI 中的 frozen 安裝](#frozen-install)） |
 | `--json` | | 以非互動式 JSON 輸出；未指定 `--skill`/`--agent` 篩選時全選。覆寫既有 skill 或 agent 需要 `--force`；安全稽核阻擋仍然有效 |
 
-## 追蹤技能的代理程式和掛鉤
+## 追蹤 repo 的 hook
 
-先執行 `skillshare install owner/editor --track --with-setup -g --dry-run`，確認後移除 `--dry-run` 重新執行，再執行 `skillshare sync --all -g`。可用 `--with-setup=agents@claude,hooks@codex` 選擇元件。自動化時先審查 `--dry-run --json` 的結果，再傳入 `--accept-setup=<setup.revision>`。
+先執行 `skillshare install owner/editor --track --with-setup -g --dry-run`，確認後移除 `--dry-run` 重新執行並接受，再執行 `skillshare sync --all -g`。自動化時先審查 `--dry-run --json` 的結果，再傳入 `--accept-setup=<setup.revision>`。若預覽後 repo 或設定檔有變更，需要重新預覽。可用 `--with-setup=hooks@codex` 選擇目標，之後的審查會沿用該選擇，直到傳入新的清單。
 
-請為每個宿主使用獨立的代理目錄。設定時不接受目錄符號連結，即使尚未首次同步，也不能使用其他設定已占用的檔名。若使用了 `--agent-mode symlink`，請先切換至 merge 模式並確認代理目錄不是符號連結。
+此選項讀取全域安裝的整個 repo 中的 `hooks/hooks.json`，並設定到 Claude Code 和 Codex 目標。僅支援 `PreToolUse` 和 `Stop` 事件，不支援 Windows。指令必須是 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也可使用 `${CLAUDE_PLUGIN_ROOT}`。腳本必須是直接位於 `hooks/` 下的 `.js`、`.cjs` 或 `.mjs` 檔案，不能帶參數。類型必須是 `command`，`timeout` 必須為正數，另外只能加入 `matcher` 和 `statusMessage`。只要有一個 hook 不符合要求，整個設定都會被拒絕。repo 不能含連結，大小上限為 128 MiB。若同一來源已作為 Skillshare 外掛管理，也會被拒絕。
 
-僅適用於全域安裝整個儲存庫。Claude 和 OpenCode 同步 Markdown，Codex 同步 TOML。在 POSIX 上，Claude 和 Codex 支援 `hooks/hooks.json` 中的 `PreToolUse` 和 `Stop`。使用正數逾時和 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也支援 `${CLAUDE_PLUGIN_ROOT}`。儲存庫不能含連結，大小上限為 128 MiB。
+hook 從已審查的本機副本執行，而不是從 checkout 執行。Skillshare 的 state 資料夾位於家目錄下時使用 `$HOME/...`，否則使用絕對路徑。`update` 之後，hook 仍使用舊副本，直到重新執行安裝指令、接受並同步。再次審查時會檢查現有 checkout，並在文字預覽中列出自本機上次接受以來變更的檔案（`--json` 不包含）。若 `--branch` 指定的不是目前 checkout 的分支，則會被拒絕。待審查的項目列在 `status -g --json` 的 `setup_warnings` 中。每部電腦都需要個別審查，Claude Code 和 Codex 的信任設定另行管理。
 
-`update` 後同步即可更新代理程式。掛鉤繼續使用舊快照，直到在每部電腦上重新審查並同步。請查看 `status -g --json` 中的 `setup_warnings`。主機信任設定另行管理。請勿編輯 `tracked_setups`。解除安裝後執行 `sync hooks -g`，舊快照會保留。
+要停用 hook，請用 `skillshare hooks list -g` 查出 `tracked-...` 名稱，再執行 `skillshare hooks disable <name> --sync -g`。之後接受新的審查會重新啟用它。解除安裝後執行 `skillshare sync hooks -g`，從各目標移除 hook。已審查的副本會保留。請勿編輯 `tracked_setups`。
+
+`--with-setup` 不會設定 agent。要使用發布者的 agent 資料夾，請為每個資料夾新增一個 [extra](./extras.md)。`update` 之後執行 `sync extras -g`，即可同步新增和刪除的檔案。
+
+```bash
+skillshare extras init editor-claude-agents -g \
+  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
+  --target ~/.claude/agents
+skillshare sync extras -g
+```
 
 ## JSON 輸出
 
