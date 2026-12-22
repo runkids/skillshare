@@ -1341,26 +1341,8 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			sb.WriteFile(alpha, sb.ReadFile(alpha)+"Pending.\n")
 			result := sb.RunCLIInDir(root, "update", "--all", mode)
 			result.AssertSuccess(t)
-			const warning = "team/pack was not updated because it contains a separately installed skill"
-			result.AssertAnyOutputContains(t, warning)
-			assertSkippedFolder := func(wantUpdated int) {
-				t.Helper()
-				result := sb.RunCLIInDir(root, "update", "--all", mode, "--json")
-				result.AssertSuccess(t)
-				result.AssertErrorContains(t, warning)
-				var out updateAuditJSONOutput
-				if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
-					t.Fatalf("parse update JSON: %v\n%s", err, result.Stdout)
-				}
-				for _, item := range out.Items {
-					if item.Name == "team/pack" && item.Type == "skill" && item.Status == "skipped" &&
-						item.Error == "contains a separately installed skill" && out.Skipped == 1 && out.Updated == wantUpdated {
-						return
-					}
-				}
-				t.Errorf("want team/pack skipped with %d updated, got %s", wantUpdated, result.Stdout)
-			}
-			assertSkippedFolder(1)
+			result.AssertAnyOutputContains(t, folderSkippedWarning)
+			assertSkippedFolder(t, sb, root, mode, 1)
 			if got := sb.ReadFile(installed); got != before {
 				t.Errorf("protected folder changed: %s", got)
 			}
@@ -1377,7 +1359,7 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			if err := os.Symlink(moved, nested); err != nil {
 				t.Fatal(err)
 			}
-			assertSkippedFolder(0)
+			assertSkippedFolder(t, sb, root, mode, 0)
 
 			// A named update replaces the folder, leaving solo's record behind.
 			sb.RunCLIInDir(root, "update", "team/pack", mode, "--json").AssertSuccess(t)
@@ -1386,6 +1368,34 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 			if got := sb.ReadFile(installed); !strings.Contains(got, "Latest.") {
 				t.Errorf("stale nested record blocked folder update: %s", got)
 			}
+			repo := createMultiSkillGitRepo(t, sb, "repo", []string{"gamma"})
+			sb.RunCLIInDir(root, "install", "file://"+repo, "--track", "--into", "team/pack", mode, "--json").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(repo, "gamma", "SKILL.md"), "# gamma changed")
+			commitAll(t, repo, "Update gamma")
+			assertSkippedFolder(t, sb, root, mode, 1)
+			if got := sb.ReadFile(filepath.Join(source, "team", "pack", "_repo", "gamma", "SKILL.md")); got != "# gamma changed" {
+				t.Errorf("nested repo was not updated: %s", got)
+			}
 		})
 	}
+}
+
+const folderSkippedWarning = "team/pack was not updated because it contains a separately installed skill"
+
+func assertSkippedFolder(t *testing.T, sb *testutil.Sandbox, root, mode string, wantUpdated int) {
+	t.Helper()
+	result := sb.RunCLIInDir(root, "update", "--all", mode, "--json")
+	result.AssertSuccess(t)
+	result.AssertErrorContains(t, folderSkippedWarning)
+	var out updateAuditJSONOutput
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("parse update JSON: %v\n%s", err, result.Stdout)
+	}
+	for _, item := range out.Items {
+		if item.Name == "team/pack" && item.Type == "skill" && item.Status == "skipped" &&
+			item.Error == "contains a separately installed skill" && out.Skipped == 1 && out.Updated == wantUpdated {
+			return
+		}
+	}
+	t.Errorf("want team/pack skipped with %d updated, got %s", wantUpdated, result.Stdout)
 }

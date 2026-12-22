@@ -235,7 +235,7 @@ func cmdUpdate(args []string) error {
 		if metaErr != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("could not read skill metadata: %v", metaErr))
 		}
-		parents := installParents(walkRoot, metaStore)
+		parents := installParents(walkRoot, metaStore, walk)
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil

@@ -177,16 +177,14 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
 	var refused refusedFolders
+	var warnings []string
 
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
 	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
-	parents := installParents(walkRoot, metaStore)
+	parents := installParents(walkRoot, metaStore, walk)
 	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		if path == walkRoot {
+		if err != nil || path == walkRoot {
 			return nil
 		}
 		if info.IsDir() && utils.IsHidden(info.Name()) {
@@ -204,7 +202,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			}
 			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents)
 			if warning != "" {
-				printWarningLines([]string{warning}, uc.opts.jsonOutput)
+				warnings = append(warnings, warning)
 			}
 			if ok {
 				targets = append(targets, target)
@@ -214,6 +212,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		return nil
 	})
 	scanSpinner.Stop()
+	printWarningLines(warnings, uc.opts.jsonOutput)
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan skills: %w", err)
 	}

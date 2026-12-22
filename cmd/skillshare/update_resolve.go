@@ -22,20 +22,27 @@ type updateTarget struct {
 
 // A folder update replaces its entire directory. Keep walking through
 // ancestors of separate installs so --all updates those installs safely.
-func installParents(root string, store *install.MetadataStore) map[string]bool {
+func installParents(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]bool {
 	parents := make(map[string]bool)
+	repos, _ := install.GetTrackedRepos(root, walk)
+	markInstallParents(parents, repos...)
 	if store != nil {
 		for key, entry := range store.Entries {
 			rel := install.KeyToRelPath(key, entry)
-			if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil || !info.IsDir() {
-				continue
-			}
-			for dir := path.Dir(rel); dir != "." && dir != "/" && !parents[dir]; dir = path.Dir(dir) {
-				parents[dir] = true
+			if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+				markInstallParents(parents, rel)
 			}
 		}
 	}
 	return parents
+}
+
+func markInstallParents(parents map[string]bool, paths ...string) {
+	for _, rel := range paths {
+		for dir := path.Dir(rel); dir != "." && dir != "/" && !parents[dir]; dir = path.Dir(dir) {
+			parents[dir] = true
+		}
+	}
 }
 
 type refusedFolders []updateJSONItem
