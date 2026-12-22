@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -641,4 +642,39 @@ func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
 		}
 	}
+}
+
+func TestPullSkills_ForceSkipsDisabledCaseAlias(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "ignored", "original")
+	if _, err := os.Stat(filepath.Join(src, "Ignored")); os.IsNotExist(err) {
+		t.Skip("case-sensitive filesystem")
+	}
+	writeAnalyzeSkill(t, tgt, "Ignored", "local")
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	skills, err := FindLocalSkills(tgt, src, "merge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 0 {
+		t.Errorf("expected no local skills, got %v", skills)
+	}
+	selected := []LocalSkillInfo{{Name: "Ignored", Path: filepath.Join(tgt, "Ignored")}}
+	for _, dryRun := range []bool{true, false} {
+		result, err := PullSkills(selected, src, PullOptions{Force: true, DryRun: dryRun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Pulled) != 0 || !slices.Equal(result.Skipped, []string{"Ignored"}) {
+			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(src, "ignored", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "original") {
+		t.Errorf("disabled skill = %q, %v; want original", data, err)
+	}
+	assertOnlyEntries(t, src, ".skillignore", "ignored")
 }

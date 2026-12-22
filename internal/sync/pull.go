@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/install"
@@ -121,16 +123,20 @@ func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string
 }
 
 // disabledInSource reports whether the source root's ignore rules match a target
-// folder's name, or the existing nested source skill it stands for.
+// folder's name, or the existing source skill it stands for: a nested one, or
+// on a case-insensitive disk one spelled in another case.
 func disabledInSource(ignore *skillignore.Matcher, sourcePath, name string) bool {
 	if !ignore.HasRules() {
 		return false
 	}
-	if ignore.Match(name, true) {
+	if ignore.Match(name, true) || ignore.Match(migrationOrigin(&Manifest{}, sourcePath, name), true) {
 		return true
 	}
-	origin := migrationOrigin(&Manifest{}, sourcePath, name)
-	return origin != name && ignore.Match(origin, true)
+	entries, _ := os.ReadDir(sourcePath)
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return strings.EqualFold(e.Name(), name) && ignore.Match(e.Name(), true) &&
+			utils.SameDir(filepath.Join(sourcePath, e.Name()), filepath.Join(sourcePath, name))
+	})
 }
 
 // FindLocalSkills finds the skills collect can copy from a target directory:
