@@ -133,7 +133,6 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		if len(changes) > 0 {
 			message += ": " + strings.Join(changes, ", ")
 		}
-		result.Live.Review = nil
 		result.Findings = slices.DeleteFunc(result.Findings, func(f CheckFinding) bool { return f.Check == "tool-change" })
 		result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: message})
 		if rev != "" {

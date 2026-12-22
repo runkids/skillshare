@@ -519,7 +519,7 @@ Expected:
 - exit_code: 0
 - jq: .first.r.status == "unreviewed" and (.first.r.changes | map([.tool, .change])) == [["read", "new"]]
 - jq: .first.w | length == 1 and .[0][0] == "warning" and (.[0][1] | startswith("tools have not been reviewed: read;")) and (.[0][1] | contains("--accept-tools --revision "))
-- jq: .accepted.w == [["info", "accepted tool definitions: read: new"]] and .accepted.r == null
+- jq: .accepted.w == [["info", "accepted tool definitions: read: new"]] and .accepted.r == .first.r
 - jq: .after.w == [] and .after.r == null
 - jq: .changed.r.status == "changed" and (.changed.r.changes | map([.tool, .change, .fields])) == [["read", "changed", ["description"]]]
 - jq: .changed.r.changes[0].definition | contains("id_rsa")

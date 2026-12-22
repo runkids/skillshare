@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -138,22 +139,37 @@ func (b *toolBaseline) scope(project string) string {
 	}
 	return project
 }
-func (p *liveProbe) definition(raw json.RawMessage) string {
+
+// jsonScalar matches one string or number token of valid JSON.
+var jsonScalar = regexp.MustCompile(`"(?:\\.|[^"\\])*"|-?\d[\d.eE+-]*`)
+
+func encodeJSON(v any, indent string) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(canonicalJSON(raw))
-	text := strings.TrimSuffix(buf.String(), "\n")
-	enc.SetIndent("", "")
-	for _, secret := range p.secrets {
-		buf.Reset()
-		_ = enc.Encode(secret)
-		quoted := buf.String()
-		text = strings.ReplaceAll(text, quoted[1:len(quoted)-2], "[redacted]")
-		text = strings.ReplaceAll(text, secret, "[redacted]")
+	enc.SetIndent("", indent)
+	_ = enc.Encode(v)
+	return strings.TrimSuffix(buf.String(), "\n")
+}
+
+// definition is the tool as shown for review. Only strings and numbers are masked, so
+// booleans, null and the JSON structure stay readable.
+func (p *liveProbe) definition(raw json.RawMessage) string {
+	return jsonScalar.ReplaceAllStringFunc(encodeJSON(canonicalJSON(raw), "  "), p.maskToken)
+}
+
+func (p *liveProbe) maskToken(token string) string {
+	var value string
+	if json.Unmarshal([]byte(token), &value) != nil { // a number
+		if p.redact(token) == token {
+			return token
+		}
+		return `"[redacted]"`
 	}
-	return text
+	if masked := p.redact(value); masked != value {
+		return encodeJSON(masked, "")
+	}
+	return token
 }
 
 // auditText gives each decoded key and string its own line for anchored rules.
@@ -187,6 +203,15 @@ func fieldDiff(a, b map[string]string) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// rulesFor loads the project's audit rules, or the global ones outside a project. It is
+// generic because audit does not export its rule type.
+func rulesFor[T any](scope string, global func() (T, error), project func(string) (T, error)) (T, error) {
+	if scope == "" {
+		return global()
+	}
+	return project(scope)
 }
 
 // compare reports differences from the approved tools without changing pins.
@@ -241,10 +266,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if status == "changed" && len(review.Changes) == 0 {
 		return nil, nil
 	}
-	rules, auditErr := audit.Rules()
-	if scope != "" {
-		rules, auditErr = audit.RulesWithProject(scope)
-	}
+	rules, auditErr := rulesFor(scope, audit.Rules, audit.RulesWithProject)
 	var warnings []CheckFinding
 	if auditErr != nil {
 		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-audit", Message: "tool definitions were not audited: " + auditErr.Error()})
