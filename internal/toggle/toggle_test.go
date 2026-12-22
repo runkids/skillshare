@@ -301,16 +301,30 @@ func TestValidateName(t *testing.T) {
 		"c/x.md":     "---\nname: guide\n---\n",
 		"a/rev.md":   "---\nname: critic\n---\n",
 		"b/check.md": "---\nname: critic\n---\n",
+		"d/lint.md":  "---\nname: helper\n---\n",
+		"e/y.md":     "---\nname: lint\n---\n",
 	}).Discover()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"guide", "guide.md", "a/rev", "a/rev.md", "b__check.md"} {
+	for _, name := range []string{"guide.md", "lint.md", "a/rev", "a/rev.md", "b__check.md"} {
 		if err := set.ValidateName(name); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := set.ValidateName("critic"); err == nil {
-		t.Error("expected ambiguous agent name")
+	for _, name := range []string{"guide", "lint", "critic"} {
+		if err := set.ValidateName(name); err == nil {
+			t.Errorf("%s: expected ambiguous agent name", name)
+		}
+	}
+	set, err = source(t, true, map[string]string{
+		"a/guide.md": "---\nname: guide\n---\n",
+		"b/guide.md": "---\nname: guide\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ValidateName("guide"); err != nil {
+		t.Errorf("guide declared only by guide.md files: %v", err)
 	}
 }

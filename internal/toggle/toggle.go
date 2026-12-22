@@ -93,20 +93,24 @@ func (src Source) Discover() (*Set, error) {
 }
 
 // ValidateName rejects ambiguous CLI agent aliases before any rules are edited.
-// Exact selectors take precedence and a shared filename is a valid group.
+// Exact selectors take precedence, and a shared filename is a group only when no
+// other file declares that name.
 func (s *Set) ValidateName(name string) error {
 	if _, ok := resource.FindExactAgent(s.agents, name); ok {
 		return nil
 	}
+	base := strings.TrimSuffix(name, ".md") + ".md"
 	var paths []string
-	filenameOnly := true
+	otherFile := false
 	for _, a := range s.agents {
-		if a.Name == name && utils.ParseFrontmatterField(a.SourcePath, "name") == name {
-			filenameOnly = filenameOnly && strings.TrimSuffix(path.Base(a.RelPath), ".md") == name
+		file := path.Base(a.RelPath) == base
+		declared := a.Name == name && utils.ParseFrontmatterField(a.SourcePath, "name") == name
+		otherFile = otherFile || declared && !file
+		if declared || file {
 			paths = append(paths, a.RelPath)
 		}
 	}
-	if len(paths) > 1 && !filenameOnly {
+	if otherFile && len(paths) > 1 {
 		return fmt.Errorf("ambiguous agent name %q, specify a path: %s", name, strings.Join(paths, ", "))
 	}
 	return nil

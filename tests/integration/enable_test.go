@@ -1040,23 +1040,25 @@ func assertAgentIgnore(t *testing.T, file, want string) {
 
 func TestToggle_AgentFilename(t *testing.T) {
 	for _, tc := range []struct {
-		name, selector, rule string
+		name, disable, enable, rule string
 	}{
-		{"path", "a/guide", "a/guide.md"},
-		{"frontmatter collision", "guide", "guide.md"},
+		{"path", "a/guide", "guide", "a/guide.md"},
+		{"frontmatter collision", "guide.md", "guide.md", "guide.md"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sb := toggleSandbox(t, nil, nil)
 			dir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
 			sb.WriteFile(filepath.Join(dir, "a/guide.md"), "# Guide")
 			sb.WriteFile(filepath.Join(dir, "b/guide.md"), "# Guide")
-			if tc.selector == "guide" {
-				sb.WriteFile(filepath.Join(dir, "c/x.md"), "---\nname: guide\n---\n# Agent")
-			}
 			ignore := filepath.Join(dir, ".agentignore")
-			sb.RunCLI("disable", "-g", "--kind", "agent", tc.selector).AssertSuccess(t)
+			if tc.name == "frontmatter collision" {
+				sb.WriteFile(filepath.Join(dir, "c/x.md"), "---\nname: guide\n---\n# Agent")
+				sb.RunCLI("disable", "-g", "--kind", "agent", "guide").AssertExitCode(t, 1)
+				assertAgentIgnore(t, ignore, "")
+			}
+			sb.RunCLI("disable", "-g", "--kind", "agent", tc.disable).AssertSuccess(t)
 			assertAgentIgnore(t, ignore, tc.rule)
-			sb.RunCLI("enable", "-g", "--kind", "agent", "guide").AssertSuccess(t)
+			sb.RunCLI("enable", "-g", "--kind", "agent", tc.enable).AssertSuccess(t)
 			assertAgentIgnore(t, ignore, "")
 		})
 	}
