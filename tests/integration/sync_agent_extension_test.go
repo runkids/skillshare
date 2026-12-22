@@ -65,9 +65,7 @@ func TestTargetList_AgentsExtension_CountsLocalAgents(t *testing.T) {
 	agentsPath := createAgentTarget(t, sb, "claude")
 	ext := writeAgentExtension(t, sb, "identity", "run: [\"tr\", \"a-z\", \"a-z\"]\n")
 	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      mode: copy\n      extension: "+ext+"\n"))
-	if err := os.WriteFile(filepath.Join(agentsPath, "own.md"), []byte("body"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	sb.WriteFile(filepath.Join(agentsPath, "own.md"), "body")
 
 	sb.RunCLI("sync", "agents").AssertSuccess(t)
 
