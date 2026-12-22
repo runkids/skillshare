@@ -600,7 +600,7 @@ Source Skills
 
 兩層都必須通過（AND 關係）。設定層級的篩選條件永遠優先 — 即使某個 Skill 宣告了 `targets: [claude]`，設定中的 `exclude: [claude-*]` 仍然會排除它。
 
-**跨模式比對：**`targets: [claude]` 會同時比對 Global Target `claude` 與 Project Target `claude`，因為它們指的是同一個 AI CLI。詳見[支援的 Targets](/docs/reference/targets/supported-targets)。
+**跨模式比對：**`targets: [claude]` 會同時比對 Global Target `claude` 與 Project Target `claude`，因為它們指的是同一個 AI CLI。其他工具只有在目前同步的模式下預設 skills 資料夾相同時才會符合：例如 `targets: [cursor]` 在專案中也會比對到 `codex`（兩者都使用 `.agents/skills`），在全域模式下則不會。詳見[支援的 Targets](/docs/reference/targets/supported-targets)。
 
 :::tip
 當**使用端**想要控制哪些東西送去哪裡時，使用設定端的篩選條件（`include`/`exclude`）。當**作者**知道某個 Skill 只適用於特定 AI CLI 時，使用 Skill 層級的 `targets`。

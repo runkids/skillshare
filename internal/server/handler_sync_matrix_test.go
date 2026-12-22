@@ -498,3 +498,22 @@ func TestSyncMatrixPreviewRecomputesSharedVariantSelection(t *testing.T) {
 		t.Fatal("preview mutated saved filters")
 	}
 }
+
+func TestHandleSyncMatrix_ProjectAgentTargetMismatch(t *testing.T) {
+	s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "muse"}})
+	writeSkillFile(t, s.agentsSource(), "cursor.md", "---\ntargets: [cursor]\n---\n# Cursor")
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/api/sync-matrix", nil),
+		httptest.NewRequest(http.MethodPost, "/api/sync-matrix/preview", strings.NewReader(`{"target":"muse"}`)),
+	} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, req)
+		var resp struct{ Entries []syncMatrixEntry }
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Entries) != 1 {
+			t.Fatalf("%s: expected one entry, got %s", req.URL, rr.Body.String())
+		}
+		if row := resp.Entries[0]; row.Kind != "agent" || row.Status != "skill_target_mismatch" || row.Reason != "cursor" {
+			t.Errorf("%s: unexpected row %+v", req.URL, row)
+		}
+	}
+}

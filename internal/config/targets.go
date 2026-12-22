@@ -860,13 +860,14 @@ func CanonicalTargetName(name string) string {
 }
 
 // MatchesTargetName checks explicit target declarations, including aliases and
-// targets sharing a skills path for compatibility.
-func MatchesTargetName(skillTarget, configTarget string) bool {
+// targets sharing a folder for this resource and scope.
+func MatchesTargetName(skillTarget, configTarget string, agents, project bool) bool {
 	if skillTarget == configTarget {
 		return true
 	}
 	// A skill for claude also belongs in a project's claude target.
 	if _, tool, ok := SplitProjectTarget(configTarget); ok {
+		project = true
 		configTarget = tool
 		if skillTarget == tool {
 			return true
@@ -879,28 +880,13 @@ func MatchesTargetName(skillTarget, configTarget string) bool {
 	}
 
 	for _, spec := range specs {
-		allNames := make([]string, 0, 1+len(spec.Aliases))
-		allNames = append(allNames, spec.Name)
-		allNames = append(allNames, spec.Aliases...)
-		hasSkill := false
-		hasConfig := false
-		for _, n := range allNames {
-			if n == skillTarget {
-				hasSkill = true
-			}
-			if n == configTarget {
-				hasConfig = true
-			}
-		}
-		if hasSkill && hasConfig {
+		if targetSpecMatchesName(spec, skillTarget) && targetSpecMatchesName(spec, configTarget) {
 			return true
 		}
 	}
 
-	// Fallback: check whether both names resolve to the same project or global path.
-	// This handles cases like "codex" and "universal" sharing ".agents/skills".
-	skillPaths := resolveTargetPaths(specs, skillTarget)
-	configPaths := resolveTargetPaths(specs, configTarget)
+	skillPaths := resolveTargetPaths(specs, skillTarget, agents, project)
+	configPaths := resolveTargetPaths(specs, configTarget, agents, project)
 	for _, sp := range skillPaths {
 		for _, cp := range configPaths {
 			if sp == cp {
@@ -935,20 +921,23 @@ func KnownTargetNames() []string {
 	return names
 }
 
-// resolveTargetPaths collects the non-empty project and global paths for a
-// target name across all specs (including aliases).
-func resolveTargetPaths(specs []targetSpec, name string) []string {
+// resolveTargetPaths collects matching built-in folders, including aliases.
+func resolveTargetPaths(specs []targetSpec, name string, agents, project bool) []string {
 	var paths []string
-	seen := make(map[string]bool)
 	for _, spec := range specs {
 		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
-		for _, p := range []string{spec.Skills.Project, spec.Skills.Global} {
-			if p != "" && !seen[p] {
-				seen[p] = true
-				paths = append(paths, p)
-			}
+		pair := spec.Skills
+		if agents {
+			pair = spec.Agents
+		}
+		path := pair.Global
+		if project {
+			path = pair.Project
+		}
+		if path != "" {
+			paths = append(paths, path)
 		}
 	}
 	return paths

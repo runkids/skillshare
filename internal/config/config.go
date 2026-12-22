@@ -102,6 +102,7 @@ type ResourceTargetConfig struct {
 	SharedTargets []SkillTargetIdentity `yaml:"-" json:"-"`
 	// Agent carries the enclosing account's identity during selection; it is not configuration.
 	Agent        string   `yaml:"-" json:"-"`
+	ProjectScope bool     `yaml:"-" json:"-"`
 	Path         string   `yaml:"path,omitempty"`
 	Mode         string   `yaml:"mode,omitempty"` // merge, symlink, or copy
 	TargetNaming string   `yaml:"target_naming,omitempty"`

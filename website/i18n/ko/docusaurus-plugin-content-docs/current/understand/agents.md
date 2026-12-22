@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent별 targets:** 선택적인 `targets` 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: [claude]`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
+**Agent별 targets:** 선택적인 `targets` 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: [claude]`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
 
 **이름 짓기 규칙:**
 - 파일 이름이 agent 이름을 결정: `tutor.md` = "tutor"

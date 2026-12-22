@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -239,5 +240,38 @@ targets:
 	}
 	if _, err := os.Lstat(filepath.Join(cursorAgents, "claude-only.md")); !os.IsNotExist(err) {
 		t.Error("claude-only.md should NOT be synced to cursor")
+	}
+}
+
+func TestSync_Agents_MuseProjectTargets(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("muse")
+	for _, name := range []string{"cursor", "muse", "claude"} {
+		sb.WriteFile(filepath.Join(root, ".skillshare", "agents", name+".md"), "---\ntargets: ["+name+"]\n---\n# "+name)
+	}
+	result := sb.RunCLIInDir(root, "sync", "agents", "-p", "--json")
+	result.AssertSuccess(t)
+	var synced struct {
+		Agents []struct{ Linked int }
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &synced); err != nil || len(synced.Agents) != 1 || synced.Agents[0].Linked != 1 {
+		t.Fatalf("expected one linked agent: %s", result.Stdout)
+	}
+	for _, name := range []string{"cursor", "muse", "claude"} {
+		if sb.FileExists(filepath.Join(root, ".agents", "agents", name+".md")) != (name == "muse") {
+			t.Errorf("unexpected delivery of %s to muse", name)
+		}
+	}
+	result = sb.RunCLIInDir(root, "status", "-p", "--json")
+	result.AssertSuccess(t)
+	var status struct {
+		Agents struct {
+			Targets []struct{ Expected int }
+		}
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &status); err != nil || len(status.Agents.Targets) != 1 || status.Agents.Targets[0].Expected != 1 {
+		t.Fatalf("expected one agent in status: %s", result.Stdout)
 	}
 }

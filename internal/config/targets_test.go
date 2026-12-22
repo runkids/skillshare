@@ -338,7 +338,7 @@ func TestDetectDir_Codex(t *testing.T) {
 func TestMatchesTargetName_CodexMatchesUniversal(t *testing.T) {
 	// A skill with frontmatter `targets: [codex]` must still sync for users who
 	// only have the universal target — both resolve to the same directory.
-	if !MatchesTargetName("codex", "universal") {
+	if !MatchesTargetName("codex", "universal", false, false) {
 		t.Error("MatchesTargetName(codex, universal) = false, want true")
 	}
 }

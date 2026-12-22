@@ -173,3 +173,47 @@ targets:
 		t.Error("my-skill should be pruned from cursor after adding targets restriction")
 	}
 }
+
+func TestSkillTargets_GlobalCursorMuse(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	names := []string{"cursor", "muse", "claude"}
+	for _, name := range names {
+		content := "---\ntargets: [" + name + "]\n---\n# " + name
+		sb.CreateSkill("s-"+name, map[string]string{"SKILL.md": content})
+		sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", name+".md"), content)
+	}
+	cfg := "source: " + sb.SourcePath + "\ntargets:\n"
+	for _, target := range names[:2] {
+		base := filepath.Join(sb.Home, target)
+		cfg += "  " + target + ":\n    skills:\n      path: " + filepath.Join(base, "skills") +
+			"\n    agents:\n      path: " + filepath.Join(base, "agents") + "\n"
+	}
+	sb.WriteConfig(cfg)
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	for _, target := range names[:2] {
+		for _, name := range names {
+			for _, rel := range []string{"skills/s-" + name, "agents/" + name + ".md"} {
+				if sb.FileExists(filepath.Join(sb.Home, target, rel)) != (target == name) {
+					t.Errorf("unexpected delivery of %s to %s", rel, target)
+				}
+			}
+		}
+	}
+}
+
+func TestSkillTargets_SharedProjectPathSurvivesPrune(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("universal")
+	sb.CreateProjectSkill(root, "cursor-only", map[string]string{
+		"SKILL.md": "---\ntargets: [cursor]\n---\n# Cursor",
+	})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	if !sb.IsSymlink(filepath.Join(root, ".agents", "skills", "cursor-only")) {
+		t.Error("expected cursor skill in the shared project folder after prune")
+	}
+}

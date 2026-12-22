@@ -114,7 +114,7 @@ func TestProjects_Rejected(t *testing.T) {
 }
 
 func TestMatchesTargetName_SeesThroughProjectTargets(t *testing.T) {
-	if !MatchesTargetName("claude", "app@claude") || !MatchesTargetName("codex", "app@cursor") || MatchesTargetName("pi", "app@claude") {
+	if !MatchesTargetName("claude", "app@claude", false, false) || !MatchesTargetName("codex", "app@cursor", false, false) || MatchesTargetName("pi", "app@claude", false, false) {
 		t.Fatal("project target matching is wrong")
 	}
 }

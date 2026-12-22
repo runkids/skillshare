@@ -605,7 +605,7 @@ Source Skills
 
 두 계층 모두 통과해야 합니다 (AND 관계). Config 필터가 항상 우선합니다 — skill이 `targets: [claude]`를 선언하더라도, config의 `exclude: [claude-*]`가 여전히 그 skill을 제외시킵니다.
 
-**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
+**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 다른 도구는 sync하는 모드에서 기본 skills 폴더가 같을 때만 일치합니다. 예를 들어 `targets: [cursor]`는 둘 다 `.agents/skills`를 사용하는 project에서는 `codex`와도 일치하지만, global에서는 일치하지 않습니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
 
 :::tip
 **소비자**가 무엇을 어디로 보낼지 제어하고 싶을 때는 config 필터(`include`/`exclude`)를 사용하세요. **작성자**가 특정 AI CLI에서만 동작한다는 것을 알고 있을 때는 skill 수준의 `targets`를 사용하세요.

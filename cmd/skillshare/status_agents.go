@@ -80,7 +80,7 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 	if err != nil {
 		return nil, fmt.Errorf("target %s has invalid agent include/exclude config: %w", targetName, err)
 	}
-	return sync.FilterAgentsByTarget(filtered, targetName), nil
+	return sync.FilterAgentsByTarget(filtered, targetName, ac.ProjectScope), nil
 }
 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,

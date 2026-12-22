@@ -304,6 +304,7 @@ metadata:
 - Skills **without** `targets` sync to all targets (backward compatible)
 - `check` warns about unknown target names in the `targets` field
 - Works with both global and project mode target names
+- A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project (both `.agents/skills`), not globally. An agent file's `targets` compares agents folders instead
 
 ## Sync Modes
 

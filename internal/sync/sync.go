@@ -854,6 +854,7 @@ type PruneResult struct {
 type PruneOptions struct {
 	SharedTargets []config.SkillTargetIdentity
 	Agent         string
+	ProjectScope  bool
 	TargetPath    string
 	SourcePath    string
 	Skills        []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
@@ -916,6 +917,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	resolution, err := ResolveTargetSkillsForTarget(targetName, config.ResourceTargetConfig{
 		SharedTargets: opts.SharedTargets,
 		Agent:         opts.Agent,
+		ProjectScope:  opts.ProjectScope,
 		Path:          targetPath,
 		TargetNaming:  targetNaming,
 		Include:       include,

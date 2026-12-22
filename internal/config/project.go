@@ -179,10 +179,12 @@ func (t *ProjectTargetEntry) SkillsConfig() ResourceTargetConfig {
 
 // AgentsConfig returns the agents configuration, or an empty value if not set.
 func (t *ProjectTargetEntry) AgentsConfig() ResourceTargetConfig {
+	var ac ResourceTargetConfig
 	if t.Agents != nil {
-		return t.Agents.withExtensionMode()
+		ac = t.Agents.withExtensionMode()
 	}
-	return ResourceTargetConfig{}
+	ac.ProjectScope = true
+	return ac
 }
 
 // EnsureSkills returns the Skills sub-key, creating it from legacy flat fields if nil.
@@ -602,6 +604,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
 			Skills: &ResourceTargetConfig{
+				ProjectScope:  true,
 				Path:          absPath,
 				Mode:          sc.Mode,
 				TargetNaming:  sc.TargetNaming,
@@ -628,11 +631,12 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		if agentPath != "" {
 			absAgentPath := resolveProjectTargetPath(projectRoot, agentPath, "")
 			tc.Agents = &ResourceTargetConfig{
-				Path:      absAgentPath,
-				Mode:      ac.Mode,
-				Include:   append([]string(nil), ac.Include...),
-				Exclude:   append([]string(nil), ac.Exclude...),
-				Extension: ac.Extension,
+				ProjectScope: true,
+				Path:         absAgentPath,
+				Mode:         ac.Mode,
+				Include:      append([]string(nil), ac.Include...),
+				Exclude:      append([]string(nil), ac.Exclude...),
+				Extension:    ac.Extension,
 			}
 		}
 

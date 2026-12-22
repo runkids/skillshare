@@ -128,7 +128,7 @@ targets: [claude, cursor]
 | `[claude]` | 只同步到名稱符合 "claude" 的 targets |
 | `[claude, cursor]` | 同步到符合任一名稱的 targets |
 
-**跨模式比對：** 一個宣告 `targets: [claude]` 的 skill，也會比對到 project target `claude`，因為兩者指向同一個 AI CLI。比對規則使用 [target registry](/docs/reference/targets/supported-targets)。
+**跨模式比對：** 一個宣告 `targets: [claude]` 的 skill，也會比對到 project target `claude`，因為兩者指向同一個 AI CLI。其他工具只有在目前同步的模式下預設 skills 資料夾相同時才會符合：例如 `targets: [cursor]` 在 project mode 下也會比對到 `codex`（兩者都使用 `.agents/skills`），在 global mode 下則不會。比對規則使用 [target registry](/docs/reference/targets/supported-targets)。
 
 **與 config 篩選條件的互動：** Skill 層級的 `targets` 是在 config 層級的 `include`/`exclude` **之後**套用的。兩者都必須通過，skill 才會被同步。詳見 [Configuration](/docs/reference/targets/configuration#skill-level-targets)。
 

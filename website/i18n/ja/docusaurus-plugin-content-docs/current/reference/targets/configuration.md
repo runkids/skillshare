@@ -617,6 +617,9 @@ Source Skill
 
 **モード横断のマッチング:** `targets: [claude]` は、グローバルの Target `claude` とプロジェクトの
 Target `claude` の両方にマッチします。同じ AI CLI を指しているためです。
+別のツールは、同期するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。
+たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使うプロジェクトでは `codex` にも
+マッチしますが、グローバルではマッチしません。
 [対応する Target](/docs/reference/targets/supported-targets) を参照してください。
 
 :::tip
