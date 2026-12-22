@@ -109,8 +109,23 @@ Version
 ✓ CLI          0.23.5
 ✓ Skill        0.23.5
 
+Agent CLIs
+  claude       2.1.336 (Claude Code)
+  codex        not installed
+
 ✓ All checks passed · 0.4s
 ```
+
+## Agent CLIs
+
+在 global 与 project mode 中，doctor 都会列出每个 target 的 Agent CLI 已安装的版本。支持 `antigravity-cli`、`claude`、`codex`、`copilot`、`grok`、`muse`、`omp`、`opencode` 和 `pi`；其他 target 不显示。
+
+- 每个[账号](../targets/configuration.md#agent-config-dir)单独一行。如果账号设置了 `cli`，doctor 会检查该程序。
+- [已注册的项目](./project.md)中的工具即使共用文件夹，也各占一行，例如 `app@codex`。
+- `not installed` 表示找不到该 CLI。
+- `version unknown` 表示 CLI 运行失败、没有输出，或超过 30 秒没有响应。
+
+这些行不影响检查计数或退出代码。在 `doctor --json` 中，它们位于 `agent_clis` 数组；数组为空时会省略。每一项都有 `target` 和 `installed`，已知版本时还有 `version`。
 
 ## 执行的检查
 

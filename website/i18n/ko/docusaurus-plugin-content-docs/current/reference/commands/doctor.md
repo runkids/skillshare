@@ -109,8 +109,23 @@ Version
 ✓ CLI          0.23.5
 ✓ Skill        0.23.5
 
+Agent CLIs
+  claude       2.1.336 (Claude Code)
+  codex        not installed
+
 ✓ All checks passed · 0.4s
 ```
+
+## Agent CLIs
+
+global과 project mode 모두에서 doctor는 각 target의 Agent CLI에 대해 설치된 버전을 나열합니다. 대상은 `antigravity-cli`, `claude`, `codex`, `copilot`, `grok`, `muse`, `omp`, `opencode`, `pi`이며, 그 밖의 target은 행이 표시되지 않습니다.
+
+- [계정](../targets/configuration.md#agent-config-dir)마다 행이 하나씩 표시됩니다. 계정에 `cli`가 설정되어 있으면 doctor는 그 프로그램을 확인합니다.
+- [등록된 project](./project.md)의 도구들이 폴더를 공유해도 `app@codex`처럼 도구마다 행이 하나씩 표시됩니다.
+- `not installed`는 CLI를 찾지 못했다는 뜻입니다.
+- `version unknown`은 CLI가 실패했거나, 아무것도 출력하지 않았거나, 30초 안에 응답하지 않았다는 뜻입니다.
+
+이 행들은 검사 집계나 exit code에 영향을 주지 않습니다. `doctor --json`에서는 `agent_clis` 배열에 들어가며, 비어 있으면 생략됩니다. 각 항목에는 `target`과 `installed`가 있고, 버전을 알 수 있으면 `version`도 포함됩니다.
 
 ## 수행되는 검사
 

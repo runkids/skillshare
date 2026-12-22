@@ -360,7 +360,7 @@ targets:
     cli: omo
 ```
 
-`cli` 只改變由哪個程式安裝與移除 plugin。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
+`cli` 只改變由哪個程式安裝與移除 plugin，以及 skillshare 檢查哪個程式的版本（例如在 [`doctor`](/docs/reference/commands/doctor#agent-clis) 中）。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
 
 `mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 同步。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
 

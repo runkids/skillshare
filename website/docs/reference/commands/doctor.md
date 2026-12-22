@@ -119,9 +119,14 @@ Agent CLIs
 
 ## Agent CLIs
 
-In global and project mode, doctor runs `--version` for configured targets with a known CLI. Accounts use their own CLI and config directory. Doctor shows the first line of output, `not installed` for a missing CLI, or `version unknown` if the command fails, prints nothing, or times out after 30 seconds. These rows do not affect check counts or exit status.
+In global and project mode, doctor lists the installed version of each target's Agent CLI. It covers `antigravity-cli`, `claude`, `codex`, `copilot`, `grok`, `muse`, `omp`, `opencode` and `pi`; other targets get no row.
 
-Each entry in the `agent_clis` array in `doctor --json` has `target` and `installed`, plus `version` when available. Targets without a known CLI are skipped. With no rows, doctor omits both the section and the array.
+- Each [account](../targets/configuration.md#agent-config-dir) has its own row. If the account sets `cli`, doctor checks that program.
+- When tools in a [registered project](./project.md) share a folder, each tool still has its own row, such as `app@codex`.
+- `not installed` means doctor could not find the CLI.
+- `version unknown` means the CLI failed, printed nothing, or took longer than 30 seconds.
+
+These rows do not change the check counts or exit code. In `doctor --json`, they are in the `agent_clis` array, which is left out when empty. Each entry has `target` and `installed`, plus `version` when known.
 
 ## Checks Performed
 

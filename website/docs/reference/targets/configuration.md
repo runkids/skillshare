@@ -361,7 +361,7 @@ targets:
     cli: omo
 ```
 
-`cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
+`cli` changes only which program installs and removes plugins, and which one skillshare asks for its version, as in [`doctor`](/docs/reference/commands/doctor#agent-clis). Skills, agents and MCP servers are written to `config_dir` as before.
 
 `mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin sync. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 

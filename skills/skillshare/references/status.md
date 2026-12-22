@@ -76,9 +76,9 @@ skillshare search <query> -n 10     # Limit results (default: 20)
 
 ## doctor
 
-The informational Agent CLIs section (`agent_clis` in JSON) shows the installed version, `not installed`, or `version unknown` for each configured target with a known CLI in global and project mode.
-
 Diagnose configuration and environment issues. Also checks sync drift for skills, agents and extras, plus MCP servers, hooks and plugins (offline; `mcp check --live` and `plugin check` go further).
+
+It also lists each target's installed Agent CLI version, `not installed`, or `version unknown` (`agent_clis` in JSON). Targets without a known CLI are skipped.
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
 
