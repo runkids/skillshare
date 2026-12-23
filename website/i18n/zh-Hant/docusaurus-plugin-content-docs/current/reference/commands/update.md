@@ -242,6 +242,8 @@ skillshare update --all
 
 同一個 git checkout 一次只由一個 skillshare 程序更新。若另一個 `update` 或 dashboard 正在更新同一個 tracked repo 或透過 git 安裝的 skill，這次更新會等它完成。等待一分鐘後仍未完成，就以 `another skillshare process is still updating <path>` 放棄。
 
+`pull`、`push --pull` 和 dashboard 的 pull 對 skills 儲存庫使用同一把鎖，因此多個在啟動時執行 pull 的終端機會依序進行。
+
 ### 輸出範例
 
 ```

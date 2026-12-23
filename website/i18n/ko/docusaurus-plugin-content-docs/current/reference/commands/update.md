@@ -242,6 +242,8 @@ skillshare update --all
 
 skillshare는 하나의 git checkout을 한 번에 한 프로세스만 업데이트합니다. 같은 tracked 저장소나 git으로 설치한 skill을 다른 `update`나 대시보드가 이미 업데이트하고 있으면 끝날 때까지 기다립니다. 1분이 지나도 끝나지 않으면 `another skillshare process is still updating <path>`와 함께 중단합니다.
 
+`pull`, `push --pull`, 대시보드의 pull도 Skill 저장소에 같은 잠금을 사용하므로, 시작할 때 pull하는 여러 터미널은 차례대로 실행됩니다.
+
 ### 출력 예시
 
 ```

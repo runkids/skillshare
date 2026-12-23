@@ -243,6 +243,8 @@ This updates:
 
 Only one skillshare process updates a git checkout at a time. When another `update` or dashboard is already updating the same tracked repo or git-installed skill, the update waits for it to finish. After a minute it gives up with `another skillshare process is still updating <path>`.
 
+`pull`, `push --pull` and the dashboard's pull take the same lock on the skills repository, so several terminals that pull at startup take turns.
+
 ### Example Output
 
 ```
