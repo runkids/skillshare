@@ -932,7 +932,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 
 		var err error
-		resolved, err = resolveSubdir(tempRepoPath, source.Subdir)
+		resolved, err = resolveUpdateSubdir(tempRepoPath, source.Subdir, opts.recordedSubdir)
 		if err != nil {
 			return nil, err
 		}

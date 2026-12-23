@@ -160,6 +160,15 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 
 	tempDest := filepath.Join(tempDir, "skill")
 
+	entry := opts.MergeBase
+	if entry == nil && source.IsGit() {
+		entry = recordedEntry(destPath, opts.SourceDir)
+	}
+	recordedSubdir := ""
+	if entry != nil && repoURLsMatch(entry.RepoURL, source.CloneURL) {
+		recordedSubdir = entry.Subdir
+	}
+
 	// Install to temp location first.
 	// Force is NOT set: tempDest is fresh, so no overwrite needed.
 	// AuditOverride is forwarded so --force can still override the audit gate
@@ -178,6 +187,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		AuditAcceptRoot:  opts.SourceDir,
 		AuditAcceptPath:  destPath,
 		skillFileOnly:    isSkillFileOnlyLocalInstall(source, destPath, opts.SourceDir),
+		recordedSubdir:   recordedSubdir,
 		noBaseline:       true,
 	})
 	if err != nil {
@@ -190,10 +200,6 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
-	}
-	entry := opts.MergeBase
-	if entry == nil && source.IsGit() {
-		entry = recordedEntry(destPath, opts.SourceDir)
 	}
 	trimmed, err := keepInstalledShape(entry, source, tempDest)
 	if err != nil {
