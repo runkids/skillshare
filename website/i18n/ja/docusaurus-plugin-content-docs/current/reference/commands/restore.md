@@ -88,14 +88,14 @@ skillshare restore claude --force
 
 ## 復元後
 
-`restore` は target ディレクトリをスナップショットの内容で置き換えます。バックアップはローカルのコンテンツのみをキャプチャするため — シンボリックリンクされた Skill は除外されます。詳細は [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) を参照してください — sync された Skill を戻すには、その後に `sync` を実行してください。
+`restore` は target ディレクトリをスナップショットの内容で置き換えます。バックアップには sync された Skill へのリンクが含まれないため（[What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) を参照）、それらを戻すには、その後に `sync` を実行してください。
 
 ```bash
 skillshare restore claude    # バックアップからローカルコンテンツを復元
 skillshare sync              # sync された Skill のシンボリックリンクを再作成
 ```
 
-復元されたコンテンツは通常のファイルであり、シンボリックリンクではありません。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
+復元されたローカルファイルは通常のファイルになり、自分で作成したリンクはリンクとして戻ります。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
 
 ## ユースケース
 
@@ -132,7 +132,7 @@ Agent の restore は skill の restore と同様に動作しますが、`backup
 ```bash
 skillshare restore agents claude                       # claude の最新 agent バックアップ
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents（許可されている唯一の project mode）
+skillshare restore agents claude -p                    # Project agents（許可されている唯一の project mode）
 skillshare restore --all claude                        # skills + agents を一度に
 ```
 

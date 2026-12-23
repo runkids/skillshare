@@ -478,20 +478,25 @@ Git for Windows에는 Git LFS가 포함되어 있습니다.
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...` (tracked 저장소)
+### `your commits conflict with upstream in ...` (tracked 저장소)
 
-**Cause:** tracked 저장소에 remote와 충돌하는 로컬 커밋이 있습니다. `update`는 갈라진 히스토리를 병합하지만, 충돌하는 파일이 있으면 중단되고 병합이 되돌려집니다.
+**Cause:** tracked 저장소에 직접 만든 커밋이 있고, upstream이 같은 줄을 변경했습니다. `update`는 아무것도 변경하지 않고 오류로 종료합니다. `--force`는 커밋을 유지하므로 같은 충돌에서 멈춥니다.
 
-**Solution:**
+**Solution:** 메시지에 나온 폴더에서 git으로 병합하세요:
 ```bash
-# 강제 업데이트 (로컬을 remote로 대체)
-skillshare update --force
-
-# 또는 수동으로 해결
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 충돌한 파일을 수정한 뒤
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...` (tracked 저장소)
+
+**Cause:** Upstream이 히스토리를 다시 썼고, 이전 버전과 새 버전이 충돌합니다. 저장소에 직접 만든 커밋은 없습니다. 병합은 되돌려졌습니다.
+
+**Solution:** 저장소를 새 upstream 버전으로 옮기세요. 커밋하지 않은 변경 사항도 버려지며, 감사에서 발견된 문제가 있어도 설치됩니다:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>` (tracked 저장소)
@@ -756,6 +761,16 @@ skillshare install <repo> --kind agent --all --force
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요. Claude 또는 Codex plugin은 대신 [네이티브 ID를 공유](/docs/reference/commands/plugin#native-ids)하면 sync가 각 머신에 설치합니다.
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**Cause:** 명령에 그 옵션이나 인수가 없습니다. 0.38.9 이전에는 일부 명령이 이를 무시하고 그대로 실행했으므로, 전에 동작하던 스크립트가 여기서 멈출 수 있습니다. 예를 들어 `skillshare sync --dryrun`은 실제로 sync했고, `skillshare sync claude`는 모든 target을 sync했습니다.
+
+**Solution:** 제거하거나 올바르게 고치세요. 사용할 수 있는 옵션은 명령에 `--help`를 붙여 확인할 수 있습니다.
 
 ---
 

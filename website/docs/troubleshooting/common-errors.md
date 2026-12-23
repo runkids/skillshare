@@ -515,20 +515,25 @@ If the message says the files *could not be downloaded* instead, Git LFS is inst
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+### `your commits conflict with upstream in ...` (tracked repository)
 
-**Cause:** A tracked repository has local commits that conflict with the remote. `update` merges diverged history, but a conflicting file stops it and the merge is undone.
+**Cause:** You committed changes in a tracked repository, and upstream changed the same lines. `update` changes nothing and exits with an error. `--force` keeps your commits, so it stops at the same conflict.
 
-**Solution:**
+**Solution:** Merge with git in the folder the message names:
 ```bash
-# Force update (replaces local with remote)
-skillshare update --force
-
-# Or manually resolve
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # Edit the conflicted files, then
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+
+**Cause:** Upstream rewrote its history, and the old and new versions conflict. You have no commits of your own in the repository. The merge was undone.
+
+**Solution:** Move the repository to the new upstream version. This also discards uncommitted changes in it and installs it despite audit findings:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>` (tracked repository)
@@ -800,6 +805,16 @@ Adding, syncing, checking, updating and removing plugins do not read that catalo
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
 A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**Cause:** The command does not take that option or argument. Before 0.38.9, some commands skipped it and ran anyway, so a script that worked before can stop here. For example, `skillshare sync --dryrun` synced for real, and `skillshare sync claude` synced every target.
+
+**Solution:** Remove or correct it. Run the command with `--help` to see the options it takes.
 
 ---
 

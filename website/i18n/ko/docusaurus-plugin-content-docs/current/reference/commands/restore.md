@@ -88,14 +88,14 @@ skillshare restore claude --force
 
 ## 복원 후
 
-`restore`는 target 디렉터리를 스냅샷의 내용으로 교체합니다. 백업은 로컬 콘텐츠만 캡처하므로 — symlink된 skill은 제외됩니다. [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) 참고 — 동기화된 skill을 다시 가져오려면 이후에 `sync`를 실행하세요.
+`restore`는 target 디렉터리를 스냅샷의 내용으로 교체합니다. 백업에는 동기화된 skill로 연결되는 링크가 포함되지 않으므로([What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) 참고), 이를 다시 가져오려면 이후에 `sync`를 실행하세요.
 
 ```bash
 skillshare restore claude    # Restore local content from backup
 skillshare sync              # Recreate symlinks for synced skills
 ```
 
-복원된 콘텐츠는 symlink가 아닌 일반 파일입니다. target이 로컬 skill만 보유했던 경우 restore만으로 충분합니다.
+복원된 로컬 파일은 일반 파일이며, 직접 만든 링크는 링크로 복원됩니다. target이 로컬 skill만 보유했던 경우 restore만으로 충분합니다.
 
 ## 사용 사례
 
@@ -132,7 +132,7 @@ Agent 복원은 skill 복원과 유사하게 동작하며, `backup agents`(및 `
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents (the only project mode allowed)
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 

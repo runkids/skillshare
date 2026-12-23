@@ -318,7 +318,7 @@ skillshare uninstall my-skill --json
 
 **Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
 
-**Group auto-detection:** When uninstalling a directory that contains sub-skills, the confirmation prompt shows `Uninstalling group (N skills)` with a list of contained skills.
+**Group auto-detection:** When uninstalling a directory that contains sub-skills, skillshare shows its path and `group, N skills` before asking. A folder installed as one unit (`install ./pack --into team`) counts as one item with `--group`, unless it holds a tracked repo; `removed` in `--json` then names the folder, not each skill in it.
 
 **Undo:** `skillshare trash restore <name>` recovers content moved to trash; it cannot undo metadata-only declaration removal. See [trash.md](trash.md).
 
