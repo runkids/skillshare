@@ -506,6 +506,46 @@ func TestSyncAgents_SymlinkMode_RealDirSkipped(t *testing.T) {
 	}
 }
 
+// Regression for #2032: after a switch to symlink mode the folder skillshare had
+// filled was kept, so new agents never arrived.
+func TestSyncAgents_SymlinkMode_ReplacesWhatSyncWrote(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, own := range []string{"", "mine.md", "tutor.md"} {
+			t.Run(mode+"/"+own, func(t *testing.T) {
+				sourceDir, targetDir := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+				src := filepath.Join(sourceDir, "tutor.md")
+				if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: src}}
+				if _, err := SyncAgents(agents, sourceDir, targetDir, mode, false, false); err != nil {
+					t.Fatal(err)
+				}
+				if own != "" { // a file of the user's, or an edit of the copy
+					path := filepath.Join(targetDir, own)
+					os.Remove(path)
+					if err := os.WriteFile(path, []byte("own"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+
+				result, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if linked := utils.IsSymlinkOrJunction(targetDir); linked != (own == "") {
+					t.Errorf("folder linked = %v, result %+v", linked, result)
+				}
+				if own != "" {
+					if data, _ := os.ReadFile(filepath.Join(targetDir, own)); string(data) != "own" {
+						t.Errorf("the user's %s = %q", own, data)
+					}
+				}
+			})
+		}
+	}
+}
+
 // --- Copy mode tests ---
 
 func TestSyncAgents_CopyMode_NewFiles(t *testing.T) {

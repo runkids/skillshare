@@ -12,6 +12,7 @@ import (
 
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -374,7 +375,8 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 }
 
 // syncAgentsSymlink creates a single directory symlink from targetDir to sourceDir.
-// If targetDir already exists as a real directory, it's replaced only with force.
+// A real directory at targetDir is replaced when everything in it came from
+// skillshare, as after a switch from merge or copy mode, or with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
 	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
@@ -418,7 +420,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 			result.Updated = append(result.Updated, "(directory)")
 		} else {
 			// Real directory
-			if force {
+			if force || holdsOnlySyncedAgents(targetDir, sourceDir) {
 				if !dryRun {
 					os.RemoveAll(targetDir)
 					if err := createLink(targetDir, sourceDir, relative); err != nil {
@@ -442,6 +444,30 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 	}
 
 	return result, nil
+}
+
+// holdsOnlySyncedAgents reports whether removing targetDir loses nothing of the
+// user's: it holds links into the source, copies as skillshare wrote them, and
+// its manifest. An empty directory does not show where it came from.
+func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
+	entries, err := os.ReadDir(targetDir)
+	if err != nil || len(entries) == 0 {
+		return false
+	}
+	copies := loadCopyTracker(targetDir)
+	for _, e := range entries {
+		path := filepath.Join(targetDir, e.Name())
+		switch {
+		case utils.IsSymlinkOrJunction(path):
+			dest, err := utils.ResolveLinkTarget(path)
+			if err != nil || !utils.PathHasPrefix(sourcewalk.Canonical(dest), sourcewalk.Canonical(sourceDir)+string(filepath.Separator)) {
+				return false
+			}
+		case e.Name() != ManifestFile && !copies.owns(e.Name()):
+			return false
+		}
+	}
+	return true
 }
 
 // syncAgentsCopy copies agent .md files to targetDir.
