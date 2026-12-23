@@ -383,7 +383,7 @@ func (r *Result) inspectHeader(path, classifyPath, displayPath string, size int6
 	if size > maxScanFileSize {
 		r.OversizedFiles++
 	}
-	skipped := opaque || size > maxScanFileSize || !(isScannable(filepath.Base(displayPath)) || extra && isExtraContent(filepath.Base(displayPath)))
+	skipped := opaque || size > maxScanFileSize || !(extra || isScannable(filepath.Base(displayPath)))
 	if skipped {
 		r.SkippedFiles++
 	}

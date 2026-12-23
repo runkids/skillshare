@@ -630,7 +630,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		Commit:      meta.Commit,
 		ContentHash: meta.ContentHash,
 	}
-	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
+	if !meta.Locked && meta.Kind != "extra" && sameSubdirFiles(store.Get(rel), entry) {
 		return nil
 	}
 	store.Set(rel, entry)

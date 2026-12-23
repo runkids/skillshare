@@ -393,3 +393,26 @@ func TestAgentRepoSource_BrokenSources(t *testing.T) {
 		t.Errorf("lost source: got %v, want ErrAgentSourceLost", err)
 	}
 }
+
+func TestExtraFileHashes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := computeFileHashes(dir, "extra")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hashes["link"] != "." {
+		t.Errorf("directory link = %q, want .", hashes["link"])
+	}
+	if hashes[".git/HEAD"] == "" {
+		t.Error("missing local Git history marker")
+	}
+}

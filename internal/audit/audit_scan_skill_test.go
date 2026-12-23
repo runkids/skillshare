@@ -1253,7 +1253,7 @@ func TestTruncate(t *testing.T) {
 }
 
 func TestExtraAuditsHiddenFiles(t *testing.T) {
-	for _, name := range []string{"a.mdc", ".cursorrules", ".cursor/rules/unsafe.md", ".skillshare-meta.json", ".skillshare/rule.md"} {
+	for _, name := range []string{"a.mdc", ".cursorrules", ".clinerules", ".windsurfrules", ".cursor/rules/unsafe.md", ".skillshare-meta.json", ".skillshare/rule.md"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			file := filepath.Join(dir, name)
@@ -1267,9 +1267,12 @@ func TestExtraAuditsHiddenFiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(result.Findings) == 0 {
-				t.Fatal("extra content was not audited")
+			for _, finding := range result.Findings {
+				if finding.Pattern == "prompt-injection" {
+					return
+				}
 			}
+			t.Fatal("extra content was not audited")
 		})
 	}
 }

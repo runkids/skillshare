@@ -115,32 +115,33 @@ func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (ma
 			return walkErr
 		}
 		if info.IsDir() {
-			if info.Name() == ".git" {
+			if kind != "extra" && info.Name() == ".git" {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if info.Name() == MetaFileName && kind != "extra" {
-			return nil
-		}
-		if info.Name() == MetadataFileName && kind != "extra" {
+		if kind != "extra" && (info.Name() == MetaFileName || info.Name() == MetadataFileName) {
 			return nil
 		}
 		// File managers write these into folders they open; not skill content (#743).
 		if utils.IsOSMetadataFile(info.Name()) {
 			return nil
 		}
+		rel, relErr := filepath.Rel(skillPath, path)
+		if relErr != nil {
+			return fmt.Errorf("relative path for %s: %w", path, relErr)
+		}
+
 		if utils.IsLinkMode(path, info.Mode()) {
 			// Walk does not follow symlinks, but FileHashFormatted does.
 			// Leave stat failures to hashing so they retain the existing error path.
 			if target, err := os.Stat(path); err == nil && target.IsDir() {
-				return nil
+				if kind != "extra" {
+					return nil
+				}
+				hashes[filepath.ToSlash(rel)], err = os.Readlink(path)
+				return err
 			}
-		}
-
-		rel, relErr := filepath.Rel(skillPath, path)
-		if relErr != nil {
-			return fmt.Errorf("relative path for %s: %w", path, relErr)
 		}
 
 		formatted, hashErr := utils.FileHashFormatted(path)
@@ -150,7 +151,6 @@ func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (ma
 		if kind == "extra" && info.Mode()&0111 != 0 {
 			formatted += ":x"
 		}
-		// Normalize path separators to /
 		hashes[filepath.ToSlash(rel)] = formatted
 		return nil
 	})

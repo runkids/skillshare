@@ -680,17 +680,18 @@ func TestMetadataEntry_LocallyModified(t *testing.T) {
 // without a commit lacks the project lock pin, so both record the new commit.
 func TestWriteMetaToStore_SameFiles(t *testing.T) {
 	for _, tc := range []struct {
-		name, subdir, commit, wantVersion string
+		name, subdir, commit, wantVersion, kind string
 	}{
-		{"subdir keeps the entry", "skills/a", "c1", "v1"},
-		{"repository root records the new commit", "", "c1", "v2"},
-		{"entry without a commit records one", "skills/a", "", "v2"},
+		{"subdir keeps the entry", "skills/a", "c1", "v1", ""},
+		{"repository root records the new commit", "", "c1", "v2", ""},
+		{"entry without a commit records one", "skills/a", "", "v2", ""},
+		{"extra records the new commit", "rules/a", "c1", "v2", "extra"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sourceDir := t.TempDir()
 			dest := filepath.Join(sourceDir, "a")
 			first := &SkillMeta{
-				Source: "example.com/r", RepoURL: "https://example.com/r.git", Subdir: tc.subdir,
+				Source: "example.com/r", RepoURL: "https://example.com/r.git", Subdir: tc.subdir, Kind: tc.kind,
 				Version: "v1", Commit: tc.commit, TreeHash: "tree", InstalledAt: time.Unix(1, 0).UTC(),
 				FileHashes: map[string]string{"SKILL.md": "sha256:1"},
 			}
@@ -705,6 +706,9 @@ func TestWriteMetaToStore_SameFiles(t *testing.T) {
 			store, err := LoadMetadata(sourceDir)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.kind == "extra" && store.Get("a").Commit != second.Commit {
+				t.Errorf("extra commit = %q, want %q", store.Get("a").Commit, second.Commit)
 			}
 			if got := store.Get("a").Version; got != tc.wantVersion {
 				t.Fatalf("version = %q, want %q", got, tc.wantVersion)

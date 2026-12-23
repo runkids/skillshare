@@ -205,7 +205,7 @@ func scanDirectory(skillPath string, newSource *string, activeRules []rule, disa
 		// and integrity scans for skills retain their hidden-directory boundary,
 		// measured inside the skill that holds the file.
 		headerOnly := !extra && hiddenParent(roots.within(normalizedRel))
-		skipped := fi.Size() > maxScanFileSize || !(isScannable(fi.Name()) || extra && isExtraContent(fi.Name()))
+		skipped := fi.Size() > maxScanFileSize || !(extra || isScannable(fi.Name()))
 		special := isSpecialMode(fi.Mode())
 		var data []byte
 		if fi.Mode().IsRegular() && fi.Name() != ".git" && !utils.IsOSMetadataFile(fi.Name()) {
@@ -751,9 +751,4 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 
 func isSpecialMode(m fs.FileMode) bool {
 	return m&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice) != 0
-}
-
-func isExtraContent(name string) bool {
-	ext := strings.ToLower(filepath.Ext(name))
-	return name == ".skillshare-meta.json" || ext == ".mdc" || ext == ".cursorrules"
 }
