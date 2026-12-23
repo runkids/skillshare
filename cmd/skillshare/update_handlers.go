@@ -466,7 +466,10 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 
 	meta := cachedMeta
 	if meta == nil {
-		store, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		store, storeErr := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		if storeErr != nil {
+			return false, nil, storeErr
+		}
 		// GetByPath handles both full-path keys and legacy basename+group keys.
 		if rel, relErr := filepath.Rel(uc.sourcePath, skillPath); relErr == nil {
 			meta = store.GetByPath(filepath.ToSlash(rel))

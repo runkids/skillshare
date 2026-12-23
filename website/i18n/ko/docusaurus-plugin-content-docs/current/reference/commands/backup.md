@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -135,6 +135,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
+| `history` | `pull` | `init`이 연결한 저장소의 파일로 교체하기 전 |
 | `history` | `migrate` | 0.23.0에서 폐지된 MCP 설정을 뺀 config를 sync가 저장하기 전. [0.22에서 Pi 업그레이드하기](/docs/reference/commands/mcp#pi-migration) 참고 |
 | `drift` | `overwrite` | 파일을 직접 편집한 뒤 **공유 파일로 덮어쓰기**를 선택했을 때 |
 | `drift` | `mode` | 위치의 mode를 바꾸기 전 |

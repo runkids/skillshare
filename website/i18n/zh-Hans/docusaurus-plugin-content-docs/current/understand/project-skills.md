@@ -241,7 +241,7 @@ skills:
 
 Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍留在原本的分支上,因此 `skillshare update` 依旧可以 pull。一旦 Skill 在 `config.yaml` 中的 `source` 与固定点不再匹配,该固定就会被忽略。本地路径来源没有 commit,因此不会被固定。
 
-固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。`install -p` 不会移动你编辑过的 Skill,也不会移动含有你自己 commit 的 Tracked 仓库,并会说明原因。执行 `skillshare install -p --force` 会用固定的 commit 替换你的变更。Git checkout(Tracked 仓库,或从整个仓库安装的 Skill)若有未 commit 的变更,即使加上 `--force` 也不会移动,请先 commit 或丢弃变更。同名但没有安装记录的文件夹(例如你自己编写的 Skill)也会保持原样,并报告为失败。想两个都保留就给它改名,或执行 `skillshare install -p --force` 替换它。`--force` 也会安装 audit 原本会拦截的 Skill;删除文件夹后执行 `skillshare install -p` 则不会。
+固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。`install -p` 不会移动你编辑过的 Skill,也不会移动含有你自己 commit 的 Tracked 仓库,并会说明原因。执行 `skillshare install -p --force` 会用固定的 commit 替换你的变更。Git checkout(Tracked 仓库,或文件夹里有自己的 `.git` 的 Skill)若有未 commit 的变更,即使加上 `--force` 也不会移动,请先 commit 或丢弃变更。同名但没有安装记录的文件夹(例如你自己编写的 Skill)也会保持原样,并报告为失败。想两个都保留就给它改名,或执行 `skillshare install -p --force` 替换它。`--force` 也会安装 audit 原本会拦截的 Skill;删除文件夹后执行 `skillshare install -p` 则不会。
 
 用较旧版本 skillshare 安装的 Skill 没有记录 commit,会在下次更新或重新安装时被固定。
 
