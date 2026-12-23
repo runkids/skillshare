@@ -244,6 +244,9 @@ func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 		if err != nil || m.name != want || m.path != filepath.Join(src, want) || m.isRepo != (want == "org/_team") {
 			t.Errorf("%s = %+v, %v; want %s", name, m, err, want)
 		}
+		if !m.isRepo && (m.meta == nil || m.meta.Source != "github.com/test/"+want) {
+			t.Errorf("%s: install record = %+v, want the one of %s", name, m.meta, want)
+		}
 	}
 	if _, err := items.byBasename("ui"); err == nil || !strings.Contains(err.Error(), "matches multiple items") {
 		t.Errorf("ui: err = %v, want both skills listed", err)

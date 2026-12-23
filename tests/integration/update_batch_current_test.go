@@ -73,6 +73,11 @@ func TestUpdateAll_UnchangedGroupedSkillsAreUpToDate(t *testing.T) {
 	if got := runUpdateAllJSON(t, sb); got.Updated != 0 || got.UpToDate != 2 {
 		t.Fatalf("unchanged upstream: got %+v, want 0 updated and 2 up to date", got)
 	}
+
+	// Several named skills take the same batch path.
+	result := sb.RunCLI("update", "alpha", "beta", "--skip-audit", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"up_to_date": 2`)
 	for _, name := range []string{"alpha", "beta"} {
 		if _, err := os.Stat(filepath.Join(sb.SourcePath, name, install.MetaFileName)); !os.IsNotExist(err) {
 			t.Fatalf("%s: update must not write a sidecar, stat err=%v", name, err)
@@ -212,4 +217,79 @@ func TestUpdate_NothingNewKeepsMetadata(t *testing.T) {
 
 	sb.RunCLI("update", "alpha", "--force", "--skip-audit").AssertSuccess(t)
 	assertUnchanged("update --force")
+}
+
+// The same upstream skill installed into two folders is two skills: both get
+// the update, whether --all finds them or they are named.
+func TestUpdate_UpdatesEveryCopyOfASkill(t *testing.T) {
+	for name, args := range map[string][]string{"all": {"--all"}, "named": {"one/alpha", "two/alpha"}} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			remote, work := setupGroupedSkills(t, sb, "alpha")
+			for _, group := range []string{"one", "two"} {
+				sb.RunCLI("install", "file://"+remote+"//skills/alpha", "--into", group, "--force", "--skip-audit").AssertSuccess(t)
+			}
+			writeGroupedSkill(t, work, "alpha", "v2")
+			gitAddCommit(t, work, "v2")
+			gitPush(t, work)
+
+			sb.RunCLI(append([]string{"update", "--skip-audit"}, args...)...).AssertSuccess(t)
+			for _, group := range []string{"one", "two"} {
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, group, "alpha", "SKILL.md")); !strings.Contains(got, "v2") {
+					t.Errorf("%s/alpha was not updated: %q", group, got)
+				}
+			}
+		})
+	}
+}
+
+// A skill that is its own Git checkout is pulled, not replaced by a copy from
+// the shared fetch.
+func TestUpdate_NamedCheckoutIsPulled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha")
+	remote, work := filepath.Join(sb.Root, "solo.git"), filepath.Join(sb.Root, "solo-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	publish := func(version string) {
+		sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: solo\n---\n# "+version+"\n")
+		gitAddCommit(t, work, version)
+		gitPush(t, work)
+	}
+	publish("v1")
+	sb.RunCLI("install", "file://"+remote, "--name", "solo", "--skip-audit").AssertSuccess(t)
+	solo := filepath.Join(sb.SourcePath, "solo")
+	if err := os.RemoveAll(solo); err != nil {
+		t.Fatal(err)
+	}
+	gitClone(t, remote, solo)
+	publish("v2")
+
+	sb.RunCLI("update", "solo", "alpha", "--skip-audit").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(solo, "SKILL.md")); !strings.Contains(got, "v2") {
+		t.Errorf("checkout was not updated: %q", got)
+	}
+	if !sb.FileExists(filepath.Join(solo, ".git", "HEAD")) {
+		t.Error("the checkout's repository was replaced by a copy")
+	}
+}
+
+// A glob matches install records, which outlive a folder deleted by hand.
+func TestUpdate_GlobLeavesDeletedSkillDeleted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha", "beta")
+	if err := os.RemoveAll(filepath.Join(sb.SourcePath, "beta")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("update", "*a", "--skip-audit").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(sb.SourcePath, "beta", "SKILL.md")) {
+		t.Error("update brought back a deleted skill")
+	}
 }

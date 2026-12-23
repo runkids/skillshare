@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -127,7 +128,12 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var fetchFailedEntries []batchBlockedEntry
 
 	// Group skills by RepoURL to optimize updates
-	repoGroups := make(map[string][]updateTarget)
+	type repoGroup struct {
+		key  string
+		copy int // a second local copy of the same repo path needs a group of its own
+	}
+	repoGroups := make(map[repoGroup][]updateTarget)
+	copies := make(map[string]int)
 	var standaloneSkills []updateTarget
 	var trackedRepos []updateTarget
 
@@ -136,11 +142,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			trackedRepos = append(trackedRepos, t)
 			continue
 		}
-		if t.meta != nil && t.meta.RepoURL != "" {
+		// An edited checkout still merges with its group.
+		alone := t.alone && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
+		if t.meta != nil && t.meta.RepoURL != "" && !alone {
 			// Group by URL+branch: skills installed from a non-default branch
 			// must be re-fetched from that branch, not the remote HEAD.
 			key := urlBranchKey(t.meta.RepoURL, t.meta.Branch)
-			repoGroups[key] = append(repoGroups[key], t)
+			repoPath := key + "\x00" + cmp.Or(t.meta.Subdir, ".")
+			group := repoGroup{key: key, copy: copies[repoPath]}
+			copies[repoPath]++
+			repoGroups[group] = append(repoGroups[group], t)
 		} else {
 			standaloneSkills = append(standaloneSkills, t)
 		}
@@ -224,7 +235,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 	result.missingTrackedRepos = missingRepoNames
 
-	// Phase 2: grouped skills (one clone per repo)
+	// Phase 2: grouped skills (one clone per group)
 	if len(repoGroups) > 0 {
 		phaseCurrent++
 		groupedCount := 0
@@ -235,8 +246,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s from %s...", plural(groupedCount, "grouped skill"), plural(len(repoGroups), "repo")))
 		}
 	}
-	for groupKey, groupTargets := range repoGroups {
-		repoURL, branch := splitURLBranch(groupKey)
+	for group, groupTargets := range repoGroups {
+		repoURL, branch := splitURLBranch(group.key)
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
 				progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
