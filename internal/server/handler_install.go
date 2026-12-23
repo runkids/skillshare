@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,13 +51,14 @@ func (s *Server) skillsStoreOnDisk() *install.MetadataStore {
 
 // reconcileInstalledSkills is reconcileSkillsConfig after an install. before
 // is the store as it was before the install, so a project config entry follows
-// a skill installed from another source (config.ReconcileProjectInstall).
-func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string) {
+// a skill installed from another source (config.ReconcileProjectInstall). named
+// holds the source-relative paths of the skills the user asked for.
+func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string, named ...string) {
 	if !s.IsProjectMode() {
 		s.reconcileSkillsConfig(sourceDir)
 		return
 	}
-	if err := config.ReconcileProjectInstall(s.projectRoot, s.projectCfg, before, s.skillsStore, sourceDir); err != nil {
+	if err := config.ReconcileProjectInstall(s.projectRoot, s.projectCfg, before, s.skillsStore, sourceDir, named...); err != nil {
 		log.Printf("warning: failed to reconcile skills config: %v", err)
 	}
 }
@@ -432,7 +435,13 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.reloadSkillsStore()
 		}
-		s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+		var named []string
+		if !isAgent {
+			for _, name := range slices.Concat(installedSkills, skippedSkills) {
+				named = append(named, path.Join(filepath.ToSlash(body.Into), name))
+			}
+		}
+		s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
 	}
 
 	writeJSON(w, map[string]any{
@@ -593,7 +602,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		// Reconcile config after tracked repo install
 		if trackedKind == "skill" {
 			s.reloadSkillsStore()
-			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
 		}
 
 		args := map[string]any{
@@ -676,7 +685,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 
 	// Reconcile config after single install
 	s.reloadSkillsStore()
-	s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+	s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
 
 	okArgs := map[string]any{
 		"source":           body.Source,

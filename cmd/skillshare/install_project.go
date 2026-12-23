@@ -3,6 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"path"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,7 +107,21 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	}
 	// Record what installed even when part of the install failed, such as an
 	// agent, so another checkout can reproduce it.
-	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime))
+	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime, summary.namedPaths(parsed.opts.Into)...))
+}
+
+// namedPaths lists the source-relative paths the install was asked for, those
+// that were there already included.
+func (s installLogSummary) namedPaths(into string) []string {
+	names := slices.Concat(s.InstalledSkills, s.SkippedSkills)
+	if s.Tracked { // the skills are inside the repo, which has the record
+		names = []string{s.TrackedRepo}
+	}
+	paths := make([]string, len(names))
+	for i, name := range names {
+		paths[i] = path.Join(filepath.ToSlash(into), name)
+	}
+	return paths
 }
 
 func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {

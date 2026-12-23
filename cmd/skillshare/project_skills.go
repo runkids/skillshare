@@ -23,10 +23,11 @@ func reloadProjectSkillsStore(runtime *projectRuntime) {
 // reconcileProjectInstalledSkills is reconcileProjectRemoteSkills after an
 // install from a source the user named: config entries follow the skills it
 // installed from another source. runtime must be loaded before the install.
-func reconcileProjectInstalledSkills(runtime *projectRuntime) error {
+// named holds the source-relative paths of the skills the user asked for.
+func reconcileProjectInstalledSkills(runtime *projectRuntime, named ...string) error {
 	before := runtime.skillsStore
 	reloadProjectSkillsStore(runtime)
-	return config.ReconcileProjectInstall(runtime.root, runtime.config, before, runtime.skillsStore, runtime.sourcePath)
+	return config.ReconcileProjectInstall(runtime.root, runtime.config, before, runtime.skillsStore, runtime.sourcePath, named...)
 }
 
 // trackProjectLock returns a function for defer: it moves the lockfile pins of

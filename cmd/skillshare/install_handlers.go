@@ -57,6 +57,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		if errors.Is(err, install.ErrSkipSameRepo) {
 			treeSpinner.Warn(firstWarningLine(err.Error()))
 			logSummary.SkippedSkills = append(logSummary.SkippedSkills, result.RepoName)
+			logSummary.TrackedRepo = result.RepoName
 			return logSummary, nil
 		}
 		if errors.Is(err, audit.ErrBlocked) {
@@ -113,6 +114,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		printInstallRow(result.RepoName, result.RepoPath, false, treeSpinner.Started())
 		logSummary.SkillCount = result.SkillCount
 		logSummary.InstalledSkills = append(logSummary.InstalledSkills, result.Skills...)
+		logSummary.TrackedRepo = result.RepoName
 	}
 
 	// Show next steps. Skip the sync hint when the tracked repo had nothing

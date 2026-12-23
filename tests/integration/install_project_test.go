@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -365,6 +366,44 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	assertShared("install three", "frontend/one", "three")
 	sb.RunCLIInDir(project, "update", "--all", "-p").AssertSuccess(t)
 	assertShared("update --all", "frontend/one", "three")
+	// Naming the source again is a wish to have the skill in the project.
+	sb.RunCLIInDir(project, "install", source+"two", "-p", "--force").AssertSuccess(t)
+	assertShared("install two --force", "frontend/one", "three", "two")
 	sb.RunCLIInDir(project, "uninstall", "one", "two", "-p", "--force").AssertSuccess(t)
 	assertShared("uninstall", "frontend/one", "three")
+}
+
+// A skill the config no longer lists comes back when the user installs it again:
+// in a folder, and as a tracked repo, which has the record for the skills in it.
+func TestInstallProject_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
+	for name, args := range map[string][]string{
+		"folder":  {"--into", "tools"},
+		"tracked": {"--track", "--into", "tools"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			project := sb.SetupProjectDir("claude")
+			repo := filepath.Join(sb.Root, "team")
+			sb.WriteFile(filepath.Join(repo, "one", "SKILL.md"), "---\nname: one\n---\n")
+			initGitRepo(t, repo)
+			install := append([]string{"install", "file://" + repo, "-p", "--skip-audit"}, args...)
+			sb.RunCLIInDir(project, install...).AssertSuccess(t)
+
+			config := filepath.Join(project, ".skillshare", "config.yaml")
+			declared := func() bool { return strings.Contains(sb.ReadFile(config), "source: file://"+repo) }
+			for _, again := range [][]string{install, append(slices.Clone(install), "--force")} {
+				sb.WriteFile(config, "targets:\n  - claude\n") // as a teammate left it
+				sb.RunCLIInDir(project, "update", "--all", "-p").AssertSuccess(t)
+				if declared() {
+					t.Fatalf("an update declared it again:\n%s", sb.ReadFile(config))
+				}
+				sb.RunCLIInDir(project, again...).AssertSuccess(t)
+				if !declared() {
+					t.Errorf("%v did not declare it:\n%s", again, sb.ReadFile(config))
+				}
+			}
+		})
+	}
 }

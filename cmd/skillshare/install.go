@@ -49,6 +49,7 @@ type installLogSummary struct {
 	SkippedSkills   []string
 	FailedSkills    []string
 	PlannedSkills   []installPlannedSkill
+	TrackedRepo     string // name of the repo a --track install added or found
 	DryRun          bool
 	Tracked         bool
 	Into            string

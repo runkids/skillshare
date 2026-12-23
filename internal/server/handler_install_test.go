@@ -628,3 +628,47 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		}
 	}
 }
+
+// A skill that the project config no longer lists stays out of it until the user
+// installs it again.
+func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
+	for name, tc := range map[string]struct{ url, body string }{
+		"single": {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`},
+		"batch":  {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`},
+		"track":  {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTestProjectServerWithExtras(t, nil)
+			s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+			repo := filepath.Join(t.TempDir(), "team")
+			if err := os.MkdirAll(filepath.Join(repo, "demo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, "demo", "SKILL.md"), []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			initGitRepo(t, repo)
+			post := func(url, body string) {
+				t.Helper()
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
+				if rr.Code != http.StatusOK {
+					t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+				}
+			}
+			install := fmt.Sprintf(tc.body, "file://"+repo)
+			post(tc.url, install)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Fatalf("declared after the install: %+v", s.projectCfg.Skills)
+			}
+			s.projectCfg.Skills = nil // as a teammate left it
+			if err := s.projectCfg.Save(s.projectRoot); err != nil {
+				t.Fatal(err)
+			}
+			post(tc.url, install)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Errorf("declared after installing it again: %+v", s.projectCfg.Skills)
+			}
+		})
+	}
+}
