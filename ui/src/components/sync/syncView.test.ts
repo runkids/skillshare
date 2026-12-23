@@ -8,6 +8,7 @@ import {
   discardable,
   extraGroups,
   failureExplanation,
+  forceFixes,
   groupByFolder,
   groupInSync,
   sharedTopFolder,
@@ -173,6 +174,32 @@ describe('resourceGroups', () => {
     expect(
       resourceGroups(copied, [target('claude')], new Set(['skill']), false).groups[0].rows[0].text,
     ).toBe('sync.row.copyToLink');
+  });
+
+  it('says an agents folder that left symlink mode gets a folder of its own, at its own path', () => {
+    const [row] = resourceGroups(
+      [
+        {
+          target: 'claude',
+          items: [
+            {
+              skill: '(entire directory)',
+              action: 'update',
+              reason: 'still a link to the whole source folder',
+              kind: 'agent',
+            },
+          ],
+        },
+      ],
+      [{ ...target('claude'), agentPath: '/home/claude/agents' }],
+      new Set(['agent']),
+      false,
+    ).groups[0].rows;
+    expect([row.name, row.icon, row.text]).toEqual([
+      '/home/claude/agents',
+      'update',
+      'sync.row.folderUnlink',
+    ]);
   });
 
   it('treats a target with only local items as in sync', () => {
@@ -383,6 +410,20 @@ describe('extraGroups', () => {
       ['sync.row.linkedElsewhere', true, undefined],
       ['sync.row.kept', true, undefined],
     ]);
+  });
+
+  it('says a folder that left symlink mode gets a folder of its own', () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'merge',
+        items: [
+          { action: 'update', file: 'rules', reason: 'still a link to the whole source folder' },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(extraGroups(extras, false)[0].rows[0].text).toBe('sync.row.folderUnlink');
   });
 
   it("refuses a folder holding the user's own files, whatever force says", () => {
@@ -607,11 +648,27 @@ describe('runSync', () => {
           message: 'codex: sync failed: conflict - symlink points to /x',
           conflict: true,
         },
+        {
+          target: 'claude',
+          part: 'skill',
+          error: 'local edits would be lost: notes/SKILL.md',
+          message: 'claude: sync failed: local edits would be lost: notes/SKILL.md',
+          local_edits: true,
+        },
+        {
+          target: 'cursor',
+          part: 'skill',
+          error: 'links to other folders cannot move into the source: elsewhere',
+          message:
+            'cursor: sync failed: links to other folders cannot move into the source: elsewhere',
+        },
       ],
     });
     const { failures } = await runSync(run);
-    expect(failures).toEqual([
-      { target: 'codex', part: 'skill', error: 'conflict - symlink points to /x', conflict: true },
+    expect(failures.map((f) => [f.target, f.error, forceFixes(f)])).toEqual([
+      ['codex', 'conflict - symlink points to /x', true],
+      ['claude', 'local edits would be lost: notes/SKILL.md', true],
+      ['cursor', 'links to other folders cannot move into the source: elsewhere', false],
     ]);
   });
 

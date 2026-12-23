@@ -239,7 +239,7 @@ skillshare install -p    # 從專案設定安裝所有 remote skills
 skillshare sync
 ```
 
-標記 `tracked: true` 的 skills 會以完整 git 歷史 clone（與 `--track` 相同），讓 `skillshare update` 可以正常運作。磁碟上已存在的 skills 會被跳過，除非專案的釘選版本已變更。當 tracked repo 目錄被 gitignore 而在本地遺失時，這是在全新 clone 後用來復原的指令。 使用 `--json` 時，即使專案鎖定檔指向不同的 commit，也會跳過既有副本；加上 `--force` 才會更新到該釘選版本。
+標記 `tracked: true` 的 skills 會以完整 git 歷史 clone（與 `--track` 相同），讓 `skillshare update` 可以正常運作。磁碟上已存在的 skills 會被跳過，除非專案的釘選版本已變更。即使如此，沒有安裝紀錄的資料夾（例如你自己寫的 skill）也只有加上 `--force` 才會被取代，詳見 [Lockfile](/docs/understand/project-skills#lockfile)。當 tracked repo 目錄被 gitignore 而在本地遺失時，這是在全新 clone 後用來復原的指令。 使用 `--json` 時，即使專案鎖定檔指向不同的 commit，也會跳過既有副本；加上 `--force` 才會更新到該釘選版本。
 
 :::tip push/pull 與 install from config 的差異
 `push`/`pull` 會透過 git 同步實際的 skill **檔案**。`install`（從 config）則是從 **source URLs** 重新下載。兩者是互補的 — 何時該用哪個，見 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
@@ -254,6 +254,7 @@ skillshare sync
 - 沒有鎖定項目，或項目是針對其他 source 建立的；
 - 項目沒有完整的 commit SHA，因此無法驗證；
 - 安裝在其他 commit 上。`--frozen` 不會移動已安裝的副本，請執行 `skillshare install -p` 讓它回到鎖定的 commit；
+- 與一個沒有安裝紀錄的資料夾同名，例如你自己寫的 skill。請將資料夾改名，或執行 `skillshare install -p --force` 取代它；
 - 有本機變更：檔案與鎖定的 `tree_hash` 或安裝時的內容不同，或 tracked repo 的 checkout 中有未提交的變更。
 
 不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示。

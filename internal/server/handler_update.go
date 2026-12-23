@@ -307,16 +307,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
-	var target *install.AgentInfo
-	for i := range discovery.Agents {
-		candidate := discovery.Agents[i]
-		if candidate.Path == entry.Subdir ||
-			candidate.FileName == filepath.Base(localAgent.RelPath) ||
-			candidate.Name == filepath.Base(metaKey) {
-			target = &discovery.Agents[i]
-			break
-		}
-	}
+	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
 		return updateResultItem{
 			Name:    metaKey,
@@ -336,14 +327,13 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: locallyModifiedMessage}
 	}
 
-	destDir := agentsSource
 	opts := install.InstallOptions{
 		Kind:           "agent",
 		Force:          force,
 		Update:         true,
 		SkipAudit:      skipAudit,
 		AuditThreshold: s.updateAuditThreshold(),
-		SourceDir:      agentsSource,
+		ParseOptions:   s.parseOpts(),
 	}
 	if s.IsProjectMode() {
 		opts.AuditProjectRoot = s.projectRoot
@@ -351,7 +341,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 	if modified {
 		opts.MergeBase = entry
 	}
-	res, err := install.UpdateAgentFromDiscovery(discovery, *target, destDir, opts)
+	res, err := install.UpdateInstalledAgent(discovery, s.agentsStore, agentsSource, metaKey, opts)
 	if err != nil {
 		return updateFailure(metaKey, "agent", err)
 	}
@@ -413,7 +403,8 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 	case errors.As(err, &opErr) && opErr.Stage == update.StagePull:
 		item.Action = "error"
 		item.Message = opErr.Err.Error()
-		if !force && !errors.Is(err, install.ErrLinkOutside) {
+		var conflict *update.CommitsConflictError
+		if !force && !errors.Is(err, install.ErrLinkOutside) && !errors.As(err, &conflict) {
 			item.Message += " (try force update)"
 		}
 		return item

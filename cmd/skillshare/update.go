@@ -298,15 +298,12 @@ func cmdUpdate(args []string) error {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
 		bundleNames := configuredBundleNames("", &resolveWarnings)
+		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
-				globMatches, globErr := resolveByGlob(sourcePath, name, walk)
-				if globErr != nil {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, globErr))
-					continue
-				}
+				globMatches := items.byGlob(name)
 				if len(globMatches) == 0 {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
 					continue
@@ -346,7 +343,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			match, err := resolveByBasename(sourcePath, name, walk)
+			match, err := items.byBasename(name)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
@@ -571,7 +568,7 @@ func printUpdateHelp() {
 			{"-a, --all", "Update all tracked repos + skills with metadata"},
 			{"-G, --group <name>", "Update all updatable skills in a group (repeatable)"},
 			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged.\nDoes not apply to tracked repos"},
-			{"-f, --force", "Discard local changes, proceed despite audit findings,\nand reinstall skills already at the upstream commit"},
+			{"-f, --force", "Discard uncommitted changes and skill edits, proceed despite\naudit findings, and reinstall skills already at the upstream commit"},
 			{"-n, --dry-run", "Preview without making changes"},
 			{"--skip-audit", "Skip security audit"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
@@ -596,7 +593,7 @@ func printUpdateHelp() {
 			helpRow{"skillshare update --all -T high", "Use HIGH threshold for this run"},
 			helpRow{"skillshare update --all --dry-run", "Preview updates"},
 			helpRow{"skillshare update my-skill --merge", "Keep your edits and merge upstream"},
-			helpRow{"skillshare update _team --force", "Discard changes and update"},
+			helpRow{"skillshare update _team --force", "Discard uncommitted changes and update"},
 			helpRow{"skillshare update --all --prune", "Update all + remove stale skills"},
 			helpRow{"skillshare update --all --discover", "Update all + install skills added upstream"},
 			helpRow{"skillshare update agents --all", "Update all agents"},

@@ -158,7 +158,7 @@ or `--kind agent` to choose which resource to manage.
 | `--audit-threshold <t>` / `--threshold <t>` / `-T <t>` | Override block threshold for this run (`critical\|high\|medium\|low\|info`; shorthand: `c\|h\|m\|l\|i`, plus `crit`, `med`) |
 | `--json` | Noninteractive JSON; selects all when no skill/agent filter is given; requires `--force` to overwrite existing items; reports skipped names in `skipped`; retains audit blocking; when every skill fails or is blocked it exits non-zero with an `error` field naming each one, while a partial skill failure lists names in `failed` and exits 0; any failed agent exits non-zero; with `--frozen`, any mismatch exits 1 and its skills are listed in `failed`; a project that cannot be found or created (such as `-p --dry-run` in a folder with no project) prints only `{"error"}` |
 | `--dry-run, -n` | Preview |
-| `--frozen` | With `-p` and no source: fail unless every remote skill matches `.skillshare/skills.lock.json` (missing entry, other source, no full commit, other commit, local changes, or files that differ from the locked `tree_hash`); installs only missing skills at the locked commit and never moves an installed copy; never writes the lockfile or `config.yaml`; rejects `--dry-run`, `--force`, a source argument, global mode, and a project with no config. `--json` adds a `frozen` array |
+| `--frozen` | With `-p` and no source: fail unless every remote skill matches `.skillshare/skills.lock.json` (missing entry, other source, no full commit, other commit, a folder without an install record, local changes, or files that differ from the locked `tree_hash`); installs only missing skills at the locked commit and never moves an installed copy; never writes the lockfile or `config.yaml`; rejects `--dry-run`, `--force`, a source argument, global mode, and a project with no config. `--json` adds a `frozen` array |
 
 **Fuzzy subdirectory resolution:** When a monorepo has nested skill directories, you can specify just the skill name — e.g., `user/repo/vue-best-practices` finds `skills/vue-best-practices/` automatically. Fails with an error if multiple matches exist.
 
@@ -169,7 +169,7 @@ Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
 **No-arg install:** `skillshare install` (global) or `skillshare install -p` (project) installs all remote skills listed in `config.yaml`. Useful for new machines, new team members, or reproducing a skill setup from a shared config.
 
-**Lockfile (project mode):** `.skillshare/skills.lock.json` pins every remote skill to the commit it was installed from. It is written automatically and meant to be committed. `install -p` installs the pinned commits, and moves an already-installed skill that is at another commit. `update -p` moves a skill forward and rewrites its pin; `uninstall -p` removes it. Never edit the file by hand. For CI, `install -p --frozen` fails instead of changing the lock, and `check -p --exit-code` fails when upstream moved.
+**Lockfile (project mode):** `.skillshare/skills.lock.json` pins every remote skill to the commit it was installed from. It is written automatically and meant to be committed. `install -p` installs the pinned commits, and moves an already-installed skill that is at another commit. A same-named folder without an install record, such as a hand-written skill, is left alone and reported as failed (with `--json` and no `--force`, it is listed in `skipped`); rename it, or replace it with `install -p --force` (which also overrides audit blocks; deleting the folder and running `install -p` does not). `update -p` moves a skill forward and rewrites its pin; `uninstall -p` removes it. Never edit the file by hand. For CI, `install -p --frozen` fails instead of changing the lock, and `check -p --exit-code` fails when upstream moved.
 
 **`.skillignore`:** Repo authors can add a `.skillignore` file at the repo root to hide skills from discovery. Supports exact match (`my-skill`), trailing wildcard (`prefix-*`), and group match (`feature-radar` excludes all skills under that directory). Applied before any selection prompt.
 
@@ -233,7 +233,7 @@ skillshare update --all --discover  # Also install skills added upstream since t
 skillshare update my-skill -p       # Update project skill
 skillshare update _team-skills -p   # Pull tracked repo in project
 skillshare update --all -p          # All project remote/tracked skills
-skillshare update _repo --force -p  # Discard local changes
+skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 ```
 
 **Unpacked plugin skills** (`bundles:`) update with their plugin: `skillshare plugin update <name>`. `update` and `check` skip them in `--all`/`--group` and refuse them by name, pointing at `plugin update` or `plugin check`. In the dashboard they are managed from the Plugins page, and their SKILL.md is not editable.
@@ -244,7 +244,7 @@ skillshare update _repo --force -p  # Discard local changes
 |------|-------------|
 | `--all, -a` | Update all tracked repos and skills with metadata |
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
-| `--force, -f` | Discard local changes and force update |
+| `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip security audit gate |
@@ -316,7 +316,7 @@ skillshare uninstall my-skill --json
 
 **Unlink:** In global mode, `skillshare unlink <name>` also forgets the matching tracked-repository record and audit acceptances, while leaving the link target untouched. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
 
-**Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. Use `--force` to override both.
+**Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
 
 **Group auto-detection:** When uninstalling a directory that contains sub-skills, the confirmation prompt shows `Uninstalling group (N skills)` with a list of contained skills.
 

@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 檔案的 Git worktree 與 submodule 也是 checkout：`update --all` 會略過它們，dashboard 會拒絕更新它們。
 
 :::warning Update 會改動真實的 checkout
-`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其本機變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
+`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其未提交的變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
 :::
 
 #### 安全防護 {#safety-guards}
