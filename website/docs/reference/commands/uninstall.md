@@ -193,7 +193,7 @@ When several names, a glob, `--group` or `--all` are given, the bundle's skills 
 
 For existing checkouts (including links to Git checkouts):
 
-- Checks for uncommitted changes (use `--force` to override)
+- Checks for uncommitted changes (use `--force` to override), also when you select a folder above the repo or use `--all`. The whole folder then stays
 - Fails with `failed to check git status` when skillshare cannot read the repo's git status; other items in the batch are still removed, and `--force` skips the check
 - Automatically removes the entry from `.gitignore`
 - The `_` prefix is optional when uninstalling

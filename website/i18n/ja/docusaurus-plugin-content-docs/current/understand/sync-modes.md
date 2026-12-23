@@ -168,6 +168,10 @@ rm -rf ~/.claude/skills/my-skill  # ❌ SOURCE から削除されてしまう
 skillshare target remove claude   # ✅ 安全にリンクを解除する方法
 ```
 
+source と target は別々のフォルダにする必要があります。target が source フォルダそのものである場合、`sync` は
+どの mode でも拒否します。symlink mode では、target が source を含む場合、source の中にある場合、source の
+リンク先のファイルを持つ場合も拒否します。[よくあるエラー](../troubleshooting/common-errors.md)を参照してください。
+
 ---
 
 ## モードの変更

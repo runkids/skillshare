@@ -192,7 +192,7 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 對於既有 checkout（包含指向 Git checkout 的連結）：
 
-- 會檢查未提交的變更（用 `--force` 可覆蓋）
+- 會檢查未提交的變更（用 `--force` 可覆蓋）；選擇儲存庫所在的資料夾或使用 `--all` 時也會檢查，有變更時整個資料夾都會保留
 - 當 skillshare 無法讀取該儲存庫的 git status 時，會以 `failed to check git status` 失敗；批次中的其他項目仍會被移除，`--force` 會略過此檢查
 - 自動從 `.gitignore` 移除該項目
 - 解除安裝時 `_` 前綴為選填

@@ -345,7 +345,7 @@ func uninstallErrorMessage(r uninstall.Result) string {
 	var trashErr *uninstall.TrashError
 	switch {
 	case errors.Is(r.Err, uninstall.ErrDirty):
-		return "uncommitted changes (use force to override)"
+		return r.Err.Error() + " (use force to override)"
 	case errors.As(r.Err, &trashErr):
 		if r.Item.Repo {
 			return fmt.Sprintf("failed to trash repo: %v", trashErr.Err)
