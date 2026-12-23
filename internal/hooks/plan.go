@@ -953,6 +953,9 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
 			message := "adding a registration removed outside Skillshare"
+			if agent != "antigravity" && i < 0 && r.Index < len(items) && taken[w.event][r.Index] == "" {
+				message += "; the hook now in its place runs something else and stays, so remove it if it is an edited copy"
+			}
 			if i >= 0 && i < len(items) && taken[w.event][i] == "" {
 				message = "replacing a registration changed outside Skillshare"
 				if gone := handlersMissing(items[i], w.value); len(gone) > 0 {
@@ -1299,25 +1302,34 @@ func droidInlineHooks(path string) (map[string]any, error) {
 	return out, nil
 }
 
-// editedRegistration finds the element that is value as someone edited it. One
-// that still runs a handler of value is it, wherever it moved. Otherwise the
-// element at index, where Skillshare last wrote it, is taken for it only with
-// the matcher unchanged: anything else there is the user's own hook. It returns
-// -1 when there is none. foreign names the handlers in that element that value
-// lacks although it shares one; replacing the element would delete them.
+// editedRegistration finds the element that is value as someone edited it: one
+// that still runs a handler of value, and has its matcher or stands at index,
+// where Skillshare last wrote it. The matcher counts for more, because a hook
+// added or removed above moves the rest. Anything else may be the user's own
+// hook, so it returns -1 and value is added. foreign names the handlers in the
+// element that value lacks; replacing the element would delete them.
 func editedRegistration(items []any, value any, index int, free func(int) bool) (found int, foreign []string) {
-	want := handlerNames(value)
+	want, best := handlerNames(value), 0
+	found = -1
 	for i, item := range items {
-		names := handlerNames(item)
-		if !free(i) || !slices.ContainsFunc(names, func(n string) bool { return slices.Contains(want, n) }) {
+		if !free(i) || !slices.ContainsFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) }) {
 			continue
 		}
-		return i, handlersMissing(item, value)
+		rank := 0
+		if matcherOf(item) == matcherOf(value) {
+			rank += 2
+		}
+		if i == index {
+			rank++
+		}
+		if rank > best {
+			found, best = i, rank
+		}
 	}
-	if index < len(items) && free(index) && matcherOf(items[index]) == matcherOf(value) {
-		return index, nil
+	if found < 0 {
+		return -1, nil
 	}
-	return -1, nil
+	return found, handlersMissing(items[found], value)
 }
 
 func matcherOf(item any) string {

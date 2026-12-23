@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,7 +122,7 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		write(t, path, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`)
 		c := importOne(t, e.service, "claude", "claude-stop")
 		save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
-		write(t, path, strings.Replace(read(t, path), "say done", "say finished", 1))
+		write(t, path, strings.Replace(read(t, path), `"say done"`, `"say done", "timeout": 9`, 1))
 		if p, _ := e.service.Preview(); !p.Blocked {
 			t.Fatalf("an outside edit is a conflict: %s", actions(p))
 		}
@@ -134,7 +135,7 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		files := p.Files()
 		save(t, e.service, m)
 		got := events(t, path, true)["Stop"]
-		if len(got) != 1 || !strings.Contains(read(t, path), "say done") {
+		if len(got) != 1 || strings.Contains(read(t, path), "timeout") {
 			t.Fatalf("replace must take the edited group over in place (sync=%t):\n%s", viaSync, read(t, path))
 		}
 		if len(files) != 1 || files[0].After != read(t, path) {
@@ -181,6 +182,49 @@ func TestReplace_KeepsTheUsersOwnHooks(t *testing.T) {
 			text := read(t, path)
 			if got := events(t, path, true)["PostToolUse"]; len(got) != tt.want || !strings.Contains(text, "my-own") || strings.Count(text, `"fmt"`) != 1 {
 				t.Errorf("want the user's hook and one managed hook:\n%s", text)
+			}
+		})
+	}
+}
+
+// The recorded position alone does not make a hook Skillshare's: after its own
+// was deleted by hand, the user's hook below moves there, with the same matcher.
+// A hook whose command was edited looks the same, so it stays as well. Of two
+// hooks with one command, the one with Skillshare's matcher is replaced.
+func TestReplace_ChoosesTheManagedHook(t *testing.T) {
+	const own = `{"hooks":[{"type":"command","command":"my-own"}]}`
+	const managed = `{"hooks":[{"type":"command","command":"fmt"}]}`
+	const bash, edit = `{"matcher":"Bash","hooks":[{"type":"command","command":"fmt"}]}`, `{"matcher":"Edit","hooks":[{"type":"command","command":"fmt"}]}`
+	timeout := func(s string) string { return strings.Replace(s, `"fmt"`, `"fmt","timeout":9`, 1) }
+	edited := strings.Replace(managed, "fmt", "fmt2", 1)
+	for name, tt := range map[string]struct {
+		event, managed, after string
+		want                  []string
+	}{
+		"no matcher, managed hook deleted":   {"Stop", managed, own, []string{own, managed}},
+		"command edited":                     {"Stop", managed, edited, []string{edited, managed}},
+		"same command above, timeout edited": {"PostToolUse", edit, bash + "," + timeout(edit), []string{bash, edit}},
+		"same command below, timeout edited": {"PostToolUse", edit, timeout(edit) + "," + bash, []string{edit, bash}},
+		"matcher edited in place":            {"PostToolUse", edit, strings.Replace(edit, "Edit", "Write", 1), []string{edit}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".claude", "settings.json")
+			hooks := func(groups string) string { return `{"hooks":{"` + tt.event + `":[` + groups + `]}}` }
+			write(t, path, hooks(tt.managed))
+			c := importOne(t, e.service, "claude", "claude-"+strings.ToLower(tt.event))
+			save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
+			write(t, path, hooks(tt.after))
+			p, err := e.service.PreviewMutation(Mutation{Name: c.Name, Replace: true})
+			must(t, err)
+			if stays := strings.Contains(p.Changes[0].Message, "stays"); stays != (tt.event == "Stop") {
+				t.Errorf("preview message = %q", p.Changes[0].Message)
+			}
+			save(t, e.service, Mutation{Name: c.Name, Replace: true})
+			var want []any
+			must(t, json.Unmarshal([]byte("["+strings.Join(tt.want, ",")+"]"), &want))
+			if got := mustJSON(events(t, path, true)[tt.event]); got != mustJSON(want) {
+				t.Errorf("hooks = %s\nwant    %s", got, mustJSON(want))
 			}
 		})
 	}
