@@ -961,7 +961,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirMaxMtimeWithIgnore",
+    "function": "DirStampWithIgnore",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
