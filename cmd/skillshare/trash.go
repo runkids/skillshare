@@ -221,6 +221,12 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
+		if mode != modeProject {
+			if err := uninstall.IgnoreRestoredRepos(destDir, entry.Name); err != nil {
+				logTrashOp(cfgPath, "restore", 0, name, start, err)
+				return err
+			}
+		}
 		if err := reconcileRestoredSkills(mode, cwd); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err

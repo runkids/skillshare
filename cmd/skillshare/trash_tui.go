@@ -525,6 +525,7 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 	agentDestDir := m.agentDestDir
 	follow := m.follow
 	reconcile := m.reconcile
+	global := m.modeLabel != "project"
 	cfgPath := m.cfgPath
 	skillTrashBase := m.skillTrashBase
 	agentTrashBase := m.agentTrashBase
@@ -545,6 +546,9 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 					restoreErr = uninstall.RestoreAgent(&e, agentDestDir, nil)
 				} else {
 					restoreErr = uninstall.Restore(&e, destDir, follow, nil)
+					if restoreErr == nil && global {
+						restoreErr = uninstall.IgnoreRestoredRepos(destDir, e.Name)
+					}
 				}
 				if restoreErr != nil {
 					errMsgs = append(errMsgs, fmt.Sprintf("%s: %s", entry.Name, restoreErr))
