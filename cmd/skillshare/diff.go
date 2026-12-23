@@ -875,19 +875,28 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		// A link no skill maps to is listed when sync would prune it.
-		if targetSymlinks[skill] && !r.keepOrphans && sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != "" {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
-		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
 			}
+		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) {
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+			r.syncCount++
 		}
 	}
 
 	r.synced = len(r.items) == 0
+}
+
+// mergeSyncPrunes reports whether merge sync deletes the entry at path, which no
+// source skill maps to: an orphan link, or a folder the manifest records.
+func mergeSyncPrunes(path, source string, recorded bool) bool {
+	if utils.IsSymlinkOrJunction(path) {
+		return sync.OrphanLink(path, source, recorded, false).RemoveReason != ""
+	}
+	info, err := os.Lstat(path)
+	return recorded && err == nil && info.IsDir()
 }
 
 // localDiffEntry lists a target entry no source skill maps to: a skill collect

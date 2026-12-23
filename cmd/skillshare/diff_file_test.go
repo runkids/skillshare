@@ -178,6 +178,17 @@ func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 	if cats := categorizeItems(r.items); len(cats) != 1 || cats[0].kind != "orphan" {
 		t.Errorf("want one orphan category, got %+v", cats)
 	}
+
+	writeTestFile(t, target, "notes/SKILL.md", "edited")
+	writeTestFile(t, source, ".skillignore", "notes\n")
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"notes": "symlink"}}); err != nil {
+		t.Fatal(err)
+	}
+	var edited targetDiffResult
+	collectMergeDiff(&edited, target, source, map[string]bool{}, map[string]string{}, nil, nil)
+	if edited.syncCount != 2 || len(edited.items) != 2 {
+		t.Errorf("items = %+v, want both the removed link and disabled folder pruned", edited.items)
+	}
 }
 
 // Both modes list the same entries no source skill maps to: a folder holding a

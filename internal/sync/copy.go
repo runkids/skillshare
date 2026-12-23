@@ -409,8 +409,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	// Count local (non-managed) entries
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}
