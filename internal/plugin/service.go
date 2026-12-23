@@ -249,7 +249,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	}
 	// ownMarket reports whether the marketplace Skillshare registered for b is still in place.
 	ownMarket := func(target string, b Binding) bool {
-		_, market, _ := strings.Cut(b.ID, "@")
+		market := marketOf(b.ID)
 		return marketplaceAgent(s.agentOf(target)) && b.Source != "" && slices.Contains(host(target).ManagedMarketplaces, market)
 	}
 	// mayOwnMarket also covers an Agent whose marketplace list could not be read, so a removal
@@ -571,7 +571,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			if !nativeShareAgent(s.agentOf(r.From)) {
 				return nil, fmt.Errorf("--share is only supported for Claude and Codex plugins")
 			}
-			_, market, _ := strings.Cut(installed.ID, "@")
+			market := marketOf(installed.ID)
 			var err error
 			if share, err = s.sharedMarketplace(ctx, r.From, market); err != nil {
 				return nil, err
@@ -1096,7 +1096,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// An import receipt is not a reviewed reinstall source. Report a missing
 	// marketplace before directing the user to repair it in the native client.
 	if c.Binding.Source == "" && marketplaceAgent(agent) && (c.Action == "install" || c.Action == "update") && h.Marketplaces != nil {
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		if _, ok := h.Marketplaces[market]; !ok && c.Binding.Native != "" && c.Action == "install" {
 			// A declared native ID adds its marketplace first, when it names one.
 			if c.nativeMarket == "" {
@@ -1183,7 +1183,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if c.Action == "update" && agent == "codex" && c.Binding.Source == "" {
 		// An imported plugin comes from a Codex marketplace, which Codex upgrades together
 		// with every plugin installed from it, as it also does when it starts.
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		help, err := s.run(ctx, c.Target, "plugin", "marketplace", "--help")
 		if err != nil || !strings.Contains(string(help), "upgrade") {
 			skip("plugins.skip.codexNoUpgrade", "Installed Codex cannot upgrade marketplaces; update the plugin in Codex.", nil)

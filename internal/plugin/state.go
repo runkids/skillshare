@@ -409,7 +409,7 @@ func (s *Service) adoptLegacy(d *document, host func(string) Host, names ...stri
 				return
 			}
 			if marketplaceAgent(s.agentOf(target)) {
-				_, market, _ := strings.Cut(b.ID, "@")
+				market := marketOf(b.ID)
 				if filepath.Clean(h.Marketplaces[market]) != s.snapshotPath(b, target) {
 					return
 				}
