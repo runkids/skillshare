@@ -290,7 +290,9 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 func TestTargetSkills_SkillsOffThroughSourceAlias(t *testing.T) {
 	root, tgt := sourcewalk.Canonical(linkedRepoSource(t)), t.TempDir()
 	src := filepath.Join(t.TempDir(), "source")
-	dirLink(t, src, root)
+	if err := os.Symlink(root, src); err != nil {
+		t.Fatal(err)
+	}
 	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})}
 	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, walk)
 	if err != nil {
