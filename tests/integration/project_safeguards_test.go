@@ -226,10 +226,10 @@ func TestProject_ReadOnlyCommandsProjectControls(t *testing.T) {
 }
 
 // projectLockPath is where projects.LockConfig locks the sandbox config: the
-// state dir, keyed by the lowercased resolved config path.
+// state dir, keyed by the resolved config file.
 func projectLockPath(t *testing.T, sb *testutil.Sandbox) string {
 	t.Helper()
-	localPath, err := config.LocalProjectsPath(strings.ToLower(sb.ConfigPath))
+	localPath, err := config.LocalProjectsPath(sb.ConfigPath)
 	if err != nil {
 		t.Fatal(err)
 	}

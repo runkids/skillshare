@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -47,13 +46,13 @@ func LockConfig(ctx context.Context, path string) (func(), error) {
 }
 
 // lockPath keys the lock by the resolved config file, so links to one config
-// share a lock. Paths differing only in case share one even on case-sensitive volumes.
+// share a lock and separate configs do not.
 func lockPath(dest string) (string, error) {
 	dir := filepath.Join(config.ProjectStateDir(), "projects")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	id, err := config.ProjectConfigIdentity(strings.ToLower(dest))
+	id, err := config.ProjectConfigIdentity(dest)
 	if err != nil {
 		return "", err
 	}
