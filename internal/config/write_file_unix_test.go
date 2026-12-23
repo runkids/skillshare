@@ -3,6 +3,8 @@
 package config
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -107,5 +109,22 @@ func TestWriteFile_ReadOnlyFolder(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != "new" {
 		t.Errorf("config = %q, want new", got)
+	}
+}
+
+// A config that the user made read-only refuses the save and stays as it is.
+func TestWriteFile_ReadOnlyConfig(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores file permissions")
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("old"), 0444); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(path, []byte("new")); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("err = %v, want a permission error", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "old" {
+		t.Errorf("config = %q, want old", got)
 	}
 }

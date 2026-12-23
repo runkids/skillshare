@@ -167,8 +167,14 @@ func replaceFile(dest string, data []byte, mode os.FileMode, keepMode bool, chec
 // WriteFile saves a config file so that a failed write leaves the old one as it
 // was. path is the file itself, with any link already resolved. A file that can
 // be written but not replaced, such as one mounted into a container or one in a
-// read-only folder, is written in place, as nothing else can save it.
+// read-only folder, is written in place, as nothing else can save it. A file
+// that the user made read-only refuses the save, which a rename would get past.
 func WriteFile(path string, data []byte) error {
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("failed to write config: %w", err)
+	}
 	err := replaceFile(path, data, 0644, true, nil)
 	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EBUSY) {
 		return os.WriteFile(path, data, 0644)
