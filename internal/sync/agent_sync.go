@@ -129,6 +129,13 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 
 	for _, agent := range agents {
 		targetPath := filepath.Join(targetDir, agent.FlatName)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(agent.FlatName)
+			result.Linked = append(result.Linked, agent.FlatName)
+			continue
+		}
 
 		_, err := os.Lstat(targetPath)
 		if err == nil {
@@ -211,6 +218,13 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 	for _, agent := range agents {
 		name := agent.FlatName
 		targetPath := filepath.Join(targetDir, name)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(name)
+			result.Linked = append(result.Linked, name)
+			continue
+		}
 
 		info, err := os.Lstat(targetPath)
 		exists := err == nil
@@ -433,6 +447,13 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 
 	for _, agent := range agents {
 		targetPath := filepath.Join(targetDir, agent.FlatName)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(agent.FlatName)
+			result.Linked = append(result.Linked, agent.FlatName)
+			continue
+		}
 
 		srcData, err := os.ReadFile(agent.AbsPath)
 		if err != nil {
@@ -506,8 +527,11 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 
 	// A symlink-mode leftover points the whole target at the source; writing
 	// through it would overwrite source agents.
-	if !dryRun && utils.IsSymlinkOrJunction(targetDir) {
-		if absLink, err := utils.ResolveLinkTarget(targetDir); err == nil && linkResolvesToSource(absLink, sourceDir) {
+	leftover := false
+	if utils.IsSymlinkOrJunction(targetDir) {
+		absLink, err := utils.ResolveLinkTarget(targetDir)
+		leftover = err == nil && linkResolvesToSource(absLink, sourceDir)
+		if leftover && !dryRun {
 			if err := os.Remove(targetDir); err != nil {
 				return nil, fmt.Errorf("failed to remove directory symlink: %w", err)
 			}
@@ -518,6 +542,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 
 	for _, agent := range agents {
 		name := ApplyOutputExt(agent.FlatName, spec.OutputExt)
+		if !leftover && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
+			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
+			continue
+		}
 		// A preview must never execute extension code, so dry-run can't know
 		// whether the output would change.
 		if dryRun {

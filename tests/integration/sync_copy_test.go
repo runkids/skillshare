@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"skillshare/internal/sync"
 	"skillshare/internal/testutil"
@@ -540,6 +541,43 @@ targets:
 }
 
 // --- project mode copy ---
+
+// Issue 1431: with SKILL.md the newest file, a deleted or renamed reference went
+// unnoticed: diff reported a clean target and the agent kept the old file.
+func TestSync_CopyMode_FollowsDeletedAndRenamedFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	src := sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Notes"})
+	if err := os.Mkdir(filepath.Join(src, "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	older := time.Now().Add(-time.Hour)
+	for _, name := range []string{"a.md", "b.md"} {
+		file := filepath.Join(src, "references", name)
+		sb.WriteFile(file, name)
+		if err := os.Chtimes(file, older, older); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	if err := os.Remove(filepath.Join(src, "references", "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(src, "references", "b.md"), filepath.Join(src, "references", "c.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": false`)
+	sb.RunCLI("sync").AssertSuccess(t)
+	copied := filepath.Join(target, "notes", "references")
+	if sb.FileExists(filepath.Join(copied, "a.md")) || sb.FileExists(filepath.Join(copied, "b.md")) || !sb.FileExists(filepath.Join(copied, "c.md")) {
+		t.Error("the copy does not match the source's files")
+	}
+	sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
+}
 
 func TestSync_CopyMode_Project(t *testing.T) {
 	sb := testutil.NewSandbox(t)

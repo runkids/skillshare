@@ -329,6 +329,9 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 			if err != nil || !info.IsDir() {
 				continue // missing, or already a link
 			}
+			if ssync.HoldsSource(dst, s.SourcePath) {
+				continue // the skill itself, not a copy; sync refuses the shared folder
+			}
 			if !sameTree(s.SourcePath, dst) {
 				continue
 			}

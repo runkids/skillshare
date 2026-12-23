@@ -62,6 +62,45 @@ func validateTrashName(name string) error {
 	return nil
 }
 
+// groupSuffix ends the trash folder of a group whose own name reads like a
+// trash entry ("release_2026-10-15_08-30-00"), so List walks into it instead of
+// taking the date in its name for the day it was trashed. Entries trashed
+// before the suffix existed keep their group's literal name, so it has to be
+// one that no group had.
+const groupSuffix = ".skillshare-group"
+
+// looksTrashed reports whether a group's name, without any suffixes, reads
+// like a trash entry.
+func looksTrashed(group string) bool {
+	for strings.HasSuffix(group, groupSuffix) {
+		group = strings.TrimSuffix(group, groupSuffix)
+	}
+	entry, _ := parseTrashName(group)
+	return entry != ""
+}
+
+// entryPath returns where the item called name is kept in trashBase.
+func entryPath(trashBase, name, timestamp string) string {
+	dir, base := path.Split(name)
+	groups := strings.Split(dir, "/")
+	for i, group := range groups {
+		// A name that already ends in the suffix gets another one, so that
+		// groupName always finds the name that went in.
+		if looksTrashed(group) {
+			groups[i] = group + groupSuffix
+		}
+	}
+	return filepath.Join(trashBase, filepath.FromSlash(strings.Join(groups, "/")), base+"_"+timestamp)
+}
+
+// groupName is the group a trash folder made by entryPath stands for.
+func groupName(folder string) string {
+	if looksTrashed(folder) {
+		return strings.TrimSuffix(folder, groupSuffix)
+	}
+	return folder
+}
+
 // trashLogicalName builds a slash-separated logical name for a trash entry.
 // It normalizes OS path separators to '/' so that List() returns names
 // compatible with validateTrashName() (which rejects backslashes).
@@ -73,8 +112,11 @@ func trashLogicalName(parentRel, name string) string {
 	// filepath.ToSlash converts the current OS path separator to slash.
 	// Do not translate literal backslashes on Unix; they are filename
 	// characters, not path separators, and should remain invalid input.
-	parentRel = filepath.ToSlash(parentRel)
-	return path.Join(parentRel, name)
+	groups := strings.Split(filepath.ToSlash(parentRel), "/")
+	for i, group := range groups {
+		groups[i] = groupName(group)
+	}
+	return path.Join(path.Join(groups...), name)
 }
 
 // ensureUnderBase asserts that candidate resolves to a path under base.
@@ -158,7 +200,7 @@ func nextTrashPath(name, trashBase string) (string, error) {
 	if latest := FindByName(trashBase, name); latest != nil && !latest.Date.Before(now) {
 		now = latest.Date.Add(time.Second)
 	}
-	trashPath := filepath.Join(trashBase, name+"_"+now.Format(trashTimeLayout))
+	trashPath := entryPath(trashBase, name, now.Format(trashTimeLayout))
 	if err := ensureUnderBase(trashBase, trashPath); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)
 	}

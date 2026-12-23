@@ -168,6 +168,10 @@ rm -rf ~/.claude/skills/my-skill  # ❌ SOURCE から削除されてしまう
 skillshare target remove claude   # ✅ 安全にリンクを解除する方法
 ```
 
+source と target は別々のフォルダにする必要があります。target が source フォルダそのものである場合、`sync` は
+どの mode でも拒否します。symlink mode では、target が source を含む場合、source の中にある場合、source の
+リンク先のファイルを持つ場合も拒否します。[よくあるエラー](../troubleshooting/common-errors.md)を参照してください。
+
 ---
 
 ## モードの変更
@@ -188,9 +192,9 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピーです。`prefixed` naming のために copy mode が `name:` を書き換えたコピーも、編集済みとして扱われます。同じ sync で `target_naming` も変えると、コピーのエントリ名が変わるため、編集済みかどうかに関係なく孤立エントリとして削除されます。通常の `sync` のバックアップに残ります。
+copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピー、または `.git` フォルダーを置いたコピーです。`prefixed` naming のために copy mode が `name:` を書き換えたコピーも、編集済みとして扱われます。同じ sync で `target_naming` も変えると、コピーのエントリ名が変わるため、編集済みかどうかに関係なく孤立エントリとして削除されます。通常の `sync` のバックアップに残ります。
 
-symlink mode に切り替えると、target フォルダー全体がリンクに置き換わります。skillshare が作ったリンクと編集されていないコピーは取り除かれ、自分で作ったファイルは source へ移動します。target のファイルが source の内容と異なる場合、その後に移動またはアンインストールした skill の編集済みコピーがある場合、source の外のフォルダーを指すリンクがある場合、sync は何も変更せずに停止し、その名前を表示します。編集内容を source にコピーしてもう一度 sync するか、`sync --force` で source の内容を優先してください。source に対応するものがないリンクは、手動で削除する必要があります。ここでも、`prefixed` naming のために `name:` が書き換えられたコピーは編集済みとして扱われます。
+symlink mode に切り替えると、target フォルダー全体がリンクに置き換わります。skillshare が作ったリンクと編集されていないコピーは取り除かれ、自分で作ったファイルは source へ移動します。target のファイルが source の内容と異なる場合、その後に移動またはアンインストールした skill の編集済みコピーがある場合、source の外のフォルダーを指すリンクがある場合、sync は何も変更せずに停止し、その名前を表示します。編集内容を source にコピーしてもう一度 sync するか、`sync --force` で source の内容を優先してください。source に対応するものがないリンクは、手動で削除する必要があります。copy mode が `prefixed` naming のために書き換えた `name:` は編集とみなされません。ただし、コピーの作成後に source の skill が変わった場合は除きます。コピー内の `.git` フォルダーは自分で作ったファイルとして source へ移動します。source の同じ場所にすでに `.git` がある場合、sync は停止します。
 
 ### target ごとの上書き(推奨)
 
