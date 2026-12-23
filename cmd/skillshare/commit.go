@@ -30,7 +30,10 @@ func cmdCommit(args []string) error {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 	if opts.pull {
 		return fmt.Errorf("--pull is only supported by push: skillshare push --pull")
 	}
