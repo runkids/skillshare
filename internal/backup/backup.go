@@ -170,8 +170,8 @@ func snapshotDir(backupDir string, at time.Time) string {
 	return filepath.Join(backupDir, at.Format("2006-01-02_15-04-05"))
 }
 
-// sameTree reports whether two snapshots hold the same folders and files with
-// the same bytes. One that cannot be read counts as different.
+// sameTree reports whether two snapshots hold the same folders, files with the
+// same bytes and links to the same place. One that cannot be read counts as different.
 func sameTree(a, b string) bool {
 	read := func(root string) (map[string]string, error) {
 		out := map[string]string{}
@@ -181,6 +181,14 @@ func sameTree(a, b string) bool {
 			}
 			rel, err := filepath.Rel(root, path)
 			if err != nil {
+				return err
+			}
+			if utils.IsLinkMode(path, d.Type()) {
+				to, err := os.Readlink(path)
+				out[rel] = "link " + to
+				if err == nil && d.IsDir() { // a junction
+					return filepath.SkipDir
+				}
 				return err
 			}
 			if d.IsDir() {
