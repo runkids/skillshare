@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -389,7 +391,11 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 		return nil, fmt.Errorf("skill '%s' not found or has no metadata", skillName)
 	}
 
-	entry := store.GetByPath(skillName)
+	skillPath, err := installedSkillPath(store, skillName)
+	if err != nil {
+		return nil, err
+	}
+	entry := store.GetByPath(skillPath)
 	if entry == nil || entry.Source == "" {
 		return nil, fmt.Errorf("skill '%s' has no metadata, cannot update", skillName)
 	}
@@ -399,8 +405,42 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 		return nil, fmt.Errorf("invalid source in metadata: %w", err)
 	}
 
-	source.Name = skillName
+	source.Name = skillPath
 	return source, nil
+}
+
+// useRecordedFolder installs a skill resolved from metadata into the folder it
+// is in: source.Name is its whole path, and an install takes folder and name.
+func useRecordedFolder(source *install.Source, opts *install.InstallOptions) {
+	if dir, name := path.Split(source.Name); dir != "" {
+		source.Name = name
+		if opts.Into == "" {
+			opts.Into = strings.TrimSuffix(dir, "/")
+		}
+	}
+}
+
+// installedSkillPath returns the recorded path that name stands for: the path
+// itself, or the only installed skill in a folder with that name.
+func installedSkillPath(store *install.MetadataStore, name string) (string, error) {
+	name = strings.Trim(filepath.ToSlash(name), "/")
+	if store.GetByPath(name) != nil || strings.Contains(name, "/") {
+		return name, nil
+	}
+	var found []string
+	for key, entry := range store.Entries {
+		if rel := install.KeyToRelPath(key, entry); path.Base(rel) == name && entry.Source != "" {
+			found = append(found, rel)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return name, nil
+	case 1:
+		return found[0], nil
+	}
+	sort.Strings(found)
+	return "", fmt.Errorf("'%s' matches several installed skills: %s", name, strings.Join(found, ", "))
 }
 
 // resolveInstallSource parses and resolves the install source
@@ -415,6 +455,14 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 		}
 	}
 	source, err := install.ParseSourceWithOptions(sourceArg, parseOptsFromConfig(cfg))
+	// The path of an installed skill, such as tools/docx, also parses as a GitHub
+	// shorthand. An update means the skill, never someone else's repo.
+	if err == nil && opts.Update && source.IsGit() {
+		if resolved, resolveErr := resolveSkillFromName(sourceArg, cfg); resolveErr == nil {
+			ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
+			return resolved, true, nil
+		}
+	}
 	if err == nil {
 		return source, false, nil
 	}
@@ -423,7 +471,7 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 	if opts.Update || opts.Force || opts.DryRun {
 		resolvedSource, resolveErr := resolveSkillFromName(sourceArg, cfg)
 		if resolveErr != nil {
-			return nil, false, fmt.Errorf("invalid source: %w", err)
+			return nil, false, fmt.Errorf("invalid source: %w; %w", err, resolveErr)
 		}
 		ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
 		return resolvedSource, true, nil // resolvedFromMeta = true
@@ -609,6 +657,7 @@ func cmdInstall(args []string) error {
 
 	// If resolved from metadata with update/force, go directly to install
 	if resolvedFromMeta {
+		useRecordedFolder(source, &parsed.opts)
 		summary, err = handleDirectInstall(source, cfg, parsed.opts)
 		if summary.Mode == "" {
 			summary.Mode = "global"

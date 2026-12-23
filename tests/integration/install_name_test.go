@@ -3,7 +3,9 @@
 package integration
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/install"
@@ -184,5 +186,40 @@ func TestUpdate_ContainerDirectoryName_PreservesInstalledName(t *testing.T) {
 				t.Fatal("update should not rename an existing install")
 			}
 		})
+	}
+}
+
+// Regression for #1789: a skill in a folder could not be updated by its name, and
+// its path was read as a GitHub repository and cloned.
+func TestInstall_UpdateByInstalledName(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		for _, name := range []string{"docx", "tools/docx"} {
+			t.Run(map[bool]string{false: "global/", true: "project/"}[project]+name, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+				cwd, destRoot, scope := sb.Root, sb.SourcePath, "-g"
+				if project {
+					cwd, scope = sb.SetupProjectDir("claude"), "-p"
+					destRoot = filepath.Join(cwd, ".skillshare", "skills")
+				}
+				repo := filepath.Join(sb.Root, "collection")
+				skill := filepath.Join(repo, "docx", "SKILL.md")
+				sb.WriteFile(skill, "---\nname: docx\n---\n# One")
+				initGitRepo(t, repo)
+				sb.RunCLIInDir(cwd, "install", "file://"+repo+"//docx", "--into", "tools", scope).AssertSuccess(t)
+
+				sb.WriteFile(skill, "---\nname: docx\n---\n# Two")
+				run(t, repo, "git", "commit", "-am", "two")
+				sb.RunCLIInDir(cwd, "install", name, "--update", scope).AssertSuccess(t)
+
+				if got := sb.ReadFile(filepath.Join(destRoot, "tools", "docx", "SKILL.md")); !strings.HasSuffix(got, "# Two") {
+					t.Errorf("the installed skill = %q", got)
+				}
+				if _, err := os.Stat(filepath.Join(destRoot, "docx")); !os.IsNotExist(err) {
+					t.Errorf("a second copy was installed at the top: %v", err)
+				}
+			})
+		}
 	}
 }

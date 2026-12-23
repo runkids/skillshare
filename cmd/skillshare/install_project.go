@@ -92,6 +92,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	}
 
 	if resolvedFromMeta {
+		useRecordedFolder(source, &parsed.opts)
 		summary, err = handleDirectInstall(source, cfg, parsed.opts)
 	} else {
 		summary, err = dispatchInstall(source, cfg, parsed.opts)
