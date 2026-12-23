@@ -939,12 +939,25 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 				}
 				continue
 			}
+			i, foreign := r.Index, []string(nil)
+			if agent != "antigravity" {
+				i, foreign = editedRegistration(items, w.value, r.Index, func(i int) bool { return taken[w.event][i] == "" })
+			}
+			if len(foreign) > 0 {
+				pl.note(target, path, w.root, w.entry, "conflict", "the group of this hook also holds a command Skillshare did not write ("+strings.Join(foreign, "; ")+"); move it into a group of its own")
+				continue
+			}
 			if !pl.replaces(w.root, w.entry) {
 				pl.note(target, path, w.root, w.entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it")
 				continue
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
-			if i := r.Index; i < len(items) && taken[w.event][i] == "" {
+			message := "adding a registration removed outside Skillshare"
+			if i >= 0 && i < len(items) && taken[w.event][i] == "" {
+				message = "replacing a registration changed outside Skillshare"
+				if gone := handlersMissing(items[i], w.value); len(gone) > 0 {
+					message += "; removes " + strings.Join(gone, "; ")
+				}
 				// The edited registration sits where Skillshare last wrote it and no one
 				// owns it: replace it in place rather than adding a second one. For
 				// Antigravity that place is the block's name.
@@ -960,7 +973,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			f.ops = append(f.ops, op)
 			p.state.Records[key] = next
 			touch(w.root, w.entry, w.event, op.Before, w.value)
-			pl.note(target, path, w.root, w.entry, "update", "replacing a registration changed outside Skillshare")
+			pl.note(target, path, w.root, w.entry, "update", message)
 			continue
 		}
 		identical, other := -1, ""
@@ -1284,4 +1297,54 @@ func droidInlineHooks(path string) (map[string]any, error) {
 		out[event] = items
 	}
 	return out, nil
+}
+
+// editedRegistration finds the element that is value as someone edited it. One
+// that still runs a handler of value is it, wherever it moved. Otherwise the
+// element at index, where Skillshare last wrote it, is taken for it only with
+// the matcher unchanged: anything else there is the user's own hook. It returns
+// -1 when there is none. foreign names the handlers in that element that value
+// lacks although it shares one; replacing the element would delete them.
+func editedRegistration(items []any, value any, index int, free func(int) bool) (found int, foreign []string) {
+	want := handlerNames(value)
+	for i, item := range items {
+		names := handlerNames(item)
+		if !free(i) || !slices.ContainsFunc(names, func(n string) bool { return slices.Contains(want, n) }) {
+			continue
+		}
+		return i, handlersMissing(item, value)
+	}
+	if index < len(items) && free(index) && matcherOf(items[index]) == matcherOf(value) {
+		return index, nil
+	}
+	return -1, nil
+}
+
+func matcherOf(item any) string {
+	obj, _ := item.(map[string]any)
+	matcher, _ := obj["matcher"].(string)
+	return matcher
+}
+
+// handlersMissing names the handlers of item that value does not have.
+func handlersMissing(item, value any) []string {
+	want := handlerNames(value)
+	return slices.DeleteFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) })
+}
+
+// handlerNames names each handler of an element by what it runs.
+func handlerNames(item any) []string {
+	var names []string
+	for _, h := range hookHandlers(item) {
+		commands := handlerCommands(h)
+		for _, key := range []string{"prompt", "url"} {
+			if s, ok := h[key].(string); ok && len(commands) == 0 {
+				commands = append(commands, s)
+			}
+		}
+		if len(commands) > 0 {
+			names = append(names, strings.Join(commands, " / "))
+		}
+	}
+	return names
 }

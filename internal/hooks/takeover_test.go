@@ -146,6 +146,46 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 	}
 }
 
+// Regressions for #1954 and #1972: replace took whatever stood where Skillshare
+// last wrote its hook, or the whole group, and deleted hooks the user wrote.
+func TestReplace_KeepsTheUsersOwnHooks(t *testing.T) {
+	const own = `{"matcher":"Bash","hooks":[{"type":"command","command":"my-own"}]}`
+	const managed = `{"matcher":"Edit","hooks":[{"type":"command","command":"fmt"}]}`
+	edited := strings.Replace(managed, `"fmt"`, `"fmt","timeout":9`, 1)
+	for name, tt := range map[string]struct {
+		groups  string
+		blocked bool
+		want    int
+	}{
+		"managed hook removed":             {own, false, 2},
+		"own hook above":                   {own + "," + edited, false, 2},
+		"own hook below":                   {edited + "," + own, false, 2},
+		"own command in the managed group": {strings.Replace(managed, `[{`, `[{"type":"command","command":"my-own"},{`, 1), true, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".claude", "settings.json")
+			write(t, path, `{"hooks":{"PostToolUse":[`+managed+`]}}`)
+			c := importOne(t, e.service, "claude", "claude-posttooluse")
+			save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
+			write(t, path, `{"hooks":{"PostToolUse":[`+tt.groups+`]}}`)
+
+			p, err := e.service.PreviewMutation(Mutation{Name: c.Name, Replace: true})
+			must(t, err)
+			if p.Blocked != tt.blocked {
+				t.Fatalf("blocked = %t, want %t: %s", p.Blocked, tt.blocked, actions(p))
+			}
+			if !tt.blocked {
+				save(t, e.service, Mutation{Name: c.Name, Replace: true})
+			}
+			text := read(t, path)
+			if got := events(t, path, true)["PostToolUse"]; len(got) != tt.want || !strings.Contains(text, "my-own") || strings.Count(text, `"fmt"`) != 1 {
+				t.Errorf("want the user's hook and one managed hook:\n%s", text)
+			}
+		})
+	}
+}
+
 func TestImport_CodeAgentAdoptsOriginalFileAndRetiresItOnSync(t *testing.T) {
 	for _, ext := range []string{".ts", ".js"} {
 		for _, viaSync := range []bool{false, true} {
