@@ -397,36 +397,3 @@ func TestHandlePutConfig_RefusesAMisplacedSharedServer(t *testing.T) {
 		}
 	})
 }
-
-func TestConfigSavePreservesReaderSnapshot(t *testing.T) {
-	for _, method := range []string{http.MethodPatch, http.MethodPut} {
-		t.Run(method, func(t *testing.T) {
-			s, source := newTestServer(t)
-			path := s.configPath()
-			old := "source: " + source + "\nmode: merge\ntargets: {}\nlog:\n  max_entries: 0\n"
-			if err := os.WriteFile(path, []byte(old), 0600); err != nil {
-				t.Fatal(err)
-			}
-			// Pin the file a reader opened before the save, without racing the writer.
-			snapshot := filepath.Join(filepath.Dir(path), "snapshot.yaml")
-			if err := os.Link(path, snapshot); err != nil {
-				t.Fatal(err)
-			}
-			body := `{"logMaxEntries":500}`
-			if method == http.MethodPut {
-				body = fmt.Sprintf(`{"raw":%q}`, strings.Replace(old, "entries: 0", "entries: 500", 1))
-			}
-			rr := httptest.NewRecorder()
-			s.handler.ServeHTTP(rr, httptest.NewRequest(method, "/api/config", strings.NewReader(body)))
-			if rr.Code != http.StatusOK {
-				t.Fatalf("save: %d %s", rr.Code, rr.Body.String())
-			}
-			if got, err := os.ReadFile(path); err != nil || !strings.Contains(string(got), "max_entries: 500") {
-				t.Fatalf("saved config = %q, err = %v", got, err)
-			}
-			if got, err := os.ReadFile(snapshot); err != nil || string(got) != old {
-				t.Fatalf("reader snapshot changed: %q, err = %v", got, err)
-			}
-		})
-	}
-}

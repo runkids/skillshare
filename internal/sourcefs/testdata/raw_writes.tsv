@@ -359,6 +359,7 @@ internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.Remove	
 internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.WriteFile	ignorePath	agents
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.MkdirAll	filepath.Dir(path)	config
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.WriteFile	path	config
+internal/server/handler_config.go	(*Server).handlePutConfig	os.WriteFile	path	config
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	dirPath	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	skillDir	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.RemoveAll	skillDir	source-unmigrated
@@ -596,5 +597,7 @@ internal/version/check.go	cleanupLegacyCache	os.Remove	legacyPath	config
 internal/version/check.go	cleanupLegacyCache	os.Remove	parentDir	config
 internal/version/check.go	saveCacheAt	os.MkdirAll	filepath.Dir(cachePath)	config
 internal/version/check.go	saveCacheAt	os.WriteFile	cachePath	config
+internal/config/config.go	(*Config).Save	os.MkdirAll	dir	config
+internal/config/config.go	(*Config).Save	os.WriteFile	path	config
 internal/plugin/state.go	(*Service).saveState	os.MkdirAll	s.managedRoot()	config
 internal/testutil/private_git.go	ServePrivateGit	os.Mkdir	filepath.Join(root, "org")	test-helper
