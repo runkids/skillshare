@@ -121,6 +121,29 @@ func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
 	}
 }
 
+// Git names the user part of the URL when a login fails, which can be a token.
+func TestHandleInstallFromConfig_RedactsTokenInReason(t *testing.T) {
+	refuse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer refuse.Close()
+	s, src := newTestServer(t)
+	store := install.LoadMetadataOrNew(src)
+	source := strings.Replace(refuse.URL, "http://", "http://s3cr3t-token@", 1) + "/org/repo.git"
+	store.Set("private", &install.MetadataEntry{Source: source})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	if body := rr.Body.String(); !strings.Contains(body, `"name":"private"`) || strings.Contains(body, "s3cr3t-token") {
+		t.Errorf("response = %s, want a reason without the token", body)
+	}
+}
+
 func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	s, src := newTestServer(t)
 	store := install.LoadMetadataOrNew(src)

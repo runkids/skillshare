@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -403,26 +404,46 @@ func TestLock_InstallKeepsAFolderItHasNoRecordOf(t *testing.T) {
 	}
 }
 
-// A clone made by hand has no record either; its commits are the user's.
-func TestLock_InstallKeepsAHandMadeClone(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
-	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"SKILL.md": "---\nname: solo\n---\n# v1\n"})
-	project := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "-p").AssertSuccess(t)
-	other := teammate(t, sb, project)
-	dir := filepath.Join(other, ".skillshare", "skills", "solo")
-	testutil.RunGit(t, other, "clone", "--branch", "main", remote, dir)
-	testutil.ConfigureGitUser(t, dir)
-	testutil.RunGit(t, dir, "commit", "--allow-empty", "-m", "mine")
-	head := testutil.RunGit(t, dir, "rev-parse", "HEAD")
+// A Git folder made by hand has no record either; its commits are the user's.
+// --force replaces it whole, whatever its remote is.
+func TestLock_InstallKeepsAHandMadeGitFolder(t *testing.T) {
+	for _, cloned := range []bool{true, false} {
+		t.Run(fmt.Sprintf("cloned=%v", cloned), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+			testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"SKILL.md": "---\nname: solo\n---\n# v1\n"})
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "-p").AssertSuccess(t)
+			other := teammate(t, sb, project)
+			dir := filepath.Join(other, ".skillshare", "skills", "solo")
+			if cloned {
+				testutil.RunGit(t, other, "clone", "--branch", "main", remote, dir)
+			} else {
+				testutil.RunGit(t, other, "init", dir)
+			}
+			testutil.ConfigureGitUser(t, dir)
+			mine := filepath.Join(dir, "mine.md")
+			sb.WriteFile(mine, "my notes\n")
+			testutil.RunGit(t, dir, "add", "-A")
+			testutil.RunGit(t, dir, "commit", "-m", "mine")
+			head := testutil.RunGit(t, dir, "rev-parse", "HEAD")
 
-	refused := sb.RunCLIInDir(other, "install", "-p")
-	refused.AssertFailure(t)
-	refused.AssertAnyOutputContains(t, "no install record")
-	if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != head {
-		t.Errorf("HEAD = %s, want the user's commit %s", got, head)
+			for _, args := range [][]string{{"install", "-p"}, {"install", "-p", "--frozen"}} {
+				refused := sb.RunCLIInDir(other, args...)
+				refused.AssertFailure(t)
+				refused.AssertAnyOutputContains(t, "no install record")
+				if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != head {
+					t.Errorf("%v: HEAD = %s, want the user's commit %s", args, got, head)
+				}
+			}
+
+			sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.Contains(got, "# v1") || sb.FileExists(mine) {
+				t.Errorf("--force did not replace the folder with the locked skill:\n%s", got)
+			}
+			sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+		})
 	}
 }
 
@@ -436,11 +457,32 @@ func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	other := teammate(t, sb, project)
 	sb.WriteFile(filepath.Join(other, ".skillshare", "skills", "demo", ".DS_Store"), "")
 
+	// Nothing in it can be the user's, and a plain install fills it.
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertOutputNotContains(t, "no install record")
 	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
 
 	if body := skillBody(t, other); !strings.Contains(body, "# v1") {
 		t.Fatalf("the locked skill was not installed:\n%s", body)
 	}
+}
+
+// The record follows a skill moved by hand, so its old path has none; there is
+// no folder to rename or replace either.
+func TestLock_FrozenDoesNotCallAMovedSkillUnrecorded(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	skills := filepath.Join(project, ".skillshare", "skills")
+	if err := os.MkdirAll(filepath.Join(skills, "team"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(skills, "demo"), filepath.Join(skills, "team", "demo")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(project, "install", "-p", "--frozen").AssertOutputNotContains(t, "no install record")
 }
 
 func TestLock_GroupUninstallDropsItsPins(t *testing.T) {

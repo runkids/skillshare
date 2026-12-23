@@ -102,7 +102,17 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		opts.Lock = lock
 	}
 
+	sources := map[string]string{}
+	for _, skill := range (serverInstallContext{s}).ConfigSkills() {
+		sources[skill.FullName()] = skill.Source
+	}
 	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	// Git repeats the URL in its errors, with any token it holds.
+	failures := make([]map[string]string, len(result.Failures))
+	for i, f := range result.Failures {
+		_, redact := install.RedactRepoURL(sources[f.Name])
+		failures[i] = map[string]string{"name": f.Name, "error": redact.Replace(f.Err.Error())}
+	}
 	status, msg := "ok", ""
 	if err != nil {
 		status, msg = "error", err.Error()
@@ -110,9 +120,9 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		// Match the CLI: nothing installed is an error, with each skill's reason.
 		status = "partial"
 		if len(result.InstalledSkills)+result.Skipped == 0 {
-			reasons := make([]string, len(result.Failures))
-			for i, f := range result.Failures {
-				reasons[i] = f.Name + ": " + f.Err.Error()
+			reasons := make([]string, len(failures))
+			for i, f := range failures {
+				reasons[i] = f["name"] + ": " + f["error"]
 			}
 			status, msg = "error", strings.Join(reasons, "; ")
 		}
@@ -131,10 +141,6 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	failures := make([]map[string]string, len(result.Failures))
-	for i, f := range result.Failures {
-		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
-	}
 	writeJSON(w, map[string]any{
 		"installed":           result.Installed,
 		"installedRepos":      result.InstalledRepos,

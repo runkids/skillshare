@@ -519,10 +519,12 @@ describe('UpdatePage', () => {
   // An entry whose folder exists is not listed as missing, so the result names it (#1586).
   it('says why a config entry was not installed', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
-    vi.mocked(api.missingConfigEntries).mockResolvedValue({
-      entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
-      file: '.skillshare/config.yaml',
-    });
+    vi.mocked(api.missingConfigEntries)
+      .mockResolvedValueOnce({
+        entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
+        file: '.skillshare/config.yaml',
+      })
+      .mockResolvedValue({ entries: [], file: '.skillshare/config.yaml' });
     vi.mocked(api.installFromConfig).mockResolvedValue({
       installed: 1,
       installedRepos: 0,
@@ -536,6 +538,12 @@ describe('UpdatePage', () => {
     renderUpdatePage();
     await user.click(await screen.findByRole('button', { name: /install missing/i }));
 
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    // Nothing is missing any more, but a retry still reports its result.
+    await waitFor(() => expect(api.missingConfigEntries).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(api.installFromConfig).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
   });
 

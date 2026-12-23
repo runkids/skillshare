@@ -58,7 +58,7 @@ export function useInstallFromConfig() {
   const contents = counts(repos, entries.length - repos);
 
   const run = useCallback(async () => {
-    setSnapshot(live);
+    setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
     setPhase('running');
     setError(null);
     try {
@@ -75,7 +75,7 @@ export function useInstallFromConfig() {
       }
       setPhase('idle');
     }
-  }, [live, queryClient, t]);
+  }, [entries, queryClient, t]);
 
   /** Collapses the finished panel, then hands the list back to the query. */
   const dismiss = useCallback(() => {
