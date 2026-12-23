@@ -176,7 +176,7 @@ export function resourceGroups(
 }
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
-const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+const EXTRA_EDITED = new Set(['not a symlink', 'content differs', 'cannot compare contents']);
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reason for a symlink-mode folder that links elsewhere. */
