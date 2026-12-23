@@ -191,7 +191,7 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 기존 checkout(Git checkout을 가리키는 링크 포함)의 경우:
 
-- 커밋되지 않은 변경 사항을 확인합니다(재정의하려면 `--force` 사용)
+- 커밋되지 않은 변경 사항을 확인합니다(재정의하려면 `--force` 사용). repo를 담은 폴더를 선택하거나 `--all`을 사용할 때도 확인하며, 변경 사항이 있으면 그 폴더 전체를 남겨 둡니다
 - skillshare가 repo의 git status를 읽을 수 없으면 `failed to check git status`로 실패합니다. 배치의 다른 항목은 계속 제거되며, `--force`를 사용하면 이 확인을 건너뜁니다
 - `.gitignore`에서 항목을 자동으로 제거합니다
 - uninstall 시 `_` 접두사는 선택 사항입니다

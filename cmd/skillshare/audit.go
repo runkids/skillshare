@@ -479,9 +479,9 @@ type auditSkillRef struct {
 }
 
 func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]auditSkillRef, error) {
-	// Use Lite variant: audit does not need Targets (frontmatter parsing),
-	// saving ~2-5s on large source directories (skips 100k SKILL.md reads).
-	discovered, _, err := sync.DiscoverSourceSkillsLite(sourcePath, walk)
+	// Audit does not need Targets (frontmatter parsing), saving ~2-5s on large
+	// source directories (skips 100k SKILL.md reads).
+	discovered, err := sync.DiscoverSourceSkillsForAudit(sourcePath, walk)
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover skills: %w", err)
 	}
@@ -499,7 +499,7 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 	entries, _ := sourcewalk.ReadDir(sourcePath, walk)
 	for _, e := range entries {
 		if !e.IsDir() || utils.IsHidden(e.Name()) || utils.IsTrackedRepoDir(e.Name()) {
-			// Tracked hub repos are already handled by DiscoverSourceSkillsLite.
+			// Tracked hub repos are already handled by DiscoverSourceSkillsForAudit.
 			continue
 		}
 		p := filepath.Join(sourcePath, e.Name())

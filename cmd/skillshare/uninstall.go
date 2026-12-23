@@ -218,7 +218,7 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 
 	var targets []*uninstallTarget
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || sourcewalk.IsStagingName(e.Name()) {
 			continue
 		}
 		if matchGlob(pattern, e.Name()) {
@@ -293,7 +293,7 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		if path == walkRoot || !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 
@@ -357,6 +357,10 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 			}
 			return filepath.SkipDir
 		}
+		// A leftover can be named itself, but nothing inside it is a match.
+		if sourcewalk.SkipStagingDir(walkRoot, path, info) {
+			return filepath.SkipDir
+		}
 		return nil
 	}); walkErr != nil {
 		return "", fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
@@ -389,7 +393,7 @@ func countGroupSkills(dir string) []string {
 		if path == walkRoot || !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 		if _, statErr := os.Stat(filepath.Join(path, "SKILL.md")); statErr == nil {
