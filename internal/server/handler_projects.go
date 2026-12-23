@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -320,6 +321,10 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		if err := s.convertKeepsSkills(found, candidate.Save.Expanded); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 		if err := candidate.Save.Write(); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -331,6 +336,65 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeError(w, http.StatusNotFound, "no targets to convert for "+body.Root)
+}
+
+// convertKeepsSkills refuses a conversion that changes which skills the folders
+// get. A converted target has another name, and a skill's targets: go by name: the
+// next sync would remove the project's own skills, or put a private one into its
+// repository.
+func (s *Server) convertKeepsSkills(found config.ConvertibleProject, expanded *config.Config) error {
+	discovered, err := ssync.DiscoverSourceSkills(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	if err != nil {
+		return fmt.Errorf("cannot check which skills the project would get: %w", err)
+	}
+	selected := func(cfg *config.Config, name string) (map[string]bool, error) {
+		target, ok := cfg.Targets[name]
+		if !ok || !target.SkillsConfig().IsEnabled() {
+			return nil, nil
+		}
+		resolution, err := ssync.ResolveTargetSkillsForTarget(name, target.SkillsConfig(), discovered)
+		if err != nil {
+			return nil, err
+		}
+		skills := map[string]bool{}
+		for _, r := range resolution.Skills {
+			skills[r.Skill.RelPath] = true
+		}
+		return skills, nil
+	}
+	var problems []string
+	for i, old := range found.Targets {
+		renamed := config.ProjectTargetName(found.Project.ProjectName(found.Root), found.Project.Targets[i])
+		before, err := selected(s.cfg, old)
+		if err != nil {
+			return err
+		}
+		after, err := selected(expanded, renamed)
+		if err != nil {
+			return err
+		}
+		var lost, gained []string
+		for _, skill := range slices.Sorted(maps.Keys(before)) {
+			if !after[skill] {
+				lost = append(lost, skill)
+			}
+		}
+		for _, skill := range slices.Sorted(maps.Keys(after)) {
+			if !before[skill] {
+				gained = append(gained, skill)
+			}
+		}
+		if len(lost) > 0 {
+			problems = append(problems, fmt.Sprintf("%s would lose %s: add %q to the targets of each", old, strings.Join(lost, ", "), renamed))
+		}
+		if len(gained) > 0 {
+			problems = append(problems, fmt.Sprintf("%s would also get %s: exclude them from it first", old, strings.Join(gained, ", ")))
+		}
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("not converted, because the target's new name changes which skills it gets. %s", strings.Join(problems, "; "))
+	}
+	return nil
 }
 
 func lookupProjectRoot(entries map[string]config.ManagedProject, root string) (string, error) {

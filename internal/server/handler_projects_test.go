@@ -522,3 +522,46 @@ func TestSaveProject_KeepsGitExclude(t *testing.T) {
 		t.Fatalf("gitExclude set = %v, on = %v, want unset and off (projects_git_exclude)", got.GitExclude != nil, got.GitExcludeOn)
 	}
 }
+
+// Regression for #1924: a converted target has a new name, so skills limited to
+// the old one left the project and one limited to the tool's own target came in.
+func TestConvertProject_RefusesToSwapSkills(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, src := newTestServerWithTargets(t, map[string]string{"shop-claude": filepath.Join(root, ".claude", "skills")})
+	skill := func(name, targets string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(src, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, name, "SKILL.md"), []byte("---\nname: "+name+"\ndescription: d\n"+targets+"---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	convert := func() *httptest.ResponseRecorder {
+		return projectRequest(t, s, http.MethodPost, "/api/projects/convert", `{"root":"`+root+`"}`)
+	}
+	skill("everywhere", "")
+	skill("own", "targets: [shop-claude]\n")
+	skill("private", "targets: [claude]\n")
+
+	before, _ := os.ReadFile(s.configPath())
+	rr := convert()
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would lose own") || !strings.Contains(rr.Body.String(), "would also get private") {
+		t.Fatalf("%d %s", rr.Code, rr.Body)
+	}
+	if after, _ := os.ReadFile(s.configPath()); !bytes.Equal(before, after) {
+		t.Error("the refused conversion wrote config.yaml")
+	}
+
+	// As the message says: name the new target too, and keep the other one out.
+	skill("own", "targets: [shop-claude, shop@claude]\n")
+	target := s.cfg.Targets["shop-claude"]
+	target.EnsureSkills().Exclude = []string{"private"}
+	s.cfg.Targets["shop-claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if rr := convert(); rr.Code != http.StatusOK {
+		t.Errorf("%d %s", rr.Code, rr.Body)
+	}
+}
