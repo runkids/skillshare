@@ -1072,6 +1072,14 @@
     "note": "Discover local skills in target"
   },
   {
+    "file": "internal/sync/source_folder.go",
+    "function": "checkSourceApart",
+    "callee": "filepath.WalkDir",
+    "root": "source",
+    "reason": "safety",
+    "note": "Find raw source links into a target folder before a link replaces it"
+  },
+  {
     "file": "internal/sync/skills_off.go",
     "function": "DetachSkills",
     "callee": "os.ReadDir",
@@ -1102,6 +1110,14 @@
     "root": "src",
     "reason": "skill-dir",
     "note": "Copy individual skill directory contents"
+  },
+  {
+    "file": "internal/sync/manifest.go",
+    "function": "hasGitDir",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "target",
+    "note": "Look for a repository in one copy of a target before sync replaces it"
   },
   {
     "file": "internal/sync/symlink_migrate.go",

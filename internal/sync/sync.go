@@ -765,6 +765,9 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 				// It's a real directory
 				if force || manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns) {
 					// Force, or an unedited copy left by copy mode: replace it with a symlink
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would replace local copy: %s\n", activeName)
@@ -980,7 +983,9 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		} else if info.IsDir() {
 			// Check manifest first (most reliable)
-			if inManifest {
+			if HoldsSource(entryPath, sourcePath) {
+				result.LocalDirs = append(result.LocalDirs, name) // a source kept inside the target
+			} else if inManifest {
 				shouldRemove = true
 				reason = "orphan skillshare-managed directory (manifest)"
 			} else if naming == "flat" && !opts.ManagedOnly && (utils.HasNestedSeparator(name) || utils.IsTrackedRepoDir(name)) {
