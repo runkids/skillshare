@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 会暂存 skills source 目录中的所有更改并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。
+`commit` 会暂存 skills source 目录中的所有更改（写入中断留下的残留文件夹除外）并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。
 
 ## 选项
 

@@ -483,6 +483,7 @@
   "doctor.check.cli_version": "Versi CLI",
   "doctor.check.duplicate_skills": "Skill Duplikat",
   "doctor.check.duplicate_installs": "Pemasangan Duplikat",
+  "doctor.check.leftover_folders": "Folder Sisa",
   "doctor.duplicates.twice": "Terpasang dua kali · dari {repo}",
   "doctor.duplicates.more": "Terpasang lebih dari sekali · dari {repo}",
   "doctor.duplicates.summary.one": "{count} skill terpasang lebih dari sekali dari repo dan path yang sama",

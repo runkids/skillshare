@@ -495,6 +495,7 @@
   "doctor.check.cli_version": "CLI-Version",
   "doctor.check.duplicate_skills": "Doppelte Skills",
   "doctor.check.duplicate_installs": "Doppelte Installationen",
+  "doctor.check.leftover_folders": "Übrig gebliebene Ordner",
   "doctor.duplicates.twice": "Zweimal installiert · aus {repo}",
   "doctor.duplicates.more": "Mehrfach installiert · aus {repo}",
   "doctor.duplicates.summary.one": "{count} Skill ist mehrfach aus demselben Repo und Pfad installiert",

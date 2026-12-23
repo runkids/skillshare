@@ -621,6 +621,7 @@
   "doctor.check.bundled_references": "Bundled References",
   "doctor.check.duplicate_skills": "Duplicate Skills",
   "doctor.check.duplicate_installs": "Duplicate Installs",
+  "doctor.check.leftover_folders": "Leftover Folders",
   "doctor.duplicates.twice": "Installed twice · from {repo}",
   "doctor.duplicates.more": "Installed more than once · from {repo}",
   "doctor.duplicates.summary.one": "{count} skill is installed more than once from the same repo and path",

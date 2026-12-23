@@ -110,7 +110,7 @@ func rootScopeSafetySweep(cfg *config.Config, dir string, dryRun bool) rootSweep
 	if cfg.GitRoot != "root" {
 		return res
 	}
-	if nested, err := gitops.NestedRepos(dir); err == nil {
+	if nested, err := gitops.NestedRepos(dir, cfg.EffectiveSkillsSource()); err == nil {
 		res.nested = nested
 	}
 	if dryRun {

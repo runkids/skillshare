@@ -482,6 +482,7 @@
   "doctor.check.cli_version": "نسخه CLI",
   "doctor.check.duplicate_skills": "اسکیل‌های تکراری",
   "doctor.check.duplicate_installs": "نصب‌های تکراری",
+  "doctor.check.leftover_folders": "پوشه‌های باقی‌مانده",
   "doctor.duplicates.twice": "دو بار نصب شده · از {repo}",
   "doctor.duplicates.more": "چند بار نصب شده · از {repo}",
   "doctor.duplicates.summary.one": "{count} skill بیش از یک بار از همان repo و مسیر نصب شده است",

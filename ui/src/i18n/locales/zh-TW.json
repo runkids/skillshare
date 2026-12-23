@@ -505,6 +505,7 @@
   "doctor.check.bundled_references": "技能套件內參照",
   "doctor.check.duplicate_skills": "重複 Skill",
   "doctor.check.duplicate_installs": "重複安裝",
+  "doctor.check.leftover_folders": "殘留資料夾",
   "doctor.duplicates.twice": "裝了兩份 · 來自 {repo}",
   "doctor.duplicates.more": "裝了多份 · 來自 {repo}",
   "doctor.duplicates.summary.one": "{count} 個 skill 從同一個 repo、同一個路徑裝了不只一份",

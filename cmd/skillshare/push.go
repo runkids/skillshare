@@ -74,22 +74,20 @@ func checkGitRepo(sourcePath string, spinner *ui.Spinner) error {
 	return nil
 }
 
-// getGitChanges returns uncommitted changes
-func getGitChanges(sourcePath string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
-	cmd.Dir = sourcePath
-	output, err := cmd.Output()
+// getGitChanges returns the uncommitted changes that stageAndCommit would stage.
+func getGitChanges(sourcePath, skills string) (string, error) {
+	changes, err := gitops.GetStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
 	if err != nil {
 		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	return changes, nil
 }
 
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
-	cmd := gitenv.Command("add", "-A")
+	cmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	cmd.Dir = sourcePath
 	if err := cmd.Run(); err != nil {
 		spinner.Fail("Failed to stage changes")
@@ -267,7 +265,7 @@ func cmdPush(args []string) (err error) {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source)
+	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err

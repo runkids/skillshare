@@ -60,7 +60,7 @@ func cmdCommit(args []string) error {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source)
+	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
