@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -47,6 +48,7 @@ type uninstallTarget struct {
 	path          string
 	isTrackedRepo bool
 	declaration   bool
+	wholeFolder   bool // installed as one unit and selected by --group
 }
 
 type uninstallTypeSummary struct {
@@ -311,7 +313,7 @@ func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, w
 				return nil
 			}
 		}
-		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo})
+		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo, wholeFolder: !hasSkillMD && !isRepo})
 		return filepath.SkipDir
 	}); walkErr != nil {
 		return nil, fmt.Errorf("failed to walk group '%s': %w", group, walkErr)
@@ -322,6 +324,28 @@ func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, w
 	}
 
 	return targets, nil
+}
+
+// withoutCovered drops the targets that move with a whole folder also selected.
+// It compares real paths, so a skill reached through a link inside the folder
+// is not taken for one in it. A declaration stays: only its record is removed.
+func withoutCovered(targets []*uninstallTarget) []*uninstallTarget {
+	sep := string(filepath.Separator)
+	var folders []*uninstallTarget
+	for _, t := range targets {
+		if t.wholeFolder {
+			folders = append(folders, t)
+		}
+	}
+	if len(folders) == 0 {
+		return targets
+	}
+	return slices.DeleteFunc(targets, func(t *uninstallTarget) bool {
+		path := utils.ResolveSymlink(t.path) + sep
+		return !t.declaration && slices.ContainsFunc(folders, func(folder *uninstallTarget) bool {
+			return t != folder && utils.PathHasPrefix(path, utils.ResolveSymlink(folder.path)+sep)
+		})
+	})
 }
 
 // resolveNestedSkillDir searches for a skill directory by basename within
