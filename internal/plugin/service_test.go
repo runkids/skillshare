@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -659,6 +660,8 @@ func TestRecordedSourceDoesNotBlockAnotherDistribution(t *testing.T) {
 // fakeAgents installs plugins like Claude and Codex: installing or updating puts the
 // marketplace's current version in place, and Codex's add always enables the plugin.
 type fakeAgents struct {
+	// mu serves one command at a time: an inventory asks every Agent at once.
+	mu        sync.Mutex
 	version   string
 	installed map[string][]Installed
 	// markets maps each Agent to the root of every marketplace registered with it.
@@ -707,6 +710,8 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 	}
 	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
 	s.Run = func(_ context.Context, dir string, _ []string, bin string, args ...string) ([]byte, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		command := strings.Join(args, " ")
 		switch {
 		case command == "--version":
