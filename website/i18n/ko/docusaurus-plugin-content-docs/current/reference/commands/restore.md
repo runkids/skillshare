@@ -132,11 +132,14 @@ Agent 복원은 skill 복원과 유사하게 동작하며, `backup agents`(및 `
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-project mode에서는 restore가 — backup과 마찬가지로 — agent에 대해서만 동작합니다. `agents` 인자 없이 실행하면 오류가 발생합니다.
+`--all -g`에서 agent 경로나 agent 백업이 없으면 agent는 복원할 항목이 없는 것으로 처리되며, skill 복원은 그대로 실행됩니다. 설정된 skill target이 agent 백업과 같은 이름(예: `claude-agents`)을 쓰면, global agent 복원은 이 모호한 항목을 거부하고 오류를 보고합니다.
+
+project mode에서는 restore가 — backup과 마찬가지로 — agent에 대해서만 동작합니다. `agents` 또는 `--all`을 사용하세요. 둘 다 생략하면 다음 오류가 발생합니다.
 
 ```
 restore is not supported in project mode (except for agents)

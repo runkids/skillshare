@@ -132,11 +132,14 @@ Agent の restore は skill の restore と同様に動作しますが、`backup
 ```bash
 skillshare restore agents claude                       # claude の最新 agent バックアップ
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents（許可されている唯一の project mode）
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents のみ
 skillshare restore --all claude                        # skills + agents を一度に
 ```
 
-project mode では、restore は backup と同様に agents のみを操作します。`agents` 引数がない場合はエラーになります。
+`--all -g` では、agent のパスまたは agent バックアップがない場合、agents には復元対象がないものとして扱われ、skills の復元はそのまま実行されます。設定済みの skills target が agent バックアップと同じ名前（例: `claude-agents`）の場合、global の agent 復元はこの曖昧なエントリを拒否し、エラーを報告します。
+
+project mode では、restore は backup と同様に agents のみを操作します。`agents` または `--all` を使用してください。両方とも省略すると次のエラーになります。
 
 ```
 restore is not supported in project mode (except for agents)
