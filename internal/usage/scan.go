@@ -9,8 +9,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -122,7 +125,7 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 		}
 	} else {
 		home, _ := os.UserHomeDir()
-		changed := false
+		var changed []changedLog
 		globs := p.globs
 		if src.SessionDir {
 			// A moved Pi session folder holds the logs directly, not by working directory.
@@ -142,13 +145,15 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 					fresh[path] = log
 					continue
 				}
-				events, read := parseLog(path, p, home)
-				fresh[path] = cachedLog{Size: info.Size(), Mod: mod, Read: read, Events: events}
-				changed = true
+				changed = append(changed, changedLog{path, cachedLog{Size: info.Size(), Mod: mod}})
 			}
 		}
+		parseLogs(changed, p, home)
+		for _, c := range changed {
+			fresh[c.path] = c.log
+		}
 		// Written even when nothing changed, to record that the logs were read now.
-		if changed || len(fresh) != len(old) || now.Sub(scanned) > time.Hour {
+		if len(changed) > 0 || len(fresh) != len(old) || now.Sub(scanned) > time.Hour {
 			writeCache(cachePath, cacheFile{Version: cacheVersion, Scanned: now, Logs: fresh})
 		}
 	}
@@ -175,6 +180,30 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 	return report
 }
 
+// scanWorkers bounds how many logs are read at once. Each reader holds a whole line, and
+// lines can be tens of megabytes, so more of them cost memory rather than save time.
+const scanWorkers = 6
+
+// changedLog is a log to read again.
+type changedLog struct {
+	path string
+	log  cachedLog
+}
+
+// parseLogs reads the logs, several at a time, and fills in what each one holds.
+func parseLogs(logs []changedLog, p parser, home string) {
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(scanWorkers, runtime.GOMAXPROCS(0), len(logs)) {
+		wg.Go(func() {
+			for i := next.Add(1) - 1; i < int64(len(logs)); i = next.Add(1) - 1 {
+				logs[i].log.Events, logs[i].log.Read = parseLog(logs[i].path, p, home)
+			}
+		})
+	}
+	wg.Wait()
+}
+
 // parseLog returns the loads in one log, and whether the file is a session log at
 // all: every agent writes one JSON object per line.
 func parseLog(path string, p parser, home string) ([]Event, bool) {
@@ -199,8 +228,14 @@ func parseLog(path string, p parser, home string) ([]Event, bool) {
 	return p.parse(&lineReader{r: lines}, home), true
 }
 
+// cacheMu keeps a cache-only read from holding a cache file open while a scan replaces
+// it, which Windows refuses.
+var cacheMu sync.RWMutex
+
 func readCache(path string) (map[string]cachedLog, time.Time) {
+	cacheMu.RLock()
 	data, err := os.ReadFile(path)
+	cacheMu.RUnlock()
 	if err != nil {
 		return nil, time.Time{}
 	}
@@ -225,6 +260,8 @@ func writeCache(path string, c cacheFile) {
 	if os.WriteFile(tmp, data, 0o600) != nil {
 		return
 	}
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
 	if os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
 	}
@@ -235,13 +272,24 @@ func writeCache(path string, c cacheFile) {
 type lineReader struct {
 	r   *bufio.Reader
 	buf []byte
+	// skip, when set, drops a line from how it starts, before the rest is held in memory.
+	skip func(start []byte) bool
 }
 
-// next returns the next line without its newline, valid until the following call.
+// next returns the next line that is not skipped, without its newline, valid until the following call.
 func (l *lineReader) next() ([]byte, bool) {
 	l.buf = l.buf[:0]
 	for {
 		chunk, err := l.r.ReadSlice('\n')
+		if len(l.buf) == 0 && l.skip != nil && l.skip(chunk) {
+			for errors.Is(err, bufio.ErrBufferFull) {
+				_, err = l.r.ReadSlice('\n')
+			}
+			if err != nil {
+				return nil, false
+			}
+			continue
+		}
 		l.buf = append(l.buf, chunk...)
 		if err == nil {
 			return l.buf[:len(l.buf)-1], true
