@@ -608,6 +608,21 @@ func copilotHooks(name string, data []byte) (map[string]any, error) {
 	if err := json.Unmarshal(data, &doc); err != nil || doc.Version != float64(1) {
 		return nil, fmt.Errorf("%s: Copilot hooks files need version 1 and a hooks object", name)
 	}
+	// Native edits and adoption can delete the whole file. Do not let
+	// encoding/json merge duplicate keys or case variants into the snapshot.
+	v, err := hujson.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := uniqueJSON(&v); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	for _, m := range v.Value.(*hujson.Object).Members {
+		key := literalString(m.Name)
+		if key != "hooks" && strings.EqualFold(key, "hooks") {
+			return nil, fmt.Errorf("%s: expected %q instead of %q", name, "hooks", key)
+		}
+	}
 	return doc.Hooks, nil
 }
 

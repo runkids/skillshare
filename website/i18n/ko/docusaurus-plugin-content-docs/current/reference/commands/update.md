@@ -118,6 +118,8 @@ skillshare update --all --json
 
 배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
 
+선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. 이러한 경고는 `skipped` 값을 늘리거나 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
+
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
 tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:

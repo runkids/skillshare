@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # プロジェクト�
 
 ### ファイル履歴 {#file-history}
 
-skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。
+skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。 `sync extras --force` が置き換えるローカルファイルも同じように保存されます。
 
 ```bash
 skillshare backup files                                   # 保存済みバージョンがあるファイル
@@ -135,6 +135,7 @@ Versions  ~/.claude/CLAUDE.md
 | `history` | `collect` | ターゲットの変更を共有ファイルに取り込む前 |
 | `history` | `attach` | 最初につないだときに共有ファイルで置き換える前 |
 | `history` | `restore` | 古いバージョンを復元する前 |
+| `history` | `pull` | `init` が接続先リポジトリのファイルで置き換える前 |
 | `history` | `migrate` | 0.23.0 で廃止された MCP 設定を除いて sync が config を保存する前。[0.22 からの Pi のアップグレード](/docs/reference/commands/mcp#pi-migration)を参照 |
 | `drift` | `overwrite` | ファイルを直接編集し、**上書き** を選んだとき |
 | `drift` | `mode` | 配置先のモードを切り替える前 |

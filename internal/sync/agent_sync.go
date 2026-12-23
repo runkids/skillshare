@@ -113,6 +113,10 @@ func PrunableLink(path, sourceDir string) bool {
 	} else if err != nil {
 		return false // e.g. permission denied: not proven broken
 	}
+	return linkPointsIntoSource(path, sourceDir)
+}
+
+func linkPointsIntoSource(path, sourceDir string) bool {
 	absDir, err := filepath.Abs(sourceDir)
 	if err != nil {
 		return false
@@ -377,14 +381,10 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 // If targetDir already exists as a real directory, it's replaced only with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
-	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
-
-	if err := os.MkdirAll(filepath.Dir(targetDir), 0755); err != nil {
-		return nil, fmt.Errorf("failed to create target parent: %w", err)
-	}
 
 	info, err := os.Lstat(targetDir)
 	if err == nil {
+		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 		if utils.IsLinkMode(targetDir, info.Mode()) {
 			// Already a symlink — check if correct
 			absLink, linkErr := utils.ResolveLinkTarget(targetDir)
@@ -432,7 +432,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 		}
 	} else if os.IsNotExist(err) {
 		if !dryRun {
-			if err := createLink(targetDir, sourceDir, relative); err != nil {
+			if err := CreateSymlink(targetDir, sourceDir, projectRoot); err != nil {
 				return nil, fmt.Errorf("failed to create directory symlink: %w", err)
 			}
 		}

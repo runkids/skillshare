@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,7 +105,7 @@ func (m *uninstallMode) withoutBundleSkills(targets []*uninstallTarget) (kept []
 			continue
 		}
 		// resolveGroupSkills fails on a group with no skill left; none is kept then.
-		skills, err := resolveGroupSkills(t.name, m.sourceDir, m.walk)
+		skills, err := resolveGroupSkills(t.name, m.sourceDir, nil, m.walk)
 		if err != nil {
 			continue
 		}
@@ -313,7 +314,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	for _, group := range opts.groups {
-		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.walk)
+		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.store, mode.walk)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
@@ -322,6 +323,11 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			if !seen[t.path] {
 				seen[t.path] = true
 				targets = append(targets, t)
+			} else if t.wholeFolder {
+				// The folder may have been named first, without the mark.
+				for _, named := range targets {
+					named.wholeFolder = named.wholeFolder || named.path == t.path
+				}
 			}
 		}
 	}
@@ -364,6 +370,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			targets = kept
 		}
 	}
+	targets = withoutCovered(targets)
 
 	// --- Phase 2: VALIDATE ---
 	if len(targets) == 0 {
@@ -628,7 +635,11 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
-	logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), len(succeeded), records, false, start, finalErr)
+	opNames, removed := uninstallOpNames(rawArgs), len(succeeded)
+	if len(failed)+preflightSkipped+len(resolveWarnings) == 0 && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
+		removed = max(removed, len(opNames)) // one folder can cover several names
+	}
+	logUninstallOp(mode.configPath, opNames, removed, records, false, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)

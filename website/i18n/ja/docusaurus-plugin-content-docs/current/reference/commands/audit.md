@@ -341,6 +341,8 @@ Audit ページの「Custom Rules」ボタンからアクセスできます。
 | `1` | 有効な閾値以上の findings が 1 件以上あり、スキャンエラーはない |
 | `2` | スキャン失敗を含む audit の実行、使用方法、設定のエラー |
 
+スキャンに失敗すると、どのレポートにもスキャンできなかった対象と理由が示されます。Markdown では **Not Scanned**、JSON では `summary.scanFailures`、SARIF では `executionSuccessful: false` の invocation です。ほかの検出結果でリスクが決まらない限り、リスクは `clean` ではなく `unknown` になります。
+
 `--respect-accepted` を付けると、`--force` で承認済みの検出結果は `1` の判定に数えられません。大規模スキャンの確認で No を選ぶと、スキャンせずに `0` で終了します。`list` から開始した audit も同じ終了コードを使用します。
 
 スキャンエラーは findings より優先されます。利用可能な場合は部分的な構造化レポートも出力されます。
