@@ -66,6 +66,10 @@ type InstallOptions struct {
 	// skillFileOnly makes a local install copy only SKILL.md. Updates set it
 	// to keep the shape of a collection root installed that way.
 	skillFileOnly bool
+	// recordedSubdir is the repository folder an update's install came from. When
+	// the source's own path is gone, only this folder may stand in for it: another
+	// skill of the same name is not the installed one.
+	recordedSubdir string
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline bool
