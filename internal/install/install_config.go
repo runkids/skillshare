@@ -15,6 +15,12 @@ import (
 	"skillshare/internal/validate"
 )
 
+// Why an installed copy stays where it is although the lockfile moved on.
+var (
+	errLocalChanges = errors.New("local changes since install, not moved to the locked commit; use --force to replace them")
+	errOwnCommits   = errors.New("local commits, not moved to the locked commit; use --force to replace them")
+)
+
 // ErrUnrecordedFolder is why a folder stays where it is although the lockfile
 // pins a skill of that name: nothing says skillshare installed it.
 var ErrUnrecordedFolder = errors.New("no install record for this folder, so it may be your own and was left alone; rename it to keep it, or replace it with 'skillshare install -p --force'")
@@ -294,6 +300,11 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				fail(displayName, ErrUnrecordedFolder)
 				continue
 			}
+			// relockGitRepo checks a Git checkout, and tells edits from commits.
+			if !fresh && !opts.Force && !IsGitRepo(destPath) && entry.LocallyModified(destPath, opts.SourceFollow) {
+				fail(displayName, errLocalChanges)
+				continue
+			}
 			if opts.DryRun {
 				if !opts.Quiet {
 					action := "would move to locked commit "
@@ -305,7 +316,11 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 			if !fresh && IsGitRepo(destPath) {
-				if err := relockGitRepo(destPath, locked, opts); err != nil {
+				installed := ""
+				if entry != nil {
+					installed = entry.Commit
+				}
+				if err := relockGitRepo(destPath, locked, installed, opts); err != nil {
 					fail(displayName, err)
 					continue
 				}

@@ -342,6 +342,208 @@ func TestLock_RelockKeepsUncommittedEdits(t *testing.T) {
 	}
 }
 
+// Issue 1512: a lock that moved on replaced a skill the user had edited and
+// dropped commits made in a tracked repo, without a word.
+func TestLock_RelockKeepsLocalChangesUnlessForced(t *testing.T) {
+	for name, tc := range map[string]struct {
+		install []string // extra flags
+		skill   string
+		commit  bool
+		want    string
+	}{
+		"edited skill":              {skill: "demo", want: "local changes since install"},
+		"tracked repo with commits": {install: []string{"--track"}, skill: "_remote.git", commit: true, want: "local commits"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			source, bump := lockRemote(t, sb)
+			if tc.commit {
+				source = strings.TrimSuffix(source, "//skills/demo")
+			}
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, append([]string{"install", source, "-p"}, tc.install...)...).AssertSuccess(t)
+			other := teammate(t, sb, project)
+			sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+			dir := filepath.Join(other, ".skillshare", "skills", tc.skill)
+			mine := filepath.Join(dir, "mine.md")
+			sb.WriteFile(mine, "my notes\n")
+			if tc.commit {
+				testutil.ConfigureGitUser(t, dir)
+				testutil.RunGit(t, dir, "add", "-A")
+				testutil.RunGit(t, dir, "commit", "-m", "mine")
+			}
+			bump("v2")
+			sb.RunCLIInDir(project, "update", tc.skill, "-p").AssertSuccess(t)
+			lockPath := filepath.Join(other, ".skillshare", install.LockFileName)
+			lock := sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName))
+			sb.WriteFile(lockPath, lock)
+
+			refused := sb.RunCLIInDir(other, "install", "-p")
+			refused.AssertAnyOutputContains(t, tc.want)
+			if !sb.FileExists(mine) {
+				t.Fatal("install -p removed the user's file")
+			}
+			if got := sb.ReadFile(lockPath); got != lock {
+				t.Error("the refused install changed the lockfile")
+			}
+
+			sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+			if sb.FileExists(mine) {
+				t.Error("--force did not move to the locked commit")
+			}
+		})
+	}
+}
+
+// A skill installed from a whole repository is a Git checkout. --force does not
+// move it over uncommitted edits, so the message must not suggest that.
+func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"SKILL.md": "---\nname: solo\n---\n# v1\n"})
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	dir := filepath.Join(other, ".skillshare", "skills", "solo")
+	if !install.IsGitRepo(dir) {
+		t.Fatal("the skill is not a Git checkout")
+	}
+	mine := filepath.Join(dir, "mine.md")
+	sb.WriteFile(mine, "my notes\n")
+
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "v2")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	sb.RunCLIInDir(project, "update", "solo", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
+
+	for _, args := range [][]string{{"install", "-p"}, {"install", "-p", "--force"}} {
+		refused := sb.RunCLIInDir(other, args...)
+		refused.AssertAnyOutputContains(t, "commit or discard them")
+		refused.AssertOutputNotContains(t, "use --force")
+		if !sb.FileExists(mine) {
+			t.Fatalf("%v removed the user's file", args)
+		}
+	}
+	testutil.ConfigureGitUser(t, dir)
+	testutil.RunGit(t, dir, "add", "-A")
+	testutil.RunGit(t, dir, "commit", "-m", "mine")
+	sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "local commits")
+	sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+	if sb.FileExists(mine) {
+		t.Error("--force did not move to the locked commit")
+	}
+}
+
+// Commits the locked one contains are not lost, so they do not stop the move.
+func TestLock_RelockFollowsAPinThatHoldsTheLocalCommits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, _ := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	testutil.ConfigureGitUser(t, clone)
+	sb.WriteFile(filepath.Join(clone, "mine.md"), "my notes\n")
+	testutil.RunGit(t, clone, "add", "-A")
+	testutil.RunGit(t, clone, "commit", "-m", "mine")
+	// By URL, so the clone's own origin branch does not learn of the push.
+	testutil.RunGit(t, clone, "push", testutil.RunGit(t, clone, "remote", "get-url", "origin"), "HEAD:main")
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "pull", "origin", "main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "later")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	if head, pin := testutil.RunGit(t, clone, "rev-parse", "HEAD"), readLock(t, other).Skills["_remote.git"].Commit; head != pin {
+		t.Errorf("head = %s, want the pin %s", head, pin)
+	}
+}
+
+// A copy installed at a pin on another branch has that commit checked out, with
+// no branch that says it came from origin. It is not the user's work.
+func TestLock_RelockMovesACleanCopyOfAnotherBranch(t *testing.T) {
+	for name, extra := range map[string][]string{"whole repository": nil, "tracked": {"--track"}} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			remote := filepath.Join(sb.Root, "whole")
+			sb.WriteFile(filepath.Join(remote, "README.md"), "# Whole\n")
+			testutil.RunGit(t, remote, "init", "-b", "main")
+			testutil.ConfigureGitUser(t, remote)
+			testutil.RunGit(t, remote, "config", "uploadpack.allowAnySHA1InWant", "true")
+			commit := func(body string) {
+				sb.WriteFile(filepath.Join(remote, "SKILL.md"), "---\nname: whole\n---\n# "+body+"\n")
+				testutil.RunGit(t, remote, "add", "-A")
+				testutil.RunGit(t, remote, "commit", "-m", body)
+			}
+			// commitToDev leaves main checked out, which makes it the default branch.
+			commitToDev := func(body string) {
+				testutil.RunGit(t, remote, "checkout", "dev")
+				commit(body)
+				testutil.RunGit(t, remote, "checkout", "main")
+			}
+			commit("main v1")
+			testutil.RunGit(t, remote, "branch", "dev")
+			commitToDev("dev v1")
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, append([]string{"install", "file://" + remote, "--branch", "dev", "-p"}, extra...)...).AssertSuccess(t)
+			skill := "whole"
+			if extra != nil {
+				skill = "_whole"
+			}
+			lockPath := filepath.Join(project, ".skillshare", install.LockFileName)
+			older := sb.ReadFile(lockPath)
+			commitToDev("dev v2")
+			sb.RunCLIInDir(project, "update", skill, "-p").AssertSuccess(t)
+			newer := sb.ReadFile(lockPath)
+			if older == newer {
+				t.Fatal("the update did not move the lock")
+			}
+			other := teammate(t, sb, project)
+			sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+			dir := filepath.Join(other, ".skillshare", "skills", skill)
+			follow := func(lock, body string) {
+				t.Helper()
+				sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), lock)
+				sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+				if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.Contains(got, "# "+body) {
+					t.Fatalf("copy = %q, want %s", got, body)
+				}
+			}
+			follow(older, "dev v1")
+			follow(newer, "dev v2")
+
+			// The first copy is on the branch, the teammate's on a bare commit.
+			for _, root := range []string{project, other} {
+				dir := filepath.Join(root, ".skillshare", "skills", skill)
+				testutil.ConfigureGitUser(t, dir)
+				sb.WriteFile(filepath.Join(dir, "mine.md"), "my notes\n")
+				testutil.RunGit(t, dir, "add", "-A")
+				testutil.RunGit(t, dir, "commit", "-m", "mine")
+				staysPut := func(when string) {
+					t.Helper()
+					sb.WriteFile(filepath.Join(root, ".skillshare", install.LockFileName), older)
+					sb.RunCLIInDir(root, "install", "-p").AssertAnyOutputContains(t, "local commits")
+					if !sb.FileExists(filepath.Join(dir, "mine.md")) {
+						t.Fatalf("%s: install -p removed the user's commit", when)
+					}
+				}
+				staysPut("after the commit")
+				// It must not put the user's commit on record as the installed one.
+				sb.RunCLIInDir(root, "update", skill, "-p")
+				staysPut("after an update")
+			}
+		})
+	}
+}
+
 // Issue 1586: a teammate added a remote skill whose name a hand-written skill
 // already had, and install -p replaced the hand-written one without a word.
 func TestLock_InstallKeepsAFolderItHasNoRecordOf(t *testing.T) {
