@@ -336,6 +336,20 @@ func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
 	}
 }
 
+func TestResolveGroupUpdatable_SkipsStagingDirs(t *testing.T) {
+	src := t.TempDir()
+	os.MkdirAll(filepath.Join(src, "org", "_repo", ".git"), 0755)
+	os.MkdirAll(filepath.Join(src, "org", ".skillshare-pack.old.dnrfdebdvb94", "_repo", ".git"), 0755)
+
+	matches, err := resolveGroupUpdatable("org", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/_repo" {
+		t.Errorf("matches = %+v, want only org/_repo", matches)
+	}
+}
+
 func TestResolveInstallSource_RefusesABundleSkill(t *testing.T) {
 	f := newDiscoverFixture(t, false, []string{"a"}, "")
 	markBundleSkill(t, f.source, "a")
