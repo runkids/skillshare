@@ -133,13 +133,35 @@ func resolveSubdir(repoPath, subdir string) (string, error) {
 
 	switch len(candidates) {
 	case 0:
-		return "", fmt.Errorf("subdirectory '%s' does not exist in repository", subdir)
+		return "", subdirMissingError(subdir)
 	case 1:
 		return candidates[0], nil
 	default:
 		return "", fmt.Errorf("subdirectory '%s' is ambiguous — multiple matches found:\n  %s",
 			subdir, strings.Join(candidates, "\n  "))
 	}
+}
+
+// resolveUpdateSubdir is resolveSubdir for a source that may already be
+// installed from recorded, a folder of the same repository. A path that is gone
+// then resolves to that folder or to none. An empty recorded is a first install.
+func resolveUpdateSubdir(repoPath, subdir, recorded string) (string, error) {
+	if recorded == "" {
+		return resolveSubdir(repoPath, subdir)
+	}
+	if _, err := os.Stat(filepath.Join(repoPath, subdir)); !os.IsNotExist(err) {
+		return resolveSubdir(repoPath, subdir)
+	}
+	if info, err := os.Stat(filepath.Join(repoPath, recorded)); err != nil || !info.IsDir() {
+		return "", subdirMissingError(recorded)
+	}
+	return recorded, nil
+}
+
+// subdirMissingError says that subdir is not in the repository. Update reads
+// the text as a skill deleted upstream.
+func subdirMissingError(subdir string) error {
+	return fmt.Errorf("subdirectory '%s' does not exist in repository", subdir)
 }
 
 // constrainDiscoveryToTarget narrows discovery to the SKILL.md or agent file

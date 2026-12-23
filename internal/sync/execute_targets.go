@@ -69,6 +69,8 @@ type ExecuteOptions struct {
 	// subset runs. Nil uses the selected targets.
 	DiagnosticsTargets map[string]config.TargetConfig
 	MovedTargets       []MovedTarget
+	// Backups are the failures of the snapshots taken before this run.
+	Backups BackupFailures
 }
 
 // ExecuteResult retains completed rows even when one or every target fails.
@@ -152,7 +154,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				Pruned:  make([]string, 0),
 			}
 
-			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode}, allSkills, runOpts)
+			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode, BackupErr: opts.Backups.Skills[name]}, allSkills, runOpts)
 			if run.Err != nil {
 				failTarget(name, run.Err)
 				continue
@@ -202,9 +204,10 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				}
 				target := runTargets[name]
 				agentTargets = append(agentTargets, AgentTarget{
-					Name:   name,
-					Path:   ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
-					Config: target.AgentsConfig(),
+					Name:      name,
+					Path:      ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
+					Config:    target.AgentsConfig(),
+					BackupErr: opts.Backups.Agents[name],
 				})
 			}
 			runs := RunAgentSync(agentTargets, agents, AgentRunOptions{

@@ -119,6 +119,8 @@ Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, 
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
 
+The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. These warnings do not increase `skipped` or cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
+
 `new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
 When tracked repos are declared in metadata but missing on disk, each is reported as a skipped `repo` item with a concise `error` (`clone directory absent`), and an aggregated `missing_tracked_repos` summary carries the names plus a one-shot rehydration hint:
