@@ -165,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--select <list>` | 추가할 target의 쉼표 구분 목록 (`--discover` 필요) |
 | `--config local` | 각 개발자가 자신의 target을 관리하도록 `config.yaml`을 gitignore 처리 (프로젝트 모드 전용). [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) 레시피 참고 |
 | `--visible` | `.skillshare/` 대신 눈에 보이는 `skillshare/` 프로젝트 디렉터리 생성 (프로젝트 모드 전용). [Project Skills](/docs/understand/project-skills#visible-project-directory) 참고 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 작업을 위한 디렉터리 (기본값 `skills`, `agents`, `extras`, `root`). `root`는 skill + agent + extras를 하나의 저장소로 함께 버전 관리하며 `config.yaml`이 자동으로 무시됨. remote를 연결하면 기본값은 `root`, 아니면 `skills`. 요약의 **Change settings**에서도 변경 가능. `skillshare init --git-root <scope>`를 나중에 다시 실행하면 headless로 scope를 전환할 수 있음 — 새 scope에서 저장소를 초기화하고 설정을 유지하지만, 기존 히스토리는 이동하지 않음 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 작업을 위한 디렉터리 (기본값 `skills`, `agents`, `extras`, `root`). `root`는 skill + agent + extras를 하나의 저장소로 함께 버전 관리하며 `config.yaml`이 자동으로 무시됨. remote를 연결하면 기본값은 `root`, 아니면 `skills`. 요약의 **Change settings**에서도 변경 가능. `skillshare init --git-root <scope>`를 나중에 다시 실행하면 headless로 scope를 전환할 수 있음 — 설정을 유지하고, 새 scope의 디렉터리가 이미 저장소 안에 있지 않다면 그곳에 저장소를 만들지만, 기존 히스토리는 이동하지 않음. [Changing the scope after init](/docs/reference/targets/configuration#git-root) 참고 |
 | `--subdir <name>` | source 경로로 하위 디렉터리 사용 (예: `skills`); 저장소 연결 시 자동 감지 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 

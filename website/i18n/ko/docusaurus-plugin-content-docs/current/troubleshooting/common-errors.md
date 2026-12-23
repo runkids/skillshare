@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**Cause:** Target 폴더와 Source가 디스크에서 같은 폴더입니다. 보통 Source가 그 폴더를 가리키는 symlink이기 때문입니다. 항목을 교체하면 하나뿐인 파일이 삭제되므로, `sync`는 해당 Target을 변경하기 전에 멈춥니다. `--force`나 `--dry-run`을 사용해도 마찬가지입니다. symlink 모드에서는 한 폴더가 다른 폴더 안에 있을 때도 멈춥니다(`target folder X overlaps the source Y`). 이 검사는 skill, agent, extras에 적용되며 전역 모드와 프로젝트 모드 모두에서 동작합니다.
+
+**Solution:** Source에 별도의 폴더를 지정하세요. Source 링크를 실제 폴더로 바꾸고 파일을 그곳으로 옮기면 됩니다. 도구가 지금 폴더를 그대로 읽게 하려면 `skillshare target remove <name>`으로 Target을 제거하세요. extras는 `skillshare extras remove <name>`를 사용하세요.
+
+`target entry X holds the source of that skill`과 `target file X is the same file as the source Y`는 같은 문제가 skill 하나 또는 파일 하나에서 발생했음을 나타냅니다.
+
+---
+
+### `source entry X links into the target folder Y`
+
+**Cause:** symlink 모드에서 `sync`는 Target 폴더 전체를 Source를 가리키는 링크로 교체합니다. Source의 항목이 그 폴더 안의 내용을 가리키는 링크이므로, 링크가 가리키는 파일도 함께 삭제됩니다.
+
+**Solution:** Source의 링크를 링크가 가리키는 파일로 바꾸거나, 해당 Target에 `merge` 또는 `copy` 모드를 사용하세요.
+
+extension을 사용할 때 나타나는 `X is the source file itself, which the converted file would overwrite`도 해결 방법이 같습니다. 링크를 실제 파일로 바꾸세요. Target 폴더 자체가 링크라면 그 링크를 삭제하세요.
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`
@@ -263,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 repository를 옮기지 않고 `git_root`를 변경할 때 발생합니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
+**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 `config.yaml`에서 `git_root`를 직접 편집하거나, 기존 repo가 `root`에 있을 때의 `skills`처럼 이미 다른 repo 안에 있는 디렉터리에 대해 `skillshare init --git-root <scope>`를 실행할 때 발생합니다. 후자의 경우 이 명령은 그곳에 새 repo를 만들지 않습니다. scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
-**Solution:** 오류 메시지가 출력하는 세 가지 옵션 중 하나를 선택하세요.
+**Solution:** `git_root`를 되돌려 히스토리를 유지하거나, 새 repo를 시작하세요.
 ```bash
-# 설정된 scope에 새 repo 시작 (히스토리 없음)
-skillshare init --git-root <scope>
-
-# 히스토리를 유지하며 기존 repo 이동
-mv <old-scope>/.git <new-scope>/.git
-
-# 또는 기존 repo를 계속 사용: config.yaml에서 git_root를 되돌리기
+# 기존 repo를 히스토리와 함께 계속 사용: config.yaml에서 git_root를 되돌리기
 #   git_root: <scope-that-has-the-repo>
+
+# 또는 설정된 scope에 새 repo 시작 (히스토리 없음)
+skillshare init --git-root <scope>
 ```
+
+scope 디렉터리가 다른 repo 안에 있으면 오류에 `skillshare init` 옵션이 표시되지 않습니다. 그곳에서 새로 시작하려면 init 명령 전에 `git init "<scope-dir>"`를 실행하세요. 필요한 Git identity를 포함한 자세한 내용은 [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 ### `tracked repository clone is missing`
 
@@ -305,12 +324,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** `git_root: root`에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다.
+**Cause:** `git_root`가 가리키는 폴더에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다. `.gitmodules`에 선언된 submodule도 건너뜁니다.
 
 **Solution:**
 ```bash
 # 보고된 각 중첩 repo 비활성화 (되돌릴 수 있음 — 이름을 다시 바꾸면 재활성화됨)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 
@@ -585,6 +604,25 @@ symlink 대신 실제 디렉터리가 작성됩니다. Trade-off: Source skill�
 Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ Add"**로 이동한 뒤, skillshare Source의 **절대** 경로(예: `/Users/you/.config/skillshare/skills`)를 입력하세요. `~` 축약형은 확장되지 않으므로 전체 경로가 필요합니다.
 
 어느 방법을 쓰든, skill을 다시 불러오려면 Antigravity를 재시작하세요.
+
+### Sync 후 Forge의 설정, provider, skill이 사라짐 {#forge-lost-settings}
+
+**Cause:** 이전 버전의 skillshare가 `~/forge`를 만들었습니다. Forge는 `~/forge`가 있으면 `~/.forge` 대신 그 폴더를 사용합니다. 삭제된 것은 없으며, 파일은 `~/.forge`에 그대로 있습니다.
+
+skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원래부터 `~/forge`를 사용해 왔다면 그대로 두세요. 나중에 `forge config migrate`로 `~/.forge`로 옮겼다면 다음 sync 전에 2~4단계를 진행하세요. 그러지 않으면 그 sync 때 `~/forge`가 다시 만들어질 수 있습니다.
+
+**Solution:**
+
+1. `~/forge`의 이름을 바꾸세요. Forge가 더 최근의 대화나 로그인 정보를 저장했을 수 있으므로 삭제하지 마세요.
+2. `~/.config/skillshare/config.yaml`에서 forgecode의 skills 경로를 `~/forge/skills`에서 `~/.forge/skills`로 바꾸세요. 홈 디렉터리의 전체 경로로 적혀 있을 수도 있습니다. 바꾸지 않으면 다음 sync 때 `~/forge`가 다시 만들어집니다.
+3. Forge와 `AGENTS.md`를 공유한다면 `extras`에 있는 해당 `path`도 `~/forge`에서 `~/.forge`로 바꾸세요.
+4. 다시 sync하세요.
+
+```bash
+skillshare sync -g
+```
+
+`extras`의 경로를 바꿨다면 `skillshare sync extras -g`도 실행하세요.
 
 ### `skill name 'X' is defined in multiple places`
 

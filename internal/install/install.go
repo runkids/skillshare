@@ -326,6 +326,9 @@ func cleanupTempRepo(path string) {
 // Install executes the installation from source to destination.
 // This file is intentionally a thin facade; implementation lives in split files.
 func Install(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
+	if err := checkRecordable(skillsRootFor(destPath, opts), opts); err != nil {
+		return nil, err
+	}
 	result, err := installImpl(source, destPath, opts)
 	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
 		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
@@ -426,11 +429,26 @@ func CleanupDiscovery(result *DiscoveryResult) {
 
 // InstallFromDiscovery installs one selected skill from a discovery result.
 func InstallFromDiscovery(discovery *DiscoveryResult, skill SkillInfo, destPath string, opts InstallOptions) (*InstallResult, error) {
+	if err := checkRecordable(skillsRootFor(destPath, opts), opts); err != nil {
+		return nil, err
+	}
 	return installFromDiscoveryImpl(discovery, skill, destPath, opts)
+}
+
+// checkRecordable refuses an install whose record could not be saved beside
+// those already in dir.
+func checkRecordable(dir string, opts InstallOptions) error {
+	if opts.NoMetadata {
+		return nil
+	}
+	return CheckMetadata(dir)
 }
 
 // InstallTrackedRepo clones a git repository as a tracked repo.
 func InstallTrackedRepo(source *Source, sourceDir string, opts InstallOptions) (*TrackedRepoResult, error) {
+	if err := checkRecordable(sourceDir, opts); err != nil {
+		return nil, err
+	}
 	return installTrackedRepoImpl(source, sourceDir, opts)
 }
 
@@ -447,7 +465,13 @@ func GetTrackedRepos(sourceDir string, walk ...sourcewalk.Options) ([]string, er
 	if len(walk) > 0 {
 		opts = walk[0]
 	}
-	return getTrackedReposImpl(sourceDir, opts)
+	return getTrackedReposImpl(sourceDir, opts, false)
+}
+
+// AllTrackedRepos is GetTrackedRepos for a caller that must not miss one: it
+// fails when part of dir cannot be read.
+func AllTrackedRepos(dir string) ([]string, error) {
+	return getTrackedReposImpl(dir, sourcewalk.Options{}, true)
 }
 
 // GetMissingTrackedRepos returns tracked metadata entries whose repo clone is absent.

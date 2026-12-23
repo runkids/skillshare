@@ -123,6 +123,7 @@ Version
 | Agents | Agents source 目錄存在（若有設定） |
 | Skillignore | `.skillignore`（及 `.skillignore.local`）目前生效的 patterns 與被忽略的 skill 數量 |
 | Source link | skills source 第一層的每個 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 關閉時（預設）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。開啟時：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目標不存在、指向 source 根目錄或其上層，或與 sync target 重疊） |
+| Leftovers | 只在有殘留時顯示：安裝、更新或 `collect` 中斷後，留在 skills source 的隱藏 `.skillshare-*` 資料夾。它們不會被列為 skill，`commit`、`push` 和 `pull` 也會略過。Doctor 不會刪除它們，而是建議執行 `skillshare uninstall <folder>` 移到垃圾桶；如果那是該 skill 僅存的一份，則建議把資料夾改回原名。在 `--json` 中，這項檢查是 `leftover_folders` |
 | Links | 系統可以建立 symlinks |
 | Git | Repository 狀態與 remote 設定 |
 

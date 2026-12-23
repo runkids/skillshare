@@ -83,6 +83,9 @@ func NewMetadataStore() *MetadataStore {
 
 // Get returns the entry for the given name, or nil if not found.
 func (s *MetadataStore) Get(name string) *MetadataEntry {
+	if s == nil {
+		return nil
+	}
 	return s.Entries[name]
 }
 
@@ -99,50 +102,29 @@ func (s *MetadataStore) Remove(name string) {
 
 // Has returns true if an entry exists for the given name.
 func (s *MetadataStore) Has(name string) bool {
+	if s == nil {
+		return false
+	}
 	_, ok := s.Entries[name]
 	return ok
 }
 
 // GetByPath looks up an entry by its full relative path (e.g. "mygroup/keep-nested").
-// It first tries a direct key lookup, then falls back to matching group+basename.
-// This handles the case where entries are stored with basename keys but have a Group field.
 func (s *MetadataStore) GetByPath(relPath string) *MetadataEntry {
-	if e := s.GetExact(relPath); e != nil {
-		return e
-	}
-	if s == nil {
-		return nil
-	}
-	base := filepath.Base(filepath.ToSlash(relPath))
-	// Basename-only fallback: tracked repos store metadata with short keys
-	// (e.g. "agent-browser") but discovery produces full relPaths including
-	// the repo prefix (e.g. "_repo/agent-browser/agent-browser").
-	if e := s.Entries[base]; e != nil && e.Group == "" {
-		return e
-	}
-	return nil
+	return s.GetExact(relPath)
 }
 
-// GetExact is GetByPath without the basename-only fallback for tracked-repo
-// members, so a nested path never resolves to a top-level skill's entry.
+// GetExact matches a full key or a short key with the corresponding group.
 func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 	if s == nil {
 		return nil
 	}
 	// Keys are slash-form; a path from the filesystem is OS-native.
 	relPath = filepath.ToSlash(relPath)
-	// Direct lookup (works for top-level skills where key == relPath)
-	if e := s.Entries[relPath]; e != nil {
-		return e
-	}
-	// Basename + group lookup (for nested skills stored with basename key)
-	base := filepath.Base(relPath)
-	group := ""
-	if dir := filepath.Dir(relPath); dir != "." {
-		group = filepath.ToSlash(dir)
-	}
-	if e := s.Entries[base]; e != nil && e.Group == group {
-		return e
+	for _, key := range []string{relPath, filepath.Base(relPath)} {
+		if e := s.Entries[key]; e != nil && KeyToRelPath(key, e) == relPath {
+			return e
+		}
 	}
 	return nil
 }
@@ -175,8 +157,7 @@ func (s *MetadataStore) MigrateLegacyKey(fullPath string, existing *MetadataEntr
 // be hashed: it might be a copy, so a search that hit one is incomplete.
 func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *sourcewalk.Follow) (string, error) {
 	relPath = filepath.ToSlash(relPath)
-	// A directory with a record of its own is that skill, not a moved copy;
-	// GetByPath may return the gone record itself through its basename lookup.
+	// A directory with a record of its own is that skill, not a moved copy.
 	owner := s.GetByPath(relPath)
 	var hashes map[string]string
 	found := ""
@@ -601,7 +582,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 
 	store, loadErr := LoadMetadata(sourceDir)
 	if loadErr != nil {
-		store = NewMetadataStore()
+		return loadErr
 	}
 
 	// Use full relative path as key to avoid collisions between grouped
@@ -661,12 +642,12 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		if os.IsNotExist(err) {
 			return NewMetadataStore(), nil
 		}
-		return nil, fmt.Errorf("failed to read metadata: %w", err)
+		return nil, fmt.Errorf("failed to read metadata %s: %w", path, err)
 	}
 
 	var store MetadataStore
 	if err := json.Unmarshal(data, &store); err != nil {
-		return nil, fmt.Errorf("failed to parse metadata: %w", err)
+		return nil, fmt.Errorf("failed to parse metadata %s: %w; fix the file or restore an earlier version of it", path, err)
 	}
 	if store.Entries == nil {
 		store.Entries = make(map[string]*MetadataEntry)
@@ -727,8 +708,19 @@ func LoadMetadataOrNew(dir string) *MetadataStore {
 	return store
 }
 
-// Save writes .metadata.json atomically (temp file → rename).
+// CheckMetadata returns why the .metadata.json in dir cannot be read, or nil.
+// Commands that go on to record something call it before they change anything.
+func CheckMetadata(dir string) error {
+	_, err := loadMetadataFile(dir)
+	return err
+}
+
+// Save writes .metadata.json atomically (temp file → rename). It refuses to
+// replace a file it cannot read: s would lack the records in there.
 func (s *MetadataStore) Save(dir string) error {
+	if err := CheckMetadata(dir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return fmt.Errorf("failed to create directory: %w", err)
 	}
@@ -857,17 +849,6 @@ func (s *MetadataStore) RefreshTrackedRootSkillHashes(relPath, repoPath string, 
 	return true, nil
 }
 
-// trackedRepoEntry returns the tracked repo's own entry at relPath. Only that
-// entry: GetByPath's basename fallback can return a top-level item that shares
-// the basename of an --into repo.
-func trackedRepoEntry(store *MetadataStore, relPath string) *MetadataEntry {
-	entry := store.GetByPath(relPath)
-	if entry == nil || (store.Get(relPath) == nil && entry.Group != path.Dir(relPath)) {
-		return nil
-	}
-	return entry
-}
-
 // trackedRepoBranch returns the branch recorded for the tracked repo at
 // relPath under sourceDir, or "" when none is recorded. It only reads: check
 // runs it on parallel workers.
@@ -876,7 +857,7 @@ func trackedRepoBranch(sourceDir, relPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if entry := trackedRepoEntry(store, filepath.ToSlash(relPath)); entry != nil {
+	if entry := store.GetByPath(filepath.ToSlash(relPath)); entry != nil {
 		return entry.Branch, nil
 	}
 	return "", nil
@@ -929,7 +910,7 @@ func RefreshTrackedRepoMetadata(sourceDir, relPath, repoPath string, follow ...*
 	if err != nil {
 		return false, err
 	}
-	entry := trackedRepoEntry(store, relPath)
+	entry := store.GetByPath(relPath)
 	if entry == nil {
 		return false, nil
 	}

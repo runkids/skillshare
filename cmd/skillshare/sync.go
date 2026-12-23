@@ -35,6 +35,7 @@ type syncLogStats struct {
 
 // syncJSONOutput is the JSON representation for sync --json output.
 type syncJSONOutput struct {
+	Error         string                 `json:"error,omitempty"`
 	Targets       int                    `json:"targets"`
 	Linked        int                    `json:"linked"`
 	Local         int                    `json:"local"`
@@ -154,7 +155,10 @@ func cmdSync(args []string) error {
 	}
 	kind, rest := parseKindArg(rest)
 
-	dryRun, force, jsonOutput, quiet := parseSyncFlags(rest)
+	dryRun, force, jsonOutput, quiet, err := parseSyncFlags(rest)
+	if err != nil {
+		return err
+	}
 	if mode == modeProject {
 		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {
 			return err
@@ -437,7 +441,7 @@ func cmdSync(args []string) error {
 		spinner = ui.StartSpinner("Discovering skills")
 	}
 	walk := cfg.SkillsWalk()
-	discoveredSkills, ignoreStats, discoverErr := sync.DiscoverSourceSkillsWithStatsAndContext(cfg.EffectiveSkillsSource(), walk)
+	discoveredSkills, costSkills, ignoreStats, discoverErr := sync.DiscoverSkillsForSync(cfg.EffectiveSkillsSource(), syncCfg.Targets, cfg.Mode, walk)
 	if discoverErr != nil {
 		if spinner != nil {
 			spinner.Fail("Discovery failed")
@@ -526,7 +530,7 @@ func cmdSync(args []string) error {
 	// for installed skills whose files may be missing from disk.
 
 	// Compute token cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
 
 	if analyzeErr == nil {
 		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")
@@ -626,7 +630,7 @@ func cmdSync(args []string) error {
 	return syncPluginsStep(err)
 }
 
-func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool) {
+func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool, err error) {
 	for _, arg := range args {
 		switch arg {
 		case "--dry-run", "-n":
@@ -637,9 +641,12 @@ func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool) {
 			jsonOutput = true
 		case "--quiet", "-q":
 			quiet = true
+		case "--no-tui": // sync has no TUI; its mcp and plugins subcommands do
+		default:
+			return false, false, false, false, unknownArg(arg)
 		}
 	}
-	return dryRun, force, jsonOutput, quiet
+	return dryRun, force, jsonOutput, quiet, nil
 }
 
 func logSyncOp(cfgPath string, stats syncLogStats, start time.Time, cmdErr error) {
@@ -819,6 +826,9 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 	output.Hooks = hooksResult
 	output.Plugins = pluginsResult
 	output.Agents = agents
+	if syncErr != nil && len(results) == 0 {
+		output.Error = syncErr.Error()
+	}
 	return writeJSONResult(&output, syncErr)
 }
 

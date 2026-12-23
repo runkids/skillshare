@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**原因：** Target 資料夾和 Source 在磁碟上是同一個資料夾，通常是因為 Source 是指向它的 symlink。取代其中的項目會刪掉唯一的一份，所以 `sync` 會在更動該 Target 之前停下，加上 `--force` 或 `--dry-run` 也一樣。在 symlink 模式下，其中一個資料夾位於另一個裡面時也會停下（`target folder X overlaps the source Y`）。這項檢查涵蓋 Skill、Agent 和 Extras，全域與專案模式都適用。
+
+**解決方法：** 讓 Source 有自己的資料夾：把 Source 的連結換成真正的資料夾，再把檔案移進去。如果想讓工具照原樣讀取它的資料夾，請改用 `skillshare target remove <name>` 移除該 Target；Extras 則用 `skillshare extras remove <name>`。
+
+`target entry X holds the source of that skill` 和 `target file X is the same file as the source Y` 是同一個問題，只是發生在單一 Skill 或單一檔案。
+
+---
+
+### `source entry X links into the target folder Y`
+
+**原因：** 在 symlink 模式下，`sync` 會把整個 Target 資料夾換成指向 Source 的連結。Source 裡有個項目是連結，指向該資料夾裡的內容，那些檔案會跟著被刪除。
+
+**解決方法：** 把 Source 裡的連結換成它指向的檔案，或讓該 Target 改用 `merge` 或 `copy` 模式。
+
+使用 extension 時出現的 `X is the source file itself, which the converted file would overwrite` 解法相同：把連結換成真正的檔案。如果 Target 資料夾本身就是連結，請刪除那個連結。
+
+---
+
 ## Target 錯誤
 
 ### `target add: path does not exist`
@@ -263,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這通常發生在你變更 `git_root` 卻沒有搬移儲存庫時 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一個沒有 git 儲存庫的 scope 目錄，但另一個 scope 目錄卻有。這會發生在你編輯 `config.yaml` 中的 `git_root` 時，或是你對一個已經位於另一個儲存庫之內的目錄（例如既有儲存庫在 `root` 時的 `skills`）執行 `skillshare init --git-root <scope>` 時：該指令不會在其中建立新的儲存庫。切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移既有的歷史紀錄」。詳見 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解決方法：** 從錯誤訊息印出的三個選項中選一個：
+**解決方法：** 把 `git_root` 改回去以保留歷史紀錄，或開始一個全新的儲存庫：
 ```bash
-# 在設定的 scope 上開始一個全新的儲存庫（沒有歷史紀錄）
-skillshare init --git-root <scope>
-
-# 搬移既有的儲存庫，保留歷史紀錄
-mv <old-scope>/.git <new-scope>/.git
-
-# 或繼續使用既有的儲存庫：把 git_root 改回 config.yaml 中的值
+# 繼續使用既有的儲存庫，保留歷史紀錄：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
+
+# 或在設定的 scope 上開始一個全新的儲存庫（沒有歷史紀錄）
+skillshare init --git-root <scope>
 ```
+
+當該 scope 目錄位於另一個儲存庫之內時，錯誤訊息不會提供 `skillshare init` 選項。要在那裡開始全新的儲存庫，請在 init 指令之前先執行 `git init "<scope-dir>"`；參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)，其中也說明了所需的 Git 身分。
 
 ### `tracked repository clone is missing`
 
@@ -305,12 +324,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因：** 在 `git_root: root` 的情況下，某個沒有被 Git 忽略的子目錄（例如手動 clone 的 Skill）有自己的 `.git`。Git 會把它當成一個**空的 submodule** 上傳，並默默丟棄其中的檔案，因此 `commit`/`push` 會中止，直到每個巢狀儲存庫都被停用為止。用 `--track` 安裝的 Tracked 儲存庫會列在受管理的 `.gitignore` 區塊中，所以除非已經 commit 過，否則會被略過。
+**原因：** 在 `git_root` 所選的資料夾中，某個沒有被 Git 忽略的子目錄（例如手動 clone 的 Skill）有自己的 `.git`。Git 會把它當成一個**空的 submodule** 上傳，並默默丟棄其中的檔案，因此 `commit`/`push` 會中止，直到每個巢狀儲存庫都被停用為止。用 `--track` 安裝的 Tracked 儲存庫會列在受管理的 `.gitignore` 區塊中，所以除非已經 commit 過，否則會被略過。在 `.gitmodules` 中宣告的 submodule 也會被略過。
 
 **解決方法：**
 ```bash
 # 停用每個被回報的巢狀儲存庫（可還原 — 改回原名即可重新啟用）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 或使用 Web UI 的 Git Sync 頁面上的一鍵停用功能。skillshare 也會自動讓 `config.yaml` 不進入 root-scope 儲存庫（因為它包含機器特有的路徑）。
 
@@ -585,6 +604,25 @@ skillshare sync --force
 在 Antigravity 中：**Settings → Customizations → Skill Custom Paths → 「+ Add」**，然後輸入你的 skillshare Source **絕對路徑**（例如 `/Users/you/.config/skillshare/skills`）。`~` 這種簡寫不會被展開，因此需要完整路徑。
 
 無論用哪種方法，都要重新啟動 Antigravity 以重新載入 Skill。
+
+### 同步後 Forge 的設定、provider 和 Skill 不見了 {#forge-lost-settings}
+
+**原因：** 較早版本的 skillshare 建立了 `~/forge`。只要這個資料夾存在，Forge 就會使用它，而不是 `~/.forge`。沒有任何內容被刪除，你的檔案仍在 `~/.forge` 中。
+
+這只適用於 `~/forge` 由 skillshare 建立的情況。如果你的 Forge 一直使用 `~/forge`，請維持原樣。如果你之後用 `forge config migrate` 把它遷移到 `~/.forge`，請在下次同步前完成第 2 至 4 步，否則那次同步可能會再次建立 `~/forge`。
+
+**解決方法：**
+
+1. 重新命名 `~/forge`。不要刪除它：Forge 可能已在其中儲存了較新的對話或登入資訊。
+2. 在 `~/.config/skillshare/config.yaml` 中，把 forgecode 的 skills 路徑從 `~/forge/skills` 改為 `~/.forge/skills`。它可能寫成包含家目錄的完整路徑。如果不改，下次同步會再次建立 `~/forge`。
+3. 如果你與 Forge 共用 `AGENTS.md`，也要把 `extras` 底下對應的 `path` 從 `~/forge` 改為 `~/.forge`。
+4. 重新同步：
+
+```bash
+skillshare sync -g
+```
+
+如果改了 `extras` 底下的路徑，也要執行 `skillshare sync extras -g`。
 
 ### `skill name 'X' is defined in multiple places`
 

@@ -68,7 +68,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	seen := map[string]bool{}
 	var resolveWarnings []string
 
-	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
+	metaStore, err := install.LoadMetadataWithMigration(sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
@@ -106,7 +109,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		// Regular skill with metadata
 		skillPath := filepath.Join(sourcePath, name)
 		if info, err := os.Stat(skillPath); err == nil && info.IsDir() {
-			entry := metaStore.Get(name)
+			entry := metaStore.GetByPath(name)
 			if bErr := install.BundleSkillError(name, entry); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
@@ -176,11 +179,14 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
+	metaStore, err := install.LoadMetadataWithMigration(uc.sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
-	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
-	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
+	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -217,7 +223,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			skillDir := filepath.Dir(path)
 			rel, _ := filepath.Rel(walkRoot, skillDir)
 			if rel != "." {
-				if entry := metaStore.Get(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
+				if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 					targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
 				}
 			}

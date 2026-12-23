@@ -185,19 +185,22 @@ func CheckCrossPathDuplicate(sourceDir, cloneURL, targetPrefix string) error {
 // It walks subdirectories recursively so repos nested in organizational
 // directories (e.g. category/_team-repo/) are found.
 
-func getTrackedReposImpl(sourceDir string, walk sourcewalk.Options) ([]string, error) {
+func getTrackedReposImpl(sourceDir string, walk sourcewalk.Options, strict bool) ([]string, error) {
 	var repos []string
 
 	walkRoot := utils.ResolveSymlink(sourceDir)
 	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			if strict && !os.IsNotExist(err) {
+				return err
+			}
 			return nil
 		}
 		if path == walkRoot {
 			return nil
 		}
 		// Skip .git directories
-		if info.IsDir() && info.Name() == ".git" {
+		if info.IsDir() && info.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, info) {
 			return filepath.SkipDir
 		}
 		// Look for _-prefixed directories that are git repos

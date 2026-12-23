@@ -2,10 +2,12 @@ package sync
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -105,12 +107,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 		targetSkillPath := filepath.Join(sc.Path, activeName)
 
-		// Compute source mtime for fast-path skip
-		currentMtime, mtimeErr := DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
+		// Compute the source stamp for the fast-path skip
+		currentStamp, stampErr := DirStampWithIgnore(skill.SourcePath, ignorePatterns)
 
-		// mtime fast-path: if source mtime is unchanged AND target is still a valid dir, skip checksum
+		// Fast path: if the source stamp is unchanged AND target is still a valid dir, skip checksum
 		oldChecksum, isManaged := manifest.Managed[activeName]
-		oldMtime := manifest.Mtimes[activeName] // 0 if missing
+		oldStamp := manifest.Mtimes[activeName] // 0 if missing
 		// A copy made under another naming carries another name:, so it is
 		// refreshed even when the source is unchanged. A legacy entry kept
 		// under its old name keeps its old naming.
@@ -136,7 +138,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
+		if stampErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentStamp) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -145,7 +147,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 		}
 
-		// mtime changed or no record — compute full checksum
+		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
 		if err != nil {
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
@@ -190,8 +192,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							}
 							manifest.Managed[activeName] = srcChecksum
 							recordNaming()
-							if mtimeErr == nil {
-								manifest.Mtimes[activeName] = currentMtime
+							if stampErr == nil {
+								manifest.Mtimes[activeName] = currentStamp
 							}
 						}
 						result.Updated = append(result.Updated, activeName)
@@ -205,9 +207,9 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
-					// Unchanged — skip (but update mtime record if it changed)
-					if mtimeErr == nil && currentMtime != oldMtime && !dryRun {
-						manifest.Mtimes[activeName] = currentMtime
+					// Unchanged — skip (but update the stamp if it changed)
+					if stampErr == nil && currentStamp != oldStamp && !dryRun {
+						manifest.Mtimes[activeName] = currentStamp
 					}
 					recordNaming()
 					result.Skipped = append(result.Skipped, activeName)
@@ -216,6 +218,9 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 				if isManaged || force {
 					// Managed or forced — overwrite
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
@@ -231,8 +236,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 						}
 						manifest.Managed[activeName] = srcChecksum
 						recordNaming()
-						if mtimeErr == nil {
-							manifest.Mtimes[activeName] = currentMtime
+						if stampErr == nil {
+							manifest.Mtimes[activeName] = currentStamp
 						}
 					}
 					result.Updated = append(result.Updated, activeName)
@@ -265,8 +270,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 			manifest.Managed[activeName] = srcChecksum
 			recordNaming()
-			if mtimeErr == nil {
-				manifest.Mtimes[activeName] = currentMtime
+			if stampErr == nil {
+				manifest.Mtimes[activeName] = currentStamp
 			}
 		}
 		result.Copied = append(result.Copied, activeName)
@@ -347,6 +352,9 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 
 		entryPath := filepath.Join(targetPath, entryName)
+		if slices.ContainsFunc(allSourceSkills, func(s DiscoveredSkill) bool { return HoldsSource(entryPath, s.SourcePath) }) {
+			continue // a source kept inside the target
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
 		} else {
@@ -401,8 +409,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	// Count local (non-managed) entries
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}
@@ -414,16 +423,13 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	return StatusHasFiles, 0, localCount
 }
 
-// DirMaxMtime returns the latest ModTime (UnixNano) among all files in dir.
-// Skips .git directories. Only uses os.Stat (via filepath.Walk), never reads file content.
-func DirMaxMtime(dir string) (int64, error) {
-	return DirMaxMtimeWithIgnore(dir, nil)
-}
-
-// DirMaxMtimeWithIgnore returns the latest ModTime among non-ignored files in dir.
-func DirMaxMtimeWithIgnore(dir string, ignorePatterns []string) (int64, error) {
-	var maxMtime int64
-	hasSymlink := false
+// DirStampWithIgnore returns a number that changes when a non-ignored file in
+// dir is added, removed, renamed or written: a hash of every path, size and
+// ModTime. It never reads file content and skips .git directories. An empty
+// dir has stamp 0.
+func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
+	h := sha256.New()
+	hasFile, hasSymlink := false, false
 	ignore := compileFileIgnore(ignorePatterns)
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -447,23 +453,25 @@ func DirMaxMtimeWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 			return nil
 		}
 		// Symlink targets can change without updating the link mtime.
-		// Disable mtime fast-path for symlink-containing skills.
+		// Disable the fast path for symlink-containing skills.
 		if utils.IsLinkMode(path, info.Mode()) {
 			hasSymlink = true
 			return nil
 		}
-		if mt := info.ModTime().UnixNano(); mt > maxMtime {
-			maxMtime = mt
-		}
+		hasFile = true
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", relPath, info.Size(), info.ModTime().UnixNano())
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
 	if hasSymlink {
-		return 0, fmt.Errorf("mtime fast-path not supported for directories containing symlinks")
+		return 0, fmt.Errorf("fast path not supported for directories containing symlinks")
 	}
-	return maxMtime, nil
+	if !hasFile {
+		return 0, nil
+	}
+	return int64(binary.BigEndian.Uint64(h.Sum(nil))>>1) | 1, nil // positive: 0 means no record
 }
 
 // DirChecksum computes a deterministic SHA256 checksum of a directory.

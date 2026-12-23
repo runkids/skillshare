@@ -1,13 +1,5 @@
 [
   {
-    "file": "cmd/skillshare/backup.go",
-    "function": "previewBackup",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Preview installed target contents"
-  },
-  {
     "file": "cmd/skillshare/diff.go",
     "function": "collectCopyDiff",
     "callee": "os.ReadDir",
@@ -321,6 +313,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "HasLocalContent",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath + string(filepath.Separator)",
+    "reason": "target",
+    "note": "Inspect target before creating snapshot"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListInDir",
     "callee": "os.ReadDir",
     "root": "backupDir",
@@ -358,22 +358,6 @@
     "root": "src",
     "reason": "backup",
     "note": "Copy snapshot contents without following child links"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "stagingPath",
-    "reason": "backup",
-    "note": "Inspect staged snapshot"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Inspect target before creating snapshot"
   },
   {
     "file": "internal/backup/backup.go",
@@ -481,7 +465,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",
@@ -961,7 +945,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirMaxMtimeWithIgnore",
+    "function": "DirStampWithIgnore",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -1070,6 +1054,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/source_folder.go",
+    "function": "checkSourceApart",
+    "callee": "filepath.WalkDir",
+    "root": "source",
+    "reason": "safety",
+    "note": "Find raw source links into a target folder before a link replaces it"
   },
   {
     "file": "internal/sync/skills_off.go",

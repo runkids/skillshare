@@ -131,6 +131,21 @@ func TestHandleGitDiscard_KeepsLocallyIgnoredFiles(t *testing.T) {
 	}
 }
 
+// The change list does not show a leftover, and it can be the only copy of a skill.
+func TestHandleGitDiscard_KeepsLeftover(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "commit", "--allow-empty", "-m", "initial")
+	addSkill(t, src, "group/fresh")
+	addSkill(t, src, "group/.skillshare-notes.old.dnrfdebdvb94")
+
+	rr := discardRequest(s, `{}`)
+
+	if got := testutil.RunGit(t, src, "status", "--porcelain", "-uall"); rr.Code != http.StatusOK || got != "?? group/.skillshare-notes.old.dnrfdebdvb94/SKILL.md" {
+		t.Errorf("status = %d, left = %q: %s", rr.Code, got, rr.Body.String())
+	}
+}
+
 func TestHandleGitDiscard_RootPreservesConfigAndNestedRepo(t *testing.T) {
 	s, src := newTestServer(t)
 	setServerGitRoot(t, "root", src)

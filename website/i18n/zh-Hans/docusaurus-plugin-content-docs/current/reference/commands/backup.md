@@ -206,7 +206,7 @@ reason 说明 skillshare 当时要做什么：
 - 在 symlink 模式下：不会备份任何内容（整个目录是一个 symlink）
 - 如果 target 文件夹是另一个工具的链接（dotfiles manager），会从它指向的目录备份；`restore` 会替换该目录的内容并保留链接
 
-如果一个 target 中只包含 symlink，则不会创建 Backup，`backup` 会报告没有需要做的事——一个空的恢复点没有意义。
+如果一个 target 中只包含 symlink、skillshare 自己的 `.skillshare-manifest.json` 和 `.DS_Store` 等系统文件，则不会创建 Backup，`backup` 会报告没有需要做的事——一个空的恢复点没有意义。
 
 ## Backups & Disk Space {#backups--disk-space}
 
