@@ -114,7 +114,9 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 			res.warnings = append(res.warnings, fmt.Sprintf("Skipped %s: %v", s.name, err))
 			continue
 		}
-		if err := copyDir(src, dst); err != nil {
+		// Copied whole or not at all: half a skill in the source would be taken
+		// for the real one by the next init and by sync --force.
+		if err := ssync.PullSkill(ssync.LocalSkillInfo{Name: s.name, Path: src}, p.source(), false); err != nil {
 			res.warnings = append(res.warnings, fmt.Sprintf("Failed to copy %s: %v", s.name, err))
 			continue
 		}
