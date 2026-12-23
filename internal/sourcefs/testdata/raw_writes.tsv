@@ -381,6 +381,7 @@ internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.WriteFi
 internal/skillignore/write.go	AddPatterns	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
 internal/skillignore/write.go	AddPatterns	os.WriteFile	filePath	source-unmigrated
 internal/skillignore/write.go	RemovePatterns	os.WriteFile	filePath	source-unmigrated
+internal/skillmove/skillmove.go	followUp	os.WriteFile	ignoreFile	source-unmigrated
 internal/skillserve/edit.go	(*service).check	os.MkdirTemp	""	tmp
 internal/skillserve/edit.go	(*service).check	os.RemoveAll	tmp	tmp
 internal/skillserve/edit.go	writeCopy	os.MkdirAll	filepath.Dir(path)	tmp
