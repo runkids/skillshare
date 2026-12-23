@@ -99,14 +99,10 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 	}
 
 	entryName := targetName + "-agents"
-	if dryRun {
-		ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s to %s", entryName, utils.FoldHomePath(agentPath)), 0)
-		fmt.Println()
-		ui.DryRun()
-		return nil
-	}
-
 	opts := backup.RestoreOptions{Force: force}
+	if dryRun {
+		return previewRestoreInDir(backupDir, entryName, agentPath, fromTimestamp, opts)
+	}
 	if fromTimestamp != "" {
 		return restoreFromTimestampInDir(backupDir, entryName, agentPath, fromTimestamp, opts)
 	}
