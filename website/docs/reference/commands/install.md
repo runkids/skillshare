@@ -246,7 +246,7 @@ skillshare install -p    # Install all remote skills from project config
 skillshare sync
 ```
 
-Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin.
+Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. Even then, a folder without an install record, such as a skill you wrote, is only replaced with `--force`; see [Lockfile](/docs/understand/project-skills#lockfile). This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin.
 
 :::tip push/pull vs install from config
 `push`/`pull` syncs actual skill **files** via git. `install` from config re-downloads from **source URLs**. They're complementary — see [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) for when to use which.
@@ -261,6 +261,7 @@ With `-p`, `--frozen` turns the no-argument install into a check against `.skill
 - has no lock entry, or its entry was made for another source;
 - has an entry without a full commit SHA, so it cannot be verified;
 - is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has the name of a folder without an install record, such as a skill you wrote. Rename the folder, or replace it with `skillshare install -p --force`;
 - has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
 
 A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.

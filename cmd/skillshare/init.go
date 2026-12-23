@@ -576,7 +576,7 @@ func commitSourceFiles(sourcePath, skills string) error {
 	}
 
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command("add", ".")
+	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	addCmd.Dir = sourcePath
 	if out, err := addCmd.CombinedOutput(); err != nil {
 		trimmed := strings.TrimSpace(string(out))
@@ -610,7 +610,7 @@ func commitSourceFiles(sourcePath, skills string) error {
 	commitCmd.Env = append(append(commitCmd.Env, "LC_ALL=C"), gitops.FallbackIdentityEnv(sourcePath)...)
 	if out, err := commitCmd.CombinedOutput(); err != nil {
 		trimmed := strings.TrimSpace(string(out))
-		if strings.Contains(trimmed, "nothing to commit") || strings.Contains(trimmed, "no changes added to commit") {
+		if strings.Contains(trimmed, "nothing to commit") || strings.Contains(trimmed, "no changes added to commit") || strings.Contains(trimmed, "nothing added to commit") {
 			return nil
 		}
 		if trimmed == "" {

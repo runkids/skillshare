@@ -50,7 +50,10 @@ func syncExtras(args []string, partOfAll bool) error {
 		return err
 	}
 
-	dryRun, force, jsonOutput, _ := parseSyncFlags(rest)
+	dryRun, force, jsonOutput, _, err := parseSyncFlags(rest)
+	if err != nil {
+		return err
+	}
 
 	cwd, _ := os.Getwd()
 	mode = resolveAutoMode(mode, cwd)
