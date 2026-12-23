@@ -872,7 +872,7 @@ func backupTargetsBeforeSync(cfg *config.Config) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
+		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
 		} else if backupPath != "" {
@@ -889,7 +889,7 @@ func backupTargetsBeforeSync(cfg *config.Config) {
 	}
 	for _, at := range agentTargets {
 		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
 		if bErr != nil {
 			ui.Warning("Failed to backup %s: %v", entryName, bErr)
 		} else if bp != "" {

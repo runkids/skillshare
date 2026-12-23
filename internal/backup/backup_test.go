@@ -18,7 +18,7 @@ func TestCopyDir_RegularFiles(t *testing.T) {
 	os.MkdirAll(filepath.Join(src, "subdir"), 0755)
 	writeTestFile(t, filepath.Join(src, "subdir", "file2.txt"), "world")
 
-	if err := copyDir(src, dst); err != nil {
+	if err := copyDir(src, dst, nil); err != nil {
 		t.Fatalf("copyDir failed: %v", err)
 	}
 
@@ -26,7 +26,7 @@ func TestCopyDir_RegularFiles(t *testing.T) {
 	assertFileContent(t, filepath.Join(dst, "subdir", "file2.txt"), "world")
 }
 
-func TestCopyDir_SkipsSymlinks(t *testing.T) {
+func TestCopyDir_SkipsSourceLinks(t *testing.T) {
 	src := t.TempDir()
 	dst := t.TempDir()
 
@@ -48,7 +48,7 @@ func TestCopyDir_SkipsSymlinks(t *testing.T) {
 		t.Skipf("symlink not supported: %v", err)
 	}
 
-	if err := copyDir(src, dst); err != nil {
+	if err := copyDir(src, dst, func(link string) bool { return linksInto(link, symlinkTarget) }); err != nil {
 		t.Fatalf("copyDir failed: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestCopyDir_MixedContent(t *testing.T) {
 		t.Skipf("symlink not supported: %v", err)
 	}
 
-	if err := copyDir(src, dst); err != nil {
+	if err := copyDir(src, dst, func(link string) bool { return linksInto(link, sourceDir) }); err != nil {
 		t.Fatalf("copyDir failed: %v", err)
 	}
 
@@ -106,14 +106,14 @@ func TestCopyDir_BrokenSymlink(t *testing.T) {
 		t.Skipf("symlink not supported: %v", err)
 	}
 
-	if err := copyDir(src, dst); err != nil {
+	if err := copyDir(src, dst, nil); err != nil {
 		t.Fatalf("copyDir should not fail on broken symlink: %v", err)
 	}
 
 	assertFileContent(t, filepath.Join(dst, "real.txt"), "safe")
 
-	if _, err := os.Lstat(filepath.Join(dst, "broken-link")); !os.IsNotExist(err) {
-		t.Error("broken symlink should not be copied to backup")
+	if link, err := os.Readlink(filepath.Join(dst, "broken-link")); err != nil || link != "/nonexistent/path" {
+		t.Errorf("broken link = %q, %v; want it kept as a link", link, err)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestCopyDir_EmptyDir(t *testing.T) {
 	src := t.TempDir()
 	dst := t.TempDir()
 
-	if err := copyDir(src, dst); err != nil {
+	if err := copyDir(src, dst, nil); err != nil {
 		t.Fatalf("copyDir on empty dir failed: %v", err)
 	}
 
@@ -158,7 +158,7 @@ func TestCopyDir_MergeMode_BacksUpOnlyLocalSkills(t *testing.T) {
 	os.MkdirAll(filepath.Join(target, "local-skill"), 0755)
 	writeTestFile(t, filepath.Join(target, "local-skill", "SKILL.md"), "# Local")
 
-	if err := copyDir(target, dst); err != nil {
+	if err := copyDir(target, dst, func(link string) bool { return linksInto(link, source) }); err != nil {
 		t.Fatalf("copyDir failed: %v", err)
 	}
 
@@ -176,12 +176,12 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 	const manifest = ".skillshare-manifest.json"
 	writeTestFile(t, filepath.Join(target, manifest), "{}")
 
-	if path, err := CreateInDir(backupDir, "claude", target); err != nil || path != "" {
+	if path, err := CreateInDir(backupDir, "claude", target, ""); err != nil || path != "" {
 		t.Fatalf("manifest alone produced backup %q, error %v", path, err)
 	}
 
 	writeTestFile(t, filepath.Join(target, ".DS_Store"), "metadata")
-	if path, err := CreateInDir(backupDir, "claude", target); err != nil || path != "" {
+	if path, err := CreateInDir(backupDir, "claude", target, ""); err != nil || path != "" {
 		t.Fatalf("manifest with Finder metadata produced backup %q, error %v", path, err)
 	}
 
@@ -191,7 +191,7 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeTestFile(t, filepath.Join(dir, ".DS_Store"), "metadata")
-		if path, err := CreateInDir(t.TempDir(), "claude", target); err != nil || path != "" {
+		if path, err := CreateInDir(t.TempDir(), "claude", target, ""); err != nil || path != "" {
 			t.Fatalf("metadata-only folder produced backup %q, error %v", path, err)
 		}
 	})
@@ -207,7 +207,7 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 		}
 	})
 
-	path, err := CreateInDir(backupDir, "claude", target)
+	path, err := CreateInDir(backupDir, "claude", target, "")
 	if err != nil || path == "" {
 		t.Fatalf("expected backup with local content, got %q, error %v", path, err)
 	}
@@ -673,6 +673,59 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("case %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// Regression for #1889: a backup left out every link, so restoring it removed
+// the links the user made, which nothing creates again.
+func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
+	root := t.TempDir()
+	source, target, dev, backups := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "dev"), filepath.Join(root, "backups")
+	for _, dir := range []string{filepath.Join(source, "synced"), filepath.Join(target, "local", "docs"), filepath.Join(dev, "mine")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTestFile(t, filepath.Join(source, "synced", "SKILL.md"), "synced")
+	writeTestFile(t, filepath.Join(dev, "mine", "SKILL.md"), "mine")
+	writeTestFile(t, filepath.Join(target, "local", "SKILL.md"), "local")
+	writeTestFile(t, filepath.Join(target, "local", "docs", "guide.md"), "guide")
+	links := map[string]string{
+		filepath.Join("local", "AGENTS.md"): filepath.Join("docs", "guide.md"),
+		"mine":                              filepath.Join(dev, "mine"),
+	}
+	for name, to := range links {
+		if err := os.Symlink(to, filepath.Join(target, name)); err != nil {
+			t.Skipf("symlink not supported: %v", err)
+		}
+	}
+	for name, to := range map[string]string{"synced": filepath.Join(source, "synced"), "removed": filepath.Join("..", "source", "removed")} {
+		if err := os.Symlink(to, filepath.Join(target, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	path, err := CreateInDir(backups, "claude", target, source)
+	if err != nil || path == "" {
+		t.Fatalf("CreateInDir = %q, %v", path, err)
+	}
+	if info, err := os.Lstat(filepath.Join(path, "mine")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("a link must be saved as a link, not followed: %v, %v", info, err)
+	}
+	if err := RestoreToPath(filepath.Dir(path), "claude", target, RestoreOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range links {
+		if got, err := os.Readlink(filepath.Join(target, name)); err != nil || got != want {
+			t.Errorf("%s -> %q, %v; want %q", name, got, err, want)
+		}
+	}
+	assertFileContent(t, filepath.Join(target, "local", "AGENTS.md"), "guide")
+	assertFileContent(t, filepath.Join(target, "mine", "SKILL.md"), "mine")
+	for _, name := range []string{"synced", "removed"} {
+		if _, err := os.Lstat(filepath.Join(target, name)); !os.IsNotExist(err) {
+			t.Errorf("%s leads into the source, so the backup must leave it out: %v", name, err)
 		}
 	}
 }

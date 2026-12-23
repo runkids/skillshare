@@ -43,18 +43,18 @@ func BackupTargets(targets map[string]config.TargetConfig, skills, agents bool, 
 	if opts.ProjectMode {
 		skills = false
 	}
-	snapshot := func(entry, path string) {
-		if _, err := backup.CreateInDir(dir, entry, path); err != nil {
+	snapshot := func(entry, path, source string) {
+		if _, err := backup.CreateInDir(dir, entry, path, source); err != nil {
 			warnings = append(warnings, "backup failed for "+entry+": "+err.Error())
 		}
 	}
 	builtinAgents := opts.BuiltinAgentTargets
 	for name, target := range targets {
 		if skills && target.SkillsConfig().IsEnabled() {
-			snapshot(name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource))
+			snapshot(name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource), opts.SkillsSource)
 		}
 		if p := ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode); agents && p != "" {
-			snapshot(name+"-agents", ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource))
+			snapshot(name+"-agents", ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource), opts.AgentsSource)
 		}
 	}
 	if _, err := backup.CleanupInDir(dir, opts.Retention); err != nil {
