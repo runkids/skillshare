@@ -232,6 +232,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 func updateRegularSkill(uc *updateContext, skillName string) (updateResult, error) {
 	skillPath := filepath.Join(uc.sourcePath, skillName)
 
+	// Read metadata to get source
 	store, storeErr := install.LoadMetadataWithMigration(uc.sourcePath, "")
 	if storeErr != nil {
 		return updateResult{skipped: 1}, fmt.Errorf("cannot read metadata for '%s': %w", skillName, storeErr)
@@ -315,6 +316,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
 		}
 
+		// Stale skill: subdir deleted from upstream
 		if isStaleError(err) {
 			// A merge reaches here with an edited skill, which only --force may discard.
 			if modified {
