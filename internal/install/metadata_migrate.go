@@ -42,15 +42,19 @@ func LoadMetadataWithMigration(dir, kind string) (*MetadataStore, error) {
 		if err != nil || !store.RegistryPending {
 			return store, err
 		}
-		pending := legacyRegistryDirs(dir)
-		for _, d := range pending {
-			migrateRegistryEntries(store, d, kind)
+		// A file without an entry of this kind is left for the folder it is for:
+		// the skills and agents folders may share one.
+		var merged []string
+		for _, d := range legacyRegistryDirs(dir) {
+			if migrateRegistryEntries(store, d, kind) {
+				merged = append(merged, d)
+			}
 		}
 		store.RegistryPending = false
 		if err := store.Save(dir); err != nil {
 			return store, err
 		}
-		for _, d := range pending {
+		for _, d := range merged {
 			cleanupOldRegistry(d)
 		}
 		return store, nil
