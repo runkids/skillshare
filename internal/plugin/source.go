@@ -350,7 +350,7 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 				d.Commit = strings.TrimSpace(string(commit))
 				for i := range d.Candidates {
 					c := &d.Candidates[i]
-					if info, ok := c.TargetInfo["rex"]; ok && info.Entry != "" {
+					if info, ok := c.TargetInfo["rex"]; ok && info.Manifest == "" {
 						info.Version = d.Commit[:min(len(d.Commit), 7)]
 						c.TargetInfo["rex"] = info
 						c.collectTargets()
@@ -362,6 +362,21 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 		}
 	}
 	return d, err
+}
+
+func rootManifestCandidates(root, entry string, c Candidate) []Candidate {
+	c.Path = "."
+	candidates := []Candidate{c}
+	if len(c.Targets) == 1 && c.Targets[0] == "rex" {
+		for _, mod := range herdrCandidates(root, entry) {
+			if mod.Name == c.Name {
+				mergeCatalogPath(&candidates[0], mod, "herdr-app")
+			} else {
+				candidates = append(candidates, mod)
+			}
+		}
+	}
+	return candidates
 }
 
 func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
@@ -566,18 +581,18 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 	}
 	if len(result.Candidates) == 0 {
 		c, inspectErr := inspect(root, explicit...)
+		entry := ""
+		if len(explicit) > 0 {
+			entry = explicit[0]
+		}
 		if inspectErr == nil {
-			c.Path = "."
-			result.Candidates = append(result.Candidates, c)
-		} else if _, statErr := os.Stat(filepath.Join(root, "rex-plugin.toml")); !os.IsNotExist(statErr) {
-			return nil, inspectErr
+			result.Candidates = rootManifestCandidates(root, entry, c)
 		} else {
-			entry := ""
-			if len(explicit) > 0 {
-				entry = explicit[0]
-			}
 			result.Candidates = herdrCandidates(root, entry)
 			if len(result.Candidates) == 0 {
+				if _, statErr := os.Stat(filepath.Join(root, "rex-plugin.toml")); !os.IsNotExist(statErr) {
+					return nil, inspectErr
+				}
 				m, adoptErr := rexAdopt(root, source, "")
 				if adoptErr != nil {
 					if isDirectory(filepath.Join(root, "rex", "lua")) || isDirectory(filepath.Join(root, "lua")) {

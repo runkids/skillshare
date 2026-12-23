@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -548,7 +549,7 @@ func rexRecordTestService(t *testing.T) (*Service, string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, init, filepath.Join(root, ".skillshare-rex-init.json")
+	return s, init, filepath.Join(root, ".skillshare.rex-init.json")
 }
 
 func rexRecordTestAddTwo(t *testing.T, s *Service) {
@@ -1036,6 +1037,131 @@ func TestRexCompatibleAPI(t *testing.T) {
 		entry := rexEntry{rexManifest: rexManifest{ID: "acme.test", Config: "config.lua", API: 64}, Dir: t.TempDir()}
 		if err := s.rexProbe(context.Background(), "rex", entry); err != nil || !probed {
 			t.Errorf("version %s: probed = %t, error = %v", version, probed, err)
+		}
+	}
+}
+
+func TestRexInitMarker(t *testing.T) {
+	root := t.TempDir()
+	writePluginFile(t, root, ".skillshare-rex-init.json", "{}")
+	if _, exists, err := rexReadRecord(root); exists || err != nil {
+		t.Fatalf("read ownership marker as init record: %v, %v", exists, err)
+	}
+}
+
+func TestRexSelectedSetup(t *testing.T) {
+	for _, tc := range []struct {
+		file, body string
+		want       bool
+	}{
+		{"init.lua", "-- setup = function() end", false},
+		{"lua/bell.lua", "return {} -- M.setup()", false},
+		{"lua/bell.lua", "return {}", false},
+		{"lua/bell.lua", "function M.setup() end", true},
+		{"lua/bell.lua", "M.setup = function() end", true},
+		{"lua/bell.lua", "local function setup() end", true},
+		{"lua/bell/init.lua", "return require('bell.impl')", true},
+		{"bell.lua", "return {setup=function() end}", true},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			root := t.TempDir()
+			writePluginFile(t, root, tc.file, tc.body)
+			if strings.HasPrefix(tc.file, "lua/") {
+				writePluginFile(t, root, "lua/other.lua", "function M.setup() end")
+			}
+			if tc.file == "lua/bell/init.lua" {
+				writePluginFile(t, root, "lua/bell/impl.lua", "function M.setup() end")
+			}
+			m, err := rexAdopt(root, "owner/bell", "")
+			if (err == nil) != tc.want {
+				t.Fatalf("%q: %+v, %v", tc.body, m, err)
+			}
+			if tc.file == "bell.lua" {
+				if m.Main != "bell" || m.LuaDir != root {
+					t.Fatal(m)
+				}
+				writePluginFile(t, root, "other.lua", "return {}")
+				if _, err := rexAdopt(root, "owner/bell", ""); err == nil {
+					t.Fatal("adopted ambiguous files")
+				}
+			}
+		})
+	}
+}
+
+func TestRexHerdrDiscovery(t *testing.T) {
+	root := t.TempDir()
+	writePluginFile(t, root, "mods/acme.test/main.js", "// mod")
+	writePluginFile(t, root, "mods/other/main.js", "// mod")
+	writePluginFile(t, root, "c.lua", "return {setup=function() end}")
+	for _, valid := range []bool{true, false} {
+		manifest := "invalid"
+		if valid {
+			manifest = "id = \"acme.test\"\nname = \"T\"\nversion = \"1\"\nconfig = \"c.lua\"\n"
+		}
+		writePluginFile(t, root, "rex-plugin.toml", manifest)
+		d, err := discoverRoot(root, "owner/multi")
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		if len(d.Candidates) != 2 {
+			t.Errorf("candidates: %+v", d.Candidates)
+		}
+		for _, name := range []string{"acme.test", "other"} {
+			c, err := updateCandidate(d, name, "herdr-app")
+			if err != nil || c.pathFor("herdr-app") != "mods/"+name {
+				t.Errorf("%s: %+v %v", name, c, err)
+			}
+		}
+		c, err := updateCandidate(d, "acme.test", "rex")
+		if (err == nil) != valid || valid && c.pathFor("rex") != "." {
+			t.Errorf("rex: %+v %v", c, err)
+		}
+	}
+}
+
+func TestRexGitHubRootInitVersion(t *testing.T) {
+	repo := t.TempDir()
+	writePluginFile(t, repo, "init.lua", "return {setup=function() end}")
+	for _, a := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "x"}} {
+		c := exec.Command("git", a...)
+		c.Dir = repo
+		if o, err := c.CombinedOutput(); err != nil {
+			t.Fatal(string(o))
+		}
+	}
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url.file://"+repo+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://github.com/acme/top.git")
+	d, err := DiscoverOptions(context.Background(), "https://github.com/acme/top.git", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := d.Candidates[0].TargetInfo["rex"].Version
+	if len(d.Commit) < 7 || got != d.Commit[:7] {
+		t.Fatalf("discovered version = %q, commit %q", got, d.Commit)
+	}
+}
+
+func TestRexHerdrSameNameLifecycle(t *testing.T) {
+	s, _, record := rexRecordTestService(t)
+	home := t.TempDir()
+	t.Setenv("HERDR_APP_HOME", home)
+	root := t.TempDir()
+	writePluginFile(t, root, "rex-plugin.toml", "id = \"acme.test\"\nname = \"T\"\nversion = \"1\"\nconfig = \"c.lua\"\n")
+	writePluginFile(t, root, "c.lua", "-- first")
+	writePluginFile(t, root, "mods/acme.test/main.js", "// first")
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Targets: []string{"rex", "herdr-app"}})
+	writePluginFile(t, root, "c.lua", "-- second")
+	writePluginFile(t, root, "mods/acme.test/main.js", "// second")
+	applyPluginRequest(t, s, Request{Action: "update", Name: "acme.test"})
+	for path, want := range map[string]string{
+		filepath.Join(home, "mods/acme.test/main.js"):             "// second",
+		filepath.Join(filepath.Dir(record), "acme.test", "c.lua"): "-- second",
+	} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Errorf("%s: %q, %v", path, got, err)
 		}
 	}
 }

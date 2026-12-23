@@ -1257,6 +1257,14 @@
   },
   {
     "file": "internal/plugin/rex.go",
+    "function": "rexSelectModule",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Identify a sole top-level Lua file for Rex adoption"
+  },
+  {
+    "file": "internal/plugin/rex.go",
     "function": "rexModules",
     "callee": "os.ReadDir",
     "root": "folder",

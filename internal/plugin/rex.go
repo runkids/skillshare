@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -107,11 +107,13 @@ func (s *Service) rexVersion(ctx context.Context, target string) (rexVersionInfo
 	return v, err
 }
 
+var rexSetup = regexp.MustCompile(`(?m)^([^-\n]|-[^-\n])*\bsetup\s*[=(]`)
+
 func rexHasSetup(path string) bool {
 	found := false
 	_ = filepath.WalkDir(path, func(file string, e fs.DirEntry, err error) error {
 		if err == nil && e.Type().IsRegular() && filepath.Ext(file) == ".lua" {
-			if data, err := os.ReadFile(file); err == nil && bytes.Contains(data, []byte("setup")) {
+			if data, err := os.ReadFile(file); err == nil && rexSetup.Match(data) {
 				found = true
 				return fs.SkipAll
 			}
@@ -140,6 +142,48 @@ func rexModules(dir string) (string, []string) {
 	return "", nil
 }
 
+func rexSelectModule(dir, folder, name string, modules []string) (string, error) {
+	missing := fmt.Errorf("no Rex manifest or Lua module found")
+	if folder == "" {
+		init := filepath.Join(dir, "init.lua")
+		if isRegularFile(init) {
+			if rexHasSetup(init) {
+				return "", nil
+			}
+			return "", missing
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return "", err
+		}
+		file := ""
+		for _, e := range entries {
+			if e.Type().IsRegular() && filepath.Ext(e.Name()) == ".lua" {
+				if file != "" {
+					return "", missing
+				}
+				file = e.Name()
+			}
+		}
+		if file == "" || file == ".lua" || !rexHasSetup(filepath.Join(dir, file)) {
+			return "", missing
+		}
+		return strings.TrimSuffix(file, ".lua"), nil
+	}
+	main := modules[0]
+	if len(modules) > 1 {
+		if !slices.Contains(modules, name) {
+			return "", fmt.Errorf("several Lua modules and none named %s; add rex-plugin.toml", name)
+		}
+		main = name
+	}
+	path := filepath.Join(folder, main)
+	if !rexHasSetup(path+".lua") && !rexHasSetup(path) {
+		return "", missing
+	}
+	return main, nil
+}
+
 // rexAdopt follows rexd's Amber module and source naming rules.
 func rexAdopt(dir, location, commit string) (rexManifest, error) {
 	repo, owner := "", "local"
@@ -160,26 +204,12 @@ func rexAdopt(dir, location, commit string) (rexManifest, error) {
 	}
 	name := strings.TrimSuffix(repo, ".rex")
 	folder, modules := rexModules(dir)
-	main, path := "", folder
-	if len(modules) == 0 {
-		path = filepath.Join(dir, "init.lua")
-	} else {
-		main = modules[0]
+	main, err := rexSelectModule(dir, folder, name, modules)
+	if err != nil {
+		return rexManifest{}, err
 	}
-	if (folder == "" && !isRegularFile(path)) || !rexHasSetup(path) {
-		return rexManifest{}, fmt.Errorf("no Rex manifest or Lua module found")
-	}
-	if len(modules) > 1 {
-		main = ""
-		for _, m := range modules {
-			if m == name {
-				main = m
-				break
-			}
-		}
-		if main == "" {
-			return rexManifest{}, fmt.Errorf("several Lua modules and none named %s; add rex-plugin.toml", name)
-		}
+	if folder == "" && main != "" {
+		folder = dir
 	}
 	clean := regexp.MustCompile(`[^a-z0-9-]+`)
 	part := func(s string) string { return strings.Trim(clean.ReplaceAllString(strings.ToLower(s), "-"), "-") }

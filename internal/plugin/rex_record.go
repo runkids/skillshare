@@ -16,7 +16,7 @@ type rexInitRecord struct {
 }
 
 func rexRecordPath(root string) string {
-	return filepath.Join(root, ".skillshare-rex-init.json")
+	return filepath.Join(root, ".skillshare.rex-init.json")
 }
 
 // rexReadRecord returns the zero record when none exists, so a lost record
