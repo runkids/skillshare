@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/ui"
 )
@@ -75,9 +76,10 @@ func cmdCompletion(args []string) error {
 			printCompletionUsage()
 			return nil
 		default:
-			if shell == "" {
-				shell = a
+			if shell != "" || strings.HasPrefix(a, "-") {
+				return unknownArg(a)
 			}
+			shell = a
 		}
 	}
 

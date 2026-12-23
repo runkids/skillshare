@@ -56,9 +56,11 @@ func cmdUpgrade(args []string) error {
 			printUpgradeHelp()
 			return nil
 		default:
-			if v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"="); ok {
-				replaceVersion = v
+			v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"=")
+			if !ok {
+				return unknownArg(arg)
 			}
+			replaceVersion = v
 		}
 	}
 

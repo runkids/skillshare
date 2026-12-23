@@ -87,6 +87,8 @@ func runLog(args []string, configPath string) error {
 		case "--help", "-h":
 			printLogHelp()
 			return nil
+		default:
+			return unknownArg(args[i])
 		}
 	}
 
