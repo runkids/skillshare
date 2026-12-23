@@ -659,7 +659,6 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	targets := make(map[string]string) // skill path → repo subdir
 	owners := make(map[string]string)  // skill path → skill name
-	sources := make(map[string]string) // skill name → the source its record keeps
 	for _, name := range b.names {
 		if _, ok := b.done[name]; ok {
 			continue
@@ -690,7 +689,6 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		}
 		targets[skillPath] = subdir
 		owners[skillPath] = name
-		sources[name] = install.RecordedSourceString(entry, s.parseOpts())
 	}
 	if len(targets) == 0 {
 		return
@@ -719,23 +717,8 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		}
 		b.done[name] = item
 	}
-	if err != nil || s.reloadSkillsStore() != nil {
-		return
-	}
-	// The shared fetch records each source in the repository's canonical
-	// spelling. Declarations match the spelling a skill was installed with, so
-	// the record keeps it, as updating one skill does.
-	respelled := false
-	for name, source := range sources {
-		if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != source && b.done[name].Action == "updated" {
-			entry.Source = source
-			respelled = true
-		}
-	}
-	if respelled {
-		if saveErr := s.skillsStore.Save(sourceDir); saveErr != nil {
-			log.Printf("warning: failed to keep recorded sources: %v", saveErr)
-		}
+	if err == nil {
+		s.reloadSkillsStore()
 	}
 }
 

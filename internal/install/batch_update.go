@@ -2,6 +2,7 @@ package install
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -141,8 +142,42 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		processedSkills++
 		emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 	}
-
+	restoreRecordedSources(store, result.Results, opts)
 	return result, nil
+}
+
+// Declarations match the installed spelling, which can differ from the
+// canonical source written by a shared repository fetch.
+func restoreRecordedSources(before *MetadataStore, updated map[string]*InstallResult, opts InstallOptions) {
+	if before == nil || opts.DryRun || opts.NoMetadata || len(updated) == 0 {
+		return
+	}
+	after, err := loadMetadataFile(opts.SourceDir)
+	if err != nil {
+		log.Printf("warning: failed to reload recorded sources: %v", err)
+		return
+	}
+	changed := false
+	for dest := range updated {
+		rel, err := filepath.Rel(opts.SourceDir, dest)
+		if err != nil {
+			continue
+		}
+		name := filepath.ToSlash(rel)
+		old, entry := before.GetByPath(name), after.GetByPath(name)
+		if old == nil || entry == nil {
+			continue
+		}
+		if source := RecordedSourceString(old, opts.ParseOptions); entry.Source != source {
+			entry.Source = source
+			changed = true
+		}
+	}
+	if changed {
+		if err := after.Save(opts.SourceDir); err != nil {
+			log.Printf("warning: failed to keep recorded sources: %v", err)
+		}
+	}
 }
 
 // lookupSkillSubdir resolves a skill subdir that discovery filtered out by

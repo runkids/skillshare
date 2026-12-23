@@ -297,3 +297,41 @@ func TestUpdateBatchRootSkills(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdate_GroupedSkillsKeepRecordedSourceSpelling(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	remote, work := setupGroupedSkills(t, sb, "a", "b")
+	sources := map[string]string{
+		"a": "file://" + remote + "/.//skills/a",
+		"b": "file://" + remote + "/.//skills/b",
+	}
+	store, err := install.LoadMetadata(sb.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, source := range sources {
+		store.GetByPath(name).Source = source
+		writeGroupedSkill(t, work, name, "v2")
+	}
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	gitAddCommit(t, work, "update both skills")
+	gitPush(t, work)
+
+	sb.RunCLI("update", "a", "b", "-g").AssertSuccess(t)
+	store, err = install.LoadMetadata(sb.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, source := range sources {
+		if data := sb.ReadFile(filepath.Join(sb.SourcePath, name, "SKILL.md")); !strings.Contains(data, name+" v2") {
+			t.Errorf("%s not updated: %s", name, data)
+		}
+		if got := store.GetByPath(name).Source; got != source {
+			t.Errorf("%s recorded source = %q, want %q", name, got, source)
+		}
+	}
+}
