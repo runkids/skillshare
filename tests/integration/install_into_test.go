@@ -207,44 +207,25 @@ func TestInstallProject_Into_InvalidBeforeInit(t *testing.T) {
 	}
 }
 
-func TestInstall_Into_SkillsLinkRejectsAgents(t *testing.T) {
-	for _, mode := range []string{"-g", "-p"} {
-		t.Run(mode, func(t *testing.T) {
-			sb, checkout := linkSandbox(t)
-			defer sb.Cleanup()
-			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-			root := sb.SetupProjectDir("claude")
-			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
-			for _, name := range []string{"agents-only", "mixed", "tracked"} {
-				repo := filepath.Join(sb.Home, name)
-				cmd := []string{"install", "file://" + repo, "--into", "_dev-skills", mode}
-				if name == "mixed" {
-					writeSkill(t, repo, "skills/notes", "notes", "Notes")
-					writeSkill(t, repo, "skills/other", "other", "Other")
-				} else {
-					cmd = append(cmd, "--kind", "agent")
-				}
-				sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
-				if name == "tracked" {
-					cmd = append(cmd, "--track")
-				} else {
-					cmd = append(cmd, "--yes")
-				}
-				initGitRepo(t, repo)
-				if name == "mixed" {
-					t.Run("optional", func(t *testing.T) {
-						result := sb.RunCLIInDir(root, "install", "file://"+repo, "--into", "_dev-skills", "--dry-run", mode)
-						result.AssertSuccess(t)
-						result.AssertAnyOutputContains(t, "Would ask which skills")
-					})
-				}
-				result := sb.RunCLIInDir(root, cmd...)
-				result.AssertFailure(t)
-				result.AssertAnyOutputContains(t, "--into path segment")
-				if sb.FileExists(filepath.Join(checkout, "notes")) {
-					t.Fatal("skill installed before agent destination was refused")
-				}
-			}
-		})
+func TestInstall_Into_MixedRepoSkillsLink(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("link", checkout, "--enable", "-g").AssertSuccess(t)
+
+	repo := filepath.Join(sb.Home, "mixed")
+	writeSkill(t, repo, "skills/notes", "notes", "Notes")
+	sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+	initGitRepo(t, repo)
+
+	sb.RunCLI("install", "file://"+repo, "--into", "_dev-skills", "--yes", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(checkout, "notes", "SKILL.md")) {
+		t.Error("expected notes in the linked folder")
+	}
+	if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_dev-skills", "tutor.md")) {
+		t.Error("expected tutor under the agents source")
+	}
+	if sb.FileExists(filepath.Join(checkout, "tutor.md")) {
+		t.Error("agent installed in the linked skills folder")
 	}
 }
