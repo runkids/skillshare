@@ -87,6 +87,9 @@ func NewMetadataStore() *MetadataStore {
 
 // Get returns the entry for the given name, or nil if not found.
 func (s *MetadataStore) Get(name string) *MetadataEntry {
+	if s == nil {
+		return nil
+	}
 	return s.Entries[name]
 }
 
@@ -103,6 +106,9 @@ func (s *MetadataStore) Remove(name string) {
 
 // Has returns true if an entry exists for the given name.
 func (s *MetadataStore) Has(name string) bool {
+	if s == nil {
+		return false
+	}
 	_, ok := s.Entries[name]
 	return ok
 }
@@ -580,7 +586,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 
 	store, loadErr := LoadMetadata(sourceDir)
 	if loadErr != nil {
-		store = NewMetadataStore()
+		return loadErr
 	}
 
 	// Use full relative path as key to avoid collisions between grouped
@@ -640,12 +646,12 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		if os.IsNotExist(err) {
 			return NewMetadataStore(), nil
 		}
-		return nil, fmt.Errorf("failed to read metadata: %w", err)
+		return nil, fmt.Errorf("failed to read metadata %s: %w", path, err)
 	}
 
 	var store MetadataStore
 	if err := json.Unmarshal(data, &store); err != nil {
-		return nil, fmt.Errorf("failed to parse metadata: %w", err)
+		return nil, fmt.Errorf("failed to parse metadata %s: %w; fix the file or restore an earlier version of it", path, err)
 	}
 	if store.Entries == nil {
 		store.Entries = make(map[string]*MetadataEntry)
@@ -709,8 +715,19 @@ func LoadMetadataOrNew(dir string) *MetadataStore {
 	return store
 }
 
-// Save writes .metadata.json atomically (temp file → rename).
+// CheckMetadata returns why the .metadata.json in dir cannot be read, or nil.
+// Commands that go on to record something call it before they change anything.
+func CheckMetadata(dir string) error {
+	_, err := loadMetadataFile(dir)
+	return err
+}
+
+// Save writes .metadata.json atomically (temp file → rename). It refuses to
+// replace a file it cannot read: s would lack the records in there.
 func (s *MetadataStore) Save(dir string) error {
+	if err := CheckMetadata(dir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return fmt.Errorf("failed to create directory: %w", err)
 	}
