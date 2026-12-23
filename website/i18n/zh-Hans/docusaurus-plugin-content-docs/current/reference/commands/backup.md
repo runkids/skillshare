@@ -200,6 +200,7 @@ reason 说明 skillshare 当时要做什么：
 
 - target 中的常规文件和目录会被备份
 - merge 模式 target 中的逐个 skill symlink 会被**跳过**——它们指向你的 source（唯一的真实来源），本身已经是安全的。`skillshare sync` 会重新创建它们
+- 其他链接（例如你自己指向工作目录中 skill 的链接，或本地 skill 内部的链接）会**以链接形式**保留。链接指向的文件不会被复制，`restore` 会重新创建这些链接
 
 这意味着：
 - 在 merge 模式下：只有本地（非 symlink）的 skills 会被备份。被同步的 skills 存放在 source 中
@@ -217,7 +218,7 @@ reason 说明 skillshare 当时要做什么：
 |-----------|-------|------------------|
 | source 中的 `.gitignore` | 仅限 Git | Git 追踪的内容。被忽略的文件仍然存在于磁盘上 |
 | `config.yaml` 中的 `ignore:` | `sync` | `sync` 复制到 target 的文件（主要是 copy 模式）。参见 [sync](/docs/reference/commands/sync) |
-| Backup | 快照 | 仅限本地 target 内容——symlink 以及因此对应的 source 内容会被排除 |
+| Backup | 快照 | 仅限本地 target 内容——不会跟随 symlink，因此 source 内容会被排除 |
 
 因为 symlink 的 skills 不会被跟随，存放在 source skill 内部的重量级产物（模型权重、`.venv`、浏览器 profile、媒体文件）**永远不会**被复制进快照，无论 `.gitignore` 或 `ignore:` 是否提到它们。
 

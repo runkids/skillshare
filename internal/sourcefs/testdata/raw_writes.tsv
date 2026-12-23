@@ -67,6 +67,7 @@ internal/audit/rules_mutate.go	writeRulesFile	os.MkdirAll	filepath.Dir(path)	con
 internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
+internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
 internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup

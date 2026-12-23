@@ -200,6 +200,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 
 - target 안의 일반 파일과 디렉터리는 백업됩니다
 - merge-mode target의 skill별 symlink는 백업에서 **제외**됩니다 — source를 가리키는 symlink는 이미 안전한 단일 source of truth이기 때문입니다. `skillshare sync`가 이를 다시 생성합니다
+- 그 밖의 링크(작업 폴더의 skill로 직접 만든 링크, 로컬 skill 안의 링크)는 **링크 그대로** 보관됩니다. 링크가 가리키는 파일은 복사하지 않으며, `restore`가 링크를 다시 만듭니다
 
 이는 다음을 의미합니다.
 - merge mode: 로컬(symlink되지 않은) skill만 백업됩니다. 동기화된 skill은 source에 존재합니다
@@ -217,7 +218,7 @@ target에 symlink, skillshare 자체의 `.skillshare-manifest.json`, `.DS_Store`
 |-----------|-------|------------------|
 | `.gitignore` in your source | Git 전용 | Git이 추적하는 항목. 무시된 파일도 디스크에는 그대로 존재함 |
 | `ignore:` in `config.yaml` | `sync` | `sync`가 target에 복사하는 파일(주로 copy mode). [sync](/docs/reference/commands/sync) 참고 |
-| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink 및 그에 따른 source artifact는 제외됨 |
+| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink를 따라가지 않으므로 source artifact는 제외됨 |
 
 symlink된 skill은 따라가지 않으므로, source skill 안에 있는 무거운 아티팩트(모델 가중치, `.venv`, 브라우저 프로필, 미디어)는 `.gitignore`나 `ignore:`에 언급되었는지 여부와 관계없이 스냅샷에 **절대** 복사되지 않습니다.
 
