@@ -580,6 +580,11 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
+	// A skill is a plain copy, as a discovery install leaves it: commit and push
+	// stop at a repository inside the skills source. Only --track keeps one.
+	if err := removeAll(filepath.Join(destPath, ".git")); err != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to remove the clone's .git folder: %v", err))
+	}
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
