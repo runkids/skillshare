@@ -229,7 +229,7 @@ target が削除された、ホームが移動した、またはアカウント�
 
 ### Codex の信頼 {#codex-trust}
 
-Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。
+Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。hook を削除して後ろの hook の位置が変わる場合、同期は再び信頼が必要だと警告します。
 
 ```bash
 skillshare hooks sync --trust -g

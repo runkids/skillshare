@@ -244,6 +244,26 @@ func TestCodexTrustFollowsMovesAndLeavesOldTrust(t *testing.T) {
 	}
 }
 
+// Regression for #1546: removing a hook moved the next one up, where Codex no
+// longer trusts it, and the sync reported only success.
+func TestRemoveWarnsAboutCodexHooksThatMove(t *testing.T) {
+	e, _ := trustEnv(t)
+	save(t, e.service, Mutation{Name: "format", Entry: codexTrustEntry(t, "format")})
+	save(t, e.service, Mutation{Name: "guard", Entry: codexTrustEntry(t, "guard")})
+	trustNow(t, e.service)
+
+	last, err := e.service.PreviewMutation(Mutation{Name: "guard", Remove: true})
+	must(t, err)
+	if len(last.Warnings) != 0 {
+		t.Errorf("removing the last hook moves nothing, got %v", last.Warnings)
+	}
+	first, err := e.service.PreviewMutation(Mutation{Name: "format", Remove: true})
+	must(t, err)
+	if len(first.Warnings) != 1 || !strings.Contains(first.Warnings[0], "1 SessionStart hook ") || !strings.Contains(first.Warnings[0], "hooks sync --trust") {
+		t.Errorf("warnings = %v, want one that says the moved hook needs trust again", first.Warnings)
+	}
+}
+
 func TestCodexTrustReportsDisabled(t *testing.T) {
 	e, f := trustEnv(t)
 	save(t, e.service, Mutation{Name: "k", Entry: accountEntry(t, "codex")})

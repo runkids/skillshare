@@ -1057,6 +1057,9 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	f.after = after
+	if agent == "codex" {
+		warnMovedCodexHooks(p, path, root, s.ProjectRoot != "", doc, f.ops)
+	}
 	if len(f.ops) > 0 && p.state.NewFiles[path] && skeleton(agent, after) {
 		f.remove, f.after = true, nil
 		for _, key := range pl.order {
@@ -1284,4 +1287,40 @@ func droidInlineHooks(path string) (map[string]any, error) {
 		out[event] = items
 	}
 	return out, nil
+}
+
+// warnMovedCodexHooks names the events whose remaining hooks a removal moves up.
+// Codex keeps trust by position, so it stops running them until they are trusted
+// again, although nothing about them changed.
+func warnMovedCodexHooks(p *Plan, path, root string, project bool, doc *nativeDoc, ops []elementOp) {
+	gone := map[string]map[int]bool{}
+	for _, op := range ops {
+		if op.Value == nil {
+			if gone[op.Event] == nil {
+				gone[op.Event] = map[int]bool{}
+			}
+			gone[op.Event][op.Index] = true
+		}
+	}
+	for _, event := range sortedKeys(gone) {
+		first, moved := len(doc.events[event]), 0
+		for i := range doc.events[event] {
+			if gone[event][i] {
+				first = min(first, i)
+			} else if i > first {
+				moved++
+			}
+		}
+		if moved == 0 {
+			continue
+		}
+		how := "run 'skillshare hooks sync --trust', or review them in Codex /hooks"
+		if project {
+			how = "run 'skillshare hooks sync -p --trust', or review them in Codex /hooks"
+		}
+		if root != "" { // --trust leaves out hooks.projects
+			how = "review them in Codex /hooks"
+		}
+		p.Warnings = append(p.Warnings, fmt.Sprintf("Codex trusts a hook by its position, and %d %s %s in %s move up, so Codex may skip them until you trust them again: %s", moved, event, map[bool]string{true: "hook", false: "hooks"}[moved == 1], path, how))
+	}
 }
