@@ -168,3 +168,42 @@ func TestCheckDiff_RejectsUnsupportedCombinations(t *testing.T) {
 		result.AssertAnyOutputContains(t, want)
 	}
 }
+
+// Regression for #1626: a dry run of --all shows the skills it would skip for
+// local edits, as one of a single skill does, and says upstream is not checked.
+func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha", "beta")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "alpha", "SKILL.md"), "# my edit\n")
+
+	for _, tt := range []struct{ flag, alpha, beta string }{
+		{"", "would skip — local changes since install", "would update if changed upstream"},
+		{"--merge", "would merge upstream changes", "would update if changed upstream"},
+		{"--force", "would reinstall", "would reinstall"},
+	} {
+		args := []string{"update", "--all", "--dry-run"}
+		if tt.flag != "" {
+			args = append(args, tt.flag)
+		}
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertOutputContains(t, "Upstream was not checked")
+		for name, want := range map[string]string{"alpha": tt.alpha, "beta": tt.beta} {
+			row := ""
+			for _, line := range strings.Split(r.Stdout, "\n") {
+				if strings.Contains(line, name) {
+					row = line
+				}
+			}
+			if !strings.Contains(row, want) {
+				t.Errorf("%s: %s = %q, want %q", strings.Join(args, " "), name, row, want)
+			}
+		}
+	}
+
+	r := sb.RunCLI("update", "--all", "--dry-run", "--json")
+	r.AssertSuccess(t)
+	r.AssertOutputContains(t, "local changes since install")
+}

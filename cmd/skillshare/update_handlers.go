@@ -245,7 +245,8 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	modified := !uc.opts.force && meta.LocallyModified(skillPath, uc.follow)
 	if modified && !uc.opts.merge {
 		if uc.opts.dryRun {
-			printUpdateRow(ui.MarkWarn, skillName, "would skip — "+modifiedSkillReason, 0)
+			mark, action := skillPreview(uc.opts, true, false, "")
+			printUpdateRow(mark, skillName, action, 0)
 			fmt.Println()
 			ui.DryRun()
 			return updateResult{skipped: 1}, nil
@@ -263,12 +264,10 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
-		action := "would reinstall "
-		if modified {
-			action = "would merge upstream changes "
-		}
-		printUpdateRow(ui.MarkNone, skillName, action+from, 0)
+		mark, action := skillPreview(uc.opts, false, modified, " "+from)
+		printUpdateRow(mark, skillName, action, 0)
 		fmt.Println()
+		printUpstreamNotChecked(uc.opts)
 		ui.DryRun()
 		return updateResult{skipped: 1}, nil
 	}
