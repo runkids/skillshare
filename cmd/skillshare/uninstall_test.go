@@ -292,3 +292,35 @@ func TestResolveGroupSkills_GroupRoot(t *testing.T) {
 		})
 	}
 }
+
+func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
+	src := t.TempDir()
+	for _, dir := range []string{
+		"group/guide",
+		"group/.skillshare-guide.old.dnrfdebdvb94",
+		".skillshare-group.old.dnrfdebdvb94/guide",
+	} {
+		os.MkdirAll(filepath.Join(src, dir), 0755)
+		os.WriteFile(filepath.Join(src, dir, "SKILL.md"), []byte("---\nname: guide\n---\n"), 0644)
+	}
+
+	if rel, err := resolveNestedSkillDir(src, "guide", "source", sourcewalk.Options{}); err != nil || rel != "group/guide" {
+		t.Errorf("by name: got %q, %v; want group/guide", rel, err)
+	}
+	if rel, err := resolveNestedSkillDir(src, ".skillshare-guide.old.dnrfdebdvb94", "source", sourcewalk.Options{}); err != nil || rel != "group/.skillshare-guide.old.dnrfdebdvb94" {
+		t.Errorf("leftover by its own name: got %q, %v", rel, err)
+	}
+	const staged = "group/.skillshare-pack.old.dnrfdebdvb94"
+	writeSkill(t, filepath.Join(src, staged), "nested")
+	store := install.NewMetadataStore()
+	store.Entries[staged] = &install.MetadataEntry{Source: "./pack", Group: "group"}
+	if targets, err := resolveGroupSkills("group", src, store); err != nil || len(targets) != 1 || targets[0].name != "group/guide" {
+		t.Errorf("by group: got %d targets, %v; want 1", len(targets), err)
+	}
+	if targets, err := resolveUninstallByGlob("*", src, sourcewalk.Options{}); err != nil || len(targets) != 1 {
+		t.Errorf("by glob: got %d targets, %v; want 1", len(targets), err)
+	}
+	if names := countGroupSkills(filepath.Join(src, "group")); len(names) != 1 {
+		t.Errorf("group count: got %v, want guide", names)
+	}
+}
