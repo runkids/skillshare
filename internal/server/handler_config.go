@@ -209,7 +209,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := os.WriteFile(path, []byte(body.Raw), 0644); err != nil {
+	if err := config.WriteConfigFile(path, []byte(body.Raw)); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to write config: "+err.Error())
 		return
 	}

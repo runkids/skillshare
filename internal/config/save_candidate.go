@@ -79,6 +79,11 @@ func (c *SaveCandidate) Check() error {
 	return nil
 }
 
+// WriteConfigFile atomically replaces a config with already serialized data.
+func WriteConfigFile(path string, data []byte) error {
+	return (&SaveCandidate{path: path, Bytes: data}).write()
+}
+
 // Write atomically persists the already prepared Bytes without serializing again.
 // Resolving the destination keeps a symlinked config linked to its shared file.
 func (c *SaveCandidate) Write() error {

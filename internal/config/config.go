@@ -946,12 +946,6 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 func (c *Config) Save() error {
 	path := ConfigPath()
 
-	// Ensure directory exists
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
-	}
-
 	// fork patch: fold $HOME prefixes back to ~ so serialized paths are
 	// machine-agnostic (dotfiles-friendly). Opt-in via preserve_tilde_on_save.
 	// The in-memory config is left untouched; we marshal a shallow copy with
@@ -965,11 +959,7 @@ func (c *Config) Save() error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write config: %w", err)
-	}
-
-	return nil
+	return WriteConfigFile(path, data)
 }
 
 // cloneForSave returns a shallow copy of c with all path fields folded back to
