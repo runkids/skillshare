@@ -167,3 +167,24 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
 	}
 }
+
+// Through a leftover folder link the source's own files must not count as local
+// agents, which the diff offers to collect.
+func TestComputeAgentDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
+	src, target := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	writeTestFile(t, src, "a.md", "# A")
+	if err := os.Symlink(src, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	r := computeAgentDiff("claude", target, src, config.ResourceTargetConfig{Mode: "copy"}, nil)
+	if r.synced || r.localCount != 0 || r.syncCount != 1 || len(r.items) != 1 {
+		t.Errorf("want one change for the folder, got %+v", r)
+	}
+
+	var next diffNext
+	captureStdout(t, func() { renderDiffGroup(r, diffRenderOpts{}, &next, 10) })
+	if !next.agents {
+		t.Error("the change should suggest skillshare sync agents")
+	}
+}

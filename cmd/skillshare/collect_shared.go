@@ -56,7 +56,7 @@ type collectJSONOutput struct {
 	Duration   string            `json:"duration"`
 }
 
-func parseCollectOptions(args []string) collectOptions {
+func parseCollectOptions(args []string) (collectOptions, error) {
 	opts := collectOptions{}
 	for _, arg := range args {
 		switch arg {
@@ -69,12 +69,13 @@ func parseCollectOptions(args []string) collectOptions {
 		case "--json":
 			opts.jsonOutput = true
 		default:
-			if opts.targetName == "" && !strings.HasPrefix(arg, "-") {
-				opts.targetName = arg
+			if opts.targetName != "" || strings.HasPrefix(arg, "-") {
+				return opts, unknownArg(arg)
 			}
+			opts.targetName = arg
 		}
 	}
-	return opts
+	return opts, nil
 }
 
 func newCollectLogSummary(kind resourceKindFilter, scope string, opts collectOptions) collectLogSummary {

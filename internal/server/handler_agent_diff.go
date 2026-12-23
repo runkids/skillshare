@@ -21,6 +21,10 @@ import (
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
 
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
+	}
+
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		filtered = agents // invalid include/exclude: sync reports it

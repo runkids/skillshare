@@ -337,3 +337,20 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", items)
 	}
 }
+
+func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
+	source, target := t.TempDir(), filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(filepath.Join(source, "a.md"), []byte("# A"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if items := computeAgentTargetDiff("claude", target, source, config.ResourceTargetConfig{Mode: "copy"}, nil); len(items) != 1 || items[0].Action != "update" {
+		t.Errorf("agents: want one update, got %+v", items)
+	}
+	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, ""); len(items) != 1 || items[0].File != "target" {
+		t.Errorf("extras: want one update, got %+v", items)
+	}
+}
