@@ -273,6 +273,7 @@ internal/mcp/write.go	atomicWrite	os.Rename	file.Name(), path	plugin
 internal/memory/commit.go	commitNote	os.Rename	draft, path	extras
 internal/memory/commit.go	createExclusive	os.OpenFile	path	extras
 internal/memory/commit.go	createExclusive	os.Remove	path	extras
+internal/memory/commit.go	lockWrites	os.MkdirAll	state	config
 internal/memory/commit.go	removeNote	os.Remove	path	extras
 internal/memory/guidance_plan.go	commitGuidanceChange	os.MkdirAll	filepath.Dir(c.Path)	plugin
 internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
