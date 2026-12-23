@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "{file} からインストール中…",
   "install.fromConfig.installed": "{items} をインストールしました",
   "install.fromConfig.failed": "{count} 件失敗",
-  "install.fromConfig.failedHint": "ソースとアクセス権を確認して再試行してください。",
   "install.fromConfig.syncHint": "sync を実行してターゲットにリンクしてください。",
   "install.fromConfig.repos.one": "{count} 件の tracked リポジトリ",
   "install.fromConfig.repos.other": "{count} 件の tracked リポジトリ",

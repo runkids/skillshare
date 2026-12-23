@@ -99,7 +99,13 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			continue
 		}
 		dest := filepath.Join(runtime.sourcePath, filepath.FromSlash(c.Name))
-		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, store.GetByPath(c.Name), opts.SourceFollow)
+		entry := store.GetExact(c.Name)
+		if entry == nil && !install.IsGitRepo(dest) {
+			checks[i].Status = install.FrozenInstallFailed
+			reasons[c.Name] = install.ErrUnrecordedFolder.Error()
+			continue
+		}
+		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, entry, opts.SourceFollow)
 		// A git checkout is not covered by file hashes.
 		if checks[i].Status == install.FrozenMatch && install.IsGitRepo(dest) {
 			if dirty, err := git.IsDirty(dest); err != nil || dirty {

@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -13,6 +14,10 @@ import (
 	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
+
+// ErrUnrecordedFolder is why a folder stays where it is although the lockfile
+// pins a skill of that name: nothing says skillshare installed it.
+var ErrUnrecordedFolder = errors.New("no install record for this folder, so it may be your own and was left alone; rename it to keep it, or replace it with 'skillshare install -p --force'")
 
 // configSkillEntry pairs a SkillEntryDTO with its parsed Source.
 type configSkillEntry struct {
@@ -254,7 +259,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock := false
 		if _, err := os.Stat(destPath); err == nil {
-			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
+			// Exact, so a nested skill never borrows the record of a root namesake.
+			entry := store.GetExact(displayName)
+			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {
@@ -263,6 +270,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				if !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
+				continue
+			}
+			// No record is not an old record: the folder can be hand-written (#1586).
+			// A tracked checkout needs no record to say which commit it is at.
+			if !opts.Force && entry == nil && !(skill.Tracked && IsGitRepo(destPath)) && !dirIsEmpty(destPath) {
+				fail(displayName, ErrUnrecordedFolder)
 				continue
 			}
 			if opts.DryRun {

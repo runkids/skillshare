@@ -503,6 +503,7 @@ describe('UpdatePage', () => {
       installedRepoSkills: 3,
       skipped: 0,
       failed: [],
+      failures: [],
     });
 
     const user = userEvent.setup();
@@ -512,6 +513,30 @@ describe('UpdatePage', () => {
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
     expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
+    expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
+  });
+
+  // An entry whose folder exists is not listed as missing, so the result names it (#1586).
+  it('says why a config entry was not installed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      failed: ['notes'],
+      failures: [{ name: 'notes', error: 'no install record for this folder' }],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
   });
 
   it('lists skills deleted upstream and prunes them', async () => {
