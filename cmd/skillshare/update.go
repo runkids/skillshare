@@ -35,6 +35,7 @@ type updateOptions struct {
 
 // updateJSONOutput is the JSON representation for update --json output.
 type updateJSONOutput struct {
+	Warnings       []string         `json:"warnings,omitempty"`
 	Updated        int              `json:"updated"`
 	UpToDate       int              `json:"up_to_date,omitempty"`
 	Skipped        int              `json:"skipped"`
@@ -382,7 +383,7 @@ func cmdUpdate(args []string) error {
 	if len(targets) == 0 {
 		if opts.all {
 			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
+				return jsonWriteResult(&updateResult{resolveWarnings: resolveWarnings}, nil)
 			}
 			ui.UpdateSummary(ui.UpdateStats{})
 			return nil
@@ -392,6 +393,9 @@ func cmdUpdate(args []string) error {
 			noTargetsErr = fmt.Errorf("no skills found")
 		}
 		if opts.jsonOutput {
+			if len(resolveWarnings) > 0 {
+				noTargetsErr = fmt.Errorf("%w: %s", noTargetsErr, strings.Join(resolveWarnings, "; "))
+			}
 			return jsonWriteError(noTargetsErr)
 		}
 		return noTargetsErr
@@ -431,6 +435,7 @@ func cmdUpdate(args []string) error {
 		}
 		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
 		if opts.jsonOutput {
+			r.resolveWarnings = resolveWarnings
 			return jsonWriteResult(&r, updateErr)
 		}
 		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
@@ -453,6 +458,7 @@ func cmdUpdate(args []string) error {
 	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
 
 	if opts.jsonOutput {
+		batchResult.resolveWarnings = resolveWarnings
 		return jsonWriteResult(&batchResult, batchErr)
 	}
 	return batchErr
@@ -470,6 +476,7 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 		NewSkills: []checkNewSkill{},
 	}
 	if result != nil {
+		output.Warnings = result.resolveWarnings
 		output.Updated = result.updated
 		output.UpToDate = result.upToDate
 		output.Skipped = result.skipped
