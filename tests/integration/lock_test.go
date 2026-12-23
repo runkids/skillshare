@@ -438,6 +438,7 @@ func TestLock_InstallKeepsAHandMadeGitFolder(t *testing.T) {
 				}
 			}
 
+			sb.RunCLIInDir(other, "install", "-p", "--force", "--dry-run").AssertAnyOutputContains(t, "would replace this folder")
 			sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
 			if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.Contains(got, "# v1") || sb.FileExists(mine) {
 				t.Errorf("--force did not replace the folder with the locked skill:\n%s", got)
@@ -464,6 +465,30 @@ func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	if body := skillBody(t, other); !strings.Contains(body, "# v1") {
 		t.Fatalf("the locked skill was not installed:\n%s", body)
 	}
+}
+
+// A tracked entry whose folder is no checkout cannot be updated, so --force
+// clones it anew.
+func TestLock_ForceReplacesAnUnrecordedTrackedFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "--name", "team", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	dir := filepath.Join(other, ".skillshare", "skills", "_team")
+	mine := filepath.Join(dir, "mine.md")
+	sb.WriteFile(mine, "my notes\n")
+
+	sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "no install record")
+	if !sb.FileExists(mine) {
+		t.Fatal("install -p removed the user's file")
+	}
+	sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+	if sb.FileExists(mine) || !sb.FileExists(filepath.Join(dir, ".git")) {
+		t.Error("--force did not replace the folder with a checkout")
+	}
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
 }
 
 // The record follows a skill moved by hand, so its old path has none; there is

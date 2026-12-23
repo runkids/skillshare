@@ -545,6 +545,10 @@ describe('UpdatePage', () => {
     await user.click(screen.getByRole('button', { name: /retry/i }));
     await waitFor(() => expect(api.installFromConfig).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    vi.mocked(api.installFromConfig).mockRejectedValueOnce(new Error('server failed'));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('server failed')).toBeInTheDocument();
   });
 
   it('lists skills deleted upstream and prunes them', async () => {

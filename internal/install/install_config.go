@@ -243,12 +243,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	opts.ParseOptions = parseOpts
 
 	// ── Classify skills: tracked / plain (groupable vs singles) ──
-	var tracked []SkillEntryDTO
-	var plain []configSkillEntry
+	var tracked, plain []configSkillEntry
 
 	store := LoadMetadataOrNew(sourcePath)
 	moved := 0
+	sources := map[string]string{}
 	fail := func(name string, err error) {
+		// Git repeats the URL in its errors, with any token it holds.
+		_, redact := RedactRepoURL(sources[name])
+		if text := redact.Replace(err.Error()); text != err.Error() {
+			err = errors.New(text)
+		}
 		if !opts.Quiet {
 			ui.StepFail(name, err.Error())
 		}
@@ -263,6 +268,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 
 		displayName := skill.FullName()
+		sources[displayName] = skill.Source
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
@@ -290,7 +296,11 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			if opts.DryRun {
 				if !opts.Quiet {
-					ui.StepDone(displayName, "would move to locked commit "+shortHash(locked))
+					action := "would move to locked commit "
+					if fresh {
+						action = "would replace this folder with locked commit "
+					}
+					ui.StepDone(displayName, action+shortHash(locked))
 				}
 				continue
 			}
@@ -331,7 +341,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Locked = locked != ""
 
 		if skill.Tracked {
-			tracked = append(tracked, skill)
+			tracked = append(tracked, configSkillEntry{dto: skill, fresh: fresh})
 		} else {
 			plain = append(plain, configSkillEntry{dto: skill, source: source, relock: relock, fresh: fresh})
 		}
@@ -340,7 +350,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	groups, singles := groupConfigSkillsByRepo(plain)
 
 	// ── Phase 1: tracked repos (unchanged — each does its own clone+discover) ──
-	for _, skill := range tracked {
+	for _, e := range tracked {
+		skill := e.dto
 		groupDir, bareName := skill.EffectiveParts()
 		displayName := skill.FullName()
 
@@ -353,7 +364,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Branch = skill.Branch
 		source.Commit = opts.Lock.CommitFor(displayName, skill.Source)
 
-		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, opts)
+		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, e.optsFor(opts))
 		if installed.err != nil {
 			fail(displayName, installed.err)
 			continue
