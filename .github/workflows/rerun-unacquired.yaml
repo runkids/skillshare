@@ -15,10 +15,12 @@ permissions:
 
 jobs:
   rerun:
-    # Fork pull requests too: this checks out none of their code.
+    # Fork pull requests too: this checks out none of their code. Approving a
+    # fork's run already counts as an attempt, so theirs may have one more.
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.run_attempt < 3
+      github.event.workflow_run.run_attempt <
+      (github.event.workflow_run.head_repository.full_name == github.repository && 3 || 4)
     runs-on: ubuntu-latest
     steps:
       - name: Re-run a job no runner picked up
