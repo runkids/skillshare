@@ -143,17 +143,20 @@ func (s *Set) MatchingPaths(rule string) []string {
 }
 
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
-// for arg, and the items arg names. A glob names no item and is written as
-// typed. A name is written as typed when that line matches the items it names;
+// for arg, and the items arg names. A glob or a folder names no item and is
+// written as typed; enable also removes the "/" form of a folder. A name is written as typed when that line matches the items it names;
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
 // Enable also removes each item's relPath line, which the TUI and dashboard
-// write, in both forms: `move` keeps the "/" of a line it renames, so a
-// top-level item disabled as "/tdd" and then moved is disabled as "/new/tdd".
+// write, in both forms: `move` keeps the "/" of a line it renames, and adds
+// one to a path that it moves to the top level.
 func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
+		if enable && !strings.HasPrefix(arg, "/") && !strings.ContainsAny(arg, "*?[!") {
+			return []string{arg, "/" + arg}, nil
+		}
 		return []string{arg}, nil
 	}
 	line := arg
