@@ -84,7 +84,7 @@ backup:
   max_size_mb: 1000  # default 500
 ```
 
-The newest snapshot is always kept, even when it is older than 30 days or alone exceeds the size cap — you are never left without a restore point.
+The newest snapshot is always kept, even when it is older than 30 days or alone exceeds the size cap — you are never left without a restore point. All target backups from one `sync` share a snapshot, so the limits never remove some of them before the sync replaces files.
 
 This same policy runs automatically after every `sync`, so `--cleanup` is only needed to prune on demand.
 

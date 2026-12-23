@@ -137,7 +137,7 @@ These two safety mechanisms protect different things:
 | **Location** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` (skills), `.../trash/agents/` (agents) |
 | **Triggered by** | `sync`, `target remove` | `uninstall` |
 | **Restore with** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **Auto-cleanup** | manual (`backup --cleanup`) | 7 days |
+| **Auto-cleanup** | after each `sync` (10 snapshots, 30 days, 500 MB) | 7 days |
 
 ## Options
 

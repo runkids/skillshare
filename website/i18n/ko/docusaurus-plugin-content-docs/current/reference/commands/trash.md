@@ -136,7 +136,7 @@ skillshare trash agents empty
 | **위치** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`(skill), `.../trash/agents/`(agent) |
 | **트리거** | `sync`, `target remove` | `uninstall` |
 | **복원 방법** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **자동 정리** | 수동(`backup --cleanup`) | 7일 |
+| **자동 정리** | 매 `sync` 이후 (스냅샷 10개, 30일, 500 MB) | 7일 |
 
 ## 옵션
 

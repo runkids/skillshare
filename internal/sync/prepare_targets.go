@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -52,6 +53,12 @@ func errNoBackup(err error) error {
 // BackupTargets snapshots folders before execution. A failure is a warning, and
 // is also returned for the sync that follows.
 func BackupTargets(targets map[string]config.TargetConfig, skills, agents bool, opts BackupTargetsOptions) ([]string, BackupFailures) {
+	return backupTargetsAt(time.Now(), targets, skills, agents, opts)
+}
+
+// backupTargetsAt puts every folder in the snapshot of one time. Retention
+// always keeps the newest snapshot, so it cannot remove part of this run's.
+func backupTargetsAt(at time.Time, targets map[string]config.TargetConfig, skills, agents bool, opts BackupTargetsOptions) ([]string, BackupFailures) {
 	var warnings []string
 	failed := BackupFailures{Skills: map[string]error{}, Agents: map[string]error{}}
 	dir := opts.Dir
@@ -59,7 +66,7 @@ func BackupTargets(targets map[string]config.TargetConfig, skills, agents bool, 
 		skills = false
 	}
 	snapshot := func(failures map[string]error, name, entry, path, source string) {
-		if _, err := backup.CreateInDir(dir, entry, path, source); err != nil {
+		if _, err := backup.CreateInDirAt(dir, entry, path, source, at); err != nil {
 			failures[name] = err
 			warnings = append(warnings, "backup failed for "+entry+": "+err.Error())
 		}
