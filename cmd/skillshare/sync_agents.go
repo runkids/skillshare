@@ -99,7 +99,7 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 		var dir string
 		for _, at := range agentTargets {
 			entryName := at.name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+			bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", entryName, bErr)
 				backupErrs[at.name] = bErr
@@ -254,7 +254,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 				continue
 			}
 			entryName := entry.Name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, agentPath, projCfg.EffectiveAgentsSource(projectRoot))
+			bp, bErr := backup.CreateInDirAt(backupDir, entryName, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start)
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", entryName, bErr)
 				backupErrs[entry.Name] = bErr
