@@ -215,7 +215,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		if h, ok := hosts[target]; ok {
 			return h
 		}
-		h := s.sharedHost(ctx, target)
+		// The plugins of a check share one read, so it covers every package. Any other request
+		// looks up only the packages it names.
+		var names []string
+		if s.reads.hosts == nil {
+			names = slices.Clone(r.Names)
+			if r.Name != "" {
+				names = append(names, r.Name)
+			}
+		}
+		ids := d.boundIDs(target, names...)
+		if r.Action == "import" && r.From == target {
+			ids = append(ids, r.Plugin)
+		}
+		h := s.sharedHost(ctx, target, ids)
 		hosts[target] = h
 		return h
 	}

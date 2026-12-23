@@ -77,6 +77,7 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := map[string][]Installed{"claude": {}, "codex": {}}
+	markets := []map[string]string{}
 	failCodex := true
 	mutations := 0
 	runner := func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
@@ -93,15 +94,21 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 			}
 			return json.Marshal(installed[bin])
 		}
+		if strings.HasPrefix(joined, "plugin list --marketplace ") {
+			return codexListOf(installed[bin], args[3])
+		}
 		if joined == "plugin marketplace list --json" {
 			if bin == "codex" {
-				return []byte(`{"marketplaces":[]}`), nil
+				return json.Marshal(map[string]any{"marketplaces": markets})
 			}
 			return []byte(`[]`), nil
 		}
 		mutations++
 		if bin == "codex" && failCodex {
 			return nil, fmt.Errorf("offline")
+		}
+		if bin == "codex" && args[1] == "marketplace" && args[2] == "add" {
+			markets = append(markets, map[string]string{"name": filepath.Base(args[3]), "root": args[3]})
 		}
 		if len(args) > 2 && (args[1] == "install" || args[1] == "add") {
 			installed[bin] = append(installed[bin], Installed{ID: args[2], PluginID: args[2], Installed: true, Enabled: true, Scope: "user"})
@@ -182,7 +189,7 @@ func TestSyncSelectionDoesNotToggleNativeEnabledState(t *testing.T) {
 		if strings.Contains(joined, "--help") {
 			return []byte("--json"), nil
 		}
-		if joined == "plugin list --json" {
+		if joined == "plugin list --marketplace market --json" {
 			if installed {
 				return []byte(`{"installed":[{"pluginId":"demo@market","installed":true,"enabled":false}],"available":[]}`), nil
 			}
@@ -664,6 +671,21 @@ type fakeAgents struct {
 	// marketInfo adds fields to a marketplace's entry in the native list, such as
 	// where it was added from.
 	marketInfo map[string]map[string]map[string]any
+	// catalogReads counts Codex lists that read its remote catalog; failScoped fails the
+	// lists of one marketplace.
+	catalogReads int
+	failScoped   error
+}
+
+// codexListOf answers `codex plugin list --marketplace market --json`.
+func codexListOf(installed []Installed, market string) ([]byte, error) {
+	items := []Installed{}
+	for _, i := range installed {
+		if marketOf(i.ID) == market || marketOf(i.PluginID) == market {
+			items = append(items, i)
+		}
+	}
+	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
 }
 
 func (f *fakeAgents) market(bin string) map[string]string {
@@ -695,7 +717,13 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 		case strings.Contains(command, "--help"):
 			return []byte("--json --scope upgrade"), nil
 		case command == "plugin list --json" && bin == "codex":
-			return json.Marshal(map[string]any{"installed": f.installed[bin], "available": []any{}})
+			f.catalogReads++
+			return json.Marshal(map[string]any{"installed": append([]Installed{}, f.installed[bin]...), "available": []any{}})
+		case strings.HasPrefix(command, "plugin list --marketplace ") && bin == "codex":
+			if f.failScoped != nil {
+				return nil, f.failScoped
+			}
+			return codexListOf(f.installed[bin], args[3])
 		case command == "plugin list --json" && bin == "omp":
 			// omp plugin list --json: npm/link plugins, then marketplace summaries per scope.
 			npm, market := []map[string]any{}, []map[string]any{}

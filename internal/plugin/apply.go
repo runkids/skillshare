@@ -245,7 +245,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	}
 	if (c.Action == "remove" || c.Action == "uninstall") && b.Source != "" {
 		// Removed natively already: only the marketplace Skillshare registered is left.
-		if h := s.host(ctx, c.Target); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
+		if h := s.boundHost(ctx, c.Target, b.ID); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
 			return s.removeMarketplace(ctx, c.Target, *b)
 		}
 	}
@@ -274,7 +274,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	if _, err := s.run(ctx, c.Target, args...); err != nil {
 		return err
 	}
-	h := s.host(ctx, c.Target)
+	h := s.boundHost(ctx, c.Target, b.ID)
 	if h.Error != "" {
 		return fmt.Errorf("native operation completed but verification failed: %s", h.Error)
 	}

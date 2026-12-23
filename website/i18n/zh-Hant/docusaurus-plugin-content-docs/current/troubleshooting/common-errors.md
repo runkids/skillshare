@@ -742,6 +742,17 @@ skillshare install <repo> --kind agent --all --force
 1. 在那台機器上安裝 Codex app 或 Codex CLI。
 2. 如果 Codex 裝在其他地方，在啟動 Skillshare 的環境（例如排程工作）把 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) 設成它的路徑。這個設定只留在那台機器，不會影響和其他作業系統共用的 config。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因：** Agent CLI 的單次呼叫超過 3 分鐘，Skillshare 就會停止它。如果是 Codex，可能是在下載 plugin 目錄：快取超過三小時後，`codex plugin list` 會重新下載整份目錄，而中途停止的下載不會留下任何快取。
+
+新增、同步、檢查、更新和移除 plugin 都不會讀取這份目錄，除非這次涉及的 plugin 來自 Codex 自己的 `openai-curated-remote` marketplace，或是 Codex 無法逐一列出 marketplace。`plugin list`、`plugin inspect`、plugin TUI 的清單與匯入畫面，以及 dashboard 的 Plugins 頁面也會顯示在 Skillshare 之外安裝的 plugin，所以仍會讀取。
+
+**解決方法：**
+
+1. 如果是 Codex，在終端機執行 `codex plugin list --json` 並等它跑完，在那裡沒有時間限制。如果是 Codex 帳號，請先把 `CODEX_HOME` 設為該帳號的資料夾，因為每個帳號各有一份目錄快取。接著在三小時內重試。如果終端機裡沒有 `codex` 指令，請用完整路徑執行 Codex 桌面應用程式內附的 CLI，位置請見 [Skillshare 搜尋的位置](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
+2. 如果是其他 Agent，在終端機執行它的 CLI，看它在等什麼。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 本機已有匯入記錄，但原生 marketplace 已取消註冊。Skillshare 會略過操作；匯入記錄本身不是經過審查的重裝來源。請在原生客戶端中還原 marketplace，並安裝或更新套件。如果需要重新綁定，請使用宣告的套件名稱匯入本機 ID。也可以移除該 Agent 的綁定，再從原始碼新增。另一台機器若沒有本機記錄，會顯示需要匯入，sync 會略過；請先原生安裝，再使用宣告的套件名稱匯入本機 ID。若是 Claude 或 Codex plugin，也可以改為[共用其原生 ID](/docs/reference/commands/plugin#native-ids)，讓 sync 在每台機器上安裝。

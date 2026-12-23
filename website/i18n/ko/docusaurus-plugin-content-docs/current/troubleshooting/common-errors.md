@@ -742,6 +742,17 @@ skillshare install <repo> --kind agent --all --force
 1. 해당 머신에 Codex app 또는 Codex CLI를 설치하세요.
 2. Codex가 다른 곳에 있다면 Skillshare를 시작하는 환경(예: 예약 작업)에서 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)를 그 경로로 설정하세요. 이 설정은 해당 머신에만 남으므로 다른 OS와 공유하는 config에는 영향을 주지 않습니다.
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**Cause:** Skillshare는 Agent CLI 호출이 3분을 넘으면 중단합니다. Codex라면 플러그인 카탈로그 다운로드가 원인일 수 있습니다. 캐시가 3시간보다 오래되면 `codex plugin list`가 카탈로그 전체를 다시 다운로드하며, 중간에 멈춘 다운로드는 아무것도 저장하지 않습니다.
+
+플러그인 추가, sync, check, update, 제거는 이 카탈로그를 읽지 않습니다. 단, 대상 플러그인 중에 Codex 자체의 `openai-curated-remote` marketplace에서 온 것이 있거나 Codex가 marketplace를 하나씩 나열하지 못하는 경우는 예외입니다. `plugin list`, `plugin inspect`, 플러그인 TUI의 목록과 가져오기 화면, dashboard의 Plugins 페이지는 Skillshare 밖에서 설치된 항목도 표시하므로 계속 카탈로그를 읽습니다.
+
+**Solutions:**
+
+1. Codex라면 터미널에서 `codex plugin list --json`을 실행하고 끝날 때까지 기다리세요. 터미널에서는 시간 제한이 없습니다. Codex 계정이라면 카탈로그 캐시가 계정마다 따로 있으므로 먼저 `CODEX_HOME`을 해당 폴더로 설정하세요. 그런 다음 3시간 안에 다시 시도하세요. 터미널에 `codex` 명령이 없으면 Codex 데스크톱 앱에 포함된 CLI를 전체 경로로 실행하세요. 위치는 [Skillshare가 검색하는 위치](/docs/reference/appendix/environment-variables#skillshare_codex_cli)에 있습니다.
+2. 다른 Agent라면 터미널에서 해당 CLI를 실행해 무엇을 기다리는지 확인하세요.
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요. Claude 또는 Codex plugin은 대신 [네이티브 ID를 공유](/docs/reference/commands/plugin#native-ids)하면 sync가 각 머신에 설치합니다.

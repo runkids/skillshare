@@ -779,6 +779,17 @@ skillshare install <repo> --kind agent --all --force
 1. Install the Codex app or the Codex CLI on that machine.
 2. If Codex is somewhere else, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) to its path in the environment that starts Skillshare, such as the scheduled job. It stays on that machine, so a config shared with another OS is not affected.
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**Cause:** Skillshare stops an Agent CLI call after 3 minutes. For Codex, the reason can be its plugin catalog: `codex plugin list` downloads all of it again when the cached copy is more than three hours old, and a stopped download saves nothing.
+
+Adding, syncing, checking, updating and removing plugins do not read that catalog, unless one of the plugins involved comes from Codex's own `openai-curated-remote` marketplace or Codex cannot list its marketplaces one at a time. `plugin list`, `plugin inspect`, the plugin TUI's list and import screens, and the dashboard's Plugins page still read it, because they show what is installed outside Skillshare too.
+
+**Solutions:**
+
+1. For Codex, run `codex plugin list --json` in a terminal and let it finish; it has no time limit there. For a Codex account, set `CODEX_HOME` to its folder first, because each account keeps its own copy of the catalog. Then try again within three hours. If the terminal has no `codex` command, use the full path of the CLI in the Codex desktop app; [the places Skillshare searches](/docs/reference/appendix/environment-variables#skillshare_codex_cli) list it.
+2. For another Agent, run its CLI in a terminal to see what it is waiting for.
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 **Cause:** This machine has a local import receipt, but its native marketplace is no longer registered. Skillshare skips the operation; a receipt is not a reviewed reinstall source.
