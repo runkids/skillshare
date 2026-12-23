@@ -1094,11 +1094,9 @@ func TestRexHerdrDiscovery(t *testing.T) {
 	writePluginFile(t, root, "mods/acme.test/main.js", "// mod")
 	writePluginFile(t, root, "mods/other/main.js", "// mod")
 	writePluginFile(t, root, "c.lua", "return {setup=function() end}")
-	for _, valid := range []bool{true, false} {
-		manifest := "invalid"
-		if valid {
-			manifest = "id = \"acme.test\"\nname = \"T\"\nversion = \"1\"\nconfig = \"c.lua\"\n"
-		}
+	const valid = "id = \"acme.test\"\nname = \"T\"\nversion = \"1\"\nconfig = \"c.lua\"\n"
+	const refused = valid + "[[build]]\nrun = [\"make\"]\n"
+	for _, manifest := range []string{valid, "invalid", refused} {
 		writePluginFile(t, root, "rex-plugin.toml", manifest)
 		d, err := discoverRoot(root, "owner/multi")
 		if err != nil {
@@ -1115,8 +1113,21 @@ func TestRexHerdrDiscovery(t *testing.T) {
 			}
 		}
 		c, err := updateCandidate(d, "acme.test", "rex")
-		if (err == nil) != valid || valid && c.pathFor("rex") != "." {
+		if (err == nil) != (manifest == valid) || manifest == valid && c.pathFor("rex") != "." {
 			t.Errorf("rex: %+v %v", c, err)
+		}
+		if manifest == refused {
+			info := c.TargetInfo["rex"]
+			if info.ProblemKey != "plugins.problem.rexScripts" || info.Problem == "" {
+				t.Errorf("missing Rex refusal: %+v", info)
+			}
+			s, _, _ := rexRecordTestService(t)
+			home := t.TempDir()
+			t.Setenv("HERDR_APP_HOME", home)
+			applyPluginRequest(t, s, Request{Action: "add", Plugin: "acme.test", Source: root, Targets: []string{"herdr-app"}})
+			if got, err := os.ReadFile(filepath.Join(home, "mods/acme.test/main.js")); err != nil || string(got) != "// mod" {
+				t.Errorf("installed mod = %q, %v", got, err)
+			}
 		}
 	}
 }

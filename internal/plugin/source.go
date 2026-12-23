@@ -367,7 +367,7 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 func rootManifestCandidates(root, entry string, c Candidate) []Candidate {
 	c.Path = "."
 	candidates := []Candidate{c}
-	if len(c.Targets) == 1 && c.Targets[0] == "rex" {
+	if _, rex := c.TargetInfo["rex"]; rex && len(c.TargetInfo) == 1 {
 		for _, mod := range herdrCandidates(root, entry) {
 			if mod.Name == c.Name {
 				mergeCatalogPath(&candidates[0], mod, "herdr-app")
