@@ -482,6 +482,7 @@
   "doctor.check.cli_version": "Versão da CLI",
   "doctor.check.duplicate_skills": "Skills Duplicadas",
   "doctor.check.duplicate_installs": "Instalações duplicadas",
+  "doctor.check.leftover_folders": "Pastas residuais",
   "doctor.duplicates.twice": "Instalada duas vezes · de {repo}",
   "doctor.duplicates.more": "Instalada várias vezes · de {repo}",
   "doctor.duplicates.summary.one": "{count} skill está instalado mais de uma vez a partir do mesmo repo e caminho",

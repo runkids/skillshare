@@ -123,6 +123,7 @@ Version
 | Agents | Agents source ディレクトリが存在すること（設定されている場合） |
 | Skillignore | `.skillignore`（および `.skillignore.local`）の有効なパターンと、無視されている Skill 数 |
 | Source link | skills source 直下にあるシンボリックリンクまたは Windows ジャンクションごとに 1 行。[`follow_source_links`](../targets/configuration.md#follow_source_links) がオフ（デフォルト）の場合: info として `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。オンの場合: info として `followed as a directory (follow_source_links)`、または警告として `not followed: <reason>`（リンク先がない、source のルートまたはその親、sync target との重なり） |
+| Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
 | Links | システムがシンボリックリンクを作成できること |
 | Git | リポジトリの状態と remote の設定 |
 

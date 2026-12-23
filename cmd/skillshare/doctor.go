@@ -334,6 +334,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkAgentsSource(cfg, result)
 	checkSkillignore(result, stats)
 	checkUndeclaredSourceLinks(cfg.EffectiveSkillsSource(), walk, result)
+	checkLeftovers(cfg.EffectiveSkillsSource(), walk, isProject, result)
 	checkSymlinkSupport(result)
 	checkTheme(result)
 

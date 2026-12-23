@@ -482,6 +482,7 @@
   "doctor.check.cli_version": "Version CLI",
   "doctor.check.duplicate_skills": "Skills en double",
   "doctor.check.duplicate_installs": "Installations en double",
+  "doctor.check.leftover_folders": "Dossiers résiduels",
   "doctor.duplicates.twice": "Installé deux fois · depuis {repo}",
   "doctor.duplicates.more": "Installé plusieurs fois · depuis {repo}",
   "doctor.duplicates.summary.one": "{count} skill est installé plusieurs fois depuis le même dépôt et chemin",
