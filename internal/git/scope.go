@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -591,9 +592,11 @@ func snapshotConfig(path string) (put func() (replaced bool, err error), err err
 // about them before staging a root-scope repo. The walk prunes at each match and
 // skips .git / .git.disabled internals; results are sorted. Repos that git
 // ignores and does not track (such as tracked skill repos in the managed
-// .gitignore block) are left out, because staging never adds them.
-func NestedRepos(dir string) ([]string, error) {
+// .gitignore block) are left out, because staging never adds them, and so are
+// the leftover staging folders in skills that SourcePathspec excludes.
+func NestedRepos(dir, skills string) ([]string, error) {
 	root := filepath.Clean(dir)
+	leftovers := untrackedLeftovers(root, skills)
 	found := make([]string, 0)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || !d.IsDir() {
@@ -607,7 +610,7 @@ func NestedRepos(dir string) ([]string, error) {
 		}
 		if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
 			rel, _ := filepath.Rel(root, path)
-			if !IsIgnoredUntracked(root, rel) {
+			if !slices.Contains(leftovers, rel) && !IsIgnoredUntracked(root, rel) {
 				found = append(found, rel)
 			}
 			return filepath.SkipDir // don't descend into a nested repo

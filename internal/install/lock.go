@@ -181,8 +181,10 @@ func fetchLockedCommit(repoPath, sha string, extraEnv []string) (string, error) 
 // are not on its branch any more either; the branch's reflog and the refs a
 // locked install leaves tell them from the user's. A merge counts only when its
 // result differs from what git makes of its parents, as after a conflict the
-// user resolved. A repository that cannot say counts as having some.
-func HasOwnCommits(repoPath string, extraEnv []string) bool {
+// user resolved. installed is the commit on record for the copy, "" if none: a
+// copy installed at a pinned commit is on no branch that would name it. A
+// repository that cannot say counts as having some.
+func HasOwnCommits(repoPath, installed string, extraEnv []string) bool {
 	branch, err := currentBranch(repoPath)
 	if err != nil {
 		return true
@@ -209,6 +211,9 @@ func HasOwnCommits(repoPath string, extraEnv []string) bool {
 		if err == nil && strings.Trim(cloned, "0") != "" {
 			reflog = append(reflog, cloned)
 		}
+	}
+	if installed != "" && hasCommitLocally(repoPath, installed) {
+		reflog = append(reflog, installed)
 	}
 	for _, rev := range append(reflog, upstream) {
 		known.WriteString("^" + rev + "\n")
@@ -246,7 +251,8 @@ func gitOutput(repoPath string, args ...string) (string, error) {
 
 // relockGitRepo moves an installed git checkout (tracked repo, or a skill that
 // is a whole repo) to the locked commit, behind the same audit gate as update.
-func relockGitRepo(repoPath, sha string, opts InstallOptions) error {
+// installed is the commit on record for it.
+func relockGitRepo(repoPath, sha, installed string, opts InstallOptions) error {
 	before, err := getGitFullHash(repoPath)
 	if err != nil || before == "" {
 		return fmt.Errorf("cannot read the current commit of %s", repoPath)
@@ -258,7 +264,7 @@ func relockGitRepo(repoPath, sha string, opts InstallOptions) error {
 			return err
 		}
 		// Asked after the fetch: commits the locked one contains are not lost.
-		if !opts.Force && HasOwnCommits(repoPath, authEnv) {
+		if !opts.Force && HasOwnCommits(repoPath, installed, authEnv) {
 			return errOwnCommits
 		}
 		if err := gitResetHard(repoPath, target); err != nil {

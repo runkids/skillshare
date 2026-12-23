@@ -23,6 +23,7 @@ import { folderOf, formatTrackedRepoName } from '../../lib/resourceNames';
 import { useI18n, useT, plural } from '../../i18n';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
+import { useSaveShortcut } from '../instructions/useSaveShortcut';
 import MarkdownView from '../MarkdownView';
 import PageHeader from '../PageHeader';
 import SegmentedControl from '../SegmentedControl';
@@ -173,15 +174,14 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     else onBack();
   };
 
+  useSaveShortcut(requestSave);
+
   // Re-registered every render so the handler sees current state
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
-      if (mod && k === 's') {
-        e.preventDefault();
-        requestSave();
-      } else if (mod && k === 'p') {
+      if (mod && k === 'p') {
         e.preventDefault();
         setPane((p) => (p === 'edit' ? 'split' : p === 'split' ? 'preview' : 'edit'));
       } else if (e.key === 'Escape' && !reviewing && leaveTo === null) {

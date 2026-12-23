@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit,但你修改过的 Skill 不会被移动。参见[锁定文件](./project-skills.md#lockfile)。
+已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit。你修改过的 Skill,以及没有安装记录的文件夹(例如你自己编写的 Skill),都会保持原样,参见[锁定文件](./project-skills.md#lockfile)。
 
 ### 自动协调
 

@@ -205,7 +205,7 @@ skills:
 - `tracked: true`: `--track` でインストールされた（`.git/` が保持された git リポジトリ）ことを示します。誰かが `skillshare install -p` を実行すると、tracked skill は完全な git 履歴とともに clone されるため、`skillshare update` が正しく機能します。
 - `group`: サブディレクトリのパス（インストール時の `--into` に対応）。
 
-ランタイムメタデータ（インストール時刻、ファイルハッシュ、コミット SHA）は `.skillshare/skills/.metadata.json` に別途保存されます — このファイルは自動管理され、gitignore されます。このルールができる前にコミットしてしまったプロジェクトでは、一度 `git rm --cached .skillshare/skills/.metadata.json` を実行して追跡を止めてください。
+ランタイムメタデータ（インストール時刻、ファイルハッシュ、コミット SHA）は `.skillshare/skills/.metadata.json` に別途保存されます — このファイルは自動管理され、gitignore されます。このルールができる前にコミットしてしまったプロジェクトでは、一度 `git rm --cached .skillshare/skills/.metadata.json` を実行して追跡を止めてください。その変更を pull したチームメイトの手元からはこのファイルが消えるため、インストール済み skill のフォルダーを削除してから `skillshare install -p` を実行し、再インストールして記録を作り直してください。
 
 :::tip ポータブルな Skill マニフェスト
 `config.yaml` は宣言的な skill マニフェストです。プロジェクトでは、これを git にコミットすれば、誰でも `skillshare install -p && skillshare sync` を実行できます。Global mode では、`.metadata.json` がマニフェストとして機能します。グローバル config は git 経由で共有する必要がないためです。
@@ -241,7 +241,7 @@ skills:
 
 Tracked リポジトリも固定されます。固定されたコミットにリセットされますが、ブランチ上には留まるため、`skillshare update` は引き続き pull できます。`config.yaml` 内の skill の `source` が一致しなくなると、固定は無視されます。ローカルパスの source にはコミットがなく、固定されません。
 
-固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、またはリポジトリ全体からインストールした skill）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。
+固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、またはリポジトリ全体からインストールした skill）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
 
 以前のバージョンの skillshare でインストールした skill にはコミットが記録されていません。次に更新または再インストールしたときに固定されます。
 

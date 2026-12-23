@@ -5,6 +5,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
+	"skillshare/internal/utils"
 )
 
 // AgentTarget is one target an agent sync run visits.
@@ -106,6 +107,10 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		return res
 	}
 
+	if res.SyncErr = checkSourceApart(t.Path, opts.Source, mode == "symlink"); res.SyncErr != nil {
+		return res
+	}
+
 	var result *AgentSyncResult
 	outputExt := ""
 	if spec != nil {
@@ -125,6 +130,12 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	}
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
+
+	// In a dry run a target that left symlink mode is still a link to the
+	// source, and nothing in it is an orphan. Pruning the source is never right.
+	if utils.SameDir(t.Path, opts.Source) {
+		return res
+	}
 
 	// Prune even when the source is empty so uninstall-all clears previously
 	// synced target entries, matching skills.

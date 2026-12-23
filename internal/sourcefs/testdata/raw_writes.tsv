@@ -375,9 +375,9 @@ internal/server/handler_skill_content.go	writeFileAtomic	os.Remove	tmpPath	agent
 internal/server/handler_skill_content.go	writeFileAtomic	os.Rename	tmpPath, path	agents
 internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.Remove	ignorePath	source-unmigrated
 internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.WriteFile	ignorePath	source-unmigrated
-internal/skillignore/write.go	AddPattern	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
-internal/skillignore/write.go	AddPattern	os.WriteFile	filePath	source-unmigrated
-internal/skillignore/write.go	RemovePattern	os.WriteFile	filePath	source-unmigrated
+internal/skillignore/write.go	AddPatterns	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
+internal/skillignore/write.go	AddPatterns	os.WriteFile	filePath	source-unmigrated
+internal/skillignore/write.go	RemovePatterns	os.WriteFile	filePath	source-unmigrated
 internal/skillserve/edit.go	(*service).check	os.MkdirTemp	""	tmp
 internal/skillserve/edit.go	(*service).check	os.RemoveAll	tmp	tmp
 internal/skillserve/edit.go	writeCopy	os.MkdirAll	filepath.Dir(path)	tmp
@@ -388,7 +388,6 @@ internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
 internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
-internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.WriteFile	tgtFile	target
@@ -514,8 +513,6 @@ internal/sync/sync.go	copyDirectoryWithState	os.MkdirAll	dstPath	source-unmigrat
 internal/sync/sync.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/sync/sync.go	createPendingDirs	os.MkdirAll	dir	target
 internal/sync/sync.go	ensureRealTargetDir	os.MkdirAll	targetPath	target
-internal/sync/sync.go	ensureRealTargetDir	os.MkdirAll	targetPath	target
-internal/sync/sync.go	ensureRealTargetDir	os.Remove	targetPath	target
 internal/sync/sync.go	mergeDirectories	os.MkdirAll	dstPath	source-unmigrated
 internal/sync/sync.go	replaceWithLink	os.Remove	path	target
 internal/sync/sync.go	replaceWithLink	os.RemoveAll	parked	target
@@ -523,6 +520,8 @@ internal/sync/sync.go	replaceWithLink	os.Rename	parked, path	target
 internal/sync/sync.go	replaceWithLink	os.Rename	path, parked	target
 internal/sync/target_naming_migration.go	selectActiveTargetNameForSync	os.Rename	legacyPath, desiredPath	target
 internal/sync/target_naming_migration.go	selectActiveTargetNameForSync	os.Rename	desiredPath, legacyPath	target
+internal/sync/target_root.go	leaveSymlinkMode	os.MkdirAll	path	target
+internal/sync/target_root.go	leaveSymlinkMode	os.Remove	path	target
 internal/testutil/git_helpers.go	SeedRemoteBranch	os.MkdirAll	filepath.Dir(full)	test-helper
 internal/testutil/git_helpers.go	SeedRemoteBranch	os.WriteFile	full	test-helper
 internal/testutil/testutil.go	(*Sandbox).CreateNestedSkill	os.MkdirAll	skillDir	test-helper

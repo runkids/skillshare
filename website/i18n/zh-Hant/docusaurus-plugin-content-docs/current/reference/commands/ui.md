@@ -103,7 +103,7 @@ skillshare ui start --clear-cache
 | **Audit** | 對 skills 與 agents 進行安全掃描，依嚴重程度列出發現項目。[跟進的 source 連結](/docs/reference/targets/configuration#follow_source_links)無法讀取時，Skills / Agents 分頁旁會標出 **掃描不完整**，以免把部分掃描誤認為完整掃描；此時掃描完成後會顯示警告而不是一切正常，dashboard 的 **Needs attention** 中也會列出。**Rules** 分頁可依分類瀏覽每一項規則：關閉某項、變更其嚴重程度、對整個分類套用嚴重程度、選擇掃描設定檔（`default`、`strict`、`permissive`），或開啟編輯器自訂 `audit-rules.yaml` |
 | **Settings** | 分頁式：**General**（source 路徑、同步模式）、**Appearance**（風格、模式、語言與自訂主題編輯器）、**Backup**（target 資料夾快照、`AGENTS.md` 這類檔案的較早版本，以及 MCP 設定備份；參見 [`backup`](./backup.md#dashboard)）、**Log**（操作歷史）、**Health**（與 [`doctor`](/docs/reference/commands/doctor) 相同的檢查）、**Extensions**（同步時的檔案轉換；**View files** 在頁面中以唯讀方式顯示 extensions 資料夾，**Open directory** 在檔案管理員中開啟它）、**Files**（直接編輯 `config.yaml`、`.skillignore` 與 `.agentignore`；有 `.skillignore.local` 或 `.agentignore.local` 時，因為它在該檔案之後套用、可以覆蓋它，編輯器會在上方顯示它的規則） |
 
-變更清單旁的 **捨棄變更** 會在確認後，將所選 Git 範圍內所有已追蹤的檔案與暫存區還原至最後一次提交，並刪除未追蹤的檔案與資料夾。被 Git 忽略的檔案、巢狀 Git 儲存庫，以及 `root` 範圍的 `config.yaml` 都會保留。此操作不會更動提交紀錄，也不會推送至遠端，且無法復原。**試跑** 只會預覽，不會變更檔案。儲存庫必須已有第一次提交，才能捨棄變更。
+變更清單旁的 **捨棄變更** 會在確認後，將所選 Git 範圍內所有已追蹤的檔案與暫存區還原至最後一次提交，並刪除未追蹤的檔案與資料夾。被 Git 忽略的檔案、巢狀 Git 儲存庫、殘留資料夾，以及 `root` 範圍的 `config.yaml` 都會保留。此操作不會更動提交紀錄，也不會推送至遠端，且無法復原。**試跑** 只會預覽，不會變更檔案。儲存庫必須已有第一次提交，才能捨棄變更。
 
 Git 衝突比較使用完整檔案版本。可以逐個檔案選擇本機或遠端，也能用 **全部保留本機**／**全部保留遠端** 一次選擇，再於套用前調整個別檔案。選擇已刪除的一方會在合併中刪除該檔案。雙方的提交紀錄都會保留；取消不會修改檔案。
 
@@ -175,7 +175,7 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | POST | `/api/targets/exclude` | 把 skill 加入一個或多個 target 的 `exclude` 清單，或從中移除（`targets`、`names`、`exclude`）。每個名稱會以字面 pattern 寫入，也只會移除這些項目；開啟時還會加入 `include` 清單中沒有的名稱。寫入同一個 skills 資料夾的 target 會一起寫入。`kept` 依 target 統計指定的 skill 中仍被 pattern 排除的數量。symlink 模式的 target、skill 已關閉的 target 與 project target 會被拒絕 |
 | POST | `/api/sync` | 執行同步（支援 `dryRun`、`force`、`kind`，以及 `project`：一個已宣告的 project 根目錄，會把同步範圍限定在該 project 的 targets）。除非設定 `dryRun`，否則會先備份 targets。無法讀取或寫入的 skill 清單鍵會回應 500，內文包含同步的結果與 `listing_error` |
 | POST | `/api/git/commit` | 從 source repo 建立本機 git commit，但不 push |
-| POST | `/api/git/discard` | 捨棄設定的 Git 範圍內尚未提交的變更（僅限全域模式，儲存庫必須已有第一次提交）。支援 `dryRun`；保留被 Git 忽略的檔案、巢狀 Git 儲存庫，以及 `root` 範圍的 `config.yaml` |
+| POST | `/api/git/discard` | 捨棄設定的 Git 範圍內尚未提交的變更（僅限全域模式，儲存庫必須已有第一次提交）。支援 `dryRun`；保留被 Git 忽略的檔案、巢狀 Git 儲存庫、殘留資料夾，以及 `root` 範圍的 `config.yaml` |
 | GET | `/api/git/status` | Source repo 狀態，包含尚未 push 的 commits（`ahead`），以及截至上次 fetch 尚未 pull 的 upstream commits（`behind`）。不會執行 fetch |
 | POST | `/api/push` | Commit 所有變更後再 push。首次 push 時會設定 upstream。當 remote 有這個 repo 沒有的 commits 時，會以 `409` 與錯誤代碼 `push_rejected` 失敗；先 pull 再 push 即可 |
 | POST | `/api/pull` | Pull 之後同步 repo scope 所涵蓋的內容。已分歧的歷史會被合併；`.metadata.json` 的衝突會自動解決，其他衝突則會失敗並復原 merge。當第一次 pull 無法合併時，會以錯誤代碼 `merge_failed` 失敗；帶 `force: true` 重試可以本機檔案取代 remote 分支。帶 `alwaysSync: true` 時，即使沒有拉到新內容也會同步 targets。remote 沒有任何分支時回傳 `400 remote_empty` |

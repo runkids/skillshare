@@ -48,6 +48,19 @@ func TestReplaceIdenticalCopiesMovesCopiesToTrash(t *testing.T) {
 	}
 }
 
+// With `init --source ~/.claude/skills` the target folder is the source, so
+// every skill matches itself. None of them is a copy.
+func TestReplaceIdenticalCopiesKeepsTheSourceItself(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	skills[0].SourcePath = filepath.Join(tgt, "alpha")
+
+	replaceIdenticalCopies(cfg, skills)
+
+	if _, err := os.Stat(filepath.Join(tgt, "alpha", "SKILL.md")); err != nil {
+		t.Errorf("the source skill is gone: %v", err)
+	}
+}
+
 // A folder the trash cannot take stays where it is, and is reported with the
 // error instead of as a copy that differs from the source.
 func TestReplaceIdenticalCopiesReportsFailedMove(t *testing.T) {

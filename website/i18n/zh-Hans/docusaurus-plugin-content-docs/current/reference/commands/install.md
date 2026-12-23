@@ -239,7 +239,7 @@ skillshare install -p    # 从 project 配置安装所有远程 Skill
 skillshare sync
 ```
 
-标记为 `tracked: true` 的 Skill 会以完整 git 历史克隆（与 `--track` 相同），因此 `skillshare update` 能正常工作。磁盘上已存在的 Skill 会被跳过，除非项目的固定版本已更改。当 tracked repo 目录被 gitignore 掉、克隆后本地缺失时，这就是恢复用的命令。 使用 `--json` 时，即使项目锁定文件指向不同的 commit，也会跳过现有副本；加上 `--force` 才会更新到该固定版本。
+标记为 `tracked: true` 的 Skill 会以完整 git 历史克隆（与 `--track` 相同），因此 `skillshare update` 能正常工作。磁盘上已存在的 Skill 会被跳过，除非项目的固定版本已更改。即使如此，你编辑过的 Skill、含有你自己 commit 的仓库，以及没有安装记录的文件夹（例如你自己编写的 Skill）也只有加上 `--force` 才会被替换，参见[锁定文件](/docs/understand/project-skills#lockfile)。当 tracked repo 目录被 gitignore 掉、克隆后本地缺失时，这就是恢复用的命令。 使用 `--json` 时，即使项目锁定文件指向不同的 commit，也会跳过现有副本；加上 `--force` 才会更新到该固定版本。
 
 :::tip push/pull 与 install from config 的区别
 `push`/`pull` 通过 git 同步实际的 Skill **文件**。`install` from config 则从 **source URL** 重新下载。两者是互补的 —— 具体该用哪个，参见 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
@@ -254,6 +254,7 @@ skillshare sync
 - 没有锁定条目，或条目是针对其他 source 创建的；
 - 条目没有完整的 commit SHA，因此无法校验；
 - 安装在其他 commit 上。`--frozen` 不会移动已安装的副本，请运行 `skillshare install -p` 使其回到锁定的 commit；
+- 与一个没有安装记录的文件夹同名，例如你自己编写的 Skill。请给文件夹改名，或运行 `skillshare install -p --force` 替换它；
 - 有本地改动：文件与锁定的 `tree_hash` 或安装时的内容不同，或 tracked 仓库的 checkout 中有未提交的改动。
 
 不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明。

@@ -117,7 +117,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 		return nil, err
 	}
 
-	discovered, err := sync.DiscoverSourceSkills(source, walk)
+	discovered, err := sync.DiscoverSourceSkillsForAudit(source, walk)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []skillEntry{}, nil

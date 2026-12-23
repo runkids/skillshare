@@ -200,7 +200,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	} else {
 		// Asked of the checkout: the candidate has no reflog of upstream.
 		authEnv := git.AuthEnvForRepo(repoPath, opts.ParseOptions)
-		ownCommits := install.HasOwnCommits(repoPath, authEnv)
+		ownCommits := install.HasOwnCommits(repoPath, "", authEnv)
 		pull := git.PullWithProgress
 		switch {
 		case opts.Force && ownCommits:

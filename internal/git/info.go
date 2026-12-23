@@ -458,9 +458,10 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 	return changes, nil
 }
 
-// IsDirty checks if repo has uncommitted changes
-func IsDirty(repoPath string) (bool, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// IsDirty checks if repo has uncommitted changes. For the source repo, pass
+// SourcePathspec.
+func IsDirty(repoPath string, pathspec ...string) (bool, error) {
+	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -473,9 +474,10 @@ func IsDirty(repoPath string) (bool, error) {
 	return strings.TrimSpace(string(out)) != "", nil
 }
 
-// GetDirtyFiles returns list of modified files
-func GetDirtyFiles(repoPath string) ([]string, error) {
-	cmd := gitenv.Command("-c", "color.status=false", "status", "--short")
+// GetDirtyFiles returns list of modified files. For the source repo, pass
+// SourcePathspec.
+func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -624,12 +626,12 @@ func HasRemote(dir string) bool {
 	return strings.TrimSpace(string(out)) != ""
 }
 
-// StageAll stages all changes (git add -A)
+// StageAll stages all changes (git add -A) but leftover staging folders.
 func StageAll(dir, skills, operation string, warn func(string)) error {
 	for _, warning := range SourceLinkWarnings(dir, skills, operation) {
 		warn(warning)
 	}
-	cmd := gitenv.Command("add", "-A")
+	cmd := gitenv.Command(append([]string{"add", "-A"}, SourcePathspec(dir, skills)...)...)
 	cmd.Dir = dir
 	return cmd.Run()
 }
@@ -831,9 +833,10 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output
-func GetStatus(dir string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// GetStatus returns git status --porcelain output. For the source repo, pass
+// SourcePathspec.
+func GetStatus(dir string, pathspec ...string) (string, error) {
+	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
