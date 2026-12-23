@@ -42,9 +42,9 @@ If the files are missing, sync still skips the extra and now names the install
 command that restores it. Git submodule contents are not fetched.
 
 **Pins.** After the fetch, the full commit Git checked out and the file hashes
-go in the extras root's `.metadata.json`. A directory extra also gets its Git
-tree hash when one is available. Full 40-hex and 64-hex (SHA-256) commits are
-valid pins. A project also saves the pin in `.skillshare/extras.lock.json`:
+go in the extras root's `.metadata.json`. Full 40-hex and 64-hex (SHA-256)
+commits are valid pins. A project also saves the pin in
+`.skillshare/extras.lock.json`:
 
 ```json
 {"version": 1, "extras": {"cursor-rules": {"source": "...", "commit": "..."}}}
@@ -76,11 +76,10 @@ skillshare install example-org/ai-hub/targets/cursor/rules --kind extra --name c
 ```
 
 This fetches the branch tip, runs the audit, replaces the files and records
-the commit. If a directory extra is unchanged upstream, the earlier commit and
-pin stay. A `--branch` or source URL ref is saved as `branch:`; an extra with
-neither follows the default branch. `--update` and `--force` keep a declared
-extra's branch unless `--branch` names another. Without `--force`, `--update`
-refuses an extra with local edits or no install record.
+the commit, even if no file changed. A `--branch` or source URL ref is saved
+as `branch:`; others follow the default branch. `--update` and `--force` keep
+a declared extra's branch unless `--branch` names another. Without `--force`,
+`--update` refuses an extra with local edits or no install record.
 
 **Change detection.** An extra's recorded and checked hashes include files
 named `.skillshare-meta.json` and `.metadata.json` inside it, and each file's
@@ -90,8 +89,8 @@ symlinked target count as local changes. Skills keep their current hashing.
 **Audit.** Fetched files go through the existing install audit gate with the
 same threshold. A scan that cannot run blocks, and `--force` does not override
 that. `--skip-audit` and `--force` mean what they mean for skills. For extras
-only, the scan also reads `.mdc`, `.cursorrules` and `.skillshare-meta.json`
-files, and text files in hidden directories other than `.git`.
+only, the scan reads text files whatever their name, also in hidden
+directories other than `.git`, within the existing size and depth limits.
 
 **Credentials.** A remote with URL credentials, a query or a fragment is
 refused, because the remote is stored in config and the lock. A username-only
