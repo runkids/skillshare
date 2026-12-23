@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -768,5 +769,22 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 		if got := ov.TargetOverrides["a/sub"]; len(got) != 1 || got[0] != "t2" {
 			t.Fatalf("overlap override[a/sub] = %v, want [t2]", got)
 		}
+	}
+}
+
+// Every writer goes through Save, so none can replace records it could not read.
+func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MetadataFileName)
+	const broken = "<<<<<<< HEAD\n{}"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err := NewMetadataStore().Save(dir)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Save error = %v, want one naming %s", err, path)
+	}
+	if got, _ := os.ReadFile(path); string(got) != broken {
+		t.Errorf("Save replaced the file with %q", got)
 	}
 }

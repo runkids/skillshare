@@ -121,7 +121,10 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 	resolvedSourceDir := utils.ResolveSymlink(sourceDir)
 
 	// Load store once before walk (not per iteration)
-	store, _ := install.LoadMetadata(resolvedSourceDir)
+	store, err := install.LoadMetadata(resolvedSourceDir)
+	if err != nil {
+		return nil, err
+	}
 
 	var matches []updateTarget
 	if walkErr := filepath.Walk(walkRoot, func(path string, fi os.FileInfo, err error) error {

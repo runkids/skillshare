@@ -107,6 +107,8 @@ skillshare push
 skillshare sync
 ```
 
+직접 병합할 때는 `.metadata.json`의 충돌도 해결해야 하므로, 충돌한 경우 이 파일도 함께 표시됩니다. 충돌 표시를 남긴 채 커밋한 경우처럼 파일을 읽을 수 없는 동안에는 `install`, `update`, `check`, `uninstall`이 기록을 덮어쓰지 않고 멈추며 파일 이름을 알려 줍니다.
+
 ## 기존 Skill이 있는 상태에서의 첫 Pull
 
 첫 pull 시(아직 upstream이 없는 경우), local repository에 이미 내용(모든 디렉터리, 또는 `.gitignore` 외에 추적 중이거나 무시되지 않은 파일)이 있다면

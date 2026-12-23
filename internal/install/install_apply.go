@@ -290,6 +290,9 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
+	if err := checkRecordable(opts.SourceDir, opts); err != nil {
+		return nil, err
+	}
 	result := &InstallResult{
 		SkillName: agent.Name,
 		Source:    discoveredAgentSource(discovery.Source, agent),

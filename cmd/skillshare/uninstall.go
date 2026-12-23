@@ -521,9 +521,12 @@ func cmdUninstall(args []string) error {
 
 	// Load centralized metadata store for display/reinstall hints.
 	sourceDir := cfg.EffectiveSkillsSource()
-	skillsStore, _ := install.LoadMetadataWithMigration(sourceDir, "")
-	if skillsStore == nil {
-		skillsStore = install.NewMetadataStore()
+	skillsStore, err := install.LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
 	}
 
 	targetNames := targetNamesFromConfig(cfg.Targets)

@@ -633,6 +633,28 @@ func TestPullWithProgress_FailedCheckoutKeepsLocalEdits(t *testing.T) {
 	}
 }
 
+// Whoever resolves the merge by hand has .metadata.json to resolve as well, so
+// the message names it; the files to choose a side for leave it out (#1644).
+func TestPullWithProgress_ConflictNamesMetadata(t *testing.T) {
+	remote := createBareRemoteWithBranch(t, "main", map[string]string{"README.md": "# v1\n", ".metadata.json": "{}\n"})
+	repo := cloneRepo(t, remote)
+	divergeFromRemote(t, remote, repo, [2]string{"README.md", "# remote\n"}, [2]string{"README.md", "# local\n"})
+	divergeFromRemote(t, remote, repo,
+		[2]string{".metadata.json", `{"version": 1}`}, [2]string{".metadata.json", `{"version": 2}`})
+
+	_, err := PullWithProgress(repo, nil, nil)
+	var conflict *PullConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("error = %v, want a conflict", err)
+	}
+	if !strings.Contains(err.Error(), "both changed README.md, .metadata.json;") {
+		t.Errorf("message does not name both files: %v", err)
+	}
+	if got := conflict.Paths(); len(got) != 1 || got[0] != "README.md" {
+		t.Errorf("files to choose for = %v, want README.md only", got)
+	}
+}
+
 func TestPullWithProgress_ResolvesMetadataConflict(t *testing.T) {
 	meta := func(entries string) string {
 		return `{"version": 1, "entries": {` + entries + `}}` + "\n"
