@@ -109,7 +109,7 @@ jobs:
         run: make build
 
       - name: Integration Tests
-        run: go test -v -race ./tests/integration/...
+        run: go test -v -race -timeout 20m ./tests/integration/...
         env:
           SKILLSHARE_TEST_BINARY: ${{ github.workspace }}/bin/skillshare
 

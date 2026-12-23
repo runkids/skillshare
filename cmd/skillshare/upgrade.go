@@ -52,13 +52,16 @@ func cmdUpgrade(args []string) error {
 			skillOnly = true
 		case "--cli":
 			cliOnly = true
+		case "--global", "-g": // the only scope there is
 		case "--help", "-h":
 			printUpgradeHelp()
 			return nil
 		default:
-			if v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"="); ok {
-				replaceVersion = v
+			v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"=")
+			if !ok {
+				return unknownArg(arg)
 			}
+			replaceVersion = v
 		}
 	}
 

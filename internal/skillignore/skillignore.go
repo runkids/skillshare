@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -13,6 +14,7 @@ type rule struct {
 	negated  bool     // starts with "!"
 	anchored bool     // contains "/" (other than trailing) or starts with "/"
 	dirOnly  bool     // ends with "/"
+	literal  bool     // has no wildcard, so it only matches itself
 }
 
 // normalizePath converts backslashes to forward slashes and strips leading "/".
@@ -86,6 +88,7 @@ func parseRule(line string) (rule, bool) {
 	if line == "" {
 		return rule{}, false
 	}
+	r.literal = !strings.ContainsAny(line, `*?[\`)
 
 	return r, true
 }
@@ -193,15 +196,8 @@ func (m *Matcher) Match(skillPath string, isDir bool) bool {
 
 	// Evaluate: last matching rule wins. Check from outermost prefix inward.
 	ignored := false
-	var buf strings.Builder
-	buf.Grow(len(skillPath))
-	for i, seg := range parts {
-		if i > 0 {
-			buf.WriteByte('/')
-		}
-		buf.WriteString(seg)
-		prefix := buf.String()
-
+	for i := range parts {
+		prefix := parts[:i+1]
 		cIsDir := i < len(parts)-1 || isDir
 		for _, r := range m.rules {
 			if r.dirOnly && !cIsDir {
@@ -282,9 +278,14 @@ func negationReachesUnder(pattern, dir []string) bool {
 	return true
 }
 
-// matchRule checks if a single rule matches a given path.
-func matchRule(r rule, p string) bool {
-	pathSegs := strings.Split(p, "/")
+// matchRule checks if a single rule matches a given path, split into segments.
+func matchRule(r rule, pathSegs []string) bool {
+	if r.literal {
+		if r.anchored {
+			return slices.Equal(r.segments, pathSegs)
+		}
+		return r.segments[0] == pathSegs[len(pathSegs)-1]
+	}
 
 	if r.anchored {
 		// Anchored: match from root

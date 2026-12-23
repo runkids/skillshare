@@ -342,6 +342,8 @@ Access it from the Audit page via the "Custom Rules" button.
 | `1` | One or more findings at or above active threshold, with no scan errors |
 | `2` | Audit execution, usage, or configuration error, including a failed scan |
 
+When a scan fails, every report names what was not scanned and why: Markdown under **Not Scanned**, JSON in `summary.scanFailures`, and SARIF as an invocation with `executionSuccessful: false`. The risk is `unknown` instead of `clean` unless other findings set it.
+
 With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
 
 Scan errors take precedence over findings. Partial structured reports are still emitted when available.

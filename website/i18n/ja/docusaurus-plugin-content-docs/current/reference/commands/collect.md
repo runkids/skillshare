@@ -26,7 +26,7 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。
+スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。フォルダ名が Source ルートの `.skillignore` または `.skillignore.local` で[無効化](/docs/reference/commands/enable)されている Skill は、`--force` を付けても collect されません。[Target の命名規則](/docs/understand/sync-modes#target-naming)が `standard` または `prefixed` の場合、`frontend/foo` のようにパスで無効化されたネストした Skill はターゲットのフォルダ名からは認識されないため、ローカルの `foo` は別の Skill として collect されます。
 
 ## 何が起きるか
 

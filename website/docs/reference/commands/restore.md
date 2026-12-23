@@ -89,14 +89,14 @@ skillshare restore claude --force
 
 ## After Restoring
 
-`restore` replaces the target directory with the snapshot's contents. Because backups capture only local content — symlinked skills are excluded, see [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) — run `sync` afterwards to bring synced skills back:
+`restore` replaces the target directory with the snapshot's contents. Backups leave out the links to synced skills (see [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)), so run `sync` afterwards to bring them back:
 
 ```bash
 skillshare restore claude    # Restore local content from backup
 skillshare sync              # Recreate symlinks for synced skills
 ```
 
-Restored content is regular files, not symlinks. If the target only ever held local skills, the restore alone is enough.
+Restored local files are regular files, and links you made yourself come back as links. If the target only ever held local skills, the restore alone is enough.
 
 ## Use Cases
 

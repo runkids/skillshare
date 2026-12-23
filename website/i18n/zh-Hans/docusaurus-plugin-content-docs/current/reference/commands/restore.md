@@ -88,14 +88,14 @@ skillshare restore claude --force
 
 ## 恢复之后
 
-`restore` 会用快照内容替换 target 目录。由于备份只捕获本地内容——被 symlink 的 skills 会被排除，参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)——之后应运行 `sync` 把被同步的 skills 找回来：
+`restore` 会用快照内容替换 target 目录。备份不包含指向已同步 skills 的链接（参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)），所以之后请运行 `sync` 把它们找回来：
 
 ```bash
 skillshare restore claude    # 从备份恢复本地内容
 skillshare sync              # 为被同步的 skills 重新创建 symlink
 ```
 
-恢复出的内容是普通文件，而不是 symlink。如果该 target 一直只持有本地 skills，那么仅恢复就已足够。
+恢复出的本地文件是普通文件，你自己创建的链接则会恢复为链接。如果该 target 一直只持有本地 skills，那么仅恢复就已足够。
 
 ## 使用场景
 

@@ -272,3 +272,26 @@ func TestGroupByRepo_ConfiguredHosts(t *testing.T) {
 		})
 	}
 }
+
+// Two folders can hold different skills with the same name (#1620). The path
+// the user picked decides, wherever it comes in the listing.
+func TestMatchDiscoveredSkill_SameName(t *testing.T) {
+	discovery := &install.DiscoveryResult{Skills: []install.SkillInfo{
+		{Name: "trace", Path: "legacy/trace"},
+		{Name: "trace", Path: "ptc/trace"},
+		{Name: "solo", Path: "new/solo"},
+	}}
+	for _, tt := range []struct{ name, picked, want string }{
+		{"trace", "ptc/trace", "ptc/trace"},
+		{"trace", "legacy/trace", "legacy/trace"},
+		{"solo", "old/solo", "new/solo"}, // moved since it was indexed
+		{"trace", "old/trace", ""},       // could be either
+		{"gone", "old/gone", ""},
+	} {
+		sr := search.SearchResult{Name: tt.name, Source: "github.com/org/skills/" + tt.picked}
+		skill, found := matchDiscoveredSkill(discovery, sr, install.ParseOptions{})
+		if skill.Path != tt.want || found != (tt.want != "") {
+			t.Errorf("picked %s: got %q (found %v), want %q", tt.picked, skill.Path, found, tt.want)
+		}
+	}
+}

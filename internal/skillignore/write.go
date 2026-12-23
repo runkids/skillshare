@@ -10,66 +10,95 @@ import (
 // Creates the file (and parent dirs) if it doesn't exist.
 // Returns true if the pattern was added, false if it already existed.
 func AddPattern(filePath, pattern string) (bool, error) {
+	added, err := AddPatterns(filePath, []string{pattern})
+	return added[pattern], err
+}
+
+// AddPatterns is AddPattern for several patterns with a single write. It
+// returns the patterns it added.
+func AddPatterns(filePath string, patterns []string) (map[string]bool, error) {
 	if err := os.MkdirAll(filepath.Dir(filePath), 0755); err != nil {
-		return false, err
+		return nil, err
 	}
 
 	existing, _ := os.ReadFile(filePath)
 	content := string(existing)
-
-	// Check for duplicate in a single pass
+	present := make(map[string]bool)
 	for _, line := range strings.Split(content, "\n") {
-		if strings.TrimRight(line, " \t\r") == pattern {
-			return false, nil
-		}
+		present[strings.TrimRight(line, " \t\r")] = true
 	}
 
+	added := make(map[string]bool)
+	var b strings.Builder
+	b.WriteString(content)
 	if len(content) > 0 && !strings.HasSuffix(content, "\n") {
-		content += "\n"
+		b.WriteString("\n")
 	}
-	content += pattern + "\n"
-
-	return true, os.WriteFile(filePath, []byte(content), 0644)
+	for _, pattern := range patterns {
+		if present[pattern] || added[pattern] {
+			continue
+		}
+		added[pattern] = true
+		b.WriteString(pattern + "\n")
+	}
+	if len(added) == 0 {
+		return nil, nil
+	}
+	if err := os.WriteFile(filePath, []byte(b.String()), 0644); err != nil {
+		return nil, err
+	}
+	return added, nil
 }
 
 // RemovePattern removes all lines matching the exact pattern from a .skillignore file.
 // Returns true if the pattern was found and removed, false if not found.
 func RemovePattern(filePath, pattern string) (bool, error) {
+	removed, err := RemovePatterns(filePath, []string{pattern})
+	return removed[pattern], err
+}
+
+// RemovePatterns is RemovePattern for several patterns with a single write. It
+// returns the patterns it found and removed.
+func RemovePatterns(filePath string, patterns []string) (map[string]bool, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return false, nil
+			return nil, nil
 		}
-		return false, err
+		return nil, err
 	}
 
-	lines := strings.Split(string(data), "\n")
+	remove := make(map[string]bool, len(patterns))
+	for _, pattern := range patterns {
+		remove[pattern] = true
+	}
+	removed := make(map[string]bool)
 	var kept []string
-	found := false
-	for _, line := range lines {
-		trimmed := strings.TrimRight(line, " \t\r")
-		if trimmed == pattern {
-			found = true
+	for _, line := range strings.Split(string(data), "\n") {
+		if trimmed := strings.TrimRight(line, " \t\r"); remove[trimmed] {
+			removed[trimmed] = true
 			continue
 		}
 		kept = append(kept, line)
 	}
-
-	if !found {
-		return false, nil
+	if len(removed) == 0 {
+		return nil, nil
 	}
 
 	result := strings.Join(kept, "\n")
 	for strings.HasSuffix(result, "\n\n") {
 		result = strings.TrimSuffix(result, "\n")
 	}
-
-	return true, os.WriteFile(filePath, []byte(result), 0644)
+	if err := os.WriteFile(filePath, []byte(result), 0644); err != nil {
+		return nil, err
+	}
+	return removed, nil
 }
 
 // RenamePatterns rewrites every line that is exactly a key of renames, its
 // anchored "/" form, or a "!" negation of either, to its value and reports
-// whether any changed. Lines keep
+// whether any changed. A path renamed to a top-level name gets a leading "/",
+// since a line without "/" would match that name at any depth. Lines keep
 // their place: with negations the last matching rule wins, so a removed and
 // re-added line would change what the file means.
 func RenamePatterns(content string, renames map[string]string) (string, bool) {
@@ -79,9 +108,9 @@ func RenamePatterns(content string, renames map[string]string) (string, bool) {
 		pattern := strings.TrimRight(line, " \t\r")
 		negation := strings.HasPrefix(pattern, "!")
 		pattern = strings.TrimPrefix(pattern, "!")
-		anchored := strings.HasPrefix(pattern, "/")
 		if to, ok := renames[strings.TrimPrefix(pattern, "/")]; ok {
-			if anchored {
+			bare := strings.Contains(pattern, "/") && !strings.Contains(to, "/")
+			if bare || strings.HasPrefix(pattern, "/") {
 				to = "/" + to
 			}
 			if negation {

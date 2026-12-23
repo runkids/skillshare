@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -600,4 +601,80 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 		t.Errorf("collected skill = %q, want new", data)
 	}
 	assertOnlyEntries(t, src, "notes")
+}
+
+func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "ignored", "original")
+	writeAnalyzeSkill(t, src, "frontend/foo", "original")
+	for _, name := range []string{"ignored", "draft-local", "frontend__foo", "allowed", "notes__draft"} {
+		writeAnalyzeSkill(t, tgt, name, "local")
+	}
+	scan := func() []LocalSkillInfo {
+		t.Helper()
+		skills, err := FindLocalSkills(tgt, src, "merge")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return skills
+	}
+
+	// A dashboard selection can predate a change to the source rules.
+	selected := scan()
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\ndraft-*\ndraft\nfrontend/foo\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := scan(); len(got) != 2 || got[0].Name != "allowed" || got[1].Name != "notes__draft" {
+		t.Errorf("expected allowed and notes__draft, got %v", got)
+	}
+	if _, _, local := CheckStatusMerge(tgt, src); local != 2 {
+		t.Errorf("merge: got %d local skills, want 2", local)
+	}
+	if _, _, local := CheckStatusCopy(tgt, src); local != 2 {
+		t.Errorf("copy: got %d local skills, want 2", local)
+	}
+	for _, dryRun := range []bool{true, false} {
+		result, err := PullSkills(selected, src, PullOptions{Force: true, DryRun: dryRun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(result.Pulled, []string{"allowed", "notes__draft"}) || !slices.Equal(result.Skipped, []string{"draft-local", "frontend__foo", "ignored"}) {
+			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
+		}
+	}
+}
+
+func TestPullSkills_ForceSkipsDisabledCaseAlias(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "ignored", "original")
+	if _, err := os.Stat(filepath.Join(src, "Ignored")); os.IsNotExist(err) {
+		t.Skip("case-sensitive filesystem")
+	}
+	writeAnalyzeSkill(t, tgt, "Ignored", "local")
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("ignored\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	skills, err := FindLocalSkills(tgt, src, "merge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 0 {
+		t.Errorf("expected no local skills, got %v", skills)
+	}
+	selected := []LocalSkillInfo{{Name: "Ignored", Path: filepath.Join(tgt, "Ignored")}}
+	for _, dryRun := range []bool{true, false} {
+		result, err := PullSkills(selected, src, PullOptions{Force: true, DryRun: dryRun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Pulled) != 0 || !slices.Equal(result.Skipped, []string{"Ignored"}) {
+			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(src, "ignored", "SKILL.md"))
+	if err != nil || !strings.Contains(string(data), "original") {
+		t.Errorf("disabled skill = %q, %v; want original", data, err)
+	}
+	assertOnlyEntries(t, src, ".skillignore", "ignored")
 }
