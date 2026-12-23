@@ -523,6 +523,8 @@ skillshare sync  # 변경 사항 적용
 
 스냅샷은 **local** target 콘텐츠만 캡처합니다. merge-mode symlink는 건너뛰는데 — source를 가리키고 있고 `sync`가 이를 다시 생성하기 때문입니다 — 그래서 skill이 아무리 커도 스냅샷은 작게 유지됩니다. 각 sync 후 retention이 자동으로 적용됩니다. [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)과 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)를 참고하세요.
 
+백업에 실패하면 일반 `sync`는 로컬 파일을 그대로 두므로 경고만 하고 계속합니다. `sync --force`는 로컬 파일을 교체하므로, 백업하지 못한 target은 아무것도 바꾸지 않고 실패로 보고하며 나머지 target은 동기화합니다.
+
 ### 수동 Backup
 
 ```bash

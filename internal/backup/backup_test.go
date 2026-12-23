@@ -676,3 +676,34 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 		}
 	}
 }
+
+// Two backups within one second must both be kept when the content changed in
+// between, and share one snapshot when it did not (#1987).
+func TestCreateInDir_SameSecond(t *testing.T) {
+	backupDir, targetDir := t.TempDir(), t.TempDir()
+	file := filepath.Join(targetDir, "notes", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	create := func(text string) string {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+		path, err := createInDir(backupDir, "claude", targetDir, at, copyDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	first, again, second := create("first"), create("first"), create("second")
+	if again != first {
+		t.Errorf("an unchanged target got another snapshot: %s and %s", first, again)
+	}
+	for path, want := range map[string]string{first: "first", second: "second"} {
+		if got, _ := os.ReadFile(filepath.Join(path, "notes", "SKILL.md")); string(got) != want {
+			t.Errorf("%s holds %q, want %q", path, got, want)
+		}
+	}
+}

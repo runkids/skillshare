@@ -24,6 +24,9 @@ type SkillTarget struct {
 	Name   string
 	Target config.TargetConfig
 	Mode   string // resolved skills mode: merge, copy, or anything else for symlink
+	// BackupErr is why the folder has no snapshot from before this sync. A
+	// forced sync then changes nothing in it.
+	BackupErr error
 }
 
 // SkillRunOptions holds what differs between skill sync callers.
@@ -69,6 +72,10 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if opts.Force && t.BackupErr != nil {
+		res.Err = errNoBackup(t.BackupErr)
+		return res
+	}
 	if sc.IsEnabled() {
 		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
 			return res

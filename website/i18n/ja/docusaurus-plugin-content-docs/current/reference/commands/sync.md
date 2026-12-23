@@ -522,6 +522,8 @@ skillshare sync  # 変更を適用
 
 スナップショットは**ローカルの** target コンテンツのみをキャプチャします。merge mode のシンボリックリンクはスキップされます — それらは source を指しており、`sync` がそれらを再作成するためです — そのため、skill がどれだけ大きくてもスナップショットは小さいままです。保持ポリシーは、各 sync の後に自動的に適用されます。[What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) と [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space) を参照してください。
 
+バックアップに失敗した場合、通常の `sync` はローカルファイルを残すため、警告して続行します。`sync --force` はローカルファイルを置き換えるため、バックアップできなかった target は何も変更せずに失敗として報告し、ほかの target は同期します。
+
 ### 手動バックアップ
 
 ```bash
