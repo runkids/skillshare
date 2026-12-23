@@ -520,6 +520,8 @@ skillshare sync  # 套用變更
 
 快照只擷取 **local** 的 target 內容。Merge-mode symlinks 會被跳過 — 它們指向你的 source，`sync` 會重新建立它們 — 因此不論你的 skills 有多大，快照都能保持精簡。每次 sync 後都會自動套用保留期限。見 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) 與 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
 
+如果備份失敗，一般的 `sync` 會保留本機檔案，因此只顯示警告並繼續。`sync --force` 會取代本機檔案，因此不會更動無法備份的 target，而是將它回報為失敗，並繼續同步其他 target。
+
 ### 手動備份
 
 ```bash

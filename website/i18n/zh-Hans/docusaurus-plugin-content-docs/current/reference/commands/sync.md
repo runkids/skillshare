@@ -553,6 +553,8 @@ Backup 会在 `sync` 和 `target remove` 之前**自动**创建。
 参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)
 和 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
 
+如果 Backup 失败，普通的 `sync` 会保留本地文件，因此只显示警告并继续。`sync --force` 会替换本地文件，因此不会改动无法备份的 target，而是将其报告为失败，并继续同步其他 target。
+
 ### 手动 Backup
 
 ```bash

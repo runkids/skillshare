@@ -369,6 +369,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "sameTree",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "backup",
+    "note": "Compare two snapshots of one second"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "createInDir",
     "callee": "os.ReadDir",
     "root": "targetPath",

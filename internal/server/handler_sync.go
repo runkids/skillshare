@@ -188,8 +188,11 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		failed = append(failed, syncFailure{Target: name, Part: "config", Error: err.Error(), Message: msg})
 	}
 
+	var backups ssync.BackupFailures
 	if !dryRun {
-		warnings = append(warnings, s.backupBeforeSync(runTargets, kind != kindAgent, kind != kindSkill)...)
+		var backupWarnings []string
+		backupWarnings, backups = s.backupBeforeSync(runTargets, kind != kindAgent, kind != kindSkill)
+		warnings = append(warnings, backupWarnings...)
 	}
 
 	var ignoreStats *skillignore.IgnoreStats
@@ -229,7 +232,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		Kinds: kinds, DryRun: dryRun, Force: force, ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
 		AgentsSource: s.agentsSource(), Discovery: discovery, BuiltinAgentTargets: s.builtinAgentTargets(),
 		ResolveExtension: s.resolveExtensionSpec, DiagnosticsTargets: s.cfg.Targets,
-		MovedTargets: ssync.MovedProjectTargets(s.projectCfg, s.cfg.Targets),
+		MovedTargets: ssync.MovedProjectTargets(s.projectCfg, s.cfg.Targets), Backups: backups,
 	})
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
@@ -311,7 +314,7 @@ func failedTargetNames(failed []syncFailure) []string {
 // backupBeforeSync snapshots the target folders a sync may overwrite, as the
 // CLI does, then trims old snapshots. Project mode backs up agents only, like
 // `sync -p`. Failures come back as warnings. Callers must hold s.mu.
-func (s *Server) backupBeforeSync(targets map[string]config.TargetConfig, skills, agents bool) []string {
+func (s *Server) backupBeforeSync(targets map[string]config.TargetConfig, skills, agents bool) ([]string, ssync.BackupFailures) {
 	return ssync.BackupTargets(targets, skills, agents, ssync.BackupTargetsOptions{
 		Dir: s.backupDir(), Retention: s.backupRetention(), ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
 		BuiltinAgentTargets: s.builtinAgentTargets(), SkillsSource: s.skillsSource(), AgentsSource: s.agentsSource(),
