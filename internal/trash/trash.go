@@ -316,7 +316,7 @@ func List(trashBase string) []TrashEntry {
 		parentRel, _ := filepath.Rel(trashBase, filepath.Dir(path))
 		fullName := trashLogicalName(parentRel, name)
 
-		date, parseErr := time.Parse("2006-01-02_15-04-05", ts)
+		date, parseErr := time.ParseInLocation("2006-01-02_15-04-05", ts, time.Local) // names hold local time
 		if parseErr != nil {
 			if info, serr := d.Info(); serr == nil {
 				date = info.ModTime()
