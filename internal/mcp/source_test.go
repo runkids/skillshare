@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,5 +192,47 @@ func TestSourceSaveKeepsCommentsOfOtherServers(t *testing.T) {
 	}
 	if got := save(func(s map[string]Server) { delete(s, "docs") }); got != text {
 		t.Errorf("removed it again, got:\n%s\nwant:\n%s", got, text)
+	}
+}
+
+// Changing or removing the server that holds an anchor left the others with an
+// alias to nothing, and the saved file no longer parsed.
+func TestSourceSaveKeepsServersThatShareAnAnchor(t *testing.T) {
+	const servers = "servers:\n  base: &base\n    command: npx\n    args: [tools]\n  copy: *base\n"
+	for name, files := range map[string][2]string{
+		"inline":   {"mcp:\n  " + strings.ReplaceAll(strings.TrimSpace(servers), "\n", "\n  ") + "\n", ""},
+		"external": {"sources:\n  mcp: ./mcp.yaml\n", servers},
+	} {
+		for _, remove := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s remove=%t", name, remove), func(t *testing.T) {
+				dir := t.TempDir()
+				path := filepath.Join(dir, "config.yaml")
+				for file, text := range map[string]string{path: files[0], filepath.Join(dir, "mcp.yaml"): files[1]} {
+					if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				source, err := LoadSource(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if remove {
+					delete(source.Servers, "base")
+				} else {
+					source.Servers["base"] = Server{URL: "https://example.com/mcp"}
+				}
+				source.serversChanged = true
+				if err := source.save(""); err != nil {
+					t.Fatal(err)
+				}
+				saved, err := LoadSource(path)
+				if err != nil {
+					t.Fatalf("the saved file does not load: %v", err)
+				}
+				if got := saved.Servers["copy"]; got.Command != "npx" || len(got.Args) != 1 {
+					t.Errorf("the other server = %+v", got)
+				}
+			})
+		}
 	}
 }

@@ -297,6 +297,7 @@ func (s *Source) save(projectRoot string) error {
 		if err := putServers(&s.doc, s.Servers); err != nil {
 			return err
 		}
+		inlineOrphanAliases(&s.doc)
 		if err := writeYAML(s.Path, projectRoot, &s.doc, mapping(&s.doc)); err != nil {
 			return err
 		}
@@ -459,8 +460,8 @@ func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	return atomicWrite(path, data, mode)
 }
 
-// inlineOrphanAliases writes out in full every alias whose anchor put just dropped by
-// re-encoding mcp.servers, such as a project reusing a global server. Left alone, the
+// inlineOrphanAliases writes out in full every alias whose anchor putServers just dropped
+// with a server it changed or removed, such as a project reusing a global server. Left alone, the
 // saved file would not parse.
 func inlineOrphanAliases(doc *yaml.Node) {
 	kept := map[*yaml.Node]bool{}
