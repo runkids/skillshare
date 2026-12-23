@@ -200,7 +200,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.claude/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾（在 project 中還有 `claude` 的資料夾）載入了自己資料夾沒有的 skill 時才警告。
 
-`shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode`、`omp`、`claw` 和 `jcode` 還會看每個 target 拿到哪些 skill。
+`shared_target_paths` 比較已設定的路徑。它也會跟隨連結，設定不同的 target 透過連結使用同一個資料夾時同樣會回報。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode`、`omp`、`claw` 和 `jcode` 還會看每個 target 拿到哪些 skill。
 
 在全域模式下，`cross_target_discovery` 也會拿[已登錄專案](./project.md)的每個 target，對照其工具在該專案裡讀取的資料夾來檢查：`app@goose` 會讀取 `app@claude` 寫入的 `.claude/skills`。全域 `sync` 與 dashboard 也會計入這些重疊。共用同一資料夾的工具合為一個 target，它會讀取每個工具讀取的內容；只有所有工具都按名稱只保留一個 skill 時，才視為如此。專案的 target 無法單獨移除，所以建議會如上所述，把該工具從專案中移除。
 

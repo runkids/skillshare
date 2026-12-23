@@ -204,7 +204,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。
 
-`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
+`shared_target_paths` 比较已配置的路径。它也会跟随链接，设置不同的 target 通过链接使用同一个文件夹时同样会报告。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
 
 在全局模式下，`cross_target_discovery` 也会拿[已注册项目](./project.md)的每个 target，对照其工具在该项目里读取的文件夹来检查：`app@goose` 会读取 `app@claude` 写入的 `.claude/skills`。全局 `sync` 和 dashboard 也会计入这些重叠。共用同一文件夹的工具合为一个 target，它会读取每个工具读取的内容；只有所有工具都按名称只保留一个 skill 时，才视为如此。项目的 target 不能单独移除，所以建议会如上所述，把该工具从项目中移除。
 
