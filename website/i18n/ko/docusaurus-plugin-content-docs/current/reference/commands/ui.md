@@ -103,7 +103,7 @@ skillshare ui start --clear-cache
 | **Audit** | skill과 agent에 대한 보안 스캔이며, 심각도별로 findings를 표시합니다. [따라가는 source link](/docs/reference/targets/configuration#follow_source_links)를 읽지 못하면 Skills / Agents 탭 옆에 **스캔 미완료**가 표시되어 부분 스캔이 전체 스캔으로 오인되지 않습니다. 이때 스캔 후에는 문제 없음 대신 경고를 표시하고, 대시보드의 **Needs attention**에도 표시됩니다. **Rules** 탭에서는 카테고리별로 모든 rule을 탐색할 수 있습니다: rule을 끄거나, 심각도를 변경하거나, 카테고리 전체에 심각도를 적용하거나, 스캔 profile(`default`, `strict`, `permissive`)을 선택하거나, 사용자 지정 `audit-rules.yaml` 편집기를 엽니다 |
 | **Settings** | 탭으로 구성: **General**(source 경로, sync mode), **Appearance**(스타일, 모드, 언어, 사용자 지정 테마 편집기), **Backup**(대상 폴더 스냅샷, `AGENTS.md` 같은 파일의 이전 버전, MCP 설정 백업. [`backup`](./backup.md#dashboard) 참고), **Log**(작업 이력), **Health**([`doctor`](/docs/reference/commands/doctor)와 동일한 검사), **Extensions**(sync 시점의 파일 변환. **View files**는 extensions 폴더를 페이지 안에서 읽기 전용으로 보여 주고, **Open directory**는 파일 관리자로 엽니다), **Files**(`config.yaml`, `.skillignore`, `.agentignore`를 위한 직접 편집기. `.skillignore.local`이나 `.agentignore.local`이 있으면 파일 뒤에 적용되어 덮어쓸 수 있으므로 편집기 위에 그 규칙을 보여 줍니다) |
 
-변경 목록 옆의 **변경 사항 버리기**는 확인 후 선택한 Git 범위 내의 추적 중인 파일과 스테이징 영역을 마지막 커밋으로 복원하고 추적되지 않은 파일과 폴더를 삭제합니다. Git에서 무시한 파일, 중첩된 Git 저장소 및 `root` 범위의 `config.yaml`은 유지됩니다. 커밋 기록을 변경하거나 원격 저장소로 푸시하지 않으며, 이 작업은 되돌릴 수 없습니다. **시험 실행**은 파일을 변경하지 않고 미리 봅니다. 변경 사항을 버리려면 저장소에 첫 번째 커밋이 있어야 합니다.
+변경 목록 옆의 **변경 사항 버리기**는 확인 후 선택한 Git 범위 내의 추적 중인 파일과 스테이징 영역을 마지막 커밋으로 복원하고 추적되지 않은 파일과 폴더를 삭제합니다. Git에서 무시한 파일, 중첩된 Git 저장소, 남은 폴더 및 `root` 범위의 `config.yaml`은 유지됩니다. 커밋 기록을 변경하거나 원격 저장소로 푸시하지 않으며, 이 작업은 되돌릴 수 없습니다. **시험 실행**은 파일을 변경하지 않고 미리 봅니다. 변경 사항을 버리려면 저장소에 첫 번째 커밋이 있어야 합니다.
 
 Git 충돌 비교에서는 파일 전체 버전을 선택합니다. 파일마다 로컬 또는 원격을 고르거나 **모두 로컬 유지**／**모두 원격 유지**로 한 번에 선택한 뒤 적용 전에 개별 선택을 바꿀 수 있습니다. 삭제된 쪽을 선택하면 병합에서 해당 파일이 삭제됩니다. 양쪽 커밋 기록은 유지되며 취소하면 파일은 바뀌지 않습니다.
 
@@ -175,7 +175,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | POST | `/api/targets/exclude` | skill을 하나 이상의 target의 `exclude` 목록에 추가하거나 거기서 제거합니다(`targets`, `names`, `exclude`). 각 이름은 리터럴 패턴으로 기록되며 그 항목만 제거됩니다. 켤 때는 `include` 목록에 없는 이름도 추가합니다. 같은 skills 폴더에 쓰는 target은 함께 기록됩니다. `kept`는 이름을 지정한 skill 중 패턴이 여전히 제외하는 것의 수를 target별로 셉니다. symlink 모드 target, skill이 꺼진 target, project target은 거부됩니다 |
 | POST | `/api/sync` | sync 실행(`dryRun`, `force`, `kind`, 그리고 sync를 해당 프로젝트의 target으로 제한하는 선언된 프로젝트 루트인 `project` 지원). `dryRun`이 설정되지 않은 한 먼저 target을 백업합니다. 읽거나 쓸 수 없는 skill 목록 키가 있으면 500으로 응답하며, 본문에 sync 결과와 `listing_error`가 담깁니다 |
 | POST | `/api/git/commit` | push 없이 source repo에서 로컬 git commit 생성 |
-| POST | `/api/git/discard` | 설정된 Git 범위 내의 커밋되지 않은 변경 사항을 버립니다(전역 모드 전용, 저장소에 첫 번째 커밋 필요). `dryRun`을 지원합니다. Git에서 무시한 파일, 중첩된 Git 저장소 및 `root` 범위의 `config.yaml`을 유지합니다 |
+| POST | `/api/git/discard` | 설정된 Git 범위 내의 커밋되지 않은 변경 사항을 버립니다(전역 모드 전용, 저장소에 첫 번째 커밋 필요). `dryRun`을 지원합니다. Git에서 무시한 파일, 중첩된 Git 저장소, 남은 폴더 및 `root` 범위의 `config.yaml`을 유지합니다 |
 | GET | `/api/git/status` | 아직 push되지 않은 커밋(`ahead`)과 마지막 fetch 기준으로 아직 pull하지 않은 upstream 커밋(`behind`)을 포함한 source repo 상태. fetch는 하지 않습니다 |
 | POST | `/api/push` | 변경 사항을 commit한 후 push합니다. 첫 push 시 upstream을 설정합니다. remote에 이 repo에 없는 커밋이 있으면 `409`와 오류 코드 `push_rejected`로 실패합니다. pull한 후 다시 push하세요 |
 | POST | `/api/pull` | pull한 후 repo scope가 담고 있는 것을 sync합니다. 갈라진 히스토리는 병합되며, `.metadata.json` 충돌은 자동으로 해결되고, 그 외의 충돌은 병합을 되돌린 채 실패합니다. 첫 pull이 병합에 실패하면 오류 코드 `merge_failed`로 실패합니다. 로컬 파일을 remote 브랜치로 교체하려면 `force: true`로 재시도하세요. `alwaysSync: true`를 지정하면 새로 가져온 것이 없어도 target을 sync합니다. 브랜치가 없는 remote에서는 `400 remote_empty`를 반환합니다 |

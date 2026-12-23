@@ -62,6 +62,16 @@ func parseModeArgs(args []string, valueFlags ...string) (runMode, []string, erro
 	return mode, rest, nil
 }
 
+// unknownArg is the error for an argument a command does not take. A command
+// that skipped it would run without what the user asked for: with --dryrun,
+// for real.
+func unknownArg(arg string) error {
+	if strings.HasPrefix(arg, "-") {
+		return fmt.Errorf("unknown option: %s", arg)
+	}
+	return fmt.Errorf("unexpected argument: %s", arg)
+}
+
 // applyModeLabel sets ui.ModeLabel when in project mode.
 // Call after mode is resolved and before any UI output.
 func applyModeLabel(mode runMode) {

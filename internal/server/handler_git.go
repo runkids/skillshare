@@ -50,6 +50,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	scope := s.cfg.GitRoot
 	mScope, mDir, mismatch := s.cfg.GitRootMismatch()
+	skills := s.cfg.EffectiveSkillsSource()
 	s.mu.RUnlock()
 	if scope == "" {
 		scope = "skills"
@@ -85,7 +86,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// What a commit would include, so that disabling a repo by hand counts too.
-	if status, err := git.PreviewStatus(src); err == nil && status != "" {
+	if status, err := git.PreviewStatus(src, git.SourcePathspec(src, skills)...); err == nil && status != "" {
 		resp.IsDirty = true
 		resp.Files = strings.Split(status, "\n")
 	}
@@ -111,7 +112,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Behind = git.BehindCount(src)
 	}
 
-	if nested, err := git.NestedRepos(src); err == nil {
+	if nested, err := git.NestedRepos(src, skills); err == nil {
 		resp.NestedRepos = nested
 	}
 	if scope == "root" {
@@ -208,6 +209,7 @@ func (s *Server) handleGitBranches(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
 	src, ok := s.gitSource(w)
+	skills := s.cfg.EffectiveSkillsSource()
 	s.mu.RUnlock()
 	if !ok {
 		return
@@ -244,12 +246,13 @@ func (s *Server) handleGitBranches(w http.ResponseWriter, r *http.Request) {
 		resp.Remote = remote
 	}
 
-	if dirty, err := git.IsDirty(src); err == nil {
+	pathspec := git.SourcePathspec(src, skills)
+	if dirty, err := git.IsDirty(src, pathspec...); err == nil {
 		resp.IsDirty = dirty
 	}
 
 	if resp.IsDirty {
-		if files, err := git.GetDirtyFiles(src); err == nil && len(files) > 0 {
+		if files, err := git.GetDirtyFiles(src, pathspec...); err == nil && len(files) > 0 {
 			resp.DirtyFiles = files
 		}
 	}
@@ -296,13 +299,14 @@ func (s *Server) handleGitCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Dirty check
-	dirty, err := git.IsDirty(src)
+	pathspec := s.sourcePathspec(src)
+	dirty, err := git.IsDirty(src, pathspec...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return
 	}
 	if dirty {
-		files, _ := git.GetDirtyFiles(src)
+		files, _ := git.GetDirtyFiles(src, pathspec...)
 		resp := map[string]any{
 			"error":      "working tree has uncommitted changes — commit or stash before switching branches",
 			"isDirty":    true,
@@ -391,7 +395,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	if body.DryRun {
 		getStatus = git.PreviewStatus
 	}
-	status, err := getStatus(src)
+	status, err := getStatus(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
@@ -481,7 +485,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	if body.DryRun {
 		getStatus = git.PreviewStatus
 	}
-	status, err := getStatus(src)
+	status, err := getStatus(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
@@ -588,6 +592,12 @@ func (s *Server) gitSource(w http.ResponseWriter) (string, bool) {
 	return s.cfg.EffectiveGitRoot(), true
 }
 
+// sourcePathspec keeps leftover staging folders out of the source repo's status.
+// Callers must hold at least s.mu.RLock.
+func (s *Server) sourcePathspec(src string) []string {
+	return git.SourcePathspec(src, s.cfg.EffectiveSkillsSource())
+}
+
 // gitScopeGuard checks the scope's repo before staging (server-side parity with
 // the CLI push sweep). It blocks the request with a 400 when nested git repos
 // would upload as empty submodules and, at the root scope, keeps config.yaml
@@ -595,7 +605,7 @@ func (s *Server) gitSource(w http.ResponseWriter) (string, bool) {
 // guard is strictly read-only so a preview never writes .gitignore or rewrites
 // the index. Returns blocked=true once it has written an error response.
 func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
-	if nested, err := git.NestedRepos(src); err == nil && len(nested) > 0 {
+	if nested, err := git.NestedRepos(src, s.cfg.EffectiveSkillsSource()); err == nil && len(nested) > 0 {
 		writeError(w, http.StatusBadRequest,
 			"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
 		return true
@@ -651,7 +661,7 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 	}
 
 	allowed := make(map[string]bool)
-	if nested, err := git.NestedRepos(src); err == nil {
+	if nested, err := git.NestedRepos(src, s.cfg.EffectiveSkillsSource()); err == nil {
 		for _, n := range nested {
 			allowed[n] = true
 		}
@@ -722,7 +732,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check dirty
-	dirty, err := git.IsDirty(src)
+	dirty, err := git.IsDirty(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return

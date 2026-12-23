@@ -591,8 +591,9 @@ func TestGitRoot_NestedRepoBlocksPushInSkillsScope(t *testing.T) {
 	}
 }
 
-// Someone who already committed the empty folder and then disables the repo as
-// the command says must get its files into the next push, without .git.disabled.
+// Someone who already committed or only staged the empty folder and then disables
+// the repo as the command says must get its files into the next push, without
+// .git.disabled.
 func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 	requireWorkingGit(t)
 	sb := testutil.NewSandbox(t)
@@ -603,7 +604,7 @@ func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 	testutil.RunGit(t, sb.SourcePath, "init")
 	testutil.ConfigureGitUser(t, sb.SourcePath)
 	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", remote)
-	for _, name := range []string{"committed", "fresh"} {
+	for _, name := range []string{"committed", "staged", "fresh"} {
 		dir := filepath.Join(sb.SourcePath, name)
 		grMkdir(t, dir)
 		grWrite(t, filepath.Join(dir, "SKILL.md"), "# "+name+"\n")
@@ -614,7 +615,8 @@ func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 	}
 	testutil.RunGit(t, sb.SourcePath, "add", "committed")
 	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "empty folder")
-	for _, name := range []string{"committed", "fresh"} {
+	testutil.RunGit(t, sb.SourcePath, "add", "staged")
+	for _, name := range []string{"committed", "staged", "fresh"} {
 		dir := filepath.Join(sb.SourcePath, name)
 		if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(dir, ".git.disabled")); err != nil {
 			t.Fatal(err)
@@ -626,6 +628,7 @@ func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 		preview := sb.RunCLI(cmd, "--dry-run")
 		preview.AssertSuccess(t)
 		preview.AssertOutputContains(t, "+ committed/")
+		preview.AssertOutputContains(t, "+ staged/")
 		preview.AssertOutputContains(t, "+ fresh/")
 		preview.AssertOutputNotContains(t, ".git.disabled")
 	}
@@ -635,7 +638,7 @@ func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
 
 	sb.RunCLI("push", "-m", "x").AssertSuccess(t)
 	files := testutil.RunGit(t, sb.SourcePath, "ls-tree", "-r", "--name-only", "HEAD")
-	if !strings.Contains(files, "committed/SKILL.md") || !strings.Contains(files, "fresh/SKILL.md") || strings.Contains(files, ".git.disabled") {
+	if !strings.Contains(files, "committed/SKILL.md") || !strings.Contains(files, "staged/SKILL.md") || !strings.Contains(files, "fresh/SKILL.md") || strings.Contains(files, ".git.disabled") {
 		t.Errorf("committed files:\n%s", files)
 	}
 	if ahead := testutil.RunGit(t, sb.SourcePath, "rev-list", "--count", "HEAD", "--not", "--remotes"); ahead != "0" {

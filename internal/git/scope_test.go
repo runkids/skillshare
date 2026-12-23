@@ -390,7 +390,7 @@ func TestNestedRepos_DetectsSubdirGitOnly(t *testing.T) {
 	mustMkdir("old/.git.disabled") // already disabled — must be ignored
 	mustMkdir("plain/references")  // a plain skill dir — must be ignored
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +418,7 @@ func TestNestedRepos_SkipsGitignoredRepos(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestNestedRepos_SkipsDeclaredSubmodules(t *testing.T) {
 	gitExec(t, top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "skills/declared")
 	gitExec(t, top, "init", "-q", "skills/manual")
 
-	got, err := NestedRepos(filepath.Join(top, "skills"))
+	got, err := NestedRepos(filepath.Join(top, "skills"), filepath.Join(top, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +465,7 @@ func TestNestedRepos_SkipsGitignoredReposBesideGitlinkError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -648,14 +648,22 @@ func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
 // A repo disabled by hand after it was committed as a gitlink looks clean to
 // git. The preview must show what the real run stages, and change nothing.
 func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
-	for name, gitignore := range map[string]string{"no gitignore": "", "other rules": "*.log\n", "already ignored": ".git.disabled\n"} {
+	for name, tc := range map[string]struct {
+		gitignore  string
+		stagedOnly bool // the commit of the gitlinks failed
+	}{
+		"no gitignore":    {},
+		"other rules":     {gitignore: "*.log\n"},
+		"already ignored": {gitignore: ".git.disabled\n"},
+		"never committed": {stagedOnly: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			gitExec(t, dir, "init")
 			gitExec(t, dir, "config", "user.email", "t@t.com")
 			gitExec(t, dir, "config", "user.name", "t")
-			if gitignore != "" {
-				if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
+			if tc.gitignore != "" {
+				if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(tc.gitignore), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -675,7 +683,9 @@ func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
 				gitExec(t, sub, "commit", "-m", "nested")
 			}
 			gitExec(t, dir, "add", "-A")
-			gitExec(t, dir, "commit", "-m", "gitlinks")
+			if !tc.stagedOnly {
+				gitExec(t, dir, "commit", "-m", "gitlinks")
+			}
 			for _, rel := range subs {
 				if err := os.Rename(filepath.Join(dir, rel, ".git"), filepath.Join(dir, rel, ".git.disabled")); err != nil {
 					t.Fatal(err)
@@ -712,6 +722,30 @@ func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
 				t.Errorf("preview:\n%s\nafter settling:\n%s", got, want)
 			}
 		})
+	}
+}
+
+// What is below a folder with its own .git belongs to that repo, and is not
+// walked: the dashboard asks every few seconds.
+func TestSettleDisabledRepos_LeavesOtherReposAlone(t *testing.T) {
+	dir := t.TempDir()
+	gitExec(t, dir, "init")
+	for _, path := range []string{"repo/.git", "repo/sub/.git.disabled", "again/.git", "again/.git.disabled"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := SettleDisabledRepos(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf("no repo is disabled here, yet .gitignore was written (stat: %v)", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "off", ".git.disabled"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, subs, err := disabledRepos(dir); err != nil || !slices.Equal(subs, []string{"off"}) {
+		t.Errorf("disabled repos = %v, %v; want off", subs, err)
 	}
 }
 

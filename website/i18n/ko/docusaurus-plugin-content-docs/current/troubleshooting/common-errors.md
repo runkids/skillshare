@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**Cause:** Target 폴더와 Source가 디스크에서 같은 폴더입니다. 보통 Source가 그 폴더를 가리키는 symlink이기 때문입니다. 항목을 교체하면 하나뿐인 파일이 삭제되므로, `sync`는 해당 Target을 변경하기 전에 멈춥니다. `--force`나 `--dry-run`을 사용해도 마찬가지입니다. symlink 모드에서는 한 폴더가 다른 폴더 안에 있을 때도 멈춥니다(`target folder X overlaps the source Y`). 이 검사는 skill, agent, extras에 적용되며 전역 모드와 프로젝트 모드 모두에서 동작합니다.
+
+**Solution:** Source에 별도의 폴더를 지정하세요. Source 링크를 실제 폴더로 바꾸고 파일을 그곳으로 옮기면 됩니다. 도구가 지금 폴더를 그대로 읽게 하려면 `skillshare target remove <name>`으로 Target을 제거하세요. extras는 `skillshare extras remove <name>`를 사용하세요.
+
+`target entry X holds the source of that skill`과 `target file X is the same file as the source Y`는 같은 문제가 skill 하나 또는 파일 하나에서 발생했음을 나타냅니다.
+
+---
+
+### `source entry X links into the target folder Y`
+
+**Cause:** symlink 모드에서 `sync`는 Target 폴더 전체를 Source를 가리키는 링크로 교체합니다. Source의 항목이 그 폴더 안의 내용을 가리키는 링크이므로, 링크가 가리키는 파일도 함께 삭제됩니다.
+
+**Solution:** Source의 링크를 링크가 가리키는 파일로 바꾸거나, 해당 Target에 `merge` 또는 `copy` 모드를 사용하세요.
+
+extension을 사용할 때 나타나는 `X is the source file itself, which the converted file would overwrite`도 해결 방법이 같습니다. 링크를 실제 파일로 바꾸세요. Target 폴더 자체가 링크라면 그 링크를 삭제하세요.
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`

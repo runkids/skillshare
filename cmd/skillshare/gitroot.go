@@ -107,7 +107,7 @@ func (r gitSweepResult) previewChanges(changes string) string {
 // config.yaml from the index cannot remove it from earlier commits.
 func gitSafetySweep(cfg *config.Config, dir string, dryRun bool) gitSweepResult {
 	res := gitSweepResult{dryRun: dryRun}
-	if nested, err := gitops.NestedRepos(dir); err == nil {
+	if nested, err := gitops.NestedRepos(dir, cfg.EffectiveSkillsSource()); err == nil {
 		res.nested = nested
 	}
 	if cfg.GitRoot != "root" {

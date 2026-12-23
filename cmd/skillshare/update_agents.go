@@ -260,35 +260,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			continue
 		}
 
-		// Build agent name → AgentInfo lookup
-		agentIndex := map[string]*install.AgentInfo{}
-		for i, a := range discovery.Agents {
-			agentIndex[a.Name] = &discovery.Agents[i]
-		}
-
 		for _, m := range members {
-			agentName := filepath.Base(m.Name)
-			target := agentIndex[agentName]
-			if target == nil {
-				if verbose {
-					ui.StepFail(m.Name, "not found in repository")
-				}
-				items = append(items, agentUpdateItem{
-					Name:    m.Name,
-					Source:  m.Source,
-					Status:  "failed",
-					Message: "not found in repository",
-					Error:   "not found in repository",
-				})
-				failed++
-				continue
-			}
-
-			destDir := agentsDir
-			if dir := filepath.Dir(m.Name); dir != "." {
-				destDir = filepath.Join(agentsDir, dir)
-			}
-
 			installOpts := install.InstallOptions{
 				Kind:             "agent",
 				Force:            opts.force,
@@ -297,13 +269,13 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				SkipAudit:        opts.skipAudit,
 				AuditThreshold:   opts.threshold,
 				AuditProjectRoot: projectRoot,
-				SourceDir:        agentsDir,
+				ParseOptions:     parseOpts,
 				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
 			if m.UpstreamChanged {
 				installOpts.MergeBase = store.GetByPath(m.Name)
 			}
-			res, err := install.UpdateAgentFromDiscovery(discovery, *target, destDir, installOpts)
+			res, err := install.UpdateInstalledAgent(discovery, store, agentsDir, m.Name, installOpts)
 			var conflict *install.MergeConflictError
 			switch {
 			case errors.As(err, &conflict):
@@ -319,11 +291,15 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				}
 				failed++
 			case err != nil:
+				message := "update failed"
+				if errors.Is(err, install.ErrAgentNotInRepository) {
+					message = err.Error()
+				}
 				items = append(items, agentUpdateItem{
 					Name:    m.Name,
 					Source:  m.Source,
 					Status:  "failed",
-					Message: "update failed",
+					Message: message,
 					Error:   err.Error(),
 				})
 				if verbose {
@@ -388,7 +364,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 }
 
 // reinstallAgent re-installs an agent from its recorded source using
-// discovery + InstallAgentFromDiscovery (single-file copy), not the
+// discovery + UpdateInstalledAgent (single-file copy), not the
 // directory-based skill installer.
 // Used as fallback for agents without RepoURL in the batch path.
 func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.MetadataStore, opts *updateAgentArgs, projectRoot string, parseOpts install.ParseOptions) error {
@@ -415,27 +391,6 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 	}
 	defer install.CleanupDiscovery(discovery)
 
-	// Find the specific agent by name
-	agentName := filepath.Base(r.Name)
-	var targetAgent *install.AgentInfo
-	for i, a := range discovery.Agents {
-		if a.Name == agentName {
-			targetAgent = &discovery.Agents[i]
-			break
-		}
-	}
-	if targetAgent == nil {
-		return fmt.Errorf("agent %q not found in repository", agentName)
-	}
-
-	// For grouped agents (r.Name contains "/", e.g. "tools/reviewer"),
-	// reconstruct the correct destination subdirectory so the file lands
-	// at agents/tools/reviewer.md rather than agents/reviewer.md.
-	destDir := agentsDir
-	if dir := filepath.Dir(r.Name); dir != "." {
-		destDir = filepath.Join(agentsDir, dir)
-	}
-
 	installOpts := install.InstallOptions{
 		Kind:             "agent",
 		Force:            opts.force,
@@ -444,10 +399,10 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		SkipAudit:        opts.skipAudit,
 		AuditThreshold:   opts.threshold,
 		AuditProjectRoot: projectRoot,
-		SourceDir:        agentsDir,
+		ParseOptions:     parseOpts,
 		AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 	}
-	_, installErr := install.UpdateAgentFromDiscovery(discovery, *targetAgent, destDir, installOpts)
+	_, installErr := install.UpdateInstalledAgent(discovery, store, agentsDir, r.Name, installOpts)
 	return installErr
 }
 

@@ -376,6 +376,33 @@ func TestHandleGit_ManuallyDisabledRepoIsAChange(t *testing.T) {
 	}
 }
 
+// A folder an interrupted update left behind is no change, even with its own
+// .git, which at the root scope would otherwise block every commit.
+func TestHandleGitCommit_LeftoverIsNothingToCommit(t *testing.T) {
+	s, _ := newTestServer(t)
+	base := config.BaseDir()
+	src := filepath.Join(base, "skills")
+	setServerGitRoot(t, "root", src)
+	leftover := filepath.Join(src, ".skillshare-_team.old.dnrfdebdvb94")
+	if err := os.MkdirAll(leftover, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	if err := os.WriteFile(filepath.Join(base, ".gitignore"), []byte("/config.yaml\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, base, "add", ".gitignore")
+	testutil.RunGit(t, base, "commit", "-m", "ignore config")
+	initServerGitRepo(t, leftover)
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x"}`)))
+
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "nothing to commit") {
+		t.Errorf("got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 // A root-scope dry-run must be strictly read-only — it must not untrack
 // config.yaml (no `git rm --cached`). Regression for the guard mutating the
 // repo before the dry-run branch.

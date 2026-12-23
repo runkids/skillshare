@@ -594,13 +594,15 @@ func snapshotConfig(path string) (put func() (replaced bool, err error), err err
 // .git.disabled internals; results are sorted. Repos that git ignores and does
 // not track (such as tracked skill repos in the managed .gitignore block) are
 // left out, because staging never adds them. So are submodules .gitmodules
-// declares: another machine can fetch their files.
-func NestedRepos(dir string) ([]string, error) {
+// declares, whose files another machine can fetch, and the leftover staging
+// folders in skills that SourcePathspec excludes.
+func NestedRepos(dir, skills string) ([]string, error) {
 	root := utils.ResolveSymlink(filepath.Clean(dir)) // WalkDir does not enter a linked root
+	leftovers := untrackedLeftovers(root, skills)
 	repos, err := subdirsHolding(root, ".git")
 	found := make([]string, 0, len(repos))
 	for _, rel := range repos {
-		if !IsIgnoredUntracked(root, rel) && !isSubmodule(root, rel) {
+		if !slices.Contains(leftovers, rel) && !IsIgnoredUntracked(root, rel) && !isSubmodule(root, rel) {
 			found = append(found, rel)
 		}
 	}
@@ -608,7 +610,8 @@ func NestedRepos(dir string) ([]string, error) {
 }
 
 // subdirsHolding returns the subdirectories of root, sorted and relative to it,
-// that hold an entry called name. It does not look inside a match.
+// that hold an entry called name. It does not look inside a folder with its own
+// .git: whatever is there belongs to that repo.
 func subdirsHolding(root, name string) ([]string, error) {
 	var found []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
@@ -621,10 +624,18 @@ func subdirsHolding(root, name string) ([]string, error) {
 		if base := d.Name(); base == ".git" || base == ".git.disabled" {
 			return filepath.SkipDir
 		}
-		if _, statErr := os.Stat(filepath.Join(path, name)); statErr == nil {
+		_, gitErr := os.Stat(filepath.Join(path, ".git"))
+		holds := gitErr == nil
+		if name != ".git" {
+			_, statErr := os.Stat(filepath.Join(path, name))
+			holds = !holds && statErr == nil
+		}
+		if holds {
 			rel, _ := filepath.Rel(root, path)
 			found = append(found, rel)
-			return filepath.SkipDir // don't descend into a nested repo
+		}
+		if gitErr == nil {
+			return filepath.SkipDir
 		}
 		return nil
 	})
@@ -692,18 +703,15 @@ func SettleDisabledRepos(dir string) error {
 func disabledRepos(dir string) (root string, subs []string, err error) {
 	root = utils.ResolveSymlink(filepath.Clean(dir))
 	subs, err = subdirsHolding(root, ".git.disabled")
-	return root, slices.DeleteFunc(subs, func(sub string) bool {
-		_, err := os.Stat(filepath.Join(root, sub, ".git"))
-		return err == nil
-	}), err
+	return root, subs, err
 }
 
 // PreviewStatus returns what GetStatus would after SettleDisabledRepos, without
 // changing the repo: the gitlinks are dropped from a copy of the index.
-func PreviewStatus(dir string) (string, error) {
+func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
-		return GetStatus(dir)
+		return GetStatus(dir, pathspec...)
 	}
 	env := []string{}
 	run := func(args ...string) (string, error) {
@@ -735,11 +743,11 @@ func PreviewStatus(dir string) (string, error) {
 			return "", err
 		}
 		env = append(env, "GIT_INDEX_FILE="+copied)
-		if _, err := run(append([]string{"rm", "--cached", "-q", "--"}, links...)...); err != nil {
+		if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
 			return "", err
 		}
 	}
-	status, err := run("status", "--porcelain")
+	status, err := run(append([]string{"status", "--porcelain"}, pathspec...)...)
 	if err != nil {
 		return "", err
 	}
@@ -768,15 +776,17 @@ func settleDisabledRepo(dir, sub string) error {
 	if err := ensureGitignoreEntry(dir, ".git.disabled"); err != nil {
 		return err
 	}
-	// If the parent repo already committed <sub> as a gitlink (160000), renaming
-	// .git is not enough: the stale gitlink stays in the index and `git add -A`
-	// won't deconvert it. Drop the index entry so the directory's files are
-	// re-tracked as blobs on the next add. Best-effort: a repo that never
-	// committed the gitlink has no such entry.
+	// If the parent repo already staged or committed <sub> as a gitlink (160000),
+	// renaming .git is not enough: the stale gitlink stays in the index and
+	// `git add -A` won't deconvert it. Drop the index entry so the directory's
+	// files are re-tracked as blobs on the next add. Without -f git refuses to
+	// drop an entry that was staged and never committed.
 	if IsRepo(dir) && isGitlink(dir, sub) {
-		cmd := gitenv.Command("rm", "--cached", "-q", "--", sub)
+		cmd := gitenv.Command("rm", "--cached", "-f", "-q", "--", sub)
 		cmd.Dir = dir
-		_ = cmd.Run()
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("drop the submodule entry of %s: %w: %s", sub, err, strings.TrimSpace(string(out)))
+		}
 	}
 	return nil
 }

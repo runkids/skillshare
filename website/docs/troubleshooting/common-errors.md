@@ -71,6 +71,26 @@ The same check applies to `sources.agents` against agent target paths.
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**Cause:** The target folder and the source are one folder on disk, usually because the source is a symlink to it. `sync` stops before changing that target, also with `--force` and `--dry-run`, because replacing an entry would delete the only copy. In symlink mode it also stops when one folder is inside the other (`target folder X overlaps the source Y`). This check covers skills, agents and extras, in global and project mode.
+
+**Solution:** Give the source its own folder: replace the source link with a real folder and move the files there. If the tool should keep reading its folder as it is, remove the target instead with `skillshare target remove <name>`, or `skillshare extras remove <name>` for an extra.
+
+`target entry X holds the source of that skill` and `target file X is the same file as the source Y` report the same problem for one skill or one file.
+
+---
+
+### `source entry X links into the target folder Y`
+
+**Cause:** In symlink mode, `sync` replaces the whole target folder with a link to the source. An entry in the source is a link to something in that folder, so its files would be deleted with it.
+
+**Solution:** Replace the link in the source with the files it points to, or use `merge` or `copy` mode for the target.
+
+With an extension, `X is the source file itself, which the converted file would overwrite` has the same fix: replace the link with a real file. If the target folder itself is the link, delete that link.
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`
