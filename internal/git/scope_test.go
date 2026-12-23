@@ -389,7 +389,7 @@ func TestNestedRepos_DetectsSubdirGitOnly(t *testing.T) {
 	mustMkdir("old/.git.disabled") // already disabled — must be ignored
 	mustMkdir("plain/references")  // a plain skill dir — must be ignored
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +417,7 @@ func TestNestedRepos_SkipsGitignoredRepos(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +444,7 @@ func TestNestedRepos_SkipsGitignoredReposBesideGitlinkError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}

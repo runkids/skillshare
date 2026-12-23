@@ -956,22 +956,20 @@ func gitSourceStatus(source string) (status, row, message string) {
 	}
 
 	// Check for uncommitted changes
-	cmd = gitenv.Command("status", "--porcelain")
-	cmd.Dir = source
-	output, err := cmd.Output()
+	changes, err := getGitChanges(source, source)
 	if err != nil {
 		return checkWarning, "unable to check status", "Git: unable to check status"
 	}
 
-	if len(output) > 0 {
-		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if changes != "" {
+		lines := strings.Split(changes, "\n")
 		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines))
 	}
 
 	// Check for remote
 	cmd = gitenv.Command("remote")
 	cmd.Dir = source
-	output, err = cmd.Output()
+	output, err := cmd.Output()
 	if err == nil && len(strings.TrimSpace(string(output))) == 0 {
 		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)"
 	}
