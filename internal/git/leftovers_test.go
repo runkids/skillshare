@@ -46,7 +46,7 @@ func TestStageAll_LeavesLeftoversOut(t *testing.T) {
 	if err := StageAll(root, root, "commit", func(string) {}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := GetStatus(root); got != "A  group/fresh/SKILL.md\n?? group/.skillshare-notes.old.dnrfdebdvb94/" {
+	if got, _ := GetStatus(root); got != "A  group/fresh/SKILL.md\n?? group/.skillshare-notes.old.dnrfdebdvb94/SKILL.md" {
 		t.Errorf("status = %q", got)
 	}
 }

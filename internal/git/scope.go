@@ -747,7 +747,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 	}
-	status, err := run(append([]string{"status", "--porcelain"}, pathspec...)...)
+	status, err := run(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	if err != nil {
 		return "", err
 	}

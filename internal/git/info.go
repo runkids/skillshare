@@ -461,7 +461,8 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 // IsDirty checks if repo has uncommitted changes. For the source repo, pass
 // SourcePathspec.
 func IsDirty(repoPath string, pathspec ...string) (bool, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
+	// The user's status.showUntrackedFiles=no must not hide new files.
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -477,7 +478,7 @@ func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 // GetDirtyFiles returns list of modified files. For the source repo, pass
 // SourcePathspec.
 func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
-	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short"}, pathspec...)...)
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -833,10 +834,11 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output. For the source repo, pass
-// SourcePathspec.
+// GetStatus returns git status --porcelain output with every untracked file on
+// a line of its own, whatever the user's status.showUntrackedFiles says. For the
+// source repo, pass SourcePathspec.
 func GetStatus(dir string, pathspec ...string) (string, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
