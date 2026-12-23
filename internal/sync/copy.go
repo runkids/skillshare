@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -216,6 +217,9 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 				if isManaged || force {
 					// Managed or forced — overwrite
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
@@ -349,6 +353,9 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		entryPath := filepath.Join(targetPath, entryName)
 		if manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
 			continue
+		}
+		if slices.ContainsFunc(allSourceSkills, func(s DiscoveredSkill) bool { return HoldsSource(entryPath, s.SourcePath) }) {
+			continue // a source kept inside the target
 		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)

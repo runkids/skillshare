@@ -68,6 +68,11 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if sc.IsEnabled() {
+		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
+			return res
+		}
+	}
 
 	switch t.Mode {
 	case "merge":

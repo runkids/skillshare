@@ -167,6 +167,8 @@ rm -rf ~/.claude/skills/my-skill  # ❌ Deletes from SOURCE
 skillshare target remove claude   # ✅ Safe way to unlink
 ```
 
+Source 和 target 必须是不同的文件夹。如果 target 就是 source 文件夹本身，`sync` 在每种模式下都会拒绝；在 symlink 模式下，target 包含 source、位于 source 里面，或放着 source 链接到的文件时，也会拒绝。请参阅[常见错误](../troubleshooting/common-errors.md)。
+
 ---
 
 ## 更改模式
