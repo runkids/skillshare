@@ -646,16 +646,17 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		resolveSpinner = ui.StartSpinner("Resolving skills...")
 	}
 
-	checkStore, _ := install.LoadMetadata(sourceDir)
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
+	items := newUpdatableItems(sourceDir, walks...)
+	items.load()
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
-		if isGroupDir(name, sourceDir, checkStore) {
-			groupMatches, groupErr := resolveGroupUpdatable(name, sourceDir, walks...)
+		if isGroupDir(name, sourceDir, items.store) {
+			groupMatches, groupErr := resolveGroupWithStore(name, sourceDir, items.store, walks...)
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 				continue
@@ -677,12 +678,12 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		}
 
 		// A bundle skill is checked with its unpacked plugin.
-		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+		if bErr := install.BundleSkillCheckError(name, items.store.GetByPath(name)); bErr != nil {
 			resolveWarnings = append(resolveWarnings, bErr.Error())
 			continue
 		}
 
-		match, err := resolveByBasename(sourceDir, name, walks...)
+		match, err := items.byBasename(name)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
@@ -694,7 +695,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	for _, group := range opts.groups {
-		groupMatches, err := resolveGroupUpdatable(group, sourceDir, walks...)
+		groupMatches, err := resolveGroupWithStore(group, sourceDir, items.store, walks...)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue

@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**原因：** Target 文件夹和 Source 在磁盘上是同一个文件夹，通常是因为 Source 是指向它的 symlink。替换其中的条目会删掉唯一的一份，所以 `sync` 会在改动该 Target 之前停下，加上 `--force` 或 `--dry-run` 也一样。在 symlink 模式下，其中一个文件夹位于另一个里面时也会停下（`target folder X overlaps the source Y`）。这项检查涵盖 Skill、Agent 和 Extras，全局与项目模式都适用。
+
+**解决方式：** 让 Source 有自己的文件夹：把 Source 的链接换成真正的文件夹，再把文件移进去。如果想让工具照原样读取它的文件夹，请改用 `skillshare target remove <name>` 移除该 Target；Extras 则用 `skillshare extras remove <name>`。
+
+`target entry X holds the source of that skill` 和 `target file X is the same file as the source Y` 是同一个问题，只是发生在单个 Skill 或单个文件。
+
+---
+
+### `source entry X links into the target folder Y`
+
+**原因：** 在 symlink 模式下，`sync` 会把整个 Target 文件夹换成指向 Source 的链接。Source 里有个条目是链接，指向该文件夹里的内容，那些文件会跟着被删除。
+
+**解决方式：** 把 Source 里的链接换成它指向的文件，或让该 Target 改用 `merge` 或 `copy` 模式。
+
+使用 extension 时出现的 `X is the source file itself, which the converted file would overwrite` 解决方式相同：把链接换成真正的文件。如果 Target 文件夹本身就是链接，请删除那个链接。
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`

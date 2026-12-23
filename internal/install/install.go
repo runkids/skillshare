@@ -448,7 +448,13 @@ func GetTrackedRepos(sourceDir string, walk ...sourcewalk.Options) ([]string, er
 	if len(walk) > 0 {
 		opts = walk[0]
 	}
-	return getTrackedReposImpl(sourceDir, opts)
+	return getTrackedReposImpl(sourceDir, opts, false)
+}
+
+// AllTrackedRepos is GetTrackedRepos for a caller that must not miss one: it
+// fails when part of dir cannot be read.
+func AllTrackedRepos(dir string) ([]string, error) {
+	return getTrackedReposImpl(dir, sourcewalk.Options{}, true)
 }
 
 // GetMissingTrackedRepos returns tracked metadata entries whose repo clone is absent.

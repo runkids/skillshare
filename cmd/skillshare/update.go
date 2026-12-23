@@ -296,18 +296,14 @@ func cmdUpdate(args []string) error {
 			}
 		}
 	} else {
-		// Load store once for name resolution
-		nameStore, _ := install.LoadMetadata(sourcePath)
 		bundleNames := configuredBundleNames("", &resolveWarnings)
+		items := newUpdatableItems(sourcePath, walk)
+		items.load()
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
-				globMatches, globErr := resolveByGlob(sourcePath, name, walk)
-				if globErr != nil {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, globErr))
-					continue
-				}
+				globMatches := items.byGlob(name)
 				if len(globMatches) == 0 {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
 					continue
@@ -322,8 +318,8 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, nameStore) {
-				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
+			if isGroupDir(name, sourcePath, items.store) {
+				groupMatches, groupErr := resolveGroupWithStore(name, sourcePath, items.store, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 					continue
@@ -342,12 +338,12 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+			if bErr := install.BundleSkillError(name, items.store.GetByPath(name)); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
 			}
 
-			match, err := resolveByBasename(sourcePath, name, walk)
+			match, err := items.byBasename(name)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
@@ -359,7 +355,7 @@ func cmdUpdate(args []string) error {
 		}
 
 		for _, group := range opts.groups {
-			groupMatches, err := resolveGroupUpdatable(group, sourcePath, walk)
+			groupMatches, err := resolveGroupWithStore(group, sourcePath, items.store, walk)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 				continue

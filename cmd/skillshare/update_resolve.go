@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,29 +26,57 @@ func recordedRepo(store *install.MetadataStore, rel, dir string) bool {
 	return entry != nil && entry.Source != "" && entry.Tracked && install.CanRestoreGit(dir)
 }
 
-// resolveByBasename searches nested skills and tracked repos by their
-// directory basename. Returns an error when zero or multiple matches found.
-func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
+// updatableItems is a source's tracked repos and updatable skills. They are
+// read on first use, then once for all the names a command resolves.
+type updatableItems struct {
+	sourceDir string
+	walks     []sourcewalk.Options
+	loaded    bool
+	store     *install.MetadataStore
+	missing   []string
+	repos     []string
+	skills    []string
+	named     map[string][]string // skills by path and by folder name, in order
+}
+
+func newUpdatableItems(sourceDir string, walks ...sourcewalk.Options) *updatableItems {
+	return &updatableItems{sourceDir: sourceDir, walks: walks}
+}
+
+func (u *updatableItems) load() {
+	if u.loaded {
+		return
+	}
+	u.loaded = true
+	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
+	u.store = install.LoadMetadataOrNew(u.sourceDir)
+	u.missing = install.DeclarationsWithoutCheckout(u.sourceDir, u.store)
+	u.skills = u.store.UpdatableSkills(u.sourceDir)
+	u.named = make(map[string][]string, len(u.skills))
+	for _, s := range u.skills {
+		u.named[s] = append(u.named[s], s)
+		if base := filepath.Base(s); base != s {
+			u.named[base] = append(u.named[base], s)
+		}
+	}
+}
+
+// byBasename searches nested skills and tracked repos by their directory
+// basename. Returns an error when zero or multiple matches found.
+func (u *updatableItems) byBasename(name string) (updateTarget, error) {
+	u.load()
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
+	missing, exact, missingErr := install.MatchTrackedDeclaration(u.missing, name)
+	if exact {
+		return updateTarget{name: missing, path: filepath.Join(u.sourceDir, missing), isRepo: true}, nil
+	}
 	var matches []updateTarget
 
-	missing, exact, missingErr := install.FindTrackedDeclaration(sourceDir, install.LoadMetadataOrNew(sourceDir), name)
-	if exact {
-		return updateTarget{name: missing, path: filepath.Join(sourceDir, missing), isRepo: true}, nil
+	for _, r := range install.MatchTrackedRepos(u.repos, name) {
+		matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
 	}
-
-	// Search tracked repos
-	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
-	for _, r := range install.MatchTrackedRepos(repos, name) {
-		matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})
-	}
-
-	// Search updatable skills
-	skills, _ := install.GetUpdatableSkills(sourceDir)
-	for _, s := range skills {
-		if s == name || filepath.Base(s) == name {
-			matches = append(matches, updateTarget{name: s, path: filepath.Join(sourceDir, s), isRepo: false})
-		}
+	for _, s := range u.named[name] {
+		matches = append(matches, updateTarget{name: s, path: filepath.Join(u.sourceDir, s), isRepo: false})
 	}
 
 	if len(matches) == 0 {
@@ -55,7 +84,7 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 			return updateTarget{}, missingErr
 		}
 		if missing != "" {
-			return updateTarget{name: missing, path: filepath.Join(sourceDir, missing), isRepo: true}, nil
+			return updateTarget{name: missing, path: filepath.Join(u.sourceDir, missing), isRepo: true}, nil
 		}
 		return updateTarget{}, fmt.Errorf("'%s' not found as tracked repo or skill with metadata", name)
 	}
@@ -72,37 +101,35 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 	return updateTarget{}, fmt.Errorf("%s", strings.Join(lines, "\n"))
 }
 
-// resolveByGlob searches tracked repos and updatable skills whose basenames
-// match the given glob pattern (e.g. "core-*", "_team-?"). Returns all matches
-// sorted by name.
-func resolveByGlob(sourceDir, pattern string, walks ...sourcewalk.Options) ([]updateTarget, error) {
+// byGlob searches tracked repos and updatable skills whose basenames match the
+// given glob pattern (e.g. "core-*", "_team-?"). Returns all matches sorted by
+// name.
+func (u *updatableItems) byGlob(pattern string) []updateTarget {
+	u.load()
 	var matches []updateTarget
 
-	repos, _ := install.GetTrackedRepos(sourceDir, walks...)
-	missing, _ := install.GetMissingTrackedRepos(sourceDir, walks...)
-	for _, repo := range missing {
-		repos = append(repos, repo.Name)
-	}
-	for _, r := range repos {
+	for _, r := range slices.Concat(u.repos, u.missing) {
 		if matchGlob(pattern, filepath.Base(r)) {
-			matches = append(matches, updateTarget{name: r, path: filepath.Join(sourceDir, r), isRepo: true})
+			matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
 		}
 	}
-
-	skills, _ := install.GetUpdatableSkills(sourceDir)
-	for _, s := range skills {
+	for _, s := range u.skills {
 		if matchGlob(pattern, filepath.Base(s)) {
-			matches = append(matches, updateTarget{name: s, path: filepath.Join(sourceDir, s), isRepo: false})
+			matches = append(matches, updateTarget{name: s, path: filepath.Join(u.sourceDir, s), isRepo: false})
 		}
 	}
 
 	sort.Slice(matches, func(i, j int) bool { return matches[i].name < matches[j].name })
-	return matches, nil
+	return matches
 }
 
 // resolveGroupUpdatable finds all updatable items (tracked repos or skills with
 // metadata) under a group directory. Local skills without metadata are skipped.
 func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options) ([]updateTarget, error) {
+	return resolveGroupWithStore(group, sourceDir, install.LoadMetadataOrNew(sourceDir), walks...)
+}
+
+func resolveGroupWithStore(group, sourceDir string, store *install.MetadataStore, walks ...sourcewalk.Options) ([]updateTarget, error) {
 	group = strings.TrimSuffix(group, "/")
 	groupPath := filepath.Join(sourceDir, group)
 
@@ -117,9 +144,6 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 	}
 	resolvedSourceDir := utils.ResolveSymlink(sourceDir)
 
-	// Load store once before walk (not per iteration)
-	store, _ := install.LoadMetadata(resolvedSourceDir)
-
 	var matches []updateTarget
 	if walkErr := filepath.Walk(walkRoot, func(path string, fi os.FileInfo, err error) error {
 		if err != nil {
@@ -128,7 +152,7 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		if path == walkRoot || !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 
