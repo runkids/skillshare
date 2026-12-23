@@ -138,6 +138,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 
 	// Orphan/local detection
 	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
 			continue
@@ -156,7 +157,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			})
 		} else if pruned[name] {
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
-		} else {
+		} else if !disabled(name) {
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "local",

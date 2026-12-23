@@ -59,6 +59,23 @@ func TestComputeAgentTargetDiff_LocalFile(t *testing.T) {
 	}
 }
 
+func TestComputeAgentTargetDiff_DisabledAgentIsNotLocal(t *testing.T) {
+	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	for path, content := range map[string]string{
+		filepath.Join(sourceDir, "tutor.md"):     "# Tutor",
+		filepath.Join(sourceDir, ".agentignore"): "tutor.md\n",
+		filepath.Join(targetDir, "tutor.md"):     "# Local tutor",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, nil); len(items) != 0 {
+		t.Errorf("collect leaves a disabled agent alone, but the diff listed %+v", items)
+	}
+}
+
 func TestComputeAgentTargetDiff_SymlinkPointsElsewhere(t *testing.T) {
 	sourceDir := t.TempDir()
 	otherDir := t.TempDir()
