@@ -606,6 +606,25 @@ skillshare sync --force
 
 无论用哪种方式，都要重启 Antigravity 以重新加载 Skill。
 
+### 同步后 Forge 的设置、provider 和 Skill 不见了 {#forge-lost-settings}
+
+**原因：** 较早版本的 skillshare 创建了 `~/forge`。只要这个文件夹存在，Forge 就会使用它，而不是 `~/.forge`。没有任何内容被删除，你的文件仍在 `~/.forge` 中。
+
+这只适用于 `~/forge` 由 skillshare 创建的情况。如果你的 Forge 一直使用 `~/forge`，请保持原样。如果你之后用 `forge config migrate` 把它迁移到 `~/.forge`，请在下次同步前完成第 2 至 4 步，否则那次同步可能会再次创建 `~/forge`。
+
+**解决方式：**
+
+1. 重命名 `~/forge`。不要删除它：Forge 可能已在其中保存了较新的对话或登录信息。
+2. 在 `~/.config/skillshare/config.yaml` 中，把 forgecode 的 skills 路径从 `~/forge/skills` 改为 `~/.forge/skills`。它可能写成包含主目录的完整路径。如果不改，下次同步会再次创建 `~/forge`。
+3. 如果你与 Forge 共享 `AGENTS.md`，还要把 `extras` 下对应的 `path` 从 `~/forge` 改为 `~/.forge`。
+4. 重新同步：
+
+```bash
+skillshare sync -g
+```
+
+如果改了 `extras` 下的路径，还要执行 `skillshare sync extras -g`。
+
 ### `skill name 'X' is defined in multiple places`
 
 **原因：** 多个 Skill 使用了相同的 `name` 字段，并且落在同一个 Target 上。

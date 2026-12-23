@@ -667,6 +667,25 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 
 どちらの方法でも、Skill を再読み込みするために Antigravity を再起動してください。
 
+### Sync 後に Forge の設定、プロバイダー、Skill が消えた {#forge-lost-settings}
+
+**原因:** 以前のバージョンの skillshare が `~/forge` を作成しました。Forge は `~/forge` があると、`~/.forge` ではなくそちらを使います。何も削除されておらず、ファイルは `~/.forge` に残っています。
+
+これは skillshare が `~/forge` を作成した場合だけに当てはまります。以前から Forge で `~/forge` を使っている場合は、そのままにしてください。後で `forge config migrate` を使って `~/.forge` に移行した場合は、次の Sync の前に手順 2～4 を行ってください。行わないと、その Sync で `~/forge` が再び作成されることがあります。
+
+**解決策:**
+
+1. `~/forge` の名前を変更します。Forge が新しい会話やログイン情報を保存している可能性があるため、削除しないでください。
+2. `~/.config/skillshare/config.yaml` で、forgecode の skills のパスを `~/forge/skills` から `~/.forge/skills` に変更します。ホームディレクトリの完全なパスで書かれている場合もあります。変更しないと、次の Sync で `~/forge` が再び作成されます。
+3. Forge と `AGENTS.md` を共有している場合は、`extras` にあるその `path` も `~/forge` から `~/.forge` に変更します。
+4. もう一度 Sync します。
+
+```bash
+skillshare sync -g
+```
+
+`extras` のパスを変更した場合は、`skillshare sync extras -g` も実行してください。
+
 ### `skill name 'X' is defined in multiple places`
 
 **原因:** 複数の Skill が同じ `name` フィールドを持ち、同じ Target に配置されている。
