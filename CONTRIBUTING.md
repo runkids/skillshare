@@ -12,6 +12,8 @@ The best way to contribute is to [open an issue](https://github.com/runkids/skil
 
 **Confirm every issue yourself before you open it.** You, not only your agent, have run into the problem or reproduced it by hand on a current version, and can describe what you did and what happened. Please don't file findings from an automated scan that you haven't checked.
 
+**Please keep at most 10 open issues per person**, so that everyone's reports get seen. Start with the problems everyday users are most likely to hit, with data loss first.
+
 **Please open an issue before writing code**, even if you're confident in the approach. Skipping this step is the most common reason contributions can't be accepted.
 
 ## Pull Requests
@@ -29,7 +31,7 @@ These can go straight to a PR. Link an issue if one exists; a small feature need
 
 ### Open PR Limit
 
-Please keep at most **10 open PRs per person**, so that each one can be reviewed properly. If you have more fixes ready, start with the ones that matter most to everyday users, with data loss first, and open the next as slots free up.
+Please keep at most **10 open PRs per person**, so that each one can be reviewed properly. [Issues have the same limit](#start-with-an-issue). If you have more fixes ready, start with the ones that matter most to everyday users, with data loss first, and open the next as slots free up.
 
 ### Small Features
 
