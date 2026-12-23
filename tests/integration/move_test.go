@@ -198,6 +198,34 @@ func TestMove_DisabledSkillToRootKeepsNamesakeEnabled(t *testing.T) {
 	}
 }
 
+// The rule of a folder that moves to the top level gets a "/", and enable finds
+// it by the folder's name.
+func TestMove_DisabledFolderToRootCanBeEnabled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.CreateNestedSkill("team/docs/notes", map[string]string{"SKILL.md": "---\nname: notes\n---\n# Notes"})
+	sb.RunCLI("disable", "team/docs").AssertSuccess(t)
+	sb.RunCLI("move", "team/docs", ".").AssertSuccess(t)
+
+	preview := sb.RunCLI("enable", "docs", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "/docs     would be removed")
+	jsonPreview := sb.RunCLI("enable", "docs", "--dry-run", "--json")
+	jsonPreview.AssertSuccess(t)
+	jsonPreview.AssertOutputContains(t, `"updated": 1`)
+
+	enabled := sb.RunCLI("enable", "docs")
+	enabled.AssertSuccess(t)
+	enabled.AssertOutputContains(t, "/docs     removed from .skillignore")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(target, "docs__notes")) {
+		t.Error("the skill in the folder is still disabled")
+	}
+	sb.RunCLI("enable", "docs").AssertOutputContains(t, "not disabled")
+}
+
 // A folder between the moved one and its skills can also be the path of a skill
 // that is declared but not installed yet; its declaration is not ours to drop.
 func TestMoveProject_KeepsDeclarationOfUninstalledSkill(t *testing.T) {
