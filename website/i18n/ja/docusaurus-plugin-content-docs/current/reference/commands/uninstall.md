@@ -190,7 +190,7 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 既存の checkout（Git checkout へのリンクを含む）の場合:
 
-- 未コミットの変更を確認します（上書きするには `--force` を使用）
+- 未コミットの変更を確認します（上書きするには `--force` を使用）。リポジトリを含むフォルダを選んだ場合や `--all` の場合も確認し、変更があればそのフォルダ全体を残します
 - skillshare がリポジトリの git status を読み取れない場合は `failed to check git status` で失敗します。バッチ内の他の項目は引き続き削除され、`--force` を使うとこのチェックをスキップします
 - `.gitignore` からエントリを自動的に削除します
 - uninstall 時に `_` prefix は省略可能です
