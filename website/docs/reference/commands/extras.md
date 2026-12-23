@@ -339,7 +339,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
 
 For an [extra of a project](#project-extras), `--prune` works on the project folder: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 

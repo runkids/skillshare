@@ -886,7 +886,7 @@ func TestCompletion_ExtrasRemovePrune_AllShells(t *testing.T) {
 		"zsh":        "'--prune[Also remove the synced files from its targets]'",
 		"fish":       "using_subcommand extras remove' -l prune",
 		"powershell": "'--add-target', '--remove-target', '--prune'",
-		"nushell":    "# With --remove-target, or remove of a project extra: delete managed files",
+		"nushell":    "# remove or --remove-target: also remove the synced files",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1569,6 +1570,66 @@ func TestExtrasRemove_PruneClearsTargets(t *testing.T) {
 				t.Error("the source file is gone")
 			}
 			run("extras", "list", "--json").AssertOutputNotContains(t, "rules")
+		})
+	}
+}
+
+// Sync skips a file of the user that has the name of a source file, and leaves
+// an edited copy alone. Pruning a copy target must not delete either.
+func TestExtrasPrune_KeepsFilesSyncWouldNotWrite(t *testing.T) {
+	for name, tc := range map[string]struct {
+		projectExtra bool
+		args         []string
+	}{
+		"remove":                         {args: []string{"extras", "remove", "rules", "--force", "--prune", "-g"}},
+		"remove-target":                  {args: []string{"extras", "rules", "--remove-target", "out", "--prune", "-g"}},
+		"remove of a project extra":      {projectExtra: true, args: []string{"extras", "remove", "app@rules", "--force", "--prune"}},
+		"remove-target, a project extra": {projectExtra: true, args: []string{"extras", "app@rules", "--remove-target", "out", "--prune"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			targets := "targets:\n          - path: out\n            mode: copy\n          - path: gen\n            extension: upper\n"
+			sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        "+targets)
+			defer sb.Cleanup()
+			out, args := filepath.Join(root, "out"), slices.Clone(tc.args)
+			if !tc.projectExtra {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n      - name: rules\n        " +
+					strings.NewReplacer("path: out", "path: "+out, "path: gen", "path: "+filepath.Join(root, "gen")).Replace(targets))
+				if i := slices.Index(args, "out"); i >= 0 {
+					args[i] = out
+				}
+			}
+			sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "extensions", "upper", "extension.yaml"), "run: [\"tr\", \"a-z\", \"A-Z\"]\n")
+			for _, file := range []string{"synced.md", "own.md", "edited.md"} {
+				sb.WriteFile(filepath.Join(extras, "rules", file), "shared")
+			}
+			sb.WriteFile(filepath.Join(out, "own.md"), "mine")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(out, "edited.md"), "shared, edited")
+			sb.WriteFile(filepath.Join(root, "gen", "edited.md"), "SHARED, edited")
+
+			r := sb.RunCLI(args...)
+
+			r.AssertSuccess(t)
+			r.AssertAnyOutputContains(t, "Left in place")
+			want := map[string]string{"own.md": "mine", "edited.md": "shared, edited"}
+			for file, content := range want {
+				r.AssertAnyOutputContains(t, filepath.Join("out", file))
+				if got := sb.ReadFile(filepath.Join(out, file)); got != content {
+					t.Errorf("%s = %q, want %q", file, got, content)
+				}
+			}
+			if sb.FileExists(filepath.Join(out, "synced.md")) {
+				t.Error("the copy sync made is still there")
+			}
+			if !slices.Contains(args, "remove") {
+				return // gen is another target
+			}
+			if got := sb.ReadFile(filepath.Join(root, "gen", "edited.md")); got != "SHARED, edited" {
+				t.Errorf("edited output = %q", got)
+			}
+			if sb.FileExists(filepath.Join(root, "gen", "synced.md")) || sb.FileExists(filepath.Join(root, "gen", "own.md")) {
+				t.Error("an output sync made is still there")
+			}
 		})
 	}
 }

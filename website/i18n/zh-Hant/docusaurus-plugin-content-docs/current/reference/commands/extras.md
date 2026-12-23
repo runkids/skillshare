@@ -269,7 +269,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中；`sync` 只處理設定中的 extra，之後也不會刪除它們。加上 `--prune` 可隨 extra 一起刪除：指向 source 的連結、sync 建立的複本，或仍指向 source 的 `symlink` target。這些資料夾中你自己的檔案會保留。如果某個 target 無法清理，則保留設定項目。[單一檔案 extra](#single-file-extras) 會先還原 target，再移除設定項目；還原失敗時會保留設定，讓你重試。
+source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中；`sync` 只處理設定中的 extra，之後也不會刪除它們。加上 `--prune` 可隨 extra 一起刪除：指向 source 的連結、sync 建立的複本，或仍指向 source 的 `symlink` target。這些資料夾中你自己的檔案會保留；與已同步檔案同名、但被 sync 略過或被你修改過的檔案也會保留，命令會列出它們。如果某個 target 無法清理，則保留設定項目。[單一檔案 extra](#single-file-extras) 會先還原 target，再移除設定項目；還原失敗時會保留設定，讓你重試。
 
 對於[專案的 extra](#project-extras)，`--prune` 作用於專案資料夾：在刪除宣告之前，先把該 extra 投放到專案資料夾中的內容取走。不加時只刪除宣告，已投放的檔案會保留。
 

@@ -123,7 +123,7 @@ skillshare extras remove prompts -p
 | Flag | Description |
 |------|-------------|
 | `--force` / `-f` | Skip y/N confirmation prompt |
-| `--prune` | Also remove what sync put in the targets; the user's own files stay |
+| `--prune` | Also remove what sync put in the targets; the user's own files stay, also a same-named one that sync skipped or the user edited |
 | `-p` / `-g` | Force project / global mode |
 
 Without `--prune` the synced files stay, and `sync extras` never removes them: it visits only the extras in the config. A single-file extra (below) needs no cleanup: remove restores each target file before removing its config entry. If restoration fails, the entry is kept for retry.

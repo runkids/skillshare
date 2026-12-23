@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -175,8 +177,9 @@ func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, r
 		}
 	}
 	var managedFiles map[string]bool
+	var changed []string
 	if file == "" && mode == "copy" {
-		if managedFiles, err = sync.ManagedExtraTargetFiles(target, sourceDir, extensionsDir); err != nil {
+		if managedFiles, changed, err = sync.ManagedExtraTargetFiles(target, sourceDir, resolved, extensionsDir); err != nil {
 			return 0, false, err
 		}
 	}
@@ -187,7 +190,24 @@ func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, r
 		}
 		return pruned, kept, fmt.Errorf("failed to prune target %s", shortenPath(target.Path))
 	}
+	for i, rel := range changed {
+		changed[i] = filepath.Join(resolved, rel)
+	}
+	warnExtraFilesKept(changed)
 	return pruned, kept, nil
+}
+
+// warnExtraFilesKept names files pruning left in place because they are not, or
+// no longer, what sync writes there.
+func warnExtraFilesKept(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	short := make([]string, len(paths))
+	for i, path := range paths {
+		short[i] = shortenPath(path)
+	}
+	ui.Warning("Left in place, not what sync would write: %s", strings.Join(short, ", "))
 }
 
 // warnExtraTargetKept says why pruning left a whole target in place.
