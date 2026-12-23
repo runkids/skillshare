@@ -733,6 +733,50 @@ func TestRestoreToPath_FailedCopyKeepsTheTarget(t *testing.T) {
 	}
 }
 
+// A target path may end in a slash. Its parent was taken to be the target
+// itself then, which cannot be moved into a folder inside it.
+func TestRestoreToPath_TrailingSlash(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		backupPath, parent, elsewhere := t.TempDir(), t.TempDir(), t.TempDir()
+		dest := filepath.Join(parent, "skills")
+		old := dest
+		if linked {
+			old = elsewhere
+			if err := os.Symlink(elsewhere, dest); err != nil {
+				t.Skip("cannot create a link:", err)
+			}
+		}
+		for _, dir := range []string{filepath.Join(backupPath, "tool", "saved"), filepath.Join(old, "mine")} {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// A link is replaced without --force, whether or not the path has a slash.
+		slashed := dest + string(filepath.Separator)
+		opts := RestoreOptions{Force: !linked}
+		if err := ValidateRestore(backupPath, "tool", slashed, opts); err != nil {
+			t.Fatalf("linked=%v: validate: %v", linked, err)
+		}
+		if err := RestoreToPath(backupPath, "tool", slashed, opts); err != nil {
+			t.Fatalf("linked=%v: restore: %v", linked, err)
+		}
+		assertFileContent(t, filepath.Join(dest, "saved", "SKILL.md"), "x")
+		if _, err := os.Stat(filepath.Join(dest, "mine")); !os.IsNotExist(err) {
+			t.Errorf("linked=%v: the old content is still in the target: %v", linked, err)
+		}
+		if linked {
+			assertFileContent(t, filepath.Join(elsewhere, "mine", "SKILL.md"), "x")
+		}
+		if list, err := os.ReadDir(parent); err != nil || len(list) != 1 {
+			t.Errorf("linked=%v: left next to the target: %v, %v", linked, list, err)
+		}
+	}
+}
+
 // Regression for #1889: a backup left out every link, so restoring it removed
 // the links the user made, which nothing creates again.
 func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {

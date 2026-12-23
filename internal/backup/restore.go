@@ -18,6 +18,8 @@ type RestoreOptions struct {
 
 // ValidateRestore checks if a restore would succeed without modifying the destination.
 func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOptions) error {
+	// A slash at the end makes Lstat follow a link, which is replaced as a link.
+	destPath = filepath.Clean(destPath)
 	targetBackupPath := filepath.Join(backupPath, targetName)
 
 	// Verify backup source exists
@@ -60,6 +62,9 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 // The backup is copied next to destPath first and swapped in when complete: a
 // restore that fails leaves what is there now, of which no other copy may exist.
 func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
+	// Config keeps a slash at the end of a target path, and the parent of
+	// "skills/" would be "skills" itself.
+	destPath = filepath.Clean(destPath)
 	if err := ValidateRestore(backupPath, targetName, destPath, opts); err != nil {
 		return err
 	}
