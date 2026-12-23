@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.38.9](https://github.com/runkids/skillshare/compare/v0.38.8...v0.38.9) (2026-12-23)
+## [0.38.9] - 2026-12-23
 
 
 * describe v0.38.9 and correct pages its fixes left behind ([4bc0ee0](https://github.com/runkids/skillshare/commit/4bc0ee00d388c05c8c25f40cf41c9cf2a326ff83))
