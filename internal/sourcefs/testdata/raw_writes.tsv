@@ -425,6 +425,7 @@ internal/sync/extras.go	cleanEmptyParents	os.Remove	dir	target
 internal/sync/extras.go	pruneExtraManagedFiles	os.Remove	path	target
 internal/sync/extras.go	pruneExtraOrphans	os.Remove	path	target
 internal/sync/extras.go	pruneExtraSymlinkTarget	os.Remove	targetPath	target
+internal/sync/extras.go	syncExtraPerFile	os.Remove	parent	target
 internal/sync/extras.go	syncExtraSymlinkMode	os.MkdirAll	filepath.Dir(targetPath)	target
 internal/sync/extras.go	syncExtraSymlinkMode	os.Remove	targetPath	target
 internal/sync/extras.go	syncExtraSymlinkMode	os.RemoveAll	targetPath	target
