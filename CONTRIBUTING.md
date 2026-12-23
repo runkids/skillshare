@@ -10,6 +10,8 @@ The best way to contribute is to [open an issue](https://github.com/runkids/skil
 - Agree on scope and approach before any code is written
 - Avoid investing time in work that may not be merged
 
+**Confirm every issue yourself before you open it.** You, not only your agent, have run into the problem or reproduced it by hand on a current version, and can describe what you did and what happened. Please don't file findings from an automated scan that you haven't checked.
+
 **Please open an issue before writing code**, even if you're confident in the approach. Skipping this step is the most common reason contributions can't be accepted.
 
 ## Pull Requests
@@ -24,6 +26,10 @@ PRs work best for **small, focused changes**:
 - Small features (see below)
 
 These can go straight to a PR. Link an issue if one exists; a small feature needs one (below).
+
+### Open PR Limit
+
+Please keep at most **10 open PRs per person**, so that each one can be reviewed properly. If you have more fixes ready, start with the ones that matter most to everyday users, with data loss first, and open the next as slots free up.
 
 ### Small Features
 
@@ -52,9 +58,10 @@ Approval is the `approved` label on the issue, added by the maintainer once the 
 
 ### AI-Assisted Contributions
 
-AI coding tools are welcome; skillshare is built for them. Fully autonomous contributions are not.
+Every contribution is truly appreciated, and AI coding tools are welcome; skillshare is built for them. Fully autonomous contributions are not, and **please don't use AI to open issues or PRs in bulk**. One person reviews them all, and a few that you have checked yourself help far more than a long list.
 
 - **You are the author.** You have read, run, and can explain every line of the diff.
+- **Issues count too.** An agent may help you write an issue, but you confirm the problem yourself first (see [Start with an Issue](#start-with-an-issue)).
 - **Answer reviews yourself.** Don't paste review comments into a model and post its reply unchecked.
 - **Don't split to fit.** Splitting one change into several PRs to stay under the size guideline doesn't make it small.
 - **Keep claims checkable.** Statements such as "approved" or "tests pass" in a PR must match what the issue and CI show.
@@ -69,6 +76,7 @@ AI coding tools are welcome; skillshare is built for them. Fully autonomous cont
 - [ ] No unrelated changes in the diff
 - [ ] Commit messages explain "why", not just "what"
 - [ ] Scope is focused — one concern per PR
+- [ ] I have at most 10 open PRs, including this one
 
 ## Translated READMEs
 
