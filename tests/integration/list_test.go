@@ -658,6 +658,44 @@ func TestList_Agents_FilterByStatus(t *testing.T) {
 	result.AssertOutputNotContains(t, "tutor")
 }
 
+// A failed branch lookup was tried again for every skill of the repo.
+func TestList_ReadsRepoWithoutBranchOnce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, name := range []string{"a", "b", "c"} {
+		sb.CreateNestedSkill("_team/"+name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n"})
+	}
+	testutil.RunGit(t, filepath.Join(sb.SourcePath, "_team"), "init") // no commit, so no branch to read
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	trace := filepath.Join(sb.Root, "trace")
+	sb.RunCLIEnv(map[string]string{"GIT_TRACE": trace}, "list", "--json").AssertSuccess(t)
+	if got := strings.Count(sb.ReadFile(trace), "rev-parse --abbrev-ref HEAD"); got != 1 {
+		t.Errorf("branch was read %d times, want once", got)
+	}
+}
+
+// Issue 1478: every agent of a tracked repo looked its origin up again.
+func TestList_Agents_ReadsTrackedRepoOnce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := createAgentSource(t, sb, map[string]string{"_team/a.md": "# A", "_team/b.md": "# B", "_team/c.md": "# C"})
+	repo := filepath.Join(agentsDir, "_team")
+	testutil.RunGit(t, repo, "init")
+	testutil.RunGit(t, repo, "remote", "add", "origin", "https://example.com/team.git")
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	trace := filepath.Join(sb.Root, "trace")
+	result := sb.RunCLIEnv(map[string]string{"GIT_TRACE": trace}, "list", "agents", "--json")
+	result.AssertSuccess(t)
+	if got := strings.Count(result.Stdout, `"source": "https://example.com/team.git"`); got != 3 {
+		t.Errorf("%d agents show the origin, want 3:\n%s", got, result.Stdout)
+	}
+	if got := strings.Count(sb.ReadFile(trace), "remote get-url origin"); got != 1 {
+		t.Errorf("origin was read %d times, want once", got)
+	}
+}
+
 func TestList_Agents_IgnoredFolderListedAsDisabled(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

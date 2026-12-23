@@ -481,7 +481,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",
@@ -961,7 +961,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirMaxMtimeWithIgnore",
+    "function": "DirStampWithIgnore",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -1070,6 +1070,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/source_folder.go",
+    "function": "checkSourceApart",
+    "callee": "filepath.WalkDir",
+    "root": "source",
+    "reason": "safety",
+    "note": "Find raw source links into a target folder before a link replaces it"
   },
   {
     "file": "internal/sync/skills_off.go",

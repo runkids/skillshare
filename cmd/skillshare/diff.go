@@ -760,9 +760,9 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
-		// mtime fast-path
-		currentMtime, mtimeErr := sync.DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-		if mtimeErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentMtime) {
+		// Fast path: the source is as it was when copied
+		currentStamp, stampErr := sync.DirStampWithIgnore(skill.SourcePath, ignorePatterns)
+		if stampErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 			continue
 		}
 		srcChecksum, err := sync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
@@ -956,6 +956,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("restore", "new", "Restore", item.name)
 		case item.reason == "content changed" || item.reason == sync.NamingChangedReason || item.reason == sync.CopyToLinkReason:
 			add("modified", "modified", "Modified", item.name)
+		case item.reason == sync.FolderLinkReason:
+			add("folder-link", "folder-link", "Replace folder link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:

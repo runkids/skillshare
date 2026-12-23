@@ -83,6 +83,17 @@ func DiscoverSourceSkillsLite(sourcePath string, walk ...sourcewalk.Options) ([]
 	return skills, trackedRepos, err
 }
 
+// DiscoverSourceSkillsForAudit is DiscoverSourceSkillsLite for audit: it also
+// returns the staging folders an interrupted write left behind, since a target
+// linked to the whole source reads them.
+func DiscoverSourceSkillsForAudit(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
+	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
+		walk:           walkOptions(walk),
+		includeStaging: true,
+	})
+	return skills, err
+}
+
 // DiscoverSourceSkills recursively scans the source directory for skills.
 // A skill is identified by the presence of a SKILL.md file.
 // Returns all discovered skills with their metadata for syncing.
@@ -603,22 +614,8 @@ func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
 // missing target directories. Returns (true, nil) when a directory was created
 // (or would be in dry-run), (false, nil) when it already existed.
 func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (created bool, err error) {
-	info, lstatErr := os.Lstat(targetPath)
-	if lstatErr == nil && info != nil && utils.IsSymlinkOrJunction(targetPath) {
-		if IsSymlinkToSource(targetPath, sourcePath) {
-			if dryRun {
-				fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, targetPath)
-				return false, nil
-			}
-			if err := os.Remove(targetPath); err != nil {
-				return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
-			}
-			if err := os.MkdirAll(targetPath, 0755); err != nil {
-				return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
-			}
-			return false, nil // converted — directory exists
-		}
-		// else: target is an external symlink (dotfiles manager, etc.) — keep it
+	if left, err := leaveSymlinkMode(targetPath, sourcePath, modeName, dryRun); left || err != nil {
+		return false, err // converted: the directory exists
 	}
 
 	// Auto-create target directory if missing, with a visible notification.
@@ -765,6 +762,9 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 				// It's a real directory
 				if force || manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns) {
 					// Force, or an unedited copy left by copy mode: replace it with a symlink
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would replace local copy: %s\n", activeName)
@@ -980,7 +980,9 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		} else if info.IsDir() {
 			// Check manifest first (most reliable)
-			if inManifest {
+			if HoldsSource(entryPath, sourcePath) {
+				result.LocalDirs = append(result.LocalDirs, name) // a source kept inside the target
+			} else if inManifest {
 				shouldRemove = true
 				reason = "orphan skillshare-managed directory (manifest)"
 			} else if naming == "flat" && !opts.ManagedOnly && (utils.HasNestedSeparator(name) || utils.IsTrackedRepoDir(name)) {

@@ -46,6 +46,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 
 	var checks []install.FrozenCheck
 	pins := map[string]install.LockEntry{}
+	tracked := map[string]bool{}
 	for _, skill := range ctx.ConfigSkills() {
 		if _, bare := skill.EffectiveParts(); bare == "" {
 			continue
@@ -56,7 +57,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			continue
 		}
 		pin, status := lock.Frozen(name, skill.Source)
-		pins[name] = pin
+		pins[name], tracked[name] = pin, skill.Tracked
 		checks = append(checks, install.FrozenCheck{Name: name, Status: status, Commit: pin.Commit})
 	}
 	if len(checks) == 0 {
@@ -99,7 +100,14 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			continue
 		}
 		dest := filepath.Join(runtime.sourcePath, filepath.FromSlash(c.Name))
-		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, store.GetByPath(c.Name), opts.SourceFollow)
+		entry := store.GetExact(c.Name)
+		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, entry, opts.SourceFollow)
+		// install -p refuses such a folder, so do not suggest it.
+		if checks[i].Status == install.FrozenCommitDiffers && install.IsUnrecordedFolder(dest, entry, tracked[c.Name]) {
+			checks[i].Status = install.FrozenInstallFailed
+			reasons[c.Name] = install.ErrUnrecordedFolder.Error()
+			continue
+		}
 		// A git checkout is not covered by file hashes.
 		if checks[i].Status == install.FrozenMatch && install.IsGitRepo(dest) {
 			if dirty, err := git.IsDirty(dest); err != nil || dirty {

@@ -313,6 +313,9 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 		case "--dry-run", "-n":
 			opts.dryRun = true
 		default:
+			if opts.name != "" || strings.HasPrefix(arg, "-") {
+				return nil, unknownArg(arg)
+			}
 			opts.name = arg
 		}
 	}

@@ -205,7 +205,7 @@ skills:
 - `tracked: true`:使用 `--track` 安装(保留 `.git/` 的 git 仓库)。当有人运行 `skillshare install -p` 时,tracked skills 会连同完整的 git 历史一起被克隆,以便 `skillshare update` 能正常工作。
 - `group`:子目录路径(对应安装时的 `--into`)。
 
-运行时元数据(安装时间戳、文件哈希、commit SHA)单独存储在 `.skillshare/skills/.metadata.json` 中——此文件是自动管理的,并被 gitignore。如果项目在这条规则出现前已经 commit 了它,请执行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追踪。
+运行时元数据(安装时间戳、文件哈希、commit SHA)单独存储在 `.skillshare/skills/.metadata.json` 中——此文件是自动管理的,并被 gitignore。如果项目在这条规则出现前已经 commit 了它,请执行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追踪。队友 pull 这个变更后会失去自己的那份文件,需删除已安装 Skill 的文件夹,再执行 `skillshare install -p` 重新安装并建立记录。
 
 :::tip 可移植的 Skill 清单
 `config.yaml` 是声明式的 skill manifest。在项目中,将其提交到 git,任何人都可以运行 `skillshare install -p && skillshare sync`。对于 Global mode,由于全局配置不需要通过 git 共享,`.metadata.json` 就充当了这个 manifest。
@@ -241,7 +241,7 @@ skills:
 
 Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍留在原本的分支上,因此 `skillshare update` 依旧可以 pull。一旦 Skill 在 `config.yaml` 中的 `source` 与固定点不再匹配,该固定就会被忽略。本地路径来源没有 commit,因此不会被固定。
 
-固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。Tracked 仓库若有未 commit 的变更,`install -p` 不会移动它,请先 commit 或丢弃变更。
+固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。`install -p` 不会移动你编辑过的 Skill,也不会移动含有你自己 commit 的 Tracked 仓库,并会说明原因。执行 `skillshare install -p --force` 会用固定的 commit 替换你的变更。Git checkout(Tracked 仓库,或从整个仓库安装的 Skill)若有未 commit 的变更,即使加上 `--force` 也不会移动,请先 commit 或丢弃变更。同名但没有安装记录的文件夹(例如你自己编写的 Skill)也会保持原样,并报告为失败。想两个都保留就给它改名,或执行 `skillshare install -p --force` 替换它。`--force` 也会安装 audit 原本会拦截的 Skill;删除文件夹后执行 `skillshare install -p` 则不会。
 
 用较旧版本 skillshare 安装的 Skill 没有记录 commit,会在下次更新或重新安装时被固定。
 

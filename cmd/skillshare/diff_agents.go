@@ -184,6 +184,12 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		synced: true,
 	}
 
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: sync.FolderLinkReason, isSync: true}}
+		r.syncCount, r.synced = 1, false
+		return r
+	}
+
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
 		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it

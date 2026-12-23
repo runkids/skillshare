@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**原因：** Target 文件夹和 Source 在磁盘上是同一个文件夹，通常是因为 Source 是指向它的 symlink。替换其中的条目会删掉唯一的一份，所以 `sync` 会在改动该 Target 之前停下，加上 `--force` 或 `--dry-run` 也一样。在 symlink 模式下，其中一个文件夹位于另一个里面时也会停下（`target folder X overlaps the source Y`）。这项检查涵盖 Skill、Agent 和 Extras，全局与项目模式都适用。
+
+**解决方式：** 让 Source 有自己的文件夹：把 Source 的链接换成真正的文件夹，再把文件移进去。如果想让工具照原样读取它的文件夹，请改用 `skillshare target remove <name>` 移除该 Target；Extras 则用 `skillshare extras remove <name>`。
+
+`target entry X holds the source of that skill` 和 `target file X is the same file as the source Y` 是同一个问题，只是发生在单个 Skill 或单个文件。
+
+---
+
+### `source entry X links into the target folder Y`
+
+**原因：** 在 symlink 模式下，`sync` 会把整个 Target 文件夹换成指向 Source 的链接。Source 里有个条目是链接，指向该文件夹里的内容，那些文件会跟着被删除。
+
+**解决方式：** 把 Source 里的链接换成它指向的文件，或让该 Target 改用 `merge` 或 `copy` 模式。
+
+使用 extension 时出现的 `X is the source file itself, which the converted file would overwrite` 解决方式相同：把链接换成真正的文件。如果 Target 文件夹本身就是链接，请删除那个链接。
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`
@@ -305,12 +325,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因：** 当 `git_root: root` 时，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。
+**原因：** 在 `git_root` 所选的文件夹中，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。在 `.gitmodules` 中声明的 submodule 也会被跳过。
 
 **解决方式：**
 ```bash
 # 停用每个被报告的嵌套仓库（可逆——改回名字即可重新启用）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 也可以在 Web UI 的 Git Sync 页面上一键停用。skillshare 也会自动把 `config.yaml` 排除在 root-scope 仓库之外（因为它包含机器专属的路径）。
 

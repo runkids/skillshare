@@ -68,6 +68,11 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if sc.IsEnabled() {
+		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
+			return res
+		}
+	}
 
 	switch t.Mode {
 	case "merge":
@@ -117,6 +122,10 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		res.SymlinkStatus = CheckStatus(sc.Path, opts.Source)
 		// A symlink pointing elsewhere is replaced only with force.
 		if res.SymlinkStatus == StatusConflict {
+			if goesThrough(opts.Source, sc.Path) {
+				res.Err = sameFolderError(sc.Path, opts.Source)
+				return res
+			}
 			if !opts.Force {
 				link, err := utils.ResolveLinkTarget(sc.Path)
 				if err != nil {

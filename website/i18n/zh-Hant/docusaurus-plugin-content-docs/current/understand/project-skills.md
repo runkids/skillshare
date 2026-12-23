@@ -205,7 +205,7 @@ skills:
 - `tracked: true`：以 `--track` 安裝（保留 `.git/` 的 git repo）。當有人執行 `skillshare install -p` 時，tracked skills 會連同完整 git 歷史一起 clone，讓 `skillshare update` 能正常運作。
 - `group`：子目錄路徑（對應到安裝時的 `--into`）。
 
-執行期 metadata（安裝時間戳記、檔案雜湊值、commit SHA）另外儲存在 `.skillshare/skills/.metadata.json` 中 — 此檔案為自動管理且被 gitignore。如果專案在這條規則出現前已經 commit 了它，請執行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追蹤。
+執行期 metadata（安裝時間戳記、檔案雜湊值、commit SHA）另外儲存在 `.skillshare/skills/.metadata.json` 中 — 此檔案為自動管理且被 gitignore。如果專案在這條規則出現前已經 commit 了它，請執行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追蹤。隊友 pull 這個變更後會失去自己的那份檔案，需刪除已安裝 skill 的資料夾，再執行 `skillshare install -p` 重新安裝並建立紀錄。
 
 :::tip 可攜的 Skill Manifest
 `config.yaml` 就是宣告式的 skill manifest。在 project 中，把它 commit 進 git，任何人都能執行 `skillshare install -p && skillshare sync`。至於 global mode，由於 global config 不需要透過 git 分享，`.metadata.json` 就扮演 manifest 的角色。
@@ -241,7 +241,7 @@ skills:
 
 Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍留在原本的分支上，讓 `skillshare update` 還是能繼續 pull。一旦 skill 在 `config.yaml` 中的 `source` 不再與釘選相符，該釘選就會被忽略。Local-path 來源沒有 commit，也不會被釘選。
 
-釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。Tracked repo 若有未 commit 的變更，`install -p` 不會移動它，請先 commit 或捨棄變更。
+釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。`install -p` 不會移動你編輯過的 skill，也不會移動含有你自己 commit 的 Tracked repo，並會說明原因。執行 `skillshare install -p --force` 會用釘選的 commit 取代你的變更。Git checkout（Tracked repo，或從整個 repo 安裝的 skill）若有未 commit 的變更，即使加上 `--force` 也不會移動，請先 commit 或捨棄變更。同名但沒有安裝紀錄的資料夾（例如你自己寫的 skill）也會保留原樣，並回報為失敗。想兩個都留就把它改名，或執行 `skillshare install -p --force` 取代它。`--force` 也會安裝 audit 原本會擋下的 skill；刪除資料夾後執行 `skillshare install -p` 則不會。
 
 用較舊版本 skillshare 安裝的 skill 沒有記錄 commit，會在下次更新或重新安裝時被釘選。
 

@@ -79,6 +79,39 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**原因:** Target フォルダと Source が、ディスク上で同じフォルダになっています。多くの場合、Source が
+そのフォルダへの symlink になっているためです。中の項目を置き換えると唯一のファイルが消えてしまう
+ため、`sync` はその Target を変更する前に停止します。`--force` や `--dry-run` を付けても同じです。
+symlink モードでは、一方のフォルダがもう一方の中にある場合も停止します
+（`target folder X overlaps the source Y`）。このチェックは Skill、Agent、Extras が対象で、
+グローバルモードとプロジェクトモードの両方で働きます。
+
+**解決策:** Source 専用のフォルダを用意してください。Source のリンクを実際のフォルダに置き換え、
+ファイルをそこへ移動します。ツールに今のフォルダをそのまま読ませたい場合は、代わりに
+`skillshare target remove <name>` で Target を削除してください。Extras の場合は
+`skillshare extras remove <name>` を使います。
+
+`target entry X holds the source of that skill` と `target file X is the same file as the source Y` は、同じ問題が
+1 つの Skill または 1 つのファイルで起きたことを示します。
+
+---
+
+### `source entry X links into the target folder Y`
+
+**原因:** symlink モードでは、`sync` は Target フォルダ全体を Source へのリンクに置き換えます。
+Source 内の項目がそのフォルダの中身へのリンクになっているため、リンク先のファイルも一緒に削除されて
+しまいます。
+
+**解決策:** Source 内のリンクを、リンク先のファイルそのものに置き換えるか、その Target で `merge` または
+`copy` モードを使ってください。
+
+extension を使う場合の `X is the source file itself, which the converted file would overwrite` も同じ方法で解決できます。
+リンクを実際のファイルに置き換えてください。Target フォルダ自体がリンクの場合は、そのリンクを削除します。
+
+---
+
 ## Target エラー
 
 ### `target add: path does not exist`
@@ -329,16 +362,17 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因:** `git_root: root` の場合、Git が無視していないサブディレクトリ（例: 手動で clone した
+**原因:** `git_root` が選ぶフォルダの中で、Git が無視していないサブディレクトリ（例: 手動で clone した
 Skill）が独自の `.git` を持っている。Git はこれを **空のサブモジュール** として
 アップロードし、そのファイルを黙って失ってしまうため、それぞれのネストされたリポジトリが無効化
 されるまで `commit`/`push` は中止されます。`--track` でインストールした Tracked リポジトリは
 管理対象の `.gitignore` ブロックに記載されるため、すでにコミット済みでない限りスキップされます。
+`.gitmodules` で宣言されたサブモジュールもスキップされます。
 
 **解決策:**
 ```bash
 # 報告された各ネストされたリポジトリを無効化する（可逆的 — 名前を戻せば再度有効化できる）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 または Web UI の Git Sync ページでワンクリック無効化を使ってください。skillshare は、
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に

@@ -154,7 +154,10 @@ func cmdSync(args []string) error {
 	}
 	kind, rest := parseKindArg(rest)
 
-	dryRun, force, jsonOutput, quiet := parseSyncFlags(rest)
+	dryRun, force, jsonOutput, quiet, err := parseSyncFlags(rest)
+	if err != nil {
+		return err
+	}
 	if mode == modeProject {
 		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {
 			return err
@@ -626,7 +629,7 @@ func cmdSync(args []string) error {
 	return syncPluginsStep(err)
 }
 
-func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool) {
+func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool, err error) {
 	for _, arg := range args {
 		switch arg {
 		case "--dry-run", "-n":
@@ -637,9 +640,12 @@ func parseSyncFlags(args []string) (dryRun, force, jsonOutput, quiet bool) {
 			jsonOutput = true
 		case "--quiet", "-q":
 			quiet = true
+		case "--no-tui": // sync has no TUI; its mcp and plugins subcommands do
+		default:
+			return false, false, false, false, unknownArg(arg)
 		}
 	}
-	return dryRun, force, jsonOutput, quiet
+	return dryRun, force, jsonOutput, quiet, nil
 }
 
 func logSyncOp(cfgPath string, stats syncLogStats, start time.Time, cmdErr error) {
