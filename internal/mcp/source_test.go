@@ -150,3 +150,46 @@ func TestSourceKeepsTheServeSection(t *testing.T) {
 		t.Errorf("saving MCP servers dropped mcp.serve:\n%s", data)
 	}
 }
+
+// Regression for #1842: adding a server re-encoded all of them, which removed
+// every comment of the section and sorted it.
+func TestSourceSaveKeepsCommentsOfOtherServers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const text = `mcp:
+  servers:
+    # Staging only, ask before use
+    web:
+      url: https://example.com/web # read-only key
+    tools:
+      command: npx
+      # args: ["--debug"]
+      args:
+        - tools
+`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	save := func(edit func(map[string]Server)) string {
+		t.Helper()
+		source, err := LoadSource(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit(source.Servers)
+		source.serversChanged = true
+		if err := source.save(""); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if got, want := save(func(s map[string]Server) { s["docs"] = Server{URL: "https://example.com/docs"} }), text+"    docs:\n      url: https://example.com/docs\n"; got != want {
+		t.Errorf("added a server, got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := save(func(s map[string]Server) { delete(s, "docs") }); got != text {
+		t.Errorf("removed it again, got:\n%s\nwant:\n%s", got, text)
+	}
+}

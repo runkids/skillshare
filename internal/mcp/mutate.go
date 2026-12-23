@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -293,7 +294,7 @@ func (s *Source) save(projectRoot string) error {
 	}
 	external := s.Path != s.ConfigPath
 	if external && s.serversChanged {
-		if err := put(&s.doc, "servers", s.Servers); err != nil {
+		if err := putServers(&s.doc, s.Servers); err != nil {
 			return err
 		}
 		if err := writeYAML(s.Path, projectRoot, &s.doc, mapping(&s.doc)); err != nil {
@@ -312,7 +313,7 @@ func (s *Source) save(projectRoot string) error {
 		mcp = field(doc, "mcp")
 	}
 	if !external && s.serversChanged {
-		if err := put(mcp, "servers", s.Servers); err != nil {
+		if err := putServers(mcp, s.Servers); err != nil {
 			return err
 		}
 	}
@@ -398,6 +399,33 @@ func putOrDrop(node *yaml.Node, key string, value any, keep bool) error {
 		return put(node, key, value)
 	}
 	drop(node, key)
+	return nil
+}
+
+// putServers writes the servers that changed; the rest, with their order and
+// comments, stay as the user wrote them.
+func putServers(node *yaml.Node, servers map[string]Server) error {
+	written := field(node, "servers")
+	if written == nil || written.Kind != yaml.MappingNode || len(written.Content) == 0 {
+		return put(node, "servers", servers)
+	}
+	old, err := ParseServers(written)
+	if err != nil {
+		return put(node, "servers", servers)
+	}
+	for name := range old {
+		if _, kept := servers[name]; !kept {
+			drop(written, name)
+		}
+	}
+	for _, name := range sortedKeys(servers) {
+		if before, ok := old[name]; ok && reflect.DeepEqual(before, servers[name]) {
+			continue
+		}
+		if err := put(written, name, servers[name]); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
