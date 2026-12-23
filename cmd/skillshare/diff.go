@@ -655,6 +655,12 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		r.errMsg = fmt.Sprintf("Target link does not lead to a directory: %s", sc.Path)
 		dp.add(len(resolution.Skills))
 		return r
+	case mode == "symlink":
+		// A folder left from another mode: sync empties it into the source.
+		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: "sync moves local files into the source, then links this folder to it", isSync: true})
+		r.syncCount++
+		dp.add(len(resolution.Skills))
+		return r
 	}
 
 	// Legacy lookups read the manifest in both modes: a merge link the manifest

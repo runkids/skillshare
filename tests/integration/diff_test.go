@@ -588,3 +588,22 @@ targets:
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "New", "skill-a")
 }
+
+// Regression for #1898: right after a switch to symlink mode diff said "in sync",
+// although the next sync moves the user's files into the source.
+func TestDiff_SwitchToSymlinkIsPending(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteFile(filepath.Join(target, "mine", "SKILL.md"), "# Mine")
+	sb.WriteConfig(singleTargetConfig(sb.SourcePath, target, "symlink"))
+
+	text := sb.RunCLI("diff", "--no-tui")
+	text.AssertSuccess(t)
+	text.AssertOutputNotContains(t, "in sync")
+	text.AssertAnyOutputContains(t, "moves local files into the source")
+	sb.RunCLI("diff", "--json").AssertAnyOutputContains(t, `"synced": false`)
+
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("diff", "--json").AssertAnyOutputContains(t, `"synced": true`)
+}
