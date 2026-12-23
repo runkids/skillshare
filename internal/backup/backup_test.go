@@ -112,7 +112,7 @@ func TestCopyDir_BrokenSymlink(t *testing.T) {
 
 	assertFileContent(t, filepath.Join(dst, "real.txt"), "safe")
 
-	if link, err := os.Readlink(filepath.Join(dst, "broken-link")); err != nil || link != "/nonexistent/path" {
+	if link, err := os.Readlink(filepath.Join(dst, "broken-link")); err != nil || link != filepath.FromSlash("/nonexistent/path") {
 		t.Errorf("broken link = %q, %v; want it kept as a link", link, err)
 	}
 }
