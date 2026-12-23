@@ -1350,6 +1350,13 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 				t.Errorf("nested install was not updated: %s", got)
 			}
 
+			writeSkill(t, root, "sibling", "sibling", "Original.\n")
+			sb.RunCLIInDir(root, "install", "./sibling", mode, "--json").AssertSuccess(t)
+			result = sb.RunCLIInDir(root, "update", "--all", mode)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "1 skipped")
+			sb.RunCLIInDir(root, "uninstall", "sibling", "-f", mode).AssertSuccess(t)
+
 			// A directory symlink protects the folder but is not walked by default.
 			nested := filepath.Join(source, "team", "pack", "solo")
 			moved := filepath.Join(source, ".solo")

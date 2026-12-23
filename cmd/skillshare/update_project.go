@@ -259,7 +259,6 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		return &r, updateErr
 	}
 
-	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	refused.addTo(&batchResult)
+	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
 	return &batchResult, batchErr
 }

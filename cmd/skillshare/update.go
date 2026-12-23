@@ -424,8 +424,7 @@ func cmdUpdate(args []string) error {
 	}
 
 	// Multiple targets: batch path
-	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	refused.addTo(&batchResult)
+	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
 
 	// Build oplog names
 	var opNames []string

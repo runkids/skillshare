@@ -106,11 +106,11 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 
 // executeBatchUpdate runs the 3-phase batch update loop shared by global and
 // project modes. Returns combined updateResult and any security error.
-func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult, error) {
+func executeBatchUpdate(uc *updateContext, targets []updateTarget, refused ...updateJSONItem) (updateResult, error) {
 	total := len(targets)
 	start := time.Now()
 
-	var result updateResult
+	result := updateResult{skipped: len(refused), items: refused}
 	var auditEntries []batchAuditEntry
 	var blockedEntries []batchBlockedEntry
 	var staleNames []string
