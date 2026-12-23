@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+저장소의 일부 폴더만 추적하는데 업스트림에서 그 폴더가 모두 이름이 바뀌거나 삭제되면, `--force` 여부와 관계없이 업데이트가 거부되고 설치된 버전이 유지됩니다. 폴더가 옮겨졌다면 `skillshare install <repo>//<folder> --track --force`로 설치된 버전을 새 폴더로 바꾸세요. `update --all`은 그런 저장소의 이름을 알리고 나머지를 업데이트한 뒤 오류로 끝납니다.
+
 ### 일반 Skill의 경우
 
 원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다.

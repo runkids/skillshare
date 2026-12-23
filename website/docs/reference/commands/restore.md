@@ -89,14 +89,14 @@ skillshare restore claude --force
 
 ## After Restoring
 
-`restore` replaces the target directory with the snapshot's contents. Because backups capture only local content — symlinked skills are excluded, see [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) — run `sync` afterwards to bring synced skills back:
+`restore` replaces the target directory with the snapshot's contents. Backups leave out the links to synced skills (see [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)), so run `sync` afterwards to bring them back:
 
 ```bash
 skillshare restore claude    # Restore local content from backup
 skillshare sync              # Recreate symlinks for synced skills
 ```
 
-Restored content is regular files, not symlinks. If the target only ever held local skills, the restore alone is enough.
+Restored local files are regular files, and links you made yourself come back as links. If the target only ever held local skills, the restore alone is enough.
 
 ## Use Cases
 
@@ -133,11 +133,14 @@ Agent restore mirrors skill restore but operates on the parallel `<target>-agent
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-In project mode, restore — like backup — only operates on agents. Without the `agents` argument it errors:
+With `--all -g`, a missing agent path or agent backup means there is nothing to restore for agents. The skills restore still runs. If a configured skills target shares the agent backup name (for example, `claude-agents`), global agent restore refuses the ambiguous entry and reports an error.
+
+In project mode, restore — like backup — only operates on agents. Use `agents` or `--all`. Omitting both gives this error:
 
 ```
 restore is not supported in project mode (except for agents)

@@ -77,17 +77,30 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 }
 
 // restoreAgentBackup restores agent target directories from backup.
-func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, force, dryRun bool) error {
+func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, force, dryRun bool, allCfg *config.Config) error {
 	if targetName == "" {
-		return fmt.Errorf("usage: skillshare restore agents <target> [--from <timestamp>] [--force] [--dry-run]")
+		return fmt.Errorf("usage: skillshare restore <agents|--all> <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
-	backupDir, targets, err := resolveAgentBackupContext(mode, cwd, "")
+	var backupDir string
+	var targets []agentTarget
+	var err error
+	cfg := allCfg
+	if mode == modeProject {
+		backupDir, targets, err = resolveProjectAgentBackupContext(cwd, "")
+	} else {
+		if cfg == nil {
+			cfg, err = config.Load()
+			if err != nil {
+				return err
+			}
+		}
+		backupDir, targets, err = resolveGlobalAgentBackupContextFromCfg(cfg)
+	}
 	if err != nil {
 		return err
 	}
 
-	// Find the target's agent path.
 	var agentPath string
 	for _, at := range targets {
 		if at.name == targetName {
@@ -95,11 +108,36 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 			break
 		}
 	}
+	if agentPath != "" && cfg != nil {
+		if err := checkAgentBackupName(cfg, targetName); err != nil {
+			return err
+		}
+	}
+
+	entryName := targetName + "-agents"
+	if allCfg != nil {
+		available := false
+		if agentPath != "" {
+			backups, err := backup.FindBackupsForTargetInDir(backupDir, entryName)
+			if err != nil {
+				return err
+			}
+			for _, snapshot := range backups {
+				if fromTimestamp == "" || snapshot.Timestamp == fromTimestamp {
+					available = true
+					break
+				}
+			}
+		}
+		if !available {
+			ui.Done(ui.MarkNone, fmt.Sprintf("Agents for %s: nothing to restore", targetName), 0)
+			return nil
+		}
+	}
 	if agentPath == "" {
 		return fmt.Errorf("target '%s' has no agent path configured", targetName)
 	}
 
-	entryName := targetName + "-agents"
 	opts := backup.RestoreOptions{Force: force}
 	if dryRun {
 		return previewRestoreInDir(backupDir, entryName, agentPath, fromTimestamp, opts)

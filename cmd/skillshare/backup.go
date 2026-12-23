@@ -142,6 +142,17 @@ func cmdBackup(args []string) error {
 	return err
 }
 
+// Skills and agents share a snapshot namespace, including on case-insensitive disks.
+func checkAgentBackupName(cfg *config.Config, targetName string) error {
+	entry := targetName + "-agents"
+	for name := range cfg.Targets {
+		if strings.EqualFold(name, entry) {
+			return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target", entry, name)
+		}
+	}
+	return nil
+}
+
 func createAllBackups(targetName string, dryRun bool) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -152,17 +163,10 @@ func createAllBackups(targetName string, dryRun bool) error {
 		return err
 	}
 
-	// Unfiltered backups share a snapshot namespace. Never let a skills
-	// entry stand in for another target's agents on a case-insensitive disk.
 	if targetName == "" {
-		skills := make(map[string]string, len(cfg.Targets))
-		for name := range cfg.Targets {
-			skills[strings.ToLower(name)] = name
-		}
 		for _, target := range agents {
-			entryName := target.name + "-agents"
-			if name, exists := skills[strings.ToLower(entryName)]; exists {
-				return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target before backing up all targets", entryName, name)
+			if err := checkAgentBackupName(cfg, target.name); err != nil {
+				return err
 			}
 		}
 	}
@@ -440,9 +444,6 @@ func cmdRestore(args []string) error {
 	}
 	applyModeLabel(mode)
 
-	start := time.Now()
-	_ = start // used below
-
 	var targetName string
 	var fromTimestamp string
 	force := false
@@ -474,9 +475,13 @@ func cmdRestore(args []string) error {
 		}
 	}
 
-	// Agent restore uses agent-specific backup entries (name suffixed with "-agents")
-	if kind == kindAgents {
-		return restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
+	if mode == modeProject || kind == kindAgents {
+		err := restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun, nil)
+		if dryRun && err == nil {
+			fmt.Println()
+			ui.DryRun()
+		}
+		return err
 	}
 
 	// No target specified → TUI dispatch (or plain text fallback)
@@ -489,6 +494,7 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
+	start := time.Now()
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -499,19 +505,18 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("target '%s' not found in config", targetName)
 	}
 
-	opts := backup.RestoreOptions{Force: force}
-
 	// Another tool's link keeps pointing where it did; the snapshot goes into its directory.
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
-	if dryRun {
-		return previewRestoreInDir(backup.BackupDir(), targetName, dest, fromTimestamp, opts)
+	restoreErr := restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun)
+	if kind == kindAll {
+		restoreErr = errors.Join(restoreErr, restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun, cfg))
 	}
-
-	var restoreErr error
-	if fromTimestamp != "" {
-		restoreErr = restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
-	} else {
-		restoreErr = restoreFromLatest(targetName, dest, opts)
+	if dryRun {
+		if restoreErr == nil {
+			fmt.Println()
+			ui.DryRun()
+		}
+		return restoreErr
 	}
 
 	e := oplog.NewEntry("restore", statusFromErr(restoreErr), time.Since(start))
@@ -525,6 +530,17 @@ func cmdRestore(args []string) error {
 	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return restoreErr
+}
+
+func restoreSkillBackup(targetName, dest, fromTimestamp string, force, dryRun bool) error {
+	opts := backup.RestoreOptions{Force: force}
+	if dryRun {
+		return previewRestoreInDir(backup.BackupDir(), targetName, dest, fromTimestamp, opts)
+	}
+	if fromTimestamp != "" {
+		return restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+	}
+	return restoreFromLatest(targetName, dest, opts)
 }
 
 // restoreTUIDispatch handles the no-args TUI flow for restore.
@@ -612,7 +628,7 @@ func restoreTUIDispatch(noTUI bool) error {
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+		return runTrashTUI(items, kindAll, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
 			func() error { return reconcileRestoredSkills(mode, cwd) })
 	}
 
@@ -674,8 +690,6 @@ func previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp st
 	}
 
 	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from backup %s", targetName, timestamp), 0)
-	fmt.Println()
-	ui.DryRun()
 	return nil
 }
 
@@ -699,8 +713,6 @@ func previewRestoreInDir(backupDir, targetName, targetPath, timestamp string, op
 	}
 
 	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", targetName, latest.Timestamp), 0)
-	fmt.Println()
-	ui.DryRun()
 	return nil
 }
 

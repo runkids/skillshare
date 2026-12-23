@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+如果只追蹤儲存庫中的部分資料夾，而上游把它們全部重新命名或刪除，那麼無論是否使用 `--force`，更新都會被拒絕，並保留已安裝的版本。如果資料夾已移動，請用 `skillshare install <repo>//<folder> --track --force` 把已安裝的版本替換為新的資料夾。`update --all` 會列出這樣的儲存庫，更新其餘儲存庫，並以錯誤狀態結束。
+
 ### 對於一般 Skills
 
 從遠端來源安裝的 skill 會從該來源重新安裝。從本機路徑安裝的 skill（`skillshare install /path/to/skill`）會從該路徑重新複製，因此 `update` 會取得那裡的變更；[`check`](./check.md#local-path-installs) 會在該路徑有變更時提示。

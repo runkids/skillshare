@@ -484,7 +484,7 @@ func cmdSync(args []string) error {
 			backupWarnings, backups = backupBeforeSyncJSON(syncCfg, hasSkills, hasSkills || kind == kindAll || hasAll)
 			linkWarnings = append(linkWarnings, backupWarnings...)
 		} else if hasSkills {
-			backups.Skills = backupTargetsBeforeSync(syncCfg)
+			backups.Skills = backupTargetsBeforeSync(syncCfg, start)
 		}
 	}
 
@@ -864,8 +864,10 @@ func printBackupRow(names []string, dir string, width int) {
 }
 
 // backupTargetsBeforeSync snapshots every target and returns why a skills
-// folder has no snapshot, by target name.
-func backupTargetsBeforeSync(cfg *config.Config) map[string]error {
+// folder has no snapshot, by target name. Every backup of a run is taken at
+// start, so they share one snapshot: retention always keeps the newest one, and
+// would otherwise remove the others before the sync replaces their files.
+func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]error {
 	failed := map[string]error{}
 	// Pre-sync backups are automatic, so retention must be too — otherwise
 	// every sync adds a snapshot that nothing ever removes.
@@ -886,7 +888,7 @@ func backupTargetsBeforeSync(cfg *config.Config) map[string]error {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), start)
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
 			failed[name] = err
@@ -904,7 +906,7 @@ func backupTargetsBeforeSync(cfg *config.Config) map[string]error {
 	}
 	for _, at := range agentTargets {
 		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+		bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
 		if bErr != nil {
 			ui.Warning("Failed to backup %s: %v", entryName, bErr)
 		} else if bp != "" {

@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+リポジトリの一部のフォルダーだけを追跡していて、アップストリームでそのすべてが名前変更または削除された場合、`--force` の有無にかかわらず更新は拒否され、インストール済みのバージョンが残ります。フォルダーが移動した場合は、`skillshare install <repo>//<folder> --track --force` でインストール済みのバージョンを新しいフォルダーに置き換えてください。`update --all` はそのようなリポジトリの名前を表示し、ほかを更新したうえでエラーで終了します。
+
 ### 通常の Skill の場合
 
 リモートソースからインストールした Skill は、そのソースから再インストールされます。ローカルパスからインストールした Skill（`skillshare install /path/to/skill`）はそのパスから再コピーされるため、`update` でそこでの変更を取り込めます。パスが変更されたことは [`check`](./check.md#local-path-installs) で確認できます。

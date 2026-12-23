@@ -532,20 +532,25 @@ Git for Windows には Git LFS が含まれています。
 
 ## Update エラー
 
-### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+### `your commits conflict with upstream in ...`（Tracked リポジトリ）
 
-**原因:** Tracked リポジトリに、リモートと競合するローカルコミットがある。`update` は分岐した履歴をマージするが、競合するファイルがあると停止し、マージは取り消される。
+**原因:** Tracked リポジトリに自分のコミットがあり、upstream が同じ行を変更した。`update` は何も変更せず、エラーで終了する。`--force` は自分のコミットを残すため、同じ競合で停止する。
 
-**解決策:**
+**解決策:** メッセージに示されたフォルダで git を使ってマージする:
 ```bash
-# 強制的に更新する（ローカルをリモートで置き換える）
-skillshare update --force
-
-# または手動で解決する
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+
+**原因:** Upstream が履歴を書き換え、古いバージョンと新しいバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
+
+**解決策:** リポジトリを新しい upstream のバージョンに移す。未コミットの変更も破棄され、監査の検出があってもインストールされる:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
@@ -837,6 +842,16 @@ skillshare install <repo> --kind agent --all --force
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
+
+---
+
+## Command エラー
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因:** そのコマンドにはそのオプションや引数がありません。0.38.9 より前は、無視してそのまま実行するコマンドがあったため、以前は動いていたスクリプトがここで止まることがあります。たとえば `skillshare sync --dryrun` は実際に sync を行い、`skillshare sync claude` はすべての target を sync していました。
+
+**解決策:** 削除するか、正しいものに直してください。使えるオプションは、コマンドに `--help` を付けて確認できます。
 
 ---
 

@@ -478,20 +478,25 @@ Git for Windows 已内置 Git LFS。
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+### `your commits conflict with upstream in ...`（tracked 仓库）
 
-**原因：** tracked 仓库里有本地 commit，与远程发生冲突。`update` 会合并分歧的历史，但遇到冲突的文件会停止，并撤销合并。
+**原因：** 你在 tracked 仓库里有自己的 commit，而 upstream 改了同样的行。`update` 不会改动任何内容，并以错误结束。`--force` 会保留你的 commit，所以也会停在同一个冲突。
 
-**解决方式：**
+**解决方式：** 到消息指出的文件夹用 git 合并：
 ```bash
-# 强制更新（用远程内容取代本地）
-skillshare update --force
-
-# 或手动解决
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 编辑冲突文件，然后
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+
+**原因：** Upstream 重写了历史，新旧版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
+
+**解决方式：** 把仓库移到新的 upstream 版本。这也会丢弃其中未提交的更改，并且即使有审计发现也会安装：
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（tracked 仓库）
@@ -756,6 +761,16 @@ skillshare install <repo> --kind agent --all --force
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因：** 命令没有这个选项或参数。0.38.9 之前，有些命令会忽略它并照常执行，所以原本能跑的脚本可能会停在这里。例如 `skillshare sync --dryrun` 会真的同步，`skillshare sync claude` 会同步所有 target。
+
+**解决方式：** 移除或改正它。运行该命令并加上 `--help`，可查看支持的选项。
 
 ---
 

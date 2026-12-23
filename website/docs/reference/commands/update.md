@@ -50,6 +50,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+When only some folders of a repository are tracked and upstream renamed or removed all of them, the update is refused, with or without `--force`, and the installed version stays. If the folder moved, replace the installed version with the new folder: `skillshare install <repo>//<folder> --track --force`. `update --all` names such a repository, updates the others and exits with an error.
+
 ### For Regular Skills
 
 Skills installed from a remote source are reinstalled from it. Skills installed from a local path (`skillshare install /path/to/skill`) are re-copied from that path, so `update` picks up changes made there; [`check`](./check.md#local-path-installs) reports when that path has changed.
