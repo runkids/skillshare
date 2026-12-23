@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "Aponta para outra pasta. Mantido, a menos que use Force",
   "sync.row.forceRelink": "Aponta para outra pasta. Será refeito (Force)",
   "sync.row.folder": "A pasta inteira será vinculada",
+  "sync.row.folderUnlink": "Um link para toda a origem. Vai se tornar uma pasta própria",
   "sync.row.extraCreate": "Arquivo novo",
   "sync.row.extraUpdate": "Diferente da origem. Será substituído",
   "sync.row.extraNoSource": "A pasta de origem não existe, então nada é gravado",

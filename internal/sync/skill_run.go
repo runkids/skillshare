@@ -122,6 +122,10 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		res.SymlinkStatus = CheckStatus(sc.Path, opts.Source)
 		// A symlink pointing elsewhere is replaced only with force.
 		if res.SymlinkStatus == StatusConflict {
+			if goesThrough(opts.Source, sc.Path) {
+				res.Err = sameFolderError(sc.Path, opts.Source)
+				return res
+			}
 			if !opts.Force {
 				link, err := utils.ResolveLinkTarget(sc.Path)
 				if err != nil {

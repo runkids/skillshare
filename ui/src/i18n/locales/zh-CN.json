@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "链接到其他文件夹，除非使用 Force 否则保留",
   "sync.row.forceRelink": "链接到其他文件夹，将重新链接（Force）",
   "sync.row.folder": "整个文件夹将被链接",
+  "sync.row.folderUnlink": "目前是指向整个来源的链接，将替换为独立的文件夹",
   "sync.row.extraCreate": "新文件",
   "sync.row.extraUpdate": "与来源不同，将被替换",
   "sync.row.extraNoSource": "来源文件夹不存在，因此不会写入任何内容",

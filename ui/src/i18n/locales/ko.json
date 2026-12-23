@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "다른 폴더에 연결되어 있습니다. Force를 쓰지 않으면 유지됩니다",
   "sync.row.forceRelink": "다른 폴더에 연결되어 있습니다. 다시 연결됩니다 (Force)",
   "sync.row.folder": "폴더 전체가 연결됩니다",
+  "sync.row.folderUnlink": "소스 전체를 가리키는 링크 하나입니다. 별도 폴더로 바뀝니다",
   "sync.row.extraCreate": "새 파일",
   "sync.row.extraUpdate": "소스와 다릅니다. 교체됩니다",
   "sync.row.extraNoSource": "소스 폴더가 없어 아무것도 쓰지 않습니다",
