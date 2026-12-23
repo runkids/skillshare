@@ -251,7 +251,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI コマンド
 
-ほとんどのコマンドは、agent に範囲を絞るための `agents` 位置引数または `--kind agent` フラグを受け付けます。
+agent に範囲を絞るには、ほとんどのコマンドで `agents` 位置引数を、`install`、`enable`、`disable` では `--kind agent` を使います。
 
 | コマンド | 例 | 動作内容 |
 |---------|---------|--------------|

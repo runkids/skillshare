@@ -68,6 +68,15 @@ func teammate(t *testing.T, sb *testutil.Sandbox, project string) string {
 	return other
 }
 
+// replaceWithClone turns the installed skill at dir into a Git checkout.
+func replaceWithClone(t *testing.T, dir, remote, branch string) {
+	t.Helper()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, filepath.Dir(dir), "clone", "-b", branch, "file://"+remote, dir)
+}
+
 func skillBody(t *testing.T, project string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(project, ".skillshare", "skills", "demo", "SKILL.md"))
@@ -397,8 +406,9 @@ func TestLock_RelockKeepsLocalChangesUnlessForced(t *testing.T) {
 	}
 }
 
-// A skill installed from a whole repository is a Git checkout. --force does not
-// move it over uncommitted edits, so the message must not suggest that.
+// A skill can be a Git checkout: one the user cloned, or one an earlier version
+// left as a clone. --force does not move it over uncommitted edits, so the
+// message must not suggest that.
 func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -409,9 +419,7 @@ func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
 	other := teammate(t, sb, project)
 	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
 	dir := filepath.Join(other, ".skillshare", "skills", "solo")
-	if !install.IsGitRepo(dir) {
-		t.Fatal("the skill is not a Git checkout")
-	}
+	replaceWithClone(t, dir, remote, "main")
 	mine := filepath.Join(dir, "mine.md")
 	sb.WriteFile(mine, "my notes\n")
 
@@ -523,6 +531,12 @@ func TestLock_RelockMovesACleanCopyOfAnotherBranch(t *testing.T) {
 			// The first copy is on the branch, the teammate's on a bare commit.
 			for _, root := range []string{project, other} {
 				dir := filepath.Join(root, ".skillshare", "skills", skill)
+				if extra == nil {
+					replaceWithClone(t, dir, remote, "dev")
+					if root == other {
+						testutil.RunGit(t, dir, "checkout", "--detach")
+					}
+				}
 				testutil.ConfigureGitUser(t, dir)
 				sb.WriteFile(filepath.Join(dir, "mine.md"), "my notes\n")
 				testutil.RunGit(t, dir, "add", "-A")

@@ -311,7 +311,7 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 // Regression for #1973: a sidecar committed in a tracked repo belongs to the
 // repo's author. Loading the metadata deleted it, and the uncommitted change
 // blocked every update.
-func TestLoadMetadata_LeavesGitCheckoutsAlone(t *testing.T) {
+func TestLoadMetadata_LeavesTrackedReposAlone(t *testing.T) {
 	for name, load := range map[string]func(dir string) (*MetadataStore, error){
 		"migration": func(dir string) (*MetadataStore, error) { return LoadMetadataWithMigration(dir, "") },
 		"load":      LoadMetadata,
@@ -324,8 +324,12 @@ func TestLoadMetadata_LeavesGitCheckoutsAlone(t *testing.T) {
 				filepath.Join(dir, "group", "_team", "audit", MetaFileName),
 				filepath.Join(dir, "_team", "agents", "reviewer"+MetaFileName),
 			}
-			moved := filepath.Join(dir, "group", "legacy", MetaFileName)
-			for _, path := range append([]string{moved}, kept...) {
+			// Old versions left a .git in some ordinary skills, too.
+			moved := []string{
+				filepath.Join(dir, "group", "legacy", MetaFileName),
+				filepath.Join(dir, "cloned", MetaFileName),
+			}
+			for _, path := range append(moved, kept...) {
 				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -333,7 +337,7 @@ func TestLoadMetadata_LeavesGitCheckoutsAlone(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for _, repo := range []string{"_team", filepath.Join("group", "_team")} {
+			for _, repo := range []string{"_team", filepath.Join("group", "_team"), "cloned"} {
 				if err := os.MkdirAll(filepath.Join(dir, repo, ".git"), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -345,17 +349,64 @@ func TestLoadMetadata_LeavesGitCheckoutsAlone(t *testing.T) {
 			}
 			for _, path := range kept {
 				if _, err := os.Stat(path); err != nil {
-					t.Errorf("removed a file of a git checkout: %v", err)
+					t.Errorf("removed a file of a tracked repo: %v", err)
 				}
 			}
 			if name == "agents" { // skill sidecars are not its business
 				return
 			}
-			if store.Get("group/legacy") == nil || len(store.Entries) != 1 {
-				t.Errorf("entries = %v, want only the legacy skill", store.Entries)
+			if store.Get("group/legacy") == nil || store.Get("cloned") == nil || len(store.Entries) != 2 {
+				t.Errorf("entries = %v, want only the two ordinary skills", store.Entries)
 			}
-			if _, err := os.Stat(moved); !os.IsNotExist(err) {
-				t.Errorf("the legacy skill's sidecar should have been moved: %v", err)
+			for _, path := range moved {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Errorf("the sidecar of an ordinary skill should have been moved: %v", err)
+				}
+			}
+		})
+	}
+}
+
+// Only a registry.yaml whose entries were migrated is skillshare's to remove.
+// Any other file of that name beside or above the skills is the user's (#1974).
+func TestMigrateMetadata_KeepsForeignRegistry(t *testing.T) {
+	const old = "skills:\n  - name: pdf\n    source: github.com/user/repo\n"
+	for _, tt := range []struct {
+		name, parent, own string
+		keepParent        bool
+	}{
+		{"another tool's file", "registry: ghcr.io\nmirrors: [a, b]\n", "", true},
+		{"not YAML", "\tnotes: [", "", true},
+		{"only agents, read for skills", "skills:\n  - name: tutor\n    kind: agent\n    source: github.com/user/agents\n", "", true},
+		{"foreign file above a migrated one", "registry: ghcr.io\n", old, true},
+		{"migrated from the parent", old, "", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "skills")
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for path, text := range map[string]string{filepath.Join(parent, "registry.yaml"): tt.parent, filepath.Join(dir, "registry.yaml"): tt.own} {
+				if text == "" {
+					continue
+				}
+				if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := LoadMetadataWithMigration(dir, MetadataKindSkill); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(parent, "registry.yaml"))
+			if tt.keepParent && string(got) != tt.parent {
+				t.Errorf("the user's registry.yaml = %q (%v), want it unchanged", got, err)
+			}
+			if !tt.keepParent && !os.IsNotExist(err) {
+				t.Errorf("the migrated registry.yaml is still there: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "registry.yaml")); tt.own != "" && !os.IsNotExist(err) {
+				t.Errorf("the migrated registry.yaml in the source is still there: %v", err)
 			}
 		})
 	}

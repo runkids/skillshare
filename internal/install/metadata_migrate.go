@@ -43,9 +43,12 @@ func LoadMetadataWithMigration(dir, kind string) (*MetadataStore, error) {
 	store := NewMetadataStore()
 
 	// Phase 1: Migrate registry.yaml entries
-	migrateRegistryEntries(store, dir, kind)
-	if parent := filepath.Dir(dir); parent != dir {
-		migrateRegistryEntries(store, parent, kind)
+	var migrated []string
+	if migrateRegistryEntries(store, dir, kind) {
+		migrated = append(migrated, dir)
+	}
+	if parent := filepath.Dir(dir); parent != dir && migrateRegistryEntries(store, parent, kind) {
+		migrated = append(migrated, parent)
 	}
 
 	// Phase 2: Migrate sidecar .skillshare-meta.json files
@@ -64,10 +67,10 @@ func LoadMetadataWithMigration(dir, kind string) (*MetadataStore, error) {
 		}
 	}
 
-	// Phase 4: Clean up old registry.yaml (in dir and parent)
-	cleanupOldRegistry(dir)
-	if parent := filepath.Dir(dir); parent != dir {
-		cleanupOldRegistry(parent)
+	// Phase 4: Clean up each old registry.yaml whose entries are saved now. Any
+	// other file of that name may be the user's own.
+	for _, d := range migrated {
+		cleanupOldRegistry(d)
 	}
 
 	return store, nil
@@ -91,16 +94,17 @@ type localRegistry struct {
 // migrateRegistryEntries reads registry.yaml in dir and merges matching entries into store.
 // For skills dirs (kind=""), agent entries are skipped.
 // For agents dirs (kind="agent"), skill entries are skipped.
-func migrateRegistryEntries(store *MetadataStore, dir, kind string) {
+// It reports whether the file held an entry that was merged.
+func migrateRegistryEntries(store *MetadataStore, dir, kind string) (merged bool) {
 	registryPath := filepath.Join(dir, "registry.yaml")
 	data, err := os.ReadFile(registryPath)
 	if err != nil {
-		return
+		return false
 	}
 
 	var reg localRegistry
 	if err := yaml.Unmarshal(data, &reg); err != nil {
-		return
+		return false
 	}
 
 	for _, e := range reg.Skills {
@@ -129,7 +133,9 @@ func migrateRegistryEntries(store *MetadataStore, dir, kind string) {
 		entry.Tracked = e.Tracked
 		entry.Group = e.Group
 		entry.Branch = e.Branch
+		merged = true
 	}
+	return merged
 }
 
 // migrateSkillSidecars walks subdirectories of dir, looks for .skillshare-meta.json

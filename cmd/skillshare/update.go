@@ -35,6 +35,7 @@ type updateOptions struct {
 
 // updateJSONOutput is the JSON representation for update --json output.
 type updateJSONOutput struct {
+	Warnings       []string         `json:"warnings,omitempty"`
 	Updated        int              `json:"updated"`
 	UpToDate       int              `json:"up_to_date,omitempty"`
 	Skipped        int              `json:"skipped"`
@@ -221,6 +222,14 @@ func cmdUpdate(args []string) error {
 		return updateOutputJSON(result, opts.dryRun, false, start, cmdErr)
 	}
 
+	metaStore, err := install.LoadMetadataWithMigration(sourcePath, "")
+	if err != nil {
+		if opts.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
+
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}
@@ -230,10 +239,6 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
-		metaStore, metaErr := install.LoadMetadataWithMigration(sourcePath, "")
-		if metaErr != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("could not read skill metadata: %v", metaErr))
-		}
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
@@ -295,8 +300,6 @@ func cmdUpdate(args []string) error {
 			}
 		}
 	} else {
-		// Load store once for name resolution
-		nameStore, _ := install.LoadMetadata(sourcePath)
 		bundleNames := configuredBundleNames("", &resolveWarnings)
 		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
@@ -318,7 +321,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, nameStore) {
+			if isGroupDir(name, sourcePath, metaStore) {
 				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -338,7 +341,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
 			}
@@ -380,7 +383,7 @@ func cmdUpdate(args []string) error {
 	if len(targets) == 0 {
 		if opts.all {
 			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
+				return jsonWriteResult(&updateResult{resolveWarnings: resolveWarnings}, nil)
 			}
 			ui.UpdateSummary(ui.UpdateStats{})
 			return nil
@@ -390,6 +393,9 @@ func cmdUpdate(args []string) error {
 			noTargetsErr = fmt.Errorf("no skills found")
 		}
 		if opts.jsonOutput {
+			if len(resolveWarnings) > 0 {
+				noTargetsErr = fmt.Errorf("%w: %s", noTargetsErr, strings.Join(resolveWarnings, "; "))
+			}
 			return jsonWriteError(noTargetsErr)
 		}
 		return noTargetsErr
@@ -429,6 +435,7 @@ func cmdUpdate(args []string) error {
 		}
 		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
 		if opts.jsonOutput {
+			r.resolveWarnings = resolveWarnings
 			return jsonWriteResult(&r, updateErr)
 		}
 		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
@@ -451,6 +458,7 @@ func cmdUpdate(args []string) error {
 	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
 
 	if opts.jsonOutput {
+		batchResult.resolveWarnings = resolveWarnings
 		return jsonWriteResult(&batchResult, batchErr)
 	}
 	return batchErr
@@ -468,6 +476,7 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 		NewSkills: []checkNewSkill{},
 	}
 	if result != nil {
+		output.Warnings = result.resolveWarnings
 		output.Updated = result.updated
 		output.UpToDate = result.upToDate
 		output.Skipped = result.skipped
@@ -560,7 +569,7 @@ func logUpdateOp(cfgPath string, names []string, opts *updateOptions, mode strin
 }
 
 func printUpdateHelp() {
-	printHelp("skillshare update <name>... [options]\n       skillshare update [agents] <name|--all> [options]\n       skillshare update --group <group> [options]\n       skillshare update --all [options]", "Update one or more skills or tracked repositories.\n\nFor tracked repos (_repo-name): runs git pull\nFor regular skills: reinstalls from stored source metadata\n(--all, --group, and several names with -p skip skills already at the\nupstream commit)\n\nIf a positional name matches a group directory (not a repo or skill), it is\nautomatically expanded to all updatable skills in that group.\n\nSafety: Tracked repos with uncommitted changes and skills edited since\ninstall are skipped by default, and updates with audit findings at/above\nthe block threshold are blocked before publication. Use --force to override\nboth, or --merge to keep a skill's edits and merge upstream changes into it;\n--skip-audit skips scanning entirely.",
+	printHelp("skillshare update <name>... [options]\n       skillshare update [agents] <name|--all> [options]\n       skillshare update --group <group> [options]\n       skillshare update --all [options]", "Update one or more skills or tracked repositories.\n\nFor tracked repos (_repo-name): runs git pull\nFor regular skills: reinstalls from stored source metadata\n(--all, --group, and several names at once skip skills already at the\nupstream commit)\n\nIf a positional name matches a group directory (not a repo or skill), it is\nautomatically expanded to all updatable skills in that group.\n\nSafety: Tracked repos with uncommitted changes and skills edited since\ninstall are skipped by default, and updates with audit findings at/above\nthe block threshold are blocked before publication. Use --force to override\nboth, or --merge to keep a skill's edits and merge upstream changes into it;\n--skip-audit skips scanning entirely.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"name...", "Skill name(s) or tracked repo name(s)\nSupports glob patterns (e.g. \"core-*\", \"_team-?\")"},
 		}},

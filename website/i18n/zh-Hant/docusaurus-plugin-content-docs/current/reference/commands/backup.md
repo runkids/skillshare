@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # From the project's .
 
 ### 檔案歷史 {#file-history}
 
-skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。
+skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。`sync extras --force` 取代的本機檔案也會以同樣方式儲存。
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -135,6 +135,7 @@ reason 說明 skillshare 當時正要做什麼：
 | `history` | `collect` | 把 target 的改動收進共用檔案 |
 | `history` | `attach` | 第一次接上時被共用檔案取代 |
 | `history` | `restore` | 還原較舊的版本 |
+| `history` | `pull` | `init` 以所連接 repo 中的檔案取代它 |
 | `history` | `migrate` | 同步儲存設定時，移除 0.23.0 淘汰的 MCP 設定。請參閱[從 0.22 升級 Pi](/docs/reference/commands/mcp#pi-migration) |
 | `drift` | `overwrite` | 你直接修改了檔案，並選擇 **覆蓋** |
 | `drift` | `mode` | 切換該位置的模式 |

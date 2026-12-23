@@ -243,7 +243,7 @@ skills:
 
 Tracked repo도 고정됩니다. 고정된 커밋으로 초기화되지만 브랜치는 그대로 유지되므로 `skillshare update`는 계속 pull할 수 있습니다. `config.yaml`의 skill `source`가 더 이상 일치하지 않게 되면 고정은 무시됩니다. Local-path source는 커밋이 없으므로 고정되지 않습니다.
 
-고정은 `update`나 강제 재설치로 skill을 직접 움직일 때만 이동합니다. 팀원의 고정이 내 로컬 복사본보다 최신이면 다른 명령은 그 고정을 건드리지 않으며, `skillshare install -p`를 실행하면 로컬 복사본이 해당 커밋으로 맞춰집니다. `install -p`는 직접 편집한 skill이나 직접 만든 커밋이 있는 Tracked repo를 이동시키지 않고 그 이유를 알려줍니다. `skillshare install -p --force`를 실행하면 내 변경이 고정된 커밋으로 교체됩니다. Git 체크아웃(Tracked repo 또는 저장소 전체를 설치한 skill)에 커밋되지 않은 변경이 있으면 `--force`로도 이동하지 않습니다. 먼저 커밋하거나 변경을 버리세요. 설치 기록이 없는 같은 이름의 폴더(예: 직접 작성한 skill)도 그대로 두고 실패로 보고합니다. 둘 다 유지하려면 이름을 바꾸고, 교체하려면 `skillshare install -p --force`를 실행하세요. `--force`는 audit이 차단할 skill도 설치하지만, 폴더를 삭제하고 `skillshare install -p`를 실행하면 그대로 차단됩니다.
+고정은 `update`나 강제 재설치로 skill을 직접 움직일 때만 이동합니다. 팀원의 고정이 내 로컬 복사본보다 최신이면 다른 명령은 그 고정을 건드리지 않으며, `skillshare install -p`를 실행하면 로컬 복사본이 해당 커밋으로 맞춰집니다. `install -p`는 직접 편집한 skill이나 직접 만든 커밋이 있는 Tracked repo를 이동시키지 않고 그 이유를 알려줍니다. `skillshare install -p --force`를 실행하면 내 변경이 고정된 커밋으로 교체됩니다. Git 체크아웃(Tracked repo 또는 자체 `.git`이 있는 skill 폴더)에 커밋되지 않은 변경이 있으면 `--force`로도 이동하지 않습니다. 먼저 커밋하거나 변경을 버리세요. 설치 기록이 없는 같은 이름의 폴더(예: 직접 작성한 skill)도 그대로 두고 실패로 보고합니다. 둘 다 유지하려면 이름을 바꾸고, 교체하려면 `skillshare install -p --force`를 실행하세요. `--force`는 audit이 차단할 skill도 설치하지만, 폴더를 삭제하고 `skillshare install -p`를 실행하면 그대로 차단됩니다.
 
 이전 버전의 skillshare로 설치한 skill에는 기록된 커밋이 없습니다. 다음에 업데이트하거나 재설치할 때 고정됩니다.
 

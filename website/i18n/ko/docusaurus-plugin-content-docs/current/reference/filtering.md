@@ -114,7 +114,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **저장 위치:** Skill의 경우 `config.yaml`의 `targets.<name>.include` / `targets.<name>.exclude`, Agent의 경우 `targets.<name>.agents.include` / `targets.<name>.agents.exclude`.
 
-**문법:** 평탄화된 리소스 이름에 대해 매칭되는 Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 패턴입니다. Skill은 평탄화된 Skill 이름(예: `_team__frontend__ui`)을 사용하고, Agent는 평탄화된 `.md` 파일 이름을 사용합니다.
+**문법:** 평탄화된 리소스 이름에 대해 매칭되는 Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 패턴입니다. Skill은 평탄화된 Skill 이름(예: `_team__frontend__ui`)을 사용하고, Agent는 `.md`를 뺀 평탄화된 파일 이름(예: `team/beta.md`는 `team__beta`)을 사용합니다.
 
 | 지원됨 | 지원되지 않음 |
 |-----------|--------------|
