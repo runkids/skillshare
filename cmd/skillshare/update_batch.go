@@ -135,7 +135,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			trackedRepos = append(trackedRepos, t)
 			continue
 		}
-		if t.meta != nil && t.meta.RepoURL != "" {
+		if t.meta != nil && t.meta.RepoURL != "" && !install.IsGitRepo(t.path) {
 			// Group by URL+branch: skills installed from a non-default branch
 			// must be re-fetched from that branch, not the remote HEAD.
 			key := urlBranchKey(t.meta.RepoURL, t.meta.Branch)

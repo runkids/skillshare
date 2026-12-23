@@ -228,3 +228,72 @@ func TestUpdate_NothingNewKeepsMetadata(t *testing.T) {
 	sb.RunCLI("update", "alpha", "--force", "--skip-audit").AssertSuccess(t)
 	assertUnchanged("update --force")
 }
+
+func TestUpdateBatchRootSkills(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		args            []string
+		checkout, dirty bool
+	}{
+		{"names", []string{"a", "b", "-g"}, true, false},
+		{"glob", []string{"[ab]", "-g"}, true, false},
+		{"project", []string{"[ab]", "-p"}, true, false},
+		{"names_dirty_copy", []string{"a", "b", "-g"}, false, true},
+		{"glob_dirty_copy", []string{"[ab]", "-g"}, false, true},
+		{"names_dirty_checkout", []string{"a", "b", "-g"}, true, true},
+		{"glob_dirty_checkout", []string{"[ab]", "-g"}, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			scope := tc.args[len(tc.args)-1]
+			cwd, src := sb.Root, sb.SourcePath
+			if scope == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				src = filepath.Join(cwd, ".skillshare", "skills")
+			} else {
+				setupGlobalConfig(sb)
+			}
+			for _, name := range []string{"a", "b"} {
+				upstream := filepath.Join(sb.Root, name+".git")
+				gitInit(t, upstream, false)
+				body := "---\nname: " + name + "\n---\n"
+				file := filepath.Join(upstream, "SKILL.md")
+				sb.WriteFile(file, body+"v1")
+				gitAddCommit(t, upstream, "initial")
+				sb.RunCLIInDir(cwd, "install", "file://"+upstream, scope, "--name", name, "--skip-audit").AssertSuccess(t)
+				dir := filepath.Join(src, name)
+				if tc.checkout && !install.IsGitRepo(dir) {
+					clone := filepath.Join(sb.Root, name+"-clone")
+					gitClone(t, upstream, clone)
+					if err := os.Rename(filepath.Join(clone, ".git"), filepath.Join(dir, ".git")); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if install.IsGitRepo(dir) != tc.checkout {
+					t.Fatal("unexpected install layout")
+				}
+				if tc.dirty && name == "a" {
+					sb.WriteFile(filepath.Join(dir, "SKILL.md"), body+"local")
+				}
+				sb.WriteFile(file, body+"v2")
+				gitAddCommit(t, upstream, "advance")
+			}
+			result := sb.RunCLIInDir(cwd, append([]string{"update"}, tc.args...)...)
+			for _, name := range []string{"a", "b"} {
+				dir := filepath.Join(src, name)
+				if tc.checkout && !install.IsGitRepo(dir) {
+					t.Errorf("%s lost .git", name)
+				}
+				want := "v2"
+				if tc.dirty && name == "a" {
+					want = "local"
+				}
+				if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.HasSuffix(got, want) {
+					t.Errorf("%s: want %s, got %q", name, want, got)
+				}
+			}
+			result.AssertSuccess(t)
+		})
+	}
+}
