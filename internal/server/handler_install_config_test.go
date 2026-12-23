@@ -238,3 +238,45 @@ func TestHandleMissingConfigEntries_ProjectModeChecksProjectSource(t *testing.T)
 		t.Fatalf("entries = %+v, want only absent", resp.Entries)
 	}
 }
+
+// Regression for #1979: "Update all" on the Updates page moved the skill but not
+// its pin, so the next `install -p` put the old version back.
+func TestHandleUpdateStream_AdvancesTheProjectLock(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		t.Run(map[bool]string{false: "one", true: "stream"}[stream], func(t *testing.T) {
+			s, project := newTestProjectServerWithExtras(t, nil)
+			s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+			base := t.TempDir()
+			remote := testutil.SetupBareRemoteRepo(t, base)
+			testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Original\n"})
+			s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "file://" + remote + "//demo"}}
+			if err := s.projectCfg.Save(project); err != nil {
+				t.Fatal(err)
+			}
+			s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+			lockDir := filepath.Join(project, ".skillshare")
+			before, err := install.LoadLock(lockDir)
+			if err != nil || before.Skills["demo"].Commit == "" {
+				t.Fatalf("lock after the install = %+v, %v", before, err)
+			}
+
+			seed := filepath.Join(base, "seed-main")
+			if err := os.WriteFile(filepath.Join(seed, "demo", "SKILL.md"), []byte("# New\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, seed, "commit", "-am", "new")
+			testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+			if results := runFollowUpdate(t, s, stream, "demo"); len(results) != 1 || results[0].Action != "updated" {
+				t.Fatalf("results = %+v", results)
+			}
+
+			after, err := install.LoadLock(lockDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after.Skills["demo"].Commit == before.Skills["demo"].Commit {
+				t.Errorf("the pin still names the old commit %s", before.Skills["demo"].Commit)
+			}
+		})
+	}
+}
