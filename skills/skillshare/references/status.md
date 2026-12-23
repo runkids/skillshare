@@ -44,7 +44,7 @@ List installed skills. Interactive TUI on TTY, plain text otherwise.
 ```bash
 skillshare list                # Interactive TUI (default on TTY)
 skillshare list react          # Filter by name/path/source
-skillshare list --type local   # Filter by type: tracked, local, github
+skillshare list --type local   # Filter by type: tracked, local (includes local-path installs), github
 skillshare list --status disabled # Filter by status: all (default), enabled, disabled
 skillshare list --sort newest  # Sort: name (default), newest, oldest
 skillshare list --verbose      # Detailed plain text view
@@ -143,7 +143,7 @@ skillshare upgrade --dry-run    # Preview
 is requested. `init --skill` also opts in explicitly.
 
 **Disabled built-in skill:** when `.skillignore` disables it, sync leaves it out of
-every target and `doctor` and `status` warn. Run `skillshare enable skillshare -g && skillshare sync -g`.
+every target not in symlink mode, and `doctor` and `status` warn. Run `skillshare enable skillshare -g && skillshare sync -g`.
 
 **Nix installs:** the CLI binary is never replaced, even with `--force`; `upgrade` prints
 `nix profile upgrade skillshare` or says to rebuild the Nix configuration. The skill still updates.

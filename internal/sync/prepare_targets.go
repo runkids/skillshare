@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -36,31 +37,46 @@ type BackupTargetsOptions struct {
 	AgentsSource string
 }
 
-// BackupTargets snapshots folders before execution and returns nonfatal warnings.
-func BackupTargets(targets map[string]config.TargetConfig, skills, agents bool, opts BackupTargetsOptions) []string {
+// BackupFailures holds, by target name, why a folder has no snapshot from
+// before a sync. A forced sync leaves such a folder alone.
+type BackupFailures struct {
+	Skills, Agents map[string]error
+}
+
+// errNoBackup is why a forced sync skips a target: force replaces local files,
+// and err left no copy of them.
+func errNoBackup(err error) error {
+	return fmt.Errorf("nothing was changed, because the backup failed and force replaces local files; fix this or sync without force: %w", err)
+}
+
+// BackupTargets snapshots folders before execution. A failure is a warning, and
+// is also returned for the sync that follows.
+func BackupTargets(targets map[string]config.TargetConfig, skills, agents bool, opts BackupTargetsOptions) ([]string, BackupFailures) {
 	var warnings []string
+	failed := BackupFailures{Skills: map[string]error{}, Agents: map[string]error{}}
 	dir := opts.Dir
 	if opts.ProjectMode {
 		skills = false
 	}
-	snapshot := func(entry, path string) {
+	snapshot := func(failures map[string]error, name, entry, path string) {
 		if _, err := backup.CreateInDir(dir, entry, path); err != nil {
+			failures[name] = err
 			warnings = append(warnings, "backup failed for "+entry+": "+err.Error())
 		}
 	}
 	builtinAgents := opts.BuiltinAgentTargets
 	for name, target := range targets {
 		if skills && target.SkillsConfig().IsEnabled() {
-			snapshot(name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource))
+			snapshot(failed.Skills, name, name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource))
 		}
 		if p := ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode); agents && p != "" {
-			snapshot(name+"-agents", ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource))
+			snapshot(failed.Agents, name, name+"-agents", ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource))
 		}
 	}
 	if _, err := backup.CleanupInDir(dir, opts.Retention); err != nil {
 		warnings = append(warnings, "backup cleanup failed: "+err.Error())
 	}
-	return warnings
+	return warnings, failed
 }
 
 func resolveTargetPath(root, path string) string {

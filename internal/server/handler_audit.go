@@ -244,6 +244,9 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 	summary.ScanErrors = scanErrors
 	summary.RiskScore = maxRisk
 	summary.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSeverity)
+	if scanErrors > 0 && summary.RiskLabel == "clean" {
+		summary.RiskLabel = "unknown"
+	}
 	if len(results) > 0 {
 		summary.AvgAnalyzability = sumAnalyzability / float64(len(results))
 	}

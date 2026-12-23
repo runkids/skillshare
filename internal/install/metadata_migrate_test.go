@@ -307,3 +307,48 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 		t.Fatalf("write sidecar: %v", err)
 	}
 }
+
+// Only a registry.yaml whose entries were migrated is skillshare's to remove.
+// Any other file of that name beside or above the skills is the user's (#1974).
+func TestMigrateMetadata_KeepsForeignRegistry(t *testing.T) {
+	const old = "skills:\n  - name: pdf\n    source: github.com/user/repo\n"
+	for _, tt := range []struct {
+		name, parent, own string
+		keepParent        bool
+	}{
+		{"another tool's file", "registry: ghcr.io\nmirrors: [a, b]\n", "", true},
+		{"not YAML", "\tnotes: [", "", true},
+		{"only agents, read for skills", "skills:\n  - name: tutor\n    kind: agent\n    source: github.com/user/agents\n", "", true},
+		{"foreign file above a migrated one", "registry: ghcr.io\n", old, true},
+		{"migrated from the parent", old, "", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "skills")
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for path, text := range map[string]string{filepath.Join(parent, "registry.yaml"): tt.parent, filepath.Join(dir, "registry.yaml"): tt.own} {
+				if text == "" {
+					continue
+				}
+				if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := LoadMetadataWithMigration(dir, MetadataKindSkill); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(parent, "registry.yaml"))
+			if tt.keepParent && string(got) != tt.parent {
+				t.Errorf("the user's registry.yaml = %q (%v), want it unchanged", got, err)
+			}
+			if !tt.keepParent && !os.IsNotExist(err) {
+				t.Errorf("the migrated registry.yaml is still there: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "registry.yaml")); tt.own != "" && !os.IsNotExist(err) {
+				t.Errorf("the migrated registry.yaml in the source is still there: %v", err)
+			}
+		})
+	}
+}
