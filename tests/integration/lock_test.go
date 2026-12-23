@@ -520,14 +520,25 @@ func TestLock_RelockMovesACleanCopyOfAnotherBranch(t *testing.T) {
 			follow(older, "dev v1")
 			follow(newer, "dev v2")
 
-			testutil.ConfigureGitUser(t, dir)
-			sb.WriteFile(filepath.Join(dir, "mine.md"), "my notes\n")
-			testutil.RunGit(t, dir, "add", "-A")
-			testutil.RunGit(t, dir, "commit", "-m", "mine")
-			sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), older)
-			sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "local commits")
-			if !sb.FileExists(filepath.Join(dir, "mine.md")) {
-				t.Error("install -p removed the user's commit")
+			// The first copy is on the branch, the teammate's on a bare commit.
+			for _, root := range []string{project, other} {
+				dir := filepath.Join(root, ".skillshare", "skills", skill)
+				testutil.ConfigureGitUser(t, dir)
+				sb.WriteFile(filepath.Join(dir, "mine.md"), "my notes\n")
+				testutil.RunGit(t, dir, "add", "-A")
+				testutil.RunGit(t, dir, "commit", "-m", "mine")
+				staysPut := func(when string) {
+					t.Helper()
+					sb.WriteFile(filepath.Join(root, ".skillshare", install.LockFileName), older)
+					sb.RunCLIInDir(root, "install", "-p").AssertAnyOutputContains(t, "local commits")
+					if !sb.FileExists(filepath.Join(dir, "mine.md")) {
+						t.Fatalf("%s: install -p removed the user's commit", when)
+					}
+				}
+				staysPut("after the commit")
+				// It must not put the user's commit on record as the installed one.
+				sb.RunCLIInDir(root, "update", skill, "-p")
+				staysPut("after an update")
 			}
 		})
 	}
