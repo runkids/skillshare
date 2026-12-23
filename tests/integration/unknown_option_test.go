@@ -117,6 +117,11 @@ func TestUnsupportedDryRun_StopsBeforeWriting(t *testing.T) {
 		})
 	}
 
+	// These have one scope, and our own shell completion offers to name it.
+	for _, args := range []string{"upgrade -g --skill --dry-run", "upgrade --global --skill --dry-run", "tui on -g", "completion bash -g", "completion bash --global"} {
+		sb.RunCLI(strings.Fields(args)...).AssertSuccess(t)
+	}
+
 	// Asking for help must not reset the rules either.
 	r := sb.RunCLI("audit", "rules", "reset", "--help")
 	r.AssertSuccess(t)

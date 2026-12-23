@@ -52,6 +52,7 @@ func cmdUpgrade(args []string) error {
 			skillOnly = true
 		case "--cli":
 			cliOnly = true
+		case "--global", "-g": // the only scope there is
 		case "--help", "-h":
 			printUpgradeHelp()
 			return nil
