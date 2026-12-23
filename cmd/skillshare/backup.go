@@ -194,7 +194,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	if dryRun {
 		for _, name := range names {
 			target := targets[name]
-			if err := previewBackup(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width); err != nil {
+			if err := previewBackup(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width); err != nil {
 				ui.Row(ui.MarkWarn, name, fmt.Sprintf("could not inspect: %v", err), width)
 			}
 		}
@@ -262,8 +262,7 @@ func printBackupDone(created, failed int, what string, start time.Time) {
 	}
 }
 
-func previewBackup(targetName, targetPath string, width int) error {
-	backupDir := backup.BackupDir()
+func previewBackup(backupDir, targetName, targetPath string, width int) error {
 	if backupDir == "" {
 		return fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -282,9 +281,12 @@ func previewBackup(targetName, targetPath string, width int) error {
 		return nil
 	}
 
-	entries, err := os.ReadDir(targetPath)
-	if err != nil || len(entries) == 0 {
-		ui.Row(ui.MarkNone, targetName, ui.DimText("nothing to back up (empty)"), width)
+	hasContent, err := backup.HasLocalContent(targetPath)
+	if err != nil {
+		return err
+	}
+	if !hasContent {
+		ui.Row(ui.MarkNone, targetName, ui.DimText("nothing to back up (empty or symlink)"), width)
 		return nil
 	}
 

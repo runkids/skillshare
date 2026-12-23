@@ -157,6 +157,11 @@ targets:
       path: ` + claudeAgents + `
 `)
 	sb.WriteFile(filepath.Join(claudeSkills, "local-skill", "SKILL.md"), "# Local skill")
+	sb.WriteFile(filepath.Join(claudeAgents, ".skillshare-manifest.json"), "{}")
+	empty := sb.RunCLI("backup", "--all", "--dry-run", "-g")
+	empty.AssertSuccess(t)
+	empty.AssertRowContains(t, "claude-agents", "nothing to back up")
+
 	sb.WriteFile(filepath.Join(claudeAgents, "local-helper.md"), "# Local helper")
 	backupDir := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
 

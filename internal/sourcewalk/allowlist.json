@@ -1,13 +1,5 @@
 [
   {
-    "file": "cmd/skillshare/backup.go",
-    "function": "previewBackup",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Preview installed target contents"
-  },
-  {
     "file": "cmd/skillshare/diff.go",
     "function": "collectCopyDiff",
     "callee": "os.ReadDir",
@@ -321,6 +313,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "HasLocalContent",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath + string(filepath.Separator)",
+    "reason": "target",
+    "note": "Inspect target before creating snapshot"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListInDir",
     "callee": "os.ReadDir",
     "root": "backupDir",
@@ -358,22 +358,6 @@
     "root": "src",
     "reason": "backup",
     "note": "Copy snapshot contents without following child links"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "stagingPath",
-    "reason": "backup",
-    "note": "Inspect staged snapshot"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Inspect target before creating snapshot"
   },
   {
     "file": "internal/backup/backup.go",
