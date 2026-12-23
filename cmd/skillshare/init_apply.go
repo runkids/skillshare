@@ -316,7 +316,8 @@ func firstSync(cfg *config.Config) (skills int, warnings []string, err error) {
 
 // replaceIdenticalCopies moves real skill folders in merge-mode targets whose
 // content matches the source byte for byte to the trash, so sync can link them.
-// Folders that differ are left for sync, which keeps and reports them.
+// Folders that differ are left for sync, which keeps and reports them. So is a
+// Git checkout: the source has no copy of its history, nor of unpushed commits.
 // notTrashed holds "tool/name: error" for identical folders the trash could
 // not take; sync keeps those as local copies too.
 func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) (notTrashed []string) {
@@ -334,7 +335,7 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 			if ssync.HoldsSource(dst, s.SourcePath) {
 				continue // the skill itself, not a copy; sync refuses the shared folder
 			}
-			if !sameTree(s.SourcePath, dst) {
+			if !sameTree(s.SourcePath, dst) || holdsGit(dst) {
 				continue
 			}
 			// Move the copy to the trash rather than deleting it, so it can be
@@ -345,6 +346,20 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 		}
 	}
 	return notTrashed
+}
+
+// holdsGit reports whether dir is or contains a Git checkout. A folder that
+// cannot be read counts as one.
+func holdsGit(dir string) bool {
+	found := false
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Name() == ".git" {
+			found = true
+			return filepath.SkipAll
+		}
+		return err
+	})
+	return found || err != nil
 }
 
 // sameTree reports whether two folders hold the same files with the same
