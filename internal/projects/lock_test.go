@@ -10,12 +10,12 @@ import (
 	"time"
 )
 
-func TestLockConfig_AliasesShareLock(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+func TestLockConfig_SymlinkSharesLock(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("config symlink fixture needs symlink privilege")
 	}
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	path := filepath.Join(dir, "config.yaml")
 	alias := filepath.Join(dir, "alias.yaml")
 	if err := os.WriteFile(path, []byte("targets: {}\n"), 0644); err != nil {
