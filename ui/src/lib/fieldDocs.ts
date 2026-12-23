@@ -621,7 +621,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   // --- Backup ---
   backup: {
     description:
-      'Retention limits for target folder backups. Backups older than 30 days are always removed.',
+      'Retention limits for target folder backups. Backups older than 30 days are always removed, except the newest one.',
     type: 'object',
     example: 'backup:\n  max_count: 20\n  max_size_mb: 1000',
   },

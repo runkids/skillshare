@@ -217,7 +217,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), at)
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), at)
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))

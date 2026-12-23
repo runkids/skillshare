@@ -823,6 +823,17 @@ skillshare install <repo> --kind agent --all --force
 1. そのマシンに Codex app または Codex CLI をインストールします。
 2. Codex が別の場所にある場合は、Skillshare を起動する環境（スケジュールされたジョブなど）で [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) にそのパスを設定します。この設定はそのマシンだけに残るため、他の OS と共有する config には影響しません。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因:** Skillshare は Agent の CLI 呼び出しを 3 分で打ち切ります。Codex の場合は、プラグインカタログのダウンロードが原因のことがあります。キャッシュが 3 時間より古いと `codex plugin list` はカタログ全体をダウンロードし直し、途中で止まったダウンロードは何も保存されません。
+
+プラグインの追加、sync、check、update、削除はこのカタログを読みません。ただし、対象のプラグインに Codex 自身の `openai-curated-remote` marketplace のものが含まれる場合や、Codex が marketplace を 1 つずつ一覧表示できない場合は読みます。`plugin list`、`plugin inspect`、プラグイン TUI の一覧とインポートの画面、dashboard の Plugins ページは、Skillshare の外でインストールされたものも表示するため、引き続きカタログを読みます。
+
+**解決策:**
+
+1. Codex の場合は、ターミナルで `codex plugin list --json` を実行し、完了するまで待ちます。ターミナルでは時間制限がありません。Codex アカウントの場合は、カタログのキャッシュがアカウントごとに分かれているため、先に `CODEX_HOME` をそのフォルダに設定します。その後、3 時間以内に再試行してください。ターミナルに `codex` コマンドがない場合は、Codex デスクトップアプリに含まれる CLI をフルパスで実行します。場所は [Skillshare が検索する場所](/docs/reference/appendix/environment-variables#skillshare_codex_cli)にあります。
+2. 他の Agent の場合は、その CLI をターミナルで実行し、何を待っているのかを確認します。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。

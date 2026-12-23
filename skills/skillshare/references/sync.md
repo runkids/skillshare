@@ -87,7 +87,7 @@ Sync non-skill resources (rules, commands, prompts) to arbitrary directories. Su
 ```bash
 skillshare sync extras            # Sync all configured extras
 skillshare sync extras --dry-run  # Preview
-skillshare sync extras --force    # Overwrite conflicts
+skillshare sync extras --force    # Overwrite conflicts; replaced files stay in `backup files`
 ```
 
 Config example:

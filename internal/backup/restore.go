@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -71,25 +72,28 @@ func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions)
 	if err != nil {
 		return fmt.Errorf("failed to prepare restore: %w", err)
 	}
-	restored, previous := filepath.Join(work, "restored"), filepath.Join(work, "previous")
-	if err := copyDir(filepath.Join(backupPath, targetName), restored); err != nil {
-		os.RemoveAll(work)
+	// The copy is as deep as destPath: Windows looks up where a relative link
+	// leads when it creates one, to make it a link to a file or to a folder.
+	restored, previous := work+"-new", filepath.Join(work, "previous")
+	cleanUp := func() error { return errors.Join(os.RemoveAll(restored), os.RemoveAll(work)) }
+	if err := copyDir(filepath.Join(backupPath, targetName), restored, nil); err != nil {
+		cleanUp()
 		return fmt.Errorf("failed to copy backup, nothing was restored: %w", err)
 	}
 
 	// ValidateRestore allowed a directory or a link here, or nothing.
 	if err := os.Rename(destPath, previous); err != nil && !os.IsNotExist(err) {
-		os.RemoveAll(work)
+		cleanUp()
 		return fmt.Errorf("failed to replace %s: %w", destPath, err)
 	}
 	if err := os.Rename(restored, destPath); err != nil {
 		if backErr := os.Rename(previous, destPath); backErr != nil && !os.IsNotExist(backErr) {
 			return fmt.Errorf("failed to replace %s: %w; its content is in %s", destPath, err, previous)
 		}
-		os.RemoveAll(work)
+		cleanUp()
 		return fmt.Errorf("failed to replace %s: %w", destPath, err)
 	}
-	if err := os.RemoveAll(work); err != nil {
+	if err := cleanUp(); err != nil {
 		return fmt.Errorf("restored, but failed to remove the replaced folder: %w", err)
 	}
 	return nil

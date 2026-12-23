@@ -622,7 +622,7 @@ skillshare sync --all             # 同步 skills + agents + extras + MCP + hook
 | 旗標 | 縮寫 | 說明 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
-| `--force` | `-f` | 覆蓋 target 上衝突的檔案 |
+| `--force` | `-f` | 覆蓋 target 上衝突的檔案。被取代的檔案會保留在[檔案歷史](/docs/reference/commands/backup#file-history)中 |
 
 extras sync 發生錯誤時，`--json` 會以非零狀態結束。無論是否使用 `--json`，只要有 extras target 失敗，`sync --all` 也會以非零狀態結束。source 目錄不存在的 extra 會被略過並顯示提示，而不會被建立。對單一檔案 extra，`--dry-run` 也會指出哪些修改將在取代前備份。
 

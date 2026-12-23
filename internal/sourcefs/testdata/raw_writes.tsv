@@ -67,6 +67,7 @@ internal/audit/rules_mutate.go	writeRulesFile	os.MkdirAll	filepath.Dir(path)	con
 internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
+internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
 internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup
@@ -80,9 +81,7 @@ internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
 internal/backup/restore.go	RestoreToPath	os.MkdirAll	parent	target
 internal/backup/restore.go	RestoreToPath	os.MkdirTemp	parent	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	work	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	work	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	work	target
+internal/backup/restore.go	RestoreToPath	os.RemoveAll	restored	target
 internal/backup/restore.go	RestoreToPath	os.RemoveAll	work	target
 internal/backup/restore.go	RestoreToPath	os.Rename	destPath, previous	target
 internal/backup/restore.go	RestoreToPath	os.Rename	previous, destPath	target
@@ -112,13 +111,11 @@ internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.MkdirTemp	""	tmp
 internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.RemoveAll	tmpDir	tmp
 internal/config/config.go	decodeConfig	os.Rename	tmpPath, dest	config
 internal/config/config.go	decodeConfig	os.WriteFile	tmpPath	config
-internal/config/config.go	migrateSkillsToRegistry	os.WriteFile	configPath	config
 internal/config/extras_migrate.go	MigrateExtrasDir	os.MkdirAll	filepath.Join(configDir, "extras")	extras
 internal/config/extras_migrate.go	MigrateExtrasDir	os.Rename	oldPath, newPath	extras
 internal/config/migrate.go	migrateDir	os.MkdirAll	filepath.Dir(newPath)	source-root
 internal/config/migrate.go	migrateDir	os.Rename	oldPath, newPath	source-root
 internal/config/project.go	(*ProjectConfig).SaveIn	os.MkdirAll	dir	config
-internal/config/project.go	(*ProjectConfig).SaveIn	os.WriteFile	path	config
 internal/config/project.go	LoadProject	os.Chmod	f.Name()	config
 internal/config/project.go	LoadProject	os.CreateTemp	filepath.Dir(dest)	config
 internal/config/project.go	LoadProject	os.Remove	f.Name()	config
@@ -127,11 +124,13 @@ internal/config/registry.go	(*Registry).Save	os.MkdirAll	dir	source-unmigrated
 internal/config/registry.go	(*Registry).Save	os.WriteFile	path	source-unmigrated
 internal/config/registry.go	MigrateRegistryToSource	os.Remove	oldPath	source-unmigrated
 internal/config/registry.go	MigrateRegistryToSource	os.WriteFile	newPath	source-unmigrated
-internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	dir	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	filepath.Dir(dest)	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	dest	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	tmp.Name()	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.Rename	tmp.Name(), dest	config
+internal/config/save_candidate.go	WriteFile	os.OpenFile	path	config
+internal/config/save_candidate.go	WriteFile	os.WriteFile	path	config
+internal/config/save_candidate.go	replaceFile	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	replaceFile	os.Remove	tmpPath	config
+internal/config/save_candidate.go	replaceFile	os.Rename	tmpPath, dest	config
 internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
 internal/git/scope.go	DisableNestedRepo	os.Rename	gitDir, disabled	source-unmigrated
 internal/git/scope.go	InitScopeRepo	os.MkdirAll	dir	source-unmigrated
@@ -370,7 +369,6 @@ internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.Remove	
 internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.WriteFile	ignorePath	agents
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.MkdirAll	filepath.Dir(path)	config
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.WriteFile	path	config
-internal/server/handler_config.go	(*Server).handlePutConfig	os.WriteFile	path	config
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	dirPath	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	skillDir	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.RemoveAll	skillDir	source-unmigrated
@@ -610,6 +608,5 @@ internal/version/check.go	cleanupLegacyCache	os.Remove	parentDir	config
 internal/version/check.go	saveCacheAt	os.MkdirAll	filepath.Dir(cachePath)	config
 internal/version/check.go	saveCacheAt	os.WriteFile	cachePath	config
 internal/config/config.go	(*Config).Save	os.MkdirAll	dir	config
-internal/config/config.go	(*Config).Save	os.WriteFile	path	config
 internal/plugin/state.go	(*Service).saveState	os.MkdirAll	s.managedRoot()	config
 internal/testutil/private_git.go	ServePrivateGit	os.Mkdir	filepath.Join(root, "org")	test-helper
