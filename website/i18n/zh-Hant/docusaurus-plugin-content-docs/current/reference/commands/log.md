@@ -44,7 +44,7 @@ skillshare log --no-tui | less    # 手動接到 pager
 
 | 指令 | 日誌檔案 |
 |---------|----------|
-| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `upgrade` | `operations.log` |
+| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `new`, `upgrade` | `operations.log` |
 | `audit` | `audit.log` |
 
 呼叫這些 API 的 Web UI 動作，記錄方式與 CLI 操作相同。
