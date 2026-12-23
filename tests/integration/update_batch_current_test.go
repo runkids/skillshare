@@ -229,6 +229,57 @@ func TestUpdate_NothingNewKeepsMetadata(t *testing.T) {
 	assertUnchanged("update --force")
 }
 
+func ensureRootCheckout(t *testing.T, sb *testutil.Sandbox, name, upstream, dir string) {
+	t.Helper()
+	if !install.IsGitRepo(dir) {
+		clone := filepath.Join(sb.Root, name+"-clone")
+		gitClone(t, upstream, clone)
+		if err := os.Rename(filepath.Join(clone, ".git"), filepath.Join(dir, ".git")); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestUpdateBatchRootSkillsMerge(t *testing.T) {
+	for _, args := range [][]string{{"--all"}, {"a", "b"}, {"[ab]"}} {
+		t.Run(args[0], func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			for _, name := range []string{"a", "b"} {
+				upstream := filepath.Join(sb.Root, name+".git")
+				gitInit(t, upstream, false)
+				file := filepath.Join(upstream, "SKILL.md")
+				body := "---\nname: " + name + "\n---\n"
+				sb.WriteFile(file, body+"v1")
+				sb.WriteFile(filepath.Join(upstream, "notes.md"), "original")
+				gitAddCommit(t, upstream, "initial")
+				sb.RunCLI("install", "file://"+upstream, "-g", "--name", name, "--skip-audit").AssertSuccess(t)
+				if name == "a" {
+					dir := filepath.Join(sb.SourcePath, name)
+					ensureRootCheckout(t, sb, name, upstream, dir)
+					sb.WriteFile(filepath.Join(dir, "notes.md"), "local")
+				}
+				sb.WriteFile(file, body+"v2")
+				gitAddCommit(t, upstream, "advance")
+			}
+			result := sb.RunCLI(append(append([]string{"update"}, args...), "--merge", "-g")...)
+			if !install.IsGitRepo(filepath.Join(sb.SourcePath, "a")) {
+				t.Error("a lost .git")
+			}
+			if got := readSourceFile(t, sb, "a/notes.md"); got != "local" {
+				t.Errorf("notes = %q, want local", got)
+			}
+			for _, name := range []string{"a", "b"} {
+				if got := readSourceFile(t, sb, name+"/SKILL.md"); !strings.HasSuffix(got, "v2") {
+					t.Errorf("%s: want v2, got %q", name, got)
+				}
+			}
+			result.AssertSuccess(t)
+		})
+	}
+}
+
 func TestUpdateBatchRootSkills(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
@@ -263,12 +314,8 @@ func TestUpdateBatchRootSkills(t *testing.T) {
 				gitAddCommit(t, upstream, "initial")
 				sb.RunCLIInDir(cwd, "install", "file://"+upstream, scope, "--name", name, "--skip-audit").AssertSuccess(t)
 				dir := filepath.Join(src, name)
-				if tc.checkout && !install.IsGitRepo(dir) {
-					clone := filepath.Join(sb.Root, name+"-clone")
-					gitClone(t, upstream, clone)
-					if err := os.Rename(filepath.Join(clone, ".git"), filepath.Join(dir, ".git")); err != nil {
-						t.Fatal(err)
-					}
+				if tc.checkout {
+					ensureRootCheckout(t, sb, name, upstream, dir)
 				}
 				if install.IsGitRepo(dir) != tc.checkout {
 					t.Fatal("unexpected install layout")

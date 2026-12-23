@@ -256,33 +256,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				continue
 			}
 			if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
-				if uc.opts.merge {
-					// A merge needs this skill's own base, not the shared fetch.
-					progressBar.UpdateTitle(fmt.Sprintf("Merging %s", t.name))
-					ok, res, err := updateSkillFromMeta(uc, t.path, t.meta, true)
-					var conflict *install.MergeConflictError
-					switch {
-					case err == nil && !ok:
-						result.skipped++
-					case err == nil && res.Action == "up-to-date":
-						result.upToDate++
-					case err == nil:
-						result.updated++
-						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
-						auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
-					case isSecurityError(err):
-						result.securityFailed++
-						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-						result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
-					case errors.As(err, &conflict):
-						result.skipped++
-						notMergedEntries = append(notMergedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-						result.items = append(result.items, mergeConflictItem(t.name, err))
-					default:
-						result.skipped++
-						notMergedEntries = append(notMergedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
-					}
+				if uc.opts.merge && !uc.opts.dryRun {
+					mergeBatchSkill(uc, t, progressBar, &result, &auditEntries, &blockedEntries, &notMergedEntries)
 					progressBar.Increment()
 					continue
 				}
@@ -379,6 +354,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	for _, t := range standaloneSkills {
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
+			if uc.opts.merge && !uc.opts.dryRun {
+				mergeBatchSkill(uc, t, progressBar, &result, &auditEntries, &blockedEntries, &notMergedEntries)
+				progressBar.Increment()
+				continue
+			}
 			modifiedNames = append(modifiedNames, t.name)
 			result.skipped++
 			result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: modifiedSkillReason})
@@ -523,6 +503,37 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		errs = append(errs, fmt.Errorf("%s could not be merged", plural(len(notMergedEntries), "skill")))
 	}
 	return result, errors.Join(errs...)
+}
+
+func mergeBatchSkill(uc *updateContext, t updateTarget, progressBar *ui.ProgressBar, result *updateResult,
+	auditEntries *[]batchAuditEntry, blockedEntries, notMergedEntries *[]batchBlockedEntry,
+) {
+	// A merge needs this skill's own base, not the shared fetch.
+	progressBar.UpdateTitle(fmt.Sprintf("Merging %s", t.name))
+	ok, res, err := updateSkillFromMeta(uc, t.path, t.meta, true)
+	var conflict *install.MergeConflictError
+	switch {
+	case err == nil && !ok:
+		result.skipped++
+	case err == nil && res.Action == "up-to-date":
+		result.upToDate++
+	case err == nil:
+		result.updated++
+		result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
+		*auditEntries = append(*auditEntries, batchAuditEntryFromInstallResult(t.name, res))
+	case isSecurityError(err):
+		result.securityFailed++
+		*blockedEntries = append(*blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
+	case errors.As(err, &conflict):
+		result.skipped++
+		*notMergedEntries = append(*notMergedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.items = append(result.items, mergeConflictItem(t.name, err))
+	default:
+		result.skipped++
+		*notMergedEntries = append(*notMergedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+	}
 }
 
 func handleGroupedBatchProgress(progressBar *ui.ProgressBar, line string) bool {
