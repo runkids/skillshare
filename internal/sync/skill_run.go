@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
@@ -72,6 +73,40 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
 			return res
 		}
+	}
+
+	// Conversion replaces the source link with an empty directory. Looking
+	// through it during preview would classify and prune the source itself.
+	if opts.DryRun && (t.Mode == "copy" || t.Mode == "merge") &&
+		ClassifyTargetRoot(sc.Path, opts.Source) == TargetRootSourceLink {
+		fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", t.Mode, sc.Path)
+		resolution, err := ResolveTargetSkillsForTarget(t.Name, sc, skills)
+		if err != nil {
+			res.Err = err
+			return res
+		}
+		printResolutionSummary(resolution)
+		for i, resolved := range resolution.Skills {
+			dest := filepath.Join(sc.Path, resolved.TargetName)
+			if t.Mode == "copy" {
+				if opts.OnProgress != nil {
+					opts.OnProgress(i+1, len(resolution.Skills), resolved.TargetName)
+				}
+				// Copying reads the source, so a skill it cannot read fails here too.
+				if _, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns); err != nil {
+					return SkillTargetResult{Name: t.Name, Mode: t.Mode, Err: fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)}
+				}
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
+			} else {
+				fmt.Fprintf(DiagOutput, "[dry-run] Would create link: %s -> %s\n", dest, resolved.Skill.SourcePath)
+			}
+			res.Linked = append(res.Linked, resolved.TargetName)
+		}
+		if !opts.SourceIncomplete {
+			res.UnmatchedIncludes = resolution.UnmatchedIncludes
+			res.warnExcludedAll(sc, skills)
+		}
+		return res
 	}
 
 	switch t.Mode {
