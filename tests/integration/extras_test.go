@@ -1599,13 +1599,15 @@ func TestExtrasPrune_KeepsFilesSyncWouldNotWrite(t *testing.T) {
 				}
 			}
 			sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "extensions", "upper", "extension.yaml"), "run: [\"tr\", \"a-z\", \"A-Z\"]\n")
-			for _, file := range []string{"synced.md", "own.md", "edited.md"} {
+			for _, file := range []string{"synced.md", "own.md", "edited.md", "reverted.md"} {
 				sb.WriteFile(filepath.Join(extras, "rules", file), "shared")
 			}
 			sb.WriteFile(filepath.Join(out, "own.md"), "mine")
 			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
 			sb.WriteFile(filepath.Join(out, "edited.md"), "shared, edited")
 			sb.WriteFile(filepath.Join(root, "gen", "edited.md"), "SHARED, edited")
+			// The source text, which is not what the extension writes.
+			sb.WriteFile(filepath.Join(root, "gen", "reverted.md"), "shared")
 
 			r := sb.RunCLI(args...)
 
@@ -1626,6 +1628,9 @@ func TestExtrasPrune_KeepsFilesSyncWouldNotWrite(t *testing.T) {
 			}
 			if got := sb.ReadFile(filepath.Join(root, "gen", "edited.md")); got != "SHARED, edited" {
 				t.Errorf("edited output = %q", got)
+			}
+			if got := sb.ReadFile(filepath.Join(root, "gen", "reverted.md")); got != "shared" {
+				t.Errorf("reverted output = %q", got)
 			}
 			if sb.FileExists(filepath.Join(root, "gen", "synced.md")) || sb.FileExists(filepath.Join(root, "gen", "own.md")) {
 				t.Error("an output sync made is still there")

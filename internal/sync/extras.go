@@ -802,9 +802,9 @@ func withoutLinkedSources(managed map[string]bool, sourceDir, targetPath string)
 // ManagedExtraTargetFiles lists the files a directory extra placed in
 // targetPath, after flatten and the output extension of the target's extension:
 // the managedFiles ClearExtraTarget takes for a copy-mode target. A file under
-// one of those names counts only while it is what sync writes: the content of
-// the source, or an output the manifest records. Any other is in changed, as it
-// may be the user's own, which sync skips.
+// one of those names counts only while it is what sync writes: an output the
+// manifest records or, without an extension, the content of the source. Any
+// other is in changed, as it may be the user's own, which sync skips.
 func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (managed map[string]bool, changed []string, err error) {
 	files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
 	if err != nil {
@@ -831,7 +831,7 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetP
 		tgtRel = ApplyOutputExt(tgtRel, outputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
 		if info, err := os.Lstat(tgtFile); err == nil && !info.IsDir() &&
-			!copies.owns(tgtRel) && !contentEqual(filepath.Join(sourceDir, rel), tgtFile) {
+			!copies.owns(tgtRel) && (target.Extension != "" || !contentEqual(filepath.Join(sourceDir, rel), tgtFile)) {
 			changed = append(changed, tgtRel)
 			continue
 		}
