@@ -289,6 +289,22 @@ func moveToTrash(srcPath, name, trashBase string, rename func(string, string) er
 	return trashPath, nil
 }
 
+// CopyToTrash is MoveToTrash for a directory that stays where it is, because
+// the caller is about to overwrite files in it.
+func CopyToTrash(srcPath, name, trashBase string) (string, error) {
+	if err := validateTrashName(name); err != nil {
+		return "", fmt.Errorf("invalid trash name: %w", err)
+	}
+	trashPath := entryPath(trashBase, name, time.Now().Format("2006-01-02_15-04-05"))
+	if err := ensureUnderBase(trashBase, trashPath); err != nil {
+		return "", fmt.Errorf("trash path unsafe: %w", err)
+	}
+	if err := copyDir(srcPath, trashPath); err != nil {
+		return "", fmt.Errorf("failed to copy to trash: %w", err)
+	}
+	return trashPath, nil
+}
+
 // List returns all trashed items sorted by date (newest first).
 // Walks recursively to find nested entries (e.g., "org/_team-skills_<ts>").
 func List(trashBase string) []TrashEntry {
