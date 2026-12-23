@@ -200,7 +200,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		printUpdateRow(ui.MarkFail, repoName, "uncommitted changes", 0)
 		printLocalChanges(res)
 		fmt.Println()
-		ui.Next("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
+		ui.Next("skillshare update "+suggestedCommandName(uc.sourcePath, repoName, uc.follow)+" --force", "discard them and update, despite audit findings")
 		reason := &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 		result := updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: reason.Error()}}}
 		if uc.opts.merge {
@@ -232,7 +232,6 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 func updateRegularSkill(uc *updateContext, skillName string) (updateResult, error) {
 	skillPath := filepath.Join(uc.sourcePath, skillName)
 
-	// Read metadata to get source
 	store, storeErr := install.LoadMetadataWithMigration(uc.sourcePath, "")
 	if storeErr != nil {
 		return updateResult{skipped: 1}, fmt.Errorf("cannot read metadata for '%s': %w", skillName, storeErr)
@@ -253,11 +252,11 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
-			printModifiedSkillNext(skillName)
+			printModifiedSkillNext(suggestedCommandName(uc.sourcePath, skillName, uc.follow))
 			return updateResult{skipped: 1}, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
-		printModifiedSkillNext(skillName)
+		printModifiedSkillNext(suggestedCommandName(uc.sourcePath, skillName, uc.follow))
 		return updateResult{skipped: 1}, fmt.Errorf("local changes in skill")
 	}
 
@@ -310,18 +309,19 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			for _, f := range conflict.Files {
 				ui.Note(f)
 			}
-			ui.Next("skillshare check "+skillName+" --diff", "see your changes",
-				"skillshare update "+skillName+" --force", "discard them and reinstall")
+			hint := suggestedCommandName(uc.sourcePath, skillName, uc.follow)
+			ui.Next("skillshare check "+hint+" --diff", "see your changes",
+				"skillshare update "+hint+" --force", "discard them and reinstall")
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
 		}
 
-		// Stale skill: subdir deleted from upstream
 		if isStaleError(err) {
 			// A merge reaches here with an edited skill, which only --force may discard.
 			if modified {
 				printUpdateRow(ui.MarkWarn, skillName, "stale — deleted upstream · kept for its local changes", 0)
-				ui.Next("skillshare check "+skillName+" --diff", "see your changes",
-					"skillshare update "+skillName+" --prune --force", "discard them and remove the skill")
+				hint := suggestedCommandName(uc.sourcePath, skillName, uc.follow)
+				ui.Next("skillshare check "+hint+" --diff", "see your changes",
+					"skillshare update "+hint+" --prune --force", "discard them and remove the skill")
 				return updateResult{skipped: 1}, nil
 			}
 			if uc.opts.prune {

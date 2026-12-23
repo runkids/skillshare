@@ -812,7 +812,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 
 	// Single target: one row, like update
 	if isSingle {
-		r := singleCheckStatus(repoResults, skillResults)
+		r := singleCheckStatus(sourceDir, follow, repoResults, skillResults)
 		ui.Row(r.mark, targets[0].name, r.text+ui.Took(time.Since(start)), ui.RowWidth(targets[0].name))
 		if r.next != "" {
 			ui.Next(r.next, r.why)
@@ -904,17 +904,17 @@ func dirtyRepoText(r checkRepoResult) string {
 }
 
 // singleCheckStatus derives the row for a single-target check.
-func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
+func singleCheckStatus(sourceDir string, follow *sourcewalk.Follow, repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
 	// Repo results
 	for _, r := range repos {
 		switch r.Status {
 		case "up_to_date":
 			return singleCheckResult{mark: ui.MarkOK, text: "up to date"}
 		case "behind":
-			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
+			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + suggestedCommandName(sourceDir, r.Name, follow), "pull them"}
 		case "dirty":
 			if r.Behind > 0 {
-				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + suggestedCommandName(sourceDir, r.Name, follow), "works if the changes already match upstream; lists them if not"}
 			}
 			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
@@ -929,14 +929,14 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 		case "up_to_date":
 			return singleCheckResult{mark: ui.MarkOK, text: "up to date"}
 		case "update_available":
-			return singleCheckResult{ui.MarkWarn, updateAvailableText(s.Source), "skillshare update " + s.Name, "pull the update"}
+			return singleCheckResult{ui.MarkWarn, updateAvailableText(s.Source), "skillshare update " + suggestedCommandName(sourceDir, s.Name, follow), "pull the update"}
 		case "stale":
 			return singleCheckResult{ui.MarkWarn, "stale — no longer in the upstream repository", "skillshare update --all --prune", "remove stale skills"}
 		case "modified":
 			if s.UpstreamChanged {
-				return singleCheckResult{ui.MarkWarn, s.Message, "skillshare update " + s.Name + " --merge", "keep your changes and merge upstream's"}
+				return singleCheckResult{ui.MarkWarn, s.Message, "skillshare update " + suggestedCommandName(sourceDir, s.Name, follow) + " --merge", "keep your changes and merge upstream's"}
 			}
-			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + s.Name + " --diff", "see the changes; update --force discards them"}
+			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + suggestedCommandName(sourceDir, s.Name, follow) + " --diff", "see the changes; update --force discards them"}
 		case "local":
 			return singleCheckResult{mark: ui.MarkNone, text: "local source, nothing to compare"}
 		case "error":

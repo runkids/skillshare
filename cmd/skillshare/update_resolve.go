@@ -32,6 +32,18 @@ func matchesRootRepo(sourceDir, name, repo string) bool {
 	return repo == name || (repo == "_"+name && !isDir(filepath.Join(sourceDir, name)))
 }
 
+type ambiguousBasenameError struct{ error }
+
+func suggestedCommandName(sourceDir, name string, follow *sourcewalk.Follow) string {
+	if !strings.Contains(name, "/") {
+		_, err := resolveByBasename(sourceDir, name, sourcewalk.Options{Follow: follow})
+		if _, ambiguous := err.(ambiguousBasenameError); ambiguous {
+			return "./" + name
+		}
+	}
+	return name
+}
+
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
@@ -71,7 +83,7 @@ func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (upd
 		lines = append(lines, fmt.Sprintf("  - %s", m.name))
 	}
 	lines = append(lines, "Please specify the full path")
-	return updateTarget{}, fmt.Errorf("%s", strings.Join(lines, "\n"))
+	return updateTarget{}, ambiguousBasenameError{fmt.Errorf("%s", strings.Join(lines, "\n"))}
 }
 
 // resolveByGlob searches tracked repos and updatable skills whose basenames

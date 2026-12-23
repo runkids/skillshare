@@ -59,7 +59,7 @@ func runCheckDiff(sourceDir string, targets []updateTarget, parseOpts install.Pa
 	switch len(changed) {
 	case 0:
 	case 1:
-		ui.Next("skillshare update "+changed[0]+" --force", "discard them and reinstall")
+		ui.Next("skillshare update "+suggestedCommandName(sourceDir, changed[0], follow)+" --force", "discard them and reinstall")
 	default:
 		ui.Next("skillshare update <name> --force", "discard a skill's changes and reinstall")
 	}

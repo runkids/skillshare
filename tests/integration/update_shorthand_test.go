@@ -157,3 +157,54 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdate_RootHints(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	dir := t.TempDir()
+	cli := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDir(dir, append(args, "-g")...)
+	}
+	_, work := setupGroupedSkills(t, sb, "notes")
+	writeGroupedSkill(t, work, "notes", "v2")
+	gitAddCommit(t, work, "upstream v2")
+	gitPush(t, work)
+	writeSkill(t, dir, "team/notes", "notes", "Notes")
+	cli("check", "./notes").AssertAnyOutputContains(t, "skillshare update notes")
+	cli("install", "./team/notes", "--into", "team").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(dir, "team", "notes", "news"), "team")
+
+	t.Run("upstream", func(t *testing.T) {
+		result := cli("check", "./notes")
+		result.AssertSuccess(t)
+		_, tail, found := strings.Cut(result.Output(), "skillshare update ")
+		if !found {
+			t.Fatalf("missing update suggestion: %s", result.Output())
+		}
+		cli("update", strings.Fields(tail)[0]).AssertSuccess(t)
+		if !strings.Contains(readSourceFile(t, sb, "notes/SKILL.md"), "v2") ||
+			sb.FileExists(filepath.Join(sb.SourcePath, "team", "notes", "news")) {
+			t.Fatal("suggested update should change only root notes")
+		}
+	})
+	t.Run("edited", func(t *testing.T) {
+		cli("update", "./notes", "--force").AssertSuccess(t)
+		sb.WriteFile(filepath.Join(sb.SourcePath, "notes", "SKILL.md"), "# Edited")
+		cli("check", "./notes").AssertAnyOutputContains(t, "skillshare check ./notes --diff")
+		result := cli("update", "./notes")
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "skillshare check ./notes --diff")
+		result.AssertAnyOutputContains(t, "skillshare update ./notes --merge")
+		result.AssertAnyOutputContains(t, "skillshare update ./notes --force")
+		cli("check", "./notes", "--diff").AssertAnyOutputContains(t, "skillshare update ./notes --force")
+	})
+	t.Run("tracked", func(t *testing.T) {
+		repo := addPendingTrackedRepo(t, sb, sb.SourcePath, "_docs")
+		addPendingTrackedRepo(t, sb, sb.SourcePath, "team/_docs")
+		cli("check", "./_docs").AssertAnyOutputContains(t, "skillshare update ./_docs")
+		sb.WriteFile(filepath.Join(repo, "my-skill", "SKILL.md"), "# Edited")
+		cli("check", "./_docs").AssertAnyOutputContains(t, "skillshare update ./_docs")
+		cli("update", "./_docs").AssertAnyOutputContains(t, "skillshare update ./_docs --force")
+	})
+}
