@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+如果只跟踪仓库中的部分文件夹，而上游把它们全部重命名或删除，那么无论是否使用 `--force`，更新都会被拒绝，并保留已安装的版本。如果文件夹已移动，请用 `--track` 安装新的文件夹。
+
 ### 对于普通 Skills
 
 从远程来源安装的 skill 会从该来源重新安装。从本地路径安装的 skill（`skillshare install /path/to/skill`）会从该路径重新复制，因此 `update` 会取得那里的变更；[`check`](./check.md#local-path-installs) 会在该路径有变更时提示。

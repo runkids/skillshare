@@ -182,6 +182,30 @@ func StageGitUpdate(repoPath string, discard bool, opts ParseOptions) (_ *GitUpd
 	return c, nil
 }
 
+// HoldsTrackedFolders refuses an update after which a checkout that tracks only
+// some folders would hold none of them, because upstream renamed or removed
+// them: the next sync would remove every skill. Folders that were already gone
+// before the update do not count.
+func (c *GitUpdateCandidate) HoldsTrackedFolders(revision string) error {
+	var gone []string
+	for _, folder := range sparseCheckoutPaths(c.Path) {
+		has := func(rev string) bool {
+			_, err := gitOutput(c.Path, "rev-parse", "--verify", "--quiet", rev+":"+folder)
+			return err == nil
+		}
+		switch {
+		case has(revision):
+			return nil
+		case has(c.BeforeHash):
+			gone = append(gone, folder)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	return fmt.Errorf("upstream no longer has %s, the only part of the repository tracked here; the installed version was kept. If it moved, track the new folder: skillshare install <repo>//<folder> --track", strings.Join(gone, ", "))
+}
+
 // prepareCandidateAudit keeps path-sensitive scans equivalent after relocation.
 func prepareCandidateAudit(sourceDir, logicalPath, candidatePath string) error {
 	candidatePath, err := filepath.EvalSymlinks(candidatePath)
