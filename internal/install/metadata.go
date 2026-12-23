@@ -32,6 +32,10 @@ const (
 type MetadataStore struct {
 	Version int                       `json:"version"`
 	Entries map[string]*MetadataEntry `json:"entries"`
+	// RegistryPending records that this file was first written while a legacy
+	// registry.yaml still held entries nobody had read, so
+	// LoadMetadataWithMigration merges them even though the file exists.
+	RegistryPending bool `json:"registry_pending,omitempty"`
 	// AuditAccepted maps a resource relPath to audit.AcceptKey values the user
 	// accepted via --force. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
@@ -669,6 +673,9 @@ func LoadMetadata(dir string) (*MetadataStore, error) {
 	store, err := loadMetadataFile(dir)
 	if err != nil {
 		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(dir, MetadataFileName)); os.IsNotExist(err) {
+		store.RegistryPending = len(legacyRegistryDirs(dir)) > 0
 	}
 	if cleanupSidecars(store, dir) {
 		store.Save(dir) //nolint:errcheck

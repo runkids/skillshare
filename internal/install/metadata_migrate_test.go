@@ -307,3 +307,50 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 		t.Fatalf("write sidecar: %v", err)
 	}
 }
+
+// Regression for #1718: sync, status and doctor read the metadata without
+// migrating. The first of them wrote .metadata.json for the sidecars it found,
+// and from then on nothing read registry.yaml.
+func TestMigrateMetadata_RegistryAfterAnotherLoad(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "skills")
+	if err := os.MkdirAll(filepath.Join(dir, "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeSkillMetaSidecar(t, filepath.Join(dir, "pdf"), &SkillMeta{Source: "github.com/o/pdf", Type: "github"})
+	registry := filepath.Join(parent, "registry.yaml")
+	if err := os.WriteFile(registry, []byte("skills:\n  - name: _team\n    source: github.com/o/team\n    tracked: true\n    branch: dev\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if _, err := LoadMetadata(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, err := LoadMetadataWithMigration(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.Get("_team"); e == nil || !e.Tracked || e.Branch != "dev" {
+		t.Errorf("tracked repo of registry.yaml = %+v, want it migrated", e)
+	}
+	if store.Get("pdf") == nil {
+		t.Error("the sidecar's record is gone")
+	}
+	if _, err := os.Stat(registry); !os.IsNotExist(err) {
+		t.Errorf("registry.yaml is still there: %v", err)
+	}
+
+	// A record removed afterwards stays removed, also when an old file returns.
+	store.Remove("_team")
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(registry, []byte("skills:\n  - name: _team\n    source: github.com/o/team\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if store, err = LoadMetadataWithMigration(dir, ""); err != nil || store.Get("_team") != nil {
+		t.Errorf("removed record came back (%v)", err)
+	}
+}

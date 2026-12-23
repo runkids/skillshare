@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -37,7 +38,22 @@ func LoadMetadataWithMigration(dir, kind string) (*MetadataStore, error) {
 	// Fast path: .metadata.json exists — LoadMetadata handles sidecar cleanup.
 	metaPath := filepath.Join(dir, MetadataFileName)
 	if _, err := os.Stat(metaPath); err == nil {
-		return LoadMetadata(dir)
+		store, err := LoadMetadata(dir)
+		if err != nil || !store.RegistryPending {
+			return store, err
+		}
+		pending := legacyRegistryDirs(dir)
+		for _, d := range pending {
+			migrateRegistryEntries(store, d, kind)
+		}
+		store.RegistryPending = false
+		if err := store.Save(dir); err != nil {
+			return store, err
+		}
+		for _, d := range pending {
+			cleanupOldRegistry(d)
+		}
+		return store, nil
 	}
 
 	store := NewMetadataStore()
@@ -86,6 +102,23 @@ type localRegistryEntry struct {
 // localRegistry mirrors config.Registry without importing internal/config.
 type localRegistry struct {
 	Skills []localRegistryEntry `yaml:"skills,omitempty"`
+}
+
+// legacyRegistryDirs returns dir and its parent when their registry.yaml holds
+// entries to migrate. Any other file of that name may be the user's own.
+func legacyRegistryDirs(dir string) []string {
+	var found []string
+	for _, d := range []string{dir, filepath.Dir(dir)} {
+		var reg localRegistry
+		data, err := os.ReadFile(filepath.Join(d, "registry.yaml"))
+		if err != nil || yaml.Unmarshal(data, &reg) != nil || slices.Contains(found, d) {
+			continue
+		}
+		if slices.ContainsFunc(reg.Skills, func(e localRegistryEntry) bool { return e.Name != "" && e.Source != "" }) {
+			found = append(found, d)
+		}
+	}
+	return found
 }
 
 // migrateRegistryEntries reads registry.yaml in dir and merges matching entries into store.
