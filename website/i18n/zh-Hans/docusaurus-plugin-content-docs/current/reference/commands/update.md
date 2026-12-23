@@ -467,7 +467,7 @@ skillshare update my-skill --force
 
 在 dashboard 的 **Updates** 标签页中，该 skill 显示为 **Modified locally**，并有 **View changes** 按钮，可查看这些更改，并可选择 **Merge** 或 **Force overwrite local edits**；也可在更新前勾选 **Force overwrite local edits**，或对被跳过的行使用 **Merge** 或 **Force Retry**。从该 skill 自己的页面更新时，会显示这些更改，并在丢弃选项旁提供 **Merge**。无论指定名称还是使用 `--all`，`update --dry-run` 都会将该 skill 报告为将被跳过。它不会检查 upstream，因此预览无法得知其他 skill 是否已在 upstream 更改或删除。若一个 modified 的 skill 同时已在 upstream 被删除，即使使用 `--prune`，在你加上 `--force` 之前也会保留它。
 
-安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。
+安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。`update agents --force` 会恢复为 upstream 的版本，即使 upstream 没有变化。
 
 ### 合并 upstream 更改 {#merging-upstream-changes}
 

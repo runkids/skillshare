@@ -827,3 +827,38 @@ func TestTrash_Default_SkillsOnly_IgnoresAgentTrash(t *testing.T) {
 	restore.AssertFailure(t)
 	restore.AssertAnyOutputContains(t, "not found in trash")
 }
+
+// Regression for #1583: --force left a local edit in place and said that
+// everything is up to date, because only agents that changed upstream counted.
+func TestUpdate_Agents_ForceDiscardsLocalEdits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	repoDir := filepath.Join(sb.Home, "agent-force-repo")
+	upstream := filepath.Join(repoDir, "agents", "demo.md")
+	sb.WriteFile(upstream, "# Demo v1\n")
+	initGitRepo(t, repoDir)
+	sb.RunCLI("install", "file://"+repoDir, "--kind", "agent", "--all", "--skip-audit").AssertSuccess(t)
+	installed := filepath.Join(filepath.Dir(sb.SourcePath), "agents", "demo.md")
+
+	sb.WriteFile(installed, "# My edit\n")
+	result := sb.RunCLI("update", "agents", "demo", "--skip-audit")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "modified locally")
+	if got := sb.ReadFile(installed); got != "# My edit\n" {
+		t.Errorf("update without --force changed the edit: %q", got)
+	}
+	sb.RunCLI("update", "agents", "demo", "--force", "--skip-audit").AssertSuccess(t)
+	if got := sb.ReadFile(installed); got != "# Demo v1\n" {
+		t.Errorf("--force kept the edit: %q", got)
+	}
+
+	// Upstream moved as well: --force still replaces, and does not merge.
+	sb.WriteFile(installed, "# Demo v1\n\nMy line\n")
+	sb.WriteFile(upstream, "# Demo v2\n")
+	run(t, repoDir, "git", "commit", "-am", "v2")
+	sb.RunCLI("update", "agents", "--all", "--force", "--skip-audit").AssertSuccess(t)
+	if got := sb.ReadFile(installed); got != "# Demo v2\n" {
+		t.Errorf("--force with an upstream change gave %q", got)
+	}
+}

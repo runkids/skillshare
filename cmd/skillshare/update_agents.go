@@ -272,7 +272,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				ParseOptions:     parseOpts,
 				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
-			if m.UpstreamChanged {
+			if m.UpstreamChanged && !opts.force {
 				installOpts.MergeBase = store.GetByPath(m.Name)
 			}
 			res, err := install.UpdateInstalledAgent(discovery, store, agentsDir, m.Name, installOpts)
@@ -776,15 +776,20 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	}
 	mergeTrackedAgentResults(results, tracked)
 
-	var updatable, modified []check.AgentCheckResult
+	var updatable, modified, edited []check.AgentCheckResult
 	for _, r := range tracked {
 		switch {
 		case r.Status == "update_available":
+			updatable = append(updatable, r)
+		case opts.force && (r.Status == "drifted" || r.Status == "dirty"):
+			// --force discards local changes, whether upstream moved or not.
 			updatable = append(updatable, r)
 		case r.UpstreamChanged && opts.merge:
 			updatable = append(updatable, r)
 		case r.UpstreamChanged:
 			modified = append(modified, r)
+		case r.Status == "drifted" || r.Status == "dirty":
+			edited = append(edited, r)
 		}
 	}
 	items := agentUpdateItemsFromCheckResults(results)
@@ -796,6 +801,11 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	if len(updatable) == 0 {
 		if err := agentUpdateError(0, unchecked); err != nil || opts.jsonOutput {
 			return finish(items, err)
+		}
+		if len(edited) > 0 {
+			ui.Done(ui.MarkOK, "No updates; "+plural(len(edited), "agent")+" modified locally", time.Since(start))
+			ui.Note("Discard the changes with --force")
+			return nil
 		}
 		ui.Done(ui.MarkOK, "All "+scope.noun+" are up to date", time.Since(start))
 		return nil
