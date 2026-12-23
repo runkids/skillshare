@@ -147,10 +147,8 @@ func cmdExtrasRemoveTarget(args []string) error {
 
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed target %s from %s", shortenPath(rmPath), name), 0)
 
-	if kept && targetMode != "symlink" {
-		ui.Warning("%s is %s's source folder; left in place", shortenPath(rmPath), name)
-	} else if kept {
-		ui.Warning("%s is not a link to %s's source; left in place", shortenPath(rmPath), name)
+	if kept {
+		warnExtraTargetKept(rmPath, name, target.Mode)
 	} else if prune {
 		ui.Note(fmt.Sprintf("Pruned %s from %s", plural(pruned, "file"), shortenPath(rmPath)))
 	} else if extras[idx].File != "" {
@@ -167,8 +165,8 @@ func cmdExtrasRemoveTarget(args []string) error {
 }
 
 // clearExtraTarget takes out what skillshare put at one target of an extra,
-// which resolved is the absolute path of. kept reports a symlink-mode target
-// that is not a link to the source and stays.
+// which resolved is the absolute path of. kept reports a target that stays:
+// see warnExtraTargetKept.
 func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, resolved, extensionsDir string) (pruned int, kept bool, err error) {
 	mode := target.Mode
 	if target.Extension != "" {
@@ -190,6 +188,15 @@ func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, r
 		return pruned, kept, fmt.Errorf("failed to prune target %s", shortenPath(target.Path))
 	}
 	return pruned, kept, nil
+}
+
+// warnExtraTargetKept says why pruning left a whole target in place.
+func warnExtraTargetKept(path, name, mode string) {
+	if mode == "symlink" {
+		ui.Warning("%s is not a link to %s's source; left in place", shortenPath(path), name)
+		return
+	}
+	ui.Warning("%s is %s's source folder; left in place", shortenPath(path), name)
 }
 
 func printExtrasRemoveTargetHelp() {

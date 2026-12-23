@@ -147,7 +147,7 @@ func pruneExtraTargets(extra config.ExtraConfig, sourceDir, extensionsDir string
 			return err
 		}
 		if kept {
-			ui.Warning("%s is not a link to %s's source; left in place", shortenPath(target.Path), extra.Name)
+			warnExtraTargetKept(target.Path, extra.Name, target.Mode)
 		}
 		total += pruned
 	}
