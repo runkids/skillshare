@@ -113,6 +113,10 @@ func PrunableLink(path, sourceDir string) bool {
 	} else if err != nil {
 		return false // e.g. permission denied: not proven broken
 	}
+	return linkPointsIntoSource(path, sourceDir)
+}
+
+func linkPointsIntoSource(path, sourceDir string) bool {
 	absDir, err := filepath.Abs(sourceDir)
 	if err != nil {
 		return false
