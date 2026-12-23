@@ -49,7 +49,7 @@ func (p *projectInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return config.ProjectSkillEntries(p.runtime.config.Skills)
 }
 func (p *projectInstallContext) Reconcile() error {
-	return reconcileProjectRemoteSkills(p.runtime)
+	return reconcileProjectInstalledSkills(p.runtime)
 }
 func (p *projectInstallContext) PostInstallSkill(displayName string) error {
 	gitDir, prefix := config.ProjectGitignoreTarget(p.runtime.root, p.runtime.sourcePath)

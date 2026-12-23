@@ -28,6 +28,8 @@ func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store
 // from another source, branch or mode takes the new record, so teammates
 // install what this machine has (#858). Every other entry keeps what the
 // config declares: a teammate may have changed it since this copy was installed.
+// Nor is a skill that was installed before and is not in the config declared
+// again: a teammate may have moved or removed it (UndeclaredProjectSkills).
 func ReconcileProjectInstall(projectRoot string, projectCfg *ProjectConfig, before, store *install.MetadataStore, sourcePath string) error {
 	return reconcileProjectFull(projectRoot, projectCfg, before, nil, store, sourcePath, true)
 }
@@ -55,6 +57,24 @@ func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before 
 		agentsSource = projectCfg.EffectiveAgentsSource(projectRoot)
 	}
 	return ignoreProjectMetadata(projectRoot, sourcePath, agentsSource)
+}
+
+// UndeclaredProjectSkills lists the skills installed from a source that the
+// config does not declare, such as one a teammate moved or removed. They stay on
+// this machine and keep syncing until they are uninstalled.
+func UndeclaredProjectSkills(cfg *ProjectConfig, store *install.MetadataStore) []string {
+	declared := map[string]bool{}
+	for _, s := range cfg.Skills {
+		declared[s.FullName()] = true
+	}
+	var names []string
+	for _, name := range store.List() {
+		entry := store.Get(name)
+		if entry.Source != "" && entry.Kind != "agent" && entry.Bundle == "" && !declared[name] {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // skillOrigin is what a config entry declares and an install record holds.
@@ -274,7 +294,11 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 
 	if projectCfg != nil {
 		if prune {
-			configChanged = reconcileProjectConfigSkills(projectCfg, store, gone) || configChanged
+			arrived := slices.Collect(maps.Values(result.moved))
+			undeclared := func(name string) bool {
+				return before != nil && before.GetExact(name) != nil && !slices.Contains(arrived, name)
+			}
+			configChanged = reconcileProjectConfigSkills(projectCfg, store, gone, undeclared) || configChanged
 		} else {
 			kept := projectCfg.Skills[:0]
 			for _, skill := range projectCfg.Skills {
@@ -378,9 +402,10 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 
 // reconcileProjectConfigSkills syncs MetadataStore entries into ProjectConfig.Skills
 // so the declarative skill list in config.yaml stays in sync with installed skills.
-// gone holds the paths of skills that were removed or moved away.
+// gone holds the paths of skills that were removed or moved away; a skill that
+// undeclared reports is not added.
 // Returns true if ProjectConfig.Skills was modified.
-func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataStore, gone map[string]bool) bool {
+func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataStore, gone map[string]bool, undeclared func(name string) bool) bool {
 	existing := make(map[string]int, len(cfg.Skills))
 	for i, s := range cfg.Skills {
 		existing[s.FullName()] = i
@@ -398,7 +423,7 @@ func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataSto
 		if entry.Kind == "agent" || entry.Bundle != "" {
 			continue
 		}
-		if _, ok := existing[name]; ok {
+		if _, ok := existing[name]; ok || undeclared(name) {
 			continue
 		}
 		cfg.Skills = append(cfg.Skills, SkillEntry{

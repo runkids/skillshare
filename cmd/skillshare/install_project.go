@@ -3,8 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
@@ -122,6 +124,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		warnUndeclaredSkills(runtime)
 		return summary, nil
 	}
 
@@ -154,7 +157,19 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, err
 	}
 	ui.Done(ui.MarkOK, buildConfigInstallSummary(result), time.Since(spinner.Started()))
+	warnUndeclaredSkills(runtime)
 	ui.Next("skillshare sync", "link them into your targets")
 
 	return summary, nil
+}
+
+// warnUndeclaredSkills names installed skills that config.yaml no longer lists.
+// They may be the only copy of the user's edits, so removing them is left to the user.
+func warnUndeclaredSkills(runtime *projectRuntime) {
+	names := config.UndeclaredProjectSkills(runtime.config, runtime.skillsStore)
+	if len(names) == 0 {
+		return
+	}
+	ui.Warning("Installed here but not in config.yaml, and still synced: %s", strings.Join(names, ", "))
+	ui.Next("skillshare uninstall "+strings.Join(names, " ")+" -p", "if your team moved or removed them")
 }

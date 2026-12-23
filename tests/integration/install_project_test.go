@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -303,4 +304,67 @@ skills:
 	if !strings.Contains(cfg, "name: pending") || !strings.Contains(cfg, "name: added") {
 		t.Errorf("config.yaml should list both skills:\n%s", cfg)
 	}
+}
+
+// Regression for #1735: after a teammate moved one skill and removed another,
+// install -p wrote both old entries back into the shared files.
+func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
+	repo, other := filepath.Join(sb.Root, "remote"), filepath.Join(sb.Root, "other")
+	for _, dir := range []string{filepath.Join(repo, "one"), filepath.Join(repo, "two"), filepath.Join(other, "three")} {
+		sb.WriteFile(filepath.Join(dir, "SKILL.md"), "---\nname: "+filepath.Base(dir)+"\n---\n")
+	}
+	initGitRepo(t, repo)
+	initGitRepo(t, other)
+	source := "file://" + repo + "//"
+	sb.RunCLIInDir(project, "install", source+"one", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", source+"two", "-p").AssertSuccess(t)
+
+	// What the teammate committed: one moved to frontend/one, two removed.
+	config := filepath.Join(project, ".skillshare", "config.yaml")
+	lock := filepath.Join(project, ".skillshare", "skills.lock.json")
+	sb.WriteFile(config, "targets:\n  - claude\nskills:\n  - name: one\n    source: "+source+"one\n    group: frontend\n")
+	var pins struct {
+		Version int                        `json:"version"`
+		Skills  map[string]json.RawMessage `json:"skills"`
+	}
+	if err := json.Unmarshal([]byte(sb.ReadFile(lock)), &pins); err != nil {
+		t.Fatal(err)
+	}
+	pins.Skills = map[string]json.RawMessage{"frontend/one": pins.Skills["one"]}
+	data, err := json.Marshal(pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(lock, string(data))
+
+	assertShared := func(step string, want ...string) {
+		t.Helper()
+		cfg := sb.ReadFile(config)
+		var got struct{ Skills map[string]any }
+		if err := json.Unmarshal([]byte(sb.ReadFile(lock)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(cfg, "source: "); n != len(want) || len(got.Skills) != len(want) {
+			t.Errorf("%s: want only %v declared and pinned, got\n%s\n%v", step, want, cfg, got.Skills)
+		}
+		for _, name := range want {
+			if _, ok := got.Skills[name]; !ok {
+				t.Errorf("%s: %s is not pinned: %v", step, name, got.Skills)
+			}
+		}
+	}
+	result := sb.RunCLIInDir(project, "install", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "not in config.yaml")
+	assertShared("install -p", "frontend/one")
+	sb.RunCLIInDir(project, "install", "file://"+other+"//three", "-p").AssertSuccess(t)
+	assertShared("install three", "frontend/one", "three")
+	sb.RunCLIInDir(project, "update", "--all", "-p").AssertSuccess(t)
+	assertShared("update --all", "frontend/one", "three")
+	sb.RunCLIInDir(project, "uninstall", "one", "two", "-p", "--force").AssertSuccess(t)
+	assertShared("uninstall", "frontend/one", "three")
 }
