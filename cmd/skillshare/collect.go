@@ -157,7 +157,7 @@ func printCollectHelp() {
 			{"-a, --all", "Collect from all targets"},
 			{"-n, --dry-run", "Preview changes without applying"},
 			{"-f, --force", "Overwrite existing items in source and skip confirmation"},
-			{"--json", "Output results as JSON (implies --force)"},
+			{"--json", "Output results as JSON and skip confirmation (existing items still need --force)"},
 			{"-p, --project", "Use project-level config"},
 			{"-g, --global", "Use global config"},
 		}},

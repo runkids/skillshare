@@ -193,7 +193,7 @@ skillshare collect -p agents --json
 
 - 既存の Source agent はデフォルトでスキップされます
 - 既存の Source agent を上書きするには `--force` を使用します
-- `--json` は `--force` を暗黙的に有効にし、確認プロンプトをスキップします
+- `--json` は確認プロンプトをスキップします。既存の Source agent を上書きするには引き続き `--force` が必要です
 - agent [extension](#extensions) を持つ Target には変換済みのファイルが格納されているため、collect の対象には決してなりません。`--all` はそれらをスキップし、個別に指定するとエラーになります
 
 ---

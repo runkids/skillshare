@@ -108,7 +108,7 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		if path == walkRoot || !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 
