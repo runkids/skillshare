@@ -221,6 +221,14 @@ func cmdUpdate(args []string) error {
 		return updateOutputJSON(result, opts.dryRun, false, start, cmdErr)
 	}
 
+	metaStore, err := install.LoadMetadataWithMigration(sourcePath, "")
+	if err != nil {
+		if opts.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
+
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}
@@ -230,10 +238,6 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
-		metaStore, metaErr := install.LoadMetadataWithMigration(sourcePath, "")
-		if metaErr != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("could not read skill metadata: %v", metaErr))
-		}
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
@@ -295,8 +299,6 @@ func cmdUpdate(args []string) error {
 			}
 		}
 	} else {
-		// Load store once for name resolution
-		nameStore, _ := install.LoadMetadata(sourcePath)
 		bundleNames := configuredBundleNames("", &resolveWarnings)
 		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
@@ -318,7 +320,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, nameStore) {
+			if isGroupDir(name, sourcePath, metaStore) {
 				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -338,7 +340,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
 			}

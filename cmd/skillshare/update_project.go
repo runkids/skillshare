@@ -68,7 +68,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	seen := map[string]bool{}
 	var resolveWarnings []string
 
-	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
+	metaStore, err := install.LoadMetadataWithMigration(sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
@@ -176,11 +179,14 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
+	metaStore, err := install.LoadMetadataWithMigration(uc.sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
-	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
-	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
+	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}
