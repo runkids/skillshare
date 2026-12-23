@@ -200,7 +200,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents)
+			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents, walk.Follow)
 			if warning != "" {
 				warnings = append(warnings, warning)
 			}

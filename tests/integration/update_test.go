@@ -1331,6 +1331,21 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 					t.Errorf("%s was not updated: %s", name, got)
 				}
 			}
+			sb.RunCLIInDir(root, "new", "mine", "-P", "none", mode).AssertSuccess(t)
+			sb.RunCLIInDir(root, "move", "mine", "team/pack", mode).AssertSuccess(t)
+			mine := filepath.Join(source, "team", "pack", "mine", "SKILL.md")
+			original := sb.ReadFile(mine)
+			kept := sb.RunCLIInDir(root, "update", "--all", mode)
+			kept.AssertSuccess(t)
+			kept.AssertAnyOutputContains(t, folderSkippedWarning)
+			if got, err := os.ReadFile(mine); err != nil || string(got) != original {
+				t.Errorf("moved skill was lost or changed: %v", err)
+			}
+			// Leave the separate installs below as the only reason to skip.
+			if err := os.RemoveAll(filepath.Dir(mine)); err != nil {
+				t.Fatal(err)
+			}
+
 			solo := filepath.Join(root, "solo", "SKILL.md")
 			writeSkill(t, root, "solo", "solo", "Original.\n")
 			sb.RunCLIInDir(root, "install", "./solo", "--into", "team/pack", mode, "--json").AssertSuccess(t)
@@ -1387,7 +1402,10 @@ func TestUpdateAll_LocalFolder(t *testing.T) {
 	}
 }
 
-const folderSkippedWarning = "team/pack was not updated because it contains a separately installed skill"
+const (
+	folderSkippedReason  = "contains a skill it was not installed with"
+	folderSkippedWarning = "team/pack was not updated because it " + folderSkippedReason
+)
 
 func assertSkippedFolder(t *testing.T, sb *testutil.Sandbox, root, mode string, wantUpdated int) {
 	t.Helper()
@@ -1400,7 +1418,7 @@ func assertSkippedFolder(t *testing.T, sb *testutil.Sandbox, root, mode string, 
 	}
 	for _, item := range out.Items {
 		if item.Name == "team/pack" && item.Type == "skill" && item.Status == "skipped" &&
-			item.Error == "contains a separately installed skill" && out.Skipped == 1 && out.Updated == wantUpdated {
+			item.Error == folderSkippedReason && out.Skipped == 1 && out.Updated == wantUpdated {
 			return
 		}
 	}

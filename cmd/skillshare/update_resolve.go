@@ -20,6 +20,27 @@ type updateTarget struct {
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 }
 
+// A local folder install is replaced whole, which would delete a skill it was
+// not installed with. A folder that cannot be hashed may hold one.
+func holdsAddedSkill(dir string, entry *install.MetadataEntry, follow *sourcewalk.Follow) bool {
+	if entry.Type != "local" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
+		return false
+	}
+	hashes, err := install.ComputeFileHashes(dir, follow)
+	if err != nil {
+		return true
+	}
+	for rel := range hashes { // slash-separated on every OS, like the recorded keys
+		if path.Base(rel) == "SKILL.md" && entry.FileHashes[rel] == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // A folder update replaces its entire directory. Keep walking through
 // ancestors of separate installs so --all updates those installs safely.
 func installParents(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]bool {
@@ -48,7 +69,7 @@ func markInstallParents(parents map[string]bool, paths ...string) {
 type refusedFolders []updateJSONItem
 
 func (folders *refusedFolders) record(name string) string {
-	const reason = "contains a separately installed skill"
+	const reason = "contains a skill it was not installed with"
 	*folders = append(*folders, updateJSONItem{Name: name, Type: "skill", Status: "skipped", Error: reason})
 	return fmt.Sprintf("%s was not updated because it %s", name, reason)
 }
@@ -58,7 +79,7 @@ func (folders refusedFolders) addTo(result *updateResult) {
 	result.items = append(result.items, folders...)
 }
 
-func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool) (updateTarget, bool, string) {
+func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, parents map[string]bool, follow *sourcewalk.Follow) (updateTarget, bool, string) {
 	rel, _ := filepath.Rel(root, dir)
 	if install.IsTrackedCheckout(dir) {
 		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
@@ -67,7 +88,7 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 	if entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
 		return updateTarget{}, false, ""
 	}
-	if parents[filepath.ToSlash(rel)] {
+	if parents[filepath.ToSlash(rel)] || holdsAddedSkill(dir, entry, follow) {
 		return updateTarget{}, false, folders.record(rel)
 	}
 	return updateTarget{name: rel, path: dir, meta: entry}, true, ""
