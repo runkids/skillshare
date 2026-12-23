@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-将 `.skillignore.local` 加入你的 `.gitignore`——它本来就只应留在本地。
+`.skillignore.local` 本来就只应留在本地：`push` 和 `commit` 会把它加入 source 的 `.gitignore`。如果以前已经提交过，请运行一次 `git rm --cached .skillignore.local`。
 
 ### 责任归属
 

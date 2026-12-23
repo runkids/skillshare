@@ -128,14 +128,14 @@ internal/config/save_candidate.go	(*SaveCandidate).write	os.Rename	tmp.Name(), d
 internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
 internal/git/scope.go	DisableNestedRepo	os.Rename	gitDir, disabled	source-unmigrated
 internal/git/scope.go	InitScopeRepo	os.MkdirAll	dir	source-unmigrated
-internal/git/scope.go	PreviewStatus	os.MkdirTemp	""	tmp
-internal/git/scope.go	PreviewStatus	os.RemoveAll	tmp	tmp
-internal/git/scope.go	PreviewStatus	os.WriteFile	copied	tmp
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	appendGitignoreLine	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	ensureGitignoreEntry	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	ensureGitignoreEntry	os.WriteFile	gitignore	source-unmigrated
+internal/git/scope.go	previewSettledStatus	os.MkdirTemp	""	tmp
+internal/git/scope.go	previewSettledStatus	os.RemoveAll	tmp	tmp
+internal/git/scope.go	previewSettledStatus	os.WriteFile	copied	tmp
 internal/git/scope.go	removeCheckedOut	os.Remove	path	source-unmigrated
 internal/git/scope.go	removeCheckedOut	os.RemoveAll	path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.Chmod	path	source-unmigrated

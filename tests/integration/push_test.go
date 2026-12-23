@@ -317,3 +317,38 @@ targets: {}
 		t.Errorf("caller repository has %s commits, want 1", got)
 	}
 }
+
+// Regression for #1552: push committed the personal overrides, so they applied
+// on every machine.
+func TestPush_LeavesLocalOverridesOut(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	remote := filepath.Join(sb.Root, "remote.git")
+	run(t, sb.Root, "git", "init", "--bare", remote)
+	sb.WriteFile(filepath.Join(sb.SourcePath, "wip", "SKILL.md"), "# WIP")
+	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), "wip\n")
+	initGitRepo(t, sb.SourcePath)
+	run(t, sb.SourcePath, "git", "remote", "add", "origin", remote)
+	run(t, sb.SourcePath, "git", "push", "-u", "origin", "HEAD")
+
+	local := filepath.Join(sb.SourcePath, ".skillignore.local")
+	sb.WriteFile(local, "!wip\n")
+	preview := sb.RunCLI("push", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputNotContains(t, ".skillignore.local")
+	if _, err := os.Stat(filepath.Join(sb.SourcePath, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf("the dry run wrote .gitignore: %v", err)
+	}
+	sb.RunCLI("push").AssertSuccess(t)
+
+	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
+	cmd.Dir = remote
+	out, err := cmd.Output()
+	if err != nil || strings.Contains(string(out), ".skillignore.local") || !strings.Contains(string(out), ".gitignore") {
+		t.Errorf("the remote holds %q (%v)", out, err)
+	}
+	if got := sb.ReadFile(local); got != "!wip\n" {
+		t.Errorf("the local file changed: %q", got)
+	}
+}

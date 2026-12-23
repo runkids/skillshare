@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-`.skillignore.local`을 `.gitignore`에 추가하세요 — 이것은 로컬에만 머물러야 합니다.
+`.skillignore.local`은 로컬에만 머물러야 합니다. `push`와 `commit`이 source의 `.gitignore`에 추가합니다. 이전에 커밋했다면 `git rm --cached .skillignore.local`을 한 번 실행하세요.
 
 ### 소유권
 

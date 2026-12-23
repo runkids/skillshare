@@ -569,6 +569,9 @@ func commitSourceFiles(sourcePath, skills string) error {
 		return nil
 	}
 
+	if err := gitops.IgnoreLocalOverrides(sourcePath); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
 	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	addCmd.Dir = sourcePath

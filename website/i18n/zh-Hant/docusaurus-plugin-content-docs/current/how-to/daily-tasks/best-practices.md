@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-請將 `.skillignore.local` 加入你的 `.gitignore` — 它本來就是設計為僅限本機使用。
+`.skillignore.local` 本來就是設計為僅限本機使用：`push` 與 `commit` 會把它加入 source 的 `.gitignore`。如果先前已經 commit 過，請執行一次 `git rm --cached .skillignore.local`。
 
 ### 擁有權
 
