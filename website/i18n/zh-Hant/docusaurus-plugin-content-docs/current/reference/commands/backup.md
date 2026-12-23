@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # 預設 500
 ```
 
-最新的快照永遠會被保留，即使它單獨就超過大小上限——你永遠不會失去可回復的還原點。
+最新的快照永遠會被保留，即使它已超過 30 天，或單獨就超過大小上限——你永遠不會失去可回復的還原點。同一次 `sync` 的所有 target 備份都放在同一個快照裡，所以在取代檔案之前，這些限制不會先刪掉其中一部分。
 
 這項策略會在每次 `sync` 後自動執行，所以 `--cleanup` 只在需要時手動觸發即可。
 
@@ -200,6 +200,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 - target 中的一般檔案與目錄會被備份
 - merge 模式 target 中的 per-skill symlinks 會**被略過**——它們指向你的 source，而 source 本身就是唯一的 source of truth，已經很安全。`skillshare sync` 會重新建立這些 symlinks
+- 其他連結（例如你自己指向工作資料夾中 skill 的連結，或本機 skill 內部的連結）會**以連結形式**保留。連結指向的檔案不會被複製，`restore` 會重新建立這些連結
 
 也就是說：
 - 在 merge 模式下：只有本機（非 symlink）的 skills 會被備份。已同步的 skills 存在於 source 中
@@ -217,7 +218,7 @@ reason 說明 skillshare 當時正要做什麼：
 |-----------|-------|------------------|
 | source 中的 `.gitignore` | 僅 Git | Git 追蹤哪些內容。被忽略的檔案仍然存在於磁碟上 |
 | `config.yaml` 中的 `ignore:` | `sync` | `sync` 會把哪些檔案複製進 targets（主要用於 copy 模式）。參見 [sync](/docs/reference/commands/sync) |
-| Backup | Snapshot | 僅限本機 target 內容——symlinks（因此也包括 source 中的產物）都會被排除 |
+| Backup | Snapshot | 僅限本機 target 內容——不會追蹤 symlinks，因此 source 中的產物會被排除 |
 
 因為 symlink 的 skill 不會被追蹤展開，存在於 source skill 內的大型產物（model weights、`.venv`、瀏覽器 profile、媒體檔案）**永遠不會**被複製進快照，無論 `.gitignore` 或 `ignore:` 是否有提到它們。
 

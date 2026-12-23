@@ -367,6 +367,53 @@ func TestLoadMetadata_LeavesTrackedReposAlone(t *testing.T) {
 	}
 }
 
+// Regression for #1718: sync, status and doctor read the metadata without
+// migrating. The first of them wrote .metadata.json for the sidecars it found,
+// and from then on nothing read registry.yaml.
+func TestMigrateMetadata_RegistryAfterAnotherLoad(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "skills")
+	if err := os.MkdirAll(filepath.Join(dir, "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeSkillMetaSidecar(t, filepath.Join(dir, "pdf"), &SkillMeta{Source: "github.com/o/pdf", Type: "github"})
+	registry := filepath.Join(parent, "registry.yaml")
+	if err := os.WriteFile(registry, []byte("skills:\n  - name: _team\n    source: github.com/o/team\n    tracked: true\n    branch: dev\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if _, err := LoadMetadata(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, err := LoadMetadataWithMigration(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.Get("_team"); e == nil || !e.Tracked || e.Branch != "dev" {
+		t.Errorf("tracked repo of registry.yaml = %+v, want it migrated", e)
+	}
+	if store.Get("pdf") == nil {
+		t.Error("the sidecar's record is gone")
+	}
+	if _, err := os.Stat(registry); !os.IsNotExist(err) {
+		t.Errorf("registry.yaml is still there: %v", err)
+	}
+
+	// A record removed afterwards stays removed, also when an old file returns.
+	store.Remove("_team")
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(registry, []byte("skills:\n  - name: _team\n    source: github.com/o/team\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if store, err = LoadMetadataWithMigration(dir, ""); err != nil || store.Get("_team") != nil {
+		t.Errorf("removed record came back (%v)", err)
+	}
+}
+
 // Only a registry.yaml whose entries were migrated is skillshare's to remove.
 // Any other file of that name beside or above the skills is the user's (#1974).
 func TestMigrateMetadata_KeepsForeignRegistry(t *testing.T) {
@@ -409,5 +456,39 @@ func TestMigrateMetadata_KeepsForeignRegistry(t *testing.T) {
 				t.Errorf("the migrated registry.yaml in the source is still there: %v", err)
 			}
 		})
+	}
+}
+
+// The skills and agents folders can share one registry.yaml. Loading the agents
+// must not delete it before the skill records in it were read.
+func TestMigrateMetadata_PendingAgentsKeepSkillRecords(t *testing.T) {
+	parent := t.TempDir()
+	skills, agents := filepath.Join(parent, "skills"), filepath.Join(parent, "agents")
+	for _, dir := range []string{skills, agents} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(agents, "tutor"+MetaFileName), []byte(`{"source":"github.com/o/agents","type":"github"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parent, "registry.yaml"), []byte("skills:\n  - name: _team\n    source: github.com/o/team\n    tracked: true\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewMetadataStore()
+	store.RegistryPending = true
+	if err := store.Save(agents); err != nil {
+		t.Fatal(err)
+	}
+	if store, err := LoadMetadataWithMigration(agents, MetadataKindAgent); err != nil || store.RegistryPending || store.Get("_team") != nil {
+		t.Fatalf("agents = %+v, %v; want no skill record and nothing pending", store, err)
+	}
+	store, err := LoadMetadataWithMigration(skills, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.Get("_team"); e == nil || !e.Tracked {
+		t.Errorf("the skill record was lost: %+v", e)
 	}
 }

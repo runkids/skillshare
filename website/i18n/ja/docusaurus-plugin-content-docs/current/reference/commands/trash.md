@@ -26,7 +26,7 @@ skillshare trash --all list              # trash 内の Skill と agent を一�
 
 ## インタラクティブ TUI
 
-TTY 上では、`trash list` はゴミ箱内の項目をインタラクティブなリスト（新しい順）で開きます。1 つ以上を選択して復元または完全削除でき、ゴミ箱全体を空にすることもできます。いずれも実行前に確認します。項目を開くとファイルが表示され、復元前に内容を確認できます。キーは画面下部に表示されます。`--all` を使う場合や種類を指定しない場合は、Skill と Agent がまとめて表示されます。
+TTY 上では、`trash list` はゴミ箱内の項目をインタラクティブなリスト（新しい順）で開きます。1 つ以上を選択して復元または完全削除でき、ゴミ箱全体を空にすることもできます。いずれも実行前に確認します。項目を開くとファイルが表示され、復元前に内容を確認できます。キーは画面下部に表示されます。`--all` を使うと、Skill と Agent がまとめて表示されます。それ以外は 1 種類だけが表示され、既定は Skill、`agents` キーワードを付けると Agent です。
 
 一部の項目が失敗しても（たとえば、復元する Skill と同じ名前がすでにソースにある場合）、残りの項目は処理され、結果に失敗した項目が表示されます。
 
@@ -136,7 +136,7 @@ skillshare trash agents empty
 | **保存場所** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`（Skill）、`.../trash/agents/`（agent） |
 | **トリガー** | `sync`, `target remove` | `uninstall` |
 | **復元方法** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動クリーンアップ** | 手動（`backup --cleanup`） | 7 日 |
+| **自動クリーンアップ** | 毎回の `sync` の後（10 個のスナップショット、30 日、500 MB） | 7 日 |
 
 ## オプション
 

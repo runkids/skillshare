@@ -88,14 +88,14 @@ skillshare restore claude --force
 
 ## 恢复之后
 
-`restore` 会用快照内容替换 target 目录。由于备份只捕获本地内容——被 symlink 的 skills 会被排除，参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)——之后应运行 `sync` 把被同步的 skills 找回来：
+`restore` 会用快照内容替换 target 目录。备份不包含指向已同步 skills 的链接（参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)），所以之后请运行 `sync` 把它们找回来：
 
 ```bash
 skillshare restore claude    # 从备份恢复本地内容
 skillshare sync              # 为被同步的 skills 重新创建 symlink
 ```
 
-恢复出的内容是普通文件，而不是 symlink。如果该 target 一直只持有本地 skills，那么仅恢复就已足够。
+恢复出的本地文件是普通文件，你自己创建的链接则会恢复为链接。如果该 target 一直只持有本地 skills，那么仅恢复就已足够。
 
 ## 使用场景
 
@@ -132,11 +132,14 @@ Agent 恢复与 skill 恢复类似，但作用于由 `backup agents`（以及在
 ```bash
 skillshare restore agents claude                       # claude 的最新 agent 备份
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents（唯一允许的 project mode）
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # 仅 project agents
 skillshare restore --all claude                        # 一次性恢复 skills + agents
 ```
 
-在 project mode 下，restore——与 backup 一样——只对 agents 起作用。不带 `agents` 参数时会报错：
+使用 `--all -g` 时，如果缺少 agent 路径或 agent 备份，则视为没有可恢复的 agents，skills 仍会照常恢复。如果某个已配置的 skills target 与 agent 备份同名（例如 `claude-agents`），global agent 恢复会拒绝这个有歧义的条目并报错。
+
+在 project mode 下，restore——与 backup 一样——只对 agents 起作用。请使用 `agents` 或 `--all`。两者都省略时会报错：
 
 ```
 restore is not supported in project mode (except for agents)

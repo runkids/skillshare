@@ -129,6 +129,14 @@
   },
   {
     "file": "cmd/skillshare/init_apply.go",
+    "function": "holdsGit",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Look for a Git checkout in one tool's skill folder"
+  },
+  {
+    "file": "cmd/skillshare/init_apply.go",
     "function": "sameTree",
     "callee": "filepath.WalkDir",
     "root": "root",

@@ -427,6 +427,42 @@ func TestInit_CopyFromByName(t *testing.T) {
 	}
 }
 
+// Regression for #1988: a copy that failed halfway stayed in the source, and
+// the sync --force that init then suggested used it in place of the real skill.
+func TestInit_CopyFromLeavesNoPartialSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	for _, name := range []string{"broken", "whole"} {
+		sb.WriteFile(filepath.Join(claude, name, "SKILL.md"), "---\nname: "+name+"\ndescription: d\n---\n")
+		sb.WriteFile(filepath.Join(claude, name, "z-notes.md"), "my notes")
+	}
+	if err := os.Symlink(filepath.Join(sb.Home, "gone"), filepath.Join(claude, "broken", "m-link")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	result := sb.RunCLI("init", "--copy-from", "claude", "--targets", "claude", "--mode", "merge", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Failed to copy broken")
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+
+	entries, err := os.ReadDir(sb.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != "whole" && e.Name() != ".metadata.json" && e.Name() != ".gitignore" {
+			t.Errorf("unexpected entry left in the source: %s", e.Name())
+		}
+	}
+	for _, name := range []string{"broken", "whole"} {
+		if got := sb.ReadFile(filepath.Join(claude, name, "z-notes.md")); got != "my notes" {
+			t.Errorf("%s/z-notes.md = %q, want it still reachable", name, got)
+		}
+	}
+}
+
 func TestInit_CopyFromByPath(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

@@ -177,7 +177,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		return updateResult{skipped: 1, items: []updateJSONItem{repoConflictItem(repoName, conflict)}}, err
 	case errors.As(err, &opErr):
 		msg := opErr.Error()
-		if !uc.opts.force && !errors.Is(err, install.ErrLinkOutside) {
+		if !uc.opts.force && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
 			msg += " (try --force)"
 		}
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)
@@ -405,8 +405,8 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if errors.As(err, &conflict) {
 		return false, nil, conflict
 	}
-	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
-		// A failed discard or pull counts as skipped in a batch; a refused link
+	if errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+		// A failed discard or pull counts as skipped in a batch; a refused update
 		// and a conflict are reported, since the repository will not update until fixed.
 		return false, nil, nil
 	}

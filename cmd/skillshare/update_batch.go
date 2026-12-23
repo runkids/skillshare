@@ -122,6 +122,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var missingRepoNames []string
 	var statusFailedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
+	var folderGoneEntries []batchBlockedEntry
 	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
@@ -197,6 +198,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		var offBranch *offBranchError
 		var dirtyRepo *dirtyRepoError
 		var repoConflict *update.CommitsConflictError
+		var opErr *update.Error
 		if err != nil {
 			if isSecurityError(err) {
 				result.securityFailed++
@@ -204,6 +206,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				result.items = append(result.items, securityBlockedItem(t.name, "repo", err))
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+			} else if errors.As(err, &opErr) && opErr.Stage == update.StageFolders {
+				folderGoneEntries = append(folderGoneEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &repoConflict) {
 				result.skipped++
@@ -456,7 +461,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, conflictEntries) {
+		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -545,6 +550,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 	if len(linkRefusedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) refused: links outside the repository", len(linkRefusedEntries)))
+	}
+	if len(folderGoneEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s refused: upstream no longer has the tracked folder", plural(len(folderGoneEntries), "tracked repo")))
 	}
 	if len(conflictEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%s not updated: local commits conflict with upstream", plural(len(conflictEntries), "tracked repo")))

@@ -83,7 +83,7 @@ skillshare sync          # Auto-detected project mode
 skillshare sync -p       # Explicit project mode
 ```
 
-**Project sync** defaults to merge mode (per-skill symlinks), but each target can be set to copy or symlink mode via `skillshare target <name> --mode copy -p`. Backup is not created (project targets are reproducible from source).
+**Project sync** defaults to merge mode (per-skill symlinks), but each target can be set to copy or symlink mode via `skillshare target <name> --mode copy -p`. Project skill targets are not backed up, because they are reproducible from source. Agent targets are, in `.skillshare/backups/`.
 
 When sync adopts a hand-moved declared skill, only that skill's project entry,
 ignore rule and existing lock pin follow the move. A stale install record alone
@@ -196,7 +196,7 @@ skillshare sync --json
 
 The `ignored_count` and `ignored_skills` fields show skills excluded by `.skillignore` (and `.skillignore.local` if present). These are filtered at discovery time and reach only symlink mode targets, where `context_cost` still counts them. When `.skillignore.local` is active, the text output includes a `.local` source hint. See [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) for pattern syntax.
 
-`warnings` appears when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)), or when two skills a `standard` or `prefixed` target syncs share a name: all but a skill at the top of the source sync under their full path names, and the warning names them. A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design. It also lists each target that could not be backed up before the sync (`backup failed for <target>`), and a failed cleanup of old backups (`backup cleanup failed`); the sync still runs. `sync agents --json` reports those in a top-level `warnings` too.
+`warnings` appears when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)), or when two skills a `standard` or `prefixed` target syncs share a name: all but a skill at the top of the source sync under their full path names, and the warning names them. A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design. It also lists each target that could not be backed up before the sync (`backup failed for <target>`), and a failed cleanup of old backups (`backup cleanup failed`). A plain sync still runs; with `--force`, a target that could not be backed up is left unchanged and reported as failed. `sync agents --json` reports those in a top-level `warnings` too.
 
 When a run stops before syncing skills to any target, for example because the skills source folder is missing, the top-level `error` gives the reason. In a project, `sync --all --json` still syncs agents when that folder is missing, and lists them under `agents`.
 
@@ -226,7 +226,7 @@ Each `details` entry can have its own `warnings`: the lines the text output prin
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]

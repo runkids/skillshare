@@ -33,19 +33,22 @@ func ProjectBackupDir(projectRoot string) string {
 }
 
 // Create creates a backup of the target directory using the global backup dir.
-func Create(targetName, targetPath string) (string, error) {
-	return CreateInDir(BackupDir(), targetName, targetPath)
+func Create(targetName, targetPath, source string) (string, error) {
+	return CreateInDir(BackupDir(), targetName, targetPath, source)
 }
 
 // CreateInDir creates a backup of the target directory in the specified backup dir.
+// Links into source are left out, because sync creates them again.
 // Returns the backup path, or ("", nil) when there is nothing to back up.
-func CreateInDir(backupDir, targetName, targetPath string) (string, error) {
-	return CreateInDirAt(backupDir, targetName, targetPath, time.Now())
+func CreateInDir(backupDir, targetName, targetPath, source string) (string, error) {
+	return CreateInDirAt(backupDir, targetName, targetPath, source, time.Now())
 }
 
 // CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
-func CreateInDirAt(backupDir, targetName, targetPath string, at time.Time) (string, error) {
-	return createInDir(backupDir, targetName, targetPath, at, copyDir)
+func CreateInDirAt(backupDir, targetName, targetPath, source string, at time.Time) (string, error) {
+	return createInDir(backupDir, targetName, targetPath, at, func(src, dst string) error {
+		return copyDir(src, dst, func(link string) bool { return linksInto(link, source) })
+	})
 }
 
 func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
@@ -117,12 +120,11 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", fmt.Errorf("failed to set backup staging permissions: %w", err)
 	}
 
-	// Copy target contents to backup. copyDir skips symlinks: a merge-mode
-	// skill symlink points into the source, which is the single source of
-	// truth and already safe — resolving it would copy the source's real
-	// content (weights, .venv, browser profiles) into every snapshot.
-	// Only local, non-symlinked content is at risk from sync, so only that
-	// is worth backing up. Symlinks are recreated by `skillshare sync`.
+	// Copy target contents to backup. A merge-mode skill symlink points into
+	// the source, which is the single source of truth and already safe, and
+	// `skillshare sync` recreates it, so it is left out. Any other link is the
+	// user's: it is kept as a link, never followed, so a snapshot holds none
+	// of the content it leads to.
 	if err := copyDirectory(targetPath, stagingPath); err != nil {
 		return "", fmt.Errorf("failed to backup: %w", err)
 	}
@@ -168,8 +170,8 @@ func snapshotDir(backupDir string, at time.Time) string {
 	return filepath.Join(backupDir, at.Format("2006-01-02_15-04-05"))
 }
 
-// sameTree reports whether two snapshots hold the same folders and files with
-// the same bytes. One that cannot be read counts as different.
+// sameTree reports whether two snapshots hold the same folders, files with the
+// same bytes and links to the same place. One that cannot be read counts as different.
 func sameTree(a, b string) bool {
 	read := func(root string) (map[string]string, error) {
 		out := map[string]string{}
@@ -179,6 +181,14 @@ func sameTree(a, b string) bool {
 			}
 			rel, err := filepath.Rel(root, path)
 			if err != nil {
+				return err
+			}
+			if utils.IsLinkMode(path, d.Type()) {
+				to, err := os.Readlink(path)
+				out[rel] = "link " + to
+				if err == nil && d.IsDir() { // a junction
+					return filepath.SkipDir
+				}
 				return err
 			}
 			if d.IsDir() {
@@ -374,10 +384,35 @@ func HasLocalContent(targetPath string) (found bool, err error) {
 	return found, err
 }
 
-// copyDir copies a directory recursively, skipping symlinks and junctions.
+// linksInto reports whether link leads into source, at any depth. It also
+// holds for a link that is broken because its skill left the source.
+func linksInto(link, source string) bool {
+	if source == "" {
+		return false
+	}
+	absSource, err := filepath.Abs(source)
+	if err != nil {
+		return false
+	}
+	target, err := utils.ResolveLinkTarget(link)
+	if err != nil {
+		return false
+	}
+	sep := string(filepath.Separator)
+	for _, root := range []string{absSource, utils.ResolveSymlink(absSource)} {
+		if utils.PathsEqual(target, root) || utils.PathHasPrefix(target, root+sep) ||
+			utils.PathHasPrefix(utils.ResolveSymlink(target), root+sep) {
+			return true
+		}
+	}
+	return false
+}
+
+// copyDir copies a directory recursively. Symlinks and junctions are copied as
+// links, except those skipLink names; nil copies them all.
 // Uses os.ReadDir + os.Lstat instead of filepath.Walk to avoid failures
 // when os.Lstat on Windows junctions returns nil info with an error.
-func copyDir(src, dst string) error {
+func copyDir(src, dst string, skipLink func(string) bool) error {
 	if err := os.MkdirAll(dst, 0755); err != nil {
 		return err
 	}
@@ -398,13 +433,18 @@ func copyDir(src, dst string) error {
 			continue
 		}
 
-		// Skip symlinks and junctions — they point to source, not local data
 		if utils.IsLinkMode(srcPath, info.Mode()) {
+			if skipLink != nil && skipLink(srcPath) {
+				continue
+			}
+			if err := copyLink(srcPath, dstPath); err != nil {
+				return err
+			}
 			continue
 		}
 
 		if info.IsDir() {
-			if err := copyDir(srcPath, dstPath); err != nil {
+			if err := copyDir(srcPath, dstPath, skipLink); err != nil {
 				return err
 			}
 		} else if info.Mode().IsRegular() {
@@ -415,6 +455,24 @@ func copyDir(src, dst string) error {
 	}
 
 	return nil
+}
+
+// copyLink creates at dst the link at src, with the same text, so that a
+// relative link works again once it is restored to its place. A junction has no
+// relative form and stays a junction.
+func copyLink(src, dst string) error {
+	if utils.IsJunction(src) {
+		target, err := utils.ResolveLinkTarget(src)
+		if err != nil {
+			return err
+		}
+		return utils.CreateJunction(dst, target)
+	}
+	text, err := os.Readlink(src)
+	if err != nil {
+		return err
+	}
+	return os.Symlink(text, dst)
 }
 
 // copyFile copies a single file
