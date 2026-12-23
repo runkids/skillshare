@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -674,5 +675,60 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("case %d: got %+v, want %+v", i, got[i], want[i])
 		}
+	}
+}
+
+// A restore removed the target first and copied then: a copy that failed halfway
+// left neither the backup nor the skills that were there.
+func TestRestoreToPath_FailedCopyKeepsTheTarget(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	backupPath, parent := t.TempDir(), t.TempDir()
+	dest := filepath.Join(parent, "skills")
+	write := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(backupPath, "claude", "a", "SKILL.md"), "backup", 0o644)
+	unreadable := filepath.Join(backupPath, "claude", "b", "SKILL.md")
+	write(unreadable, "backup", 0o000)
+	write(filepath.Join(dest, "mine", "SKILL.md"), "mine", 0o644)
+
+	entries := func(dir string) string {
+		t.Helper()
+		var names []string
+		list, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range list {
+			names = append(names, e.Name())
+		}
+		return strings.Join(names, " ")
+	}
+	if err := RestoreToPath(backupPath, "claude", dest, RestoreOptions{Force: true}); err == nil {
+		t.Fatal("expected the unreadable file to fail the restore")
+	}
+	if got := entries(dest); got != "mine" {
+		t.Errorf("after the failed restore the target holds %q", got)
+	}
+
+	if err := os.Chmod(unreadable, 0o644); err != nil {
+		t.Skip("cannot change the mode back:", err)
+	}
+	if err := RestoreToPath(backupPath, "claude", dest, RestoreOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := entries(dest); got != "a b" {
+		t.Errorf("after the restore the target holds %q", got)
+	}
+	if got := entries(parent); got != "skills" {
+		t.Errorf("left next to the target: %q", got)
 	}
 }
