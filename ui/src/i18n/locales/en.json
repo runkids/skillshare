@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "Links to another folder. Kept unless you use Force",
   "sync.row.forceRelink": "Links to another folder. Will be relinked (Force)",
   "sync.row.folder": "Whole folder will be linked",
+  "sync.row.folderUnlink": "One link to the whole source. Will become a folder of its own",
   "sync.row.extraCreate": "New file",
   "sync.row.extraUpdate": "Differs from source. Will be replaced",
   "sync.row.extraNoSource": "Source folder is missing, so nothing is written",

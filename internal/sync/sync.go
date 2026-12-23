@@ -614,22 +614,8 @@ func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
 // missing target directories. Returns (true, nil) when a directory was created
 // (or would be in dry-run), (false, nil) when it already existed.
 func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (created bool, err error) {
-	info, lstatErr := os.Lstat(targetPath)
-	if lstatErr == nil && info != nil && utils.IsSymlinkOrJunction(targetPath) {
-		if IsSymlinkToSource(targetPath, sourcePath) {
-			if dryRun {
-				fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, targetPath)
-				return false, nil
-			}
-			if err := os.Remove(targetPath); err != nil {
-				return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
-			}
-			if err := os.MkdirAll(targetPath, 0755); err != nil {
-				return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
-			}
-			return false, nil // converted — directory exists
-		}
-		// else: target is an external symlink (dotfiles manager, etc.) — keep it
+	if left, err := leaveSymlinkMode(targetPath, sourcePath, modeName, dryRun); left || err != nil {
+		return false, err // converted: the directory exists
 	}
 
 	// Auto-create target directory if missing, with a visible notification.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +56,11 @@ func syncExtras(args []string, partOfAll bool) error {
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
+	if jsonOutput {
+		previous := sync.DiagOutput
+		sync.DiagOutput = io.Discard
+		defer func() { sync.DiagOutput = previous }()
+	}
 
 	if mode == modeProject {
 		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {

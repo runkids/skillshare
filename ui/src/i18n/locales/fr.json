@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "Lien vers un autre dossier. Conservé sauf avec Force",
   "sync.row.forceRelink": "Lien vers un autre dossier. Sera recréé (Force)",
   "sync.row.folder": "Le dossier entier sera lié",
+  "sync.row.folderUnlink": "Un lien vers toute la source. Deviendra un dossier à part entière",
   "sync.row.extraCreate": "Nouveau fichier",
   "sync.row.extraUpdate": "Diffère de la source. Sera remplacé",
   "sync.row.extraNoSource": "Le dossier source est absent, rien n'est écrit",

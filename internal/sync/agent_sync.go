@@ -65,9 +65,22 @@ func SyncAgents(agents []resource.DiscoveredResource, sourceDir, targetDir, mode
 		root = projectRoot[0]
 	}
 
-	switch mode {
-	case "symlink":
+	if mode == "symlink" {
 		return syncAgentsSymlink(sourceDir, targetDir, dryRun, force, root)
+	}
+	left, err := leaveSymlinkMode(targetDir, sourceDir, EffectiveMode(mode), dryRun)
+	if err != nil {
+		return nil, err
+	}
+	if left && dryRun {
+		result := &AgentSyncResult{}
+		for _, agent := range agents {
+			result.Linked = append(result.Linked, agent.FlatName)
+		}
+		return result, nil
+	}
+
+	switch mode {
 	case "copy":
 		return syncAgentsCopy(agents, targetDir, dryRun, force)
 	default: // "merge" or ""
@@ -382,7 +395,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 
 			if linkResolvesToSource(absLink, absSource) {
 				dest, _ := os.Readlink(targetDir)
-				if !linkNeedsReformat(dest, relative) {
+				if !linkNeedsReformat(dest, relative) || goesThrough(sourceDir, targetDir) {
 					result.Linked = append(result.Linked, "(directory)")
 					return result, nil
 				}
@@ -527,22 +540,16 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 
 	// A symlink-mode leftover points the whole target at the source; writing
 	// through it would overwrite source agents.
-	leftover := false
-	if utils.IsSymlinkOrJunction(targetDir) {
-		absLink, err := utils.ResolveLinkTarget(targetDir)
-		leftover = err == nil && linkResolvesToSource(absLink, sourceDir)
-		if leftover && !dryRun {
-			if err := os.Remove(targetDir); err != nil {
-				return nil, fmt.Errorf("failed to remove directory symlink: %w", err)
-			}
-		}
+	left, err := leaveSymlinkMode(targetDir, sourceDir, "copy", dryRun)
+	if err != nil {
+		return nil, err
 	}
 	// Outputs are tracked so prune removes only what skillshare wrote.
 	copies := loadCopyTracker(targetDir)
 
 	for _, agent := range agents {
 		name := ApplyOutputExt(agent.FlatName, spec.OutputExt)
-		if !leftover && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
+		if !left && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
 			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
 			continue
 		}

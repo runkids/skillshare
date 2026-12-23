@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "به پوشهٔ دیگری لینک شده است. بدون Force حفظ می‌شود",
   "sync.row.forceRelink": "به پوشهٔ دیگری لینک شده است. دوباره لینک می‌شود (Force)",
   "sync.row.folder": "کل پوشه لینک می‌شود",
+  "sync.row.folderUnlink": "یک لینک به کل منبع است. به پوشه‌ای مستقل تبدیل می‌شود",
   "sync.row.extraCreate": "فایل جدید",
   "sync.row.extraUpdate": "با منبع متفاوت است. جایگزین می‌شود",
   "sync.row.extraNoSource": "پوشه منبع وجود ندارد، پس چیزی نوشته نمی‌شود",

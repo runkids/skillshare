@@ -131,8 +131,8 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
 
-	// A target that left symlink mode may still be a link to the source, and
-	// pruning through it would delete source files.
+	// In a dry run a target that left symlink mode is still a link to the
+	// source, and nothing in it is an orphan. Pruning the source is never right.
 	if utils.SameDir(t.Path, opts.Source) {
 		return res
 	}
