@@ -651,6 +651,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	seen := map[string]bool{}
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
+	items := newUpdatableItems(sourceDir, walks...)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -682,7 +683,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
-		match, err := resolveByBasename(sourceDir, name, walks...)
+		match, err := items.byBasename(name)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue

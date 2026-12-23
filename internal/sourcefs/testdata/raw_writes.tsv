@@ -375,9 +375,9 @@ internal/server/handler_skill_content.go	writeFileAtomic	os.Remove	tmpPath	agent
 internal/server/handler_skill_content.go	writeFileAtomic	os.Rename	tmpPath, path	agents
 internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.Remove	ignorePath	source-unmigrated
 internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.WriteFile	ignorePath	source-unmigrated
-internal/skillignore/write.go	AddPattern	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
-internal/skillignore/write.go	AddPattern	os.WriteFile	filePath	source-unmigrated
-internal/skillignore/write.go	RemovePattern	os.WriteFile	filePath	source-unmigrated
+internal/skillignore/write.go	AddPatterns	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
+internal/skillignore/write.go	AddPatterns	os.WriteFile	filePath	source-unmigrated
+internal/skillignore/write.go	RemovePatterns	os.WriteFile	filePath	source-unmigrated
 internal/skillserve/edit.go	(*service).check	os.MkdirTemp	""	tmp
 internal/skillserve/edit.go	(*service).check	os.RemoveAll	tmp	tmp
 internal/skillserve/edit.go	writeCopy	os.MkdirAll	filepath.Dir(path)	tmp

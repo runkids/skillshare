@@ -180,8 +180,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					// A copy made under another naming carries another name:, so sync re-copies it.
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 				} else {
-					currentMtime, mtimeErr := ssync.DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-					if mtimeErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentMtime) {
+					currentStamp, stampErr := ssync.DirStampWithIgnore(skill.SourcePath, ignorePatterns)
+					if stampErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 						continue
 					}
 					srcChecksum, checksumErr := ssync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)

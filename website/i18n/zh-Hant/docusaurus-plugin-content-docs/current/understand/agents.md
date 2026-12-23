@@ -193,7 +193,7 @@ skillshare collect -p agents --json
 
 - 預設會略過已存在的 source agents
 - 使用 `--force` 覆寫已存在的 source agents
-- `--json` 隱含 `--force`，並跳過確認提示
+- `--json` 會跳過確認提示；source 中已存在的 agent 仍需要 `--force` 才會覆寫
 - 具有 agent [extension](#extensions) 的 targets 存放的是轉換後的檔案，因此永遠不會被 collect：`--all` 會略過它們，而指名其中一個則會是錯誤
 
 ---
