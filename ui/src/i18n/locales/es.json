@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "Instalando desde {file}…",
   "install.fromConfig.installed": "Instalado: {items}",
   "install.fromConfig.failed": "{count} con error",
-  "install.fromConfig.failedHint": "Revisa las fuentes y tu acceso, y vuelve a intentarlo.",
   "install.fromConfig.syncHint": "Ejecuta sync para enlazarlos con tus destinos.",
   "install.fromConfig.repos.one": "{count} repo rastreado",
   "install.fromConfig.repos.other": "{count} repos rastreados",

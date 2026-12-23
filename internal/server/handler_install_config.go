@@ -131,11 +131,16 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	failures := make([]map[string]string, len(result.Failures))
+	for i, f := range result.Failures {
+		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
+	}
 	writeJSON(w, map[string]any{
 		"installed":           result.Installed,
 		"installedRepos":      result.InstalledRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
 		"failed":              result.FailedSkills,
+		"failures":            failures,
 	})
 }

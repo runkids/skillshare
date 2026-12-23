@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "در حال نصب از {file}…",
   "install.fromConfig.installed": "نصب شد: {items}",
   "install.fromConfig.failed": "{count} ناموفق",
-  "install.fromConfig.failedHint": "منبع‌ها و دسترسی خود را بررسی کنید و دوباره تلاش کنید.",
   "install.fromConfig.syncHint": "sync را اجرا کنید تا به مقصدها پیوند داده شوند.",
   "install.fromConfig.repos.one": "{count} مخزن ردیابی‌شده",
   "install.fromConfig.repos.other": "{count} مخزن ردیابی‌شده",

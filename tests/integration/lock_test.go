@@ -341,6 +341,108 @@ func TestLock_RelockKeepsUncommittedEdits(t *testing.T) {
 	}
 }
 
+// Issue 1586: a teammate added a remote skill whose name a hand-written skill
+// already had, and install -p replaced the hand-written one without a word.
+func TestLock_InstallKeepsAFolderItHasNoRecordOf(t *testing.T) {
+	for name, tc := range map[string]struct {
+		remote, into, name string
+		bump               bool
+	}{
+		"new name": {remote: "other", name: "other"},
+		// The record of the root "demo" is not one of "team/demo".
+		"nested namesake":                    {remote: "demo", into: "team", name: "demo", bump: true},
+		"nested namesake at the same commit": {remote: "other", into: "team", name: "demo"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			source, bump := lockRemote(t, sb)
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+			other := teammate(t, sb, project)
+			sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+			const mine = "---\nname: mine\n---\n# Mine\n"
+			dir := filepath.Join(other, ".skillshare", "skills", tc.into, tc.name)
+			skill, notes := filepath.Join(dir, "SKILL.md"), filepath.Join(dir, "mine.md")
+			sb.WriteFile(skill, mine)
+			sb.WriteFile(notes, "my notes\n")
+			if tc.bump {
+				bump("v2")
+			}
+			skills := strings.TrimSuffix(source, "demo")
+			args := []string{"install", skills + tc.remote, "-p", "--force", "--name", tc.name}
+			if tc.into != "" {
+				args = append(args, "--into", tc.into)
+			}
+			sb.RunCLIInDir(project, args...).AssertSuccess(t)
+			// A skill that does install makes install -p save the config and the lock.
+			sb.RunCLIInDir(project, "install", skills+"other", "-p", "--force", "--name", "extra").AssertSuccess(t)
+			teammate(t, sb, project)
+			lockPath := filepath.Join(other, ".skillshare", install.LockFileName)
+			lock := sb.ReadFile(lockPath)
+
+			for _, args := range [][]string{{"install", "-p", "--dry-run"}, {"install", "-p"}, {"install", "-p", "--frozen"}} {
+				sb.RunCLIInDir(other, args...).AssertAnyOutputContains(t, "no install record")
+				if got := sb.ReadFile(skill); got != mine || !sb.FileExists(notes) {
+					t.Fatalf("%v replaced the hand-written skill:\n%s", args, got)
+				}
+			}
+			if !sb.FileExists(filepath.Join(other, ".skillshare", "skills", "extra", "SKILL.md")) {
+				t.Error("the other new skill was not installed")
+			}
+			if got := sb.ReadFile(lockPath); got != lock {
+				t.Errorf("the lockfile changed:\n%s\nwant:\n%s", got, lock)
+			}
+
+			sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+			if got := sb.ReadFile(skill); got == mine {
+				t.Error("--force did not install the locked skill")
+			}
+		})
+	}
+}
+
+// A clone made by hand has no record either; its commits are the user's.
+func TestLock_InstallKeepsAHandMadeClone(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"SKILL.md": "---\nname: solo\n---\n# v1\n"})
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	dir := filepath.Join(other, ".skillshare", "skills", "solo")
+	testutil.RunGit(t, other, "clone", "--branch", "main", remote, dir)
+	testutil.ConfigureGitUser(t, dir)
+	testutil.RunGit(t, dir, "commit", "--allow-empty", "-m", "mine")
+	head := testutil.RunGit(t, dir, "rev-parse", "HEAD")
+
+	refused := sb.RunCLIInDir(other, "install", "-p")
+	refused.AssertFailure(t)
+	refused.AssertAnyOutputContains(t, "no install record")
+	if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD = %s, want the user's commit %s", got, head)
+	}
+}
+
+// git pull leaves such a folder behind when it deletes a skill's files.
+func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.WriteFile(filepath.Join(other, ".skillshare", "skills", "demo", ".DS_Store"), "")
+
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+
+	if body := skillBody(t, other); !strings.Contains(body, "# v1") {
+		t.Fatalf("the locked skill was not installed:\n%s", body)
+	}
+}
+
 func TestLock_GroupUninstallDropsItsPins(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

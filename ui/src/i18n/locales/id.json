@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "Memasang dari {file}…",
   "install.fromConfig.installed": "Terpasang: {items}",
   "install.fromConfig.failed": "{count} gagal",
-  "install.fromConfig.failedHint": "Periksa sumber dan akses Anda, lalu coba lagi.",
   "install.fromConfig.syncHint": "Jalankan sync untuk menautkannya ke target.",
   "install.fromConfig.repos.one": "{count} repo terlacak",
   "install.fromConfig.repos.other": "{count} repo terlacak",

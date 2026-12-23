@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "正在從 {file} 安裝…",
   "install.fromConfig.installed": "已安裝 {items}",
   "install.fromConfig.failed": "{count} 個失敗",
-  "install.fromConfig.failedHint": "請確認來源與存取權限後重試。",
   "install.fromConfig.syncHint": "執行 sync 把它們連結到目標。",
   "install.fromConfig.repos.one": "{count} 個 tracked repo",
   "install.fromConfig.repos.other": "{count} 個 tracked repo",

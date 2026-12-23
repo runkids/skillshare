@@ -1542,7 +1542,6 @@
   "install.fromConfig.installing": "Installiere aus {file}…",
   "install.fromConfig.installed": "{items} installiert",
   "install.fromConfig.failed": "{count} fehlgeschlagen",
-  "install.fromConfig.failedHint": "Prüfe die Quellen und deinen Zugriff, dann versuche es erneut.",
   "install.fromConfig.syncHint": "Führe sync aus, um sie mit deinen Zielen zu verknüpfen.",
   "install.fromConfig.repos.one": "{count} getracktes Repo",
   "install.fromConfig.repos.other": "{count} getrackte Repos",
