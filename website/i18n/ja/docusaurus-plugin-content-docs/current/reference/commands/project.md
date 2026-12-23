@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 以後の sync ごとに、フォルダーに配置したパスが checkout の `.git/info/exclude` に記載されます。このファイルは Git が `.gitignore` と同じように読みますが、コミットされることはありません。リポジトリの内容は変わらないため、チームメンバーには影響しません。
 
-- **sync が配置したものだけ。** 一覧に入るのは、sync が project のツールフォルダーに置いた Skill と Agent のエントリー、コピーの manifest、フォルダー内に書き込まれた extras のファイル（transform extension が生成するファイルを含む。extras のステータスと同じく、生成ファイルの名前にあるファイルが対象になります）です。各行は 1 つのパスに固定されるため、同じフォルダーに自分で作成した Skill は引き続き `git status` に表示されます。
+- **sync が配置したものだけ。** 一覧に入るのは、sync が project のツールフォルダーに置いた Skill と Agent のエントリー、コピーの manifest、project 自身またはトップレベルの extras がフォルダー内に書き込んだファイル（transform extension が生成するファイルを含む。extras のステータスと同じく、生成ファイルの名前にあるファイルが対象になります）です。各行は 1 つのパスに固定されるため、同じフォルダーに自分で作成した Skill は引き続き `git status` に表示されます。
 - **project ごとに 1 ブロック。** 行は `# BEGIN SKILLSHARE PROJECT <folder>` と `# END SKILLSHARE PROJECT <folder>` の間に入ります。sync のたびにブロックが書き直されるため、外した Target や Skill の行は残りません。ブロックの外の行はあなたのもので、そのまま残ります。
 - **変更は保存時に反映されます。** `project add`、`project edit`、ダッシュボードの保存はブロックをその場で書き直すため、設定をオフにするとブロックが消えます。フォルダーに書き込んで設定を保存するダッシュボードの変更も同様です（例: そこに追加した instructions location）。`project remove` はブロックを削除します。
 - **追跡中のファイルは載せません。** リポジトリがすでに追跡している配置先のパスは、`info/exclude` では隠せないため記載しません。`skillshare doctor` は、そのようなパスごとに、また Git 作業ツリーの外にある project フォルダーについて警告します。
