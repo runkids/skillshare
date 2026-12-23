@@ -152,7 +152,13 @@ func migrateSkillSidecars(store *MetadataStore, dir string) {
 
 // walkSkillDir recursively walks a skill directory to find .skillshare-meta.json sidecars.
 // group is the parent group prefix (empty for top-level skills).
+// A git checkout, such as a tracked repo, is left alone: a sidecar in it belongs
+// to the repo's author, and removing it would leave uncommitted changes that
+// block every update.
 func walkSkillDir(store *MetadataStore, skillPath, name, group string) {
+	if IsGitRepo(skillPath) {
+		return
+	}
 	sidecarPath := filepath.Join(skillPath, MetaFileName)
 	if _, err := os.Stat(sidecarPath); err == nil {
 		// This directory has a sidecar — it's a leaf skill
@@ -254,6 +260,7 @@ func migrateAgentSidecars(store *MetadataStore, dir string) {
 
 // walkAgentSidecars recursively walks dir for agent sidecar files.
 // group is the parent prefix (empty for top-level, e.g. "demo" for agents/demo/).
+// Git checkouts are left alone, as in walkSkillDir.
 func walkAgentSidecars(store *MetadataStore, dir, group string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -263,6 +270,9 @@ func walkAgentSidecars(store *MetadataStore, dir, group string) {
 	const suffix = ".skillshare-meta.json"
 	for _, de := range entries {
 		if de.IsDir() {
+			if IsGitRepo(filepath.Join(dir, de.Name())) {
+				continue
+			}
 			subGroup := de.Name()
 			if group != "" {
 				subGroup = group + "/" + de.Name()

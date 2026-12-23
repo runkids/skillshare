@@ -307,3 +307,56 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 		t.Fatalf("write sidecar: %v", err)
 	}
 }
+
+// Regression for #1973: a sidecar committed in a tracked repo belongs to the
+// repo's author. Loading the metadata deleted it, and the uncommitted change
+// blocked every update.
+func TestLoadMetadata_LeavesGitCheckoutsAlone(t *testing.T) {
+	for name, load := range map[string]func(dir string) (*MetadataStore, error){
+		"migration": func(dir string) (*MetadataStore, error) { return LoadMetadataWithMigration(dir, "") },
+		"load":      LoadMetadata,
+		"agents":    func(dir string) (*MetadataStore, error) { return LoadMetadataWithMigration(dir, MetadataKindAgent) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			kept := []string{
+				filepath.Join(dir, "_team", "frontend", "audit", MetaFileName),
+				filepath.Join(dir, "group", "_team", "audit", MetaFileName),
+				filepath.Join(dir, "_team", "agents", "reviewer"+MetaFileName),
+			}
+			moved := filepath.Join(dir, "group", "legacy", MetaFileName)
+			for _, path := range append([]string{moved}, kept...) {
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(`{"source":"github.com/o/r","type":"github"}`), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, repo := range []string{"_team", filepath.Join("group", "_team")} {
+				if err := os.MkdirAll(filepath.Join(dir, repo, ".git"), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			store, err := load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range kept {
+				if _, err := os.Stat(path); err != nil {
+					t.Errorf("removed a file of a git checkout: %v", err)
+				}
+			}
+			if name == "agents" { // skill sidecars are not its business
+				return
+			}
+			if store.Get("group/legacy") == nil || len(store.Entries) != 1 {
+				t.Errorf("entries = %v, want only the legacy skill", store.Entries)
+			}
+			if _, err := os.Stat(moved); !os.IsNotExist(err) {
+				t.Errorf("the legacy skill's sidecar should have been moved: %v", err)
+			}
+		})
+	}
+}
