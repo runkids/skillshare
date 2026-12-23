@@ -283,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 repository를 옮기지 않고 `git_root`를 변경할 때 발생합니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
+**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 `config.yaml`에서 `git_root`를 직접 편집하거나, 기존 repo가 `root`에 있을 때의 `skills`처럼 이미 다른 repo 안에 있는 디렉터리에 대해 `skillshare init --git-root <scope>`를 실행할 때 발생합니다. 후자의 경우 이 명령은 그곳에 새 repo를 만들지 않습니다. scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
-**Solution:** 오류 메시지가 출력하는 세 가지 옵션 중 하나를 선택하세요.
+**Solution:** `git_root`를 되돌려 히스토리를 유지하거나, 새 repo를 시작하세요.
 ```bash
-# 설정된 scope에 새 repo 시작 (히스토리 없음)
-skillshare init --git-root <scope>
-
-# 히스토리를 유지하며 기존 repo 이동
-mv <old-scope>/.git <new-scope>/.git
-
-# 또는 기존 repo를 계속 사용: config.yaml에서 git_root를 되돌리기
+# 기존 repo를 히스토리와 함께 계속 사용: config.yaml에서 git_root를 되돌리기
 #   git_root: <scope-that-has-the-repo>
+
+# 또는 설정된 scope에 새 repo 시작 (히스토리 없음)
+skillshare init --git-root <scope>
 ```
+
+scope 디렉터리가 다른 repo 안에 있으면 오류에 `skillshare init` 옵션이 표시되지 않습니다. 그곳에서 새로 시작하려면 init 명령 전에 `git init "<scope-dir>"`를 실행하세요. 필요한 Git identity를 포함한 자세한 내용은 [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 ### `tracked repository clone is missing`
 

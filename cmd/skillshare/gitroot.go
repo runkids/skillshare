@@ -21,7 +21,7 @@ func hasGitDir(dir string) bool {
 //
 // Option (a) mismatch handling: if the configured scope has no repo directly at
 // its directory but another scope's directory does, the user changed git_root
-// without relocating the repo. We print guidance and return an error so the
+// without a repo at the new scope. We print guidance and return an error so the
 // caller aborts. When no stray repo is found we return the resolved directory and
 // let the caller's existing repo check emit the standard "not a git repository"
 // guidance (this also preserves the legacy case of a skills source nested inside
@@ -46,9 +46,10 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 		spinner.Fail("Git root mismatch")
 		ui.Note(fmt.Sprintf("git_root operates on: %s", root))
 		ui.Note(fmt.Sprintf("but the git repo lives at: %s (%s)", dir, scope))
-		ui.Note("Fix it with one of:")
-		ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
-		ui.Note(fmt.Sprintf("  - mv \"%s/.git\" \"%s/.git\"   (move the existing repo over, keeps history)", dir, root))
+		ui.Note("To fix it:")
+		if !gitops.IsRepo(root) {
+			ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
+		}
 		ui.Note(fmt.Sprintf("  - set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}

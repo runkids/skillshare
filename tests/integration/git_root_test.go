@@ -70,10 +70,62 @@ func TestGitRoot_MismatchGuidance(t *testing.T) {
 	testutil.ConfigureGitUser(t, skills)
 
 	result := sb.RunCLI("commit", "-m", "x")
-	out := result.Stdout + result.Stderr
-	if !strings.Contains(out, "Git root mismatch") {
-		t.Errorf("expected mismatch guidance, got:\nstdout: %s\nstderr: %s", result.Stdout, result.Stderr)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root root")
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "mv ") {
+		t.Errorf("mismatch guidance must not suggest moving .git between scopes, got:\n%s", out)
 	}
+}
+
+func TestGitRoot_MismatchInsideRootRepo(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("sources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, base, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "git_root: root")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") || strings.Contains(out, "init --git-root") {
+		t.Errorf("must not suggest initialization inside the existing repo, got:\n%s", out)
+	}
+}
+
+func TestGitRoot_MismatchFreshAgentsRepo(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	agents := filepath.Join(base, "agents")
+	grMkdir(t, skills)
+	grMkdir(t, agents)
+	sb.WriteConfig("git_root: agents\nsources:\n  skills: " + skills + "\n  agents: " + agents + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root agents")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") {
+		t.Errorf("manual git init bypasses identity setup, got:\n%s", out)
+	}
+
+	sb.RunCLI("init", "--git-root", "agents").AssertSuccess(t)
+	grWrite(t, filepath.Join(agents, "rev.md"), "# reviewer\n")
+	sb.RunCLI("commit", "-m", "add agent").AssertSuccess(t)
+	testutil.RunGit(t, agents, "cat-file", "-e", "HEAD:rev.md")
 }
 
 // init --git-root root sets up the repo at BaseDir with config.yaml ignored.

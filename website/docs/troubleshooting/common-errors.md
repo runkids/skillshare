@@ -314,19 +314,18 @@ Or remove the repo setting so your global identity applies: `git -C ~/.config/sk
 
 ### `Git root mismatch`
 
-**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` without relocating the repository — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
+**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you edit `git_root` in `config.yaml`, or when you run `skillshare init --git-root <scope>` for a directory that is already inside another repo, such as `skills` when the existing repo is at `root`: the command creates no new repo there. Switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
 
-**Solution:** Pick one of the three options the error prints:
+**Solution:** Set `git_root` back to keep your history, or start a fresh repo:
 ```bash
-# Start a fresh repo at the configured scope (no history)
-skillshare init --git-root <scope>
-
-# Move the existing repo over, keeping history
-mv <old-scope>/.git <new-scope>/.git
-
-# Or keep using the existing repo: set git_root back in config.yaml
+# Keep using the existing repo, with its history: set git_root back in config.yaml
 #   git_root: <scope-that-has-the-repo>
+
+# Or start a fresh repo at the configured scope (no history)
+skillshare init --git-root <scope>
 ```
+
+The error leaves out the `skillshare init` option when the scope directory is inside another repo. To start fresh there, run `git init "<scope-dir>"` before the init command; see [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init), which also covers the Git identity it needs.
 
 ### `tracked repository clone is missing`
 

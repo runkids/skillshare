@@ -165,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--select <list>` | 以逗号分隔的待添加 target 列表（需配合 `--discover` 使用） |
 | `--config local` | 将 `config.yaml` 加入 gitignore，让每位开发者自行管理各自的 targets（仅限 project 模式）。参见 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 |
 | `--visible` | 创建可见的 `skillshare/` project 目录而非 `.skillshare/`（仅限 project 模式）。参见 [Project Skills](/docs/understand/project-skills#visible-project-directory)。 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 操作所使用的目录（默认 `skills`，另有 `agents`、`extras`、`root`）。`root` 会将 skills + agents + extras 一并纳入同一个仓库进行版本控制，并自动忽略 `config.yaml`。绑定 remote 时默认为 `root`，否则为 `skills`；也可在摘要的 **Change settings** 中修改。之后可重新运行 `skillshare init --git-root <scope>` 无提示地切换作用域——它会在新作用域下初始化一个仓库并保存该设置，但不会迁移已有历史记录。 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 操作所使用的目录（默认 `skills`，另有 `agents`、`extras`、`root`）。`root` 会将 skills + agents + extras 一并纳入同一个仓库进行版本控制，并自动忽略 `config.yaml`。绑定 remote 时默认为 `root`，否则为 `skills`；也可在摘要的 **Change settings** 中修改。之后可重新运行 `skillshare init --git-root <scope>` 无提示地切换作用域——它会保存该设置，并在新作用域下创建一个仓库（除非该目录已位于某个仓库之内），但不会迁移已有历史记录。参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用某个子目录作为 source 路径（例如 `skills`）；连接 repo 时会自动检测 |
 | `--dry-run, -n` | 预览而不做任何更改 |
 

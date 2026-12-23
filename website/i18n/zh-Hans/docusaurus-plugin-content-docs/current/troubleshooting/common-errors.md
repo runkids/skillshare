@@ -283,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这通常发生在你只改了 `git_root` 却没有搬动仓库时——切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这会发生在你编辑 `config.yaml` 中的 `git_root` 时，或者你对一个已经位于另一个仓库之内的目录（例如现有仓库在 `root` 时的 `skills`）运行 `skillshare init --git-root <scope>` 时：该命令不会在其中创建新仓库。切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解决方式：** 从错误信息给出的三个选项中选一个：
+**解决方式：** 把 `git_root` 改回去以保留历史，或建立全新仓库：
 ```bash
-# 在配置的 scope 上建立全新仓库（不保留历史）
-skillshare init --git-root <scope>
-
-# 把既有仓库搬过去，保留历史
-mv <old-scope>/.git <new-scope>/.git
-
-# 或继续使用既有仓库：把 config.yaml 的 git_root 改回去
+# 继续使用既有仓库，保留历史：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
+
+# 或在配置的 scope 上建立全新仓库（不保留历史）
+skillshare init --git-root <scope>
 ```
+
+当该 scope 目录位于另一个仓库之内时，错误信息不会给出 `skillshare init` 选项。要在那里建立全新仓库，请在 init 命令之前先运行 `git init "<scope-dir>"`；参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)，其中也说明了所需的 Git 身份。
 
 ### `tracked repository clone is missing`
 
