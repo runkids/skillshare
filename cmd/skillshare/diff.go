@@ -638,6 +638,10 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	}
 
 	sourceSkills := resolution.ValidTargetNames()
+	sourceMap := make(map[string]string, len(resolution.Skills))
+	for _, resolved := range resolution.Skills {
+		sourceMap[resolved.TargetName] = resolved.Skill.SourcePath
+	}
 
 	// An external link (a dotfiles manager) counts as the directory it leads
 	// to, as in sync; only symlink mode compares the link itself.
@@ -677,10 +681,6 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		}
 	} else {
 		// Merge mode (instant)
-		sourceMap := make(map[string]string, len(resolution.Skills))
-		for _, resolved := range resolution.Skills {
-			sourceMap[resolved.TargetName] = resolved.Skill.SourcePath
-		}
 		collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
 		dp.add(len(resolution.Skills))
 	}
