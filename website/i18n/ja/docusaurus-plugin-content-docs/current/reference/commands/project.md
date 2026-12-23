@@ -77,7 +77,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan` にはルート内のフォルダーを指定します（`.` はルート自身）。そのフォルダーから checkout、つまり `.git` フォルダー、またはリンクされた worktree の `.git` ファイルを持つフォルダーを探します。checkout の中はそれ以上探しません。スキャンフォルダー以下の隠しフォルダー、`node_modules`、リンクはスキップするため、`.worktrees` のような隠しフォルダーは明示的に指定してください。まだ存在しないスキャンフォルダーや読み取れないフォルダーは、警告を出してスキップします。
+`--scan` にはルート内のフォルダーを指定します（`.` はルート自身）。そのフォルダーから checkout、つまり `.git` フォルダー、またはリンクされた worktree の `.git` ファイルを持つフォルダーを探します。checkout の中はそれ以上探しません。スキャンフォルダー以下の隠しフォルダー、`node_modules`、submodule、リンクはスキップするため、`.worktrees` のような隠しフォルダーは明示的に指定してください。まだ存在しないスキャンフォルダーや読み取れないフォルダーは、警告を出してスキップします。
 
 各 checkout は通常の project エントリーになります。スキャンの設定は保存されず、`project edit`、`project remove`、`--machine-local` はいつもどおり使えます。スキャンはコマンドを実行したときだけ行われるため、新しい clone や worktree を作ったら再実行してください。追加だけを行います:
 

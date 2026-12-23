@@ -77,7 +77,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan` 接受根路徑內的資料夾（`.` 代表根路徑本身），並在其中尋找 checkout：含有 `.git` 資料夾，或含有連結 worktree 的 `.git` 檔案的資料夾。找到 checkout 後不再往下搜尋。掃描資料夾底下的隱藏資料夾、`node_modules` 與連結都會略過，所以 `.worktrees` 這類隱藏資料夾請明確指定。尚不存在的掃描資料夾，或無法讀取的資料夾，會略過並產生警告。
+`--scan` 接受根路徑內的資料夾（`.` 代表根路徑本身），並在其中尋找 checkout：含有 `.git` 資料夾，或含有連結 worktree 的 `.git` 檔案的資料夾。找到 checkout 後不再往下搜尋。掃描資料夾底下的隱藏資料夾、`node_modules`、submodule 與連結都會略過，所以 `.worktrees` 這類隱藏資料夾請明確指定。尚不存在的掃描資料夾，或無法讀取的資料夾，會略過並產生警告。
 
 每個 checkout 都會成為一般的專案項目。不會儲存任何掃描設定，`project edit`、`project remove` 與 `--machine-local` 照常運作。只有執行指令時才會掃描，所以新增 clone 或 worktree 後請再執行一次。它只會新增專案：
 
