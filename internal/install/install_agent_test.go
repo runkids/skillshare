@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/audit"
@@ -445,23 +446,49 @@ func TestAgentBlobPath_InstallAndCheckAgree(t *testing.T) {
 }
 
 func TestInstalledAgent_MovedOrAmbiguous(t *testing.T) {
-	d := &DiscoveryResult{Agents: []AgentInfo{
-		{Name: "helper", Path: "agents/a/helper.md"},
-		{Name: "helper", Path: "agents/b/helper.md"},
-		{Name: "solo", Path: "agents/new/solo.md"},
-	}}
-	for _, tc := range []struct{ key, recorded, want string }{
-		{"b/helper", "agents/b/helper.md", "agents/b/helper.md"},
-		{"old/solo", "agents/old/solo.md", "agents/new/solo.md"}, // moved upstream
-		{"c/helper", "agents/c/helper.md", ""},                   // could be either
-		{"gone", "agents/gone.md", ""},
+	const repo = "https://github.com/org/repo"
+	discovery := func(subdir string, files ...string) *DiscoveryResult {
+		d := &DiscoveryResult{Source: &Source{Type: SourceTypeGitHTTPS, Raw: repo, CloneURL: repo + ".git", Subdir: subdir}}
+		for _, file := range files {
+			d.Agents = append(d.Agents, AgentInfo{Name: strings.TrimSuffix(filepath.Base(file), ".md"), Path: file})
+		}
+		return d
+	}
+	// Agents are installed under their path below agents/.
+	store := func(files ...string) *MetadataStore {
+		s := NewMetadataStore()
+		for _, file := range files {
+			s.Set(strings.TrimSuffix(file, ".md"), &MetadataEntry{Source: repo + "/agents/" + file, RepoURL: repo + ".git", Subdir: "agents/" + file})
+		}
+		return s
+	}
+	fromFolder := store("b/helper.md")
+	fromFolder.Set("a/helper", &MetadataEntry{Source: repo + "/agents/a/helper.md", RepoURL: repo + ".git", Subdir: "a/helper.md"})
+	otherBranch := store("b/helper.md")
+	otherBranch.Set("dev/helper", &MetadataEntry{Source: repo + "/agents/new/helper.md", RepoURL: repo + ".git", Subdir: "agents/new/helper.md", Branch: "dev"})
+
+	for _, tc := range []struct {
+		name      string
+		discovery *DiscoveryResult
+		store     *MetadataStore
+		key, want string
+	}{
+		{"own file", discovery("", "agents/a/helper.md", "agents/b/helper.md"), store("a/helper.md", "b/helper.md"), "b/helper", "agents/b/helper.md"},
+		{"moved", discovery("", "agents/new/solo.md"), store("old/solo.md"), "old/solo", "agents/new/solo.md"},
+		{"moved next to a namesake", discovery("", "agents/a/helper.md", "agents/new/helper.md"), store("a/helper.md", "b/helper.md"), "b/helper", "agents/new/helper.md"},
+		{"two files it could be", discovery("", "agents/a/helper.md", "agents/b/helper.md"), store("c/helper.md"), "c/helper", ""},
+		{"removed, a namesake stays", discovery("", "agents/a/helper.md"), store("a/helper.md", "b/helper.md"), "b/helper", ""},
+		{"removed, a namesake from a folder source stays", discovery("", "agents/a/helper.md"), fromFolder, "b/helper", ""},
+		{"two that could have moved", discovery("", "agents/new/helper.md"), store("a/helper.md", "b/helper.md"), "a/helper", ""},
+		{"moved, also on another branch", discovery("", "agents/new/helper.md"), otherBranch, "b/helper", "agents/new/helper.md"},
+		{"removed", discovery("", "agents/a/other.md"), store("gone.md"), "gone", ""},
 	} {
 		got := ""
-		if agent := d.InstalledAgent(&MetadataEntry{Subdir: tc.recorded}, tc.key); agent != nil {
+		if agent := tc.discovery.InstalledAgent(tc.store, tc.key, ParseOptions{}); agent != nil {
 			got = agent.Path
 		}
 		if got != tc.want {
-			t.Errorf("%s = %q, want %q", tc.key, got, tc.want)
+			t.Errorf("%s: %s = %q, want %q", tc.name, tc.key, got, tc.want)
 		}
 	}
 }

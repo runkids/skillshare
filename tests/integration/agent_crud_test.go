@@ -237,6 +237,31 @@ func TestUpdate_Agents_InFolders(t *testing.T) {
 	}
 }
 
+// An agent whose file left the repository keeps its text: the file of another
+// installed agent with the same name is not its new version.
+func TestUpdate_Agents_RemovedNextToNamesake(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	repoDir := filepath.Join(sb.Home, "namesakes")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "a", "helper.md"), "# a v1\n")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "b", "helper.md"), "# b v1\n")
+	initGitRepo(t, repoDir)
+	sb.RunCLI("install", "file://"+repoDir, "--kind", "agent", "--all", "--skip-audit").AssertSuccess(t)
+	run(t, repoDir, "git", "rm", "-q", "agents/b/helper.md")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "a", "helper.md"), "# a v2\n")
+	run(t, repoDir, "git", "commit", "-am", "v2")
+
+	sb.RunCLI("update", "agents", "--all", "--skip-audit").AssertAnyOutputContains(t, "not found in repository")
+
+	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+	for name, want := range map[string]string{"a": "# a v2\n", "b": "# b v1\n"} {
+		if got := sb.ReadFile(filepath.Join(agentsDir, name, "helper.md")); got != want {
+			t.Errorf("%s/helper = %q, want %q", name, got, want)
+		}
+	}
+}
+
 // Regression for #1013: a source naming one agent file installs only that
 // agent, and update reads the next version back from its recorded source.
 func TestInstall_AgentFileSource_InstallsAndUpdates(t *testing.T) {

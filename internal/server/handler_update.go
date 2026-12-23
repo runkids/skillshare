@@ -307,7 +307,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
-	target := discovery.InstalledAgent(entry, metaKey)
+	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
 		return updateResultItem{
 			Name:    metaKey,
@@ -333,6 +333,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		Update:         true,
 		SkipAudit:      skipAudit,
 		AuditThreshold: s.updateAuditThreshold(),
+		ParseOptions:   s.parseOpts(),
 	}
 	if s.IsProjectMode() {
 		opts.AuditProjectRoot = s.projectRoot
@@ -340,7 +341,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 	if modified {
 		opts.MergeBase = entry
 	}
-	res, err := install.UpdateInstalledAgent(discovery, entry, agentsSource, metaKey, opts)
+	res, err := install.UpdateInstalledAgent(discovery, s.agentsStore, agentsSource, metaKey, opts)
 	if err != nil {
 		return updateFailure(metaKey, "agent", err)
 	}

@@ -991,9 +991,9 @@ func InstallAgentFromDiscovery(discovery *DiscoveryResult, agent AgentInfo, dest
 
 // UpdateInstalledAgent updates the agent installed as key (its path below
 // agentsDir, without .md) from discovery. The new version replaces that file,
-// wherever the repository keeps it. entry is the agent's metadata.
-func UpdateInstalledAgent(discovery *DiscoveryResult, entry *MetadataEntry, agentsDir, key string, opts InstallOptions) (*InstallResult, error) {
-	agent := discovery.InstalledAgent(entry, key)
+// wherever the repository keeps it. store is the metadata of agentsDir.
+func UpdateInstalledAgent(discovery *DiscoveryResult, store *MetadataStore, agentsDir, key string, opts InstallOptions) (*InstallResult, error) {
+	agent := discovery.InstalledAgent(store, key, opts.ParseOptions)
 	if agent == nil {
 		return nil, ErrAgentNotInRepository
 	}
@@ -1005,25 +1005,62 @@ func UpdateInstalledAgent(discovery *DiscoveryResult, entry *MetadataEntry, agen
 // ErrAgentNotInRepository reports an installed agent its repository no longer has.
 var ErrAgentNotInRepository = errors.New("not found in repository")
 
-// InstalledAgent returns the agent that entry was installed from as key: the
-// one at the recorded path or, when the repository moved the file, the only
-// one with that name. It returns nil when neither exists, since folders can
-// hold different agents with the same name.
-func (d *DiscoveryResult) InstalledAgent(entry *MetadataEntry, key string) *AgentInfo {
-	var named []*AgentInfo
+// InstalledAgent returns the agent that key was installed from: the one at the
+// recorded path or, when the repository moved the file, the only one with that
+// name that can be it. Folders can hold different agents with the same name,
+// so it returns nil when the name leaves a doubt.
+func (d *DiscoveryResult) InstalledAgent(store *MetadataStore, key string, opts ParseOptions) *AgentInfo {
+	entry := store.GetByPath(key)
+	files := make(map[string]bool, len(d.Agents))
+	for i := range d.Agents {
+		if entry != nil && d.Agents[i].Path == entry.Subdir {
+			return &d.Agents[i]
+		}
+		files[discoveredAgentFile(d, d.Agents[i])] = true
+	}
+
+	name := path.Base(key)
+	taken := map[string]bool{}
+	for otherKey, file := range d.otherInstalledFiles(store, entry, opts) {
+		if files[file] {
+			taken[file] = true
+		} else if path.Base(otherKey) == name {
+			return nil // it lost its file too, and either may have moved
+		}
+	}
+	var found *AgentInfo
 	for i := range d.Agents {
 		agent := &d.Agents[i]
-		if entry != nil && agent.Path == entry.Subdir {
-			return agent
+		if agent.Name != name || taken[discoveredAgentFile(d, *agent)] {
+			continue
 		}
-		if agent.Name == path.Base(key) {
-			named = append(named, agent)
+		if found != nil {
+			return nil
+		}
+		found = agent
+	}
+	return found
+}
+
+// otherInstalledFiles maps the agents installed from other files that discovery
+// covers to the repository path of their file.
+func (d *DiscoveryResult) otherInstalledFiles(store *MetadataStore, entry *MetadataEntry, opts ParseOptions) map[string]string {
+	others := map[string]string{}
+	if store == nil || entry == nil {
+		return others
+	}
+	own := AgentBlobPath(entry.Source, opts)
+	scope := discoveredAgentFile(d, AgentInfo{})
+	for key, other := range store.Entries {
+		if !repoURLsMatch(other.RepoURL, entry.RepoURL) || other.Branch != entry.Branch {
+			continue
+		}
+		file := AgentBlobPath(other.Source, opts)
+		if file != own && (scope == "" || strings.HasPrefix(file, scope+"/")) {
+			others[key] = file
 		}
 	}
-	if len(named) == 1 {
-		return named[0]
-	}
-	return nil
+	return others
 }
 
 // computeSingleFileHash computes the sha256 hash for a single file.

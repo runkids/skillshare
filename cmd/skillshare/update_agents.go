@@ -261,7 +261,6 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 		}
 
 		for _, m := range members {
-			entry := store.GetByPath(m.Name)
 			installOpts := install.InstallOptions{
 				Kind:             "agent",
 				Force:            opts.force,
@@ -270,12 +269,13 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				SkipAudit:        opts.skipAudit,
 				AuditThreshold:   opts.threshold,
 				AuditProjectRoot: projectRoot,
+				ParseOptions:     parseOpts,
 				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
 			if m.UpstreamChanged {
-				installOpts.MergeBase = entry
+				installOpts.MergeBase = store.GetByPath(m.Name)
 			}
-			res, err := install.UpdateInstalledAgent(discovery, entry, agentsDir, m.Name, installOpts)
+			res, err := install.UpdateInstalledAgent(discovery, store, agentsDir, m.Name, installOpts)
 			var conflict *install.MergeConflictError
 			switch {
 			case errors.As(err, &conflict):
@@ -399,9 +399,10 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		SkipAudit:        opts.skipAudit,
 		AuditThreshold:   opts.threshold,
 		AuditProjectRoot: projectRoot,
+		ParseOptions:     parseOpts,
 		AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 	}
-	_, installErr := install.UpdateInstalledAgent(discovery, entry, agentsDir, r.Name, installOpts)
+	_, installErr := install.UpdateInstalledAgent(discovery, store, agentsDir, r.Name, installOpts)
 	return installErr
 }
 
