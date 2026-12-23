@@ -655,7 +655,7 @@ skillshare sync --all             # Sync skills + agents + extras + MCP + hooks
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--dry-run` | `-n` | Preview changes without writing |
-| `--force` | `-f` | Overwrite conflicting files at target |
+| `--force` | `-f` | Overwrite conflicting files at target. A replaced file is kept in the [file history](/docs/reference/commands/backup#file-history) |
 
 `--json` returns a non-zero exit status when extras sync has errors. `sync --all` also exits
 non-zero when an extras target fails, with or without `--json`. An extra whose source
