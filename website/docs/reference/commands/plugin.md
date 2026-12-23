@@ -199,7 +199,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | Refresh reviewed source and add it again, only if enabled in Codex |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
-| Rex | `rex-plugin.toml` with a `config` file, or a Lua module with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua` | Yes | No | [Replace reviewed local copy](#rex) |
+| Rex | `rex-plugin.toml` with a `config` file, or a Lua module with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua`, else in the only top-level `.lua` file | Yes | No | [Replace reviewed local copy](#rex) |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
 | Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache; [`prune`](#omp-prune) removes what nothing uses |
@@ -381,8 +381,8 @@ Rex has no plugin manager of its own, and Skillshare does not need rexd. It
 installs a plugin's config code (actions and key bindings), in global scope only:
 
 - Formats: a folder with `rex-plugin.toml` that names its `config` file, or an
-  Amber-style Lua module with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua`. A Lua
-  module is adopted only when the source has no other plugin manifest; its ID is
+  Amber-style Lua module with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua`,
+  else in the only top-level `.lua` file. A Lua module is adopted only when the source has no other plugin manifest; its ID is
   `owner.repo` (`local.<folder>` for a local directory) and its version is the
   commit. With several modules, one must be named after the repository.
 - A plugin that declares `[[scripts]]` or `[[build]]` is refused: rexd runs event
@@ -398,7 +398,9 @@ installs a plugin's config code (actions and key bindings), in global scope only
   If the file contained only a shebang without a final newline, the added newline remains.
 - Plugins get the `rexd.plugin` table (`id`, `version`, `dir`, `options`) and can
   `require` modules from their `rex/lua` or `lua` folder, so config-only plugins
-  written for rexd load unchanged. All Rex plugins share Lua's module names, so
+  written for rexd load unchanged, unless a top-level `init.lua` requires its
+  sibling files as `plugins.<name>.*`. Rex's check fails for such a plugin and nothing is
+  installed; an `init.lua` that loads its siblings by its own path works. All Rex plugins share Lua's module names, so
   prefix a plugin's modules with its name, for example
   `require("my-plugin.helpers")`. The loader logs a plugin’s runtime error and continues loading the others.
 - Run `rex config reload` after a change so a running Rex server reads it.

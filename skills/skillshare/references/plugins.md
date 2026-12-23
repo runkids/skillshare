@@ -186,8 +186,8 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `~/.cursor/plugins/local/`. Local imports must be allowed; marketplace copies can
   take precedence. No CLI required. Reload and verify in Cursor.
 - Rex (global only, no rexd): `rex-plugin.toml` with `config`, or an Amber-style Lua module
-  with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua` (adopted only when
-  the source has no other manifest, with ID `owner.repo`). If `rex_api` exceeds
+  with `setup` in `rex/lua/`, `lua/`, or a top-level `init.lua`, else in the only
+  top-level `.lua` file (adopted only when the source has no other manifest, with ID `owner.repo`). If `rex_api` exceeds
   the installed Rex `api_revision`, update Rex before installing or updating.
   `[[scripts]]`/`[[build]]` are refused because rexd runs them. Each plugin passes
   `rex config check` alone before install. Skillshare adds one line to `init.lua` and

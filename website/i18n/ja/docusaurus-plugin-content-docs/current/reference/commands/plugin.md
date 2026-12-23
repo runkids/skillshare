@@ -163,7 +163,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins ルートマニフェスト、または Claude マニフェスト | Yes | No | レビュー済みの Source を更新して再度 add。Codex で有効な場合のみ |
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
-| Rex | `config` ファイルを指定した `rex-plugin.toml`、または `setup` 関数を持つ Lua モジュール（`rex/lua/`、`lua/`、またはルートの `init.lua`） | Yes | No | [reviewed されたローカルコピーを置き換え](#rex) |
+| Rex | `config` ファイルを指定した `rex-plugin.toml`、または `setup` 関数を持つ Lua モジュール（`rex/lua/`、`lua/`、またはルートの `init.lua`。いずれもない場合はルートにある唯一の `.lua` ファイル） | Yes | No | [reviewed されたローカルコピーを置き換え](#rex) |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
 | Pi | `pi` resources を持つ `package.json`、または `pi-package` キーワードと慣例的な resource フォルダ | Yes | Yes（ネイティブな project trust が必要） | 管理下 source スナップショットを更新 |
 | Oh My Pi | ネイティブ互換のメタデータを持つ、マーケットプレイス経由のローカル/Git plugin、および `npm:` パッケージ | 新しい cache へのインストール/再インストール、インポート、スコープを限定した削除 | OMP の project アンカーで | 更新は新しい cache に再インストール。削除しても共有 cache は保持。使われていないものは [`prune`](#omp-prune) で削除 |
@@ -269,12 +269,12 @@ Herdr app のないマシン（ホームが存在しない）では、`sync`、`
 
 Rex には独自の plugin マネージャーがなく、skillshare は rexd を必要としません。plugin の設定コード（アクションとキーバインド）を、グローバルスコープでのみインストールします。
 
-- フォーマット: `config` ファイルを指定した `rex-plugin.toml` を持つフォルダ、または `rex/lua/`、`lua/`、またはルートの `init.lua` にある、`setup` 関数を持つ Amber 形式の Lua モジュール。Lua モジュールは Source にほかの plugin マニフェストがない場合にのみ採用されます。その ID は `owner.repo`（ローカルディレクトリでは `local.<folder>`）、バージョンは commit です。モジュールが複数ある場合は、1 つがリポジトリと同じ名前である必要があります。
+- フォーマット: `config` ファイルを指定した `rex-plugin.toml` を持つフォルダ、または `rex/lua/`、`lua/`、またはルートの `init.lua`（いずれもない場合はルートにある唯一の `.lua` ファイル）にある、`setup` 関数を持つ Amber 形式の Lua モジュール。Lua モジュールは Source にほかの plugin マニフェストがない場合にのみ採用されます。その ID は `owner.repo`（ローカルディレクトリでは `local.<folder>`）、バージョンは commit です。モジュールが複数ある場合は、1 つがリポジトリと同じ名前である必要があります。
 - `[[scripts]]` または `[[build]]` を宣言した plugin は拒否されます。イベントスクリプトとビルド手順は rexd が実行するもので、skillshare はデーモンを実行しません。
 - マニフェストの `rex_api` が `rex version --json` の `api_revision` を上回る場合は、チェックの前に Rex を更新してください。
 - インストールまたは更新前に、skillshare は plugin 単体に対して `rex config check` を実行します。Rex が拒否した plugin はインストールされません。
 - plugin のコピーは skillshare の state ディレクトリに置かれます。skillshare は `init.lua`（`REX_CONFIG`、なければ `$XDG_CONFIG_HOME/rex/init.lua` または `~/.config/rex/init.lua`、Windows では `%AppData%\rex\init.lua`）を読み込むため、state ディレクトリにローダー `skillshare_rex.lua` を書き込み、`); -- skillshare:rex` で終わる 1 行を `init.lua` の先頭に追加します。元のファイルが末尾に改行のない shebang だけだった場合、削除後も追加した改行が残ります。最後の Rex plugin を削除するとローダーが削除され、このマシンが追加した行も削除されます。
-- plugin は `rexd.plugin` テーブル（`id`、`version`、`dir`、`options`）を受け取り、`rex/lua` または `lua` フォルダのモジュールを `require` できるため、rexd 向けに書かれた設定コードのみの plugin はそのまま動作します。Rex の plugin はすべて Lua のモジュール名を共有するため、plugin のモジュールには `require("my-plugin.helpers")` のように plugin 名を前に付けてください。ローダーは plugin の実行時エラーをログに記録し、他の plugin の読み込みを続けます。
+- plugin は `rexd.plugin` テーブル（`id`、`version`、`dir`、`options`）を受け取り、`rex/lua` または `lua` フォルダのモジュールを `require` できるため、rexd 向けに書かれた設定コードのみの plugin はそのまま動作します。ただし、ルートの `init.lua` が同じ階層のファイルを `plugins.<name>.*` として `require` する plugin は例外で、Rex のチェックに失敗し、何もインストールされません。`init.lua` が自身のパスを基に同じ階層のファイルを読み込む場合は動作します。Rex の plugin はすべて Lua のモジュール名を共有するため、plugin のモジュールには `require("my-plugin.helpers")` のように plugin 名を前に付けてください。ローダーは plugin の実行時エラーをログに記録し、他の plugin の読み込みを続けます。
 - 変更後は `rex config reload` を実行して、実行中の Rex サーバーに読み込ませてください。
 - `rex` がない場合、`--target rex` を明示しない限り、sync は Rex をスキップします。Rex の plugin は Import できません。Source から add してください。
 
