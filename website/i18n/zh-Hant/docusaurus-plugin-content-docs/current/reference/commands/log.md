@@ -173,7 +173,7 @@ Project mode 預設會忽略 `.skillshare/logs/`，以避免產生雜訊過多�
 | `--stats` | 顯示摘要統計（總數、成功率、依指令細分） |
 | `--json` | 輸出原始 JSONL（每行一個 JSON 物件） |
 | `--no-tui` | 停用互動式 TUI，改用純文字輸出 |
-| `-c`, `--clear` | 清除選定的日誌檔案（預設為 operations，加 `--audit` 則為 audit） |
+| `-c`, `--clear` | 清除選定的日誌檔案（預設為 operations，加 `--audit` 則為 audit）。不能與 `--cmd`、`--status` 或 `--since` 一起使用 |
 | `-p`, `--project` | 使用 project 層級日誌 |
 | `-g`, `--global` | 使用 global 層級日誌 |
 | `-h`, `--help` | 顯示說明 |

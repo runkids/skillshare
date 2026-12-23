@@ -174,7 +174,7 @@ If your repository root `.gitignore` also ignores `.skillshare/`, add matching u
 | `--stats` | Show summary statistics (total, success rate, per-command breakdown) |
 | `--json` | Output raw JSONL (one JSON object per line) |
 | `--no-tui` | Disable interactive TUI, use plain text output |
-| `-c`, `--clear` | Clear selected log file (operations by default, audit with `--audit`) |
+| `-c`, `--clear` | Clear selected log file (operations by default, audit with `--audit`). Not combined with `--cmd`, `--status` or `--since` |
 | `-p`, `--project` | Use project-level log |
 | `-g`, `--global` | Use global log |
 | `-h`, `--help` | Show help |

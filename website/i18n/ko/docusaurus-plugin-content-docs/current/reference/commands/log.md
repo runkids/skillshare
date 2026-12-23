@@ -173,7 +173,7 @@ Project mode는 노이즈가 많은 커밋을 피하기 위해 기본적으로 `
 | `--stats` | 요약 통계 표시 (전체, 성공률, 명령별 분석) |
 | `--json` | 원시 JSONL 출력 (줄당 하나의 JSON 객체) |
 | `--no-tui` | 대화형 TUI 비활성화, 일반 텍스트 출력 사용 |
-| `-c`, `--clear` | 선택한 로그 파일 지우기 (기본값은 operations, `--audit`와 함께 사용 시 audit) |
+| `-c`, `--clear` | 선택한 로그 파일 지우기 (기본값은 operations, `--audit`와 함께 사용 시 audit). `--cmd`, `--status`, `--since`와 함께 쓸 수 없음 |
 | `-p`, `--project` | project 수준 로그 사용 |
 | `-g`, `--global` | global 로그 사용 |
 | `-h`, `--help` | 도움말 표시 |
