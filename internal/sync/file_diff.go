@@ -25,12 +25,12 @@ type FileDiff struct {
 	rewritten *string
 }
 
-// DiffCopyFiles walks both directories and compares files after the copy's name rewrite.
+// DiffFiles walks both directories and compares files after the copy's name rewrite.
 // src-only = add, dst-only = delete, both but different content = modify.
 // Results are sorted by RelPath. If dstDir doesn't exist, all src files are "add".
 // For a copy-mode target, copyIgnore holds the copy's ignore patterns, and the
 // source side lists only the files sync copies.
-func DiffCopyFiles(srcDir, dstDir, copyName string, copyIgnore []string) ([]FileDiff, error) {
+func DiffFiles(srcDir, dstDir, copyName string, copyIgnore []string) ([]FileDiff, error) {
 	var srcFiles map[string]os.FileInfo
 	if copyIgnore != nil && srcDir != "" {
 		srcFiles = copiedFiles(srcDir, copyIgnore)
@@ -119,7 +119,7 @@ func CopyChanges(srcDir, dstDir, copyName string, ignorePatterns []string) ([]in
 	}
 	status := map[string]string{"add": "added", "modify": "modified", "delete": "deleted"}
 	changes := make([]install.FileChange, 0)
-	files, err := DiffCopyFiles(srcDir, dstDir, copyName, ignorePatterns)
+	files, err := DiffFiles(srcDir, dstDir, copyName, ignorePatterns)
 	if err != nil {
 		return nil, err
 	}

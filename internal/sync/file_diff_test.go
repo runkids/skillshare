@@ -9,7 +9,7 @@ import (
 
 func diffSkillFiles(t *testing.T, src, dst string) []FileDiff {
 	t.Helper()
-	files, err := DiffCopyFiles(src, dst, "", nil)
+	files, err := DiffFiles(src, dst, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
