@@ -133,19 +133,10 @@ skillshare uninstall --all -n              # 預覽將被移除的內容
 
 ## 群組移除
 
-當你解除安裝一個包含子 skills 的目錄時，skillshare 會自動偵測它是一個**群組**，並在要求確認前列出所包含的 skills：
+當你解除安裝一個包含子 skills 的目錄時，skillshare 會自動偵測它是一個**群組**，並在要求確認前顯示其路徑和包含的 skill 數量：
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -162,7 +153,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-執行群組移除時（包括自動偵測到的目錄群組），每個被移除的成員也會從設定檔（`~/.config/skillshare/config.yaml`，或 project mode 下的 `.skillshare/config.yaml`）中受管理的 `skills:` 清單移除。
+以一個整體安裝的資料夾，例如包含多個 skills 的本機資料夾（`skillshare install ./pack --into team`），除非其中包含 tracked repo，否則會算作一個項目。`--group team` 會將 `team/pack` 列為一項，並連同其中所有內容一起移除；`skillshare trash restore team/pack` 可將其全部還原。
+
+執行群組移除時（包括自動偵測到的目錄群組），每個被移除的成員在 `.metadata.json` 中的安裝紀錄也會被移除；在 project mode 下，還會從 `.skillshare/config.yaml` 的 `skills:` 清單移除。
 
 你可以把定位參數的名稱與 `--group` 混用，甚至可以多次使用 `-G`：
 
