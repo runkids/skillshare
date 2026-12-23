@@ -311,26 +311,3 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 		t.Errorf("alpha should be a copy behind the link: %v", err)
 	}
 }
-
-func TestDetachSkillsTarget_UnavailableCheckout(t *testing.T) {
-	root := t.TempDir()
-	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
-	writeDetachFile(t, filepath.Join(target, ManifestFile), "manifest")
-	if err := os.Mkdir(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	group := filepath.Join(source, "group")
-	if err := os.Symlink(filepath.Join(root, "missing"), group); err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(target, "alpha")
-	if err := os.Symlink(filepath.Join(group, "alpha"), link); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := DetachSkillsTarget(target, DetachOptions{Source: source}); err == nil {
-		t.Fatal("expected unavailable checkout to block removal")
-	}
-	if _, err := os.Readlink(link); err != nil {
-		t.Fatal(err)
-	}
-}

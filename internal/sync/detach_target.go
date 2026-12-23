@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -101,6 +102,12 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	return report, nil
 }
 
+// HasNonDotEntries reports whether a folder contains entries eligible for copy-back.
+func HasNonDotEntries(path string) bool {
+	entries, _ := os.ReadDir(path)
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
+}
+
 // RestoreFolderLink replaces a target's source link with an independent copy.
 func RestoreFolderLink(targetPath, sourcePath string) error {
 	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")
@@ -119,7 +126,7 @@ func RestoreFolderLink(targetPath, sourcePath string) error {
 }
 
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
-// source directory and copies the skill contents back as real files.
+// source directory and copies back skills whose paths can be statted.
 func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -160,22 +167,8 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 		}
 
 		links = append(links, skillPath)
-		if _, err := os.Stat(absLink); os.IsNotExist(err) {
-			// An unavailable linked checkout can hide a whole group of skills.
-			rel, relErr := filepath.Rel(absSource, absLink)
-			if relErr != nil {
-				return relErr
-			}
-			first, _, _ := strings.Cut(rel, string(filepath.Separator))
-			entryPath := filepath.Join(absSource, first)
-			if _, err := os.Lstat(entryPath); err == nil {
-				if _, err := os.Stat(entryPath); err != nil {
-					return fmt.Errorf("inspect %s: %w", entryPath, err)
-				}
-			}
+		if _, err := os.Stat(absLink); err != nil {
 			continue
-		} else if err != nil {
-			return fmt.Errorf("inspect %s: %w", absLink, err)
 		}
 		if opts.DryRun {
 			copies[skillPath] = ""

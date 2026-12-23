@@ -248,14 +248,6 @@
     "note": "Count agent source entries"
   },
   {
-    "file": "cmd/skillshare/target.go",
-    "function": "leavesSkillCopies",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "target",
-    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
-  },
-  {
     "file": "cmd/skillshare/trash_tui.go",
     "function": "(trashTUIModel).renderTrashDetailPanel",
     "callee": "os.ReadDir",
@@ -830,6 +822,14 @@
     "root": "dir",
     "reason": "target",
     "note": "List a project target's links into the source so git_exclude can name them"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "HasNonDotEntries",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder has non-dot entries before or after restoring a source link"
   },
   {
     "file": "internal/sync/detach_target.go",

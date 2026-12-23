@@ -415,8 +415,7 @@ func leavesSkillCopies(path, sourcePath string) bool {
 	switch skillsUnlinkKind(path, sourcePath) {
 	case unlinkFolderLink:
 		// The folder links to the source, which is copied back in its place.
-		entries, _ := os.ReadDir(path)
-		left = slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
+		left = sync.HasNonDotEntries(path)
 	case unlinkSkillLinks:
 		report, err := sync.DetachSkillsTarget(path, sync.DetachOptions{Source: sourcePath, DryRun: true})
 		left = len(sync.ManagedCopies(path)) > 0 || (err == nil && len(report.CopiedBack) > 0)

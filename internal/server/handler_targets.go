@@ -712,7 +712,11 @@ func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error
 		if err := ssync.RestoreFolderLink(path, source); err != nil {
 			return ssync.DetachReport{}, http.StatusInternalServerError, err
 		}
-		return ssync.DetachReport{Removed: []string{path}, CopiedBack: []string{path}}, 0, nil
+		report := ssync.DetachReport{Removed: []string{path}}
+		if ssync.HasNonDotEntries(path) {
+			report.CopiedBack = []string{path}
+		}
+		return report, 0, nil
 	}
 	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: source})
 	if err != nil {
