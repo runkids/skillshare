@@ -177,7 +177,7 @@ skillshare sync --json
 }
 ```
 
-`ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 어떤 target에도 도달하지 않습니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
+`ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 symlink mode target에만 도달하며, 해당 target의 `context_cost`에는 계속 포함됩니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
 `warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시되며, sync는 계속 진행됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
 
@@ -522,6 +522,8 @@ skillshare sync  # 변경 사항 적용
 위치: `~/.local/share/skillshare/backups/<timestamp>/`
 
 스냅샷은 **local** target 콘텐츠만 캡처합니다. merge-mode symlink는 건너뛰는데 — source를 가리키고 있고 `sync`가 이를 다시 생성하기 때문입니다 — 그래서 skill이 아무리 커도 스냅샷은 작게 유지됩니다. 각 sync 후 retention이 자동으로 적용됩니다. [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)과 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)를 참고하세요.
+
+백업에 실패하면 일반 `sync`는 로컬 파일을 그대로 두므로 경고만 하고 계속합니다. `sync --force`는 로컬 파일을 교체하므로, 백업하지 못한 target은 아무것도 바꾸지 않고 실패로 보고하며 나머지 target은 동기화합니다.
 
 ### 수동 Backup
 

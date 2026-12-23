@@ -441,7 +441,7 @@ func (s *Service) applyPluginToWorkspace(
 ) (BundleState, []ItemAction, []string, error) {
 	store, err := install.LoadMetadataWithMigration(s.SkillsSource, "")
 	if err != nil {
-		store = install.NewMetadataStore()
+		return prev, nil, nil, err
 	}
 	mcpSrc, mcpLoadErr := mcp.LoadSource(s.ConfigPath)
 	if mcpLoadErr != nil {
@@ -1152,7 +1152,10 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 		return []CheckResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
@@ -1286,7 +1289,10 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 		return []UpdateResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}

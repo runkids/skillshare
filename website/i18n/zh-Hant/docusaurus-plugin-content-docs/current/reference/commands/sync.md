@@ -176,7 +176,7 @@ skillshare sync --json
 }
 ```
 
-`ignored_count` 與 `ignored_skills` 欄位顯示被 `.skillignore`（若存在 `.skillignore.local` 也包含在內）排除的 skills。這些是在 discovery 階段就被篩掉的，永遠不會到達任何 target。當 `.skillignore.local` 生效時，文字輸出會包含 `.local` 來源提示。pattern 語法見 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
+`ignored_count` 與 `ignored_skills` 欄位顯示被 `.skillignore`（若存在 `.skillignore.local` 也包含在內）排除的 skills。這些是在 discovery 階段就被篩掉的，只會到達 symlink mode 的 target，且仍計入其 `context_cost`。當 `.skillignore.local` 生效時，文字輸出會包含 `.local` 來源提示。pattern 語法見 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
 `warnings` 會在第一層的 source 連結未被跟進時出現（見 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` target 同步的兩個 skill 同名時出現：除了位於 source 最上層的 skill，它們都會改用完整路徑名稱同步，警告會列出它們。若某次執行因連結目標無法使用而保留了 target 項目，會在這裡說明；這種情況下 `pruned` 刻意保持為 `0`。同步前無法備份的 target 也會以 `backup failed for <target>` 列在這裡，清理舊備份失敗時也會列出 `backup cleanup failed`，同步仍會繼續。`sync agents --json` 也會在最上層的 `warnings` 中回報這些情況。
 
@@ -521,6 +521,8 @@ skillshare sync  # 套用變更
 位置：`~/.local/share/skillshare/backups/<timestamp>/`
 
 快照只擷取 **local** 的 target 內容。Merge-mode symlinks 會被跳過 — 它們指向你的 source，`sync` 會重新建立它們 — 因此不論你的 skills 有多大，快照都能保持精簡。每次 sync 後都會自動套用保留期限。見 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) 與 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
+
+如果備份失敗，一般的 `sync` 會保留本機檔案，因此只顯示警告並繼續。`sync --force` 會取代本機檔案，因此不會更動無法備份的 target，而是將它回報為失敗，並繼續同步其他 target。
 
 ### 手動備份
 

@@ -290,6 +290,9 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
+	if err := checkRecordable(opts.SourceDir, opts); err != nil {
+		return nil, err
+	}
 	result := &InstallResult{
 		SkillName: agent.Name,
 		Source:    discoveredAgentSource(discovery.Source, agent),
@@ -579,6 +582,11 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	meta := NewMetaFromSource(source)
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
+	}
+	// A skill is a plain copy, as a discovery install leaves it: commit and push
+	// stop at a repository inside the skills source. Only --track keeps one.
+	if err := removeAll(filepath.Join(destPath, ".git")); err != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to remove the clone's .git folder: %v", err))
 	}
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
@@ -924,7 +932,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 
 		var err error
-		resolved, err = resolveSubdir(tempRepoPath, source.Subdir)
+		resolved, err = resolveUpdateSubdir(tempRepoPath, source.Subdir, opts.recordedSubdir)
 		if err != nil {
 			return nil, err
 		}

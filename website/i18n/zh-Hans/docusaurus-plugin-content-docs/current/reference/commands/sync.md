@@ -191,7 +191,7 @@ skillshare sync --json
 
 `ignored_count` 和 `ignored_skills` 字段显示因 `.skillignore`
 （若存在 `.skillignore.local` 则一并计入）而被排除的 skills。这些会在发现阶段被过滤掉，
-永远不会到达任何 Target。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
+只会到达 symlink 模式的 Target，且仍计入其 `context_cost`。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
 `warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`，同步仍会继续。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
@@ -554,6 +554,8 @@ Backup 会在 `sync` 和 `target remove` 之前**自动**创建。
 快照都能保持很小。每次 sync 之后都会自动应用 Retention 策略。
 参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)
 和 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
+
+如果 Backup 失败，普通的 `sync` 会保留本地文件，因此只显示警告并继续。`sync --force` 会替换本地文件，因此不会改动无法备份的 target，而是将其报告为失败，并继续同步其他 target。
 
 ### 手动 Backup
 
