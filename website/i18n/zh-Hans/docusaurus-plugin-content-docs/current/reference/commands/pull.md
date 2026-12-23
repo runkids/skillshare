@@ -86,7 +86,7 @@ git stash pop
 
 如果本机有 remote 没有的 commit，而 remote 也有本机没有的 commit，`pull` 会把两边的历史合并成一个 merge commit，然后执行 sync。之后再 push，把合并结果分享出去。
 
-两台机器在安装或更新 skill 时都会改写 `.metadata.json`，所以它经常发生冲突。`pull` 会自动解决这类冲突：每个 skill 的条目分别合并；如果两台机器都改了同一个条目，以 `installed_at` 较新的一方为准。
+两台机器在安装或更新 skill 时都会改写 `.metadata.json`，所以它经常发生冲突。`pull` 会自动解决这类冲突：每个 skill 的条目分别合并；如果两台机器都改了同一个条目，以 `installed_at` 较新的一方为准。任一机器上接受的审计结果和选择的目标也会保留；如果两台机器都改了同一个 skill 的目标，以远程的选择为准。
 
 其他文件发生冲突时，`pull` 会停止、撤销合并，并列出冲突的文件：
 

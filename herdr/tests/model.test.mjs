@@ -436,6 +436,15 @@ test("metadata keeps every skill either side absorbed in a source's upstream bas
   assert.deepEqual(got, [{ repo_url: "u", skills: ["a", "b", "d"] }, { repo_url: "v", skills: ["x"] }]);
 });
 
+test("metadata keeps the findings accepted and the targets chosen on this machine", () => {
+  const base = '{"version":1,"entries":{},"audit_accepted":{"both":["a"],"removed-here":["r"]},"target_overrides":{"both":["claude"],"removed-here":["claude"]}}';
+  const ours = '{"version":1,"entries":{},"audit_accepted":{"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]}}';
+  const theirs = '{"version":1,"entries":{},"audit_accepted":{"both":["a","c"],"removed-here":["r"],"remote":["y"]},"target_overrides":{"both":["codex"],"removed-here":["claude"]}}';
+  const got = JSON.parse(mergeMetadata(base, ours, theirs));
+  assert.deepEqual(got.audit_accepted, { both: ["a", "b", "c"], _team: ["k"], remote: ["y"] });
+  assert.deepEqual(got.target_overrides, { both: ["codex"], "_team/one": [] });
+});
+
 test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {
   const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"git@github.com:Org/Repo.git","skills":["a","b"]}]}';
   const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"https://github.com/org/repo","skills":["a","d"]}]}';
