@@ -340,12 +340,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent Support
 
-skill 대신 agent를 제거하려면 `--kind agent`를 사용하세요.
+skill 대신 agent를 제거하려면 `uninstall agents`를 사용하세요.
 
 ```bash
-skillshare uninstall --kind agent tutor              # Remove an agent
-skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
-skillshare uninstall --kind agent --all               # Remove all agents
+skillshare uninstall agents tutor              # Remove an agent
+skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall은 skill과 동일한 trash-and-retain 동작을 따릅니다(trash로 이동, 7일간 보관). `--all`은 `.agentignore`로 비활성화된 agent를 그대로 둡니다. 제거하려면 이름을 지정하거나 `--group`을 사용하세요. agent의 경로(`archive/reviewer`)나 flat name을 지정하면 비활성화된 agent라도 해당 agent가 선택됩니다. 여러 agent가 같은 agent 이름을 쓰는 경우 이름만 지정하면 활성화된 agent가 먼저 선택됩니다. 배경 지식은 [Agents](/docs/understand/agents)를 참조하세요.
