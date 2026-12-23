@@ -215,7 +215,7 @@ With `follow_source_links: true`, check a followed Git checkout by its link name
 Update installed skills or tracked repositories.
 
 - **Tracked repos (`_repo-name`):** Runs `git pull`
-- **Regular skills:** Reinstalls from stored source metadata. `--all`, `--group`, several skills listed by name, and a quoted glob (`"core-*"`) with several matches skip the ones already at the upstream commit and report them as up to date; `--force` reinstalls them anyway. A skill folder with its own `.git` is pulled in place instead and counts as updated even when nothing changed
+- **Regular skills:** Reinstalls from stored source metadata. `--all`, `--group`, several skills listed by name, and a quoted glob (`"core-*"`) with several matches skip the ones already at the upstream commit and report them as up to date; `--force` reinstalls them anyway. A skill installed from the repository root, with its own `.git` still on the recorded branch, is pulled in place instead and counts as updated even when nothing changed
 
 ```bash
 # Global
