@@ -240,6 +240,10 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 					result.Skipped++
 					continue
 				}
+				if bErr := backupExtraFolder(tgtFile); bErr != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, bErr))
+					continue
+				}
 				if rmErr := os.RemoveAll(tgtFile); rmErr != nil {
 					result.Errors = append(result.Errors, fmt.Sprintf("%s: failed to remove conflicting directory: %v", rel, rmErr))
 					continue
@@ -258,6 +262,12 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 					continue
 				}
 				// With --force, WriteFile overwrites the file in place below.
+				if !copies.owns(tgtRel) {
+					if bErr := backupExtraDrift(tgtFile, ""); bErr != nil {
+						result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, bErr))
+						continue
+					}
+				}
 			}
 		}
 
@@ -617,6 +627,11 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 		}
 
 		if !dryRun {
+			if !autoReplace && !info.IsDir() {
+				if err := backupExtraDrift(tgtFile, ""); err != nil {
+					return 0, 0, err
+				}
+			}
 			if err := os.Remove(tgtFile); err != nil {
 				return 0, 0, fmt.Errorf("failed to remove conflicting file: %w", err)
 			}

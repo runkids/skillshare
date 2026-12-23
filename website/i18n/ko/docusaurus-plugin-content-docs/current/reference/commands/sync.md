@@ -621,7 +621,7 @@ skillshare sync --all             # skill + agent + extras + MCP + hooks를 sync
 | Flag | 축약형 | 설명 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | target에서 충돌하는 파일을 덮어쓰기 |
+| `--force` | `-f` | target에서 충돌하는 파일을 덮어쓰기. 교체된 파일은 [파일 이력](/docs/reference/commands/backup#file-history)에 보관됩니다 |
 
 extras sync에 오류가 있으면 `--json`은 0이 아닌 종료 코드를 반환합니다. `sync --all`도 `--json` 여부와 관계없이 extras target이 실패하면 0이 아닌 코드로 종료합니다. source 디렉터리가 없는 extra는 생성되지 않고 힌트와 함께 건너뜁니다. single-file extra에서는 `--dry-run`이 교체 전에 백업할 편집 내용도 알려 줍니다.
 

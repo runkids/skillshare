@@ -618,7 +618,7 @@ skillshare sync --all             # skills + agents + extras + MCP + hooks を s
 | フラグ | 短縮形 | 説明 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | target 上のコンフリクトするファイルを上書き |
+| `--force` | `-f` | target 上のコンフリクトするファイルを上書き。置き換えたファイルは[ファイル履歴](/docs/reference/commands/backup#file-history)に残ります |
 
 extras sync にエラーがある場合、`--json` はゼロ以外の終了コードを返します。`sync --all` も、`--json` の有無にかかわらず、extras の target が失敗するとゼロ以外の終了コードで終了します。ソースディレクトリが存在しない extra は作成されず、ヒントを表示してスキップされます。単一ファイルの Extras では、`--dry-run` が置き換え前にバックアップされる編集内容も示します。
 

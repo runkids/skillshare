@@ -968,6 +968,14 @@
     "note": "List target extension overlay directories"
   },
   {
+    "file": "internal/sync/extras_backup.go",
+    "function": "backupExtraFolder",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Save the files of a folder that force replaces"
+  },
+  {
     "file": "internal/sync/extras.go",
     "function": "CollectExtraFiles",
     "callee": "filepath.Walk",

@@ -153,7 +153,7 @@ Distribute extra files from source to all configured targets.
 ```bash
 skillshare sync extras              # Sync all extras
 skillshare sync extras --dry-run    # Preview
-skillshare sync extras --force      # Overwrite conflicts
+skillshare sync extras --force      # Overwrite conflicts; replaced files stay in `backup files`
 skillshare sync extras --json       # JSON output
 skillshare sync --all               # Skills + agents + extras + MCP
 ```
