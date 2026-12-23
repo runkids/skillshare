@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -130,6 +131,34 @@ func TestSkillsFolderConflicts_DifferentFilters(t *testing.T) {
 		"claude":    {Skills: &ResourceTargetConfig{Path: "/tmp/claude/skills"}},
 	}, "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"codex", "universal"}, Keep: "universal", Stop: []string{"codex"}}}
+	if !slices.EqualFunc(got, want, conflictEqual) {
+		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
+	}
+}
+
+// Regression for #1859: targets that meet in one folder through a link removed
+// each other's skills on every sync, and nothing said so.
+func TestSkillsFolderConflicts_FolderReachedThroughALink(t *testing.T) {
+	dir := t.TempDir()
+	own, link, source := filepath.Join(dir, "claude"), filepath.Join(dir, "agents"), filepath.Join(dir, "source")
+	for _, d := range []string{own, source} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for l, to := range map[string]string{link: own, filepath.Join(dir, "s1"): source, filepath.Join(dir, "s2"): source} {
+		if err := os.Symlink(to, l); err != nil {
+			t.Skipf("symlink not supported: %v", err)
+		}
+	}
+	got := SkillsFolderConflicts(map[string]TargetConfig{
+		"claude":    {Skills: &ResourceTargetConfig{Path: own, Include: []string{"a*"}}},
+		"universal": {Skills: &ResourceTargetConfig{Path: link, Include: []string{"b*"}}},
+		// Links to the source are what symlink mode makes, not a shared folder.
+		"one": {Skills: &ResourceTargetConfig{Path: filepath.Join(dir, "s1"), Mode: "symlink"}},
+		"two": {Skills: &ResourceTargetConfig{Path: filepath.Join(dir, "s2"), Mode: "symlink", Include: []string{"x"}}},
+	}, "")
+	want := []SkillsFolderConflict{{Path: own, Targets: []string{"claude", "universal"}, Keep: "universal", Stop: []string{"claude"}}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
 	}

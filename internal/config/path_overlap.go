@@ -167,20 +167,27 @@ type SkillsFolderConflict struct {
 func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) []SkillsFolderConflict {
 	byFolder := make(map[string][]string)
 	for name, tc := range targets {
-		if !tc.SkillsConfig().IsEnabled() {
+		sc := tc.SkillsConfig()
+		if !sc.IsEnabled() {
 			continue
 		}
 		if folder := skillsFolder(tc); folder != "" {
+			// One folder can be reached through a link. In symlink mode the
+			// folder itself is a link, to the source.
+			if cmp.Or(sc.Mode, defaultMode) != "symlink" {
+				folder = sourcewalk.Canonical(folder)
+			}
 			byFolder[folder] = append(byFolder[folder], name)
 		}
 	}
 
 	var out []SkillsFolderConflict
-	for folder, names := range byFolder {
+	for _, names := range byFolder {
 		if len(names) < 2 {
 			continue
 		}
 		sort.Strings(names)
+		folder := skillsFolder(targets[names[0]])
 		first := targets[names[0]]
 		differ := false
 		for _, n := range names[1:] {
