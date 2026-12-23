@@ -27,6 +27,8 @@ skillshare audit rules init                     # スターター用の audit-ru
 skillshare audit rules init -p                  # project レベルのルールファイルを作成
 ```
 
+存在しないルールやパターンは拒否されます。`tier-interpreter` のように専用のルールを持たないチェックの重大度は固定です。
+
 ## パターン単位のルール
 
 `audit-rules.yaml` で、パターングループ全体を無効化またはオーバーライドできます。

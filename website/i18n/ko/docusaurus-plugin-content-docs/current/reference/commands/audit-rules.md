@@ -27,6 +27,8 @@ skillshare audit rules init                     # 시작용 audit-rules.yaml 생
 skillshare audit rules init -p                  # project 수준 규칙 파일 생성
 ```
 
+존재하지 않는 규칙이나 패턴은 거부됩니다. `tier-interpreter`처럼 자체 규칙이 없는 검사의 심각도는 고정되어 있습니다.
+
 ## 패턴 수준 규칙
 
 `audit-rules.yaml`에서 전체 패턴 그룹을 비활성화하거나 재정의할 수 있습니다:

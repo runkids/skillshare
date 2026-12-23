@@ -1433,6 +1433,25 @@ func TestAuditRules_Init(t *testing.T) {
 	}
 }
 
+// Regression for #1811.
+func TestAuditRules_RefusesWhatHasNoEffect(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("fine", map[string]string{"SKILL.md": "---\nname: fine\n---\n# Fine"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	for _, args := range [][]string{
+		{"severity", "tier-interpreter", "high"},
+		{"severity", "no-such-rule", "high"},
+		{"severity", "--pattern", "destructive-command", "critical"},
+		{"disable", "no-such-rule"},
+		{"disable", "--pattern", "destructive-command"},
+	} {
+		sb.RunCLI(append([]string{"audit", "rules", "-g"}, args...)...).AssertFailure(t)
+	}
+	sb.RunCLI("audit", "-g").AssertSuccess(t)
+}
+
 func TestAuditRules_SeverityThenScan(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

@@ -28,6 +28,8 @@ skillshare audit rules init                     # Create starter audit-rules.yam
 skillshare audit rules init -p                  # Create project-level rules file
 ```
 
+A rule or pattern that does not exist is refused. Checks without a rule of their own, such as `tier-interpreter`, have a fixed severity.
+
 ## Pattern-Level Rules
 
 You can disable or override entire pattern groups in `audit-rules.yaml`:

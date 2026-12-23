@@ -27,6 +27,8 @@ skillshare audit rules init                     # 建立起始 audit-rules.yaml
 skillshare audit rules init -p                  # 建立 project 層級的 rules 檔案
 ```
 
+不存在的規則或模式會被拒絕。沒有自身規則的檢查（例如 `tier-interpreter`）的嚴重等級是固定的。
+
 ## Pattern 層級規則
 
 你可以在 `audit-rules.yaml` 中停用或覆寫整個 pattern 群組：

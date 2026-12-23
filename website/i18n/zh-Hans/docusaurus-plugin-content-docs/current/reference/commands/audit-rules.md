@@ -27,6 +27,8 @@ skillshare audit rules init                     # 创建初始 audit-rules.yaml
 skillshare audit rules init -p                  # 创建 project 级别的规则文件
 ```
 
+不存在的规则或模式会被拒绝。没有自身规则的检查（例如 `tier-interpreter`）的严重级别是固定的。
+
 ## Pattern 级规则
 
 你可以在 `audit-rules.yaml` 中禁用或覆盖整个 pattern group：
