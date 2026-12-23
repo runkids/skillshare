@@ -131,7 +131,7 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
 			func() error { return reconcileRestoredSkills(mode, cwd) })
 	}
 
