@@ -152,25 +152,55 @@ func TestSyncExtra_CopyMode(t *testing.T) {
 
 // Regression for #2035: a link to a folder in the source left an empty file in
 // the target, which later syncs kept as the user's own.
-func TestSyncExtra_CopyModeRefusesALinkToAFolder(t *testing.T) {
+func TestSyncExtra_CopyModeSkipsALinkToAFolder(t *testing.T) {
 	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
 	if err := os.Symlink(t.TempDir(), filepath.Join(srcDir, "shared")); err != nil {
 		t.Skipf("symlink not supported: %v", err)
 	}
-	for range 2 {
-		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+	for _, opts := range []ExtraSyncOptions{{DryRun: true}, {}, {Force: true}} {
+		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, opts)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(result.Errors) != 1 || !strings.Contains(result.Errors[0], "shared") {
-			t.Errorf("errors = %v, want one that names shared", result.Errors)
+		if len(result.Errors) != 0 || result.Synced != 1 || result.Skipped != 1 || result.Explained != 1 {
+			t.Errorf("%+v: got %+v, want a.md synced and shared skipped", opts, result)
+		}
+		if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "shared skipped") {
+			t.Errorf("%+v: warnings = %v, want one that names shared", opts, result.Warnings)
 		}
 		if _, err := os.Lstat(filepath.Join(tgtDir, "shared")); !os.IsNotExist(err) {
-			t.Errorf("left a file for the linked folder: %v", err)
+			t.Errorf("left something for the linked folder: %v", err)
 		}
 	}
 	if data, _ := os.ReadFile(filepath.Join(tgtDir, "a.md")); string(data) != "a" {
 		t.Errorf("a.md = %q", data)
+	}
+}
+
+// The source can link to a folder the user keeps at the target itself.
+func TestSyncExtra_CopyModeKeepsTheFolderTheSourceLinksTo(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	own := filepath.Join(tgtDir, "shared", "rule.md")
+	if err := os.MkdirAll(filepath.Dir(own), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(own), filepath.Join(srcDir, "shared")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	for _, opts := range []ExtraSyncOptions{{}, {Force: true}} {
+		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors)+len(result.Warnings) != 0 || result.Synced != 2 || result.Skipped != 0 {
+			t.Errorf("%+v: got %+v, want both up to date", opts, result)
+		}
+		if data, _ := os.ReadFile(own); string(data) != "mine" {
+			t.Errorf("rule.md = %q", data)
+		}
 	}
 }
 

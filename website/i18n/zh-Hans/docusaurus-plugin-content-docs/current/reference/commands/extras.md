@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge`（默认） | 从 target 到 source 的按文件 symlink |
-| `copy` | 按文件复制 |
+| `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 

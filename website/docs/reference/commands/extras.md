@@ -406,7 +406,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | Per-file symlinks from target to source |
-| `copy` | Per-file copies |
+| `copy` | Per-file copies; a link to a folder in the source is skipped with a warning |
 | `symlink` | Entire directory symlink |
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
