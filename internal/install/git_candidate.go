@@ -203,7 +203,7 @@ func (c *GitUpdateCandidate) HoldsTrackedFolders(revision string) error {
 	if len(gone) == 0 {
 		return nil
 	}
-	return fmt.Errorf("upstream no longer has %s, the only part of the repository tracked here; the installed version was kept. If it moved, track the new folder: skillshare install <repo>//<folder> --track", strings.Join(gone, ", "))
+	return fmt.Errorf("upstream no longer has %s, the only part of the repository tracked here; the installed version was kept. If it moved, track the new folder: skillshare install <repo>//<folder> --track --force", strings.Join(gone, ", "))
 }
 
 // prepareCandidateAudit keeps path-sensitive scans equivalent after relocation.

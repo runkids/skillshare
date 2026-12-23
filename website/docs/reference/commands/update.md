@@ -50,7 +50,7 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
-When only some folders of a repository are tracked and upstream renamed or removed all of them, the update is refused, with or without `--force`, and the installed version stays. If the folder moved, install the new one with `--track`.
+When only some folders of a repository are tracked and upstream renamed or removed all of them, the update is refused, with or without `--force`, and the installed version stays. If the folder moved, replace the installed version with the new folder: `skillshare install <repo>//<folder> --track --force`. `update --all` names such a repository, updates the others and exits with an error.
 
 ### For Regular Skills
 

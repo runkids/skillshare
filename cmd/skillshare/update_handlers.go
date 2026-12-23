@@ -405,8 +405,8 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if errors.As(err, &conflict) {
 		return false, nil, conflict
 	}
-	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
-		// A failed discard or pull counts as skipped in a batch; a refused link
+	if errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+		// A failed discard or pull counts as skipped in a batch; a refused update
 		// and a conflict are reported, since the repository will not update until fixed.
 		return false, nil, nil
 	}
