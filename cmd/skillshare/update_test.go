@@ -253,6 +253,9 @@ func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 	setupSyncedRepo(t, src, "org/_synced")
 
 	items := newUpdatableItems(src)
+	if items.store == nil || items.loaded {
+		t.Fatal("expected metadata without loading tracked repos and skills")
+	}
 	if m, err := items.byBasename("forms"); err != nil || m.name != "frontend/forms" {
 		t.Fatalf("forms = %+v, %v", m, err)
 	}

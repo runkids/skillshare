@@ -298,7 +298,6 @@ func cmdUpdate(args []string) error {
 	} else {
 		bundleNames := configuredBundleNames("", &resolveWarnings)
 		items := newUpdatableItems(sourcePath, walk)
-		items.load()
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")

@@ -40,7 +40,7 @@ type updatableItems struct {
 }
 
 func newUpdatableItems(sourceDir string, walks ...sourcewalk.Options) *updatableItems {
-	return &updatableItems{sourceDir: sourceDir, walks: walks}
+	return &updatableItems{sourceDir: sourceDir, walks: walks, store: install.LoadMetadataOrNew(sourceDir)}
 }
 
 func (u *updatableItems) load() {
@@ -49,7 +49,6 @@ func (u *updatableItems) load() {
 	}
 	u.loaded = true
 	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
-	u.store = install.LoadMetadataOrNew(u.sourceDir)
 	u.missing = install.DeclarationsWithoutCheckout(u.sourceDir, u.store)
 	u.skills = u.store.UpdatableSkills(u.sourceDir)
 	u.named = make(map[string][]string, len(u.skills))
