@@ -643,10 +643,10 @@ func TestMatchRule_NonAnchoredMultiSegment(t *testing.T) {
 		segments: []string{"a", "b"},
 		anchored: false,
 	}
-	if !matchRule(r, "a/b") {
+	if !matchRule(r, []string{"a", "b"}) {
 		t.Error("non-anchored multi-segment should match via matchSegments fallback")
 	}
-	if matchRule(r, "x/y") {
+	if matchRule(r, []string{"x", "y"}) {
 		t.Error("non-anchored multi-segment should not match different segments")
 	}
 }
@@ -829,5 +829,27 @@ func TestReadMatcher_CRLFWithTrailingSpace(t *testing.T) {
 
 	if !ReadMatcher(dir).Match("_team/foo", false) {
 		t.Error("trailing spaces before \\r should be trimmed")
+	}
+}
+
+// A rule without wildcards is compared directly. It must decide as the
+// wildcard matcher does.
+func TestMatcher_LiteralRulesMatchAsPatterns(t *testing.T) {
+	lines := []string{"a", "/a", "a/", "!a", "a/b", "/a/b", "!a/b", "a/b/", "b", "!b/", "//a", "a//b", "a.b", "A", "*", "a/*", "**/b", "[a]", "\\a", "\\!a"}
+	paths := []string{"a", "b", "a/b", "b/a", "a/b/c", "b/a/b", "a.b", "axb", "A", "!a", "c", "c/a"}
+	for _, first := range lines {
+		for _, second := range lines {
+			fast, slow := Compile([]string{first, second}), Compile([]string{first, second})
+			for i := range slow.rules {
+				slow.rules[i].literal = false
+			}
+			for _, p := range paths {
+				for _, isDir := range []bool{true, false} {
+					if got, want := fast.Match(p, isDir), slow.Match(p, isDir); got != want {
+						t.Errorf("rules %q, %q: Match(%q, %v) = %v, want %v", first, second, p, isDir, got, want)
+					}
+				}
+			}
+		}
 	}
 }
