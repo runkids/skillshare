@@ -298,11 +298,12 @@ func cmdUpdate(args []string) error {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
 		bundleNames := configuredBundleNames("", &resolveWarnings)
+		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
-				for _, m := range expandUpdateGlob(sourcePath, name, walk, &resolveWarnings) {
+				for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
 					if !seen[m.name] {
 						seen[m.name] = true
 						targets = append(targets, m)
@@ -336,7 +337,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			match, err := resolveByBasename(sourcePath, name, walk)
+			match, err := items.byBasename(name)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
@@ -596,8 +597,8 @@ func printUpdateHelp() {
 	)
 }
 
-func expandUpdateGlob(sourcePath, pattern string, walk sourcewalk.Options, warnings *[]string) []updateTarget {
-	matches := resolveByGlob(sourcePath, pattern, walk)
+func (u *updatableItems) expandUpdateGlob(pattern string, warnings *[]string) []updateTarget {
+	matches := u.byGlob(pattern)
 	if len(matches) == 0 {
 		*warnings = append(*warnings, fmt.Sprintf("%s: no skills match pattern", pattern))
 	} else {

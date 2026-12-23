@@ -71,9 +71,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
+	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
 		if isGlobPattern(name) {
-			for _, m := range expandUpdateGlob(sourcePath, name, sourcewalk.Options{Follow: follow}, &resolveWarnings) {
+			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
 				if !seen[m.path] {
 					seen[m.path] = true
 					targets = append(targets, m)

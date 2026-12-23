@@ -2,10 +2,12 @@ package toggle
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -291,5 +293,78 @@ func TestPreview_MatchesApply(t *testing.T) {
 				t.Errorf("Preview = %+v\nApply   = %+v", got, want)
 			}
 		})
+	}
+}
+
+// Issue 1449: each line was a separate rewrite of the ignore file, compared
+// with every item. Bytes allocated show that growth without timing anything.
+func TestToggle_WorkGrowsInStepWithTheNames(t *testing.T) {
+	allocated := func(n int, enable, preview bool) float64 {
+		files := map[string]string{".skillignore": "# mine\n"}
+		var args []string
+		for i := range n {
+			name := fmt.Sprintf("note-%04d", i)
+			files[name+"/SKILL.md"] = "# n"
+			args = append(args, name)
+			if enable {
+				files[".skillignore"] += name + "\n"
+			}
+		}
+		src := source(t, false, files)
+		set, err := src.Discover()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		var lines, rels []string
+		for _, arg := range args {
+			l, items := set.Lines(arg, enable)
+			lines = append(lines, l...)
+			rels = append(rels, items[0].RelPath)
+		}
+		var res Result
+		if preview {
+			res = src.Preview(set, enable, lines, rels)
+		} else if res, err = src.Apply(enable, lines, rels); err != nil {
+			t.Fatal(err)
+		}
+		runtime.ReadMemStats(&after)
+		if len(res.Changed) != n || len(res.Items) != n {
+			t.Fatalf("changed %d lines for %d items, want %d", len(res.Changed), len(res.Items), n)
+		}
+		return float64(after.TotalAlloc - before.TotalAlloc)
+	}
+	for _, tc := range []struct {
+		name            string
+		enable, preview bool
+	}{{"disable", false, false}, {"enable", true, false}, {"disable preview", false, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			if growth := allocated(800, tc.enable, tc.preview) / allocated(100, tc.enable, tc.preview); growth > 16 {
+				t.Errorf("8 times the names allocated %.0f times the memory", growth)
+			}
+		})
+	}
+}
+
+// A batch keeps the first-seen order, writes a repeated line once and takes
+// back only the lines that disable nothing.
+func TestApply_BatchWritesEachLineOnce(t *testing.T) {
+	src := source(t, false, map[string]string{
+		"a/SKILL.md": "# a", "b/SKILL.md": "# b", "g/c/SKILL.md": "# c",
+		".skillignore": "# mine\nb", ".skillignore.local": "!a\n",
+	})
+	res, err := src.Apply(false, []string{"g/c", "a", "b", "c", "g/c"}, []string{"g/c", "a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(src.IgnorePath()); string(data) != "# mine\nb\ng/c\nc\n" {
+		t.Errorf("ignore file = %q", data)
+	}
+	if want := map[string]bool{"g/c": true, "c": true}; !maps.Equal(res.Changed, want) {
+		t.Errorf("Changed = %v, want %v", res.Changed, want)
+	}
+	if got := res.Items[0].Lines; !slices.Equal(got, []string{"g/c", "c", "g/c"}) {
+		t.Errorf("lines of g/c = %q", got)
 	}
 }

@@ -133,7 +133,7 @@ func TestParseUpdateArgs_InvalidThreshold(t *testing.T) {
 	}
 }
 
-// --- resolveByGlob tests ---
+// --- updatableItems tests ---
 
 // setupTrackedRepo creates a fake tracked repo (_-prefixed dir with .git).
 func setupTrackedRepo(t *testing.T, sourceDir, name string) {
@@ -154,13 +154,13 @@ func setupUpdatableSkill(t *testing.T, sourceDir, name string) {
 	store.Save(sourceDir)
 }
 
-func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
+func TestUpdatableItems_GlobMatchesTrackedRepos(t *testing.T) {
 	src := t.TempDir()
 	setupTrackedRepo(t, src, "_team-auth")
 	setupTrackedRepo(t, src, "_team-db")
 	setupTrackedRepo(t, src, "_other-repo")
 
-	matches := resolveByGlob(src, "_team-*")
+	matches := newUpdatableItems(src).byGlob("_team-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
@@ -171,18 +171,19 @@ func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
 	}
 }
 
-func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
+func TestUpdatableItems_GlobMatchesUpdatableSkills(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "core-auth")
 	setupUpdatableSkill(t, src, "core-db")
 	setupUpdatableSkill(t, src, "utils")
 
-	matches := resolveByGlob(src, "core-*")
+	items := newUpdatableItems(src)
+	matches := items.byGlob("core-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
 	for _, m := range matches {
-		named, err := resolveByBasename(src, m.name)
+		named, err := items.byBasename(m.name)
 		if err != nil || named.meta == nil || m.meta == nil || named.meta.Source != m.meta.Source {
 			t.Errorf("expected matching metadata for %s by name and glob, err = %v", m.name, err)
 		}
@@ -192,39 +193,71 @@ func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
 	}
 }
 
-func TestResolveByGlob_CaseInsensitive(t *testing.T) {
+func TestUpdatableItems_GlobCaseInsensitive(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "Core-Auth")
 	setupUpdatableSkill(t, src, "core-db")
 
-	matches := resolveByGlob(src, "CORE-*")
+	matches := newUpdatableItems(src).byGlob("CORE-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 case-insensitive matches, got %d", len(matches))
 	}
 }
 
-func TestResolveByGlob_NoMatch(t *testing.T) {
+func TestUpdatableItems_GlobNoMatch(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "utils")
 
-	matches := resolveByGlob(src, "core-*")
+	matches := newUpdatableItems(src).byGlob("core-*")
 	if len(matches) != 0 {
 		t.Errorf("expected 0 matches, got %d", len(matches))
 	}
 }
 
-func TestResolveByGlob_SortedByName(t *testing.T) {
+func TestUpdatableItems_GlobSortedByName(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "z-skill")
 	setupUpdatableSkill(t, src, "a-skill")
 	setupUpdatableSkill(t, src, "m-skill")
 
-	matches := resolveByGlob(src, "*-skill")
+	matches := newUpdatableItems(src).byGlob("*-skill")
 	if len(matches) != 3 {
 		t.Fatalf("expected 3 matches, got %d", len(matches))
 	}
 	if matches[0].name > matches[1].name || matches[1].name > matches[2].name {
 		t.Errorf("results not sorted: %s, %s, %s", matches[0].name, matches[1].name, matches[2].name)
+	}
+}
+
+// Issue 1449: check and update read the source again for every name.
+func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
+	src := t.TempDir()
+	setupTrackedRepo(t, src, "org/_team")
+	setupUpdatableSkill(t, src, "frontend/ui")
+	setupUpdatableSkill(t, src, "backend/ui")
+	setupUpdatableSkill(t, src, "frontend/forms")
+
+	items := newUpdatableItems(src)
+	if m, err := items.byBasename("forms"); err != nil || m.name != "frontend/forms" {
+		t.Fatalf("forms = %+v, %v", m, err)
+	}
+	if err := os.RemoveAll(src); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"frontend/ui": "frontend/ui", "backend/ui/": "backend/ui", "team": "org/_team", "org/_team": "org/_team"} {
+		m, err := items.byBasename(name)
+		if err != nil || m.name != want || m.path != filepath.Join(src, want) || m.isRepo != (want == "org/_team") {
+			t.Errorf("%s = %+v, %v; want %s", name, m, err, want)
+		}
+	}
+	if _, err := items.byBasename("ui"); err == nil || !strings.Contains(err.Error(), "matches multiple items") {
+		t.Errorf("ui: err = %v, want both skills listed", err)
+	}
+	if _, err := items.byBasename("missing"); err == nil {
+		t.Error("missing: want an error")
+	}
+	if got := items.byGlob("u*"); len(got) != 2 || got[0].meta == nil || got[1].meta == nil {
+		t.Errorf("u* = %+v, want both ui skills with cached metadata", got)
 	}
 }
 
@@ -322,6 +355,20 @@ func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
 	}
 	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/solo" {
 		t.Fatalf("matches = %+v, want only org/solo", matches)
+	}
+}
+
+func TestResolveGroupUpdatable_SkipsStagingDirs(t *testing.T) {
+	src := t.TempDir()
+	os.MkdirAll(filepath.Join(src, "org", "_repo", ".git"), 0755)
+	os.MkdirAll(filepath.Join(src, "org", ".skillshare-pack.old.dnrfdebdvb94", "_repo", ".git"), 0755)
+
+	matches, err := resolveGroupUpdatable("org", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/_repo" {
+		t.Errorf("matches = %+v, want only org/_repo", matches)
 	}
 }
 
