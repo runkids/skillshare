@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -144,6 +145,30 @@ func TestSyncExtra_CopyMode(t *testing.T) {
 	}
 	if string(content) != "hello world" {
 		t.Errorf("expected 'hello world', got %q", string(content))
+	}
+}
+
+// Regression for #2035: a link to a folder in the source left an empty file in
+// the target, which later syncs kept as the user's own.
+func TestSyncExtra_CopyModeRefusesALinkToAFolder(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(srcDir, "shared")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	for range 2 {
+		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors) != 1 || !strings.Contains(result.Errors[0], "shared") {
+			t.Errorf("errors = %v, want one that names shared", result.Errors)
+		}
+		if _, err := os.Lstat(filepath.Join(tgtDir, "shared")); !os.IsNotExist(err) {
+			t.Errorf("left a file for the linked folder: %v", err)
+		}
+	}
+	if data, _ := os.ReadFile(filepath.Join(tgtDir, "a.md")); string(data) != "a" {
+		t.Errorf("a.md = %q", data)
 	}
 }
 

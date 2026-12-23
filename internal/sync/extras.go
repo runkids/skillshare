@@ -2,6 +2,7 @@ package sync
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -559,6 +560,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 // copies, when set, tracks copies made in place of merge-mode links under
 // the target-relative name tgtRel.
 func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, error) {
+	if mode == "copy" {
+		if info, err := os.Stat(srcFile); err == nil && info.IsDir() {
+			return 0, 0, errors.New("a link to a folder cannot be copied; use merge mode, or a real folder in the source")
+		}
+	}
+
 	// Ensure parent directory exists
 	if !dryRun {
 		if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
@@ -637,6 +644,8 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 		}
 	case "copy":
 		if err := copyFile(srcFile, tgtFile); err != nil {
+			// Half a file would pass for the user's own on the next sync.
+			os.Remove(tgtFile)
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
