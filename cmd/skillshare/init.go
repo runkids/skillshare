@@ -220,6 +220,14 @@ func validateInitOptions(opts *initOptions, home string) error {
 	if utils.HasTildePrefix(opts.sourcePath) {
 		opts.sourcePath = filepath.Join(home, opts.sourcePath[1:])
 	}
+	// Saved as given, it would mean another folder wherever sync runs later.
+	if opts.sourcePath != "" {
+		abs, err := filepath.Abs(opts.sourcePath)
+		if err != nil {
+			return fmt.Errorf("cannot resolve source path: %w", err)
+		}
+		opts.sourcePath = abs
+	}
 
 	return nil
 }

@@ -1431,3 +1431,20 @@ func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
 		t.Error("sync should not recreate ~/forge")
 	}
 }
+
+// Regression for #1933: a relative source was saved as given, so every command
+// used the skills folder below wherever it ran.
+func TestInit_RelativeSourceStaysWhereItWasGiven(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	work, other := filepath.Join(sb.Root, "work"), filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(work, "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	sb.WriteFile(filepath.Join(other, "skills", "theirs", "SKILL.md"), "---\nname: theirs\n---\n# Theirs")
+	os.Remove(sb.ConfigPath)
+
+	sb.RunCLIInDir(work, "init", "--source", "./skills", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+	result := sb.RunCLIInDir(other, "list", "-g", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "mine")
+	result.AssertOutputNotContains(t, "theirs")
+}
