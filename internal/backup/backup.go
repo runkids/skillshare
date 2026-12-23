@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -79,8 +80,7 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 
 	// Copy into a hidden staging directory so a failed copy can never be
 	// discovered or restored as a valid snapshot.
-	timestamp := at.Format("2006-01-02_15-04-05")
-	timestampDir := filepath.Join(backupDir, timestamp)
+	timestampDir := snapshotDir(backupDir, at)
 	if err := os.MkdirAll(backupDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup directory: %w", err)
 	}
@@ -138,23 +138,64 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", nil
 	}
 
+	// Snapshot names have a precision of one second. When this target already has
+	// one for that second, other content takes the next free second, so neither
+	// copy is lost.
+	for {
+		timestampDir = snapshotDir(backupDir, at)
+		existing := filepath.Join(timestampDir, targetName)
+		if _, err := os.Lstat(existing); os.IsNotExist(err) {
+			break
+		} else if err != nil {
+			return "", fmt.Errorf("failed to inspect backup path: %w", err)
+		}
+		if sameTree(stagingPath, existing) {
+			return existing, nil
+		}
+		at = at.Add(time.Second)
+	}
 	if err := os.MkdirAll(timestampDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
 	}
 	backupPath = filepath.Join(timestampDir, targetName)
-	if _, err := os.Lstat(backupPath); err == nil {
-		// Timestamp precision is one second. If the same target is backed up
-		// twice within that window, preserve the already completed snapshot.
-		return backupPath, nil
-	} else if !os.IsNotExist(err) {
-		return "", fmt.Errorf("failed to inspect backup path: %w", err)
-	}
 	if err := os.Rename(stagingPath, backupPath); err != nil {
 		backupPath = ""
 		return "", fmt.Errorf("failed to finalize backup: %w", err)
 	}
 	cleanupStaging = false
 	return backupPath, nil
+}
+
+func snapshotDir(backupDir string, at time.Time) string {
+	return filepath.Join(backupDir, at.Format("2006-01-02_15-04-05"))
+}
+
+// sameTree reports whether two snapshots hold the same folders and files with
+// the same bytes. One that cannot be read counts as different.
+func sameTree(a, b string) bool {
+	read := func(root string) (map[string]string, error) {
+		out := map[string]string{}
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				out[rel] = "dir"
+				return nil
+			}
+			hash, err := utils.FileHash(path)
+			out[rel] = "file " + hash
+			return err
+		})
+		return out, err
+	}
+	filesA, errA := read(a)
+	filesB, errB := read(b)
+	return errA == nil && errB == nil && maps.Equal(filesA, filesB)
 }
 
 func removeDirIfEmpty(path string) error {

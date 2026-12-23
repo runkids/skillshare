@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -124,6 +125,20 @@ func backupExtraDrift(path, reason string) error {
 	}
 	pruneExtraBackups(dir)
 	return nil
+}
+
+// backupExtraFolder saves every file and link in a folder that skillshare is
+// about to replace, each in its own file history.
+func backupExtraFolder(dir string) error {
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		return backupExtraDrift(path, "")
+	})
 }
 
 // extraBackupNames returns the backup file names of dir, oldest first.

@@ -504,10 +504,7 @@ func cmdRestore(args []string) error {
 	// Another tool's link keeps pointing where it did; the snapshot goes into its directory.
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
 	if dryRun {
-		if fromTimestamp != "" {
-			return previewRestoreFromTimestamp(targetName, dest, fromTimestamp, opts)
-		}
-		return previewRestoreFromLatest(targetName, dest, opts)
+		return previewRestoreInDir(backup.BackupDir(), targetName, dest, fromTimestamp, opts)
 	}
 
 	var restoreErr error
@@ -666,8 +663,8 @@ func restoreFromLatestInDir(backupDir, targetName, targetPath string, opts backu
 	return nil
 }
 
-func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
-	backupInfo, err := backup.GetBackupByTimestamp(timestamp)
+func previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+	backupInfo, err := backup.GetBackupByTimestampInDir(backupDir, timestamp)
 	if err != nil {
 		return err
 	}
@@ -682,8 +679,12 @@ func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts 
 	return nil
 }
 
-func previewRestoreFromLatest(targetName, targetPath string, opts backup.RestoreOptions) error {
-	backups, err := backup.FindBackupsForTarget(targetName)
+func previewRestoreInDir(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+	if timestamp != "" {
+		return previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp, opts)
+	}
+
+	backups, err := backup.FindBackupsForTargetInDir(backupDir, targetName)
 	if err != nil {
 		return err
 	}

@@ -142,12 +142,34 @@ func DiscoverSourceSkillsWithStats(sourcePath string, walk ...sourcewalk.Options
 // but also computes DescChars/BodyChars for each skill in a single walk pass.
 // Use this for commands (e.g. sync) that need both ignore stats and context cost.
 func DiscoverSourceSkillsWithStatsAndContext(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
+	return discoverSkillsWithStatsAndContext(sourcePath, false, walk...)
+}
+
+// DiscoverSkillsForSync keeps ignored skills in the cost inventory only when
+// a whole-folder link exposes them. Delivery and diagnostics stay enabled-only.
+func DiscoverSkillsForSync(sourcePath string, targets map[string]config.TargetConfig, defaultMode string, walk sourcewalk.Options) (enabled, cost []DiscoveredSkill, stats *skillignore.IgnoreStats, err error) {
+	includeIgnored := false
+	for _, target := range targets {
+		if target.SkillsConfig().IsEnabled() && isSymlinkMode(target, defaultMode) {
+			includeIgnored = true
+			break
+		}
+	}
+	cost, stats, err = discoverSkillsWithStatsAndContext(sourcePath, includeIgnored, walk)
+	enabled = cost
+	if includeIgnored && err == nil && len(stats.IgnoredSkills) > 0 {
+		enabled = enabledSkills(cost)
+	}
+	return
+}
+
+func discoverSkillsWithStatsAndContext(sourcePath string, includeIgnored bool, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
 	skills, _, stats, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
 		walk:             walkOptions(walk),
 		parseFrontmatter: true,
 		collectIgnored:   true,
 		collectContext:   true,
-		collectTracked:   false,
+		includeIgnored:   includeIgnored,
 	})
 	return skills, stats, err
 }
@@ -1198,6 +1220,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 	manifest, _ := ReadManifest(targetPath)
 	absSource, _ := filepath.Abs(sourcePath)
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
 		if manifest.SkipsHidden(entry.Name()) {
 			continue
@@ -1210,7 +1233,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if ClassifyLocal(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
 			localCount++
 		}
 	}

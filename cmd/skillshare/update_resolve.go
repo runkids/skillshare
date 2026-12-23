@@ -18,6 +18,7 @@ type updateTarget struct {
 	path   string                 // absolute path on disk
 	isRepo bool                   // true for tracked repos (_-prefixed git repos)
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
+	alone  bool                   // not updated from the fetch its repository's other skills share
 }
 
 // updatableItems is a source's tracked repos and updatable skills. They are
@@ -29,6 +30,7 @@ type updatableItems struct {
 	repos     []string
 	skills    []string
 	named     map[string][]string // skills by path and by folder name, in order
+	store     *install.MetadataStore
 }
 
 func newUpdatableItems(sourceDir string, walks ...sourcewalk.Options) *updatableItems {
@@ -42,12 +44,28 @@ func (u *updatableItems) load() {
 	u.loaded = true
 	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
 	u.skills, _ = install.GetUpdatableSkills(u.sourceDir)
+	u.store, _ = install.LoadMetadata(u.sourceDir)
 	u.named = make(map[string][]string, len(u.skills))
 	for _, s := range u.skills {
 		u.named[s] = append(u.named[s], s)
 		if base := filepath.Base(s); base != s {
 			u.named[base] = append(u.named[base], s)
 		}
+	}
+}
+
+// skillTarget carries the skill's install record: without it an update cannot
+// tell that the skill was edited and overwrites the edits. The shared fetch
+// installs a copy, so a Git checkout, which is pulled, and a folder deleted by
+// hand, which stays deleted, are updated alone.
+func (u *updatableItems) skillTarget(rel string) updateTarget {
+	path := filepath.Join(u.sourceDir, rel)
+	_, statErr := os.Stat(path)
+	return updateTarget{
+		name:  rel,
+		path:  path,
+		meta:  u.store.GetByPath(filepath.ToSlash(rel)),
+		alone: statErr != nil || install.IsGitRepo(path),
 	}
 }
 
@@ -62,7 +80,7 @@ func (u *updatableItems) byBasename(name string) (updateTarget, error) {
 		matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
 	}
 	for _, s := range u.named[name] {
-		matches = append(matches, updateTarget{name: s, path: filepath.Join(u.sourceDir, s), isRepo: false})
+		matches = append(matches, u.skillTarget(s))
 	}
 
 	if len(matches) == 0 {
@@ -95,7 +113,7 @@ func (u *updatableItems) byGlob(pattern string) []updateTarget {
 	}
 	for _, s := range u.skills {
 		if matchGlob(pattern, filepath.Base(s)) {
-			matches = append(matches, updateTarget{name: s, path: filepath.Join(u.sourceDir, s), isRepo: false})
+			matches = append(matches, u.skillTarget(s))
 		}
 	}
 
@@ -121,7 +139,10 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 	resolvedSourceDir := utils.ResolveSymlink(sourceDir)
 
 	// Load store once before walk (not per iteration)
-	store, _ := install.LoadMetadata(resolvedSourceDir)
+	store, err := install.LoadMetadata(resolvedSourceDir)
+	if err != nil {
+		return nil, err
+	}
 
 	var matches []updateTarget
 	if walkErr := filepath.Walk(walkRoot, func(path string, fi os.FileInfo, err error) error {

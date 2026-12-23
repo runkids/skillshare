@@ -252,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI Commands
 
-Most commands accept a `agents` positional argument or `--kind agent` flag to scope to agents:
+To scope to agents, most commands accept an `agents` positional argument; `install`, `enable`, and `disable` use `--kind agent`:
 
 | Command | Example | What it does |
 |---------|---------|--------------|

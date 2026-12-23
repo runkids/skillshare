@@ -251,7 +251,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 指令
 
-大多數指令都接受 `agents` 位置參數或 `--kind agent` 旗標，將範圍限定在 agents：
+要將範圍限定在 agents，大多數指令接受 `agents` 位置參數；`install`、`enable` 和 `disable` 使用 `--kind agent`：
 
 | 指令 | 範例 | 作用 |
 |---------|---------|--------------|

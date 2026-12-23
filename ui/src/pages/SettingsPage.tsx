@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import Switch from '../components/Switch';
 import PageHeader from '../components/PageHeader';
+import { PageSkeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import UpdateDialog from '../components/UpdateDialog';
 import type { VersionCheck } from '../api/client';
@@ -126,215 +127,230 @@ export default function SettingsPage() {
       />
       <SettingsTabs current="general" />
 
-      <div className="flex flex-col gap-8">
-        <section>
-          <div className="ss-sec">
-            <h2 className="ss-h2">{t('settings.source.title')}</h2>
+      {/* Without the config, every control would show its default as the saved value. */}
+      {!config.data ? (
+        config.error ? (
+          <div className="ss-note bad">
+            <span className="flex-1">{config.error.message}</span>
           </div>
-          <div className="ss-list">
-            <div className="ss-setrow">
-              <div className="l">
-                <b>{t('settings.source.folder')}</b>
-                <span>{t('settings.source.folderHint')}</span>
-              </div>
-              <span
-                className="truncate font-mono text-[13px] text-ink-2"
-                title={overview.data?.source}
-              >
-                {shortenHome(overview.data?.source ?? '')}
-              </span>
-              <Link to="/config" className="ss-btn sm shrink-0">
-                {t('settings.source.change')}
-              </Link>
+        ) : (
+          <PageSkeleton />
+        )
+      ) : (
+        <div className="flex flex-col gap-8">
+          <section>
+            <div className="ss-sec">
+              <h2 className="ss-h2">{t('settings.source.title')}</h2>
             </div>
-            {!isProjectMode && (
+            <div className="ss-list">
               <div className="ss-setrow">
                 <div className="l">
-                  <b>{t('settings.source.mode')}</b>
-                  <span>{t('settings.source.modeHint')}</span>
+                  <b>{t('settings.source.folder')}</b>
+                  <span>{t('settings.source.folderHint')}</span>
                 </div>
-                <div
-                  ref={segSlide}
-                  className="ss-seg shrink-0"
-                  role="radiogroup"
-                  aria-label={t('settings.source.mode')}
+                <span
+                  className="truncate font-mono text-[13px] text-ink-2"
+                  title={overview.data?.source}
                 >
-                  {MODES.map((m) => {
-                    const on = (cfg.Mode || 'merge') === m;
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={on ? 'on' : ''}
-                        disabled={patch.isPending}
-                        onClick={() => patch.mutate({ mode: m })}
-                      >
-                        {m}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section>
-          <div className="ss-sec">
-            <h2 className="ss-h2">{t('settings.updates.title')}</h2>
-          </div>
-          <div className="ss-list">
-            <div className="ss-setrow">
-              <div className="l">
-                <b id="auto-update-label">{t('settings.updates.auto')}</b>
-                <span>
-                  {t(
-                    policy?.envOverride
-                      ? 'settings.updates.environment'
-                      : isProjectMode
-                        ? 'settings.updates.global'
-                        : 'settings.updates.hint',
-                  )}
+                  {shortenHome(overview.data?.source ?? '')}
                 </span>
+                <Link to="/config" className="ss-btn sm shrink-0">
+                  {t('settings.source.change')}
+                </Link>
               </div>
-              <Switch
-                aria-labelledby="auto-update-label"
-                checked={policy?.enabled ?? true}
-                disabled={!policy || isProjectMode || policy.envOverride || patch.isPending}
-                onChange={() => patch.mutate({ autoUpdateCheck: !policy?.enabled })}
-              />
+              {!isProjectMode && (
+                <div className="ss-setrow">
+                  <div className="l">
+                    <b>{t('settings.source.mode')}</b>
+                    <span>{t('settings.source.modeHint')}</span>
+                  </div>
+                  <div
+                    ref={segSlide}
+                    className="ss-seg shrink-0"
+                    role="radiogroup"
+                    aria-label={t('settings.source.mode')}
+                  >
+                    {MODES.map((m) => {
+                      const on = (cfg.Mode || 'merge') === m;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          className={on ? 'on' : ''}
+                          disabled={patch.isPending}
+                          onClick={() => patch.mutate({ mode: m })}
+                        >
+                          {m}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="ss-setrow flex-wrap gap-y-3">
-              <div className="l basis-64 gap-1.5">
-                <b>{t('settings.updates.version')}</b>
-                {installed && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <code className={`ss-tag${manualResult?.cliUpdateAvailable ? ' warn' : ''}`}>
-                      CLI {ver(installed.cliVersion)}
-                      {manualResult?.cliUpdateAvailable && manualResult.cliLatest
-                        ? ` → ${ver(manualResult.cliLatest)}`
-                        : ''}
-                    </code>
-                    {installed.skillVersion && (
-                      <code
-                        className={`ss-tag${manualResult?.skillUpdateAvailable ? ' warn' : ''}`}
-                      >
-                        Skill {ver(installed.skillVersion)}
-                        {manualResult?.skillUpdateAvailable && manualResult.skillLatest
-                          ? ` → ${ver(manualResult.skillLatest)}`
+          </section>
+
+          <section>
+            <div className="ss-sec">
+              <h2 className="ss-h2">{t('settings.updates.title')}</h2>
+            </div>
+            <div className="ss-list">
+              <div className="ss-setrow">
+                <div className="l">
+                  <b id="auto-update-label">{t('settings.updates.auto')}</b>
+                  <span>
+                    {t(
+                      policy?.envOverride
+                        ? 'settings.updates.environment'
+                        : isProjectMode
+                          ? 'settings.updates.global'
+                          : 'settings.updates.hint',
+                    )}
+                  </span>
+                </div>
+                <Switch
+                  aria-labelledby="auto-update-label"
+                  checked={policy?.enabled ?? true}
+                  disabled={!policy || isProjectMode || policy.envOverride || patch.isPending}
+                  onChange={() => patch.mutate({ autoUpdateCheck: !policy?.enabled })}
+                />
+              </div>
+              <div className="ss-setrow flex-wrap gap-y-3">
+                <div className="l basis-64 gap-1.5">
+                  <b>{t('settings.updates.version')}</b>
+                  {installed && (
+                    <div className="flex flex-wrap gap-1.5">
+                      <code className={`ss-tag${manualResult?.cliUpdateAvailable ? ' warn' : ''}`}>
+                        CLI {ver(installed.cliVersion)}
+                        {manualResult?.cliUpdateAvailable && manualResult.cliLatest
+                          ? ` → ${ver(manualResult.cliLatest)}`
                           : ''}
                       </code>
-                    )}
-                  </div>
-                )}
-                {manualCheck.error ? (
-                  <div className="ss-st bad wrap" role="status">
-                    {t('settings.updates.error')}
-                  </div>
-                ) : manualResult ? (
-                  <div className={`ss-st wrap ${updateAvailable ? 'warn' : 'ok'}`} role="status">
-                    <div>
-                      {t(
-                        updateAvailable ? 'settings.updates.available' : 'settings.updates.current',
+                      {installed.skillVersion && (
+                        <code
+                          className={`ss-tag${manualResult?.skillUpdateAvailable ? ' warn' : ''}`}
+                        >
+                          Skill {ver(installed.skillVersion)}
+                          {manualResult?.skillUpdateAvailable && manualResult.skillLatest
+                            ? ` → ${ver(manualResult.skillLatest)}`
+                            : ''}
+                        </code>
                       )}
-                      <small className="text-[13px] font-normal text-ink-3">
-                        {' '}
-                        ·{' '}
-                        {t('settings.updates.checkedAt', {
-                          time: formatDateTime(manualCheck.dataUpdatedAt, locale, {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: false,
-                          }),
-                        })}
-                      </small>
                     </div>
-                  </div>
-                ) : (
-                  <span>{t('settings.updates.manualHint')}</span>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                <Button
-                  variant="secondary"
-                  loading={manualCheck.isFetching}
-                  onClick={() => {
-                    void manualCheck.refetch();
-                  }}
-                >
-                  {!manualCheck.isFetching && <RotateCw size={14} />}
-                  {t(
-                    manualCheck.error
-                      ? 'settings.updates.retry'
-                      : manualResult
-                        ? 'settings.updates.recheck'
-                        : 'settings.updates.check',
                   )}
-                </Button>
-                {manualResult && updateAvailable && (
-                  <Button variant="primary" onClick={() => setManualUpgrade(manualResult)}>
-                    <Download size={14} />
-                    {t('updateDialog.updateNow')}
+                  {manualCheck.error ? (
+                    <div className="ss-st bad wrap" role="status">
+                      {t('settings.updates.error')}
+                    </div>
+                  ) : manualResult ? (
+                    <div className={`ss-st wrap ${updateAvailable ? 'warn' : 'ok'}`} role="status">
+                      <div>
+                        {t(
+                          updateAvailable
+                            ? 'settings.updates.available'
+                            : 'settings.updates.current',
+                        )}
+                        <small className="text-[13px] font-normal text-ink-3">
+                          {' '}
+                          ·{' '}
+                          {t('settings.updates.checkedAt', {
+                            time: formatDateTime(manualCheck.dataUpdatedAt, locale, {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: false,
+                            }),
+                          })}
+                        </small>
+                      </div>
+                    </div>
+                  ) : (
+                    <span>{t('settings.updates.manualHint')}</span>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    loading={manualCheck.isFetching}
+                    onClick={() => {
+                      void manualCheck.refetch();
+                    }}
+                  >
+                    {!manualCheck.isFetching && <RotateCw size={14} />}
+                    {t(
+                      manualCheck.error
+                        ? 'settings.updates.retry'
+                        : manualResult
+                          ? 'settings.updates.recheck'
+                          : 'settings.updates.check',
+                    )}
                   </Button>
-                )}
+                  {manualResult && updateAvailable && (
+                    <Button variant="primary" onClick={() => setManualUpgrade(manualResult)}>
+                      <Download size={14} />
+                      {t('updateDialog.updateNow')}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          {manualUpgrade && (
-            <UpdateDialog manualData={manualUpgrade} onDismiss={() => setManualUpgrade(null)} />
-          )}
-        </section>
+            {manualUpgrade && (
+              <UpdateDialog manualData={manualUpgrade} onDismiss={() => setManualUpgrade(null)} />
+            )}
+          </section>
 
-        <section>
-          <div className="ss-sec">
-            <h2 className="ss-h2">{t('settings.safety.title')}</h2>
-          </div>
-          <div className="ss-list">
-            <div className="ss-setrow">
-              <div className="l">
-                <b>{t('settings.safety.threshold')}</b>
-                <span>{t('settings.safety.thresholdHint')}</span>
-              </div>
-              <Select
-                value={threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'}
-                onChange={(v) => setAuditThreshold.mutate(v)}
-                disabled={setAuditThreshold.isPending}
-                className="w-[190px] shrink-0"
-                options={SEVERITIES.map((s) => ({
-                  value: s,
-                  label: t(
-                    s === 'CRITICAL' ? 'audit.threshold.criticalOnly' : 'audit.threshold.andAbove',
-                    { severity: s },
-                  ),
-                }))}
-              />
+          <section>
+            <div className="ss-sec">
+              <h2 className="ss-h2">{t('settings.safety.title')}</h2>
             </div>
-            {!isProjectMode && (
+            <div className="ss-list">
               <div className="ss-setrow">
                 <div className="l">
-                  <b>{t('settings.safety.logLimit')}</b>
-                  <span>{t('settings.safety.logLimitHint')}</span>
+                  <b>{t('settings.safety.threshold')}</b>
+                  <span>{t('settings.safety.thresholdHint')}</span>
                 </div>
                 <Select
-                  value={String(logLimit)}
-                  onChange={(v) => patch.mutate({ logMaxEntries: Number(v) })}
-                  disabled={patch.isPending}
+                  value={threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'}
+                  onChange={(v) => setAuditThreshold.mutate(v)}
+                  disabled={setAuditThreshold.isPending}
                   className="w-[190px] shrink-0"
-                  options={LOG_LIMITS.map((n) => ({
-                    value: String(n),
-                    label:
-                      n === 0
-                        ? t('settings.safety.logUnlimited')
-                        : t('settings.safety.logLast', { count: n }),
+                  options={SEVERITIES.map((s) => ({
+                    value: s,
+                    label: t(
+                      s === 'CRITICAL'
+                        ? 'audit.threshold.criticalOnly'
+                        : 'audit.threshold.andAbove',
+                      { severity: s },
+                    ),
                   }))}
                 />
               </div>
-            )}
-          </div>
-        </section>
-      </div>
+              {!isProjectMode && (
+                <div className="ss-setrow">
+                  <div className="l">
+                    <b>{t('settings.safety.logLimit')}</b>
+                    <span>{t('settings.safety.logLimitHint')}</span>
+                  </div>
+                  <Select
+                    value={String(logLimit)}
+                    onChange={(v) => patch.mutate({ logMaxEntries: Number(v) })}
+                    disabled={patch.isPending}
+                    className="w-[190px] shrink-0"
+                    options={LOG_LIMITS.map((n) => ({
+                      value: String(n),
+                      label:
+                        n === 0
+                          ? t('settings.safety.logUnlimited')
+                          : t('settings.safety.logLast', { count: n }),
+                    }))}
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

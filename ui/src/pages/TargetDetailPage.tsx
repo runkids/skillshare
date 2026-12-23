@@ -774,7 +774,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                 <SkillListingLimit target={target} listing={target.skillListing} />
               )}
 
-              {local > 0 && (
+              {local > 0 && !(agent && target.agentExtension) && (
                 <div className="ss-box flex flex-col gap-3">
                   <span className="flex items-center gap-2 font-semibold">
                     <ArrowDownToLine size={16} />

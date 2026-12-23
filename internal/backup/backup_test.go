@@ -729,3 +729,70 @@ func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
 		}
 	}
 }
+
+// Two backups within one second must both be kept when the content changed in
+// between, and share one snapshot when it did not (#1987).
+func TestCreateInDir_SameSecond(t *testing.T) {
+	backupDir, targetDir := t.TempDir(), t.TempDir()
+	file := filepath.Join(targetDir, "notes", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	create := func(text string) string {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	first, again, second := create("first"), create("first"), create("second")
+	if again != first {
+		t.Errorf("an unchanged target got another snapshot: %s and %s", first, again)
+	}
+	for path, want := range map[string]string{first: "first", second: "second"} {
+		if got, _ := os.ReadFile(filepath.Join(path, "notes", "SKILL.md")); string(got) != want {
+			t.Errorf("%s holds %q, want %q", path, got, want)
+		}
+	}
+}
+
+// Links are compared by what they point to: a link to a folder and a broken one
+// cannot be read as files, which made an unchanged target look changed.
+func TestCreateInDir_SameSecondWithLinks(t *testing.T) {
+	backupDir, targetDir, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(targetDir, "SKILL.md"), "local")
+	link := filepath.Join(targetDir, "folder")
+	if err := os.Symlink(other, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(other, "gone"), filepath.Join(targetDir, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	create := func() string {
+		t.Helper()
+		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	first := create()
+	if again := create(); again != first {
+		t.Errorf("an unchanged target got another snapshot: %s and %s", first, again)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(backupDir, link); err != nil {
+		t.Fatal(err)
+	}
+	if changed := create(); changed == first {
+		t.Error("a link that points elsewhere now shares the old snapshot")
+	}
+}

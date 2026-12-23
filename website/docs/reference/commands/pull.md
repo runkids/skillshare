@@ -108,6 +108,8 @@ skillshare push
 skillshare sync
 ```
 
+A merge you make by hand has to resolve `.metadata.json` too, so it is named when it conflicts. While it cannot be read, for example because conflict markers were committed, `install`, `update`, `check` and `uninstall` stop and name the file instead of replacing its records.
+
 ## First Pull with Existing Skills
 
 On first pull (no upstream yet), if the local repository already holds content (any directory, or any tracked or non-ignored file other than `.gitignore`),

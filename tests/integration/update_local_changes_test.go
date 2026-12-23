@@ -101,6 +101,52 @@ func TestUpdateAll_SingleModifiedSkillIsSkipped(t *testing.T) {
 	}
 }
 
+// Several skills named at once, or matched by a glob, are protected like the
+// ones --all finds: edits stay until --merge or --force.
+func TestUpdate_SeveralNamedSkillsKeepLocalEdits(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		args                   []string
+		wantEdit, wantUpstream bool
+		wantPreview            string
+		wantOutput             string
+	}{
+		{"names", []string{"alpha", "beta"}, true, false, "alpha · would skip", "local changes since install"},
+		{"glob", []string{"*a"}, true, false, "alpha · would skip", "local changes since install"},
+		{"merge", []string{"alpha", "beta", "--merge"}, true, true, "alpha · would merge", "Updated 2"},
+		{"force", []string{"alpha", "beta", "--force"}, false, true, "alpha · would reinstall", "Updated 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			_, work := setupGroupedSkills(t, sb, "alpha", "beta")
+			alpha := filepath.Join(sb.SourcePath, "alpha", "SKILL.md")
+			sb.WriteFile(alpha, "my edit\n"+sb.ReadFile(alpha))
+			for _, name := range []string{"alpha", "beta"} {
+				file := filepath.Join(work, "skills", name, "SKILL.md")
+				sb.WriteFile(file, sb.ReadFile(file)+"\n\nupstream line\n")
+			}
+			gitAddCommit(t, work, "v2")
+			gitPush(t, work)
+
+			args := append([]string{"update", "--skip-audit"}, tc.args...)
+			sb.RunCLI(append(args, "--dry-run")...).AssertOutputContains(t, tc.wantPreview)
+			result := sb.RunCLI(args...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, tc.wantOutput)
+
+			got := sb.ReadFile(alpha)
+			if strings.Contains(got, "my edit") != tc.wantEdit || strings.Contains(got, "upstream line") != tc.wantUpstream {
+				t.Errorf("alpha = %q, want edit %v and upstream %v", got, tc.wantEdit, tc.wantUpstream)
+			}
+			if beta := sb.ReadFile(filepath.Join(sb.SourcePath, "beta", "SKILL.md")); !strings.Contains(beta, "upstream line") {
+				t.Errorf("beta was not updated: %q", beta)
+			}
+		})
+	}
+}
+
 // check --diff shows the edit against the version the skill was installed at,
 // even after upstream has moved on.
 func TestCheckDiff_ShowsChangesSinceInstall(t *testing.T) {
