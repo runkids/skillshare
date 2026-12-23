@@ -692,7 +692,7 @@
   "gitSync.scope.initTitle": "Initialiser le dépôt git ?",
   "gitSync.scope.initMessage": "Initialise un dépôt git dans la portée « {scope} » et commence à en gérer les versions désormais. La portée « root » versionne skills, agents et extras ensemble.",
   "gitSync.scope.hint": "Le dossier versionné. root garde skills, agents et extras dans un seul dépôt.",
-  "gitSync.nested.title": "Portée root : action requise",
+  "gitSync.nested.title": "Dépôts Git imbriqués : action requise",
   "gitSync.nested.hint": "{dirs} ont leur propre .git et seraient envoyés comme sous-modules vides. Désactiver le renomme en .git.disabled, c'est réversible.",
   "gitSync.nested.disableButton": "Désactiver le .git imbriqué",
   "gitSync.nested.disabled": "Dépôt imbriqué désactivé : {dirs}",

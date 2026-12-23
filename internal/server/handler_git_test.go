@@ -297,29 +297,82 @@ func TestHandleGitCommit_InvalidGitRoot_Rejected(t *testing.T) {
 	}
 }
 
-// A nested git repo at the root scope blocks commit with a 400 — committing it
-// would record an empty submodule and silently drop its files.
+// A nested git repo blocks commit with a 400 in every scope — committing it
+// would record an empty submodule and silently drop its files. The page can
+// disable it, which lifts the block.
 func TestHandleGitCommit_NestedRepo_Blocked(t *testing.T) {
+	for _, scope := range []string{"root", "skills"} {
+		t.Run(scope, func(t *testing.T) {
+			s, src := newTestServer(t)
+			setServerGitRoot(t, scope, src)
+			root := src
+			if scope == "root" {
+				root = config.BaseDir()
+			}
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			initServerGitRepo(t, root)
+			if err := os.MkdirAll(filepath.Join(root, "vendored", ".git"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			call := func(method, path, body string) *httptest.ResponseRecorder {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, strings.NewReader(body)))
+				return rr
+			}
+
+			rr := call(http.MethodPost, "/api/git/commit", `{"message":"x"}`)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "nested git repositories") {
+				t.Fatalf("commit = %d %s, want the nested-repo block", rr.Code, rr.Body.String())
+			}
+			if rr := call(http.MethodGet, "/api/git/status", ""); !strings.Contains(rr.Body.String(), `"nestedRepos":["vendored"]`) {
+				t.Errorf("status does not list the nested repo: %s", rr.Body.String())
+			}
+			if rr := call(http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`); rr.Code != http.StatusOK {
+				t.Fatalf("disable = %d %s", rr.Code, rr.Body.String())
+			}
+			if rr := call(http.MethodPost, "/api/git/commit", `{"message":"x","dryRun":true}`); rr.Code != http.StatusOK {
+				t.Errorf("commit after disabling = %d %s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+// Git reports no change after a committed gitlink's .git is renamed by hand. The
+// page enables its buttons from the status, so both must count the files.
+func TestHandleGit_ManuallyDisabledRepoIsAChange(t *testing.T) {
 	s, src := newTestServer(t)
-	setServerGitRoot(t, "root", src)
-	base := config.BaseDir() // root scope operates on BaseDir
-	if err := os.MkdirAll(base, 0o755); err != nil {
+	initServerGitRepo(t, src)
+	if err := os.WriteFile(filepath.Join(src, ".gitignore"), []byte(".git.disabled\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	initServerGitRepo(t, base)
-	if err := os.MkdirAll(filepath.Join(base, "vendored", ".git"), 0o755); err != nil {
+	sub := filepath.Join(src, "helper")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# h\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sub, src} {
+		testutil.RunGit(t, dir, "init")
+		testutil.ConfigureGitUser(t, dir)
+		testutil.RunGit(t, dir, "add", "-A")
+		testutil.RunGit(t, dir, "commit", "-m", "x")
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
 		t.Fatal(err)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x"}`))
 	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 nested-repo block, got %d: %s", rr.Code, rr.Body.String())
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/git/status", nil))
+	if body := rr.Body.String(); !strings.Contains(body, `"isDirty":true`) || !strings.Contains(body, "?? helper/") {
+		t.Errorf("status = %s", body)
 	}
-	if !strings.Contains(rr.Body.String(), "nested git repositories") {
-		t.Errorf("expected nested-repo error, got: %s", rr.Body.String())
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x","dryRun":true}`)))
+	if body := rr.Body.String(); !strings.Contains(body, "would stage and commit") {
+		t.Errorf("dry run = %s", body)
 	}
 }
 

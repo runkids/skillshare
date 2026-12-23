@@ -356,12 +356,12 @@ Use the full canonical recorded name with `_` (for example `devops/_team-skills`
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** With `git_root: root`, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed.
+**Cause:** In the folder that [`git_root`](../reference/targets/configuration.md#git-root) selects, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed. Submodules declared in `.gitmodules` are skipped too.
 
 **Solution:**
 ```bash
 # Disable each reported nested repo (reversible — just rename back to re-enable)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 

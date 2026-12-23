@@ -325,12 +325,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** `git_root: root`에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다.
+**Cause:** `git_root`가 가리키는 폴더에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다. `.gitmodules`에 선언된 submodule도 건너뜁니다.
 
 **Solution:**
 ```bash
 # 보고된 각 중첩 repo 비활성화 (되돌릴 수 있음 — 이름을 다시 바꾸면 재활성화됨)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 

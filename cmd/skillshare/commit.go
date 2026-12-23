@@ -53,7 +53,7 @@ func cmdCommit(args []string) error {
 		return err
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -63,7 +63,7 @@ func cmdCommit(args []string) error {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err

@@ -481,7 +481,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",

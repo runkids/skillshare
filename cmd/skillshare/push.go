@@ -87,6 +87,22 @@ func getGitChanges(sourcePath, skills string) (string, error) {
 	return changes, nil
 }
 
+// changesToCommit is getGitChanges for a command that commits them: repos the
+// user disabled by hand count with their files. A dry run changes nothing.
+func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
+	if dryRun {
+		changes, err := gitops.PreviewStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
+		if err != nil {
+			return "", fmt.Errorf("failed to check git status: %w", err)
+		}
+		return changes, nil
+	}
+	if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+		return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+	}
+	return getGitChanges(sourcePath, skills)
+}
+
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
@@ -262,7 +278,7 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -272,7 +288,7 @@ func cmdPush(args []string) (err error) {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err

@@ -692,7 +692,7 @@
   "gitSync.scope.initTitle": "Inicializar repositório git?",
   "gitSync.scope.initMessage": "Inicializa um repositório git no escopo \"{scope}\" e passa a versioná-lo a partir de agora. O escopo \"root\" versiona skills, agents e extras juntos.",
   "gitSync.scope.hint": "A pasta versionada. root mantém skills, agents e extras em um só repositório.",
-  "gitSync.nested.title": "Escopo root: ação necessária",
+  "gitSync.nested.title": "Repositórios Git aninhados: ação necessária",
   "gitSync.nested.hint": "{dirs} têm seu próprio .git e seriam enviados como submódulos vazios. Desativar renomeia para .git.disabled e pode ser desfeito.",
   "gitSync.nested.disableButton": "Desativar .git aninhado",
   "gitSync.nested.disabled": "Repositório aninhado desativado: {dirs}",

@@ -541,7 +541,7 @@
   "gitSync.scope.initTitle": "Initialize git repository?",
   "gitSync.scope.initMessage": "Initialize a git repository at the \"{scope}\" scope and start version-controlling it from now on. The \"root\" scope versions skills, agents, and extras together.",
   "gitSync.scope.hint": "The folder that is versioned. root keeps skills, agents and extras in one repo.",
-  "gitSync.nested.title": "Root scope: action needed",
+  "gitSync.nested.title": "Nested Git repositories: action needed",
   "gitSync.nested.hint": "{dirs} have their own .git, so they would upload as empty submodules. Disabling renames it to .git.disabled and can be undone.",
   "gitSync.nested.disableButton": "Disable nested .git",
   "gitSync.nested.disabled": "Disabled nested repo: {dirs}",

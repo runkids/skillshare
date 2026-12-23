@@ -692,7 +692,7 @@
   "gitSync.scope.initTitle": "git リポジトリを初期化しますか?",
   "gitSync.scope.initMessage": "「{scope}」スコープに git リポジトリを初期化し、これ以降バージョン管理を開始します。「root」スコープは skills・agents・extras をまとめてバージョン管理します。",
   "gitSync.scope.hint": "バージョン管理するフォルダです。root は skills、agents、extras を 1 つのリポジトリにまとめます。",
-  "gitSync.nested.title": "Root スコープ: 対応が必要",
+  "gitSync.nested.title": "ネストされた Git リポジトリ: 対応が必要",
   "gitSync.nested.hint": "{dirs} には独自の .git があり、空のサブモジュールとしてアップロードされます。無効化すると .git.disabled に名前が変わり、元に戻せます。",
   "gitSync.nested.disableButton": "ネストした .git を無効化",
   "gitSync.nested.disabled": "ネストしたリポジトリを無効化しました: {dirs}",

@@ -692,7 +692,7 @@
   "gitSync.scope.initTitle": "Inisialisasi repositori git?",
   "gitSync.scope.initMessage": "Inisialisasi repositori git pada scope \"{scope}\" dan mulai mengontrol versinya mulai sekarang. Scope \"root\" memversikan skills, agents, dan extras sekaligus.",
   "gitSync.scope.hint": "Folder yang diberi versi. root menyimpan skill, agent, dan extras dalam satu repo.",
-  "gitSync.nested.title": "Scope root: perlu tindakan",
+  "gitSync.nested.title": "Repositori Git bersarang: perlu tindakan",
   "gitSync.nested.hint": "{dirs} punya .git sendiri sehingga akan diunggah sebagai submodule kosong. Menonaktifkan mengganti namanya menjadi .git.disabled dan bisa dibatalkan.",
   "gitSync.nested.disableButton": "Nonaktifkan .git bersarang",
   "gitSync.nested.disabled": "Repositori bersarang dinonaktifkan: {dirs}",

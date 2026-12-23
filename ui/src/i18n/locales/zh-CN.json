@@ -715,7 +715,7 @@
   "gitSync.scope.initTitle": "初始化 git 仓库?",
   "gitSync.scope.initMessage": "在「{scope}」scope 初始化一个 git 仓库,并从现在开始对其进行版本控制。「root」scope 会把 skills、agents、extras 一起纳入版控。",
   "gitSync.scope.hint": "要版本控制的文件夹。root 会把 skills、agents 和 extras 放在同一个仓库。",
-  "gitSync.nested.title": "Root scope:需要处理",
+  "gitSync.nested.title": "嵌套的 Git 仓库:需要处理",
   "gitSync.nested.hint": "{dirs} 有自己的 .git，会被上传为空的子模块。停用会将其改名为 .git.disabled，可以还原。",
   "gitSync.nested.disableButton": "停用 nested .git",
   "gitSync.nested.disabled": "已停用 nested repo:{dirs}",

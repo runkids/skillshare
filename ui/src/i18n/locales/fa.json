@@ -692,7 +692,7 @@
   "gitSync.scope.initTitle": "مخزن git مقداردهی اولیه شود؟",
   "gitSync.scope.initMessage": "یک مخزن git در دامنه «{scope}» ایجاد می‌کند و از این پس آن را تحت کنترل نسخه قرار می‌دهد. دامنه «root» اسکیل‌ها، agentها و extras را با هم نسخه‌بندی می‌کند.",
   "gitSync.scope.hint": "پوشه‌ای که نسخه‌بندی می‌شود. root همه skillها، agentها و extras را در یک مخزن نگه می‌دارد.",
-  "gitSync.nested.title": "محدودهٔ root: نیاز به اقدام",
+  "gitSync.nested.title": "مخزن‌های Git تودرتو: نیاز به اقدام",
   "gitSync.nested.hint": "{dirs} پوشه .git جداگانه دارند و به‌صورت submodule خالی بارگذاری می‌شوند. غیرفعال‌سازی آن را به .git.disabled تغییر نام می‌دهد و برگشت‌پذیر است.",
   "gitSync.nested.disableButton": "غیرفعال‌کردن ‎.git تودرتو",
   "gitSync.nested.disabled": "مخزن تودرتو غیرفعال شد: {dirs}",
