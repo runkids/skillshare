@@ -49,7 +49,7 @@ flowchart TD
 
 요약의 **Change settings**에서 source 경로, sync mode, git이 버전 관리할 범위를 바꿀 수 있습니다.
 
-**Connect my existing repo**는 두 번째 머신용입니다. 아무것도 쓰지 않고 먼저 저장소를 확인해 구조를 판단합니다. `--git-root root`로 push한 저장소는 skillshare 폴더 전체가 되고, skill이 `skills/` 폴더에 있는 저장소는 그 폴더를 source로 사용합니다. 이 머신과 저장소 양쪽에 있는 같은 이름의 skill은 저장소 버전을 사용합니다. 이 머신에만 있는 skill은 유지할지 묻고, 다음 `skillshare push` 때 저장소에 추가됩니다.
+**Connect my existing repo**는 두 번째 머신용입니다. 아무것도 쓰지 않고 먼저 저장소를 확인해 구조를 판단합니다. `--git-root root`로 push한 저장소는 skillshare 폴더 전체가 되고, skill이 `skills/` 폴더에 있는 저장소는 그 폴더를 source로 사용합니다. 이 머신과 저장소 양쪽에 있는 같은 이름의 skill은 저장소 버전을 사용합니다. source 폴더에 이미 있는 skill은 먼저 [trash](./trash.md)로 복사됩니다. 이 머신에만 있는 skill은 유지할지 묻고, 다음 `skillshare push` 때 저장소에 추가됩니다.
 
 첫 sync에서 source와 바이트 단위로 같은 도구 쪽 skill 폴더는 링크로 바뀝니다. 폴더는 먼저 trash로 옮겨지며, trash 정리로 삭제될 때까지(7일) `skillshare trash list`의 `replaced-by-init/<tool>/` 아래에 표시됩니다. `trash restore`는 source로 복원하는데 source에는 같은 skill이 이미 있으므로, 이 항목은 복원할 수 없습니다. 필요하면 trash 폴더에서 직접 복사하세요. 내용이 다른 폴더와 다른 도구가 skill과 같은 이름으로 둔 링크는 유지하고 목록으로 보여 주며, `skillshare sync --force`로 바꿀 수 있습니다. 도구에 agent와 같은 이름의 파일이 이미 있으면 같은 방식으로 유지하고 목록으로 보여 주며, `skillshare sync agents --force`로 바꿀 수 있습니다.
 
@@ -67,7 +67,7 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 ✓ Sync     merge (--mode)
 ```
 
-`--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
+`--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. source 폴더에 이미 있는 skill은 저장소 버전으로 바뀌기 전에 trash로 복사되고, agent 등 교체되는 다른 파일은 [파일 기록](./backup.md#file-history)에 저장됩니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
 
 `init`은 skill source 디렉터리만 생성합니다. 그 옆의 `agents/` 디렉터리는 `skillshare install`처럼 agent를 추가하는 첫 명령이 생성합니다. agent를 직접 작성하려면 먼저 폴더를 만드세요. `--git-root agents`를 지정하면 git으로 관리하기 위해 init이 만듭니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
 

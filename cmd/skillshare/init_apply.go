@@ -32,6 +32,7 @@ type initResult struct {
 	linked         bool
 	pulled         int
 	pullErr        error
+	replaced       replacedLocal
 	imported       int
 	skillInstalled bool
 	skillFallback  bool // download failed, the minimal skill was written
@@ -164,7 +165,8 @@ func applyRemote(p *initPlan, res *initResult, hadRepo bool) {
 		res.warnings = append(res.warnings, fmt.Sprintf("%s already had a git repo, so the remote's skills were not pulled. Run: skillshare pull", utils.FoldHomePath(res.gitRoot)))
 		return
 	}
-	if err := pullRemote(res.gitRoot, p.remoteURL, parseOptsFromConfig(res.cfg)); err != nil {
+	var err error
+	if res.replaced, err = pullRemote(res.gitRoot, p.source(), p.remoteURL, parseOptsFromConfig(res.cfg)); err != nil {
 		res.pullErr = err
 		return
 	}
@@ -252,6 +254,12 @@ func printInitDone(p *initPlan, res *initResult) {
 			pulled += " " + dim.Render(fmt.Sprintf("(repo version used for %s)", strings.Join(same, ", ")))
 		}
 		ui.Answered("Pulled", pulled)
+	}
+	if names := res.replaced.skills; len(names) > 0 {
+		ui.Answered("Replaced", strings.Join(names, ", ")+" "+dim.Render("(repo version used; yours is in the trash: skillshare trash list)"))
+	}
+	if names := res.replaced.files; len(names) > 0 {
+		ui.Answered("Replaced", strings.Join(names, ", ")+" "+dim.Render("(repo version used; yours is saved: skillshare backup files)"))
 	}
 	if res.pullErr != nil {
 		ui.Warning("Could not pull the repo: %v", res.pullErr)
