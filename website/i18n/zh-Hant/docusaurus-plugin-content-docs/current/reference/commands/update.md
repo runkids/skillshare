@@ -236,7 +236,7 @@ skillshare update --all
 
 這會更新：
 1. 所有 tracked 儲存庫（git pull）
-2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）。若已安裝的資料夾中含有個別安裝的 skill，該資料夾會被略過並顯示警告。
+2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）。若已安裝的資料夾中含有個別安裝的 skill，或該資料夾從本機路徑安裝、根目錄沒有 `SKILL.md`，且含有安裝後加入的 skill，該資料夾會被略過並顯示警告。
 
 `update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只 clone 一次。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在專案模式（`-p`）下依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill，或在全域模式下依名稱指定時，一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
 
