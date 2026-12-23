@@ -2433,6 +2433,7 @@
   "sync.row.linkedElsewhere": "Tertaut ke folder lain. Dipertahankan kecuali memakai Force",
   "sync.row.forceRelink": "Tertaut ke folder lain. Akan ditautkan ulang (Force)",
   "sync.row.folder": "Seluruh folder akan ditautkan",
+  "sync.row.folderUnlink": "Satu tautan ke seluruh sumber. Akan menjadi folder tersendiri",
   "sync.row.extraCreate": "File baru",
   "sync.row.extraUpdate": "Berbeda dari sumber. Akan diganti",
   "sync.row.extraNoSource": "Folder sumber tidak ada, jadi tidak ada yang ditulis",

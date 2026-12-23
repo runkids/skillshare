@@ -194,7 +194,7 @@ Rules:
 
 - Existing source agents are skipped by default
 - Use `--force` to overwrite existing source agents
-- `--json` implies `--force` and skips the confirmation prompt
+- `--json` skips the confirmation prompt; existing source agents still require `--force` to overwrite
 - Targets with an agent [extension](#extensions) hold converted files, so they are never collected: `--all` skips them and naming one is an error
 
 ---

@@ -147,7 +147,9 @@ func cmdExtrasRemoveTarget(args []string) error {
 
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed target %s from %s", shortenPath(rmPath), name), 0)
 
-	if kept {
+	if kept && targetMode != "symlink" {
+		ui.Warning("%s is %s's source folder; left in place", shortenPath(rmPath), name)
+	} else if kept {
 		ui.Warning("%s is not a link to %s's source; left in place", shortenPath(rmPath), name)
 	} else if prune {
 		ui.Note(fmt.Sprintf("Pruned %s from %s", plural(pruned, "file"), shortenPath(rmPath)))

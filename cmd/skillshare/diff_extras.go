@@ -82,6 +82,12 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
+			if sync.LeftSymlinkMode(mode, t.Path, sourceDir) {
+				r.items = []extraDiffItem{{action: "modify", file: filepath.Base(t.Path), reason: sync.FolderLinkReason}}
+				results = append(results, r)
+				continue
+			}
+
 			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
 				// Target doesn't exist — all files need to be added
 				for _, f := range files {
