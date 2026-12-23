@@ -43,7 +43,9 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 		entryName := at.name + "-agents"
 
 		if dryRun {
-			ui.Row(ui.MarkNone, entryName, "would back up "+utils.FoldHomePath(at.agentPath), width)
+			if err := previewBackup(backupDir, entryName, at.agentPath, width); err != nil {
+				ui.Row(ui.MarkWarn, entryName, fmt.Sprintf("could not inspect: %v", err), width)
+			}
 			continue
 		}
 

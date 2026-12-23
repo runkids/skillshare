@@ -165,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--select <list>` | 追加する Target のカンマ区切りリスト（`--discover` が必要） |
 | `--config local` | 各開発者が自分の Target を管理できるよう `config.yaml` を gitignore する（project mode のみ）。[Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) レシピを参照。 |
 | `--visible` | `.skillshare/` の代わりに可視の `skillshare/` project ディレクトリを作成（project mode のみ）。[Project Skills](/docs/understand/project-skills#visible-project-directory) を参照。 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 操作用のディレクトリ（デフォルト `skills`、他に `agents`、`extras`、`root`）。`root` は skills + agents + extras をまとめて 1 つのリポジトリでバージョン管理し、`config.yaml` は自動的に無視される。remote を設定した場合のデフォルトは `root`、それ以外は `skills`。サマリーの **Change settings** でも変更可能。後から `skillshare init --git-root <scope>` を再実行するとヘッドレスにスコープを切り替えられる — 新しいスコープでリポジトリを init し設定を保持するが、既存の履歴は移動しない。 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 操作用のディレクトリ（デフォルト `skills`、他に `agents`、`extras`、`root`）。`root` は skills + agents + extras をまとめて 1 つのリポジトリでバージョン管理し、`config.yaml` は自動的に無視される。remote を設定した場合のデフォルトは `root`、それ以外は `skills`。サマリーの **Change settings** でも変更可能。後から `skillshare init --git-root <scope>` を再実行するとヘッドレスにスコープを切り替えられる — 設定を保持し、新しいスコープのディレクトリがすでにリポジトリの内側にある場合を除いてそこにリポジトリを作成するが、既存の履歴は移動しない。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) を参照。 |
 | `--subdir <name>` | source path としてサブディレクトリを使用（例: `skills`）。リポジトリ接続時は自動検出 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 

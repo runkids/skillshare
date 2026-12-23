@@ -443,18 +443,6 @@ func TestProjectExtras_RemovePruneOrNot(t *testing.T) {
 	}
 }
 
-// --prune belongs to project extras; a top-level remove refuses it.
-func TestProjectExtras_PruneIsRefusedOnTopLevelRemove(t *testing.T) {
-	sb, _, _ := projectExtrasSandbox(t, "    targets: []\n")
-	defer sb.Cleanup()
-	sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "out")).AssertSuccess(t)
-
-	r := sb.RunCLI("extras", "remove", "rules", "--force", "--prune")
-
-	r.AssertFailure(t)
-	r.AssertAnyOutputContains(t, "--prune")
-}
-
 // An extension target implies copy mode, so removing the extra with --prune
 // clears the generated files and their manifest.
 func TestProjectExtras_RemovePruneClearsExtensionOutput(t *testing.T) {

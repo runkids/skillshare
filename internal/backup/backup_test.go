@@ -171,6 +171,51 @@ func TestCopyDir_MergeMode_BacksUpOnlyLocalSkills(t *testing.T) {
 	}
 }
 
+func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
+	backupDir, target := t.TempDir(), t.TempDir()
+	const manifest = ".skillshare-manifest.json"
+	writeTestFile(t, filepath.Join(target, manifest), "{}")
+
+	if path, err := CreateInDir(backupDir, "claude", target); err != nil || path != "" {
+		t.Fatalf("manifest alone produced backup %q, error %v", path, err)
+	}
+
+	writeTestFile(t, filepath.Join(target, ".DS_Store"), "metadata")
+	if path, err := CreateInDir(backupDir, "claude", target); err != nil || path != "" {
+		t.Fatalf("manifest with Finder metadata produced backup %q, error %v", path, err)
+	}
+
+	t.Run("folder without local files", func(t *testing.T) {
+		dir := filepath.Join(target, "empty")
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		writeTestFile(t, filepath.Join(dir, ".DS_Store"), "metadata")
+		if path, err := CreateInDir(t.TempDir(), "claude", target); err != nil || path != "" {
+			t.Fatalf("metadata-only folder produced backup %q, error %v", path, err)
+		}
+	})
+
+	writeTestFile(t, filepath.Join(target, "notes.txt"), "original")
+	t.Run("manifest alone after copy", func(t *testing.T) {
+		path, err := createInDir(t.TempDir(), "claude", target, time.Now(), func(_, dst string) error {
+			writeTestFile(t, filepath.Join(dst, manifest), "{}")
+			return nil
+		})
+		if err != nil || path != "" {
+			t.Fatalf("staged manifest produced backup %q, error %v", path, err)
+		}
+	})
+
+	path, err := CreateInDir(backupDir, "claude", target)
+	if err != nil || path == "" {
+		t.Fatalf("expected backup with local content, got %q, error %v", path, err)
+	}
+	assertFileContent(t, filepath.Join(path, ".DS_Store"), "metadata")
+	assertFileContent(t, filepath.Join(path, manifest), "{}")
+	assertFileContent(t, filepath.Join(path, "notes.txt"), "original")
+}
+
 func TestCreateInDir_CopyFailureRemovesIncompleteSnapshot(t *testing.T) {
 	backupDir := t.TempDir()
 	targetDir := t.TempDir()

@@ -314,19 +314,18 @@ Or remove the repo setting so your global identity applies: `git -C ~/.config/sk
 
 ### `Git root mismatch`
 
-**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` without relocating the repository — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
+**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you edit `git_root` in `config.yaml`, or when you run `skillshare init --git-root <scope>` for a directory that is already inside another repo, such as `skills` when the existing repo is at `root`: the command creates no new repo there. Switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
 
-**Solution:** Pick one of the three options the error prints:
+**Solution:** Set `git_root` back to keep your history, or start a fresh repo:
 ```bash
-# Start a fresh repo at the configured scope (no history)
-skillshare init --git-root <scope>
-
-# Move the existing repo over, keeping history
-mv <old-scope>/.git <new-scope>/.git
-
-# Or keep using the existing repo: set git_root back in config.yaml
+# Keep using the existing repo, with its history: set git_root back in config.yaml
 #   git_root: <scope-that-has-the-repo>
+
+# Or start a fresh repo at the configured scope (no history)
+skillshare init --git-root <scope>
 ```
+
+The error leaves out the `skillshare init` option when the scope directory is inside another repo. To start fresh there, run `git init "<scope-dir>"` before the init command; see [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init), which also covers the Git identity it needs.
 
 ### `tracked repository clone is missing`
 
@@ -642,6 +641,25 @@ Real directories are written instead of symlinks. Trade-off: re-run `skillshare 
 In Antigravity: **Settings → Customizations → Skill Custom Paths → "+ Add"**, then enter the **absolute** path to your skillshare source (e.g. `/Users/you/.config/skillshare/skills`). The `~` shorthand is not expanded, so a full path is required.
 
 Either way, restart Antigravity to reload skills.
+
+### Forge lost its settings, provider and skills after a sync {#forge-lost-settings}
+
+**Cause:** An earlier skillshare version created `~/forge`. Forge uses that folder instead of `~/.forge` whenever it exists. Nothing was deleted: your files are still in `~/.forge`.
+
+This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is. If you later move it to `~/.forge` with `forge config migrate`, do steps 2–4 before your next sync, or that sync may create `~/forge` again.
+
+**Solution:**
+
+1. Rename `~/forge`. Don't delete it: Forge may have saved newer conversations or logins there.
+2. In `~/.config/skillshare/config.yaml`, change the forgecode skills path from `~/forge/skills` to `~/.forge/skills`. It may be written with your full home path. If you skip this, the next sync creates `~/forge` again.
+3. If you share an `AGENTS.md` with Forge, also change its `path` under `extras` from `~/forge` to `~/.forge`.
+4. Sync again:
+
+```bash
+skillshare sync -g
+```
+
+If you changed a path under `extras`, also run `skillshare sync extras -g`.
 
 ### `skill name 'X' is defined in multiple places`
 

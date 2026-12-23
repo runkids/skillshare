@@ -83,6 +83,15 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 	}
 }
 
+func TestMetadataStore_GetByPath_RejectsUnrelatedRootEntry(t *testing.T) {
+	s := NewMetadataStore()
+	s.Set("guide", &MetadataEntry{Source: "vendor/guide"})
+
+	if got := s.GetByPath("team/guide"); got != nil {
+		t.Errorf("GetByPath(team/guide) borrowed the root entry: %v", got)
+	}
+}
+
 func TestMetadataStore_GetByPath_NilStore(t *testing.T) {
 	var s *MetadataStore // load failure can leave a nil store
 	if got := s.GetByPath("any/skill"); got != nil {
@@ -428,8 +437,7 @@ func TestMetadataStore_RefreshHashes_NoOp(t *testing.T) {
 	}
 }
 
-// The repair looks up the repo's own key only: the basename fallback of
-// GetByPath would hand it a different top-level item's entry.
+// Repair must not convert an untracked root install into a tracked repo.
 func TestRefreshTrackedRepoMetadata_LeavesBasenameSiblingAlone(t *testing.T) {
 	src := t.TempDir()
 	repo := filepath.Join(src, "org", "_team")

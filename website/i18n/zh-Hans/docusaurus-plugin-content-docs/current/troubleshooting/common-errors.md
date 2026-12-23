@@ -283,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这通常发生在你只改了 `git_root` 却没有搬动仓库时——切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这会发生在你编辑 `config.yaml` 中的 `git_root` 时，或者你对一个已经位于另一个仓库之内的目录（例如现有仓库在 `root` 时的 `skills`）运行 `skillshare init --git-root <scope>` 时：该命令不会在其中创建新仓库。切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解决方式：** 从错误信息给出的三个选项中选一个：
+**解决方式：** 把 `git_root` 改回去以保留历史，或建立全新仓库：
 ```bash
-# 在配置的 scope 上建立全新仓库（不保留历史）
-skillshare init --git-root <scope>
-
-# 把既有仓库搬过去，保留历史
-mv <old-scope>/.git <new-scope>/.git
-
-# 或继续使用既有仓库：把 config.yaml 的 git_root 改回去
+# 继续使用既有仓库，保留历史：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
+
+# 或在配置的 scope 上建立全新仓库（不保留历史）
+skillshare init --git-root <scope>
 ```
+
+当该 scope 目录位于另一个仓库之内时，错误信息不会给出 `skillshare init` 选项。要在那里建立全新仓库，请在 init 命令之前先运行 `git init "<scope-dir>"`；参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)，其中也说明了所需的 Git 身份。
 
 ### `tracked repository clone is missing`
 
@@ -605,6 +604,25 @@ skillshare sync --force
 在 Antigravity 中：**Settings → Customizations → Skill Custom Paths → "+ Add"**，然后输入 skillshare Source 的**绝对路径**（例如 `/Users/you/.config/skillshare/skills`）。`~` 缩写不会被展开，所以必须填写完整路径。
 
 无论用哪种方式，都要重启 Antigravity 以重新加载 Skill。
+
+### 同步后 Forge 的设置、provider 和 Skill 不见了 {#forge-lost-settings}
+
+**原因：** 较早版本的 skillshare 创建了 `~/forge`。只要这个文件夹存在，Forge 就会使用它，而不是 `~/.forge`。没有任何内容被删除，你的文件仍在 `~/.forge` 中。
+
+这只适用于 `~/forge` 由 skillshare 创建的情况。如果你的 Forge 一直使用 `~/forge`，请保持原样。如果你之后用 `forge config migrate` 把它迁移到 `~/.forge`，请在下次同步前完成第 2 至 4 步，否则那次同步可能会再次创建 `~/forge`。
+
+**解决方式：**
+
+1. 重命名 `~/forge`。不要删除它：Forge 可能已在其中保存了较新的对话或登录信息。
+2. 在 `~/.config/skillshare/config.yaml` 中，把 forgecode 的 skills 路径从 `~/forge/skills` 改为 `~/.forge/skills`。它可能写成包含主目录的完整路径。如果不改，下次同步会再次创建 `~/forge`。
+3. 如果你与 Forge 共享 `AGENTS.md`，还要把 `extras` 下对应的 `path` 从 `~/forge` 改为 `~/.forge`。
+4. 重新同步：
+
+```bash
+skillshare sync -g
+```
+
+如果改了 `extras` 下的路径，还要执行 `skillshare sync extras -g`。
 
 ### `skill name 'X' is defined in multiple places`
 

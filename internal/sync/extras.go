@@ -802,34 +802,45 @@ func withoutLinkedSources(managed map[string]bool, sourceDir, targetPath string)
 	return managed
 }
 
-// ManagedExtraTargetFiles lists the files a directory extra places in target,
-// after flatten and the output extension of the target's extension: the
-// managedFiles ClearExtraTarget takes for a copy-mode target.
-func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensionsDir string) (map[string]bool, error) {
+// ManagedExtraTargetFiles lists the files a directory extra placed in
+// targetPath, after flatten and the output extension of the target's extension:
+// the managedFiles ClearExtraTarget takes for a copy-mode target. A file under
+// one of those names counts only while it is what sync writes: an output the
+// manifest records or, without an extension, the content of the source. Any
+// other is in changed, as it may be the user's own, which sync skips.
+func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (managed map[string]bool, changed []string, err error) {
 	files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	outputExt := ""
 	if target.Extension != "" {
 		spec, err := ResolveExtensionSpec(target.Extension, extensionsDir)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if spec != nil {
 			outputExt = spec.OutputExt
 		}
 	}
 	seen := make(map[string]bool)
-	managed := make(map[string]bool)
+	managed = make(map[string]bool)
+	copies := loadCopyTracker(targetPath)
 	for _, rel := range files {
 		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
 		if !ok {
 			continue
 		}
-		managed[ApplyOutputExt(tgtRel, outputExt)] = true
+		tgtRel = ApplyOutputExt(tgtRel, outputExt)
+		tgtFile := filepath.Join(targetPath, tgtRel)
+		if info, err := os.Lstat(tgtFile); err == nil && !info.IsDir() &&
+			!copies.owns(tgtRel) && (target.Extension != "" || !contentEqual(filepath.Join(sourceDir, rel), tgtFile)) {
+			changed = append(changed, tgtRel)
+			continue
+		}
+		managed[tgtRel] = true
 	}
-	return managed, nil
+	return managed, changed, nil
 }
 
 // LinksTo reports whether link is a symlink to dir, comparing the link text

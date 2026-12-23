@@ -207,7 +207,7 @@ This means:
 - In symlink mode: Nothing is backed up (entire directory is a single symlink)
 - A target folder that is another tool's link (a dotfiles manager) is backed up from the directory it leads to; `restore` replaces that directory's contents and keeps the link
 
-If a target contains nothing but symlinks, no backup is created and `backup` reports nothing to do — an empty restore point is not useful.
+If a target contains nothing but symlinks, skillshare's own `.skillshare-manifest.json`, and OS files like `.DS_Store`, no backup is created and `backup` reports nothing to do — an empty restore point is not useful.
 
 ## Backups & Disk Space {#backups--disk-space}
 
