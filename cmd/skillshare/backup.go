@@ -33,23 +33,11 @@ func cmdBackup(args []string) error {
 
 	cwd, _ := os.Getwd()
 
-	// --delete works on either mode's snapshot folders, so it is handled
-	// before the project-mode restriction below.
-	for i := 0; i < len(args); i++ {
-		if args[i] == "--delete" {
-			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return fmt.Errorf("--delete requires a backup timestamp (see backup --list)")
-			}
-			applyModeLabel(mode)
-			return backupDelete(mode, cwd, args[i+1], hasFlag(args, "--dry-run") || hasFlag(args, "-n"))
-		}
-	}
-
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
 
 	start := time.Now()
-	var targetName string
+	var targetName, deleteTimestamp string
 	doList := false
 	doCleanup := false
 	dryRun := false
@@ -71,12 +59,28 @@ func cmdBackup(args []string) error {
 			}
 			i++
 			targetName = args[i]
+		case "--delete":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return fmt.Errorf("--delete requires a backup timestamp (see backup --list)")
+			}
+			i++
+			deleteTimestamp = args[i]
 		default:
 			if targetName != "" || strings.HasPrefix(args[i], "-") {
 				return unknownArg(args[i])
 			}
 			targetName = args[i]
 		}
+	}
+
+	// --delete works on either mode's snapshot folders, so it is handled
+	// before the project-mode restriction below.
+	if deleteTimestamp != "" {
+		if targetName != "" {
+			return fmt.Errorf("--delete removes the whole backup, not only %s; leave the target out", targetName)
+		}
+		applyModeLabel(mode)
+		return backupDelete(mode, cwd, deleteTimestamp, dryRun)
 	}
 
 	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {

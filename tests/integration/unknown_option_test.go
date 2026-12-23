@@ -20,6 +20,8 @@ func TestUnknownArguments_StopBeforeWriting(t *testing.T) {
 	claude, cursor := sb.CreateTarget("claude"), sb.CreateTarget("cursor")
 	config := "source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  cursor:\n    path: " + cursor + "\n"
 	sb.WriteConfig(config)
+	backup := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups", "2024-01-15_14-30-45")
+	sb.WriteFile(filepath.Join(backup, "claude", "demo", "SKILL.md"), "# Demo\n")
 
 	for _, tt := range []struct{ args, want string }{
 		{"sync --dryrun", "unknown option: --dryrun"},
@@ -36,6 +38,8 @@ func TestUnknownArguments_StopBeforeWriting(t *testing.T) {
 		{"collect agents claude --dryrun", "unknown option: --dryrun"},
 		{"backup claude --dryrun", "unknown option: --dryrun"},
 		{"backup --cleanup --dryrun", "unknown option: --dryrun"},
+		{"backup --delete 2024-01-15_14-30-45 --dryrun", "unknown option: --dryrun"},
+		{"backup --delete 2024-01-15_14-30-45 claude", "leave the target out"},
 		{"restore claude --dryrun", "unknown option: --dryrun"},
 		{"restore claude --from", "--from requires a value"},
 		{"target claude --mode copy --dryrun", "unknown option: --dryrun"},
@@ -47,6 +51,9 @@ func TestUnknownArguments_StopBeforeWriting(t *testing.T) {
 			r.AssertAnyOutputContains(t, tt.want)
 			if got := sb.ReadFile(sb.ConfigPath); got != config {
 				t.Fatalf("the config changed:\n%s", got)
+			}
+			if _, err := os.Stat(backup); err != nil {
+				t.Fatalf("the backup is gone: %v", err)
 			}
 			for _, dir := range []string{claude, cursor} {
 				if _, err := os.Lstat(filepath.Join(dir, "demo")); !os.IsNotExist(err) {
