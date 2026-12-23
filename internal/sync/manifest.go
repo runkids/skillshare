@@ -242,7 +242,25 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(targetPath, ManifestFile), data, 0644)
+	path := filepath.Join(targetPath, ManifestFile)
+	if utils.IsSymlinkOrJunction(path) {
+		return os.WriteFile(path, data, 0644) // through the user's link
+	}
+	// Replaced in one step: a manifest cut short by a full disk would lose the
+	// record of every managed skill.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".skillshare-manifest-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	err = errors.Join(err, tmp.Chmod(0644), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
 }
 
 // RemoveManifest deletes the manifest file from a target directory.
