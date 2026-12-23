@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+	"gopkg.in/yaml.v3"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -82,16 +83,18 @@ func MaxEntries() int {
 	return *limit
 }
 
+// configuredLimit reads only the log section. An existing config that cannot be
+// read or parsed, or is empty during a save, keeps all history.
 func configuredLimit() *int {
-	path := config.ReadOnlyConfigPath()
-	if cfg, err := config.LoadReadOnlyPath(path); err == nil {
-		return cfg.Log.MaxEntries
-	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	data, err := os.ReadFile(config.ReadOnlyConfigPath())
+	if os.IsNotExist(err) {
 		return nil
 	}
-	// Preserve history while an existing config cannot be read.
-	return new(int)
+	var cfg struct{ Log config.LogConfig }
+	if err != nil || len(bytes.TrimSpace(data)) == 0 || yaml.Unmarshal(data, &cfg) != nil {
+		return new(int)
+	}
+	return cfg.Log.MaxEntries
 }
 
 func logLock(path string) *flock.Flock {

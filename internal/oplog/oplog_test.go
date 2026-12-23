@@ -857,11 +857,14 @@ func TestMaxEntriesUnavailableConfig(t *testing.T) {
 	if got := MaxEntries(); got != config.DefaultLogMaxEntries {
 		t.Fatalf("missing config: got %d", got)
 	}
-	if err := os.WriteFile(path, []byte("log: ["), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if got := MaxEntries(); got != 0 {
-		t.Fatalf("malformed config: got %d, want unlimited", got)
+	// An empty file is what a reader sees while a save is rewriting the config.
+	for _, data := range []string{"log: [", ""} {
+		if err := os.WriteFile(path, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if got := MaxEntries(); got != 0 {
+			t.Fatalf("config %q: got %d, want unlimited", data, got)
+		}
 	}
 }
 
