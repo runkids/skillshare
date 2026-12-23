@@ -8,9 +8,45 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/testutil"
 )
+
+func TestBackup_Agents_ExplicitTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectDir := setupProjectWithAgents(t, sb)
+	sb.WriteConfig(agentExtensionConfig(sb, createAgentTarget(t, sb, "claude"), `
+  mytool:
+    path: `+sb.CreateTarget("mytool")+`
+`))
+	sb.WriteProjectConfig(projectDir, `targets:
+  - claude
+  - name: mytool
+    path: .mytool/skills
+`)
+
+	for _, args := range [][]string{{"missing"}, {"--target", "missing"}, {"missing", "--dry-run"}} {
+		global := sb.RunCLI(append([]string{"backup", "agents"}, args...)...)
+		project := sb.RunCLIInDir(projectDir, append([]string{"backup", "-p", "agents"}, args...)...)
+		for _, result := range []*testutil.Result{global, project} {
+			result.AssertExitCode(t, 1)
+			result.AssertAnyOutputContains(t, "target 'missing' not found")
+		}
+	}
+
+	for _, result := range []*testutil.Result{
+		sb.RunCLI("backup", "agents", "mytool"),
+		sb.RunCLIInDir(projectDir, "backup", "-p", "agents", "mytool"),
+		sb.RunCLI("backup", "agents", "claude"),
+		sb.RunCLIInDir(projectDir, "backup", "-p", "agents", "claude"),
+	} {
+		result.AssertSuccess(t)
+		result.AssertAnyOutputContains(t, "Nothing to back up")
+	}
+}
 
 func TestBackup_Agents_CreatesBackup(t *testing.T) {
 	sb := testutil.NewSandbox(t)
@@ -443,4 +479,50 @@ func TestBackup_FailsAndLogsErrorWhenBackupDirObstructed(t *testing.T) {
 		res.AssertFailure(t)
 		res.AssertAnyOutputContains(t, "1 failed")
 	})
+}
+
+func TestRestore_Agents_DryRun(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			dir, backups, _, local := setupJSONBackup(t, sb, mode == "-p")
+
+			preview := func(flags ...string) *testutil.Result {
+				args := []string{"restore", "agents", "claude", mode, "--dry-run"}
+				return sb.RunCLIInDir(dir, append(args, flags...)...)
+			}
+			result := preview("--force")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "no backup found for target 'claude-agents'")
+
+			const older = "2025-01-01_00-00-00"
+			const latest = "2025-01-02_00-00-00"
+			for _, stamp := range []string{older, latest} {
+				sb.WriteFile(filepath.Join(backups, stamp, "claude-agents", filepath.Base(local)), stamp)
+			}
+			past := time.Now().Add(-time.Hour)
+			if err := os.Chtimes(filepath.Join(backups, older), past, past); err != nil {
+				t.Fatal(err)
+			}
+
+			result = preview("--force", "--from", "2025-01-03_00-00-00")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "backup not found")
+			result = preview()
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "destination is not empty")
+
+			result = preview("--force")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "Would restore claude-agents from the latest backup, "+latest)
+			result = preview("--force", "--from", older)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "Would restore claude-agents from backup "+older)
+			if got := sb.ReadFile(local); got != backupLocalText {
+				t.Fatalf("preview changed local agent to %q", got)
+			}
+		})
+	}
 }

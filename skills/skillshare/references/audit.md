@@ -144,7 +144,7 @@ skillshare audit rules init                     # Create starter audit-rules.yam
 
 Unknown ids and patterns are refused. Checks without a rule of their own (`tier-*`, `cross-skill-*`, `dataflow-taint`) have a fixed severity.
 
-Audit exits `0` when findings are below the threshold, `1` for threshold findings, and `2` for execution, usage, configuration, or scan errors. Scan errors take precedence over findings. With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
+Audit exits `0` when findings are below the threshold, `1` for threshold findings, and `2` for execution, usage, configuration, or scan errors. Scan errors take precedence over findings; every report then names what was not scanned (JSON `summary.scanFailures`), and the risk is `unknown` instead of `clean`. With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
 
 ## Custom Audit Rules
 

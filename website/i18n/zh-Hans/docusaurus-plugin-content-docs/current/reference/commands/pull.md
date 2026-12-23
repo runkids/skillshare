@@ -107,6 +107,8 @@ skillshare push
 skillshare sync
 ```
 
+手动合并时也必须解决 `.metadata.json` 的冲突，所以它发生冲突时也会被列出。在该文件无法读取期间（例如提交时留下了冲突标记），`install`、`update`、`check` 和 `uninstall` 会停止并指出该文件，而不会替换其中的记录。
+
 ## 首次拉取且已有 Skills
 
 在首次拉取时（尚未有 upstream），如果本地 repository 已经有内容（任何目录，或 `.gitignore` 以外任何已跟踪或未被忽略的文件），
