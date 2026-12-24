@@ -313,6 +313,9 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 		case "--dry-run", "-n":
 			opts.dryRun = true
 		default:
+			if opts.name != "" || strings.HasPrefix(arg, "-") {
+				return nil, unknownArg(arg)
+			}
 			opts.name = arg
 		}
 	}
@@ -347,7 +350,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
+		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -369,7 +372,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 			continue
 		}
 		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {

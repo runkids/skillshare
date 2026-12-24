@@ -131,7 +131,7 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
 			func() error { return reconcileRestoredSkills(mode, cwd) })
 	}
 
@@ -220,6 +220,12 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 		if err := uninstall.Restore(entry, destDir, follow, nil); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
+		}
+		if mode != modeProject {
+			if err := uninstall.IgnoreRestoredRepos(destDir, entry.Name); err != nil {
+				logTrashOp(cfgPath, "restore", 0, name, start, err)
+				return err
+			}
 		}
 		if err := reconcileRestoredSkills(mode, cwd); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)

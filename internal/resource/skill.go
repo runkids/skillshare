@@ -34,7 +34,8 @@ func (k SkillKind) Discover(sourceDir string) ([]DiscoveredResource, error) {
 			return nil
 		}
 
-		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) {
+		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) ||
+			sourcewalk.SkipStagingDir(walkRoot, path, info) {
 			return filepath.SkipDir
 		}
 

@@ -341,6 +341,8 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 | `1` | 存在一个或多个达到或超过当前阈值的发现结果，且没有扫描错误 |
 | `2` | 审计执行、用法或配置错误，包括扫描失败 |
 
+扫描失败时，每种报告都会列出未扫描的对象和原因：Markdown 在 **Not Scanned** 下，JSON 在 `summary.scanFailures` 中，SARIF 则是一条 `executionSuccessful: false` 的 invocation。除非其他 findings 决定了风险，否则风险为 `unknown`，而不是 `clean`。
+
 使用 `--respect-accepted` 时，先前用 `--force` 接受的 findings 不计入 `1`。拒绝大型扫描确认会以 `0` 退出，不执行扫描。从 `list` 启动的审计使用相同的退出码。
 
 扫描错误优先于发现结果；有可用结果时仍会输出部分结构化报告。

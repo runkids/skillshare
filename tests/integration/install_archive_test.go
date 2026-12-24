@@ -106,6 +106,7 @@ func init() {
 			file := filepath.Join(source, "legal", "custom", "SKILL.md")
 			sb.WriteFile(file, "# Local edit")
 			run("update", "--all", "--json").AssertSuccess(t)
+			run("update", "legal/custom", "legal/other", "--json").AssertSuccess(t)
 			if got := sb.ReadFile(file); got != "# Local edit" {
 				t.Fatalf("bulk update overwrote local edits: %s", got)
 			}
