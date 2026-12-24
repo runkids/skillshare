@@ -271,7 +271,7 @@ func wouldDropSkills(dest, incoming string) (bool, error) {
 	rootSkill := HasSkillFile(dest)
 	for _, child := range skills {
 		top, _, _ := strings.Cut(child.RelPath, "/")
-		if !(rootSkill && (sourcewalk.TargetDotDirs[top] || HasSkillFile(filepath.Join(incoming, child.RelPath)))) {
+		if !rootSkill || (!sourcewalk.TargetDotDirs[top] && !HasSkillFile(filepath.Join(incoming, child.RelPath))) {
 			return true, nil
 		}
 	}
