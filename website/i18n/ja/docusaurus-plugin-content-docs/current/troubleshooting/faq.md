@@ -172,7 +172,7 @@ trash コマンドには `-p` フラグを使用してください。
 | **場所** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **トリガー** | `sync`、`target remove` | `uninstall` |
 | **復元方法** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動クリーンアップ** | 手動（`backup --cleanup`） | 7日 |
+| **自動クリーンアップ** | 毎回の `sync` の後（10 個のスナップショット、30 日、500 MB） | 7日 |
 
 これらは補完関係にあります — backup は Sync の変更から Target を保護し、trash は誤削除から
 Source の Skill を保護します。
@@ -436,7 +436,7 @@ ignore:
 
 ### バックアップはどのくらいの期間保持されますか？
 
-デフォルトでは無期限です。以下でクリーンアップしてください。
+`sync` のたびに、直近 10 個のスナップショットを残し、30 日を過ぎたものを削除し、合計サイズを 500 MB までに抑えます。最新のスナップショットは常に保持されます。上限の変更方法は [`backup` コマンド](/docs/reference/commands/backup)を参照してください。今すぐクリーンアップするには次を実行します。
 ```bash
 skillshare backup --cleanup
 ```

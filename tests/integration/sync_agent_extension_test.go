@@ -57,6 +57,28 @@ func TestSync_AgentsExtension_TransformsAndRenames(t *testing.T) {
 	}
 }
 
+func TestTargetList_AgentsExtension_CountsLocalAgents(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{"notes.md": "body"})
+	agentsPath := createAgentTarget(t, sb, "claude")
+	ext := writeAgentExtension(t, sb, "identity", "run: [\"tr\", \"a-z\", \"a-z\"]\n")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      mode: copy\n      extension: "+ext+"\n"))
+	sb.WriteFile(filepath.Join(agentsPath, "own.md"), "body")
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+
+	res := sb.RunCLI("target", "list", "--json")
+	res.AssertSuccess(t)
+	if !strings.Contains(res.Stdout, `"agentLinkedCount": 1`) || !strings.Contains(res.Stdout, `"agentLocalCount": 1`) {
+		t.Errorf("expected one managed and one local agent, got:\n%s", res.Stdout)
+	}
+	detail := sb.RunCLI("target", "claude")
+	detail.AssertSuccess(t)
+	detail.AssertOutputContains(t, "1 local")
+}
+
 // Refs #391: status compared extension outputs against the source name and
 // content, so every converted agent counted as missing.
 func TestStatus_AgentsExtension_CountsConvertedOutputs(t *testing.T) {

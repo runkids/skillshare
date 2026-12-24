@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # 預設 500
 ```
 
-最新的快照永遠會被保留，即使它單獨就超過大小上限——你永遠不會失去可回復的還原點。
+最新的快照永遠會被保留，即使它已超過 30 天，或單獨就超過大小上限——你永遠不會失去可回復的還原點。同一次 `sync` 的所有 target 備份都放在同一個快照裡，所以在取代檔案之前，這些限制不會先刪掉其中一部分。
 
 這項策略會在每次 `sync` 後自動執行，所以 `--cleanup` 只在需要時手動觸發即可。
 
@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # From the project's .
 
 ### 檔案歷史 {#file-history}
 
-skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，在 dashboard 編輯器中儲存的 `config.yaml`，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。
+skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，在 dashboard 編輯器中儲存的 `config.yaml`，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。`sync extras --force` 取代的本機檔案也會以同樣方式儲存。
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -135,6 +135,7 @@ reason 說明 skillshare 當時正要做什麼：
 | `history` | `collect` | 把 target 的改動收進共用檔案 |
 | `history` | `attach` | 第一次接上時被共用檔案取代 |
 | `history` | `restore` | 還原較舊的版本 |
+| `history` | `pull` | `init` 以所連接 repo 中的檔案取代它 |
 | `history` | `migrate` | 同步儲存設定時，移除 0.23.0 淘汰的 MCP 設定。請參閱[從 0.22 升級 Pi](/docs/reference/commands/mcp#pi-migration) |
 | `drift` | `overwrite` | 你直接修改了檔案，並選擇 **覆蓋** |
 | `drift` | `mode` | 切換該位置的模式 |
@@ -199,6 +200,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 - target 中的一般檔案與目錄會被備份
 - merge 模式 target 中的 per-skill symlinks 會**被略過**——它們指向你的 source，而 source 本身就是唯一的 source of truth，已經很安全。`skillshare sync` 會重新建立這些 symlinks
+- 其他連結（例如你自己指向工作資料夾中 skill 的連結，或本機 skill 內部的連結）會**以連結形式**保留。連結指向的檔案不會被複製，`restore` 會重新建立這些連結
 
 也就是說：
 - 在 merge 模式下：只有本機（非 symlink）的 skills 會被備份。已同步的 skills 存在於 source 中
@@ -206,7 +208,7 @@ reason 說明 skillshare 當時正要做什麼：
 - 在 symlink 模式下：不會備份任何東西（整個目錄是單一 symlink）
 - 如果 target 資料夾是另一個工具的連結（dotfiles manager），會從它指向的目錄備份；`restore` 會取代該目錄的內容並保留連結
 
-如果 target 內只有 symlinks，就不會建立備份，`backup` 會回報沒有需要處理的內容——一個空的還原點沒有意義。
+如果 target 內只有 symlinks、skillshare 自己的 `.skillshare-manifest.json` 和 `.DS_Store` 等系統檔案，就不會建立備份，`backup` 會回報沒有需要處理的內容——一個空的還原點沒有意義。
 
 ## 備份與磁碟空間 {#backups--disk-space}
 
@@ -216,7 +218,7 @@ reason 說明 skillshare 當時正要做什麼：
 |-----------|-------|------------------|
 | source 中的 `.gitignore` | 僅 Git | Git 追蹤哪些內容。被忽略的檔案仍然存在於磁碟上 |
 | `config.yaml` 中的 `ignore:` | `sync` | `sync` 會把哪些檔案複製進 targets（主要用於 copy 模式）。參見 [sync](/docs/reference/commands/sync) |
-| Backup | Snapshot | 僅限本機 target 內容——symlinks（因此也包括 source 中的產物）都會被排除 |
+| Backup | Snapshot | 僅限本機 target 內容——不會追蹤 symlinks，因此 source 中的產物會被排除 |
 
 因為 symlink 的 skill 不會被追蹤展開，存在於 source skill 內的大型產物（model weights、`.venv`、瀏覽器 profile、媒體檔案）**永遠不會**被複製進快照，無論 `.gitignore` 或 `ignore:` 是否有提到它們。
 
