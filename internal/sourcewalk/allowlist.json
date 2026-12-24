@@ -1,13 +1,5 @@
 [
   {
-    "file": "cmd/skillshare/backup.go",
-    "function": "previewBackup",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Preview installed target contents"
-  },
-  {
     "file": "cmd/skillshare/diff.go",
     "function": "collectCopyDiff",
     "callee": "os.ReadDir",
@@ -134,6 +126,14 @@
     "root": "path",
     "reason": "agents",
     "note": "Detect existing agent target content"
+  },
+  {
+    "file": "cmd/skillshare/init_apply.go",
+    "function": "holdsGit",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Look for a Git checkout in one tool's skill folder"
   },
   {
     "file": "cmd/skillshare/init_apply.go",
@@ -305,6 +305,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "HasLocalContent",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath + string(filepath.Separator)",
+    "reason": "target",
+    "note": "Inspect target before creating snapshot"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListInDir",
     "callee": "os.ReadDir",
     "root": "backupDir",
@@ -345,19 +353,11 @@
   },
   {
     "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "stagingPath",
+    "function": "sameTree",
+    "callee": "filepath.WalkDir",
+    "root": "root",
     "reason": "backup",
-    "note": "Inspect staged snapshot"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Inspect target before creating snapshot"
+    "note": "Compare two snapshots of one second"
   },
   {
     "file": "internal/backup/backup.go",
@@ -465,7 +465,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",
@@ -945,7 +945,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirMaxMtimeWithIgnore",
+    "function": "DirStampWithIgnore",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -966,6 +966,14 @@
     "root": "dir",
     "reason": "target",
     "note": "List target extension overlay directories"
+  },
+  {
+    "file": "internal/sync/extras_backup.go",
+    "function": "backupExtraFolder",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Save the files of a folder that force replaces"
   },
   {
     "file": "internal/sync/extras.go",
@@ -1054,6 +1062,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/source_folder.go",
+    "function": "checkSourceApart",
+    "callee": "filepath.WalkDir",
+    "root": "source",
+    "reason": "safety",
+    "note": "Find raw source links into a target folder before a link replaces it"
   },
   {
     "file": "internal/sync/skills_off.go",

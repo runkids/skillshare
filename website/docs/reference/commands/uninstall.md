@@ -134,19 +134,10 @@ Running `skillshare uninstall *` without quotes causes your shell to expand `*` 
 
 ## Group Removal
 
-When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and lists the contained skills before asking for confirmation:
+When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and shows its path and the number of skills it holds before asking for confirmation:
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -163,7 +154,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-When group removal is applied (including auto-detected directory groups), each removed member is also removed from the managed `skills:` list in config (`~/.config/skillshare/config.yaml` or `.skillshare/config.yaml` in project mode).
+A folder installed as one unit, such as a local folder of several skills (`skillshare install ./pack --into team`), counts as one item unless it contains a tracked repo. `--group team` lists and removes `team/pack` with everything in it, and `skillshare trash restore team/pack` brings it all back.
+
+When group removal is applied (including auto-detected directory groups), each removed member also loses its install record in `.metadata.json` and, in project mode, its entry in the `skills:` list of `.skillshare/config.yaml`.
 
 You can combine positional names with `--group`, and even use `-G` multiple times:
 
@@ -191,7 +184,7 @@ When several names, a glob, `--group` or `--all` are given, the bundle's skills 
 
 For existing checkouts (including links to Git checkouts):
 
-- Checks for uncommitted changes (use `--force` to override)
+- Checks for uncommitted changes (use `--force` to override), also when you select a folder above the repo or use `--all`. The whole folder then stays
 - Fails with `failed to check git status` when skillshare cannot read the repo's git status; other items in the batch are still removed, and `--force` skips the check
 - Automatically removes the entry from `.gitignore`
 - The `_` prefix is optional when uninstalling
@@ -341,12 +334,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent Support
 
-Use `--kind agent` to uninstall agents instead of skills:
+Use `uninstall agents` to uninstall agents instead of skills:
 
 ```bash
-skillshare uninstall --kind agent tutor              # Remove an agent
-skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
-skillshare uninstall --kind agent --all               # Remove all agents
+skillshare uninstall agents tutor              # Remove an agent
+skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name always selects that agent, even a disabled one; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.

@@ -41,6 +41,18 @@ func TestEstimateTokens_WideRunesCostOneEach(t *testing.T) {
 	}
 }
 
+func TestTargetSkills_SymlinkBeforeFirstSyncCountsDisabled(t *testing.T) {
+	target := skillTarget(filepath.Join(t.TempDir(), "skills"), "symlink")
+	discovered := []DiscoveredSkill{{FlatName: "off", Disabled: true}}
+	got, err := TargetSkills("claude", target, "merge", t.TempDir(), discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !namesOf(got)["off"].Disabled {
+		t.Fatalf("want disabled skill before first sync, got %+v", got)
+	}
+}
+
 func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 	src := t.TempDir()
 	writeAnalyzeSkill(t, src, "kept", "body")

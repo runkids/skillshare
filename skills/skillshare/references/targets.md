@@ -243,7 +243,8 @@ below DIR (`.git` folder or worktree `.git` file) as an ordinary project with th
 settings. Hidden folders below DIR, `node_modules` and links are skipped; missing or
 unreadable folders are skipped with a warning. It only adds:
 registered folders (root included) are `kept` or, with different settings, `skipped`;
-checkouts with their own `.skillshare/` are `skipped`. A name clash names the checkout
+checkouts with their own `.skillshare/` are `skipped` (`skip`: `own-config`, or
+`still-registered` if already registered: sync still writes to them). A name clash names the checkout
 from its path (`.worktrees/app-a` → `worktrees-app-a`). JSON adds a `scan` array of
 `root`, `path` (`.` for the root), `name`, `result`, and for a skipped folder
 `skip` and `reason`; with `--sync`, each row's `sync` and `error`. Rerun it after a new clone or worktree.

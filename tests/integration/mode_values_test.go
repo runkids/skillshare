@@ -31,7 +31,7 @@ func TestModeFlagsInOptionValues(t *testing.T) {
 		{"uninstall", []string{"uninstall", "--group"}, "group '-p' not found", false},
 		{"analyze", []string{"analyze", "--filter"}, "No skills to analyze", true},
 		{"search", []string{"search", "--limit"}, "--limit must be a positive number", false},
-		{"log", []string{"log", "--tail"}, "No operations log entries", true},
+		{"log", []string{"log", "--tail"}, "invalid --tail value \"-p\"", false},
 		{"backup", []string{"backup", "--target"}, "target '-p' not found", false},
 		{"restore", []string{"restore", "--from"}, "usage: skillshare restore", false},
 		{"init", []string{"init", "--mode"}, "invalid --mode value \"-p\"", false},
