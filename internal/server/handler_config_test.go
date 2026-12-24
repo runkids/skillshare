@@ -146,6 +146,12 @@ func TestHandlePutConfig_Revision(t *testing.T) {
 				if err := os.Symlink(path, s.configPath()); err != nil {
 					t.Fatal(err)
 				}
+				// The save resolves the whole path, and macOS links its temporary folder.
+				resolved, err := filepath.EvalSymlinks(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				path = resolved
 			}
 			original, err := os.ReadFile(path)
 			if err != nil {
