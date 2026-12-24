@@ -797,7 +797,8 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		if err := agentUpdateError(0, unchecked); err != nil || opts.jsonOutput {
 			return finish(items, err)
 		}
-		ui.Done(ui.MarkOK, "All "+scope.noun+" are up to date", time.Since(start))
+		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified))
+		ui.Done(mark, msg, time.Since(start))
 		return nil
 	}
 
@@ -850,6 +851,15 @@ func agentUpdateError(failed, unchecked int) error {
 		return nil
 	}
 	return errors.New(strings.Join(parts, "; "))
+}
+
+// agentUpdateNoChangesSummary returns the closing mark and message when no
+// agents can be updated, avoiding "up to date" if modified agents were skipped.
+func agentUpdateNoChangesSummary(noun string, modifiedCount int) (string, string) {
+	if modifiedCount > 0 {
+		return ui.MarkWarn, fmt.Sprintf("No %s updated (%s skipped due to local changes)", noun, plural(modifiedCount, "agent"))
+	}
+	return ui.MarkOK, "All " + noun + " are up to date"
 }
 
 // printModifiedAgents lists agents with an upstream update that update
