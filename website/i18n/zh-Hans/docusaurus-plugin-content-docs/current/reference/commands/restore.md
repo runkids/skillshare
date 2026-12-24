@@ -137,7 +137,7 @@ skillshare restore --all claude -p                     # 仅 project agents
 skillshare restore --all claude                        # 一次性恢复 skills + agents
 ```
 
-使用 `--all -g` 时，如果缺少 agent 路径或 agent 备份，则视为没有可恢复的 agents，skills 仍会照常恢复。如果某个已配置的 skills target 与 agent 备份同名（例如 `claude-agents`），global agent 恢复会拒绝这个有歧义的条目并报错。
+使用 `--all -g` 时，如果 skills 或 agents 其中一方没有备份，会显示该方没有可恢复的内容，另一方仍会照常恢复。例如，只包含已同步 skills 链接的 target 没有 skills 备份。只有两者都没有备份时，命令才会失败。如果某个已配置的 skills target 与 agent 备份同名（例如 `claude-agents`），global agent 恢复会拒绝这个有歧义的条目并报错。
 
 在 project mode 下，restore——与 backup 一样——只对 agents 起作用。请使用 `agents` 或 `--all`。两者都省略时会报错：
 

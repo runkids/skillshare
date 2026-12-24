@@ -559,6 +559,39 @@ func TestRestore_All_NoAgents(t *testing.T) {
 	}
 }
 
+// A target whose skills are all synced links has only its agents backed up.
+func TestRestore_All_NoSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	_, agents := setupClaudeBackupTargets(t, sb)
+	agent := filepath.Join(agents, "helper.md")
+	sb.WriteFile(agent, "# Changed")
+
+	none := sb.RunCLI("restore", "--all", "claude", "-g", "--force")
+	none.AssertFailure(t)
+	none.AssertAnyOutputContains(t, "no backup found for target 'claude'")
+
+	const ts = "2024-01-01_12-00-00"
+	sb.WriteFile(filepath.Join(sb.Home, ".local", "share", "skillshare", "backups", ts, "claude-agents", "helper.md"), "# Saved")
+	for _, extra := range [][]string{nil, {"--from", ts}} {
+		sb.WriteFile(agent, "# Changed")
+		args := append([]string{"restore", "--all", "claude", "-g", "--force"}, extra...)
+		preview := sb.RunCLI(append(args, "--dry-run")...)
+		preview.AssertSuccess(t)
+		preview.AssertAnyOutputContains(t, "Skills for claude: nothing to restore")
+		preview.AssertAnyOutputContains(t, "Would restore claude-agents")
+		result := sb.RunCLI(args...)
+		result.AssertSuccess(t)
+		result.AssertAnyOutputContains(t, "Skills for claude: nothing to restore")
+		if sb.ReadFile(agent) != "# Saved" {
+			t.Error("agents were not restored")
+		}
+		assertBackupCommandStatus(t, sb, "restore", "ok")
+	}
+	sb.RunCLI("restore", "claude", "-g", "--force").AssertFailure(t)
+	sb.RunCLI("restore", "--all", "claude", "-g", "--force", "--from", "2023-01-01_12-00-00").AssertFailure(t)
+}
+
 func TestRestore_All_Collision(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
