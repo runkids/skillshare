@@ -353,11 +353,12 @@ func targetInfoProject(name string, args []string, root string) error {
 	if filterOpts.hasUpdates() {
 		start := time.Now()
 		entry := &cfg.Targets[targetIdx]
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := entry.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -385,6 +386,7 @@ func targetInfoProject(name string, args []string, root string) error {
 			ac := entry.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -403,7 +405,7 @@ func targetInfoProject(name string, args []string, root string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{
