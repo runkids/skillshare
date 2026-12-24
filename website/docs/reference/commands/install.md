@@ -246,7 +246,7 @@ skillshare install -p    # Install all remote skills from project config
 skillshare sync
 ```
 
-Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin.
+Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. Even then, a skill you edited, a repo with commits of your own, and a folder without an install record, such as a skill you wrote, are only replaced with `--force`; see [Lockfile](/docs/understand/project-skills#lockfile). This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin.
 
 :::tip push/pull vs install from config
 `push`/`pull` syncs actual skill **files** via git. `install` from config re-downloads from **source URLs**. They're complementary — see [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) for when to use which.
@@ -261,9 +261,10 @@ With `-p`, `--frozen` turns the no-argument install into a check against `.skill
 - has no lock entry, or its entry was made for another source;
 - has an entry without a full commit SHA, so it cannot be verified;
 - is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has the name of a folder without an install record, such as a skill you wrote. Rename the folder, or replace it with `skillshare install -p --force`;
 - has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
 
-A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such. If one cannot be installed, the command also exits 1 and reports it separately from lock mismatches.
 
 ```bash
 skillshare install -p --frozen
@@ -272,7 +273,7 @@ skillshare check -p --exit-code
 
 The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
 
-With `--json`, `failed` also lists the mismatched skills, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+With `--json`, `failed` also lists skills that mismatch or fail to install, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
 
 ## Project Mode
 
@@ -404,7 +405,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch exits 1 and its skills are listed in `failed`, even when others match.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {

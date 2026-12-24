@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/testutil"
 	"skillshare/internal/utils"
 )
 
@@ -336,5 +337,50 @@ func TestCheckAgents_TrackedRepoComparedAtItsBranch(t *testing.T) {
 	EnrichAgentResultsWithRemote(results, nil, install.ParseOptions{})
 	if len(results) != 1 || results[0].Status != "error" || results[0].Message != "checked out dev, tracking main" {
 		t.Fatalf("expected the off-branch agent repo reported, got %+v", results)
+	}
+}
+
+// Issue 1478: every agent of a tracked repo ran the same Git commands again.
+func TestCheckAgents_ReadsTrackedRepoOnce(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "_team")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(names ...string) {
+		for _, name := range names {
+			if err := os.WriteFile(filepath.Join(repo, name+".md"), []byte("# "+name), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		testutil.RunGit(t, repo, "add", "-A")
+		testutil.RunGit(t, repo, "commit", "-m", "agents")
+	}
+	testutil.RunGit(t, repo, "init")
+	testutil.ConfigureGitUser(t, repo)
+	testutil.RunGit(t, repo, "remote", "add", "origin", "https://example.com/team.git")
+	commands := func() (int, []AgentCheckResult) {
+		trace := filepath.Join(t.TempDir(), "trace")
+		t.Setenv("GIT_TRACE", trace)
+		results := CheckAgents(dir)
+		t.Setenv("GIT_TRACE", "")
+		data, _ := os.ReadFile(trace)
+		return strings.Count(string(data), "\n"), results
+	}
+
+	write("a")
+	one, _ := commands()
+	write("b", "c")
+	three, results := commands()
+	if one == 0 || three != one {
+		t.Errorf("%d Git trace lines for 1 agent, %d for 3; want the same", one, three)
+	}
+	if len(results) != 3 {
+		t.Fatalf("results = %+v", results)
+	}
+	for i, name := range []string{"_team/a", "_team/b", "_team/c"} {
+		if r := results[i]; r.Name != name || r.Status != "up_to_date" || r.RepoURL != "https://example.com/team.git" || r.Version == "" {
+			t.Errorf("result %d = %+v, want %s up to date", i, r, name)
+		}
 	}
 }

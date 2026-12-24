@@ -237,7 +237,7 @@ Skills · project
 ```
 
 Project list 使用与 global list 相同的视觉格式，标题中带有 `· project` 标签。Skills 按目录分组，
-并分类为 `local`（无 metadata）或按来源 URL（remote）分类。
+并分类为 `local`（本地创建或从本地路径安装）或按来源 URL（remote）分类。
 
 ## 选项
 
@@ -287,6 +287,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | Label | Meaning |
 |-------|---------|
 | `local` | Created locally, no metadata |
+| `./my-skill` | Installed from a local path; counts as `local` |
 | `github.com/...` | Installed from GitHub |
 | `tracked: <repo>` | Part of a tracked repository |
 | `[disabled]` | Skill is excluded via `.skillignore` (see [enable/disable](./enable.md)) |

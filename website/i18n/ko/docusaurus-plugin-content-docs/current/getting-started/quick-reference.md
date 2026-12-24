@@ -63,7 +63,7 @@ skillshare 명령 치트시트입니다.
 | `list agents` | 설치된 Agent 목록 표시 |
 | `install <source> --kind agent` | 리포지터리에서 Agent만 설치 |
 | `install <source> -a <name>` | 이름으로 특정 Agent 설치 |
-| `uninstall --kind agent <name>` | Agent 제거 |
+| `uninstall agents <name>` | Agent 제거 |
 | `sync agents` | Agent만 Target에 Sync |
 | `check agents` | Agent 업데이트 확인 |
 | `audit agents` | Agent 보안 스캔 |
