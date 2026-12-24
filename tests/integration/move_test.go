@@ -173,6 +173,75 @@ func TestMove_RequiresNameAndDestination(t *testing.T) {
 	result.AssertAnyOutputContains(t, "skillshare move <skill|folder>... <dest-folder>")
 }
 
+// Issue 1430: moving a disabled skill to the root also disabled its namesake in
+// another folder, and sync pruned that link.
+func TestMove_DisabledSkillToRootKeepsNamesakeEnabled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	for _, rel := range []string{"one/alpha", "two/alpha"} {
+		sb.CreateNestedSkill(rel, map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	}
+
+	for _, args := range [][]string{{"disable", "one/alpha"}, {"move", "one/alpha", "."}, {"sync"}} {
+		sb.RunCLI(args...).AssertSuccess(t)
+	}
+	if !sb.FileExists(filepath.Join(target, "two__alpha")) || sb.FileExists(filepath.Join(target, "alpha")) {
+		t.Error("only the moved skill should stay disabled")
+	}
+
+	sb.RunCLI("enable", "alpha").AssertSuccess(t)
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(target, "alpha")) {
+		t.Error("enable did not undo the rule that followed the skill")
+	}
+}
+
+// The rule of a folder that moves to the top level gets a "/", and enable finds
+// it by the folder's name.
+func TestMove_DisabledFolderToRootCanBeEnabled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.CreateNestedSkill("team/docs/notes", map[string]string{"SKILL.md": "---\nname: notes\n---\n# Notes"})
+	sb.RunCLI("disable", "team/docs").AssertSuccess(t)
+	sb.RunCLI("move", "team/docs", ".").AssertSuccess(t)
+
+	preview := sb.RunCLI("enable", "docs", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "/docs     would be removed")
+	jsonPreview := sb.RunCLI("enable", "docs", "--dry-run", "--json")
+	jsonPreview.AssertSuccess(t)
+	jsonPreview.AssertOutputContains(t, `"updated": 1`)
+
+	enabled := sb.RunCLI("enable", "docs")
+	enabled.AssertSuccess(t)
+	enabled.AssertOutputContains(t, "/docs     removed from .skillignore")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(target, "docs__notes")) {
+		t.Error("the skill in the folder is still disabled")
+	}
+	sb.RunCLI("enable", "docs").AssertOutputContains(t, "not disabled")
+}
+
+// A folder between the moved one and its skills can also be the path of a skill
+// that is declared but not installed yet; its declaration is not ours to drop.
+func TestMoveProject_KeepsDeclarationOfUninstalledSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "team", "docs", "notes", "SKILL.md"), "---\nname: notes\n---\n")
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	sb.WriteFile(config, "targets:\n  - claude\nskills:\n  - name: docs\n    group: team\n    source: github.com/example/repo/docs\n")
+
+	sb.RunCLIInDir(root, "move", "team", "archive", "-p").AssertSuccess(t)
+	if data := sb.ReadFile(config); !strings.Contains(data, "github.com/example/repo/docs") {
+		t.Errorf("the declaration is gone:\n%s", data)
+	}
+}
+
 func TestMoveProject_CarriesPinGroupAndGitignore(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -324,4 +393,20 @@ func TestInstallInto_BatchDryRunRefusesLikeTheInstall(t *testing.T) {
 
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "dest_is_skill")
+}
+
+func TestMove_InheritedSymlinkModeAllowsFlatNameCollision(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nmode: symlink\ntargets:\n  claude:\n    path: " + target + "\n")
+	for _, name := range []string{"team__notes", "notes"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n# Notes"})
+	}
+
+	sb.RunCLI("move", "notes", "team", "-g", "--dry-run").AssertSuccess(t)
+	sb.RunCLI("move", "notes", "team", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "team", "notes", "SKILL.md")) {
+		t.Fatal("notes did not move on disk")
+	}
 }

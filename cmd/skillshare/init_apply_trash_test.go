@@ -48,6 +48,19 @@ func TestReplaceIdenticalCopiesMovesCopiesToTrash(t *testing.T) {
 	}
 }
 
+// With `init --source ~/.claude/skills` the target folder is the source, so
+// every skill matches itself. None of them is a copy.
+func TestReplaceIdenticalCopiesKeepsTheSourceItself(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	skills[0].SourcePath = filepath.Join(tgt, "alpha")
+
+	replaceIdenticalCopies(cfg, skills)
+
+	if _, err := os.Stat(filepath.Join(tgt, "alpha", "SKILL.md")); err != nil {
+		t.Errorf("the source skill is gone: %v", err)
+	}
+}
+
 // A folder the trash cannot take stays where it is, and is reported with the
 // error instead of as a copy that differs from the source.
 func TestReplaceIdenticalCopiesReportsFailedMove(t *testing.T) {
@@ -125,5 +138,33 @@ func TestFirstSyncReportsAgentFileKeptInTool(t *testing.T) {
 	want := "claude: kept local agents: helper.md (sync agents --force replaces them)"
 	if len(warnings) != 1 || warnings[0] != want {
 		t.Fatalf("warnings = %v, want %q", warnings, want)
+	}
+}
+
+// A Git checkout is not a copy of the source, which has neither its history nor
+// its unpushed commits: the first sync keeps it and says so.
+func TestFirstSync_KeepsGitCheckouts(t *testing.T) {
+	for _, git := range []string{".git", filepath.Join("docs", ".git")} {
+		t.Run(git, func(t *testing.T) {
+			cfg, skills, tgt := identicalCopySetup(t)
+			cfg.Source = filepath.Dir(skills[0].SourcePath)
+			head := filepath.Join(tgt, "alpha", git, "HEAD")
+			if err := os.MkdirAll(filepath.Dir(head), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(head, []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, warnings, err := firstSync(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(head); err != nil {
+				t.Errorf("the checkout is gone: %v", err)
+			}
+			if !strings.Contains(strings.Join(warnings, "\n"), "alpha") {
+				t.Errorf("warnings = %q, want the kept folder named", warnings)
+			}
+		})
 	}
 }

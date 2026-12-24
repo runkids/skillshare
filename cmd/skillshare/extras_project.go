@@ -160,6 +160,9 @@ func extrasRemoveProjectExtra(project, extra string, force, prune bool) error {
 	if prune && res.Detach != nil && len(res.Detach.Removed) > 0 {
 		ui.Note(fmt.Sprintf("Cleared %s from the project folder", plural(len(res.Detach.Removed), "file")))
 	}
+	if prune && res.Detach != nil {
+		warnExtraFilesKept(res.Detach.Retained)
+	}
 	return nil
 }
 
@@ -186,6 +189,7 @@ func extrasRemoveTargetProjectExtra(project, extra, path string, prune bool, sta
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed target %s from %s", shortenPath(projects.TargetPath(res.Folder, path)), config.ProjectTargetName(project, extra)), 0)
 	if prune {
 		ui.Note(fmt.Sprintf("Pruned %s", plural(len(res.Detach.Removed), "file")))
+		warnExtraFilesKept(res.Detach.Retained)
 	} else {
 		ui.Note("Synced files left in place; add --prune to take them out")
 	}

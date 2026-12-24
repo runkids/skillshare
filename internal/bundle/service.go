@@ -450,7 +450,7 @@ func (s *Service) applyPluginToWorkspace(
 ) (BundleState, []ItemAction, []string, error) {
 	store, err := install.LoadMetadataWithMigration(s.SkillsSource, "")
 	if err != nil {
-		store = install.NewMetadataStore()
+		return prev, nil, nil, err
 	}
 	mcpSrc, mcpLoadErr := mcp.LoadSource(s.ConfigPath)
 	if mcpLoadErr != nil {
@@ -925,7 +925,7 @@ func (s *Service) publishBundleSkills(
 			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
 	}
-	if err := s.trashSkills(root, store, takeovers); err != nil {
+	if err := s.trashSkills(root, store, takeovers, opts.force); err != nil {
 		return nil, items, warnings, err
 	}
 	for rel, keys := range accepted {
@@ -978,7 +978,7 @@ func (s *Service) publishBundleSkills(
 	}
 	// Save the records of the skills written above even when the move to
 	// trash fails, so the next update does not take them for local edits.
-	trashErr := s.trashSkills(root, store, removed)
+	trashErr := s.trashSkills(root, store, removed, opts.force)
 	if err := store.Save(s.SkillsSource); err != nil {
 		return nil, items, warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
 	}
@@ -1161,7 +1161,10 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 		return []CheckResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
@@ -1295,7 +1298,10 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 		return []UpdateResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
@@ -1527,7 +1533,7 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		if err != nil {
 			return res, err
 		}
-		err = s.trashSkills(root, store, removed)
+		err = s.trashSkills(root, store, removed, force)
 		root.Close()
 		if err != nil {
 			return res, err
@@ -1672,8 +1678,9 @@ func isLocalDir(source string) bool {
 // domain uninstall flow, which prunes their records from store and keeps a
 // copy beside each trash entry so a restore puts it back. Folders above a
 // skill that its move left empty are removed. The caller saves store, which
-// also holds the records of skills whose folders were already gone.
-func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string) error {
+// also holds the records of skills whose folders were already gone. force also
+// moves a skill that holds a tracked repo with uncommitted changes.
+func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string, force bool) error {
 	if len(rels) == 0 {
 		return nil
 	}
@@ -1693,7 +1700,7 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 	if len(items) == 0 {
 		return nil
 	}
-	out := uninstall.Run(items, uninstall.Options{SourceDir: s.SkillsSource, TrashDir: s.TrashDir, Store: store})
+	out := uninstall.Run(items, uninstall.Options{SourceDir: s.SkillsSource, TrashDir: s.TrashDir, Store: store, Force: force})
 	var errs []error
 	for _, r := range out.Results {
 		if r.Err != nil {

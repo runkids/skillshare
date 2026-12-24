@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/check"
+	"skillshare/internal/install"
 )
 
 // handleCheckStream serves an SSE endpoint that streams check progress in real time.
@@ -42,6 +43,10 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	// Immediate feedback before the potentially slow discovery walk.
 	safeSend("discovering", map[string]string{"phase": "scanning source directory"})
 
+	if err := install.CheckMetadata(sourceDir); err != nil {
+		safeSend("error", map[string]string{"error": err.Error()})
+		return
+	}
 	only := checkNames(r)
 	repos, linked := dashboardRepos(sourceDir, walk)
 	if only != nil {

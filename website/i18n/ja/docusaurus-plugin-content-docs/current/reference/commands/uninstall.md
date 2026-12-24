@@ -133,19 +133,10 @@ skillshare uninstall --all -n              # 削除対象をプレビュー
 
 ## グループ削除
 
-サブ skill を含むディレクトリを uninstall すると、skillshare はそれを自動的に**グループ**として検知し、確認を求める前に含まれる skill を一覧表示します。
+サブ skill を含むディレクトリを uninstall すると、skillshare はそれを自動的に**グループ**として検知し、確認を求める前にパスと含まれる skill の数を表示します。
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -162,7 +153,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-グループ削除が適用される場合（自動検出されたディレクトリグループを含む）、削除された各メンバーは config（`~/.config/skillshare/config.yaml` または project mode の `.skillshare/config.yaml`）内の管理対象 `skills:` リストからも削除されます。
+複数の skill を含むローカルフォルダ（`skillshare install ./pack --into team`）のように、1 つの単位としてインストールしたフォルダは、追跡リポジトリを含む場合を除き 1 項目として扱われます。`--group team` は `team/pack` を 1 項目として表示し、中身ごと削除します。`skillshare trash restore team/pack` ですべて復元できます。
+
+グループ削除が適用される場合（自動検出されたディレクトリグループを含む）、削除された各メンバーのインストール記録も `.metadata.json` から削除され、project mode では `.skillshare/config.yaml` の `skills:` リストからも削除されます。
 
 位置引数の名前と `--group` を組み合わせることができ、`-G` を複数回使うこともできます。
 
@@ -190,7 +183,7 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 既存の checkout（Git checkout へのリンクを含む）の場合:
 
-- 未コミットの変更を確認します（上書きするには `--force` を使用）
+- 未コミットの変更を確認します（上書きするには `--force` を使用）。リポジトリを含むフォルダを選んだ場合や `--all` の場合も確認し、変更があればそのフォルダ全体を残します
 - skillshare がリポジトリの git status を読み取れない場合は `failed to check git status` で失敗します。バッチ内の他の項目は引き続き削除され、`--force` を使うとこのチェックをスキップします
 - `.gitignore` からエントリを自動的に削除します
 - uninstall 時に `_` prefix は省略可能です
@@ -340,12 +333,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent サポート
 
-skill の代わりに agents を uninstall するには `--kind agent` を使用します。
+skill の代わりに agents を uninstall するには `uninstall agents` を使用します。
 
 ```bash
-skillshare uninstall --kind agent tutor              # agent を削除
-skillshare uninstall --kind agent tutor reviewer -f   # 複数の agent を削除
-skillshare uninstall --kind agent --all               # すべての agent を削除
+skillshare uninstall agents tutor              # agent を削除
+skillshare uninstall agents tutor reviewer -f  # 複数の agent を削除
+skillshare uninstall agents --all              # すべての agent を削除
 ```
 
 Agent の uninstall は skill と同じ trash-and-retain の挙動に従います（trash に移動され、7 日間保持）。`--all` は `.agentignore` で無効化された agent をそのまま残します。削除するには名前を指定するか `--group` を使います。agent のパス（`archive/reviewer`）または flat name を指定すると、無効化されていてもその agent が選ばれます。複数の agent が共有する agent 名だけを指定した場合は、有効な agent が優先されます。背景情報は [Agents](/docs/understand/agents) を参照してください。

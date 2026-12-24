@@ -91,6 +91,11 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		return fail(fmt.Errorf("specify agent name(s), --group, or --all"))
 	}
 
+	store, err := install.LoadMetadata(agentsDir)
+	if err != nil {
+		return fail(err)
+	}
+
 	// Confirmation (unless --force or --json)
 	if !opts.force && !opts.jsonOutput {
 		const maxDisplay = 20
@@ -118,7 +123,6 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	store, _ := install.LoadMetadata(agentsDir)
 	var removed []string
 	var failed []string
 	var reasons []string
