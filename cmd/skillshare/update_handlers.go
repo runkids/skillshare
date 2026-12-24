@@ -178,7 +178,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, up
 		return updateResult{skipped: 1, items: []updateJSONItem{repoConflictItem(repoName, conflict)}}, err
 	case errors.As(err, &opErr):
 		msg := opErr.Error()
-		if !uc.opts.force && !errors.Is(err, install.ErrLinkOutside) {
+		if !uc.opts.force && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
 			msg += " (try --force)"
 		}
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)
@@ -247,7 +247,8 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	if modified && !uc.opts.merge {
 		skipped := updateResult{skipped: 1, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: modifiedSkillReason}}}
 		if uc.opts.dryRun {
-			printUpdateRow(ui.MarkWarn, skillName, "would skip — "+modifiedSkillReason, 0)
+			mark, action := skillPreview(uc.opts, true, false, "")
+			printUpdateRow(mark, skillName, action, 0)
 			fmt.Println()
 			ui.DryRun()
 			return skipped, nil
@@ -265,12 +266,10 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
-		action := "would reinstall "
-		if modified {
-			action = "would merge upstream changes "
-		}
-		printUpdateRow(ui.MarkNone, skillName, action+from, 0)
+		mark, action := skillPreview(uc.opts, false, modified, " "+from)
+		printUpdateRow(mark, skillName, action, 0)
 		fmt.Println()
+		printUpstreamNotChecked(uc.opts)
 		ui.DryRun()
 		return updateResult{skipped: 1}, nil
 	}
@@ -470,7 +469,10 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 
 	meta := cachedMeta
 	if meta == nil {
-		store, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		store, storeErr := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		if storeErr != nil {
+			return false, nil, storeErr
+		}
 		// GetByPath handles both full-path keys and legacy basename+group keys.
 		if rel, relErr := filepath.Rel(uc.sourcePath, skillPath); relErr == nil {
 			meta = store.GetByPath(filepath.ToSlash(rel))

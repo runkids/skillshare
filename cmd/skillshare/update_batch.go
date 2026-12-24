@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -115,12 +116,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var blockedEntries []batchBlockedEntry
 	var staleNames []string
 	var modifiedNames []string
+	var mergeNames []string // modified ones a dry run with --merge would merge
 	var notMergedEntries []batchBlockedEntry
 	var prunedNames []string
 	var missingRepoNames []string
 	var statusFailedEntries []batchBlockedEntry
 	var failedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
+	var folderGoneEntries []batchBlockedEntry
 	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
@@ -133,7 +136,12 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 
 	// Group skills by RepoURL to optimize updates
-	repoGroups := make(map[string][]updateTarget)
+	type repoGroup struct {
+		key  string
+		copy int // a second local copy of the same repo path needs a group of its own
+	}
+	repoGroups := make(map[repoGroup][]updateTarget)
+	copies := make(map[string]int)
 	var standaloneSkills []updateTarget
 	var trackedRepos []updateTarget
 
@@ -142,11 +150,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			trackedRepos = append(trackedRepos, t)
 			continue
 		}
-		if t.meta != nil && t.meta.RepoURL != "" {
+		// An edited checkout still merges with its group.
+		alone := t.alone && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
+		if t.meta != nil && t.meta.RepoURL != "" && !alone {
 			// Group by URL+branch: skills installed from a non-default branch
 			// must be re-fetched from that branch, not the remote HEAD.
 			key := urlBranchKey(t.meta.RepoURL, t.meta.Branch)
-			repoGroups[key] = append(repoGroups[key], t)
+			repoPath := key + "\x00" + cmp.Or(t.meta.Subdir, ".")
+			group := repoGroup{key: key, copy: copies[repoPath]}
+			copies[repoPath]++
+			repoGroups[group] = append(repoGroups[group], t)
 		} else {
 			standaloneSkills = append(standaloneSkills, t)
 		}
@@ -192,6 +205,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		var offBranch *offBranchError
 		var dirtyRepo *dirtyRepoError
 		var repoConflict *update.CommitsConflictError
+		var opErr *update.Error
 		if err != nil {
 			if isSecurityError(err) {
 				result.securityFailed++
@@ -199,6 +213,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				result.items = append(result.items, securityBlockedItem(t.name, "repo", err))
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+			} else if errors.As(err, &opErr) && opErr.Stage == update.StageFolders {
+				folderGoneEntries = append(folderGoneEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &repoConflict) {
 				result.skipped++
@@ -229,7 +246,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 	result.missingTrackedRepos = missingRepoNames
 
-	// Phase 2: grouped skills (one clone per repo)
+	// Phase 2: grouped skills (one clone per group)
 	if len(repoGroups) > 0 {
 		phaseCurrent++
 		groupedCount := 0
@@ -240,13 +257,22 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s from %s...", plural(groupedCount, "grouped skill"), plural(len(repoGroups), "repo")))
 		}
 	}
-	for groupKey, groupTargets := range repoGroups {
-		repoURL, branch := splitURLBranch(groupKey)
+	for group, groupTargets := range repoGroups {
+		repoURL, branch := splitURLBranch(group.key)
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
 				progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
+				item := updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"}
+				if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
+					if uc.opts.merge {
+						mergeNames = append(mergeNames, t.name)
+					} else {
+						modifiedNames = append(modifiedNames, t.name)
+						item.Error = modifiedSkillReason
+					}
+				}
 				progressBar.Increment()
-				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
+				result.record(item)
 			}
 			continue
 		}
@@ -302,8 +328,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			if subdir == "" {
 				subdir = "."
 			}
-			skillTargetMap[t.path] = subdir
-			pathToTarget[t.path] = t
+			skillTargetMap[subdir] = t.path
+			pathToTarget[subdir] = t
 		}
 
 		if len(skillTargetMap) == 0 {
@@ -335,9 +361,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			continue
 		}
 
-		for _, t := range pathToTarget {
+		for subdir := range skillTargetMap {
+			t := pathToTarget[subdir]
 
-			if err := batchResult.Errors[t.path]; err != nil {
+			if err := batchResult.Errors[subdir]; err != nil {
 				if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
@@ -357,10 +384,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				} else {
 					recordFailure(t.name, "skill", err)
 				}
-			} else if res := batchResult.Results[t.path]; res != nil {
+			} else if res := batchResult.Results[subdir]; res != nil {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
 				auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
-			} else if batchResult.Current[t.path] {
+			} else if batchResult.Current[subdir] {
 				result.upToDate++
 			} else {
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
@@ -442,7 +469,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, conflictEntries) {
+		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -487,18 +514,27 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				repos++
 				printUpdateRow(ui.MarkNone, t.name, "would run git pull", 0)
 			} else {
-				printUpdateRow(ui.MarkNone, t.name, "would reinstall", 0)
+				mark, action := skillPreview(uc.opts, slices.Contains(modifiedNames, t.name), slices.Contains(mergeNames, t.name), "")
+				printUpdateRow(mark, t.name, action, 0)
 			}
 		}
 		var parts []string
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
+		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames)
+		if skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()
-		ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		if len(parts) == 0 {
+			ui.Done(ui.MarkNone, "Nothing to update", 0)
+		} else {
+			ui.Done(ui.MarkNone, "Would update "+strings.Join(parts, ", "), 0)
+		}
+		if skills > 0 {
+			printUpstreamNotChecked(uc.opts)
+		}
 		ui.DryRun()
 	}
 
@@ -530,6 +566,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	if len(linkRefusedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) refused: links outside the repository", len(linkRefusedEntries)))
 	}
+	if len(folderGoneEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s refused: upstream no longer has the tracked folder", plural(len(folderGoneEntries), "tracked repo")))
+	}
 	if len(conflictEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%s not updated: local commits conflict with upstream", plural(len(conflictEntries), "tracked repo")))
 	}
@@ -537,6 +576,31 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		errs = append(errs, fmt.Errorf("%s could not be merged", plural(len(notMergedEntries), "skill")))
 	}
 	return result, errors.Join(errs...)
+}
+
+// skillPreview returns the row a dry run prints for a skill that is not a
+// tracked repo: left alone because of local edits (skip), merged into them, or
+// updated. from is empty or " from <source>".
+func skillPreview(opts *updateOptions, skip, merge bool, from string) (mark, action string) {
+	switch {
+	case skip:
+		return ui.MarkWarn, "would skip — " + modifiedSkillReason
+	case merge:
+		return ui.MarkNone, "would merge upstream changes" + from
+	case opts.force:
+		return ui.MarkNone, "would reinstall" + from
+	default:
+		return ui.MarkNone, "would update" + from + " if changed upstream"
+	}
+}
+
+// printUpstreamNotChecked says what a dry run leaves open, since it does not fetch.
+func printUpstreamNotChecked(opts *updateOptions) {
+	deleted := "skipped"
+	if opts.prune {
+		deleted = "moved to the trash"
+	}
+	ui.Note("Upstream was not checked; a skill deleted there would be " + deleted)
 }
 
 func handleGroupedBatchProgress(progressBar *ui.ProgressBar, line string) bool {

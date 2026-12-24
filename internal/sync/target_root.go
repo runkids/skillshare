@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 
 	"skillshare/internal/config"
@@ -8,7 +9,7 @@ import (
 	"skillshare/internal/utils"
 )
 
-// TargetRoot says what a skills target folder is, so every command treats a
+// TargetRoot says what a target folder is, so every command treats a
 // folder that is itself a link the way sync does.
 type TargetRoot int
 
@@ -24,7 +25,7 @@ const (
 	TargetRootBrokenLink
 )
 
-// ClassifyTargetRoot reports what the skills target folder at path is.
+// ClassifyTargetRoot reports what the target folder at path is.
 func ClassifyTargetRoot(path, sourcePath string) TargetRoot {
 	if !utils.IsSymlinkOrJunction(path) {
 		return TargetRootPlain
@@ -36,6 +37,37 @@ func ClassifyTargetRoot(path, sourcePath string) TargetRoot {
 		return TargetRootExternalLink
 	}
 	return TargetRootBrokenLink
+}
+
+// FolderLinkReason is why a diff lists a target for which LeftSymlinkMode holds.
+const FolderLinkReason = "still a link to the whole source folder"
+
+// LeftSymlinkMode reports whether an agents or extras target of another mode is
+// still symlink mode's folder link, which the next sync replaces. Its entries
+// are the source's own, so a diff must not list them as local files.
+func LeftSymlinkMode(mode, path, sourcePath string) bool {
+	return EffectiveMode(mode) != "symlink" && ClassifyTargetRoot(path, sourcePath) == TargetRootSourceLink
+}
+
+// leaveSymlinkMode removes the folder link that symlink mode left at path, so a
+// sync in another mode writes to a folder of the target's own instead of the
+// source. Another tool's link stays. left is also true in a dry run, which
+// keeps the link: what is read through it is the source, not the target.
+func leaveSymlinkMode(path, sourcePath, modeName string, dryRun bool) (left bool, err error) {
+	if ClassifyTargetRoot(path, sourcePath) != TargetRootSourceLink {
+		return false, nil
+	}
+	if dryRun {
+		fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, path)
+		return true, nil
+	}
+	if err := os.Remove(path); err != nil {
+		return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
+	}
+	if err := os.MkdirAll(path, 0755); err != nil {
+		return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
+	}
+	return true, nil
 }
 
 // ResolveTargetRoot returns the directory a skills or agents target folder

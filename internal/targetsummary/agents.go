@@ -135,10 +135,7 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 		summary.ExpectedCount = len(expectedAgents)
 	}
 	summary.ManagedCount = countManagedAgents(path, mode, ac.Extension, b.sourcePath, summary.ExpectedCount, expectedAgents)
-	// Extension output is managed, not local, even when it keeps the .md name.
-	if ac.Extension == "" {
-		summary.LocalCount = countLocalAgents(path, b.sourcePath)
-	}
+	summary.LocalCount = countLocalAgents(path, b.sourcePath)
 
 	return summary, nil
 }

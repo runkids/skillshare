@@ -107,6 +107,8 @@ export interface InstallFromConfigResult {
   installedRepoSkills: number;
   skipped: number;
   failed: string[];
+  /** Why each entry in `failed` was not installed. */
+  failures: { name: string; error: string }[];
 }
 
 /** A skill added to its source repo after the last install or update from it, and not installed. */

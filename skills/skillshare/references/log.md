@@ -30,7 +30,7 @@ skillshare log -p                 # Project logs
 | `--since <dur\|date>` | Filter by time (30m, 2h, 2d, 1w, or 2006-01-02) |
 | `--json` | Output raw JSONL (recommended for scripts/AI) |
 | `--no-tui` | Plain text output (skip interactive TUI) |
-| `--clear, -c` | Clear selected log file |
+| `--clear, -c` | Clear selected log file; not with `--cmd`, `--status` or `--since` |
 | `-p, --project` | Project-level logs |
 | `-g, --global` | Global logs |
 
@@ -43,7 +43,7 @@ When `--cmd` targets a command that only exists in one log file (e.g. `--cmd aud
 | `operations.log` | Recorded operations (sync, install, update, etc.) |
 | `audit.log` | Security scan results |
 
-Location: `~/.config/skillshare/logs/` (global) or `.skillshare/logs/` (project).
+Location: `~/.local/state/skillshare/logs/` (global) or `.skillshare/logs/` (project).
 
 ## Output Format
 

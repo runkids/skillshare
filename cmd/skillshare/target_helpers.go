@@ -149,10 +149,13 @@ func parseTargetSettingFlags(args []string) (parsedTargetSettingFlags, error) {
 			i++
 		case "--dry-run", "-n":
 			settings.DryRun = true
+		case "--json": // read by the project check, which reports its error as JSON
 		default:
-			if value, ok := strings.CutPrefix(args[i], "--skills="); ok {
-				err = setSkillsFlag(&settings, value)
+			value, ok := strings.CutPrefix(args[i], "--skills=")
+			if !ok {
+				return settings, unknownArg(args[i])
 			}
+			err = setSkillsFlag(&settings, value)
 		}
 		if err != nil {
 			return settings, err

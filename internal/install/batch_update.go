@@ -18,9 +18,9 @@ const BatchUpdateProgressPrefix = "skillshare:batch-update:"
 type BatchUpdateResult struct {
 	RepoURL    string
 	CommitHash string
-	Results    map[string]*InstallResult // map[destPath]result
-	Errors     map[string]error          // map[destPath]error
-	// Current lists destinations skipped because the installed copy already matches
+	Results    map[string]*InstallResult // map[skillRelPath]result
+	Errors     map[string]error          // map[skillRelPath]error
+	// Current lists subdirs skipped because the installed copy already matches
 	// the fetched repo state.
 	Current map[string]bool
 	// NewUpstream lists the skills added to the repository since the last
@@ -33,12 +33,18 @@ type BatchUpdateResult struct {
 // It clones the repository once to a temporary directory and then installs/updates
 // each requested skill from that local copy.
 //
-// skillTargets maps local absolute destination path → repo-internal subdir (meta.Subdir).
+// skillTargets maps repo-internal subdir (meta.Subdir) → local absolute destination path.
 // This avoids assuming the local path mirrors the repo structure.
 // branch is the branch the skills were installed from (empty = remote default).
 func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string, opts InstallOptions) (*BatchUpdateResult, error) {
 	if repoURL == "" {
 		return nil, fmt.Errorf("repoURL is required")
+	}
+
+	if opts.SourceDir != "" {
+		if err := checkRecordable(opts.SourceDir, opts); err != nil {
+			return nil, err
+		}
 	}
 
 	source, err := ParseSourceWithOptions(repoURL, opts.ParseOptions)
@@ -90,7 +96,7 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	totalSkills := len(skillTargets)
 	processedSkills := 0
 	// 2. Install/Update each requested skill from the discovered repo
-	for destPath, repoSubdir := range skillTargets {
+	for repoSubdir, destPath := range skillTargets {
 		lookupKey := repoSubdir
 		if lookupKey == "" {
 			lookupKey = "."
@@ -104,7 +110,7 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 			skillInfo, ok = lookupSkillSubdir(repoPath, lookupKey)
 		}
 		if !ok {
-			result.Errors[destPath] = fmt.Errorf("skill path %q not found in repository", repoSubdir)
+			result.Errors[repoSubdir] = fmt.Errorf("skill path %q not found in repository", repoSubdir)
 			processedSkills++
 			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 			continue
@@ -118,7 +124,7 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		if opts.Update && !opts.DryRun && !opts.Reinstall && skillFileExists(destPath) {
 			installed := installedSkillMeta(store, opts.SourceDir, destPath)
 			if isSkillCurrentAtRepoState(installed, repoSubdir, result.CommitHash, repoPath, treeHashCache) {
-				result.Current[destPath] = true
+				result.Current[repoSubdir] = true
 				processedSkills++
 				emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 				continue
@@ -132,12 +138,12 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 
 		installResult, err := InstallFromDiscovery(discovery, skillInfo, destPath, skillOpts)
 		if err != nil {
-			result.Errors[destPath] = err
+			result.Errors[repoSubdir] = err
 			processedSkills++
 			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 			continue
 		}
-		result.Results[destPath] = installResult
+		result.Results[repoSubdir] = installResult
 		processedSkills++
 		emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 	}
