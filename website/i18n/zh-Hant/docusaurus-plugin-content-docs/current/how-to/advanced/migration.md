@@ -126,7 +126,7 @@ skillshare backup -g
 skillshare backup -g --list
 ```
 
-檢查輸出中的失敗，確認實際 skill 檔案已涵蓋。Target 備份會**略過 symlink**，不會備份連結指向的內容，也不包含 target 目錄外的 npx lock。它只是步驟 1 快照的補充，不能取代快照。
+檢查輸出中的失敗，確認實際 skill 檔案已涵蓋。指向 Skillshare source 以外的連結，target 備份只會存下連結本身，**不包含連結指向的檔案**。只有連結的 target 完全不會備份，target 目錄外的 npx lock 也不會包含在內。它只是步驟 1 快照的補充，不能取代快照。
 
 ### 步驟 3：選擇本地副本或上游追蹤
 
@@ -182,7 +182,7 @@ Force 會作用於設定的 targets，不是單一 skill 的遷移開關。若�
 
 Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skills 使用 `npx skills update`、`remove`、`install` 或 `sync`。部分遷移時，避免未指定範圍而包含它們的批次命令。
 
-若要回復，先暫停兩個管理工具，再一起還原保存的原始檔案、連結配置與 lock。Skillshare target 備份可協助復原本地檔案，但無法單獨重建原始 npx symlink 或 lock。
+若要回復，先暫停兩個管理工具，再一起還原保存的原始檔案、連結配置與 lock。Skillshare target 備份可協助復原本地檔案和部分連結，但不要靠它還原原始的 npx 連結配置，而且它不包含 lock。
 
 ### 專案安裝與 npm 同步
 

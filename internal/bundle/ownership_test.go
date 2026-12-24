@@ -468,6 +468,50 @@ func TestUpdateForce_TrashesTheEditedCopy(t *testing.T) {
 	}
 }
 
+// --force is the user's answer to a dirty tracked repo inside a skill too: the
+// skill goes to the trash with the uncommitted work.
+func TestForce_TrashesSkillHoldingDirtyRepo(t *testing.T) {
+	ctx := context.Background()
+	only := func(names ...string) *SkillSelection { return &SkillSelection{Include: StringList(names)} }
+	tests := map[string]func(svc *Service, repo string) error{
+		"update": func(svc *Service, _ string) error {
+			_, err := svc.Update(ctx, UpdateOptions{All: true, Force: true})
+			return err
+		},
+		"unpack without the skill": func(svc *Service, repo string) error {
+			_, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Force: true, Skills: only("aws-investigation")})
+			return err
+		},
+		"remove": func(svc *Service, _ string) error {
+			_, err := svc.Remove("aws-core", false, true)
+			return err
+		},
+	}
+	for name, run := range tests {
+		t.Run(name, func(t *testing.T) {
+			svc, _ := newTestService(t)
+			repo := makeAWSCoreFixture(t, "2.0.0")
+			if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: only("aws-cdk", "aws-investigation")}); err != nil {
+				t.Fatalf("Unpack: %v", err)
+			}
+			tracked := filepath.Join(svc.SkillsSource, "aws-cdk", "_papers")
+			writeFile(t, filepath.Join(tracked, "draft.md"), "UNCOMMITTED\n")
+			runGitTest(t, tracked, "init")
+
+			if err := run(svc, repo); err != nil {
+				t.Fatalf("--force was refused: %v", err)
+			}
+			entry := trash.FindByName(svc.TrashDir, "aws-cdk")
+			if entry == nil {
+				t.Fatalf("aws-cdk is not in the trash %s", svc.TrashDir)
+			}
+			if b, _ := os.ReadFile(filepath.Join(entry.Path, "_papers", "draft.md")); string(b) != "UNCOMMITTED\n" {
+				t.Fatalf("the trash lost the uncommitted file: %q", b)
+			}
+		})
+	}
+}
+
 // An update --force that trashes a locally edited skill keeps the findings the
 // user accepted for the plugin's copy, so the next update does not block again.
 func TestUpdateForce_KeepsAcceptedFindings(t *testing.T) {

@@ -66,7 +66,11 @@ keeps source without publishing; disabling keeps source and queues removal of
 owned unchanged outputs. `--replace` explicitly replaces an existing source
 or the selected entry's conflicting native output; `hooks sync A B --replace`
 takes over several entries at once, and any conflict left unnamed still blocks
-the sync. Never add it to bypass a conflict automatically. A stale preview requires refresh (`--revision` can
+the sync. In a shared settings file it recognizes a changed hook by its command:
+with no match it adds the hook again and keeps the others, so an edited copy must
+be removed by hand. A group that also holds a command the user added stays a
+conflict even with `--replace`; move that command into a group of its own.
+Never add it to bypass a conflict automatically. A stale preview requires refresh (`--revision` can
 require a specific one). Unrelated native settings and unowned hooks survive.
 `remove --keep-files` stops managing an entry: its native entries stay as they
 are, sync no longer touches them, and import offers them again (not with `--sync`).

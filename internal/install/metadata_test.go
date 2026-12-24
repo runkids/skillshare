@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,6 +81,15 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 	got := s.Get("nonexistent")
 	if got != nil {
 		t.Errorf("Get nonexistent = %v, want nil", got)
+	}
+}
+
+func TestMetadataStore_GetByPath_RejectsUnrelatedRootEntry(t *testing.T) {
+	s := NewMetadataStore()
+	s.Set("guide", &MetadataEntry{Source: "vendor/guide"})
+
+	if got := s.GetByPath("team/guide"); got != nil {
+		t.Errorf("GetByPath(team/guide) borrowed the root entry: %v", got)
 	}
 }
 
@@ -428,8 +438,7 @@ func TestMetadataStore_RefreshHashes_NoOp(t *testing.T) {
 	}
 }
 
-// The repair looks up the repo's own key only: the basename fallback of
-// GetByPath would hand it a different top-level item's entry.
+// Repair must not convert an untracked root install into a tracked repo.
 func TestRefreshTrackedRepoMetadata_LeavesBasenameSiblingAlone(t *testing.T) {
 	src := t.TempDir()
 	repo := filepath.Join(src, "org", "_team")
@@ -771,18 +780,6 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 	}
 }
 
-func TestMetadataStore_GetByPath_TrackedFallback(t *testing.T) {
-	store := NewMetadataStore()
-	entry := &MetadataEntry{Source: "org/notes"}
-	store.Set("notes", entry)
-	if got := store.GetByPath("tools/notes"); got != nil {
-		t.Errorf("unowned skill inherited top-level metadata: %+v", got)
-	}
-	if got := store.GetByPath("tools/_repo/skills/notes"); got != entry {
-		t.Errorf("tracked member lost basename lookup: %+v", got)
-	}
-}
-
 func TestMetadataEntry_LocallyModifiedReleasedPlugin(t *testing.T) {
 	dir := t.TempDir()
 	writeDemoSkill(t, dir, "original")
@@ -801,5 +798,22 @@ func TestMetadataEntry_LocallyModifiedReleasedPlugin(t *testing.T) {
 	entry.Type = "local-subdir"
 	if entry.LocallyModified(dir) {
 		t.Error("ordinary local subdir install reported as modified")
+	}
+}
+
+// Every writer goes through Save, so none can replace records it could not read.
+func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MetadataFileName)
+	const broken = "<<<<<<< HEAD\n{}"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err := NewMetadataStore().Save(dir)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Save error = %v, want one naming %s", err, path)
+	}
+	if got, _ := os.ReadFile(path); string(got) != broken {
+		t.Errorf("Save replaced the file with %q", got)
 	}
 }

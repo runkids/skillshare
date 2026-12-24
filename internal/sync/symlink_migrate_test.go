@@ -1,6 +1,8 @@
 package sync
 
 import (
+	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -263,5 +265,179 @@ func TestSymlinkSwitch_SecondTargetIsComparedWithTheFirst(t *testing.T) {
 	}
 	if a, b := <-errs, <-errs; (a == nil) == (b == nil) {
 		t.Fatalf("errors = %v, %v; want exactly one refusal", a, b)
+	}
+}
+
+// Copy mode never copies .git, so one inside a copy is the user's own.
+func TestSymlinkSwitch_MovesGitFolderOfUneditedCopy(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "team__guide", ".git", "HEAD"), "local history")
+
+	if err := switchSync(source, target, false); err != nil {
+		t.Fatal(err)
+	}
+	assertSwitchFile(t, filepath.Join(source, "team", "guide", ".git", "HEAD"), "local history")
+}
+
+// Two repositories cannot be merged file by file.
+func TestSymlinkSwitch_DoesNotMixGitFolders(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(source, "notes", ".git", "HEAD"), "source history")
+	writeSwitchFile(t, filepath.Join(target, "notes", ".git", "refs", "mine"), "local history")
+
+	assertRefused(t, switchSync(source, target, false), target, "notes/.git")
+	if err := switchSync(source, target, true); err != nil {
+		t.Fatal(err)
+	}
+	assertSwitchFile(t, filepath.Join(source, "notes", ".git", "HEAD"), "source history")
+	if _, err := os.Stat(filepath.Join(source, "notes", ".git", "refs")); !os.IsNotExist(err) {
+		t.Errorf("--force added the target's history to the source's: %v", err)
+	}
+}
+
+func TestMergeSwitch_KeepsCopyWithGitFolder(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "notes", ".git", "HEAD"), "local history")
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := SyncSkillTarget(SkillTarget{Name: "claude", Target: switchTarget(target, "merge"), Mode: "merge"}, skills, SkillRunOptions{Source: source})
+	if res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	assertSwitchFile(t, filepath.Join(target, "notes", ".git", "HEAD"), "local history")
+}
+
+// prefixedFixture copies _repo/review to a target as repo-review, with its
+// name: rewritten to match.
+func prefixedFixture(t *testing.T) (source, target string) {
+	t.Helper()
+	root := t.TempDir()
+	source, target = filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeSwitchFile(t, filepath.Join(source, "_repo", ".git", "HEAD"), "ref: refs/heads/main")
+	writeSwitchFile(t, filepath.Join(source, "_repo", "review", "SKILL.md"), "---\nname: \"review\"\ndescription: Review\n---\nBody\n")
+	writeSwitchFile(t, filepath.Join(source, "_repo", "review", "old.md"), "old")
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := switchTarget(target, "copy")
+	tc.Skills.TargetNaming = "prefixed"
+	if res := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: "copy"}, skills, SkillRunOptions{Source: source}); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	assertSwitchFile(t, filepath.Join(target, "repo-review", "SKILL.md"), "---\nname: repo-review\ndescription: Review\n---\nBody\n")
+	return source, target
+}
+
+func TestSymlinkSwitch_PrefixedNameIsNotAnEdit(t *testing.T) {
+	source, target := prefixedFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "repo-review", "mine.md"), "only here")
+
+	if err := switchSync(source, target, false); err != nil {
+		t.Fatal(err)
+	}
+	assertSwitchFile(t, filepath.Join(source, "_repo", "review", "SKILL.md"), "---\nname: \"review\"\ndescription: Review\n---\nBody\n")
+	assertSwitchFile(t, filepath.Join(source, "_repo", "review", "mine.md"), "only here")
+	if _, err := os.Stat(filepath.Join(source, "repo-review")); !os.IsNotExist(err) {
+		t.Errorf("the copy came back as a second skill: %v", err)
+	}
+}
+
+func TestSymlinkSwitch_RefusesEditedPrefixedCopy(t *testing.T) {
+	source, target := prefixedFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "repo-review", "SKILL.md"), "---\nname: repo-review\ndescription: Review\n---\nMy body\n")
+
+	assertRefused(t, switchSync(source, target, false), target, "repo-review/SKILL.md")
+}
+
+// Force discards edits and a link in the place of a source folder, but a link
+// the source has nothing for stops it too.
+func TestSymlinkSwitch_ReportsWhetherForceHelps(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "notes", "SKILL.md"), "edited copy")
+	if err := switchSync(source, target, false); !errors.Is(err, ErrLocalEdits) {
+		t.Errorf("edits only: got %v, want ErrLocalEdits", err)
+	}
+
+	writeSwitchFile(t, filepath.Join(source, "notes", "assets", "a.md"), "asset")
+	if err := os.Symlink(t.TempDir(), filepath.Join(target, "notes", "assets")); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	if err := switchSync(source, target, false); !errors.Is(err, ErrLocalEdits) {
+		t.Errorf("with a link the source has a folder for: got %v, want ErrLocalEdits", err)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(target, "elsewhere")); err != nil {
+		t.Fatal(err)
+	}
+	if err := switchSync(source, target, false); err == nil || errors.Is(err, ErrLocalEdits) {
+		t.Errorf("with a link: got %v, want an error force does not fix", err)
+	}
+}
+
+// Only the repository moves out of an unedited copy: its other files are the
+// source's older ones, and one the source deleted must not come back.
+func TestSymlinkSwitch_StaleCopyWithGitMovesOnlyTheRepository(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(source, "notes", "docs", "old.md"), "old")
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := SyncSkillTarget(SkillTarget{Name: "claude", Target: switchTarget(target, "copy"), Mode: "copy"}, skills, SkillRunOptions{Source: source, Force: true}); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	writeSwitchFile(t, filepath.Join(target, "notes", ".git", "HEAD"), "local history")
+	writeSwitchFile(t, filepath.Join(source, "notes", "SKILL.md"), "newer")
+	if err := os.RemoveAll(filepath.Join(source, "notes", "docs")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := switchSync(source, target, false); err != nil {
+		t.Fatal(err)
+	}
+	assertSwitchFile(t, filepath.Join(source, "notes", ".git", "HEAD"), "local history")
+	assertSwitchFile(t, filepath.Join(source, "notes", "SKILL.md"), "newer")
+	if _, err := os.Stat(filepath.Join(source, "notes", "docs")); !os.IsNotExist(err) {
+		t.Errorf("a folder deleted from the source came back: %v", err)
+	}
+}
+
+// Git's file monitor keeps a socket in .git; it has no content to lose.
+func TestSymlinkSwitch_SkipsSocketInGitFolder(t *testing.T) {
+	source, target := switchFixture(t)
+	writeSwitchFile(t, filepath.Join(target, "notes", ".git", "HEAD"), "local history")
+	t.Chdir(filepath.Join(target, "notes", ".git")) // a socket path has a short length limit
+	l, err := net.Listen("unix", "fsmonitor--daemon.ipc")
+	if err != nil {
+		t.Skipf("unix sockets unavailable: %v", err)
+	}
+	l.(*net.UnixListener).SetUnlinkOnClose(false) // leave the file behind
+	l.Close()
+	// A second t.Chdir would hold .git open until cleanup, and Windows then cannot delete it.
+	if err := os.Chdir(source); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := switchSync(source, target, false); err != nil {
+		t.Fatal(err)
+	}
+	assertSwitchFile(t, filepath.Join(source, "notes", ".git", "HEAD"), "local history")
+}
+
+// Once the source changed, the rewritten name: no longer proves the copy is
+// unedited, and moving its files would bring back one the source deleted.
+func TestSymlinkSwitch_RefusesStalePrefixedCopy(t *testing.T) {
+	source, target := prefixedFixture(t)
+	old := filepath.Join(source, "_repo", "review", "old.md")
+	if err := os.Remove(old); err != nil {
+		t.Fatal(err)
+	}
+
+	assertRefused(t, switchSync(source, target, false), target, "repo-review/SKILL.md")
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("a file deleted from the source came back: %v", err)
 	}
 }
