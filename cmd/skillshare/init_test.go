@@ -296,3 +296,25 @@ func TestCommitSourceFiles_WarnsSourceLinkAtConfigRoot(t *testing.T) {
 		t.Fatal("init staged or committed the removal")
 	}
 }
+
+func TestCommitSourceFiles_LeftoverIsNothingToCommit(t *testing.T) {
+	repo := t.TempDir()
+	runGit(t, repo, "init")
+	runGit(t, repo, "config", "user.email", "test@example.com")
+	runGit(t, repo, "config", "user.name", "Test User")
+	runGit(t, repo, "commit", "--allow-empty", "-m", "initial")
+	leftover := filepath.Join(repo, ".skillshare-notes.old.dnrfdebdvb94")
+	if err := os.MkdirAll(leftover, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(leftover, "SKILL.md"), []byte("# old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := commitSourceFiles(repo, &config.Config{Source: repo}); err != nil {
+		t.Fatalf("expected nil error when only a leftover is there, got: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", repo, "ls-files").Output(); err != nil || len(out) != 0 {
+		t.Errorf("committed %q, %v, want nothing", out, err)
+	}
+}

@@ -50,9 +50,9 @@ Each answer has a default, so pressing <kbd>Enter</kbd> through every question g
 
 **Change settings** in the summary edits the source path, the sync mode, and what git versions.
 
-**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`.
+**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version; one already in the source folder is copied to the [trash](./trash.md) first. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`.
 
-During the first sync, a skill folder in a tool that is byte-for-byte identical to the source copy is replaced with a link. The folder is moved to the trash first, and `skillshare trash list` shows it under `replaced-by-init/<tool>/` until trash cleanup removes it (7 days). `trash restore` refuses these entries, because it restores into the source, which already holds the same skill; copy the folder back from the trash by hand if you need it. Folders that differ, and links another tool put on a skill's name, are kept and listed; run `skillshare sync --force` to replace them. An agent file a tool already has under an agent's name is kept and listed the same way; `skillshare sync agents --force` replaces it.
+During the first sync, a skill folder in a tool that is byte-for-byte identical to the source copy is replaced with a link. The folder is moved to the trash first, and `skillshare trash list` shows it under `replaced-by-init/<tool>/` until trash cleanup removes it (7 days). `trash restore` refuses these entries, because it restores into the source, which already holds the same skill; copy the folder back from the trash by hand if you need it. A folder that is or contains a Git checkout is kept too, because the source has no copy of its history. Folders that differ, and links another tool put on a skill's name, are kept and listed; run `skillshare sync --force` to replace them. An agent file a tool already has under an agent's name is kept and listed the same way; `skillshare sync agents --force` replaces it.
 
 ### Without a terminal
 
@@ -68,7 +68,7 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 ✓ Sync     merge (--mode)
 ```
 
-With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. Output without a terminal has no colors or escape codes.
+With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). Output without a terminal has no colors or escape codes.
 
 `init` creates the skills source directory only. The `agents/` directory beside it is created by the first command that adds an agent, such as `skillshare install`; to write an agent by hand, create the folder first. With `--git-root agents`, init creates it so git can version it. See [Agents](/docs/understand/agents) for the agent file format.
 
@@ -166,7 +166,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--select <list>` | Comma-separated targets to add (requires `--discover`) |
 | `--config local` | Gitignore `config.yaml` so each developer manages own targets (project mode only). See [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe. |
 | `--visible` | Create a visible `skillshare/` project directory instead of `.skillshare/` (project mode only). See [Project Skills](/docs/understand/project-skills#visible-project-directory). |
-| `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it inits a repo at the new scope and persists the setting, but does not move existing history. |
+| `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it persists the setting and creates a repo at the new scope unless that directory is already in one, but does not move existing history. See [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init). |
 | `--subdir <name>` | Use a subdirectory as the source path (e.g. `skills`); detected automatically when connecting a repo |
 | `--dry-run, -n` | Preview without changes |
 
