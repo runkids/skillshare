@@ -138,7 +138,7 @@ skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-With `--all -g`, a missing agent path or agent backup means there is nothing to restore for agents. The skills restore still runs. If a configured skills target shares the agent backup name (for example, `claude-agents`), global agent restore refuses the ambiguous entry and reports an error.
+With `--all -g`, skills or agents without a backup are reported as nothing to restore, and the other still runs. For example, a target that holds only links to synced skills has no skills backup. The command fails only when neither has one. If a configured skills target shares the agent backup name (for example, `claude-agents`), global agent restore refuses the ambiguous entry and reports an error.
 
 In project mode, restore — like backup — only operates on agents. Use `agents` or `--all`. Omitting both gives this error:
 

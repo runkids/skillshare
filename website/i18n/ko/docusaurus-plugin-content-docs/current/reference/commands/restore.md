@@ -137,7 +137,7 @@ skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-`--all -g`에서 agent 경로나 agent 백업이 없으면 agent는 복원할 항목이 없는 것으로 처리되며, skill 복원은 그대로 실행됩니다. 설정된 skill target이 agent 백업과 같은 이름(예: `claude-agents`)을 쓰면, global agent 복원은 이 모호한 항목을 거부하고 오류를 보고합니다.
+`--all -g`에서 skill과 agent 중 한쪽에 백업이 없으면 그쪽은 복원할 항목이 없다고 표시되고, 다른 쪽 복원은 그대로 실행됩니다. 예를 들어 동기화된 skill로 연결되는 링크만 있는 target에는 skill 백업이 없습니다. 둘 다 백업이 없을 때만 명령이 실패합니다. 설정된 skill target이 agent 백업과 같은 이름(예: `claude-agents`)을 쓰면, global agent 복원은 이 모호한 항목을 거부하고 오류를 보고합니다.
 
 project mode에서는 restore가 — backup과 마찬가지로 — agent에 대해서만 동작합니다. `agents` 또는 `--all`을 사용하세요. 둘 다 생략하면 다음 오류가 발생합니다.
 

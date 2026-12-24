@@ -476,7 +476,7 @@ func cmdRestore(args []string) error {
 	}
 
 	if mode == modeProject || kind == kindAgents {
-		err := restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun, nil)
+		err := restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
 		if dryRun && err == nil {
 			fmt.Println()
 			ui.DryRun()
@@ -507,9 +507,11 @@ func cmdRestore(args []string) error {
 
 	// Another tool's link keeps pointing where it did; the snapshot goes into its directory.
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
-	restoreErr := restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun)
+	var restoreErr error
 	if kind == kindAll {
-		restoreErr = errors.Join(restoreErr, restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun, cfg))
+		restoreErr = restoreAllBackups(cfg, targetName, dest, fromTimestamp, force, dryRun)
+	} else {
+		restoreErr = restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun)
 	}
 	if dryRun {
 		if restoreErr == nil {
@@ -530,6 +532,48 @@ func cmdRestore(args []string) error {
 	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return restoreErr
+}
+
+// restoreAllBackups restores a global target's skills and agents. Either may have
+// no backup, because backup leaves out a folder without local files; only a
+// target with neither is an error.
+func restoreAllBackups(cfg *config.Config, targetName, dest, fromTimestamp string, force, dryRun bool) error {
+	backupDir, targets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	if err != nil {
+		return err
+	}
+	hasSkills, err := hasBackup(backupDir, targetName, fromTimestamp)
+	if err != nil {
+		return err
+	}
+	hasAgents := false
+	if slices.ContainsFunc(targets, func(at agentTarget) bool { return at.name == targetName }) {
+		if hasAgents, err = hasBackup(backupDir, targetName+"-agents", fromTimestamp); err != nil {
+			return err
+		}
+	}
+
+	var errs []error
+	if hasSkills || !hasAgents {
+		errs = append(errs, restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun))
+	} else {
+		ui.Done(ui.MarkNone, fmt.Sprintf("Skills for %s: nothing to restore", targetName), 0)
+	}
+	if hasAgents {
+		errs = append(errs, restoreAgentBackup(modeGlobal, "", targetName, fromTimestamp, force, dryRun))
+	} else {
+		ui.Done(ui.MarkNone, fmt.Sprintf("Agents for %s: nothing to restore", targetName), 0)
+	}
+	return errors.Join(errs...)
+}
+
+// hasBackup reports whether entryName is in any snapshot, or in the one at
+// timestamp when that is set.
+func hasBackup(backupDir, entryName, timestamp string) (bool, error) {
+	backups, err := backup.FindBackupsForTargetInDir(backupDir, entryName)
+	return slices.ContainsFunc(backups, func(b backup.BackupInfo) bool {
+		return timestamp == "" || b.Timestamp == timestamp
+	}), err
 }
 
 func restoreSkillBackup(targetName, dest, fromTimestamp string, force, dryRun bool) error {

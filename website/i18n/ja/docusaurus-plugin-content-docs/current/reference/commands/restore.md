@@ -137,7 +137,7 @@ skillshare restore --all claude -p                     # Project agents のみ
 skillshare restore --all claude                        # skills + agents を一度に
 ```
 
-`--all -g` では、agent のパスまたは agent バックアップがない場合、agents には復元対象がないものとして扱われ、skills の復元はそのまま実行されます。設定済みの skills target が agent バックアップと同じ名前（例: `claude-agents`）の場合、global の agent 復元はこの曖昧なエントリを拒否し、エラーを報告します。
+`--all -g` では、skills と agents のどちらかにバックアップがない場合、その側は復元対象なしと表示され、もう一方の復元はそのまま実行されます。たとえば、同期された skills へのリンクだけを持つ target には skills のバックアップがありません。どちらのバックアップもない場合にのみ、コマンドは失敗します。設定済みの skills target が agent バックアップと同じ名前（例: `claude-agents`）の場合、global の agent 復元はこの曖昧なエントリを拒否し、エラーを報告します。
 
 project mode では、restore は backup と同様に agents のみを操作します。`agents` または `--all` を使用してください。両方とも省略すると次のエラーになります。
 
