@@ -1,6 +1,20 @@
 #!/usr/bin/env node
 const { block, convert } = require("./md-toml");
 
+// Claude-specific model aliases and IDs cannot be resolved by Codex; omitting
+// `model` lets Codex fall back to the session's default model.
+const CLAUDE_MODELS = new Set(["inherit", "opus", "sonnet", "haiku"]);
+
+function resolveModel(raw) {
+  const model = (raw || "").trim();
+  if (!model) return undefined;
+  const lower = model.toLowerCase();
+  if (CLAUDE_MODELS.has(lower) || lower.startsWith("claude-")) {
+    return undefined;
+  }
+  return model;
+}
+
 convert(({ body, frontmatter, stem }) => {
   const name = (frontmatter.name || stem).trim();
   const description = (frontmatter.description || "").trim();
@@ -25,7 +39,7 @@ convert(({ body, frontmatter, stem }) => {
   return {
     name,
     description,
-    model: frontmatter.model,
+    model: resolveModel(frontmatter.model),
     developer_instructions: block(developerInstructions),
   };
 });
