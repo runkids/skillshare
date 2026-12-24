@@ -303,6 +303,10 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<version>`). The machine-local env var
   `SKILLSHARE_CODEX_CLI` overrides the search; prefer it over a path in a shared config.
   The missing-CLI error lists every place searched.
+- `codex timed out or was cancelled`: `codex plugin list` downloads Codex's whole catalog when its cache is over three
+  hours old. `plugin list`, `plugin inspect`, the dashboard's Plugins page, and any operation on a plugin from
+  `openai-curated-remote` need it; other operations do not. Run `codex plugin list --json` once until it finishes
+  (with `CODEX_HOME` set to the folder of a Codex account), then retry.
 - OpenCode without `cli:`: `opencode` on PATH, then the `opencode-cli` that OpenCode Desktop
   bundles (stable, then Beta and Dev; macOS app `Contents/Resources`, Windows
   `%LOCALAPPDATA%\Programs\ai.opencode.desktop*\resources`, Linux `/opt/OpenCode*/resources`, plus

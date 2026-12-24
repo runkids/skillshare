@@ -75,11 +75,12 @@ type trashOpDoneMsg struct {
 // trashTUIModel is the bubbletea model for the interactive trash viewer.
 type trashTUIModel struct {
 	list           list.Model
-	modeLabel      string // "global" or "project"
-	skillTrashBase string // for reload after operations
-	agentTrashBase string // for reload after operations
-	destDir        string // skill restore destination
-	agentDestDir   string // agent restore destination
+	modeLabel      string             // "global" or "project"
+	kind           resourceKindFilter // what the screen lists; a reload keeps to it
+	skillTrashBase string             // for reload after operations
+	agentTrashBase string             // for reload after operations
+	destDir        string             // skill restore destination
+	agentDestDir   string             // agent restore destination
 	cfgPath        string
 	follow         *sourcewalk.Follow
 	reconcile      func() error // runs after skills are restored
@@ -524,9 +525,11 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 	agentDestDir := m.agentDestDir
 	follow := m.follow
 	reconcile := m.reconcile
+	global := m.modeLabel != "project"
 	cfgPath := m.cfgPath
 	skillTrashBase := m.skillTrashBase
 	agentTrashBase := m.agentTrashBase
+	kind := m.kind
 
 	cmd := func() tea.Msg {
 		start := time.Now()
@@ -543,6 +546,9 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 					restoreErr = uninstall.RestoreAgent(&e, agentDestDir, nil)
 				} else {
 					restoreErr = uninstall.Restore(&e, destDir, follow, nil)
+					if restoreErr == nil && global {
+						restoreErr = uninstall.IgnoreRestoredRepos(destDir, e.Name)
+					}
 				}
 				if restoreErr != nil {
 					errMsgs = append(errMsgs, fmt.Sprintf("%s: %s", entry.Name, restoreErr))
@@ -575,15 +581,19 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 		// Log the operation
 		logTrashOp(cfgPath, action, count, "", start, opErr)
 
-		// Reload items from disk — merge skill + agent trash
+		// Reload the kinds this screen lists
 		var reloaded []trash.TrashEntry
-		for _, e := range trash.List(skillTrashBase) {
-			e.Kind = "skill"
-			reloaded = append(reloaded, e)
+		if kind.IncludesSkills() {
+			for _, e := range trash.List(skillTrashBase) {
+				e.Kind = "skill"
+				reloaded = append(reloaded, e)
+			}
 		}
-		for _, e := range trash.List(agentTrashBase) {
-			e.Kind = "agent"
-			reloaded = append(reloaded, e)
+		if kind.IncludesAgents() {
+			for _, e := range trash.List(agentTrashBase) {
+				e.Kind = "agent"
+				reloaded = append(reloaded, e)
+			}
 		}
 		sort.Slice(reloaded, func(i, j int) bool {
 			return reloaded[i].Date.After(reloaded[j].Date)
@@ -842,8 +852,9 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 // ---------------------------------------------------------------------------
 
 // runTrashTUI starts the bubbletea TUI for the trash viewer.
-func runTrashTUI(items []trash.TrashEntry, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func() error) error {
+func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func() error) error {
 	model := newTrashTUIModel(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel)
+	model.kind = kind
 	model.follow = follow
 	model.reconcile = reconcile
 	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())

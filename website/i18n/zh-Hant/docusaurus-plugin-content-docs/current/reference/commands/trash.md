@@ -26,7 +26,7 @@ skillshare trash --all list              # List trashed skills + agents
 
 ## 互動式 TUI
 
-在 TTY 中，`trash list` 會開啟互動式的垃圾桶清單，最新的在前面。可以選取一個或多個項目來還原或永久刪除，也可以清空整個垃圾桶；每個動作都會先確認。打開項目會顯示它的檔案，還原前可以先確認內容。按鍵列在畫面底部。使用 `--all` 或沒有指定種類時，skills 與 agents 會列在一起。
+在 TTY 中，`trash list` 會開啟互動式的垃圾桶清單，最新的在前面。可以選取一個或多個項目來還原或永久刪除，也可以清空整個垃圾桶；每個動作都會先確認。打開項目會顯示它的檔案，還原前可以先確認內容。按鍵列在畫面底部。使用 `--all` 時，skills 與 agents 會列在一起。否則清單只顯示一種：預設是 skills，加上 `agents` 關鍵字則是 agents。
 
 如果部分項目失敗（例如要還原的 skill 名稱已存在於 source），其餘項目仍會繼續處理，結果會列出失敗的項目。
 
@@ -136,7 +136,7 @@ skillshare trash agents empty
 | **位置** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`（skills）、`.../trash/agents/`（agents） |
 | **觸發時機** | `sync`、`target remove` | `uninstall` |
 | **還原方式** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動清理** | 手動（`backup --cleanup`） | 7 天 |
+| **自動清理** | 每次 `sync` 之後（10 個快照、30 天、500 MB） | 7 天 |
 
 ## 選項
 

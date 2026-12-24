@@ -49,9 +49,9 @@ flowchart TD
 
 サマリーの **Change settings** で、source パス、sync mode、git でバージョン管理する範囲を変更できます。
 
-**Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。
+**Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。source フォルダにすでにある Skill は、先に [trash](./trash.md) へコピーされます。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。
 
-初回の sync では、source とバイト単位で同一のツール側 Skill フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。内容が異なるフォルダや、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
+初回の sync では、source とバイト単位で同一のツール側 Skill フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。Git のチェックアウトであるか、それを含むフォルダは、履歴のコピーが source にないため残します。内容が異なるフォルダや、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
 
 ### ターミナルがない場合
 
@@ -67,7 +67,7 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 ✓ Sync     merge (--mode)
 ```
 
-`--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。ターミナルがないときの出力には色やエスケープコードが含まれません。
+`--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。source フォルダにすでにある Skill は、リポジトリ版で置き換える前に trash へコピーされ、Agent など置き換えられるその他のファイルは[ファイル履歴](./backup.md#file-history)に保存されます。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
 `init` が作成するのは Skill の source ディレクトリのみです。その隣の `agents/` ディレクトリは、`skillshare install` など agent を追加する最初のコマンドによって作成されます。agent を手動で書く場合は、先にフォルダを作成してください。`--git-root agents` を指定した場合は、git で管理するために init が作成します。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
 
@@ -165,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--select <list>` | 追加する Target のカンマ区切りリスト（`--discover` が必要） |
 | `--config local` | 各開発者が自分の Target を管理できるよう `config.yaml` を gitignore する（project mode のみ）。[Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) レシピを参照。 |
 | `--visible` | `.skillshare/` の代わりに可視の `skillshare/` project ディレクトリを作成（project mode のみ）。[Project Skills](/docs/understand/project-skills#visible-project-directory) を参照。 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 操作用のディレクトリ（デフォルト `skills`、他に `agents`、`extras`、`root`）。`root` は skills + agents + extras をまとめて 1 つのリポジトリでバージョン管理し、`config.yaml` は自動的に無視される。remote を設定した場合のデフォルトは `root`、それ以外は `skills`。サマリーの **Change settings** でも変更可能。後から `skillshare init --git-root <scope>` を再実行するとヘッドレスにスコープを切り替えられる — 新しいスコープでリポジトリを init し設定を保持するが、既存の履歴は移動しない。 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 操作用のディレクトリ（デフォルト `skills`、他に `agents`、`extras`、`root`）。`root` は skills + agents + extras をまとめて 1 つのリポジトリでバージョン管理し、`config.yaml` は自動的に無視される。remote を設定した場合のデフォルトは `root`、それ以外は `skills`。サマリーの **Change settings** でも変更可能。後から `skillshare init --git-root <scope>` を再実行するとヘッドレスにスコープを切り替えられる — 設定を保持し、新しいスコープのディレクトリがすでにリポジトリの内側にある場合を除いてそこにリポジトリを作成するが、既存の履歴は移動しない。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) を参照。 |
 | `--subdir <name>` | source path としてサブディレクトリを使用（例: `skills`）。リポジトリ接続時は自動検出 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 

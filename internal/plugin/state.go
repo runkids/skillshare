@@ -375,6 +375,18 @@ func (s *Service) captureLegacy(d *document) {
 	}
 }
 
+// legacyHosts answers adoptLegacy, reading each Agent once. hosts holds the ones already read.
+func (s *Service) legacyHosts(ctx context.Context, d *document, hosts map[string]Host) func(string) Host {
+	return func(target string) Host {
+		h, ok := hosts[target]
+		if !ok {
+			h = s.boundHost(ctx, target, d.boundIDs(target)...)
+			hosts[target] = h
+		}
+		return h
+	}
+}
+
 // Legacy candidates become receipts only after the same scoped native, snapshot
 // and private-registration proofs, independently of today's shared declarations.
 // Names optionally limit a read-only projection to its requested packages.
@@ -397,7 +409,7 @@ func (s *Service) adoptLegacy(d *document, host func(string) Host, names ...stri
 				return
 			}
 			if marketplaceAgent(s.agentOf(target)) {
-				_, market, _ := strings.Cut(b.ID, "@")
+				market := marketOf(b.ID)
 				if filepath.Clean(h.Marketplaces[market]) != s.snapshotPath(b, target) {
 					return
 				}
