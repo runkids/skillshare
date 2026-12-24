@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +138,45 @@ func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) 
 
 	if len(r.items) != 1 || r.items[0].reason != sync.CopyToLinkReason {
 		t.Fatalf("items = %+v, want the copy replaced with a link", r.items)
+	}
+}
+
+// Sync to copy or merge replaces a link to the source with an empty folder, so
+// diff lists every selected skill as new and does not compare the source with
+// itself through the link. Symlink mode keeps the link and is in sync.
+func TestDiffTargetLinkedToSource(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"notes", "red/plan", "diary"} {
+		writeTestFile(t, filepath.Join(source, name), "SKILL.md", "---\nname: "+filepath.Base(name)+"\n---\n")
+	}
+	target := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(source, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	discovered, err := sync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Exclude: []string{"diary"}}}
+	resolution, err := sync.ResolveTargetSkillsForTarget("claude", tc.SkillsConfig(), discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for mode, want := range map[string][]string{"symlink": nil, "merge": {"notes", "red__plan"}, "copy": {"notes", "red__plan"}} {
+		r := collectTargetDiff("claude", tc, source, mode, resolution, sync.DefaultFileIgnorePatterns(), false, nil)
+		var got []string
+		for _, item := range r.items {
+			got = append(got, item.name)
+			item.ensureFiles()
+			if item.action != "add" || item.reason != "source only" || len(item.files) != 1 || item.files[0].Action != "add" {
+				t.Errorf("%s: item = %+v, want a new skill with its file added", mode, item)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) || r.mode != mode || r.syncCount != len(want) || r.inSync() != (len(want) == 0) || !r.dstMtime.IsZero() {
+			t.Errorf("%s: result = %+v, want %v to sync", mode, r, want)
+		}
 	}
 }
 

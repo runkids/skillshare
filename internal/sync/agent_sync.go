@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	gosync "sync"
 
 	"skillshare/internal/resource"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
@@ -113,6 +115,10 @@ func PrunableLink(path, sourceDir string) bool {
 	} else if err != nil {
 		return false // e.g. permission denied: not proven broken
 	}
+	return linkPointsIntoSource(path, sourceDir)
+}
+
+func linkPointsIntoSource(path, sourceDir string) bool {
 	absDir, err := filepath.Abs(sourceDir)
 	if err != nil {
 		return false
@@ -377,14 +383,10 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 // If targetDir already exists as a real directory, it's replaced only with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
-	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
-
-	if err := os.MkdirAll(filepath.Dir(targetDir), 0755); err != nil {
-		return nil, fmt.Errorf("failed to create target parent: %w", err)
-	}
 
 	info, err := os.Lstat(targetDir)
 	if err == nil {
+		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 		if utils.IsLinkMode(targetDir, info.Mode()) {
 			// Already a symlink — check if correct
 			absLink, linkErr := utils.ResolveLinkTarget(targetDir)
@@ -432,7 +434,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 		}
 	} else if os.IsNotExist(err) {
 		if !dryRun {
-			if err := createLink(targetDir, sourceDir, relative); err != nil {
+			if err := CreateSymlink(targetDir, sourceDir, projectRoot); err != nil {
 				return nil, fmt.Errorf("failed to create directory symlink: %w", err)
 			}
 		}
@@ -718,7 +720,30 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 	return removed, err
 }
 
-// FindLocalAgents finds local (non-symlinked) agent files in a target directory.
+// DisabledAgentCheck returns a check for target files that collect leaves alone:
+// the source root's .agentignore matches the file's name or disables the source
+// agent it stands for, which may be nested or, on a case-insensitive disk,
+// spelled in another case.
+func DisabledAgentCheck(sourcePath string) func(name string) bool {
+	ignore := skillignore.ReadAgentIgnoreMatcher(sourcePath)
+	if !ignore.HasRules() {
+		return func(string) bool { return false }
+	}
+	// Discovery reads every source agent, so it waits for a file that needs it.
+	agents := gosync.OnceValue(func() []resource.DiscoveredResource {
+		all, _ := resource.AgentKind{}.DiscoverAll(sourcePath)
+		return all
+	})
+	return func(name string) bool {
+		return ignore.Match(name, false) || slices.ContainsFunc(agents(), func(a resource.DiscoveredResource) bool {
+			return a.Disabled && (a.FlatName == name ||
+				strings.EqualFold(a.FlatName, name) && utils.SameDir(a.AbsPath, filepath.Join(sourcePath, name)))
+		})
+	}
+}
+
+// FindLocalAgents finds local (non-symlinked) agent files in a target directory,
+// without those the source disables.
 // If the target directory itself is a symlink to sourcePath, it returns no local agents.
 func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 	var agents []LocalAgentInfo
@@ -760,6 +785,7 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 	}
 
 	copies := loadCopyTracker(targetDir)
+	disabled := DisabledAgentCheck(sourcePath)
 	for _, entry := range entries {
 		name := entry.Name()
 
@@ -778,7 +804,7 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 			continue
 		}
 
-		if info.IsDir() || utils.IsLinkMode(filepath.Join(targetDir, name), info.Mode()) {
+		if info.IsDir() || utils.IsLinkMode(filepath.Join(targetDir, name), info.Mode()) || disabled(name) {
 			continue
 		}
 
@@ -838,7 +864,14 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 	}
 
+	// Dashboard requests can arrive after the source rules have changed.
+	disabled := DisabledAgentCheck(sourcePath)
 	for _, agent := range agents {
+		if disabled(agent.Name) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = "disabled in source"
+			continue
+		}
 		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			result.Warnings[agent.Name] = ErrSelfCollect.Error()

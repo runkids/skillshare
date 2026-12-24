@@ -2,9 +2,12 @@ package config
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/utils"
@@ -111,30 +114,35 @@ func (c *SaveCandidate) write() error {
 		}
 		return nil
 	}
-	dir := filepath.Dir(dest)
 	dirMode, fileMode := os.FileMode(0755), os.FileMode(0644)
 	if c.private {
 		dirMode, fileMode = 0700, 0600
 	}
-	if err := os.MkdirAll(dir, dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dest), dirMode); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
+	return replaceFile(dest, c.Bytes, fileMode, !c.private, c.Check)
+}
+
+// replaceFile writes data to a temporary file beside dest and renames it into
+// place, so a write that fails, on a full disk for example, leaves dest as it
+// was. mode applies to a new file; keepMode keeps an existing file's
+// permissions. check, when set, runs once more right before the rename.
+func replaceFile(dest string, data []byte, mode os.FileMode, keepMode bool, check func() error) error {
 	// Exclusive creation applies the process umask without changing global state.
-	tmpPath := filepath.Join(dir, ".skillshare-config-"+rand.Text())
-	tmp, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
+	tmpPath := filepath.Join(filepath.Dir(dest), ".skillshare-config-"+rand.Text())
+	tmp, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return fmt.Errorf("failed to create config temporary file: %w", err)
 	}
-	defer os.Remove(tmp.Name())
-	// Retain an existing config's permissions across atomic replacement. New
-	// configs keep the creation mode above, including the process umask.
-	if info, err := os.Stat(dest); err == nil && !c.private {
+	defer os.Remove(tmpPath)
+	if info, err := os.Stat(dest); err == nil && keepMode {
 		if err := tmp.Chmod(info.Mode().Perm()); err != nil {
 			_ = tmp.Close()
 			return fmt.Errorf("failed to set config permissions: %w", err)
 		}
 	}
-	if _, err := tmp.Write(c.Bytes); err != nil {
+	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("failed to write config: %w", err)
 	}
@@ -145,11 +153,31 @@ func (c *SaveCandidate) write() error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("failed to close config: %w", err)
 	}
-	if err := c.Check(); err != nil {
-		return err
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
 	}
-	if err := os.Rename(tmp.Name(), dest); err != nil {
+	if err := os.Rename(tmpPath, dest); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 	return nil
+}
+
+// WriteFile saves a config file so that a failed write leaves the old one as it
+// was. path is the file itself, with any link already resolved. A file that can
+// be written but not replaced, such as one mounted into a container or one in a
+// read-only folder, is written in place, as nothing else can save it. A file
+// that the user made read-only refuses the save, which a rename would get past.
+func WriteFile(path string, data []byte) error {
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("failed to write config: %w", err)
+	}
+	err := replaceFile(path, data, 0644, true, nil)
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EBUSY) {
+		return os.WriteFile(path, data, 0644)
+	}
+	return err
 }

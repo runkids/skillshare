@@ -156,7 +156,7 @@ Doctor flags three classes of duplicate-skill risk before they reach the runtime
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-Resolution: disable one of the overlapping targets, or set a distinct path with `skillshare target <name> --path <dir>`.
+Resolution: turn skills off for one of the overlapping targets with `skillshare target <name> --skills=false`, or give it a folder of its own by setting `skills.path` under that target in `config.yaml`.
 
 When the targets sharing a path have different `include` or `exclude` filters, `mode`, or `target_naming` (filters and naming don't matter when both targets use `symlink` mode, which links the whole folder), each sync redoes the folder the way one target wants and undoes the other's work, so the folder never settles and `sync` keeps showing the same pending changes. Doctor marks these and suggests turning skills off for all but one target (`universal` when it is one of them) instead of removing a target:
 

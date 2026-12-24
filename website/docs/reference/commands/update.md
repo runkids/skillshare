@@ -50,6 +50,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+When only some folders of a repository are tracked and upstream renamed or removed all of them, the update is refused, with or without `--force`, and the installed version stays. If the folder moved, replace the installed version with the new folder: `skillshare install <repo>//<folder> --track --force`. `update --all` names such a repository, updates the others and exits with an error.
+
 ### For Regular Skills
 
 Skills installed from a remote source are reinstalled from it. Skills installed from a local path (`skillshare install /path/to/skill`) are re-copied from that path, so `update` picks up changes made there; [`check`](./check.md#local-path-installs) reports when that path has changed.
@@ -118,6 +120,8 @@ skillshare update --all --json
 Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, and `installed` for a new skill that `--discover` installed. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped. A tracked repo whose own commits conflict with upstream is a `conflict` item too, with or without `--force`.
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
+
+The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. These warnings do not increase `skipped` or cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
 
 `new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
@@ -242,6 +246,8 @@ This updates:
 `update --all` and `update --group` group remote skills by repository and clone each repository once. They leave alone any skill whose folder did not change upstream and count it as up to date. A skill whose folder contains a symlink is the exception: its files can change without the folder changing, so it is reinstalled whenever the upstream commit moves. A skill installed through a link to a folder, such as `.agents/skills/<name>`, is compared by the folder the link leads to. Several skills named in one command work the same way. Use `--force` to reinstall every skill anyway. A single skill is always reinstalled. A reinstall from a repository subfolder that brings the same files leaves `.metadata.json` as it was, so a skills source under Git stays clean. A skill whose files you changed since install is skipped in every case until you add `--merge` or `--force` (see [Handling Conflicts](#handling-conflicts)). When a repository cannot be fetched, its skills count as skipped and `update` prints a warning naming the repository and the error, with any credentials in the URL removed.
 
 Only one skillshare process updates a git checkout at a time. When another `update` or dashboard is already updating the same tracked repo or git-installed skill, the update waits for it to finish. After a minute it gives up with `another skillshare process is still updating <path>`.
+
+`pull`, `push --pull` and the dashboard's pull take the same lock on the skills repository, so several terminals that pull at startup take turns.
 
 ### Example Output
 

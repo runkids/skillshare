@@ -939,12 +939,28 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 				}
 				continue
 			}
+			i, foreign := r.Index, []string(nil)
+			if agent != "antigravity" {
+				i, foreign = editedRegistration(items, w.value, r.Index, func(i int) bool { return taken[w.event][i] == "" })
+			}
+			if len(foreign) > 0 {
+				pl.note(target, path, w.root, w.entry, "conflict", "the group of this hook also holds a command Skillshare did not write ("+strings.Join(foreign, "; ")+"); move it into a group of its own")
+				continue
+			}
 			if !pl.replaces(w.root, w.entry) {
 				pl.note(target, path, w.root, w.entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it")
 				continue
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
-			if i := r.Index; i < len(items) && taken[w.event][i] == "" {
+			message := "adding a registration removed outside Skillshare"
+			if agent != "antigravity" && i < 0 && r.Index < len(items) && taken[w.event][r.Index] == "" {
+				message += "; the hook now in its place runs something else and stays, so remove it if it is an edited copy"
+			}
+			if i >= 0 && i < len(items) && taken[w.event][i] == "" {
+				message = "replacing a registration changed outside Skillshare"
+				if gone := handlersMissing(items[i], w.value); len(gone) > 0 {
+					message += "; removes " + strings.Join(gone, "; ")
+				}
 				// The edited registration sits where Skillshare last wrote it and no one
 				// owns it: replace it in place rather than adding a second one. For
 				// Antigravity that place is the block's name.
@@ -960,7 +976,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			f.ops = append(f.ops, op)
 			p.state.Records[key] = next
 			touch(w.root, w.entry, w.event, op.Before, w.value)
-			pl.note(target, path, w.root, w.entry, "update", "replacing a registration changed outside Skillshare")
+			pl.note(target, path, w.root, w.entry, "update", message)
 			continue
 		}
 		identical, other := -1, ""
@@ -1323,4 +1339,63 @@ func warnMovedCodexHooks(p *Plan, path, root string, project bool, doc *nativeDo
 		}
 		p.Warnings = append(p.Warnings, fmt.Sprintf("Codex trusts a hook by its position, and %d %s %s in %s move up, so Codex may skip them until you trust them again: %s", moved, event, map[bool]string{true: "hook", false: "hooks"}[moved == 1], path, how))
 	}
+}
+
+// editedRegistration finds the element that is value as someone edited it: one
+// that still runs a handler of value, and has its matcher or stands at index,
+// where Skillshare last wrote it. The matcher counts for more, because a hook
+// added or removed above moves the rest. Anything else may be the user's own
+// hook, so it returns -1 and value is added. foreign names the handlers in the
+// element that value lacks; replacing the element would delete them.
+func editedRegistration(items []any, value any, index int, free func(int) bool) (found int, foreign []string) {
+	want, best := handlerNames(value), 0
+	found = -1
+	for i, item := range items {
+		if !free(i) || !slices.ContainsFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) }) {
+			continue
+		}
+		rank := 0
+		if matcherOf(item) == matcherOf(value) {
+			rank += 2
+		}
+		if i == index {
+			rank++
+		}
+		if rank > best {
+			found, best = i, rank
+		}
+	}
+	if found < 0 {
+		return -1, nil
+	}
+	return found, handlersMissing(items[found], value)
+}
+
+func matcherOf(item any) string {
+	obj, _ := item.(map[string]any)
+	matcher, _ := obj["matcher"].(string)
+	return matcher
+}
+
+// handlersMissing names the handlers of item that value does not have.
+func handlersMissing(item, value any) []string {
+	want := handlerNames(value)
+	return slices.DeleteFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) })
+}
+
+// handlerNames names each handler of an element by what it runs.
+func handlerNames(item any) []string {
+	var names []string
+	for _, h := range hookHandlers(item) {
+		commands := handlerCommands(h)
+		for _, key := range []string{"prompt", "url"} {
+			if s, ok := h[key].(string); ok && len(commands) == 0 {
+				commands = append(commands, s)
+			}
+		}
+		if len(commands) > 0 {
+			names = append(names, strings.Join(commands, " / "))
+		}
+	}
+	return names
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -68,7 +69,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	seen := map[string]bool{}
 	var resolveWarnings []string
 
-	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
+	metaStore, err := install.LoadMetadataWithMigration(sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
@@ -149,7 +153,11 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	if len(targets) == 0 {
 		if len(resolveWarnings) > 0 {
-			return nil, fmt.Errorf("no valid skills to update")
+			noTargetsErr := fmt.Errorf("no valid skills to update")
+			if opts.jsonOutput {
+				noTargetsErr = fmt.Errorf("%w: %s", noTargetsErr, strings.Join(resolveWarnings, "; "))
+			}
+			return nil, noTargetsErr
 		}
 		return nil, fmt.Errorf("no skills found")
 	}
@@ -166,21 +174,27 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult.resolveWarnings = resolveWarnings
 	return &batchResult, batchErr
 }
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
+	metaStore, err := install.LoadMetadataWithMigration(uc.sourcePath, "")
+	if err != nil {
+		return nil, err
+	}
 
+	var resolveWarnings []string
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
-	metaStore, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
-	err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
+	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -199,6 +213,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		if info.IsDir() {
 			if warning, skip := followedRepoSkipped(walk, walkRoot, path); skip {
 				if warning != "" {
+					resolveWarnings = append(resolveWarnings, warning)
 					ui.Warning("%s", warning)
 				}
 				return filepath.SkipDir
@@ -229,6 +244,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		return nil, fmt.Errorf("failed to scan skills: %w", err)
 	}
 	for _, w := range ssync.SourceLinkWarnings(walk, false) {
+		resolveWarnings = append(resolveWarnings, w)
 		ui.Warning("%s", w)
 	}
 
@@ -249,7 +265,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	total := len(targets)
 	if total == 0 {
 		ui.UpdateSummary(ui.UpdateStats{})
-		return &updateResult{}, nil
+		return &updateResult{resolveWarnings: resolveWarnings}, nil
 	}
 
 	// Single item: use verbose single-target path
@@ -267,9 +283,11 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult.resolveWarnings = resolveWarnings
 	return &batchResult, batchErr
 }

@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -521,6 +523,33 @@ func TestHandlePush_RefusesUnpushedConfigHistory(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Regression for #1715: the CLI may be pulling into the same checkout.
+func TestHandlePull_WaitsForAnotherPullOfTheSameCheckout(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+
+	unlock, err := install.LockCheckout(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- postPull(s, `{}`) }()
+	select {
+	case rr := <-done:
+		t.Errorf("did not wait for the other pull: %d %s", rr.Code, rr.Body.String())
+		done <- rr
+	case <-time.After(700 * time.Millisecond):
+	}
+	unlock()
+	if rr := <-done; rr.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
