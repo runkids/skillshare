@@ -352,7 +352,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		}
 		if err != nil {
 			failure := fetchFailedEntry(repoURL, err)
-			fetchFailedEntries = append(fetchFailedEntries, failure)
+			// A second copy of a skill fetches the same repository again.
+			if !slices.Contains(fetchFailedEntries, failure) {
+				fetchFailedEntries = append(fetchFailedEntries, failure)
+			}
 			for _, t := range pathToTarget {
 				progressBar.UpdateTitle(fmt.Sprintf("Failed %s: %v", t.name, err))
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: failure.errMsg})
