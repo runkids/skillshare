@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,6 +14,7 @@ import (
 // It writes the given files (relative paths) into the source directory.
 func setupExtrasTest(t *testing.T, files map[string]string) (srcDir, tgtDir string) {
 	t.Helper()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(t.TempDir(), "state"))
 	tmp := t.TempDir()
 	srcDir = filepath.Join(tmp, "extras-source")
 	tgtDir = filepath.Join(tmp, "extras-target")
@@ -250,6 +252,82 @@ func TestSyncExtra_ConflictForce(t *testing.T) {
 	if info.Mode()&os.ModeSymlink == 0 {
 		t.Error("expected symlink after force replace")
 	}
+}
+
+// Regression for #2024: --force replaced the user's file and kept no copy.
+func TestSyncExtra_ForceKeepsReplacedFiles(t *testing.T) {
+	upper := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, Name: "upper"}
+	saved := func(t *testing.T, path string) []string {
+		t.Helper()
+		versions, err := FileBackupVersions(path)
+		if err != nil && !errors.Is(err, ErrFileBackupNotFound) {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, v := range versions {
+			data, _, err := ReadFileBackupVersion(path, v.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, string(data))
+		}
+		return out
+	}
+
+	for name, tt := range map[string]struct {
+		mode string
+		spec *ExtensionSpec
+	}{"merge": {"merge", nil}, "copy": {"copy", nil}, "extension": {"copy", upper}} {
+		t.Run(name, func(t *testing.T) {
+			src, tgt := setupExtrasTest(t, map[string]string{"rule.md": "from source"})
+			file := filepath.Join(tgt, "rule.md")
+			if err := os.WriteFile(file, []byte("my rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			sync := func(force bool) {
+				t.Helper()
+				result, err := syncExtraDir(src, tgt, tt.mode, config.ExtraTargetConfig{}, tt.spec, ExtraSyncOptions{Force: force})
+				if err != nil || len(result.Errors) > 0 {
+					t.Fatalf("sync: %v %v", err, result)
+				}
+			}
+			sync(false)
+			if got := saved(t, file); len(got) != 0 {
+				t.Fatalf("a file that was kept needs no backup, got %q", got)
+			}
+			sync(true)
+			if got := saved(t, file); len(got) != 1 || got[0] != "my rule" {
+				t.Fatalf("saved versions = %q, want the replaced file", got)
+			}
+			// skillshare's own unedited output is not worth a version.
+			if err := os.WriteFile(filepath.Join(src, "rule.md"), []byte("new source"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if tt.spec != nil {
+				sync(true)
+				if got := saved(t, file); len(got) != 1 {
+					t.Fatalf("the earlier output was saved too: %q", got)
+				}
+			}
+		})
+	}
+
+	t.Run("folder in the way of an extension output", func(t *testing.T) {
+		src, tgt := setupExtrasTest(t, map[string]string{"rule.md": "from source"})
+		inside := filepath.Join(tgt, "rule.md", "notes", "mine.md")
+		if err := os.MkdirAll(filepath.Dir(inside), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(inside, []byte("my notes"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, upper, ExtraSyncOptions{Force: true}); err != nil {
+			t.Fatal(err)
+		}
+		if got := saved(t, inside); len(got) != 1 || got[0] != "my notes" {
+			t.Fatalf("saved versions = %q, want the file of the replaced folder", got)
+		}
+	})
 }
 
 // --- Nested directories test ---

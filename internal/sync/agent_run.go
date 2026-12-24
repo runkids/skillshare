@@ -13,6 +13,8 @@ type AgentTarget struct {
 	Name   string
 	Path   string // resolved agents path; "" when the target has none
 	Config config.ResourceTargetConfig
+	// BackupErr is as in SkillTarget.
+	BackupErr error
 }
 
 // AgentRunOptions holds what differs between agent sync callers.
@@ -87,6 +89,10 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		mode = "merge"
 	}
 	res.Mode = mode
+	if opts.Force && t.BackupErr != nil {
+		res.Err = errNoBackup(t.BackupErr)
+		return res
+	}
 
 	filtered, err := FilterAgents(agents, t.Config.Include, t.Config.Exclude)
 	if err != nil {
@@ -131,8 +137,8 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
 
-	// A target that left symlink mode may still be a link to the source, and
-	// pruning through it would delete source files.
+	// In a dry run a target that left symlink mode is still a link to the
+	// source, and nothing in it is an orphan. Pruning the source is never right.
 	if utils.SameDir(t.Path, opts.Source) {
 		return res
 	}
