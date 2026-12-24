@@ -2,6 +2,7 @@ package install
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -773,9 +774,37 @@ func parseGitHTTPS(matches []string, source *Source, opts ParseOptions) (*Source
 	return source, nil
 }
 
+// stripHostPort extracts the bare hostname from a URL authority by removing
+// optional userinfo@, numeric :port, and IPv6 brackets.
+func stripHostPort(host string) string {
+	if at := strings.LastIndex(host, "@"); at >= 0 {
+		host = host[at+1:]
+	}
+	if h, port, err := net.SplitHostPort(host); err == nil && isNumericPort(port) {
+		return h
+	}
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		return host[1 : len(host)-1]
+	}
+	return host
+}
+
+func isNumericPort(port string) bool {
+	if port == "" {
+		return false
+	}
+	for i := 0; i < len(port); i++ {
+		if port[i] < '0' || port[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func hostMatchesAny(host string, list []string) bool {
+	hostname := stripHostPort(host)
 	for _, h := range list {
-		if strings.EqualFold(h, host) {
+		if strings.EqualFold(h, hostname) {
 			return true
 		}
 	}
@@ -789,24 +818,27 @@ func isAzureHost(host string, extraHosts []string) bool {
 
 // isGitLabHost returns true if the host should be treated as a GitLab instance.
 func isGitLabHost(host string, extraHosts []string) bool {
-	return strings.Contains(host, "gitlab") || strings.Contains(host, "jihulab") ||
-		hostMatchesAny(host, extraHosts)
+	hostname := strings.ToLower(stripHostPort(host))
+	return strings.Contains(hostname, "gitlab") || strings.Contains(hostname, "jihulab") ||
+		hostMatchesAny(hostname, extraHosts)
 }
 
 // isCNBHost returns true if the host should be treated as a CNB instance.
 func isCNBHost(host string, extraHosts []string) bool {
-	return strings.Contains(host, "cnb.cool") || hostMatchesAny(host, extraHosts)
+	hostname := strings.ToLower(stripHostPort(host))
+	return strings.Contains(hostname, "cnb.cool") || hostMatchesAny(hostname, extraHosts)
 }
 
 // isGiteaHost returns true if the host should be treated as a Gitea instance.
 func isGiteaHost(host string, extraHosts []string) bool {
-	return strings.Contains(host, "gitea") || hostMatchesAny(host, extraHosts)
+	hostname := strings.ToLower(stripHostPort(host))
+	return strings.Contains(hostname, "gitea") || hostMatchesAny(hostname, extraHosts)
 }
 
 // detectPlatformFromHost returns the platform for a given hostname, using
 // configured extra hosts for CNB and Gitea self-hosted instances.
 func detectPlatformFromHost(host string, cnbHosts, giteaHosts []string) Platform {
-	host = strings.ToLower(host)
+	host = strings.ToLower(stripHostPort(host))
 	if host == "" {
 		return PlatformUnknown
 	}
