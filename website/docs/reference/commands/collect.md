@@ -27,7 +27,7 @@ Examples:
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. After you switch a target from copy to merge mode, an unedited copy that skillshare made is not collected, even before the next `sync` or when its skill is no longer in the source. A copy whose `name:` was rewritten for `target_naming: prefixed` counts as edited: syncing first removes it and any edits, unless a source skill syncs under its name or a source link is unavailable.
+A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. After you switch a target from copy to merge mode, an unedited copy that skillshare made is not collected, even before the next `sync` or when its skill is no longer in the source. A copy whose `name:` was rewritten for `target_naming: prefixed` counts as edited: syncing first removes it and any edits, unless a source skill syncs under its name or a source link is unavailable. A skill folder whose name is [disabled](/docs/reference/commands/enable) in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. With `standard` or `prefixed` [target naming](/docs/understand/sync-modes#target-naming), a nested skill disabled by its path, such as `frontend/foo`, is not recognized from the target folder's name, so a local `foo` is still collected, as a separate skill. An agent disabled in the agents source's `.agentignore` or `.agentignore.local` is not collected either.
 
 ## What Happens
 
@@ -42,10 +42,6 @@ flowchart TD
 
 :::tip
 `.git/` directories are automatically excluded during collection. If you've git-cloned a skill repo directly into a target directory, only the skill content is copied — repository metadata stays behind.
-:::
-
-:::note
-The web dashboard's **Collect** page is currently skills-only. Use the CLI for `collect agents`.
 :::
 
 ## Options

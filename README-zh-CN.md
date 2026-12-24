@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.8 — Claude 插件现在可以跟踪同一 GitHub 仓库中的发布分支。Codex 插件声明了 hooks 时，Skillshare 会提醒你在 `/hooks` 中检查。审计结果会显示标记的元数据地址在同一文件中的使用位置。新增 Crow 支持。 [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.9 — 这一版主要是保护你的文件。备份失败时，`sync --force` 不会改动那个目标；要替换的规则或命令文件也会先保存。`update --force` 会保留你的本地提交。命令遇到不认识的选项会直接拒绝，把 `--dry-run` 误写成 `--dryrun` 不会再真的执行。Dashboard 会列出哪些项目覆盖了全局 MCP server。 [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

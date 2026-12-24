@@ -114,7 +114,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **儲存位置：** `config.yaml` 中的 `targets.<name>.include` / `targets.<name>.exclude`（skills 用），以及 `targets.<name>.agents.include` / `targets.<name>.agents.exclude`（agents 用）。
 
-**語法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，比對的是扁平化後的資源名稱。Skills 使用扁平化的 skill 名稱（例如 `_team__frontend__ui`）；agents 使用扁平化的 `.md` 檔名。
+**語法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，比對的是扁平化後的資源名稱。Skills 使用扁平化的 skill 名稱（例如 `_team__frontend__ui`）；agents 使用去掉 `.md` 的扁平化檔名（例如 `team/beta.md` 對應 `team__beta`）。
 
 | Supported | Not supported |
 |-----------|--------------|

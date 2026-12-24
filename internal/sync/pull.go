@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/install"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -64,7 +67,8 @@ type LocalKind int
 
 const (
 	// NotLocal is an entry sync put there, or one that holds no skill: a plain
-	// file, a folder without SKILL.md, a broken link, a hidden name.
+	// file, a folder without SKILL.md, a broken link, a hidden name. A skill
+	// folder the source root's ignore rules disable is NotLocal too.
 	NotLocal LocalKind = iota
 	// LocalSkill is a folder holding a skill, which collect copies into the source.
 	LocalSkill
@@ -76,9 +80,21 @@ const (
 // ClassifyLocal reports what the entry name in targetPath is. The target
 // status count, collect and diff all use it, so they list the same skills.
 // Copy mode excludes all recorded folders. After switching to merge, edited
-// copies remain collectable until sync. A prefixed name rewritten by sync
-// also looks edited because the manifest records the original checksum.
+// copies remain collectable until sync, unless the source root's ignore rules
+// disable them. A prefixed name rewritten by sync also looks edited because the
+// manifest records the original checksum.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
+	var scan localClassifier
+	return scan.classify(targetPath, name, sourcePath, syncMode, manifest)
+}
+
+// localClassifier classifies the entries of one scan. It reads the source root's
+// ignore rules once, on the first folder that needs them.
+type localClassifier struct {
+	ignore *skillignore.Matcher
+}
+
+func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
 	if utils.IsHidden(name) {
 		return NotLocal
 	}
@@ -98,10 +114,37 @@ func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Mani
 	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
 		return NotLocal
 	}
+	if c.ignore == nil {
+		c.ignore = skillignore.ReadMatcher(sourcePath)
+	}
+	if disabledInSource(c.ignore, sourcePath, name) {
+		return NotLocal
+	}
 	if manifest.copyUnedited(name, path, nil) {
 		return NotLocal
 	}
 	return LocalSkill
+}
+
+// disabledInSource reports whether the source root's ignore rules match a target
+// folder's name, or the existing source skill it stands for: a nested one, or
+// on a case-insensitive disk one spelled in another case.
+func disabledInSource(ignore *skillignore.Matcher, sourcePath, name string) bool {
+	if !ignore.HasRules() {
+		return false
+	}
+	if ignore.Match(name, true) || ignore.Match(migrationOrigin(&Manifest{}, sourcePath, name), true) {
+		return true
+	}
+	sourceSkill := filepath.Join(sourcePath, name)
+	if _, err := os.Stat(sourceSkill); os.IsNotExist(err) {
+		return false
+	}
+	entries, _ := sourcewalk.ReadDir(sourcePath, sourcewalk.Options{})
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return strings.EqualFold(e.Name(), name) && ignore.Match(e.Name(), true) &&
+			utils.SameDir(filepath.Join(sourcePath, e.Name()), sourceSkill)
+	})
 }
 
 // FindLocalSkills finds the skills collect can copy from a target directory:
@@ -143,8 +186,9 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		return nil, err
 	}
 
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
 		skillPath := filepath.Join(targetPath, entry.Name())
@@ -219,7 +263,14 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 		Warnings: make(map[string]string),
 	}
 
+	// Dashboard requests can arrive after the source rules have changed.
+	ignore := skillignore.ReadMatcher(sourcePath)
 	for _, skill := range skills {
+		if disabledInSource(ignore, sourcePath, skill.Name) {
+			result.Skipped = append(result.Skipped, skill.Name)
+			result.Warnings[skill.Name] = "disabled in source"
+			continue
+		}
 		if utils.SameDir(skill.Path, filepath.Join(sourcePath, skill.Name)) {
 			result.Skipped = append(result.Skipped, skill.Name)
 			result.Warnings[skill.Name] = ErrSelfCollect.Error()
