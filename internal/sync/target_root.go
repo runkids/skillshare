@@ -42,6 +42,10 @@ func ClassifyTargetRoot(path, sourcePath string) TargetRoot {
 // FolderLinkReason is why a diff lists a target for which LeftSymlinkMode holds.
 const FolderLinkReason = "still a link to the whole source folder"
 
+// FolderToLinkReason is why a diff lists a symlink mode target whose own folder
+// the next sync replaces with a link.
+const FolderToLinkReason = "still a folder of its own, not a link to the source"
+
 // LeftSymlinkMode reports whether an agents or extras target of another mode is
 // still symlink mode's folder link, which the next sync replaces. Its entries
 // are the source's own, so a diff must not list them as local files.

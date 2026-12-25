@@ -189,6 +189,15 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		r.syncCount, r.synced = 1, false
 		return r
 	}
+	if sync.AgentsFolderNotLinked(ac.Mode, targetDir) {
+		reason := "local copy (sync --force to replace)"
+		if sync.AgentsFolderReplaceable(targetDir, sourceDir) {
+			reason = sync.FolderToLinkReason
+		}
+		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
+		r.syncCount, r.synced = 1, false
+		return r
+	}
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {

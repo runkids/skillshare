@@ -495,6 +495,9 @@ func TestSyncAgents_SymlinkMode_AlreadyCorrect(t *testing.T) {
 func TestSyncAgents_SymlinkMode_RealDirSkipped(t *testing.T) {
 	sourceDir := t.TempDir()
 	targetDir := t.TempDir() // real directory
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	result, err := SyncAgents(nil, sourceDir, targetDir, "symlink", false, false)
 	if err != nil {
@@ -542,6 +545,83 @@ func TestSyncAgents_SymlinkMode_ReplacesWhatSyncWrote(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// The switch also reaches a folder that skillshare left empty, and one whose
+// source agent is itself a link to a file elsewhere (dotfiles). It keeps a
+// folder that an extra converts into.
+func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
+	for name, linked := range map[string]bool{"empty": true, "linked source": true, "extra output": false} {
+		t.Run(name, func(t *testing.T) {
+			sourceDir, targetDir := t.TempDir(), t.TempDir()
+			switch name {
+			case "linked source":
+				outside, src := filepath.Join(t.TempDir(), "ext.md"), filepath.Join(sourceDir, "ext.md")
+				if err := os.WriteFile(outside, []byte("# Ext"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, src); err != nil {
+					t.Skipf("cannot create a file link: %v", err)
+				}
+				agents := []resource.DiscoveredResource{{FlatName: "ext.md", AbsPath: src}}
+				if _, err := SyncAgents(agents, sourceDir, targetDir, "merge", false, false); err != nil {
+					t.Fatal(err)
+				}
+			case "extra output":
+				if err := os.WriteFile(filepath.Join(targetDir, "extra.md"), []byte("converted"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("extra.md")
+				copies.recordSourceDir("extra.md", t.TempDir())
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := SyncAgents(nil, sourceDir, targetDir, "symlink", false, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := utils.IsSymlinkOrJunction(targetDir); got != linked {
+				t.Errorf("folder linked = %v, want %v; result %+v", got, linked, result)
+			}
+		})
+	}
+}
+
+// A folder that cannot become a link keeps what is in it, and the next sync that
+// can make the link does.
+func TestSyncAgents_SymlinkMode_KeepsTheFolderWhenNoLinkCanBeMade(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	for _, force := range []bool{false, true} {
+		sourceDir, parent := t.TempDir(), t.TempDir()
+		targetDir, src := filepath.Join(parent, "agents"), filepath.Join(sourceDir, "tutor.md")
+		if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: src}}
+		if _, err := SyncAgents(agents, sourceDir, targetDir, "copy", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(parent, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		_, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, force)
+		if chmodErr := os.Chmod(parent, 0o755); chmodErr != nil {
+			t.Fatal(chmodErr)
+		}
+		if err == nil {
+			t.Errorf("force %v: the sync reported success", force)
+		}
+		if data, _ := os.ReadFile(filepath.Join(targetDir, "tutor.md")); string(data) != "# Tutor" {
+			t.Errorf("force %v: the copy was lost", force)
+		}
+		if _, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, force); err != nil || !utils.IsSymlinkOrJunction(targetDir) {
+			t.Errorf("force %v: the next sync did not link the folder: %v", force, err)
 		}
 	}
 }

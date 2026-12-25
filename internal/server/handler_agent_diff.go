@@ -24,6 +24,12 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
 		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
 	}
+	if sync.AgentsFolderNotLinked(ac.Mode, targetDir) {
+		if sync.AgentsFolderReplaceable(targetDir, sourceDir) {
+			return []diffItem{{Skill: "(entire directory)", Action: "link", Reason: sync.FolderToLinkReason, Kind: kindAgent}}
+		}
+		return []diffItem{{Skill: "(entire directory)", Action: "skip", Reason: "local copy (sync --force to replace)", Kind: kindAgent}}
+	}
 
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {

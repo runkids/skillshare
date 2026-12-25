@@ -131,10 +131,10 @@ export function resourceGroups(
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force)
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({

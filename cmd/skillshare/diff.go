@@ -984,6 +984,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("modified", "modified", "Modified", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
+		case item.reason == sync.FolderToLinkReason:
+			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:

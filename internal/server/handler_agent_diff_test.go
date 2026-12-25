@@ -371,3 +371,18 @@ func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 		t.Errorf("extras: want one update, got %+v", items)
 	}
 }
+
+// A symlink mode target that still has a folder of its own is not in sync.
+func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
+	targetDir, sourceDir := t.TempDir(), t.TempDir()
+	ac := config.ResourceTargetConfig{Mode: "symlink"}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "link" {
+		t.Errorf("empty folder: items = %+v, want one link", items)
+	}
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "skip" {
+		t.Errorf("folder with a local file: items = %+v, want one skip", items)
+	}
+}

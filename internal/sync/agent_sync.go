@@ -14,7 +14,6 @@ import (
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
-	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -424,9 +423,8 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 			// Real directory
 			if force || holdsOnlySyncedAgents(targetDir, sourceDir) {
 				if !dryRun {
-					os.RemoveAll(targetDir)
-					if err := createLink(targetDir, sourceDir, relative); err != nil {
-						return nil, fmt.Errorf("failed to create directory symlink: %w", err)
+					if err := replaceFolderWithLink(targetDir, sourceDir, relative); err != nil {
+						return nil, err
 					}
 				}
 				result.Updated = append(result.Updated, "(directory)")
@@ -448,12 +446,50 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 	return result, nil
 }
 
+// replaceFolderWithLink puts a link to sourceDir in the place of the folder at
+// dir. The link is made beside the folder first, so a place where none can be
+// made keeps the folder and what is in it.
+func replaceFolderWithLink(dir, sourceDir string, relative bool) error {
+	tmpPath := dir + ".ss-reformat"
+	os.Remove(tmpPath) // clean up stale temp
+	if err := createLink(tmpPath, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("failed to replace the agents folder with a link: %w", err)
+	}
+	if err := os.Rename(tmpPath, dir); err == nil {
+		return nil
+	}
+	// Rename failed (Windows junction); see reformatLink.
+	os.Remove(tmpPath)
+	if err := createLink(dir, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	return nil
+}
+
+// AgentsFolderNotLinked reports whether a symlink mode target still has a folder
+// of its own at targetDir, where the tool does not see the whole source.
+func AgentsFolderNotLinked(mode, targetDir string) bool {
+	info, err := os.Lstat(targetDir)
+	return EffectiveMode(mode) == "symlink" && err == nil && info.IsDir() && !utils.IsSymlinkOrJunction(targetDir)
+}
+
+// AgentsFolderReplaceable reports whether a sync replaces that folder with the
+// link without --force.
+func AgentsFolderReplaceable(targetDir, sourceDir string) bool {
+	return holdsOnlySyncedAgents(targetDir, sourceDir)
+}
+
 // holdsOnlySyncedAgents reports whether removing targetDir loses nothing of the
-// user's: it holds links into the source, copies as skillshare wrote them, and
-// its manifest. An empty directory does not show where it came from.
+// user's: it is empty, or holds links into the source, copies as skillshare
+// wrote them, and its manifest. The output of an extra is not the agents' own:
+// that extra would write its next one through the link into the source.
 func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
 	entries, err := os.ReadDir(targetDir)
-	if err != nil || len(entries) == 0 {
+	if err != nil {
 		return false
 	}
 	copies := loadCopyTracker(targetDir)
@@ -461,11 +497,11 @@ func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
 		path := filepath.Join(targetDir, e.Name())
 		switch {
 		case utils.IsSymlinkOrJunction(path):
-			dest, err := utils.ResolveLinkTarget(path)
-			if err != nil || !utils.PathHasPrefix(sourcewalk.Canonical(dest), sourcewalk.Canonical(sourceDir)+string(filepath.Separator)) {
+			if !linkPointsIntoSource(path, sourceDir) {
 				return false
 			}
-		case e.Name() != ManifestFile && !copies.owns(e.Name()):
+		case e.Name() == ManifestFile:
+		case !copies.owns(e.Name()) || copies.m.SourceDirs[e.Name()] != "":
 			return false
 		}
 	}

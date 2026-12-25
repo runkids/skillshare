@@ -87,6 +87,8 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if ac.Extension != "" {
 		// Outputs are converted copies; a leftover link still counts as broken.
 		linked = sync.SyncedExtensionOutputs(agentPath, expected)
+	} else if sync.AgentsFolderNotLinked(ac.Mode, agentPath) {
+		linked = 0 // the next sync links the whole folder
 	} else {
 		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
 	}

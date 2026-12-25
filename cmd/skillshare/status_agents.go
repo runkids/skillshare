@@ -90,6 +90,9 @@ func countLinkedAgents(ac config.ResourceTargetConfig, targetDir string, agents 
 	if ac.Extension != "" {
 		return sync.SyncedExtensionOutputs(targetDir, agents)
 	}
+	if sync.AgentsFolderNotLinked(ac.Mode, targetDir) {
+		return 0 // the next sync links the whole folder
+	}
 	linked, _ := countAgentLinksAndBroken(targetDir, agents)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
 }
