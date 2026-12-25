@@ -99,6 +99,10 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	// The records change even when nothing was installed.
+	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
+		s.skillsStore = st
+	}
 	failures := make([]map[string]string, len(result.Failures))
 	for i, f := range result.Failures {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}

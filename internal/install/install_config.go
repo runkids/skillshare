@@ -255,10 +255,30 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Classify skills: tracked / plain (groupable vs singles) ──
 	var tracked, plain []configSkillEntry
 
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Mark those before anything is installed, so that a
+	// process killed at any point leaves the rest listed.
+	skills := ctx.ConfigSkills()
+	handled := make(map[string]bool, len(skills)) // whether the user declined the skill
+	for _, skill := range skills {
+		handled[skill.FullName()] = false
+	}
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	store := LoadMetadataOrNew(sourcePath)
 	moved := 0
 	sources := map[string]string{}
+	declined := false // the answer to the last audit question
+	refused := false  // the user declined some skill
 	fail := func(name string, err error) {
+		if declined {
+			handled[name], refused = true, true
+		}
+		declined = false
 		// Git repeats the URL in its errors, with any token it holds.
 		_, redact := RedactRepoURL(sources[name])
 		if text := redact.Replace(err.Error()); text != err.Error() {
@@ -271,7 +291,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.Failures = append(result.Failures, SkillFailure{Name: name, Err: err})
 	}
 
-	for _, skill := range ctx.ConfigSkills() {
+	for _, skill := range skills {
 		_, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
@@ -437,7 +457,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			if stop.halt() {
 				return false, stop.err()
 			}
-			return confirm(gate)
+			ok, err := confirm(gate)
+			declined = !ok && err == nil && !gate.Unanswered
+			return ok, err
 		}
 	}
 
@@ -539,11 +561,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		return result, stop.err()
 	}
 
+	if !opts.DryRun { // the user may have declined some
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	// ── Phase 4: Reconcile config after installs and moves ──
-	// Reconcile takes a recorded skill without a folder as removed, and would drop
-	// those left out here from the global records or the project config. Leave it
-	// to the run that finishes.
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !stop.halted {
+	// After an interrupt, leave it to the run that finishes. A declined skill goes
+	// from the records even when nothing was installed.
+	changed := result.Installed > 0 || moved > 0 || refused && ctx.Mode() == "global"
+	if changed && !opts.DryRun && !stop.halted {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}
