@@ -224,7 +224,7 @@ func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, so
 	if skill.IsInRepo && !followed {
 		return uninstall.Item{}, errors.New("skill is inside a tracked repo; uninstall the repo instead")
 	}
-	return skillUninstallItem(skill, followed), nil
+	return s.skillUninstallItem(skill, followed), nil
 }
 
 // repoUninstallItem describes a tracked repo by its source-relative name.
@@ -239,12 +239,16 @@ func (s *Server) repoUninstallItem(name, repoPath string) uninstall.Item {
 // skillUninstallItem describes a discovered skill. A skill below a followed
 // source link keeps its logical path in the trash so restore goes back through
 // the same link.
-func skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
+func (s *Server) skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
 	trashName := filepath.Base(skill.SourcePath)
 	if followed {
 		trashName = skill.RelPath
 	}
-	return uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	item := uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	if s.IsProjectMode() { // a project ignores every installed skill
+		item.Gitignore = s.projectGitignorePrefix() + "/" + skill.RelPath
+	}
+	return item
 }
 
 // uninstallSkills runs the shared uninstall for resolved skills and repos.

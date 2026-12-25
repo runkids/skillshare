@@ -145,6 +145,19 @@ export function mergeMetadata(base, ours, theirs) {
     if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
     else merged.source_baselines.push(mine);
   }
+  // Accepted audit findings and target choices merge per key like entries; changed on both
+  // sides, findings are united and the remote choice stands. An empty list is a value.
+  const lists = (field, both) => {
+    const bl = b[field] ?? {}, ol = o[field] ?? {}, tl = th[field] ?? {}, out = {};
+    for (const [key, remote] of Object.entries(tl)) if (key in ol || !same(remote, bl[key])) out[key] = remote;
+    for (const [key, mine] of Object.entries(ol)) {
+      if (same(mine, bl[key])) continue;
+      out[key] = !(key in tl) || same(tl[key], bl[key]) ? mine : both(mine, tl[key]);
+    }
+    if (Object.keys(out).length) merged[field] = out; else delete merged[field];
+  };
+  lists("audit_accepted", (mine, remote) => [...new Set([...mine, ...remote])].sort());
+  lists("target_overrides", (_mine, remote) => remote);
   return JSON.stringify(merged, null, 2) + "\n";
 }
 

@@ -678,3 +678,52 @@ func TestPullSkills_ForceSkipsDisabledCaseAlias(t *testing.T) {
 	}
 	assertOnlyEntries(t, src, ".skillignore", "ignored")
 }
+
+func TestFindLocalAgents_DisabledBeforeAndAfterScan(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	write := func(dir, name, content string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(src, "tutor.md", "original")
+	write(src, "frontend/review.md", "original")
+	write(src, "vendor/helper.md", "original")
+	for _, name := range []string{"allowed.md", "draft-local.md", "frontend__review.md", "tutor.md", "vendor__helper.md"} {
+		write(tgt, name, "local")
+	}
+	scan := func() []LocalAgentInfo {
+		t.Helper()
+		agents, err := FindLocalAgents(tgt, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return agents
+	}
+
+	// A dashboard selection can predate a change to the source rules.
+	selected := scan()
+	write(src, ".agentignore", "tutor.md\nreview.md\nvendor/\n")
+	write(src, ".agentignore.local", "draft-*\n")
+	if got := scan(); len(got) != 1 || got[0].Name != "allowed.md" {
+		t.Errorf("expected only allowed.md, got %v", got)
+	}
+	disabled := []string{"draft-local.md", "frontend__review.md", "tutor.md", "vendor__helper.md"}
+	for _, dryRun := range []bool{true, false} {
+		result, err := PullAgents(selected, src, PullOptions{Force: true, DryRun: dryRun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(result.Pulled, []string{"allowed.md"}) || !slices.Equal(result.Skipped, disabled) {
+			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(src, "tutor.md")); err != nil || string(data) != "original" {
+		t.Errorf("disabled agent = %q, %v; want original", data, err)
+	}
+}

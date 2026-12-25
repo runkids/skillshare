@@ -3,13 +3,18 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
+	"skillshare/internal/trash"
 )
 
 func TestUninstallProject_RemovesSkill(t *testing.T) {
@@ -249,5 +254,100 @@ func TestUninstallProject_GroupDirWithTrailingSlash_RemovesConfigEntries(t *test
 	}
 	if !store.Has("keep") {
 		t.Error("metadata should still contain keep from other group")
+	}
+}
+
+func TestUninstallProject_GroupInstalledFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeUninstallPack(t, root)
+	sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
+	result := sb.RunCLIInDir(root, "uninstall", "--group", "team", "-p", "-f", "--json")
+	result.AssertSuccess(t)
+	var body struct{ Removed []string }
+	if err := json.Unmarshal([]byte(result.Stdout), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(body.Removed, []string{"team/pack"}) {
+		t.Errorf("removed %v", body.Removed)
+	}
+	cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if strings.Contains(cfg, "pack") {
+		t.Errorf("pack still declared: %s", cfg)
+	}
+	assertUninstallPackRecord(t, filepath.Join(root, ".skillshare", "skills"), false)
+}
+
+func TestUninstallProject_GroupInstalledFolderOverlap(t *testing.T) {
+	for _, args := range [][]string{
+		{"--group", "team", "--group", "team/pack/web"},
+		{"--group", "team/pack/web", "--group", "team"},
+		{"--group", "team", "--group", "team/pack"},
+		{"team/pack/alpha", "--group", "team"},
+		{"team/pack", "team/pack/alpha", "--group", "team"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			writeUninstallPack(t, root)
+			writeSkill(t, root, filepath.Join("pack", "web", "gamma"), "gamma", "Original.")
+			sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
+
+			result := sb.RunCLIInDir(root, append([]string{"uninstall", "-p", "-f", "--json"}, args...)...)
+			result.AssertSuccess(t)
+			var body struct{ Removed, Failed []string }
+			if err := json.Unmarshal([]byte(result.Stdout), &body); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(body.Removed, []string{"team/pack"}) || len(body.Failed) != 0 {
+				t.Errorf("removed %v, failed %v", body.Removed, body.Failed)
+			}
+			if entries := trash.List(trash.ProjectTrashDir(root)); len(entries) != 1 || entries[0].Name != "team/pack" {
+				t.Errorf("trash: %v", entries)
+			}
+			logs, err := oplog.Read(config.ProjectConfigPath(root), oplog.OpsFile, 1)
+			if err != nil || len(logs) != 1 || logs[0].Status != "ok" {
+				t.Errorf("log: %v, %v", logs, err)
+			}
+		})
+	}
+}
+
+func TestUninstallProject_GroupInstalledFolderOverlapLogsSkippedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeUninstallPack(t, root)
+	for _, name := range []string{"gamma", "delta"} {
+		writeSkill(t, root, filepath.Join("pack", "web", name), name, "Original.")
+	}
+	sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
+	repo := filepath.Join(root, ".skillshare", "skills", "_dirty")
+	writeSkill(t, filepath.Dir(repo), "_dirty", "dirty", "Original.")
+	initGitRepo(t, repo)
+	sb.WriteFile(filepath.Join(repo, "uncommitted.txt"), "dirty")
+
+	sb.RunCLIInDir(root, "uninstall", "_dirty", "--group", "team", "--group", "team/pack/web", "-p", "--json").AssertSuccess(t)
+	logs, err := oplog.Read(config.ProjectConfigPath(root), oplog.OpsFile, 1)
+	if err != nil || len(logs) != 1 || logs[0].Status != "partial" {
+		t.Errorf("log: %v, %v", logs, err)
+	}
+}
+
+func TestUninstallProject_GroupInstalledFolderKeepsLinkedSkillRefusal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeUninstallPack(t, root)
+	sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
+	source := filepath.Join(root, ".skillshare", "skills")
+	writeSkill(t, source, filepath.Join("shared", "x"), "x", "Original.")
+	sb.CreateSymlink(filepath.Join(source, "shared"), filepath.Join(source, "team", "pack", "ext"))
+
+	result := sb.RunCLIInDir(root, "uninstall", "team/pack/ext/x", "--group", "team", "-p", "-f", "--json")
+	if strings.Contains(result.Stdout, `"failed": []`) && sb.FileExists(filepath.Join(source, "shared", "x", "SKILL.md")) {
+		t.Errorf("reported success but x is still installed: %s", result.Stdout)
 	}
 }

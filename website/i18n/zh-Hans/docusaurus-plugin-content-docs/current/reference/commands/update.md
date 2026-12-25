@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+如果只跟踪仓库中的部分文件夹，而上游把它们全部重命名或删除，那么无论是否使用 `--force`，更新都会被拒绝，并保留已安装的版本。如果文件夹已移动，请用 `skillshare install <repo>//<folder> --track --force` 把已安装的版本替换为新的文件夹。`update --all` 会列出这样的仓库，更新其余仓库，并以错误状态退出。
+
 ### 对于普通 Skills
 
 从远程来源安装的 skill 会从该来源重新安装。从本地路径安装的 skill（`skillshare install /path/to/skill`）会从该路径重新复制，因此 `update` 会取得那里的变更；[`check`](./check.md#local-path-installs) 会在该路径有变更时提示。
@@ -117,6 +119,8 @@ skillshare update --all --json
 可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安装的新 skill 会是 `installed`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。使用 `--merge` 时，upstream 更改已合并进其编辑内容的 skill 是一个 `merged` 项，并计入已更新；无法合并的是一个 `conflict` 项，其 `error` 会列出冲突的文件，并计入已跳过。自己的 commit 与 upstream 冲突的 tracked 仓库也是一个 `conflict` 项，无论是否使用 `--force`。
 
 批量更新时，如果远程 skill 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
+
+可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。这些警告不会增加 `skipped` 计数，也不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
 
 `new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
 
@@ -241,6 +245,8 @@ skillshare update --all
 `update --all` 和 `update --group` 会按仓库对远程 skill 分组，每个仓库只 clone 一次。文件夹在 upstream 中没有变化的 skill 保持不变，并计为 up to date。文件夹中含有 symlink 的 skill 例外：文件夹不变时文件也可能变化，因此只要 upstream commit 有变动就会重新安装。通过指向文件夹的 link 安装的 skill（例如 `.agents/skills/<name>`）按 link 指向的文件夹比较。在同一个命令中按名称指定多个 skill 时也一样。使用 `--force` 可重新安装所有 skill。只更新一个 skill 时总是重新安装。从仓库子文件夹重新安装的文件没有变化时，`.metadata.json` 保持不变，因此用 Git 管理的 skills source 不会出现改动。安装后你修改过文件的 skill，在任何情况下都会被跳过，直到你加上 `--merge` 或 `--force`（参见[处理冲突](#处理冲突)）。无法获取某个仓库时，其 skill 计为 skipped，`update` 会显示一条警告，写明该仓库和错误，并移除 URL 中的凭据。
 
 同一个 git checkout 一次只由一个 skillshare 进程更新。若另一个 `update` 或 dashboard 正在更新同一个 tracked repo 或通过 git 安装的 skill，本次更新会等它完成。等待一分钟后仍未完成，就以 `another skillshare process is still updating <path>` 放弃。
+
+`pull`、`push --pull` 和 dashboard 的 pull 对 skills 仓库使用同一把锁，因此多个在启动时执行 pull 的终端会依次进行。
 
 ### 示例输出
 

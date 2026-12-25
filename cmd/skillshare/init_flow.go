@@ -464,7 +464,7 @@ func changeSetting(p *initPlan, home string) (string, error) {
 			if utils.HasTildePrefix(v) {
 				v = filepath.Join(home, v[1:])
 			}
-			if abs, err := filepath.Abs(v); err == nil {
+			if abs, err := absFromWorkingDir(v); err == nil {
 				p.base, p.subdir = abs, ""
 			}
 		}

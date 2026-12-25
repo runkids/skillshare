@@ -155,7 +155,7 @@ Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 sk
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-해결 방법: 중복된 target 중 하나를 비활성화하거나, `skillshare target <name> --path <dir>`로 별도의 경로를 설정하십시오.
+해결 방법: `skillshare target <name> --skills=false`로 중복된 target 중 하나의 skill을 끄거나, `config.yaml`의 해당 target에 `skills.path`를 설정해 별도의 폴더를 사용하게 하십시오.
 
 경로를 공유하는 target들의 `include`, `exclude` 필터, `mode`, `target_naming`이 서로 다르면 (두 target 모두 `symlink` 모드이면 폴더 전체를 링크하므로 필터와 이름 규칙은 영향을 주지 않습니다), 동기화할 때마다 한 target의 설정대로 폴더를 다시 쓰고 다른 target의 결과를 되돌립니다. 그래서 폴더가 안정되지 않고 `sync`에 같은 대기 중 변경이 계속 표시됩니다. Doctor는 이 경우를 표시하고, target을 제거하는 대신 하나(`universal`이 포함되어 있으면 그것)만 남기고 나머지는 Skills 동기화를 끄도록 제안합니다:
 
@@ -200,7 +200,7 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 
 JCode(`jcode`)도 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`, 자신의 폴더 사이에서 이름이 같은 skill을 하나만 남기므로 같은 검사가 적용됩니다. `universal`의 폴더나 project에서는 `claude`의 폴더에서 로드하는 skill 중 자신의 폴더에 없는 것만 경고합니다.
 
-`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`, `omp`, `claw`, `jcode`의 경우 각 target이 받는 skill도 확인합니다.
+`shared_target_paths`는 구성된 경로를 비교합니다. 링크도 따라가서, 설정이 다른 target들이 링크를 통해 같은 폴더를 쓰면 알려 줍니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`, `omp`, `claw`, `jcode`의 경우 각 target이 받는 skill도 확인합니다.
 
 전역 모드에서 `cross_target_discovery`는 [등록된 프로젝트](./project.md)의 각 target도, 그 도구가 해당 프로젝트 안에서 읽는 폴더와 대조해 확인합니다. 예를 들어 `app@goose`는 `app@claude`가 쓰는 `.claude/skills`를 읽습니다. 전역 `sync`와 대시보드도 이 겹침을 셉니다. 폴더를 공유하는 도구들은 하나의 target이 되며, 그 target은 각 도구가 읽는 것을 모두 읽습니다. 이름마다 skill 하나만 유지하는 것으로 보는 것은 모든 도구가 그럴 때뿐입니다. 프로젝트의 target은 단독으로 제거할 수 없으므로, 제안은 위에서 설명한 대로 그 도구를 프로젝트에서 빼는 방법을 안내합니다.
 

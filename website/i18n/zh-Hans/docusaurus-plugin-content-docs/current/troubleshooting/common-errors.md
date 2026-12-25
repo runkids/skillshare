@@ -478,20 +478,25 @@ Git for Windows 已内置 Git LFS。
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+### `your commits conflict with upstream in ...`（tracked 仓库）
 
-**原因：** tracked 仓库里有本地 commit，与远程发生冲突。`update` 会合并分歧的历史，但遇到冲突的文件会停止，并撤销合并。
+**原因：** 你在 tracked 仓库里有自己的 commit，而 upstream 改了同样的行。`update` 不会改动任何内容，并以错误结束。`--force` 会保留你的 commit，所以也会停在同一个冲突。
 
-**解决方式：**
+**解决方式：** 到消息指出的文件夹用 git 合并：
 ```bash
-# 强制更新（用远程内容取代本地）
-skillshare update --force
-
-# 或手动解决
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 编辑冲突文件，然后
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+
+**原因：** Upstream 重写了历史，新旧版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
+
+**解决方式：** 把仓库移到新的 upstream 版本。这也会丢弃其中未提交的更改，并且即使有审计发现也会安装：
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（tracked 仓库）
@@ -742,9 +747,30 @@ skillshare install <repo> --kind agent --all --force
 1. 在那台机器上安装 Codex app 或 Codex CLI。
 2. 如果 Codex 装在其他地方，在启动 Skillshare 的环境（例如计划任务）把 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) 设为它的路径。这个设置只留在那台机器，不会影响与其他操作系统共用的 config。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因：** Agent CLI 的单次调用超过 3 分钟，Skillshare 就会停止它。如果是 Codex，可能是在下载 plugin 目录：缓存超过三小时后，`codex plugin list` 会重新下载整份目录，而中途停止的下载不会留下任何缓存。
+
+添加、同步、检查、更新和移除 plugin 都不会读取这份目录，除非这次涉及的 plugin 来自 Codex 自己的 `openai-curated-remote` marketplace，或者 Codex 无法逐个列出 marketplace。`plugin list`、`plugin inspect`、plugin TUI 的列表和导入界面，以及 dashboard 的 Plugins 页面也会显示在 Skillshare 之外安装的 plugin，所以仍会读取。
+
+**解决方式：**
+
+1. 如果是 Codex，在终端运行 `codex plugin list --json` 并等它跑完，在那里没有时间限制。如果是 Codex 账号，请先把 `CODEX_HOME` 设为该账号的文件夹，因为每个账号各有一份目录缓存。然后在三小时内重试。如果终端里没有 `codex` 命令，请用完整路径运行 Codex 桌面应用自带的 CLI，位置见 [Skillshare 搜索的位置](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
+2. 如果是其他 Agent，在终端运行它的 CLI，看它在等什么。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因：** 命令没有这个选项或参数。0.38.9 之前，有些命令会忽略它并照常执行，所以原本能跑的脚本可能会停在这里。例如 `skillshare sync --dryrun` 会真的同步，`skillshare sync claude` 会同步所有 target。
+
+**解决方式：** 移除或改正它。运行该命令并加上 `--help`，可查看支持的选项。
 
 ---
 

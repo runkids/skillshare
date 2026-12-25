@@ -133,19 +133,10 @@ skillshare uninstall --all -n              # Preview what would be removed
 
 ## Group Removal
 
-하위 skill이 포함된 디렉터리를 제거하면 skillshare는 자동으로 이를 **그룹**으로 감지하고 확인을 요청하기 전에 포함된 skill을 나열합니다.
+하위 skill이 포함된 디렉터리를 제거하면 skillshare는 자동으로 이를 **그룹**으로 감지하고 확인을 요청하기 전에 경로와 포함된 skill 수를 표시합니다.
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -162,7 +153,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-그룹 제거가 적용되면(자동 감지된 디렉터리 그룹 포함) 제거된 각 구성원도 config의 관리되는 `skills:` 목록(`~/.config/skillshare/config.yaml` 또는 project mode의 `.skillshare/config.yaml`)에서 제거됩니다.
+여러 skill이 든 로컬 폴더(`skillshare install ./pack --into team`)처럼 하나의 단위로 설치한 폴더는 tracked repo가 들어 있지 않으면 항목 하나로 취급합니다. `--group team`은 `team/pack`을 하나로 표시하고 그 안의 모든 내용과 함께 제거하며, `skillshare trash restore team/pack`으로 전부 복원할 수 있습니다.
+
+그룹 제거가 적용되면(자동 감지된 디렉터리 그룹 포함) 제거된 각 구성원의 설치 기록도 `.metadata.json`에서 제거되며, project mode에서는 `.skillshare/config.yaml`의 `skills:` 목록에서도 해당 항목이 제거됩니다.
 
 위치 인수(이름)와 `--group`을 조합할 수 있으며, `-G`를 여러 번 사용할 수도 있습니다.
 

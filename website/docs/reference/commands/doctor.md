@@ -156,7 +156,7 @@ Doctor flags three classes of duplicate-skill risk before they reach the runtime
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-Resolution: disable one of the overlapping targets, or set a distinct path with `skillshare target <name> --path <dir>`.
+Resolution: turn skills off for one of the overlapping targets with `skillshare target <name> --skills=false`, or give it a folder of its own by setting `skills.path` under that target in `config.yaml`.
 
 When the targets sharing a path have different `include` or `exclude` filters, `mode`, or `target_naming` (filters and naming don't matter when both targets use `symlink` mode, which links the whole folder), each sync redoes the folder the way one target wants and undoes the other's work, so the folder never settles and `sync` keeps showing the same pending changes. Doctor marks these and suggests turning skills off for all but one target (`universal` when it is one of them) instead of removing a target:
 
@@ -201,7 +201,7 @@ OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project'
 
 JCode (`jcode`) keeps one skill per name too, across `~/.agents/skills`, a project's `.agents/skills` and `.claude/skills`, and its own folder, so the same check applies: it warns only about skills JCode loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own.
 
-`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
+`shared_target_paths` compares the configured paths. It also follows links, and reports targets with different settings that meet in one folder that way. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
 
 In global mode, `cross_target_discovery` also checks each [registered project](./project.md)'s targets against the folders their tools read in that project: `app@goose` reads the `.claude/skills` that `app@claude` writes. Global `sync` and the dashboard count these overlaps too. Tools that share a folder are one target; it reads what each of them reads, and counts as keeping one skill per name only when all of them do. Its suggestion drops the tool from the project, as described above, since a project's target cannot be removed on its own.
 
