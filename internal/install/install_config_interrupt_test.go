@@ -42,14 +42,16 @@ func TestInstallFromConfig_InterruptedBeforeAuditConfirm(t *testing.T) {
 	}
 }
 
-func TestInstallFromConfig_FinishesAfterUnrelatedSignal(t *testing.T) {
+func TestInstallFromConfig_FinishesDespiteSignal(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		sig    syscall.Signal
 		ignore bool
+		during int // index of the skill being copied
 	}{
-		{"closed_connection", syscall.SIGPIPE, false},
-		{"interrupts_ignored", syscall.SIGURG, true},
+		{"closed_connection", syscall.SIGPIPE, false, 1},
+		{"interrupts_ignored", syscall.SIGURG, true, 1},
+		{"interrupt_with_nothing_left", syscall.SIGINT, false, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.ignore {
@@ -66,7 +68,7 @@ func TestInstallFromConfig_FinishesAfterUnrelatedSignal(t *testing.T) {
 			for _, name := range []string{"one", "two", "three"} {
 				ctx.skills = append(ctx.skills, localConfigSkill(t, name, cleanSkill))
 			}
-			pipe := filepath.Join(ctx.skills[1].Source, "asset")
+			pipe := filepath.Join(ctx.skills[tc.during].Source, "asset")
 			if err := syscall.Mkfifo(pipe, 0600); err != nil {
 				t.Fatal(err)
 			}

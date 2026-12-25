@@ -12,6 +12,7 @@ import (
 // saved, or a signal arrived while they were still unsaved.
 type configStop struct {
 	saveErr error
+	halted  bool           // a skill was left out because of it
 	held    chan os.Signal // the signal caught by the latest hold
 	release func()         // ends the latest hold; nil before the first
 }
@@ -38,7 +39,12 @@ func (s *configStop) hold() {
 		// ctx ends on the first signal; held keeps one that lands during release.
 		ctx, stop := signal.NotifyContext(context.Background(), signals...)
 		release = func() { stop(); signal.Stop(held) }
-		context.AfterFunc(ctx, release)
+		context.AfterFunc(ctx, func() {
+			release()
+			if len(held) > 0 {
+				fmt.Fprintln(os.Stderr, "\nStopping after the current skill...")
+			}
+		})
 	}
 	s.held, s.release = held, func() { release(); signal.Stop(pipe) }
 }
@@ -47,6 +53,12 @@ func (s *configStop) unhold() {
 	if s.release != nil {
 		s.release()
 	}
+}
+
+// halt reports whether to leave out the skills that remain.
+func (s *configStop) halt() bool {
+	s.halted = s.halted || s.err() != nil
+	return s.halted
 }
 
 func (s *configStop) err() error {

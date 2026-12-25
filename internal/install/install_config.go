@@ -430,8 +430,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	if confirm := opts.AuditConfirm; confirm != nil {
 		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
 			flush()
-			if err := stop.err(); err != nil {
-				return false, err
+			if stop.halt() {
+				return false, stop.err()
 			}
 			return confirm(gate)
 		}
@@ -440,7 +440,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Phase 2: grouped plain skills (clone once per repo) ──
 	for _, group := range groups {
 		flush()
-		if stop.err() != nil {
+		if stop.halt() {
 			break
 		}
 		discovery, cloneErr := discoverConfigGroup(group, opts.OnProgress)
@@ -455,7 +455,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		var fallback []configSkillEntry
 		for _, e := range group.skills {
-			if stop.err() != nil {
+			if stop.halt() {
 				break
 			}
 			groupDir, bareName := e.dto.EffectiveParts()
@@ -515,7 +515,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		if e.source.Type != SourceTypeLocalPath {
 			flush()
 		}
-		if stop.err() != nil {
+		if stop.halt() {
 			break
 		}
 		if err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
@@ -542,7 +542,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 	}
 
-	return result, stop.err()
+	if stop.halted {
+		return result, stop.err()
+	}
+	return result, nil
 }
 
 // movedCopyOf returns the source-relative path the recorded skill was moved

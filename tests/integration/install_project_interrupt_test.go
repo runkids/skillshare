@@ -177,7 +177,7 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 					}
 					return
 				}
-				if reader == nil && (err == nil || !strings.Contains(output.String(), "install interrupted")) {
+				if reader == nil && (err == nil || !strings.Contains(output.String(), "Stopping after the current skill") || !strings.Contains(output.String(), "install interrupted")) {
 					t.Fatalf("exit: %v, output: %s", err, output.String())
 				}
 			case <-ctx.Done():
