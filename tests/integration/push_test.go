@@ -317,3 +317,33 @@ targets: {}
 		t.Errorf("caller repository has %s commits, want 1", got)
 	}
 }
+
+// Regression for #1665: with status.showUntrackedFiles=no push said that there
+// is nothing to commit, so a new skill never left the machine.
+func TestPush_NewSkillWhateverGitShows(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	remote := filepath.Join(sb.Root, "remote.git")
+	run(t, sb.Root, "git", "init", "--bare", remote)
+	sb.WriteFile(filepath.Join(sb.SourcePath, "one", "SKILL.md"), "# One")
+	initGitRepo(t, sb.SourcePath)
+	run(t, sb.SourcePath, "git", "remote", "add", "origin", remote)
+	run(t, sb.SourcePath, "git", "push", "-u", "origin", "HEAD")
+	run(t, sb.SourcePath, "git", "config", "status.showUntrackedFiles", "no")
+
+	sb.WriteFile(filepath.Join(sb.SourcePath, "two", "SKILL.md"), "# Two")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "two", "notes.md"), "notes")
+	preview := sb.RunCLI("push", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "two/notes.md")
+	result := sb.RunCLI("push", "-m", "two")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "2 files")
+
+	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
+	cmd.Dir = remote
+	if out, err := cmd.Output(); err != nil || !strings.Contains(string(out), "two/SKILL.md") {
+		t.Errorf("the remote holds %q (%v), want the new skill", out, err)
+	}
+}
