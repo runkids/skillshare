@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -128,8 +129,57 @@ func TestSkillsFolderConflicts_DifferentFilters(t *testing.T) {
 		"universal": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Exclude: []string{"feature-radar*"}}},
 		"codex":     {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills/"}},
 		"claude":    {Skills: &ResourceTargetConfig{Path: "/tmp/claude/skills"}},
-	}, "")
+	}, "", "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"codex", "universal"}, Keep: "universal", Stop: []string{"codex"}}}
+	if !slices.EqualFunc(got, want, conflictEqual) {
+		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
+	}
+}
+
+// Regression for #1859: targets that meet in one folder through a link removed
+// each other's skills on every sync, and nothing said so.
+func TestSkillsFolderConflicts_FolderReachedThroughALink(t *testing.T) {
+	dir := t.TempDir()
+	own, link, source := filepath.Join(dir, "claude"), filepath.Join(dir, "agents"), filepath.Join(dir, "source")
+	for _, d := range []string{own, source} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for l, to := range map[string]string{link: own, filepath.Join(dir, "s1"): source, filepath.Join(dir, "s2"): source} {
+		if err := os.Symlink(to, l); err != nil {
+			t.Skipf("symlink not supported: %v", err)
+		}
+	}
+	got := SkillsFolderConflicts(map[string]TargetConfig{
+		"claude":    {Skills: &ResourceTargetConfig{Path: own, Include: []string{"a*"}}},
+		"universal": {Skills: &ResourceTargetConfig{Path: link, Include: []string{"b*"}}},
+		// Left from symlink mode, so the next sync gives each its own folder.
+		"one": {Skills: &ResourceTargetConfig{Path: filepath.Join(dir, "s1")}},
+		"two": {Skills: &ResourceTargetConfig{Path: filepath.Join(dir, "s2"), Include: []string{"x"}}},
+	}, "", source)
+	want := []SkillsFolderConflict{{Path: own, Targets: []string{"claude", "universal"}, Keep: "universal", Stop: []string{"claude"}}}
+	if !slices.EqualFunc(got, want, conflictEqual) {
+		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
+	}
+}
+
+// Two targets with one path stay one group when that path is a link and only
+// one of them is in symlink mode.
+func TestSkillsFolderConflicts_OnePathThatIsALink(t *testing.T) {
+	dir := t.TempDir()
+	real, link := filepath.Join(dir, "real"), filepath.Join(dir, "link")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	got := SkillsFolderConflicts(map[string]TargetConfig{
+		"a": {Skills: &ResourceTargetConfig{Path: link, Mode: "symlink"}},
+		"b": {Skills: &ResourceTargetConfig{Path: link}},
+	}, "", filepath.Join(dir, "source"))
+	want := []SkillsFolderConflict{{Path: link, Targets: []string{"a", "b"}, Keep: "a", Stop: []string{"b"}}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
 	}
@@ -139,7 +189,7 @@ func TestSkillsFolderConflicts_SameSettingsNoConflict(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"universal": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Include: []string{"a", "b"}}},
 		"codex":     {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Include: []string{"b", "a"}}},
-	}, "")
+	}, "", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict, got %+v", got)
 	}
@@ -150,7 +200,7 @@ func TestSkillsFolderConflicts_DifferentFiltersKeepsFirstName(t *testing.T) {
 		"warp":  {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Include: []string{"x*"}}},
 		"amp":   {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 		"witsy": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills"}},
-	}, "")
+	}, "", "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"amp", "warp", "witsy"}, Keep: "amp", Stop: []string{"warp", "witsy"}}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
@@ -162,7 +212,7 @@ func TestSkillsFolderConflicts_KeepsTheProjectTargetWithoutSkills(t *testing.T) 
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"amp":        {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
 		"app@claude": {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills", Exclude: []string{"*"}}, projectRoot: "/tmp/app", noSkills: true},
-	}, "")
+	}, "", "")
 	want := []SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"amp", "app@claude"}, Keep: "app@claude", Stop: []string{"amp"}, KeepWritesNoSkills: true}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
@@ -173,7 +223,7 @@ func TestSkillsFolderConflicts_DifferentTargetNaming(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"aflat": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "merge", TargetNaming: "flat"}},
 		"bstd":  {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "merge", TargetNaming: "standard"}},
-	}, "")
+	}, "", "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"aflat", "bstd"}, Keep: "aflat", Stop: []string{"bstd"}}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
@@ -184,7 +234,7 @@ func TestSkillsFolderConflicts_DifferentMode(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"amerge": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "merge"}},
 		"bcopy":  {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "copy"}},
-	}, "")
+	}, "", "")
 	want := []SkillsFolderConflict{{Path: "/tmp/agents/skills", Targets: []string{"amerge", "bcopy"}, Keep: "amerge", Stop: []string{"bcopy"}}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
@@ -195,7 +245,7 @@ func TestSkillsFolderConflicts_SymlinkIgnoresTargetNaming(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"aflat": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "symlink", TargetNaming: "flat"}},
 		"bstd":  {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", TargetNaming: "standard"}},
-	}, "symlink")
+	}, "symlink", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict, got %+v", got)
 	}
@@ -205,7 +255,7 @@ func TestSkillsFolderConflicts_SymlinkIgnoresFilters(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"universal": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "symlink", Exclude: []string{"x"}}},
 		"codex":     {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "symlink"}},
-	}, "")
+	}, "", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict, got %+v", got)
 	}
@@ -215,7 +265,7 @@ func TestSkillsFolderConflicts_UnsetEqualsDefault(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"unset":    {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 		"explicit": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "merge", TargetNaming: "flat"}},
-	}, "")
+	}, "", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict, got %+v", got)
 	}
@@ -225,7 +275,7 @@ func TestSkillsFolderConflicts_UnsetModeInheritsDefault(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"unset":    {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 		"explicit": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "copy"}},
-	}, "copy")
+	}, "copy", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict, got %+v", got)
 	}
@@ -235,7 +285,7 @@ func TestSkillsFolderConflicts_IgnoresSkillsOff(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"universal": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Exclude: []string{"x"}}},
 		"codex":     disabledAt("/tmp/agents/skills"),
-	}, "")
+	}, "", "")
 	if len(got) != 0 {
 		t.Errorf("expected no conflict with skills off, got %+v", got)
 	}

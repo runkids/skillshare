@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"skillshare/internal/testutil"
 )
 
@@ -22,8 +24,17 @@ const backgroundQuery = "\x1b]11;?"
 // it once the CLI asks for the cursor position; otherwise it never answers.
 func runInTerminal(t *testing.T, sb *testutil.Sandbox, reply string, env map[string]string, args ...string) (string, time.Duration) {
 	t.Helper()
+	return runInTerminalOn(t, sb, "\x1b[6n", reply, env, args...)
+}
+
+func runInTerminalOn(t *testing.T, sb *testutil.Sandbox, prompt, reply string, env map[string]string, args ...string) (string, time.Duration) {
+	t.Helper()
 	master, slave := openPTY(t)
 	defer master.Close()
+	if err := unix.IoctlSetWinsize(int(slave.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 100}); err != nil {
+		slave.Close()
+		t.Fatal(err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -53,7 +64,7 @@ func runInTerminal(t *testing.T, sb *testutil.Sandbox, reply string, env map[str
 		for {
 			k, err := master.Read(buf)
 			out.Write(buf[:k])
-			if reply != "" && !answered && bytes.Contains(out.Bytes(), []byte("\x1b[6n")) {
+			if reply != "" && !answered && bytes.Contains(out.Bytes(), []byte(prompt)) {
 				answered = true
 				master.WriteString(reply) //nolint:errcheck
 			}

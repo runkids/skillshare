@@ -157,7 +157,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 저장 위치는 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`입니다. 지정하지 않으면 Unix는 `~/.local/state/skillshare/projects`, Windows는 `%LOCALAPPDATA%\skillshare\state\projects`를 사용합니다. 상태 디렉터리는 로컬에 두세요. 식별자는 해석된 설정 파일 대상에 따르므로 설정 심볼릭 링크 별칭은 상태를 공유합니다. 대상을 이동하면 새 등록 영역을 사용합니다. 읽기는 파일을 만들지 않으며 잘못된 내용이나 버전은 거부합니다.
 
-대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
+대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 새 이름 `<project>@<tool>` 등으로 인해 다음 sync에서 폴더에 들어갈 skill이나 agent가 달라지는 경우에도 변환할 수 없으며, 메시지에 해당 항목이 표시됩니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
 
 ## sync한 파일을 git status에서 제외하기 {#git-exclude}
 
@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 이후 sync할 때마다 폴더에 배치한 경로가 checkout의 `.git/info/exclude`에 나열됩니다. 이 파일은 Git이 `.gitignore`처럼 읽지만 커밋되지는 않습니다. 저장소의 내용은 바뀌지 않으므로 팀원에게는 영향이 없습니다.
 
-- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 프로젝트 자체 또는 최상위 extras가 폴더 안에 쓴 파일(transform extension이 생성하는 파일 포함. extras 상태와 마찬가지로 생성 파일 이름에 있는 파일이면 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
+- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 프로젝트 자체 또는 최상위 extras가 폴더 안에 쓴 파일(transform extension이 생성하는 파일 포함. 생성 파일 이름에 있는 파일이면 이후 편집했더라도 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
 - **프로젝트당 블록 하나.** 줄은 `# BEGIN SKILLSHARE PROJECT <folder>`와 `# END SKILLSHARE PROJECT <folder>` 사이에 들어갑니다. sync할 때마다 블록을 다시 쓰므로, 제외한 target이나 skill의 줄은 남지 않습니다. 블록 밖의 줄은 사용자의 것이며 그대로 유지됩니다.
 - **변경은 저장할 때 적용됩니다.** `project add`, `project edit`, 대시보드의 저장은 블록을 즉시 다시 쓰므로, 설정을 끄면 블록이 제거됩니다. 폴더에 쓰고 설정을 저장하는 대시보드 변경도 마찬가지입니다(예: 그곳에 추가한 instructions location). `project remove`는 블록을 삭제합니다.
 - **추적 중인 파일은 제외합니다.** 저장소가 이미 추적하는 배치 경로는 `info/exclude`로 숨길 수 없으므로 나열하지 않습니다. `skillshare doctor`는 그런 경로마다, 그리고 Git 작업 트리 밖에 있는 프로젝트 폴더에 대해 경고합니다.
