@@ -158,7 +158,7 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
-The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can a target when its new name, `<project>@<tool>`, would change which skills it gets through their `targets`; the message names the skills. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML together with this machine's projects before writing it.
 
 ## Keep synced files out of git status {#git-exclude}
 

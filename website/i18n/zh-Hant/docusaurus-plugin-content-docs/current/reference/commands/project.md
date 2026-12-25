@@ -157,7 +157,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 儲存位置為 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定時，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。請保持狀態目錄為本機位置。識別碼依解析後的設定檔目的地決定；設定檔符號連結別名共用狀態，搬移目的地會使用新註冊。讀取不建立檔案，無效版本或內容會拒絕載入。
 
-儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。如果新名稱 `<project>@<tool>` 會改變 skill 的 `targets` 所選中的 skill，該 target 也無法轉換；訊息會列出這些 skill。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
+儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。如果轉換後（例如因為新名稱 `<project>@<tool>`）下次 sync 會改變某個資料夾收到的 skill 或 agent，也無法轉換；訊息會列出這些項目。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
 
 ## 讓同步的檔案不出現在 git status 中 {#git-exclude}
 

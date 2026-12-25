@@ -1,11 +1,13 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -321,7 +323,7 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if err := s.convertKeepsSkills(found, candidate.Save.Expanded); err != nil {
+		if err := s.convertKeepsItems(found, candidate.Save.Expanded); err != nil {
 			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
@@ -338,61 +340,187 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, "no targets to convert for "+body.Root)
 }
 
-// convertKeepsSkills refuses a conversion that changes which skills the folders
-// get. A converted target has another name, and a skill's targets: go by name: the
-// next sync would remove the project's own skills, or put a private one into its
-// repository.
-func (s *Server) convertKeepsSkills(found config.ConvertibleProject, expanded *config.Config) error {
-	discovered, err := ssync.DiscoverSourceSkills(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+// convertedFolder is what the targets that write into one folder put there.
+type convertedFolder struct {
+	targets []string
+	link    bool              // symlink mode: the folder is the source itself
+	items   map[string]string // path in the source -> the name exclude takes
+}
+
+// convertKeepsItems refuses a conversion after which the next sync would give a
+// folder other skills or agents. A converted target has another name, and their
+// targets: go by name, so a sync could remove the project's own ones or put a
+// private one into its repository. A project also writes one agents folder for the
+// tools that share a skills folder, and none outside the project.
+func (s *Server) convertKeepsItems(found config.ConvertibleProject, expanded *config.Config) error {
+	skills, err := ssync.DiscoverSourceSkills(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
 	if err != nil {
 		return fmt.Errorf("cannot check which skills the project would get: %w", err)
 	}
-	selected := func(cfg *config.Config, name string) (map[string]bool, error) {
-		target, ok := cfg.Targets[name]
-		if !ok || !target.SkillsConfig().IsEnabled() {
-			return nil, nil
-		}
-		resolution, err := ssync.ResolveTargetSkillsForTarget(name, target.SkillsConfig(), discovered)
-		if err != nil {
-			return nil, err
-		}
-		skills := map[string]bool{}
-		for _, r := range resolution.Skills {
-			skills[r.Skill.RelPath] = true
-		}
-		return skills, nil
+	variants := map[string]bool{} // chosen by the tool, not by targets:
+	for _, skill := range skills {
+		variants[skill.RelPath] = skill.UsesVariantRouting()
 	}
+	agents, builtinAgents := discoverActiveAgents(s.agentsSource()), s.builtinAgentTargets()
+
+	skillsPath := func(_ string, target config.TargetConfig) string {
+		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Path != "" {
+			return filepath.Clean(sc.Path)
+		}
+		return ""
+	}
+	addSkills := func(f *convertedFolder, cfg *config.Config, name string, target config.TargetConfig) error {
+		sc := target.SkillsConfig()
+		if ssync.EffectiveMode(cmp.Or(sc.Mode, cfg.Mode)) == "symlink" {
+			f.link = true
+			return nil
+		}
+		resolution, err := ssync.ResolveTargetSkillsForTarget(name, sc, skills)
+		if err != nil {
+			return err
+		}
+		for _, r := range resolution.Skills {
+			f.items[r.Skill.RelPath] = r.Skill.FlatName
+		}
+		return nil
+	}
+	agentsPath := func(name string, target config.TargetConfig) string {
+		if ac := target.AgentsConfig(); !ac.IsEnabled() {
+			return ""
+		}
+		if path := resolveAgentPath(target, builtinAgents, name, false); path != "" {
+			return filepath.Clean(path)
+		}
+		return ""
+	}
+	addAgents := func(f *convertedFolder, _ *config.Config, name string, target config.TargetConfig) error {
+		ac := target.AgentsConfig()
+		if ssync.EffectiveMode(ac.Mode) == "symlink" {
+			f.link = true
+			return nil
+		}
+		selected, err := ssync.FilterAgents(agents, ac.Include, ac.Exclude)
+		if err != nil {
+			return err
+		}
+		for _, agent := range ssync.FilterAgentsByTarget(selected, name) {
+			f.items[agent.RelPath] = strings.TrimSuffix(agent.FlatName, ".md")
+		}
+		return nil
+	}
+
 	var problems []string
-	for i, old := range found.Targets {
-		renamed := config.ProjectTargetName(found.Project.ProjectName(found.Root), found.Project.Targets[i])
-		before, err := selected(s.cfg, old)
+	for _, kind := range []struct {
+		name, exclude string
+		path          func(string, config.TargetConfig) string
+		add           func(*convertedFolder, *config.Config, string, config.TargetConfig) error
+	}{{"skills", "exclude", skillsPath, addSkills}, {"agents", "agents exclude", agentsPath, addAgents}} {
+		// The folders the converted targets write now, and the project's would.
+		touched, holders := map[string]bool{}, []string{}
+		for _, name := range found.Targets {
+			if path := kind.path(name, s.cfg.Targets[name]); path != "" {
+				touched[path] = true
+				holders = append(holders, name)
+			}
+		}
+		for name, target := range expanded.Targets {
+			if _, kept := s.cfg.Targets[name]; !kept {
+				touched[kind.path(name, target)] = true
+			}
+		}
+		delete(touched, "")
+		// Any other target that writes there counts on both sides.
+		folders := func(cfg *config.Config) (map[string]*convertedFolder, error) {
+			out := map[string]*convertedFolder{}
+			for _, name := range slices.Sorted(maps.Keys(cfg.Targets)) {
+				path := kind.path(name, cfg.Targets[name])
+				if !touched[path] {
+					continue
+				}
+				if out[path] == nil {
+					out[path] = &convertedFolder{items: map[string]string{}}
+				}
+				out[path].targets = append(out[path].targets, name)
+				if err := kind.add(out[path], cfg, name, cfg.Targets[name]); err != nil {
+					return nil, err
+				}
+			}
+			return out, nil
+		}
+		before, err := folders(s.cfg)
 		if err != nil {
 			return err
 		}
-		after, err := selected(expanded, renamed)
+		after, err := folders(expanded)
 		if err != nil {
 			return err
 		}
-		var lost, gained []string
-		for _, skill := range slices.Sorted(maps.Keys(before)) {
-			if !after[skill] {
-				lost = append(lost, skill)
+		had := map[string]bool{}
+		for _, f := range before {
+			for item := range f.items {
+				had[item] = true
 			}
 		}
-		for _, skill := range slices.Sorted(maps.Keys(after)) {
-			if !before[skill] {
-				gained = append(gained, skill)
+		for _, path := range slices.Sorted(maps.Keys(touched)) {
+			was, is := before[path], after[path]
+			switch {
+			case was == nil:
+				if is != nil && (is.link || len(is.items) > 0) {
+					problems = append(problems, fmt.Sprintf("%s would start to get %s: a project gives them to all its tools, so these targets cannot be converted together", path, kind.name))
+				}
+				continue
+			case is == nil:
+				if was.link || len(was.items) > 0 {
+					problems = append(problems, fmt.Sprintf("%s would no longer get %s: a project does not write that folder, so %s cannot be converted while it does", path, kind.name, strings.Join(was.targets, ", ")))
+				}
+				continue
+			case was.link && is.link:
+				continue
 			}
-		}
-		if len(lost) > 0 {
-			problems = append(problems, fmt.Sprintf("%s would lose %s: add %q to the targets of each", old, strings.Join(lost, ", "), renamed))
-		}
-		if len(gained) > 0 {
-			problems = append(problems, fmt.Sprintf("%s would also get %s: exclude them from it first", old, strings.Join(gained, ", ")))
+			var lost, replaced, gained, shared []string
+			for _, item := range slices.Sorted(maps.Keys(was.items)) {
+				if _, ok := is.items[item]; ok {
+					continue
+				}
+				if variants[item] {
+					replaced = append(replaced, item)
+				} else {
+					lost = append(lost, item)
+				}
+			}
+			for _, item := range slices.Sorted(maps.Keys(is.items)) {
+				if _, ok := was.items[item]; ok {
+					continue
+				}
+				if had[item] {
+					shared = append(shared, item)
+				} else {
+					gained = append(gained, ssync.LiteralPattern(is.items[item]))
+				}
+			}
+			old, renamed := strings.Join(was.targets, ", "), ""
+			for _, name := range is.targets {
+				if _, kept := s.cfg.Targets[name]; !kept {
+					renamed = name
+				}
+			}
+			if len(lost) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would lose %s: add %q to the targets of each", old, strings.Join(lost, ", "), renamed))
+			}
+			if len(replaced) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would lose %s, the variant for another tool than %s reads: this target cannot be converted", old, strings.Join(replaced, ", "), renamed))
+			}
+			if len(gained) > 0 {
+				// Targets whose filters differ cannot be converted together.
+				problems = append(problems, fmt.Sprintf("%s would also get %s: first add them to the %s of %s", old, strings.Join(gained, ", "), kind.exclude, strings.Join(holders, ", ")))
+			}
+			if len(shared) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would also get %s, which another target of this project already gets: a project has one exclude for all its tools, so these targets cannot be converted while the targets of each allow both", old, strings.Join(shared, ", ")))
+			}
 		}
 	}
 	if len(problems) > 0 {
-		return fmt.Errorf("not converted, because the target's new name changes which skills it gets. %s", strings.Join(problems, "; "))
+		return fmt.Errorf("not converted, because the next sync would change what a folder gets. %s", strings.Join(problems, "; "))
 	}
 	return nil
 }
