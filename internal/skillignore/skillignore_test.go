@@ -330,6 +330,11 @@ func TestCanSkipDir(t *testing.T) {
 		// A negation that cannot match anything under the dir keeps the skip.
 		{"negation with a deeper fixed prefix -> safe", []string{"build/", "!build/a/b/keep"}, "build/sub", true},
 		{"negation ending above the dir -> safe", []string{"build/sub/", "!/build"}, "build/sub", true},
+		// A negation that precedes the rule hiding the dir cannot re-enable descendants.
+		{"earlier negation before dir ignore -> safe", []string{"draft-*", "!draft-keep", "archive/"}, "archive", true},
+		{"earlier anchored negation before dir ignore -> safe", []string{"!archive/keep", "archive/"}, "archive", true},
+		{"negation between outer and inner dir ignore -> safe for inner", []string{"a/", "!keep", "a/b/"}, "a/b", true},
+		{"negation between outer and inner dir ignore -> unsafe for outer", []string{"a/", "!keep", "a/b/"}, "a", false},
 
 		// Windows path
 		{"windows backslash", []string{"vendor"}, "vendor", true},
@@ -643,10 +648,10 @@ func TestMatchRule_NonAnchoredMultiSegment(t *testing.T) {
 		segments: []string{"a", "b"},
 		anchored: false,
 	}
-	if !matchRule(r, "a/b") {
+	if !matchRule(r, []string{"a", "b"}) {
 		t.Error("non-anchored multi-segment should match via matchSegments fallback")
 	}
-	if matchRule(r, "x/y") {
+	if matchRule(r, []string{"x", "y"}) {
 		t.Error("non-anchored multi-segment should not match different segments")
 	}
 }
@@ -829,5 +834,118 @@ func TestReadMatcher_CRLFWithTrailingSpace(t *testing.T) {
 
 	if !ReadMatcher(dir).Match("_team/foo", false) {
 		t.Error("trailing spaces before \\r should be trimmed")
+	}
+}
+
+// A rule without wildcards is compared directly. It must decide as the
+// wildcard matcher does.
+func TestMatcher_LiteralRulesMatchAsPatterns(t *testing.T) {
+	lines := []string{"a", "/a", "a/", "!a", "a/b", "/a/b", "!a/b", "a/b/", "b", "!b/", "//a", "a//b", "a.b", "A", "*", "a/*", "**/b", "[a]", "\\a", "\\!a"}
+	paths := []string{"a", "b", "a/b", "b/a", "a/b/c", "b/a/b", "a.b", "axb", "A", "!a", "c", "c/a"}
+	for _, first := range lines {
+		for _, second := range lines {
+			fast, slow := Compile([]string{first, second}), Compile([]string{first, second})
+			for i := range slow.rules {
+				slow.rules[i].literal = false
+			}
+			for _, p := range paths {
+				for _, isDir := range []bool{true, false} {
+					if got, want := fast.Match(p, isDir), slow.Match(p, isDir); got != want {
+						t.Errorf("rules %q, %q: Match(%q, %v) = %v, want %v", first, second, p, isDir, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestMatcherMatch_EarlierNegationDoesNotOverrideLaterFolderIgnore(t *testing.T) {
+	tests := []struct {
+		name     string
+		patterns []string
+		path     string
+		isDir    bool
+		want     bool
+	}{
+		{
+			name:     "earlier negation cannot un-ignore skill in later hidden folder (dir)",
+			patterns: []string{"draft-*", "!draft-keep", "archive/"},
+			path:     "archive/draft-keep",
+			isDir:    true,
+			want:     true,
+		},
+		{
+			name:     "earlier negation cannot un-ignore skill in later hidden folder (file)",
+			patterns: []string{"draft-*", "!draft-keep", "archive/"},
+			path:     "archive/draft-keep",
+			isDir:    false,
+			want:     true,
+		},
+		{
+			name:     "top-level skill still kept by earlier negation",
+			patterns: []string{"draft-*", "!draft-keep", "archive/"},
+			path:     "draft-keep",
+			isDir:    true,
+			want:     false,
+		},
+		{
+			name:     "later negation after folder rule still un-ignores descendant",
+			patterns: []string{"draft-*", "!draft-keep", "archive/", "!archive/draft-keep"},
+			path:     "archive/draft-keep",
+			isDir:    true,
+			want:     false,
+		},
+		{
+			name:     "earlier anchored negation cannot override later folder rule",
+			patterns: []string{"!archive/keep", "archive/"},
+			path:     "archive/keep",
+			isDir:    false,
+			want:     true,
+		},
+		{
+			name:     "later outer folder hides inner folder with earlier negation",
+			patterns: []string{"a/b/", "!a/b/keep", "a/"},
+			path:     "a/b/keep",
+			isDir:    false,
+			want:     true,
+		},
+		{
+			name:     "negation between outer and inner folder rules cannot override inner folder",
+			patterns: []string{"a/", "!keep", "a/b/"},
+			path:     "a/b/keep",
+			isDir:    false,
+			want:     true,
+		},
+		{
+			name:     "negation between outer and inner folder rules still un-ignores direct child of outer",
+			patterns: []string{"a/", "!keep", "a/b/"},
+			path:     "a/keep",
+			isDir:    false,
+			want:     false,
+		},
+		{
+			name:     "un-ignoring folder still applies earlier ignore rule to child",
+			patterns: []string{"draft-*", "archive/", "!archive/"},
+			path:     "archive/draft-1",
+			isDir:    false,
+			want:     true,
+		},
+		{
+			name:     "un-ignoring folder keeps non-matching child",
+			patterns: []string{"draft-*", "archive/", "!archive/"},
+			path:     "archive/prod",
+			isDir:    false,
+			want:     false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := Compile(tt.patterns)
+			if got := m.Match(tt.path, tt.isDir); got != tt.want {
+				t.Errorf("Compile(%q).Match(%q, %v) = %v, want %v",
+					tt.patterns, tt.path, tt.isDir, got, tt.want)
+			}
+		})
 	}
 }

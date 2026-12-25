@@ -387,12 +387,13 @@ func remoteConfigSkills(t *testing.T, names ...string) []SkillEntryDTO {
 
 func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
-	ctx.skills = append([]SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteConfigSkills(t, "remote")...)
-	if err := os.Mkdir(MetadataPath(ctx.dir), 0755); err != nil {
-		t.Fatal(err)
-	}
+	ctx.skills = append([]SkillEntryDTO{localConfigSkill(t, "local", flaggedSkill)}, remoteConfigSkills(t, "remote")...)
 
-	_, err := InstallFromConfig(ctx, InstallOptions{Quiet: true})
+	// Records that are unreadable from the start fail each skill before it is
+	// copied, so break them once the first skill is under way.
+	_, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
+		return true, os.Mkdir(MetadataPath(ctx.dir), 0755)
+	}})
 	if err == nil || !strings.Contains(err.Error(), "failed to save install metadata") {
 		t.Errorf("install error: %v", err)
 	}

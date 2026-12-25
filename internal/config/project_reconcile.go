@@ -351,7 +351,7 @@ func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourc
 	commits := make(map[string]string, len(cfg.Skills))
 	for _, s := range cfg.Skills {
 		name := s.FullName()
-		commits[name] = install.InstalledCommit(filepath.Join(sourcePath, filepath.FromSlash(name)), store.GetByPath(name))
+		commits[name] = install.InstalledCommit(filepath.Join(sourcePath, filepath.FromSlash(name)), store.GetExact(name))
 	}
 	return commits
 }
@@ -380,7 +380,7 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 			continue
 		}
 		pin := install.LockEntry{Source: s.Source, Commit: commit}
-		if entry := store.GetByPath(name); entry != nil {
+		if entry := store.GetExact(name); entry != nil {
 			pin.TreeHash = entry.TreeHash
 		}
 		lock.Skills[name] = pin

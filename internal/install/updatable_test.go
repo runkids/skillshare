@@ -338,3 +338,17 @@ func TestGetUpdatableSkills_SkipsRewrittenTrackedCheckouts(t *testing.T) {
 		t.Errorf("got %v, want only the untracked checkout org/solo", skills)
 	}
 }
+
+func TestGetTrackedRepos_SkipsStagingDirs(t *testing.T) {
+	src := t.TempDir()
+	os.MkdirAll(filepath.Join(src, "group", "_repo", ".git"), 0755)
+	os.MkdirAll(filepath.Join(src, ".skillshare-group.old.dnrfdebdvb94", "_repo", ".git"), 0755)
+
+	repos, err := GetTrackedRepos(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 || repos[0] != "group/_repo" {
+		t.Errorf("repos = %v, want group/_repo", repos)
+	}
+}

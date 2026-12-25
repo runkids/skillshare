@@ -265,13 +265,13 @@ TUI(`e` 키)와 Web UI의 target 메뉴에서도 사용할 수 있습니다. Web
 config에서 extra를 제거합니다.
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-source 파일은 유지됩니다. 디렉터리 extra는 동기화된 target을 그대로 둡니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
+source 파일은 유지됩니다. 디렉터리 extra는 동기화된 파일을 target에 그대로 둡니다. `sync`는 config에 있는 extra만 처리하므로 나중에 지우지도 않습니다. `--prune`을 추가하면 extra와 함께 제거합니다. 대상은 source로 연결된 링크, sync가 만든 복사본, 아직 source를 가리키는 `symlink` target입니다. 그 폴더에 있는 사용자의 파일은 남습니다. 동기화된 파일과 이름이 같아도 sync가 건너뛰었거나 직접 수정한 파일은 남기고, 명령이 그 이름을 알려 줍니다. target을 정리하지 못하면 config 항목을 유지합니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
 
-`--prune`은 [프로젝트의 extra](#project-extras)에만 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
+[프로젝트의 extra](#project-extras)에서는 `--prune`이 프로젝트 폴더에 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
 
 ### `extras collect`
 
@@ -470,7 +470,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras`는 각 `<agent>.md`를 `~/.codex/agents/<agent>.toml`로 변환하여, frontmatter의 `name`, `description`, `model`을 매핑하고 markdown 본문을 `developer_instructions`로 접어 넣습니다 (다른 frontmatter 키는 제거됩니다). [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema)는 `name`, `description`, `developer_instructions`를 요구하므로, 참조 transform은 해석된 name, description, 또는 Markdown 본문이 비어 있을 경우 명확한 오류를 보고합니다. agents의 별도 사본은 필요하지 않습니다.
+`skillshare sync extras`는 각 `<agent>.md`를 `~/.codex/agents/<agent>.toml`로 변환하여, frontmatter의 `name`, `description`, `model`을 매핑하고 markdown 본문을 `developer_instructions`로 접어 넣습니다 (다른 frontmatter 키는 제거됩니다). Claude 모델 이름(`inherit`, `opus`, `sonnet`, `haiku`, `fable`, `claude-*`)은 출력에서 제외되므로 Codex는 세션의 모델을 사용합니다. [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema)는 `name`, `description`, `developer_instructions`를 요구하므로, 참조 transform은 해석된 name, description, 또는 Markdown 본문이 비어 있을 경우 명확한 오류를 보고합니다. agents의 별도 사본은 필요하지 않습니다.
 
 Agent target은 extra 없이도 `extension`을 직접 사용할 수 있습니다. [extension으로 agent 변환하기](/docs/understand/agents#extensions)를 참고하세요.
 

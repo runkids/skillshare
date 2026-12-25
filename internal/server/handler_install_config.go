@@ -99,6 +99,10 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	failures := make([]map[string]string, len(result.Failures))
+	for i, f := range result.Failures {
+		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
+	}
 	status, msg := "ok", ""
 	if err != nil {
 		status, msg = "error", err.Error()
@@ -106,9 +110,9 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		// Match the CLI: nothing installed is an error, with each skill's reason.
 		status = "partial"
 		if len(result.InstalledSkills)+result.Skipped == 0 {
-			reasons := make([]string, len(result.Failures))
-			for i, f := range result.Failures {
-				reasons[i] = f.Name + ": " + f.Err.Error()
+			reasons := make([]string, len(failures))
+			for i, f := range failures {
+				reasons[i] = f["name"] + ": " + f["error"]
 			}
 			status, msg = "error", strings.Join(reasons, "; ")
 		}
@@ -133,5 +137,6 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
 		"failed":              result.FailedSkills,
+		"failures":            failures,
 	})
 }
