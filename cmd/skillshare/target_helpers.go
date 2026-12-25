@@ -256,8 +256,8 @@ func applyTargetFilterUpdates(scope string, include, exclude *[]string, opts fil
 }
 
 // missingFilterRemovals reports any --remove-include / --remove-exclude
-// patterns that are not present in include or exclude, naming the current
-// filters so typos are not ignored silently.
+// patterns that are neither present in include/exclude nor added in the same
+// command, naming the current filters so typos are not ignored silently.
 func missingFilterRemovals(scope string, include, exclude []string, opts filterUpdateOpts) []string {
 	prefix := ""
 	if scope == "agents" {
@@ -265,12 +265,12 @@ func missingFilterRemovals(scope string, include, exclude []string, opts filterU
 	}
 	var missing []string
 	for _, p := range opts.RemoveInclude {
-		if !containsPattern(include, p) {
+		if !containsPattern(include, p) && !containsPattern(opts.AddInclude, p) {
 			missing = append(missing, formatMissingFilterMessage(prefix+"include", p, include))
 		}
 	}
 	for _, p := range opts.RemoveExclude {
-		if !containsPattern(exclude, p) {
+		if !containsPattern(exclude, p) && !containsPattern(opts.AddExclude, p) {
 			missing = append(missing, formatMissingFilterMessage(prefix+"exclude", p, exclude))
 		}
 	}

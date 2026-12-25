@@ -334,6 +334,17 @@ func TestMissingFilterRemovals(t *testing.T) {
 			opts:    filterUpdateOpts{RemoveInclude: []string{"team-*"}},
 			want:    nil,
 		},
+		{
+			name:  "pattern added and removed in same command produces no warning",
+			scope: "skills",
+			opts: filterUpdateOpts{
+				AddInclude:    []string{"new"},
+				RemoveInclude: []string{"new"},
+				AddExclude:    []string{"tmp-*"},
+				RemoveExclude: []string{"tmp-*"},
+			},
+			want: nil,
+		},
 	}
 
 	for _, tt := range tests {
