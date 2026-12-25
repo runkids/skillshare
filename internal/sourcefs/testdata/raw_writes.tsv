@@ -79,13 +79,13 @@ internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
 internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
-internal/backup/restore.go	RestoreToPath	os.MkdirAll	parent	target
-internal/backup/restore.go	RestoreToPath	os.MkdirTemp	parent	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	restored	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	work	target
-internal/backup/restore.go	RestoreToPath	os.Rename	destPath, previous	target
-internal/backup/restore.go	RestoreToPath	os.Rename	previous, destPath	target
-internal/backup/restore.go	RestoreToPath	os.Rename	restored, destPath	target
+internal/backup/restore.go	RestoreToPath	os.Rename	<ref>	target
+internal/backup/restore.go	restoreToPath	os.MkdirAll	parent	target
+internal/backup/restore.go	restoreToPath	os.MkdirTemp	parent	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	destPath	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	restored	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	restored	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	work	target
 internal/bundle/config.go	(*Service).lock	os.MkdirAll	filepath.Dir(p)	config
 internal/bundle/config.go	(*Service).saveBundles	os.MkdirAll	filepath.Dir(writePath)	config
 internal/bundle/config.go	(*Service).saveBundles	os.CreateTemp	filepath.Dir(writePath)	config

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -681,9 +682,6 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 // A restore removed the target first and copied then: a copy that failed halfway
 // left neither the backup nor the skills that were there.
 func TestRestoreToPath_FailedCopyKeepsTheTarget(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root reads any file")
-	}
 	backupPath, parent := t.TempDir(), t.TempDir()
 	dest := filepath.Join(parent, "skills")
 	write := func(path, content string, mode os.FileMode) {
@@ -698,6 +696,9 @@ func TestRestoreToPath_FailedCopyKeepsTheTarget(t *testing.T) {
 	write(filepath.Join(backupPath, "claude", "a", "SKILL.md"), "backup", 0o644)
 	unreadable := filepath.Join(backupPath, "claude", "b", "SKILL.md")
 	write(unreadable, "backup", 0o000)
+	if _, err := os.ReadFile(unreadable); err == nil {
+		t.Skip("this user can read mode-000 files")
+	}
 	write(filepath.Join(dest, "mine", "SKILL.md"), "mine", 0o644)
 
 	entries := func(dir string) string {
@@ -896,5 +897,86 @@ func TestCreateInDir_SameSecondWithLinks(t *testing.T) {
 	}
 	if changed := create(); changed == first {
 		t.Error("a link that points elsewhere now shares the old snapshot")
+	}
+}
+
+// The folder of a container image cannot be renamed (EXDEV), and a swap that
+// fails puts the target back.
+func TestRestoreToPath_RenameFails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fails func(dest, from, to string) bool
+		want  string
+	}{
+		"target cannot be moved away":  {func(dest, from, _ string) bool { return from == dest }, "saved"},
+		"backup cannot be moved there": {func(dest, from, to string) bool { return to == dest && filepath.Base(from) != "previous" }, "mine"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			backupPath, parent := t.TempDir(), t.TempDir()
+			dest := filepath.Join(parent, "skills")
+			for _, dir := range []string{filepath.Join(backupPath, "claude", "saved"), filepath.Join(dest, "mine")} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := restoreToPath(backupPath, "claude", dest, RestoreOptions{Force: true}, func(from, to string) error {
+				if tc.fails(dest, from, to) {
+					return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EXDEV}
+				}
+				return os.Rename(from, to)
+			})
+			if (err == nil) != (tc.want == "saved") {
+				t.Errorf("restore: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dest, tc.want, "SKILL.md")); err != nil {
+				t.Error(err)
+			}
+			for _, dir := range []string{dest, parent} {
+				if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+					t.Errorf("%s holds %v (%v), want one entry", dir, entries, err)
+				}
+			}
+		})
+	}
+}
+
+// A folder that can be neither renamed nor removed as a whole keeps everything.
+func TestRestoreToPath_PutsBackWhatItCouldNotReplace(t *testing.T) {
+	backupPath, parent := t.TempDir(), t.TempDir()
+	dest := filepath.Join(parent, "skills")
+	locked := filepath.Join(dest, "locked")
+	for _, dir := range []string{filepath.Join(backupPath, "claude", "saved"), filepath.Join(dest, "mine"), locked} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+	if os.WriteFile(filepath.Join(locked, "probe"), nil, 0o644) == nil {
+		t.Skip("this user can write to read-only folders")
+	}
+	err := restoreToPath(backupPath, "claude", dest, RestoreOptions{Force: true}, func(from, to string) error {
+		if from == dest {
+			return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EXDEV}
+		}
+		return os.Rename(from, to)
+	})
+	if err == nil {
+		t.Fatal("expected the read-only folder to fail the restore")
+	}
+	for _, name := range []string{"mine", "locked"} {
+		if data, err := os.ReadFile(filepath.Join(dest, name, "SKILL.md")); err != nil || string(data) != "x" {
+			t.Errorf("%s = %q (%v)", name, data, err)
+		}
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+		t.Errorf("left next to the target: %v (%v)", entries, err)
 	}
 }

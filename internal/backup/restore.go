@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"syscall"
 	"time"
 
 	"skillshare/internal/utils"
@@ -62,6 +63,10 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 // The backup is copied next to destPath first and swapped in when complete: a
 // restore that fails leaves what is there now, of which no other copy may exist.
 func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
+	return restoreToPath(backupPath, targetName, destPath, opts, os.Rename)
+}
+
+func restoreToPath(backupPath, targetName, destPath string, opts RestoreOptions, rename func(string, string) error) error {
 	// Config keeps a slash at the end of a target path, and the parent of
 	// "skills/" would be "skills" itself.
 	destPath = filepath.Clean(destPath)
@@ -87,12 +92,28 @@ func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions)
 	}
 
 	// ValidateRestore allowed a directory or a link here, or nothing.
-	if err := os.Rename(destPath, previous); err != nil && !os.IsNotExist(err) {
+	err = rename(destPath, previous)
+	if errors.Is(err, syscall.EXDEV) {
+		// A container cannot rename a folder that comes from its image, only
+		// copy and remove it.
+		if err = copyDir(destPath, previous, nil); err == nil {
+			if err := os.RemoveAll(destPath); err != nil {
+				// A folder in it is read-only or a mount: put back what is gone.
+				if copyDir(previous, destPath, nil) != nil {
+					os.RemoveAll(restored)
+					return fmt.Errorf("failed to replace %s: %w; its content is in %s", destPath, err, previous)
+				}
+				cleanUp()
+				return fmt.Errorf("failed to replace %s: %w", destPath, err)
+			}
+		}
+	}
+	if err != nil && !os.IsNotExist(err) {
 		cleanUp()
 		return fmt.Errorf("failed to replace %s: %w", destPath, err)
 	}
-	if err := os.Rename(restored, destPath); err != nil {
-		if backErr := os.Rename(previous, destPath); backErr != nil && !os.IsNotExist(backErr) {
+	if err := rename(restored, destPath); err != nil {
+		if backErr := rename(previous, destPath); backErr != nil && !os.IsNotExist(backErr) {
 			return fmt.Errorf("failed to replace %s: %w; its content is in %s", destPath, err, previous)
 		}
 		cleanUp()
