@@ -215,15 +215,23 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 	return found, nil
 }
 
-// LocallyModified reports whether a remote or formerly bundled local skill differs from
-// the hashes recorded at install or update time. Tracked repos, ordinary local installs,
+// Release makes a plugin's skill the user's own. A copy from a remote source keeps
+// its record, so update still protects the edits and can bring upstream back. A copy
+// from a local plugin keeps only its place: update has nothing to overwrite it from,
+// and the folder still counts as a separate skill.
+func (e *MetadataEntry) Release() {
+	e.Bundle = ""
+	if e.RepoURL == "" && !e.IsArchive() {
+		*e = MetadataEntry{Group: e.Group, Into: e.Into}
+	}
+}
+
+// LocallyModified reports whether a remote skill's files at dir differ from
+// the hashes recorded at install or update time. Tracked repos, local installs,
 // entries without recorded hashes and missing directories are never reported;
 // a directory that cannot be hashed is, so update does not overwrite it.
 func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow) bool {
-	// Older releases cleared Bundle but left the local plugin source and subdir.
-	// Ordinary local subdirectory installs use "local-subdir".
-	released := e != nil && !e.Tracked && e.Bundle == "" && e.Type == "local" && e.Subdir != "" && len(e.FileHashes) > 0
-	if !e.hasRemoteFileHashes() && !released {
+	if !e.hasRemoteFileHashes() {
 		return false
 	}
 	if _, err := os.Stat(dir); err != nil {
@@ -760,7 +768,19 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		store.Entries = make(map[string]*MetadataEntry)
 	}
 	store.dropOSMetadataHashes()
+	store.releaseLocalPluginSkills()
 	return &store, nil
+}
+
+// releaseLocalPluginSkills finishes the release of skills an earlier version let go:
+// it cleared Bundle but kept the plugin's source, from which update overwrote the
+// user's edits. Only plugins record type "local" with a subdirectory.
+func (s *MetadataStore) releaseLocalPluginSkills() {
+	for _, e := range s.Entries {
+		if e != nil && !e.Tracked && e.Bundle == "" && e.Type == "local" && e.Subdir != "" {
+			e.Release()
+		}
+	}
 }
 
 // dropOSMetadataHashes removes OS metadata files from recorded hashes. Hashes

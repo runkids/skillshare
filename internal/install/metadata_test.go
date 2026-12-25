@@ -780,24 +780,29 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 	}
 }
 
-func TestMetadataEntry_LocallyModifiedReleasedPlugin(t *testing.T) {
+// An earlier version left the plugin's source on a skill it let go, so update overwrote the edits.
+func TestLoadMetadata_FinishesOlderReleases(t *testing.T) {
 	dir := t.TempDir()
-	writeDemoSkill(t, dir, "original")
-	hashes, err := ComputeFileHashes(dir)
+	hashes := map[string]string{"SKILL.md": "sha256:0"}
+	store := NewMetadataStore()
+	store.Set("tools/notes", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", Group: "tools", Into: "tools", FileHashes: hashes})
+	store.Set("owned", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/owned", Bundle: "pack", FileHashes: hashes})
+	store.Set("subdir", &MetadataEntry{Source: "./pack/one", Type: "local-subdir", Subdir: "one", FileHashes: hashes})
+	store.Set("remote", &MetadataEntry{Source: "o/r/x", Type: "github", RepoURL: "https://github.com/o/r", Subdir: "x", FileHashes: hashes})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadMetadata(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", FileHashes: hashes}
-	if entry.LocallyModified(dir) {
-		t.Fatal("unchanged skill reported as modified")
+	if e := loaded.Get("tools/notes"); e == nil || !reflect.DeepEqual(*e, MetadataEntry{Group: "tools", Into: "tools"}) {
+		t.Errorf("released skill = %+v, want only its place", e)
 	}
-	writeDemoSkill(t, dir, "mine")
-	if !entry.LocallyModified(dir) {
-		t.Error("missed edits to a previously released plugin skill")
-	}
-	entry.Type = "local-subdir"
-	if entry.LocallyModified(dir) {
-		t.Error("ordinary local subdir install reported as modified")
+	for _, name := range []string{"owned", "subdir", "remote"} {
+		if e := loaded.Get(name); e == nil || e.Source == "" || len(e.FileHashes) == 0 {
+			t.Errorf("%s lost its source: %+v", name, e)
+		}
 	}
 }
 

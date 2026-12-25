@@ -178,7 +178,7 @@ func TestHandleInstallFromConfig_NothingMissing(t *testing.T) {
 func TestHandleInstallFromConfig_AllFailedLogsError(t *testing.T) {
 	s, src := newTestServer(t)
 	store := install.LoadMetadataOrNew(src)
-	store.Set("broken", &install.MetadataEntry{Source: ""})
+	store.Set("broken", &install.MetadataEntry{Source: filepath.Join(src, "missing"), Type: "local"})
 	if err := store.Save(src); err != nil {
 		t.Fatalf("save metadata: %v", err)
 	}

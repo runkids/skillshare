@@ -182,8 +182,8 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if got := store.AuditAccepted["tools/aws-investigation"]; !slices.Equal(got, []string{"accepted"}) {
 		t.Errorf("accepted findings after release = %v", got)
 	}
-	if e := store.GetByPath("tools/aws-investigation"); e != nil {
-		t.Fatalf("unexpected metadata for released skill: %+v", e)
+	if e := store.GetByPath("tools/aws-investigation"); e == nil || e.Bundle != "" || e.Source != "" {
+		t.Fatalf("released skill = %+v, want a record without the plugin or its source", e)
 	}
 	item, err := svc.Inspect("aws-core")
 	if err != nil {
@@ -238,8 +238,8 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	if got := store.AuditAccepted[rel]; !slices.Equal(got, []string{"accepted"}) {
 		t.Errorf("accepted findings after release = %v", got)
 	}
-	if e := store.GetByPath(rel); e != nil {
-		t.Fatalf("unexpected metadata for released skill: %+v", e)
+	if e := store.GetByPath(rel); e == nil || e.Bundle != "" || e.Source != "" {
+		t.Fatalf("released skill = %+v, want a record without the plugin or its source", e)
 	}
 }
 
@@ -653,5 +653,34 @@ func TestUnpack_RemovesParentBeforeInstallingChild(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(parent, "aws-investigation", "SKILL.md")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A released skill from a git source keeps its record, so check still reports the
+// edits and update still refuses to overwrite them without --force.
+func TestUnpack_ReleasedRemoteSkillKeepsItsSource(t *testing.T) {
+	svc, tmp := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	const url = "https://github.com/acme/toolkit.git"
+	gitconfig := filepath.Join(tmp, "gitconfig")
+	writeFile(t, gitconfig, "[url \"file://"+filepath.ToSlash(repo)+"\"]\n  insteadOf = "+url+"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", gitconfig)
+	req := UnpackRequest{Source: url, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(svc.SkillsSource, "aws-investigation")
+	writeFile(t, filepath.Join(dir, "SKILL.md"), "MY EDITS")
+	req.Skills.Include = StringList{"aws-cdk"}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := store.GetByPath("aws-investigation")
+	if e == nil || e.Bundle != "" || e.RepoURL == "" || !e.LocallyModified(dir) {
+		t.Errorf("released skill = %+v, want its git source and hashes without the plugin", e)
 	}
 }
