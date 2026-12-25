@@ -553,7 +553,10 @@ func TestSyncAgents_SymlinkMode_ReplacesWhatSyncWrote(t *testing.T) {
 // source agent is itself a link to a file elsewhere (dotfiles). It keeps a
 // folder that an extra converts into.
 func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
-	for name, linked := range map[string]bool{"empty": true, "linked source": true, "extra output": false} {
+	for name, linked := range map[string]bool{
+		"empty": true, "linked source": true, "copy of a disabled agent": true,
+		"extra output": false, "extra copy": false, "link to another folder": false,
+	} {
 		t.Run(name, func(t *testing.T) {
 			sourceDir, targetDir := t.TempDir(), t.TempDir()
 			switch name {
@@ -568,6 +571,33 @@ func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
 				agents := []resource.DiscoveredResource{{FlatName: "ext.md", AbsPath: src}}
 				if _, err := SyncAgents(agents, sourceDir, targetDir, "merge", false, false); err != nil {
 					t.Fatal(err)
+				}
+			case "copy of a disabled agent":
+				for path, text := range map[string]string{
+					filepath.Join(sourceDir, "off.md"): "# Off", filepath.Join(targetDir, "off.md"): "# Off",
+					filepath.Join(sourceDir, ".agentignore"): "off.md\n",
+				} {
+					if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("off.md")
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			case "extra copy": // as a merge extra writes it where no file link can be made
+				if err := os.WriteFile(filepath.Join(targetDir, "notes.md"), []byte("notes"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("notes.md")
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			case "link to another folder":
+				if err := os.Symlink(t.TempDir(), filepath.Join(targetDir, "mine")); err != nil {
+					t.Skipf("cannot create a link: %v", err)
 				}
 			case "extra output":
 				if err := os.WriteFile(filepath.Join(targetDir, "extra.md"), []byte("converted"), 0o644); err != nil {
@@ -588,6 +618,23 @@ func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
 				t.Errorf("folder linked = %v, want %v; result %+v", got, linked, result)
 			}
 		})
+	}
+}
+
+// The dashboard stores an agents path as typed. A trailing slash removed the
+// folder and then failed to put the link in its place.
+func TestSyncAgents_SymlinkMode_PathWithATrailingSlash(t *testing.T) {
+	sourceDir, targetDir := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	if err := os.Mkdir(targetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second sync finds the link
+		if _, err := SyncAgents(nil, sourceDir, targetDir+string(filepath.Separator), "symlink", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if !AgentsFolderLinked(targetDir+string(filepath.Separator), sourceDir) {
+			t.Fatal("the folder is not linked")
+		}
 	}
 }
 

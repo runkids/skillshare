@@ -24,11 +24,20 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
 		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
 	}
-	if sync.AgentsFolderNotLinked(ac.Mode, targetDir) {
-		if sync.AgentsFolderReplaceable(targetDir, sourceDir) {
-			return []diffItem{{Skill: "(entire directory)", Action: "link", Reason: sync.FolderToLinkReason, Kind: kindAgent}}
+	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
+			action := "update"
+			switch reason {
+			case sync.FolderToLinkReason:
+				action = "link"
+			case sync.LocalAgentReason:
+				action = "skip"
+			}
+			return []diffItem{{Skill: "(entire directory)", Action: action, Reason: reason, Kind: kindAgent}}
 		}
-		return []diffItem{{Skill: "(entire directory)", Action: "skip", Reason: "local copy (sync --force to replace)", Kind: kindAgent}}
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return items
+		}
 	}
 
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
@@ -136,7 +145,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			items = append(items, diffItem{
 				Skill:  flatName,
 				Action: "skip",
-				Reason: "local copy (sync --force to replace)",
+				Reason: sync.LocalAgentReason,
 				Kind:   kindAgent,
 			})
 		}

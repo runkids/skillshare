@@ -499,7 +499,10 @@ func TestAgents_SwitchToSymlinkIsPending(t *testing.T) {
 
 	own := filepath.Join(agents, "mine.md")
 	sb.WriteFile(own, "# Mine")
-	sb.RunCLI("diff", "agents", "--no-tui").AssertRowContains(t, "Local override", "(entire directory)")
+	local := sb.RunCLI("diff", "agents", "--no-tui")
+	local.AssertRowContains(t, "Local override", "(entire directory)")
+	local.AssertAnyOutputContains(t, "skillshare sync agents --force")
+	sb.RunCLI("sync", "agents").AssertAnyOutputContains(t, "kept the agents folder as it is")
 	if err := os.Remove(own); err != nil {
 		t.Fatal(err)
 	}
@@ -507,4 +510,7 @@ func TestAgents_SwitchToSymlinkIsPending(t *testing.T) {
 	sb.RunCLI("sync", "agents").AssertSuccess(t)
 	sb.RunCLI("diff", "agents", "--no-tui").AssertAnyOutputContains(t, "in sync")
 	sb.RunCLI("status", "--json").AssertAnyOutputContains(t, `"drift": false`)
+	if doctor := sb.RunCLI("doctor"); strings.Contains(doctor.Stdout, "drift") {
+		t.Errorf("doctor reports drift for a linked folder:\n%s", doctor.Stdout)
+	}
 }

@@ -385,6 +385,8 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
 
+	// With a trailing slash the path means what a link leads to, not the link.
+	targetDir = filepath.Clean(targetDir)
 	info, err := os.Lstat(targetDir)
 	if err == nil {
 		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
@@ -470,29 +472,51 @@ func replaceFolderWithLink(dir, sourceDir string, relative bool) error {
 	return nil
 }
 
-// AgentsFolderNotLinked reports whether a symlink mode target still has a folder
-// of its own at targetDir, where the tool does not see the whole source.
-func AgentsFolderNotLinked(mode, targetDir string) bool {
-	info, err := os.Lstat(targetDir)
-	return EffectiveMode(mode) == "symlink" && err == nil && info.IsDir() && !utils.IsSymlinkOrJunction(targetDir)
+// AgentsFolderLinked reports whether symlink mode has linked the whole agents
+// folder, so the tool sees every agent in the source.
+func AgentsFolderLinked(targetDir, sourceDir string) bool {
+	return ClassifyTargetRoot(targetDir, sourceDir) == TargetRootSourceLink
 }
 
-// AgentsFolderReplaceable reports whether a sync replaces that folder with the
-// link without --force.
-func AgentsFolderReplaceable(targetDir, sourceDir string) bool {
-	return holdsOnlySyncedAgents(targetDir, sourceDir)
+// AgentsFolderChange is why a diff lists the agents folder of a symlink mode
+// target as one change, or "" when the folder is linked or not there yet.
+// LocalAgentReason needs --force.
+func AgentsFolderChange(targetDir, sourceDir string) string {
+	switch ClassifyTargetRoot(targetDir, sourceDir) {
+	case TargetRootSourceLink:
+		return ""
+	case TargetRootExternalLink, TargetRootBrokenLink:
+		return FolderElsewhereReason
+	}
+	if _, err := os.Lstat(targetDir); os.IsNotExist(err) {
+		return ""
+	}
+	if holdsOnlySyncedAgents(targetDir, sourceDir) {
+		return FolderToLinkReason
+	}
+	return LocalAgentReason
 }
 
 // holdsOnlySyncedAgents reports whether removing targetDir loses nothing of the
-// user's: it is empty, or holds links into the source, copies as skillshare
-// wrote them, and its manifest. The output of an extra is not the agents' own:
-// that extra would write its next one through the link into the source.
+// user's: it is empty, or holds links into the source, copies of the agents as
+// skillshare wrote them, and its manifest. What an extra wrote is not the
+// agents' own: that extra would write its next file through the link into the
+// source.
 func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		return false
 	}
 	copies := loadCopyTracker(targetDir)
+	agents := map[string]bool{}
+	if found, err := (resource.AgentKind{}).DiscoverAll(sourceDir); err == nil {
+		for _, a := range found {
+			agents[a.FlatName] = true
+		}
+	}
+	ofAgent := func(name string) bool {
+		return copies.owns(name) && copies.m.SourceDirs[name] == "" && (agents[name] || copies.m.Sources[name] != "")
+	}
 	for _, e := range entries {
 		path := filepath.Join(targetDir, e.Name())
 		switch {
@@ -501,7 +525,7 @@ func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
 				return false
 			}
 		case e.Name() == ManifestFile:
-		case !copies.owns(e.Name()) || copies.m.SourceDirs[e.Name()] != "":
+		case !ofAgent(e.Name()):
 			return false
 		}
 	}

@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -83,15 +83,9 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 
 	preserved := 0
-	linked, broken := countAgentLinksAndBroken(agentPath, expected)
-	if ac.Extension != "" {
-		// Outputs are converted copies; a leftover link still counts as broken.
-		linked = sync.SyncedExtensionOutputs(agentPath, expected)
-	} else if sync.AgentsFolderNotLinked(ac.Mode, agentPath) {
-		linked = 0 // the next sync links the whole folder
-	} else {
-		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
-	}
+	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
+	// An extension's outputs are converted copies; a leftover link still counts as broken.
+	_, broken := countAgentLinksAndBroken(agentPath, expected)
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {
 		msg := fmt.Sprintf("[%s] %s, %d broken", mode, countLabel, broken)

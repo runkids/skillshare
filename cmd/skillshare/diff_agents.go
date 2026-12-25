@@ -189,14 +189,15 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		r.syncCount, r.synced = 1, false
 		return r
 	}
-	if sync.AgentsFolderNotLinked(ac.Mode, targetDir) {
-		reason := "local copy (sync --force to replace)"
-		if sync.AgentsFolderReplaceable(targetDir, sourceDir) {
-			reason = sync.FolderToLinkReason
+	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
+			r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
+			r.syncCount, r.synced = 1, false
+			return r
 		}
-		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
-		r.syncCount, r.synced = 1, false
-		return r
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return r
+		}
 	}
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
@@ -304,7 +305,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			continue
 		}
 
-		reason := "local copy (sync --force to replace)"
+		reason := sync.LocalAgentReason
 		switch copyAction(agent) {
 		case "":
 			continue

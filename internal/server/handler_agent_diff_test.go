@@ -385,4 +385,19 @@ func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
 	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "skip" {
 		t.Errorf("folder with a local file: items = %+v, want one skip", items)
 	}
+
+	// Once linked, the source's own files are not local copies.
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(sourceDir, "tutor.md")}}
+	if err := os.WriteFile(agents[0].AbsPath, []byte("# Tutor"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for source, want := range map[string]int{sourceDir: 0, t.TempDir(): 1} {
+		link := filepath.Join(t.TempDir(), "agents")
+		if err := os.Symlink(source, link); err != nil {
+			t.Skipf("cannot create a link: %v", err)
+		}
+		if items := computeAgentTargetDiff("claude", link, sourceDir, ac, agents); len(items) != want {
+			t.Errorf("link to %s: items = %+v, want %d", source, items, want)
+		}
+	}
 }
