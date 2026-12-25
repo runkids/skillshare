@@ -152,7 +152,7 @@ func resetTrackedToCommit(repoPath, sha string, extraEnv []string) error {
 // uncommitted changes and returns what to reset to.
 func fetchLockedCommit(repoPath, sha string, extraEnv []string) (string, error) {
 	// Local edits are the user's; update refuses to run over them and so does this.
-	if out, err := gitOutput(repoPath, "status", "--porcelain"); err != nil || out != "" {
+	if out, err := gitOutput(repoPath, "status", "--porcelain", "--untracked-files=normal"); err != nil || out != "" {
 		return "", fmt.Errorf("uncommitted changes in %s: commit or discard them, then install again", filepath.Base(repoPath))
 	}
 	// Tracked repos are cloned at depth 1. Resetting such a clone to an older

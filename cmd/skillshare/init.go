@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"skillshare/internal/config"
@@ -220,8 +222,36 @@ func validateInitOptions(opts *initOptions, home string) error {
 	if utils.HasTildePrefix(opts.sourcePath) {
 		opts.sourcePath = filepath.Join(home, opts.sourcePath[1:])
 	}
+	// Saved as given, it would mean another folder wherever sync runs later.
+	if opts.sourcePath != "" {
+		abs, err := absFromWorkingDir(opts.sourcePath)
+		if err != nil {
+			return fmt.Errorf("cannot resolve source path: %w", err)
+		}
+		opts.sourcePath = abs
+	}
 
 	return nil
+}
+
+// absFromWorkingDir makes path absolute the way the system reads it. filepath.Abs
+// starts from $PWD, which can lead through a link, where ".." names another folder,
+// and drops the ".." of an absolute path by name too. Windows does so itself.
+func absFromWorkingDir(path string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return filepath.Abs(path)
+	}
+	if filepath.IsAbs(path) {
+		if strings.Contains(path, "..") {
+			return path, nil
+		}
+		return filepath.Clean(path), nil
+	}
+	dir, err := syscall.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, path), nil
 }
 
 func normalizeSyncMode(mode string) string {

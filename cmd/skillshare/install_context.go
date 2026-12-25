@@ -26,14 +26,20 @@ func (g *globalInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return install.MetadataSkillEntries(g.store)
 }
 func (g *globalInstallContext) Reconcile() error {
-	return config.ReconcileGlobalSkills(g.cfg, g.store)
+	// g.store predates the install; saving it would undo the new records.
+	store, err := install.LoadMetadataWithMigration(g.SourcePath(), "")
+	if err != nil {
+		return err
+	}
+	g.store = store
+	return config.ReconcileGlobalSkills(g.cfg, store)
 }
-func (g *globalInstallContext) PostInstallSkill(string) error { return nil }
-func (g *globalInstallContext) Mode() string                  { return "global" }
-func (g *globalInstallContext) GitLabHosts() []string         { return g.cfg.EffectiveGitLabHosts() }
-func (g *globalInstallContext) AzureHosts() []string          { return g.cfg.EffectiveAzureHosts() }
-func (g *globalInstallContext) CNBHosts() []string            { return g.cfg.EffectiveCNBHosts() }
-func (g *globalInstallContext) GiteaHosts() []string          { return g.cfg.EffectiveGiteaHosts() }
+func (g *globalInstallContext) PostInstallSkills([]string) error { return nil }
+func (g *globalInstallContext) Mode() string                     { return "global" }
+func (g *globalInstallContext) GitLabHosts() []string            { return g.cfg.EffectiveGitLabHosts() }
+func (g *globalInstallContext) AzureHosts() []string             { return g.cfg.EffectiveAzureHosts() }
+func (g *globalInstallContext) CNBHosts() []string               { return g.cfg.EffectiveCNBHosts() }
+func (g *globalInstallContext) GiteaHosts() []string             { return g.cfg.EffectiveGiteaHosts() }
 
 // ---------------------------------------------------------------------------
 // projectInstallContext
@@ -51,12 +57,9 @@ func (p *projectInstallContext) ConfigSkills() []install.SkillEntryDTO {
 func (p *projectInstallContext) Reconcile() error {
 	return reconcileProjectRemoteSkills(p.runtime)
 }
-func (p *projectInstallContext) PostInstallSkill(displayName string) error {
+func (p *projectInstallContext) PostInstallSkills(names []string) error {
 	gitDir, prefix := config.ProjectGitignoreTarget(p.runtime.root, p.runtime.sourcePath)
-	if gitDir == "" {
-		return nil
-	}
-	return install.UpdateGitIgnore(gitDir, prefix+"/"+displayName)
+	return config.IgnoreProjectSkills(gitDir, prefix, names)
 }
 func (p *projectInstallContext) Mode() string { return "project" }
 func (p *projectInstallContext) GitLabHosts() []string {

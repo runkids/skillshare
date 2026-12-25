@@ -63,6 +63,7 @@ internal/audit/patterns.go	InitRulesFile	os.WriteFile	path	config
 internal/audit/rules_mutate.go	ResetRules	os.Remove	path	config
 internal/audit/rules_mutate.go	writeRulesFile	os.MkdirAll	filepath.Dir(path)	config
 internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
+internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
@@ -77,8 +78,13 @@ internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
 internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
-internal/backup/restore.go	RestoreToPath	os.Remove	destPath	target
-internal/backup/restore.go	RestoreToPath	os.RemoveAll	destPath	target
+internal/backup/restore.go	RestoreToPath	os.Rename	<ref>	target
+internal/backup/restore.go	restoreToPath	os.MkdirAll	parent	target
+internal/backup/restore.go	restoreToPath	os.MkdirTemp	parent	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	destPath	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	restored	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	restored	target
+internal/backup/restore.go	restoreToPath	os.RemoveAll	work	target
 internal/bundle/config.go	(*Service).lock	os.MkdirAll	filepath.Dir(p)	config
 internal/bundle/config.go	(*Service).saveBundles	os.MkdirAll	filepath.Dir(writePath)	config
 internal/bundle/config.go	(*Service).saveBundles	os.CreateTemp	filepath.Dir(writePath)	config
@@ -380,6 +386,7 @@ internal/server/handler_skillignore.go	(*Server).handlePutSkillignore	os.WriteFi
 internal/skillignore/write.go	AddPatterns	os.MkdirAll	filepath.Dir(filePath)	source-unmigrated
 internal/skillignore/write.go	AddPatterns	os.WriteFile	filePath	source-unmigrated
 internal/skillignore/write.go	RemovePatterns	os.WriteFile	filePath	source-unmigrated
+internal/skillmove/skillmove.go	followUp	os.WriteFile	ignoreFile	source-unmigrated
 internal/skillserve/edit.go	(*service).check	os.MkdirTemp	""	tmp
 internal/skillserve/edit.go	(*service).check	os.RemoveAll	tmp	tmp
 internal/skillserve/edit.go	writeCopy	os.MkdirAll	filepath.Dir(path)	tmp
@@ -437,6 +444,7 @@ internal/sync/extras.go	syncExtraTransform	os.Remove	tgtFile	target
 internal/sync/extras.go	syncExtraTransform	os.RemoveAll	tgtFile	target
 internal/sync/extras.go	syncExtraTransform	os.WriteFile	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.MkdirAll	filepath.Dir(tgtFile)	target
+internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras_backup.go	backupExtraDrift	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	backupExtraDrift	os.WriteFile	filepath.Join(dir, name)	backup

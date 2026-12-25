@@ -201,15 +201,15 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 				// A transform extension renames output (e.g. .md → .toml), so
 				// resolve its output_ext to compare against the right target
 				// filenames — otherwise status is always reported as drift.
-				outputExt := ""
+				var spec *syncpkg.ExtensionSpec
 				if t.Extension != "" {
-					if spec, serr := s.resolveExtensionSpec(t.Extension); serr == nil && spec != nil {
-						outputExt = spec.OutputExt
-					} else if serr != nil {
+					var serr error
+					spec, serr = s.resolveExtensionSpec(t.Extension)
+					if serr != nil {
 						log.Printf("warning: extension %q for extra %q could not be resolved (%v); sync status may be inaccurate", t.Extension, extra.Name, serr)
 					}
 				}
-				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, outputExt)
+				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)
@@ -310,22 +310,22 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			// Transform extensions use copy semantics; resolve through the shared
 			// resolver so the diff isn't computed against the merge default. On an
 			// invalid (non-copy) mode, leave m as-is — sync surfaces that error.
-			// Resolve output_ext too, so the diff compares against the transformed
+			// Resolve the extension too, so the diff compares against the transformed
 			// target filenames (e.g. .md → .toml) instead of reporting false drift.
-			outputExt := ""
+			var spec *syncpkg.ExtensionSpec
 			if t.Extension != "" {
 				if resolved, modeErr := syncpkg.ResolveExtensionMode(t.Mode); modeErr == nil {
 					m = resolved
 				}
-				if spec, serr := s.resolveExtensionSpec(t.Extension); serr == nil && spec != nil {
-					outputExt = spec.OutputExt
-				} else if serr != nil {
+				var serr error
+				spec, serr = s.resolveExtensionSpec(t.Extension)
+				if serr != nil {
 					log.Printf("warning: extension %q for extra %q could not be resolved (%v); diff may report false drift", t.Extension, extra.Name, serr)
 				}
 			}
 
 			targetPath := resolveExtrasTargetPath(projectRoot, t.Path)
-			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, outputExt)
+			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, spec)
 			synced := len(items) == 0
 
 			out = append(out, extrasDiffEntry{
@@ -363,10 +363,10 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 }
 
 // buildExtrasDiffItems returns the list of files that differ between source and
-// target. When outputExt is non-empty a transform extension is in effect, so
-// the expected target file carries the transformed extension (e.g. foo.md →
-// foo.toml) — matching sync and status, which otherwise reports false drift.
-func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) []extrasDiffItem {
+// target. With spec set, a transform extension is in effect: the expected target
+// file carries the transformed extension (e.g. foo.md → foo.toml) and is checked
+// against what sync recorded, as CheckSyncStatus does for the list.
+func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, spec *syncpkg.ExtensionSpec) []extrasDiffItem {
 	if mode == "symlink" {
 		return extraDirLinkItems(sourceDir, targetDir)
 	}
@@ -375,13 +375,19 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	}
 	var items []extrasDiffItem
 	seen := make(map[string]bool)
+	var converted func(rel, srcPath string) bool
+	if spec != nil {
+		converted = syncpkg.ConvertedFileMatches(targetDir)
+	}
 
 	for _, rel := range sourceFiles {
 		tgtRel, ok := syncpkg.FlattenRel(rel, flatten, seen)
 		if !ok {
 			continue
 		}
-		tgtRel = syncpkg.ApplyOutputExt(tgtRel, outputExt)
+		if spec != nil {
+			tgtRel = syncpkg.ApplyOutputExt(tgtRel, spec.OutputExt)
+		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
 
@@ -421,7 +427,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 					File:   rel,
 					Reason: "not a regular file",
 				})
-			} else if outputExt == "" && !filesEqual(sourceFile, targetFile) {
+			} else if spec != nil && !converted(tgtRel, sourceFile) || spec == nil && !filesEqual(sourceFile, targetFile) {
 				items = append(items, extrasDiffItem{
 					Action: "update",
 					File:   rel,
