@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -455,9 +456,10 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 		cfg.Targets[i].defaultTargetNaming = cfg.TargetNaming
 	}
 
-	// Persist migrated format if any target had legacy flat fields.
+	// Persist migrated format if the skills were in registry.yaml, or if any
+	// target had legacy flat fields.
 	// UnmarshalYAML sets wasMigrated on each entry it migrated.
-	migrated := false
+	migrated := cfg.adoptRegistry(filepath.Dir(path))
 	for _, t := range cfg.Targets {
 		if t.wasMigrated {
 			migrated = true
@@ -490,6 +492,25 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	}
 
 	return &cfg, nil
+}
+
+// adoptRegistry declares the skills that v0.16 to v0.18 listed in registry.yaml
+// beside the project config. Loading the install records deletes that file, and
+// a skill that config.yaml does not declare counts as removed by a teammate.
+func (c *ProjectConfig) adoptRegistry(dir string) (adopted bool) {
+	reg, err := LoadRegistry(dir)
+	if err != nil {
+		return false // may be the user's own file of that name
+	}
+	for _, skill := range reg.Skills {
+		if !slices.ContainsFunc(c.Skills, func(s SkillEntry) bool {
+			return s.EffectiveKind() == skill.EffectiveKind() && s.FullName() == skill.FullName()
+		}) {
+			c.Skills = append(c.Skills, skill)
+			adopted = true
+		}
+	}
+	return adopted
 }
 
 // slashPaths respells the relative and ~ paths of c with /, so a config edited on

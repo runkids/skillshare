@@ -500,3 +500,45 @@ func TestInstallProject_AgentDoesNotDeclareASkillAgain(t *testing.T) {
 		t.Errorf("the removed skill was declared again:\n%s", got)
 	}
 }
+
+// v0.16 to v0.18 listed a project's skills in registry.yaml. Upgrading keeps them
+// declared, whichever command runs first.
+func TestInstallProject_KeepsTheSkillsOfAnOldRegistry(t *testing.T) {
+	for _, first := range []string{"install", "list", "uninstall"} {
+		t.Run(first, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			project := sb.SetupProjectDir("claude")
+			repo := filepath.Join(sb.Root, "remote")
+			for _, name := range []string{"one", "two"} {
+				sb.WriteFile(filepath.Join(repo, name, "SKILL.md"), "---\nname: "+name+"\n---\n")
+				sb.WriteFile(filepath.Join(project, ".skillshare", "skills", name, "SKILL.md"), "---\nname: "+name+"\n---\n")
+			}
+			initGitRepo(t, repo)
+			source := "file://" + repo + "//"
+			sb.WriteFile(filepath.Join(project, ".skillshare", "registry.yaml"),
+				"skills:\n  - name: one\n    source: "+source+"one\n  - name: two\n    source: "+source+"two\n")
+			want := []string{"name: one", "name: two"}
+			args := []string{first, "-p"}
+			if first == "uninstall" {
+				args, want = []string{first, "two", "-p", "--force"}, want[:1]
+			}
+
+			sb.RunCLIInDir(project, args...).AssertSuccess(t)
+			result := sb.RunCLIInDir(project, "install", "-p")
+
+			result.AssertSuccess(t)
+			result.AssertOutputNotContains(t, "not in config.yaml")
+			config := sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml"))
+			if strings.Count(config, "source: ") != len(want) {
+				t.Errorf("want %v declared, got:\n%s", want, config)
+			}
+			for _, name := range want {
+				if !strings.Contains(config, name) {
+					t.Errorf("%s is not declared:\n%s", name, config)
+				}
+			}
+		})
+	}
+}
