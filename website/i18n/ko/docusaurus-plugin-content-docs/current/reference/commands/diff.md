@@ -165,6 +165,7 @@ copy mode를 사용하는 target의 경우:
 symlink mode를 사용하는 target의 경우:
 - symlink가 올바른 source를 가리키는지 단순히 확인
 - "in sync"를 표시하거나 잘못된 symlink에 대해 경고
+- target이 아직 실제 폴더라면 대기 중인 변경으로 보고합니다. 다음 sync는 그 안에 직접 만든 파일을 source로 옮긴 뒤 폴더를 링크로 교체합니다. 잃게 될 파일이 있으면 sync가 멈추며, `diff`도 이를 알려 줍니다
 
 merge 또는 copy mode target의 폴더가 여전히 source로 향하는 링크라면 선택된 모든 skill을 새 항목으로 나열합니다. 다음 sync가 그 링크를 실제 폴더로 교체하고 내용을 채우기 때문입니다. 폴더가 다른 도구의 링크(dotfiles manager)인 경우에는 그 링크가 가리키는 디렉터리로 비교합니다. 링크가 아무 곳도 가리키지 않으면 `diff`는 모든 skill을 나열하는 대신 그 상태를 보고합니다.
 

@@ -57,6 +57,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		if errors.Is(err, install.ErrSkipSameRepo) {
 			treeSpinner.Warn(firstWarningLine(err.Error()))
 			logSummary.SkippedSkills = append(logSummary.SkippedSkills, result.RepoName)
+			logSummary.TrackedRepo = result.RepoName
 			return logSummary, nil
 		}
 		if errors.Is(err, audit.ErrBlocked) {
@@ -113,6 +114,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		printInstallRow(result.RepoName, result.RepoPath, false, treeSpinner.Started())
 		logSummary.SkillCount = result.SkillCount
 		logSummary.InstalledSkills = append(logSummary.InstalledSkills, result.Skills...)
+		logSummary.TrackedRepo = result.RepoName
 	}
 
 	// Show next steps. Skip the sync hint when the tracked repo had nothing
@@ -1088,6 +1090,7 @@ func truncateDesc(s string, max int) string {
 // Matches the skill install flow: single→direct, multi→TUI/flags, batch progress.
 func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, opts install.InstallOptions, logSummary installLogSummary) (installLogSummary, error) {
 	agents := discovery.Agents
+	logSummary.agentsFollow()
 
 	// Single agent: install directly (matches single-skill pattern)
 	if len(agents) == 1 && !opts.HasAgentFilter() && !opts.ShouldInstallAll() {
@@ -1201,6 +1204,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	if len(selected) == 0 {
 		return nil
 	}
+	summary.agentsFollow()
 
 	agentsRoot := cfg.EffectiveAgentsSource()
 	agentsDir := agentsDirWithInto(agentsRoot, opts)
