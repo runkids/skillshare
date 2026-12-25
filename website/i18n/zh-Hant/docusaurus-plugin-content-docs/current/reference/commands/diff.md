@@ -165,6 +165,7 @@ claude
 對於使用 symlink 模式的 targets：
 - 只是檢查 symlink 是否指向正確的 source
 - 顯示「in sync」或警告 symlink 錯誤
+- Target 仍是一般資料夾時會回報為待處理的變更。下一次 sync 會先把其中你自己的檔案移入 source，再把資料夾替換為連結。如果有檔案會遺失，sync 會停止，`diff` 也會說明
 
 如果 merge 或 copy 模式 target 的資料夾仍是指向 source 的連結，會將每個選取的 skill 都列為新增，因為下一次 sync 會把該連結替換為真實資料夾並填入內容。如果資料夾是另一個工具的連結（dotfiles manager），則會以它指向的目錄來比較；如果該連結指向不存在的位置，`diff` 會回報這個狀況，而不是列出每個 skill。
 

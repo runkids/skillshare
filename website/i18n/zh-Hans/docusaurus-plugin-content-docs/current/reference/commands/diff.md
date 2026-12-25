@@ -165,6 +165,7 @@ claude
 对于使用 symlink mode 的 Target：
 - 仅检查 symlink 是否指向正确的 Source
 - 显示 "in sync"，或对错误的 symlink 发出警告
+- Target 仍是普通文件夹时会报告为待处理的更改。下一次 sync 会先把其中你自己的文件移入 Source，再把文件夹替换为链接。如果有文件会丢失，sync 会停止，`diff` 也会说明
 
 如果 merge 或 copy mode 的 Target 的文件夹仍是指向 Source 的链接，会将每个选中的 Skill 都列为新增，因为下一次 sync 会把该链接替换为真实文件夹并填入内容。如果文件夹是另一个工具的链接（dotfiles manager），则会按它指向的目录进行比较；如果该链接指向不存在的位置，`diff` 会报告这一情况，而不是列出每个 Skill。
 

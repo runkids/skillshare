@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -657,6 +658,20 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	case root == sync.TargetRootBrokenLink:
 		r.errMsg = fmt.Sprintf("Target link does not lead to a directory: %s", sc.Path)
 		dp.add(len(resolution.Skills))
+		return r
+	case mode == "symlink":
+		// A folder left from another mode: sync moves the user's files into the
+		// source, then links the folder. The dry run stops where sync would.
+		dp.add(len(resolution.Skills))
+		reason := sync.FolderToLinkReason
+		if err := sync.CheckFolderSwitch(sc.Path, source, ignorePatterns); errors.Is(err, sync.ErrLocalEdits) {
+			reason = "local copy (sync --force to replace)"
+		} else if err != nil {
+			r.errMsg = fmt.Sprintf("Cannot switch to symlink mode: %v", err)
+			return r
+		}
+		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: reason, isSync: true})
+		r.syncCount++
 		return r
 	}
 
