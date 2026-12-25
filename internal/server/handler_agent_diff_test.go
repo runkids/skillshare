@@ -367,7 +367,7 @@ func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 	if items := computeAgentTargetDiff("claude", target, source, config.ResourceTargetConfig{Mode: "copy"}, nil); len(items) != 1 || items[0].Action != "update" {
 		t.Errorf("agents: want one update, got %+v", items)
 	}
-	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, ""); len(items) != 1 || items[0].File != "target" {
+	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, nil); len(items) != 1 || items[0].File != "target" {
 		t.Errorf("extras: want one update, got %+v", items)
 	}
 }

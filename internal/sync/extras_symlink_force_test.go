@@ -121,7 +121,7 @@ func TestCheckSyncStatus_SymlinkFolderWithOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "symlink", false, ""); got != ExtraFolderHoldsOwnFiles {
+	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "symlink", false, nil); got != ExtraFolderHoldsOwnFiles {
 		t.Fatalf("status = %q, want %q", got, ExtraFolderHoldsOwnFiles)
 	}
 }
