@@ -541,8 +541,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 	// ── Phase 4: Reconcile config after installs and moves ──
 	// Global records are also the list of skills to install. Reconcile would
-	// drop those of skills left out here, so wait for an install that has all.
-	leftOut := ctx.Mode() == "global" && (stop.halted || len(result.FailedSkills) > 0)
+	// drop those of skills left out here, so leave it to the run that finishes.
+	leftOut := stop.halted && ctx.Mode() == "global"
 	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !leftOut {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err

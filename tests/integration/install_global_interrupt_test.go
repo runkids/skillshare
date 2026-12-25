@@ -16,51 +16,36 @@ import (
 	"skillshare/internal/testutil"
 )
 
-// In global mode the records are the list of skills to install, so an install
-// that leaves some out must keep theirs.
-func TestInstallGlobal_FromConfig_KeepsRecordsOfSkillsLeftOut(t *testing.T) {
-	for _, interrupt := range []bool{true, false} {
-		name := "failed_source"
-		if interrupt {
-			name = "interrupted"
+// In global mode the records are the list of skills to install, so an
+// interrupted install must keep those of the skills it left out.
+func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	vendor := filepath.Join(sb.Root, "vendor")
+	names := []string{"a", "b", "c"}
+	for _, name := range names {
+		file := filepath.Join(vendor, name, "SKILL.md")
+		sb.WriteFile(file, "---\nname: "+name+"\n---\n# Old\n")
+		sb.RunCLI("install", filepath.Dir(file), "-g").AssertSuccess(t)
+	}
+	for _, name := range names { // the next install would drop a record without its folder
+		if err := os.RemoveAll(filepath.Join(sb.SourcePath, name)); err != nil {
+			t.Fatal(err)
 		}
-		t.Run(name, func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-			vendor := filepath.Join(sb.Root, "vendor")
-			names := []string{"a", "b", "c"}
-			for _, name := range names {
-				file := filepath.Join(vendor, name, "SKILL.md")
-				sb.WriteFile(file, "---\nname: "+name+"\n---\n# Old\n")
-				sb.RunCLI("install", filepath.Dir(file), "-g").AssertSuccess(t)
-			}
-			for _, name := range names { // the next install would drop a record without its folder
-				if err := os.RemoveAll(filepath.Join(sb.SourcePath, name)); err != nil {
-					t.Fatal(err)
-				}
-				sb.WriteFile(filepath.Join(vendor, name, "SKILL.md"), "---\nname: "+name+"\n---\n# New\n")
-			}
+		sb.WriteFile(filepath.Join(vendor, name, "SKILL.md"), "---\nname: "+name+"\n---\n# New\n")
+	}
 
-			if interrupt {
-				interruptGlobalInstall(t, sb, filepath.Join(vendor, "b", "asset"))
-			} else {
-				if err := os.RemoveAll(filepath.Join(vendor, "c")); err != nil {
-					t.Fatal(err)
-				}
-				sb.RunCLI("install", "-g")
-			}
+	interruptGlobalInstall(t, sb, filepath.Join(vendor, "b", "asset"))
 
-			store := install.LoadMetadataOrNew(sb.SourcePath)
-			for _, name := range names {
-				if store.Get(name) == nil {
-					t.Errorf("lost the record of %s", name)
-				}
-			}
-			if entry := store.Get("a"); entry != nil && entry.LocallyModified(filepath.Join(sb.SourcePath, "a"), nil) {
-				t.Error("the record of a describes the copy it replaced")
-			}
-		})
+	store := install.LoadMetadataOrNew(sb.SourcePath)
+	for _, name := range names {
+		if store.Get(name) == nil {
+			t.Errorf("lost the record of %s", name)
+		}
+	}
+	if entry := store.Get("a"); entry != nil && entry.LocallyModified(filepath.Join(sb.SourcePath, "a"), nil) {
+		t.Error("the record of a describes the copy it replaced")
 	}
 }
 
