@@ -499,9 +499,14 @@ skillshare install ~/my-skill --force
 # Skill 名で（保存済みのソースを使用）
 skillshare install pdf --update
 
+# パスで指定（フォルダー内の skill）
+skillshare install tools/docx --update
+
 # ソース URL で
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+`--update` では、インストール済み skill のパスが、同じ形の GitHub 短縮表記 `owner/repo` より優先されます。そのリポジトリからインストールするには、完全な URL を使うか、`--skill` または `--track` を指定してください。
 
 **サブディレクトリへインストール:**
 ```bash
