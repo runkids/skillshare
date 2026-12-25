@@ -34,8 +34,8 @@ func (s *Server) reloadSkillsStore() error {
 
 // reconcileSkillsConfig syncs the skills config with the metadata store,
 // logging failures as warnings so the calling operation still succeeds.
-func (s *Server) reconcileSkillsConfig(sourceDir string) {
-	if err := s.reconcileSkills(sourceDir, true); err != nil {
+func (s *Server) reconcileSkillsConfig(sourceDir string, restored ...string) {
+	if err := s.reconcileSkills(sourceDir, true, restored...); err != nil {
 		log.Printf("warning: failed to reconcile skills config: %v", err)
 	}
 }
@@ -65,10 +65,10 @@ func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceD
 
 // reconcileSkills is reconcileSkillsConfig for a caller that reports the error.
 // Without prune it only adopts moved records.
-func (s *Server) reconcileSkills(sourceDir string, prune bool) error {
+func (s *Server) reconcileSkills(sourceDir string, prune bool, restored ...string) error {
 	if s.IsProjectMode() {
 		if prune {
-			return config.ReconcileProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir)
+			return config.ReconcileProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir, restored...)
 		}
 		return config.AdoptMovedProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir)
 	}
@@ -426,8 +426,9 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeOpsLog("install", status, start, args, firstErr)
 
-	// Reconcile config after install
-	if installed > 0 {
+	// Reconcile config after install. A skill that was there already is one the
+	// user asked for, so the project config declares it too.
+	if installed > 0 || len(skippedSkills) > 0 {
 		if isAgent {
 			if st, loadErr := install.LoadMetadataWithMigration(s.agentsSource(), install.MetadataKindAgent); loadErr == nil && st != nil {
 				s.agentsStore = st

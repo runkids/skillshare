@@ -141,7 +141,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
-		warnUndeclaredSkills(runtime)
+		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}
 
@@ -165,6 +165,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
+		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}
 
@@ -174,19 +175,39 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, err
 	}
 	ui.Done(ui.MarkOK, buildConfigInstallSummary(result), time.Since(spinner.Started()))
-	warnUndeclaredSkills(runtime)
-	ui.Next("skillshare sync", "link them into your targets")
+	next := []string{"skillshare sync", "link them into your targets"}
+	ui.Next(append(next, warnUndeclaredSkills(runtime)...)...)
 
 	return summary, nil
 }
 
-// warnUndeclaredSkills names installed skills that config.yaml no longer lists.
-// They may be the only copy of the user's edits, so removing them is left to the user.
-func warnUndeclaredSkills(runtime *projectRuntime) {
-	names := config.UndeclaredProjectSkills(runtime.config, runtime.skillsStore)
+// warnUndeclaredSkills names installed skills that config.yaml no longer lists,
+// and returns the command that removes them as a pair for ui.Next. They may be
+// the only copy of the user's edits, so removing them is left to the user.
+func warnUndeclaredSkills(runtime *projectRuntime) []string {
+	names := config.UndeclaredProjectSkills(runtime.config, runtime.skillsStore, runtime.sourcePath)
 	if len(names) == 0 {
-		return
+		return nil
 	}
-	ui.Warning("Installed here but not in config.yaml, and still synced: %s", strings.Join(names, ", "))
-	ui.Next("skillshare uninstall "+strings.Join(names, " ")+" -p", "if your team moved or removed them")
+	ui.Warning("Installed here but not in config.yaml: %s", strings.Join(names, ", "))
+	ui.Note("To keep one in the project, install it again from its source.")
+	// Uninstalling a folder also takes the skills below it.
+	var alone []string
+	for _, name := range names {
+		if !holdsOtherSkills(runtime, name) {
+			alone = append(alone, name)
+		}
+	}
+	if len(alone) == 0 {
+		return nil
+	}
+	return []string{"skillshare uninstall " + strings.Join(alone, " ") + " -p", "if your team moved or removed them"}
+}
+
+// holdsOtherSkills reports whether a skill that has a record of its own is in a
+// folder below name.
+func holdsOtherSkills(runtime *projectRuntime, name string) bool {
+	return slices.ContainsFunc(runtime.skillsStore.List(), func(other string) bool {
+		return strings.HasPrefix(other, name+"/")
+	})
 }

@@ -635,6 +635,7 @@ func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 	for name, tc := range map[string]struct{ url, body string }{
 		"single": {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`},
 		"batch":  {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`},
+		"kept":   {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"skipAudit":true}`},
 		"track":  {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`},
 	} {
 		t.Run(name, func(t *testing.T) {

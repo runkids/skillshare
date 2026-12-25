@@ -371,6 +371,26 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	assertShared("install two --force", "frontend/one", "three", "two")
 	sb.RunCLIInDir(project, "uninstall", "one", "two", "-p", "--force").AssertSuccess(t)
 	assertShared("uninstall", "frontend/one", "three")
+
+	// Neither moving another skill nor bringing one back declares a leftover.
+	for _, left := range []string{"tools", "tools/inner"} {
+		sb.RunCLIInDir(project, "install", source+"two", "-p", "--force", "--into", left).AssertSuccess(t)
+	}
+	declared, _, found := strings.Cut(sb.ReadFile(config), "- name: two")
+	if !found {
+		t.Fatalf("two is not declared:\n%s", declared)
+	}
+	sb.WriteFile(config, strings.TrimRight(declared, " "))
+	sb.RunCLIInDir(project, "move", "three", "moved", "-p").AssertSuccess(t)
+	assertShared("move", "frontend/one", "moved/three")
+	sb.RunCLIInDir(project, "uninstall", "moved/three", "-p", "--force").AssertSuccess(t)
+	sb.RunCLIInDir(project, "trash", "restore", "moved/three", "-p").AssertSuccess(t)
+	assertShared("trash restore", "frontend/one", "moved/three")
+	dry := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	dry.AssertAnyOutputContains(t, "skillshare uninstall tools/inner/two tools/two -p")
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertSuccess(t)
+	frozen.AssertAnyOutputContains(t, "not in config.yaml: tools/inner/two, tools/two")
 }
 
 // A skill the config no longer lists comes back when the user installs it again:
