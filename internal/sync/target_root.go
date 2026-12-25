@@ -3,6 +3,7 @@ package sync
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
@@ -27,6 +28,7 @@ const (
 
 // ClassifyTargetRoot reports what the target folder at path is.
 func ClassifyTargetRoot(path, sourcePath string) TargetRoot {
+	path = filepath.Clean(path) // a trailing slash would hide that it is a link
 	if !utils.IsSymlinkOrJunction(path) {
 		return TargetRootPlain
 	}
@@ -41,6 +43,16 @@ func ClassifyTargetRoot(path, sourcePath string) TargetRoot {
 
 // FolderLinkReason is why a diff lists a target for which LeftSymlinkMode holds.
 const FolderLinkReason = "still a link to the whole source folder"
+
+// FolderToLinkReason is why a diff lists a symlink mode target whose own folder
+// the next sync replaces with a link.
+const FolderToLinkReason = "still a folder of its own, not a link to the source"
+
+// The other reasons AgentsFolderChange gives.
+const (
+	FolderElsewhereReason = "symlink points elsewhere"
+	LocalAgentReason      = "local copy (sync agents --force to replace)"
+)
 
 // LeftSymlinkMode reports whether an agents or extras target of another mode is
 // still symlink mode's folder link, which the next sync replaces. Its entries

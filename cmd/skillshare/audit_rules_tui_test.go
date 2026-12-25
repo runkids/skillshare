@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -55,5 +57,41 @@ func TestAuditRulesShowPythonContext(t *testing.T) {
 	}
 	if !strings.Contains(outputs["tui"], "setting a severity applies it everywhere") {
 		t.Errorf("rule detail does not say a chosen severity applies everywhere:\n%s", outputs["tui"])
+	}
+}
+
+// The severity picker wrote an entry for a rule without a regex, and every scan
+// failed on it.
+func TestAuditRulesTUI_RefusesWhatHasNoEffect(t *testing.T) {
+	m := testARModel()
+	m.rulesPath = filepath.Join(t.TempDir(), "audit-rules.yaml")
+	rule := arRuleItem{rule: audit.CompiledRule{ID: "tier-interpreter"}}
+	group := arHeaderItem{group: audit.PatternGroup{}}
+	for name, change := range map[string]func(){
+		"rule severity":    func() { m.setSeverityForRule(rule, "HIGH") },
+		"pattern severity": func() { m.setSeverityForPattern(group, "HIGH") },
+		"pattern toggle":   func() { m.togglePattern(group) },
+		"rule toggle":      func() { m.toggleRule(arRuleItem{rule: audit.CompiledRule{ID: "no-such-rule", Enabled: true}}) },
+	} {
+		change()
+		if _, err := os.Stat(m.rulesPath); !os.IsNotExist(err) {
+			t.Errorf("%s wrote the rules file: %v", name, err)
+			os.Remove(m.rulesPath)
+		}
+	}
+}
+
+// Built-in checks that were turned off are listed together without a pattern.
+func TestAuditRulesTUI_EnablesTheGroupWithoutAPattern(t *testing.T) {
+	m := testARModel()
+	m.rulesPath = filepath.Join(t.TempDir(), "audit-rules.yaml")
+	ids := []string{"dangling-link", "tier-interpreter"}
+	if err := audit.ToggleRules(m.rulesPath, ids, false); err != nil {
+		t.Fatal(err)
+	}
+	m.allRules = []audit.CompiledRule{{ID: ids[0]}, {ID: ids[1]}}
+	m.togglePattern(arHeaderItem{group: audit.PatternGroup{Total: 2, Disabled: 2}})
+	if data, err := os.ReadFile(m.rulesPath); err != nil || strings.Contains(string(data), "id:") {
+		t.Errorf("rules file = %s, %v; want no entries left", data, err)
 	}
 }

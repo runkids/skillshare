@@ -469,7 +469,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	}
 
 	// Reconcile project config with installed skills
-	if err := reconcileProjectInstalledSkills(runtime); err != nil {
+	if err := reconcileProjectInstalledSkills(runtime, result.Name); err != nil {
 		return err
 	}
 

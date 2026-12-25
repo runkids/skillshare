@@ -499,9 +499,14 @@ skillshare install ~/my-skill --force
 # 依 skill 名稱（使用已儲存的來源）
 skillshare install pdf --update
 
+# 依路徑（位於資料夾中的 skill）
+skillshare install tools/docx --update
+
 # 依 source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+使用 `--update` 時，已安裝 skill 的路徑優先於形式相同的 GitHub 簡寫 `owner/repo`。要從該儲存庫安裝，請使用完整 URL，或加上 `--skill` 或 `--track`。
 
 **安裝到子目錄：**
 ```bash

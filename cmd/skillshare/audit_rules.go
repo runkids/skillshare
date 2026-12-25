@@ -204,7 +204,14 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 		}
 	}
 
+	rules, err := auditRulesForMode(mode, cwd)
+	if err != nil {
+		return err
+	}
 	if pattern != "" {
+		if err := audit.CheckRulePattern(rules, pattern); err != nil && !(enabled && audit.HasPatternEntry(rulesPath, pattern)) {
+			return err
+		}
 		if err := audit.TogglePattern(rulesPath, pattern, enabled); err != nil {
 			return err
 		}
@@ -214,6 +221,9 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 
 	if len(ids) == 0 {
 		return fmt.Errorf("specify a rule ID or --pattern <name>")
+	}
+	if err := audit.CheckRuleIDs(rules, ids, enabled); err != nil {
+		return err
 	}
 	if err := audit.ToggleRules(rulesPath, ids, enabled); err != nil {
 		return err
@@ -248,12 +258,19 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 		}
 	}
 
+	rules, err := auditRulesForMode(mode, cwd)
+	if err != nil {
+		return err
+	}
 	// The last positional arg is the severity level
 	if pattern != "" {
 		if len(ids) < 1 {
 			return fmt.Errorf("usage: audit rules severity --pattern <name> <level>")
 		}
 		severity = ids[len(ids)-1]
+		if err := audit.CheckRulePattern(rules, pattern); err != nil {
+			return err
+		}
 		if err := audit.SetPatternSeverity(rulesPath, pattern, severity); err != nil {
 			return err
 		}
@@ -266,6 +283,9 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 	}
 	severity = ids[len(ids)-1]
 	ruleIDs := ids[:len(ids)-1]
+	if err := audit.CheckRuleSeverityIDs(rules, ruleIDs); err != nil {
+		return err
+	}
 	if err := audit.SetSeverityBatch(rulesPath, ruleIDs, severity); err != nil {
 		return err
 	}
@@ -273,6 +293,14 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 		ui.Row(ui.MarkOK, "Severity", id+" → "+formatSeverity(severity), ui.RowWidth("Severity"))
 	}
 	return nil
+}
+
+// auditRulesForMode lists the rules that apply in the mode, disabled ones included.
+func auditRulesForMode(mode runMode, cwd string) ([]audit.CompiledRule, error) {
+	if mode == modeProject {
+		return audit.ListRulesWithProject(cwd)
+	}
+	return audit.ListRules()
 }
 
 func cmdAuditRulesReset(mode runMode) error {

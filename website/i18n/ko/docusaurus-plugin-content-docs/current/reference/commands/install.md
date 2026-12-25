@@ -499,9 +499,14 @@ skillshare install ~/my-skill --force
 # skill 이름으로 (저장된 source 사용)
 skillshare install pdf --update
 
+# 경로로 지정 (폴더 안의 skill)
+skillshare install tools/docx --update
+
 # source URL로
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+`--update`를 사용하면 설치된 skill의 경로가 같은 모양의 GitHub 축약형 `owner/repo`보다 우선합니다. 그 저장소에서 설치하려면 전체 URL을 쓰거나 `--skill` 또는 `--track`을 지정하세요.
 
 **하위 디렉터리에 설치:**
 ```bash
