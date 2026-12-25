@@ -431,6 +431,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 		{name: "path with a slash at the end", arg: "tools/docx/", fromRecord: true, wantInstall: "tools/docx"},
 		{name: "wrong folder", arg: "tols/docx", wantErr: "is installed at 'tools/docx'"},
 		{name: "wrong folder, several with the name", arg: "tols/csv", wantErr: "'a/csv', 'b/csv'. For the GitHub repository, use its URL: https://github.com/tols/csv.git"},
+		{name: "an address, not a folder", arg: "git@github.com:tols/csv"},
 		{name: "a bare name of several", arg: "csv", wantErr: "matches several installed skills: a/csv, b/csv"},
 		{name: "its own repository", arg: "acme/docx"},
 		{name: "the repository of one of several", arg: "acme/csv"},
