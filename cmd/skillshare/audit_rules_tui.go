@@ -514,6 +514,13 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 	}
 	m.execMutation(
 		func() error {
+			// Built-in checks that have an entry are listed without a pattern.
+			if ids := m.rulesWithoutPattern(); item.group.Pattern == "" && len(ids) > 0 {
+				if err := audit.CheckRuleIDs(m.allRules, ids, !allEnabled); err != nil {
+					return err
+				}
+				return audit.ToggleRules(m.rulesPath, ids, !allEnabled)
+			}
 			if err := audit.CheckRulePattern(m.allRules, item.group.Pattern); err != nil {
 				return err
 			}
@@ -521,6 +528,16 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 		},
 		fmt.Sprintf("%s %s (%s)", action, item.group.Pattern, countStr),
 	)
+}
+
+func (m *arModel) rulesWithoutPattern() []string {
+	var ids []string
+	for _, r := range m.allRules {
+		if r.Pattern == "" {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
 }
 
 // toggleRule toggles a single rule.

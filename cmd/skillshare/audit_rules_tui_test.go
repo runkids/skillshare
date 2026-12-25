@@ -80,3 +80,18 @@ func TestAuditRulesTUI_RefusesWhatHasNoEffect(t *testing.T) {
 		}
 	}
 }
+
+// Built-in checks that were turned off are listed together without a pattern.
+func TestAuditRulesTUI_EnablesTheGroupWithoutAPattern(t *testing.T) {
+	m := testARModel()
+	m.rulesPath = filepath.Join(t.TempDir(), "audit-rules.yaml")
+	ids := []string{"dangling-link", "tier-interpreter"}
+	if err := audit.ToggleRules(m.rulesPath, ids, false); err != nil {
+		t.Fatal(err)
+	}
+	m.allRules = []audit.CompiledRule{{ID: ids[0]}, {ID: ids[1]}}
+	m.togglePattern(arHeaderItem{group: audit.PatternGroup{Total: 2, Disabled: 2}})
+	if data, err := os.ReadFile(m.rulesPath); err != nil || strings.Contains(string(data), "id:") {
+		t.Errorf("rules file = %s, %v; want no entries left", data, err)
+	}
+}

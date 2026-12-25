@@ -177,6 +177,13 @@ func TestHandleToggleRule_RefusesWhatHasNoEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An entry for a pattern that no rule has now can still be taken out.
+	if err := os.WriteFile(audit.GlobalAuditRulesPath(), []byte("rules:\n  - pattern: old-group\n    enabled: false\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := toggle(`{"pattern":"old-group","enabled":true}`); got != http.StatusOK {
+		t.Errorf("enabling old-group = %d, want 200", got)
+	}
 	for _, id := range []string{"id: python-bytecode", "id: dataflow-taint\n"} {
 		if !strings.Contains(string(data), id) {
 			t.Errorf("the rules file has no %q:\n%s", id, data)

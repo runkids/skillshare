@@ -93,9 +93,42 @@ func TestCheckRules_AnEntryThatBreaksScansCanBeRemoved(t *testing.T) {
 		t.Errorf("rules do not load after enabling the check: %v", err)
 	}
 
+	// An id that no rule has, and one of a finding that belongs to another check.
+	for _, id := range []string{"no-such-rule", "dataflow-taint-var"} {
+		write("rules:\n  - id: " + id + "\n    severity: HIGH\n    enabled: false\n")
+		if err := ToggleRule(path, id, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Rules(); err != nil {
+			t.Errorf("rules do not load after enabling %s: %v", id, err)
+		}
+	}
+
 	write("rules:\n  - pattern: old-group\n    enabled: false\n")
 	if !HasPatternEntry(path, "old-group") || HasPatternEntry(path, "other") {
 		t.Error("the entry of a whole pattern was not recognised")
+	}
+}
+
+// Enabling a rule again keeps the severity the user gave it. In a project file
+// the rule itself may be in the global one.
+func TestToggleRule_EnableKeepsTheSeverityOfARealRule(t *testing.T) {
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
+	custom := "rules:\n  - id: mine\n    severity: LOW\n    pattern: my-group\n    message: m\n    regex: secret\n"
+	if err := os.WriteFile(GlobalAuditRulesPath(), []byte(custom), 0644); err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(t.TempDir(), "audit-rules.yaml")
+	for _, id := range []string{"mine", "prompt-injection-0"} {
+		if err := os.WriteFile(project, []byte("rules:\n  - id: "+id+"\n    severity: HIGH\n    enabled: false\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := ToggleRule(project, id, true); err != nil {
+			t.Fatal(err)
+		}
+		if data, _ := os.ReadFile(project); !strings.Contains(string(data), "severity: HIGH") || strings.Contains(string(data), "enabled") {
+			t.Errorf("%s after enabling:\n%s", id, data)
+		}
 	}
 }
 
@@ -110,5 +143,8 @@ func TestCheckRules_NamesTheCheckOfAFinding(t *testing.T) {
 		if err := CheckRuleIDs(rules, []string{id}, false); err == nil || !strings.Contains(err.Error(), `check "`+check+`"`) {
 			t.Errorf("%s: err = %v, want it to name %s", id, err, check)
 		}
+	}
+	if err := CheckRulePattern(rules, "tier-interpreter"); err == nil || !strings.Contains(err.Error(), "single check") {
+		t.Errorf("err = %v, want it to say that this is one check", err)
 	}
 }

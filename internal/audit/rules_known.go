@@ -110,5 +110,5 @@ func CheckRulePattern(rules []CompiledRule, pattern string) error {
 }
 
 func unknownRule(id string) error {
-	return fmt.Errorf("unknown rule %q; list the rules with: skillshare audit rules", id)
+	return fmt.Errorf("unknown rule %q; use the rule a finding names, or list the rules with: skillshare audit rules", id)
 }
