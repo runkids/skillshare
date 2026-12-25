@@ -632,6 +632,44 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 
 // A skill that the project config no longer lists stays out of it until the user
 // installs it again.
+// The same repository can be tracked for its skills and for its agents.
+func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	repo := filepath.Join(t.TempDir(), "team")
+	for _, file := range []string{"skills/demo/SKILL.md", "agents/helper.md"} {
+		path := filepath.Join(repo, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initGitRepo(t, repo)
+	post := func(kind string, want int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":%q,"skipAudit":true}`, repo, kind)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+		}
+	}
+	post("skill", http.StatusOK)
+	post("agent", http.StatusOK)
+	s.projectCfg.Skills = nil // as a teammate left it
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+
+	post("agent", http.StatusConflict)
+
+	if len(s.projectCfg.Skills) != 0 {
+		t.Errorf("declared: %+v", s.projectCfg.Skills)
+	}
+}
+
 func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 	for name, tc := range map[string]struct {
 		url, body string

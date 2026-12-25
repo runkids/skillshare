@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -435,14 +436,21 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 		below     string // a SKILL.md written by hand below the leftover
 		declared  string // what the teammate's config lists
 		linked    bool   // the skills folder is a link to another place
+		locked    bool   // a folder below the leftover cannot be read
+		tracked   bool   // the leftover is a tracked repo with skills of its own
 		suggested bool
 	}{
 		"nothing below":   {suggested: true},
 		"linked source":   {linked: true, suggested: true},
 		"declared below":  {declared: "skills:\n  - name: other\n    source: SOURCE\n    group: tools\n"},
 		"written by hand": {below: "mine"},
+		"unreadable":      {locked: true},
+		"tracked repo":    {tracked: true, suggested: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			if tc.locked && (runtime.GOOS == "windows" || os.Geteuid() == 0) {
+				t.Skip("needs a folder this user cannot read")
+			}
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
@@ -451,14 +459,24 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 			sb.WriteFile(filepath.Join(repo, "tools", "SKILL.md"), "---\nname: tools\n---\n")
 			sb.WriteFile(filepath.Join(repo, "other", "SKILL.md"), "---\nname: other\n---\n")
 			initGitRepo(t, repo)
-			sb.RunCLIInDir(project, "install", "file://"+repo+"//tools", "-p").AssertSuccess(t)
+			skills, leftover := filepath.Join(project, ".skillshare", "skills"), "tools"
+			if tc.tracked {
+				sb.RunCLIInDir(project, "install", "file://"+repo, "--track", "-p").AssertSuccess(t)
+				repos, err := filepath.Glob(filepath.Join(skills, "_*"))
+				if err != nil || len(repos) != 1 {
+					t.Fatalf("tracked repos: %v, %v", repos, err)
+				}
+				leftover = filepath.Base(repos[0])
+			} else {
+				sb.RunCLIInDir(project, "install", "file://"+repo+"//tools", "-p").AssertSuccess(t)
+			}
 			declared := strings.ReplaceAll(tc.declared, "SOURCE", "file://"+repo+"//other")
 			sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\n"+declared)
 			if tc.below != "" {
-				sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "tools", tc.below, "SKILL.md"), "---\nname: "+tc.below+"\n---\n")
+				sb.WriteFile(filepath.Join(skills, "tools", tc.below, "SKILL.md"), "---\nname: "+tc.below+"\n---\n")
 			}
 			if tc.linked {
-				skills, elsewhere := filepath.Join(project, ".skillshare", "skills"), filepath.Join(sb.Root, "elsewhere")
+				elsewhere := filepath.Join(sb.Root, "elsewhere")
 				if err := os.Rename(skills, elsewhere); err != nil {
 					t.Fatal(err)
 				}
@@ -466,18 +484,49 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tc.locked {
+				locked := filepath.Join(skills, "tools", "locked")
+				if err := os.Mkdir(locked, 0o000); err != nil {
+					t.Fatal(err)
+				}
+				defer os.Chmod(locked, 0o755) //nolint:errcheck
+			}
 
 			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
 
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, "not in config.yaml: tools")
+			result.AssertAnyOutputContains(t, "not in config.yaml: "+leftover)
 			if !tc.suggested {
 				result.AssertAnyOutputContains(t, "tools also holds other skills")
 			}
-			if got := strings.Contains(result.Stdout+result.Stderr, "skillshare uninstall tools"); got != tc.suggested {
+			if got := strings.Contains(result.Stdout+result.Stderr, "skillshare uninstall "+leftover); got != tc.suggested {
 				t.Errorf("uninstall suggested = %v, want %v:\n%s", got, tc.suggested, result.Stdout+result.Stderr)
 			}
 		})
+	}
+}
+
+// A teammate on v0.16 to v0.18 moves the list back to registry.yaml with most
+// commands. Nobody removed a skill then.
+func TestInstallProject_SuggestsNoUninstallBesideAnOldRegistry(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
+	repo := filepath.Join(sb.Root, "remote")
+	sb.WriteFile(filepath.Join(repo, "one", "SKILL.md"), "---\nname: one\n---\n")
+	initGitRepo(t, repo)
+	source := "file://" + repo + "//one"
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\n")
+	sb.WriteFile(filepath.Join(project, ".skillshare", "registry.yaml"), "skills:\n  - name: one\n    source: "+source+"\n")
+
+	result := sb.RunCLIInDir(project, "install", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "registry.yaml is here too")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "skillshare uninstall") {
+		t.Errorf("uninstall suggested:\n%s", out)
 	}
 }
 

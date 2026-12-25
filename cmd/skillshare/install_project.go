@@ -202,6 +202,11 @@ func warnUndeclaredSkills(runtime *projectRuntime) []string {
 	}
 	ui.Warning("Installed here but not in config.yaml: %s", strings.Join(names, ", "))
 	ui.Note("To keep one in the project, install it again from its source.")
+	// v0.16 to v0.18 move the list out of config.yaml, so nobody may have removed anything.
+	if reg, err := config.LoadRegistry(config.ProjectDir(runtime.root)); err == nil && len(reg.Skills) > 0 {
+		ui.Note("registry.yaml is here too: a teammate with an older skillshare may have moved the list there.")
+		return nil
+	}
 	// Uninstalling a folder also takes the skills below it, a teammate's included.
 	var alone []string
 	for _, name := range names {
