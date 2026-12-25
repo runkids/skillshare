@@ -35,6 +35,7 @@ type syncLogStats struct {
 
 // syncJSONOutput is the JSON representation for sync --json output.
 type syncJSONOutput struct {
+	Error         string                 `json:"error,omitempty"`
 	Targets       int                    `json:"targets"`
 	Linked        int                    `json:"linked"`
 	Local         int                    `json:"local"`
@@ -331,10 +332,13 @@ func cmdSync(args []string) error {
 		// Append agent sync when kind=all or --all
 		var agentRows []syncJSONTargetDetail
 		if kind == kindAll || hasAll {
+			var backups sync.BackupFailures
 			if jsonOutput && !dryRun {
-				linkWarnings = append(linkWarnings, backupProjectAgentsJSON(cwd, invalid)...)
+				var backupWarnings []string
+				backupWarnings, backups = backupProjectAgentsJSON(cwd, invalid)
+				linkWarnings = append(linkWarnings, backupWarnings...)
 			}
-			agentStats, agentErr := syncAgentsProject(cwd, invalid, dryRun, force, jsonOutput, start)
+			agentStats, agentErr := syncAgentsProject(cwd, invalid, backups.Agents, dryRun, force, jsonOutput, start)
 			if agentErr != nil && err == nil {
 				err = agentErr
 			}
@@ -409,10 +413,11 @@ func cmdSync(args []string) error {
 			}
 		}
 		var backupWarnings []string
+		var backups sync.BackupFailures
 		if jsonOutput && !dryRun {
-			backupWarnings = backupBeforeSyncJSON(syncCfg, false, true)
+			backupWarnings, backups = backupBeforeSyncJSON(syncCfg, false, true)
 		}
-		agentStats, agentErr := syncAgentsGlobal(syncCfg, dryRun, force, jsonOutput, start)
+		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start)
 		if agentErr == nil && len(invalidNames) > 0 {
 			agentErr = fmt.Errorf("some targets failed to sync")
 		}
@@ -440,7 +445,7 @@ func cmdSync(args []string) error {
 		spinner = ui.StartSpinner("Discovering skills")
 	}
 	walk := cfg.SkillsWalk()
-	discoveredSkills, ignoreStats, discoverErr := sync.DiscoverSourceSkillsWithStatsAndContext(cfg.EffectiveSkillsSource(), walk)
+	discoveredSkills, costSkills, ignoreStats, discoverErr := sync.DiscoverSkillsForSync(cfg.EffectiveSkillsSource(), syncCfg.Targets, cfg.Mode, walk)
 	if discoverErr != nil {
 		if spinner != nil {
 			spinner.Fail("Discovery failed")
@@ -471,12 +476,15 @@ func cmdSync(args []string) error {
 
 	// Backup targets before sync (only if not dry-run and there are skills).
 	// A --json run also covers the agents of --all here, as syncAgentsGlobal is quiet.
+	var backups sync.BackupFailures
 	if !dryRun {
 		hasSkills := len(discoveredSkills) > 0
 		if jsonOutput {
-			linkWarnings = append(linkWarnings, backupBeforeSyncJSON(syncCfg, hasSkills, hasSkills || kind == kindAll || hasAll)...)
+			var backupWarnings []string
+			backupWarnings, backups = backupBeforeSyncJSON(syncCfg, hasSkills, hasSkills || kind == kindAll || hasAll)
+			linkWarnings = append(linkWarnings, backupWarnings...)
 		} else if hasSkills {
-			backupTargetsBeforeSync(syncCfg)
+			backups.Skills = backupTargetsBeforeSync(syncCfg, start)
 		}
 	}
 
@@ -490,7 +498,7 @@ func cmdSync(args []string) error {
 	var entries []syncTargetEntry
 	for _, name := range slices.Sorted(maps.Keys(cfg.Targets)) {
 		target := cfg.Targets[name]
-		entries = append(entries, syncTargetEntry{name: name, target: target, mode: getTargetMode(target.SkillsConfig().Mode, cfg.Mode), configErr: invalid[name], sourceIncomplete: sourceIncomplete})
+		entries = append(entries, syncTargetEntry{name: name, target: target, mode: getTargetMode(target.SkillsConfig().Mode, cfg.Mode), configErr: invalid[name], backupErr: backups.Skills[name], sourceIncomplete: sourceIncomplete})
 	}
 
 	var results []syncTargetResult
@@ -514,7 +522,7 @@ func cmdSync(args []string) error {
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, discoveredSkills)
+		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, cfg.EffectiveSkillsSource(), discoveredSkills)
 
 		// Opportunistic cleanup of expired trash items
 		if !dryRun {
@@ -529,7 +537,7 @@ func cmdSync(args []string) error {
 	// for installed skills whose files may be missing from disk.
 
 	// Compute token cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
 
 	if analyzeErr == nil {
 		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")
@@ -579,7 +587,7 @@ func cmdSync(args []string) error {
 	// Agents are included in --all in both human-readable and JSON output.
 	var agentRows []syncJSONTargetDetail
 	if kind == kindAll || hasAll {
-		agentStats, agentErr := syncAgentsGlobal(syncCfg, dryRun, force, jsonOutput, start)
+		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start)
 		agentRows = agentStats.rows
 		if agentErr != nil && syncErr == nil {
 			syncErr = agentErr
@@ -825,6 +833,9 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 	output.Hooks = hooksResult
 	output.Plugins = pluginsResult
 	output.Agents = agents
+	if syncErr != nil && len(results) == 0 {
+		output.Error = syncErr.Error()
+	}
 	return writeJSONResult(&output, syncErr)
 }
 
@@ -852,7 +863,12 @@ func printBackupRow(names []string, dir string, width int) {
 	ui.Row(ui.MarkOK, "Backup", strings.Join(names, ", ")+" "+theme.Dim().Render("→ "+utils.FoldHomePath(dir)), width)
 }
 
-func backupTargetsBeforeSync(cfg *config.Config) {
+// backupTargetsBeforeSync snapshots every target and returns why a skills
+// folder has no snapshot, by target name. Every backup of a run is taken at
+// start, so they share one snapshot: retention always keeps the newest one, and
+// would otherwise remove the others before the sync replaces their files.
+func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]error {
+	failed := map[string]error{}
 	// Pre-sync backups are automatic, so retention must be too — otherwise
 	// every sync adds a snapshot that nothing ever removes.
 	defer func() {
@@ -872,9 +888,10 @@ func backupTargetsBeforeSync(cfg *config.Config) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), start)
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
+			failed[name] = err
 		} else if backupPath != "" {
 			backedUp(name, backupPath)
 		}
@@ -885,17 +902,18 @@ func backupTargetsBeforeSync(cfg *config.Config) {
 	backupDir, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
 		ui.Warning("Failed to resolve agent backup targets: %v", err)
-		return
+		return failed
 	}
 	for _, at := range agentTargets {
 		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
 		if bErr != nil {
 			ui.Warning("Failed to backup %s: %v", entryName, bErr)
 		} else if bp != "" {
 			backedUp(entryName, bp)
 		}
 	}
+	return failed
 }
 
 func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.TargetConfig) {

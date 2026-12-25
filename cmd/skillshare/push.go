@@ -339,6 +339,12 @@ func cmdPush(args []string) (err error) {
 	if opts.pull {
 		pullStart := time.Now()
 		spinner = ui.StartSpinner("Pulling from remote...")
+		unlock, err := install.LockCheckout(source)
+		if err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+		defer unlock()
 		info, _, err := integrateRemote(source, false, cfg.GitRoot == "root", spinner, parseOptsFromConfig(cfg))
 		if err != nil {
 			if hasChanges {

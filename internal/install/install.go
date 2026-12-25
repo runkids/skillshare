@@ -66,9 +66,15 @@ type InstallOptions struct {
 	// skillFileOnly makes a local install copy only SKILL.md. Updates set it
 	// to keep the shape of a collection root installed that way.
 	skillFileOnly bool
+	// recordedSubdir is the repository folder an update's install came from. When
+	// the source's own path is gone, only this folder may stand in for it: another
+	// skill of the same name is not the installed one.
+	recordedSubdir string
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
-	noBaseline bool
+	noBaseline          bool
+	metadataQueue       *[]metadataWrite
+	beforeMetadataBatch func()
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
@@ -83,6 +89,17 @@ type InstallOptions struct {
 // unless the install keeps the skill out of it.
 func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 	if o.NoMetadata {
+		return nil
+	}
+	return o.writeMeta(destPath, meta)
+}
+
+func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
+	if o.metadataQueue != nil {
+		if len(*o.metadataQueue) == 0 {
+			o.beforeMetadataBatch()
+		}
+		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
 		return nil
 	}
 	return WriteMetaToStore(o.SourceDir, destPath, meta)
@@ -326,6 +343,9 @@ func cleanupTempRepo(path string) {
 // Install executes the installation from source to destination.
 // This file is intentionally a thin facade; implementation lives in split files.
 func Install(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
+	if err := checkRecordable(skillsRootFor(destPath, opts), opts); err != nil {
+		return nil, err
+	}
 	result, err := installImpl(source, destPath, opts)
 	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
 		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
@@ -426,11 +446,26 @@ func CleanupDiscovery(result *DiscoveryResult) {
 
 // InstallFromDiscovery installs one selected skill from a discovery result.
 func InstallFromDiscovery(discovery *DiscoveryResult, skill SkillInfo, destPath string, opts InstallOptions) (*InstallResult, error) {
+	if err := checkRecordable(skillsRootFor(destPath, opts), opts); err != nil {
+		return nil, err
+	}
 	return installFromDiscoveryImpl(discovery, skill, destPath, opts)
+}
+
+// checkRecordable refuses an install whose record could not be saved beside
+// those already in dir. A batch is checked at its start; its save checks again.
+func checkRecordable(dir string, opts InstallOptions) error {
+	if opts.NoMetadata || opts.metadataQueue != nil && len(*opts.metadataQueue) > 0 {
+		return nil
+	}
+	return CheckMetadata(dir)
 }
 
 // InstallTrackedRepo clones a git repository as a tracked repo.
 func InstallTrackedRepo(source *Source, sourceDir string, opts InstallOptions) (*TrackedRepoResult, error) {
+	if err := checkRecordable(sourceDir, opts); err != nil {
+		return nil, err
+	}
 	return installTrackedRepoImpl(source, sourceDir, opts)
 }
 

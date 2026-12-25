@@ -188,3 +188,19 @@ func TestComputeAgentDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 		t.Error("the change should suggest skillshare sync agents")
 	}
 }
+
+// Collect leaves a disabled agent's file in the target alone, so the diff must
+// not offer it as local only.
+func TestComputeAgentDiff_DisabledAgentIsNotLocalOnly(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "tutor.md", "# Tutor")
+	writeTestFile(t, src, ".agentignore", "tutor.md\n")
+	writeTestFile(t, target, "tutor.md", "# Local tutor")
+	writeTestFile(t, target, "mine.md", "# Mine")
+
+	r := computeAgentDiff("claude", target, src, config.ResourceTargetConfig{}, nil)
+
+	if r.localCount != 1 || len(r.items) != 1 || r.items[0].name != "mine.md" {
+		t.Errorf("listed %+v, want only mine.md", r.items)
+	}
+}

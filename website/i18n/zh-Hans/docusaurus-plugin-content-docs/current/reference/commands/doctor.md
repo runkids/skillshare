@@ -156,7 +156,7 @@ Doctor 会在三类重复 skill 风险到达运行时选择器之前将其标记
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-解决方法：禁用其中一个重叠的 target，或用 `skillshare target <name> --path <dir>` 设置一个独立的路径。
+解决方法：用 `skillshare target <name> --skills=false` 关闭其中一个重叠 target 的 skills，或在 `config.yaml` 的该 target 下设置 `skills.path`，让它使用自己的文件夹。
 
 如果共用路径的 targets 的 `include` 或 `exclude` 筛选、`mode` 或 `target_naming` 不同（两个 target 都用 `symlink` 模式时，会直接链接整个文件夹，筛选与命名都不影响），每次同步都会按其中一个 target 的设置重写文件夹、抵消另一个 target 的结果，文件夹永远不会稳定，`sync` 也会一直显示同样的待同步变更。Doctor 会标出这种情况，并建议只保留一个 target（如果其中有 `universal` 就保留它）、其余的关闭 skills 同步，而不是移除 target：
 
@@ -204,7 +204,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。
 
-`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
+`shared_target_paths` 比较已配置的路径。它也会跟随链接，设置不同的 target 通过链接使用同一个文件夹时同样会报告。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
 
 在全局模式下，`cross_target_discovery` 也会拿[已注册项目](./project.md)的每个 target，对照其工具在该项目里读取的文件夹来检查：`app@goose` 会读取 `app@claude` 写入的 `.claude/skills`。全局 `sync` 和 dashboard 也会计入这些重叠。共用同一文件夹的工具合为一个 target，它会读取每个工具读取的内容；只有所有工具都按名称只保留一个 skill 时，才视为如此。项目的 target 不能单独移除，所以建议会如上所述，把该工具从项目中移除。
 

@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # 기본값 500
 ```
 
-가장 최신 스냅샷은 그 자체만으로 크기 제한을 초과하더라도 항상 유지됩니다 — 복원 지점 없이 남겨지는 일은 없습니다.
+가장 최신 스냅샷은 30일이 지났거나 그 자체만으로 크기 제한을 초과하더라도 항상 유지됩니다 — 복원 지점 없이 남겨지는 일은 없습니다. 한 번의 `sync`에서 만든 target 백업은 모두 같은 스냅샷에 들어가므로, 파일을 교체하기 전에 이 제한 때문에 일부만 삭제되는 일은 없습니다.
 
 이 정책은 모든 `sync` 이후 자동으로 실행되므로, `--cleanup`은 필요할 때 수동으로 정리하는 용도로만 사용하면 됩니다.
 
@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -135,6 +135,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
+| `history` | `pull` | `init`이 연결한 저장소의 파일로 교체하기 전 |
 | `history` | `migrate` | 0.23.0에서 폐지된 MCP 설정을 뺀 config를 sync가 저장하기 전. [0.22에서 Pi 업그레이드하기](/docs/reference/commands/mcp#pi-migration) 참고 |
 | `drift` | `overwrite` | 파일을 직접 편집한 뒤 **공유 파일로 덮어쓰기**를 선택했을 때 |
 | `drift` | `mode` | 위치의 mode를 바꾸기 전 |
@@ -199,6 +200,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 
 - target 안의 일반 파일과 디렉터리는 백업됩니다
 - merge-mode target의 skill별 symlink는 백업에서 **제외**됩니다 — source를 가리키는 symlink는 이미 안전한 단일 source of truth이기 때문입니다. `skillshare sync`가 이를 다시 생성합니다
+- 그 밖의 링크(작업 폴더의 skill로 직접 만든 링크, 로컬 skill 안의 링크)는 **링크 그대로** 보관됩니다. 링크가 가리키는 파일은 복사하지 않으며, `restore`가 링크를 다시 만듭니다
 
 이는 다음을 의미합니다.
 - merge mode: 로컬(symlink되지 않은) skill만 백업됩니다. 동기화된 skill은 source에 존재합니다
@@ -216,7 +218,7 @@ target에 symlink, skillshare 자체의 `.skillshare-manifest.json`, `.DS_Store`
 |-----------|-------|------------------|
 | `.gitignore` in your source | Git 전용 | Git이 추적하는 항목. 무시된 파일도 디스크에는 그대로 존재함 |
 | `ignore:` in `config.yaml` | `sync` | `sync`가 target에 복사하는 파일(주로 copy mode). [sync](/docs/reference/commands/sync) 참고 |
-| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink 및 그에 따른 source artifact는 제외됨 |
+| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink를 따라가지 않으므로 source artifact는 제외됨 |
 
 symlink된 skill은 따라가지 않으므로, source skill 안에 있는 무거운 아티팩트(모델 가중치, `.venv`, 브라우저 프로필, 미디어)는 `.gitignore`나 `ignore:`에 언급되었는지 여부와 관계없이 스냅샷에 **절대** 복사되지 않습니다.
 

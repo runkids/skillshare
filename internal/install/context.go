@@ -50,9 +50,9 @@ type InstallContext interface {
 	// (e.g. ReconcileGlobalSkills or ReconcileProjectSkills).
 	Reconcile() error
 
-	// PostInstallSkill is a per-skill hook called after a successful install.
+	// PostInstallSkills runs after a batch of successful plain installs.
 	// For example, project mode uses this to update .skillshare/.gitignore.
-	PostInstallSkill(displayName string) error
+	PostInstallSkills(names []string) error
 
 	// Mode returns "global" or "project".
 	Mode() string
