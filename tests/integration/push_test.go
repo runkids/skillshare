@@ -354,7 +354,7 @@ func TestPush_LeavesLocalOverridesOut(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
-	remote := filepath.Join(sb.Root, "remote.git")
+	remote, other := filepath.Join(sb.Root, "remote.git"), filepath.Join(sb.Root, "other")
 	run(t, sb.Root, "git", "init", "--bare", remote)
 	sb.WriteFile(filepath.Join(sb.SourcePath, "wip", "SKILL.md"), "# WIP")
 	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), "wip\n")
@@ -364,20 +364,26 @@ func TestPush_LeavesLocalOverridesOut(t *testing.T) {
 
 	local := filepath.Join(sb.SourcePath, ".skillignore.local")
 	sb.WriteFile(local, "!wip\n")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "two", "SKILL.md"), "# Two")
 	preview := sb.RunCLI("push", "--dry-run")
 	preview.AssertSuccess(t)
 	preview.AssertOutputNotContains(t, ".skillignore.local")
-	if _, err := os.Stat(filepath.Join(sb.SourcePath, ".gitignore")); !os.IsNotExist(err) {
-		t.Errorf("the dry run wrote .gitignore: %v", err)
-	}
 	sb.RunCLI("push").AssertSuccess(t)
 
 	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
 	cmd.Dir = remote
 	out, err := cmd.Output()
-	if err != nil || strings.Contains(string(out), ".skillignore.local") || !strings.Contains(string(out), ".gitignore") {
+	if err != nil || strings.Contains(string(out), ".skillignore.local") || !strings.Contains(string(out), "two/SKILL.md") {
 		t.Errorf("the remote holds %q (%v)", out, err)
 	}
+
+	// Another machine did commit its own: pull must not replace this one.
+	run(t, sb.Root, "git", "clone", remote, other)
+	sb.WriteFile(filepath.Join(other, ".skillignore.local"), "theirs\n")
+	run(t, other, "git", "add", "-A")
+	run(t, other, "git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-m", "theirs")
+	run(t, other, "git", "push")
+	sb.RunCLI("pull").AssertFailure(t)
 	if got := sb.ReadFile(local); got != "!wip\n" {
 		t.Errorf("the local file changed: %q", got)
 	}

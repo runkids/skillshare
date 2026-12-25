@@ -100,9 +100,6 @@ func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
 	if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
 		return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
 	}
-	if err := gitops.IgnoreLocalOverrides(sourcePath); err != nil {
-		return "", err
-	}
 	return getGitChanges(sourcePath, skills)
 }
 

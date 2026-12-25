@@ -618,10 +618,6 @@ func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (
 		writeError(w, http.StatusInternalServerError, "failed to prepare disabled repositories: "+err.Error())
 		return true
 	}
-	if err := git.IgnoreLocalOverrides(src); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return true
-	}
 	if s.cfg.GitRoot == "root" {
 		_, _ = git.EnsureConfigUntracked(src)
 	}

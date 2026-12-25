@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-`.skillignore.local` 本来就只应留在本地：`push` 和 `commit` 会把它加入 source 的 `.gitignore`。如果以前已经提交过，请运行一次 `git rm --cached .skillignore.local`。
+`.skillignore.local` 本来就只应留在本地。在自己的 source 中新建的，`push` 和 `commit` 不会提交；像本例这样的共享仓库，请把它加入该仓库所提交的 `.gitignore`。如果以前已经提交过，请运行 `git rm --cached .skillignore.local`，再提交并 push。之后其他机器 pull 时会删除它们的那一份，需要的话请先另存。
 
 ### 责任归属
 

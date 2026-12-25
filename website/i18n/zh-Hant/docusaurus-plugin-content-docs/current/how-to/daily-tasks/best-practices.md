@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-`.skillignore.local` 本來就是設計為僅限本機使用：`push` 與 `commit` 會把它加入 source 的 `.gitignore`。如果先前已經 commit 過，請執行一次 `git rm --cached .skillignore.local`。
+`.skillignore.local` 本來就是設計為僅限本機使用。在自己的 source 裡新增的，`push` 與 `commit` 不會提交；像本例這樣的共用 repo，請把它加入該 repo 所提交的 `.gitignore`。如果先前已經 commit 過，請執行 `git rm --cached .skillignore.local`，再 commit 並 push。之後其他機器 pull 時會刪除它們的那一份，需要的話請先另存。
 
 ### 擁有權
 

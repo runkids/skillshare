@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -699,52 +698,6 @@ func SettleDisabledRepos(dir string) error {
 	return nil
 }
 
-// localOnlyFiles are personal overrides: committed, they would apply on every
-// machine and for everyone who uses the repo.
-var localOnlyFiles = []string{".skillignore.local", ".agentignore.local"}
-
-// IgnoreLocalOverrides adds the localOnlyFiles that Git would pick up as new
-// files to the repo's .gitignore. Run it before staging. One that is committed
-// already stays: removing it is the user's decision.
-func IgnoreLocalOverrides(dir string) error {
-	root := utils.ResolveSymlink(filepath.Clean(dir))
-	names, err := unignoredOverrides(root)
-	if err != nil {
-		return err
-	}
-	for _, name := range names {
-		if err := ensureGitignoreEntry(root, name); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// unignoredOverrides returns the localOnlyFiles that dir holds, at any depth,
-// neither committed nor ignored.
-func unignoredOverrides(dir string) ([]string, error) {
-	args := []string{"ls-files", "-z", "--others", "--exclude-standard", "--"}
-	for _, name := range localOnlyFiles {
-		args = append(args, ":(glob)**/"+name)
-	}
-	cmd := gitenv.Command(args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("list local overrides: %w", err)
-	}
-	var found []string
-	for _, name := range localOnlyFiles {
-		for _, file := range strings.Split(string(out), "\x00") {
-			if path.Base(file) == name {
-				found = append(found, name)
-				break
-			}
-		}
-	}
-	return found, nil
-}
-
 // disabledRepos returns the resolved dir and the subdirectories whose .git was
 // renamed to .git.disabled, leaving out those enabled again.
 func disabledRepos(dir string) (root string, subs []string, err error) {
@@ -753,36 +706,10 @@ func disabledRepos(dir string) (root string, subs []string, err error) {
 	return root, subs, err
 }
 
-// PreviewStatus returns what GetStatus would after SettleDisabledRepos and
-// IgnoreLocalOverrides, without changing the repo.
+// PreviewStatus returns what GetStatus of the source repo would after
+// SettleDisabledRepos, without changing the repo: the gitlinks are dropped from a
+// copy of the index. Pass SourcePathspec.
 func PreviewStatus(dir string, pathspec ...string) (string, error) {
-	status, err := previewSettledStatus(dir, pathspec...)
-	if err != nil {
-		return "", err
-	}
-	overrides, err := unignoredOverrides(dir)
-	if err != nil || len(overrides) == 0 {
-		return status, err
-	}
-	var kept []string
-	gitignoreListed := false
-	for _, line := range strings.Split(status, "\n") {
-		file, untracked := strings.CutPrefix(line, "?? ")
-		if line == "" || untracked && slices.Contains(overrides, path.Base(strings.Trim(file, `"`))) {
-			continue
-		}
-		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
-		kept = append(kept, line)
-	}
-	if !gitignoreListed {
-		kept = append(kept, " M .gitignore")
-	}
-	return strings.Join(kept, "\n"), nil
-}
-
-// previewSettledStatus is GetStatus after SettleDisabledRepos: the gitlinks are
-// dropped from a copy of the index.
-func previewSettledStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
 		return GetStatus(dir, pathspec...)
@@ -829,7 +756,12 @@ func previewSettledStatus(dir string, pathspec ...string) (string, error) {
 	gitignoreListed := false
 	for _, line := range strings.Split(status, "\n") {
 		path, untracked := strings.CutPrefix(line, "?? ")
-		if line == "" || untracked && slices.Contains(strings.Split(strings.Trim(path, `"`), "/"), ".git.disabled") {
+		parts := strings.Split(strings.Trim(path, `"`), "/")
+		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
+			continue
+		}
+		// pathspec was made while a disabled repo still hid its overrides.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local") {
 			continue
 		}
 		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
