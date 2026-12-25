@@ -156,6 +156,34 @@ func TestInstall_ForceDoesNotCopyItsBackup(t *testing.T) {
 	}
 }
 
+// A record that cannot be read blocks only the replacement of the skill it lies in.
+func TestInstallForce_UnreadableRecordElsewhere(t *testing.T) {
+	root, upstream, drive := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "drive")
+	writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+	writeTree(t, root, map[string]string{"tools/SKILL.md": "old"})
+	writeTree(t, drive, map[string]string{"team/kid/SKILL.md": "kid"})
+	if err := os.Symlink(drive, filepath.Join(root, "work")); err != nil {
+		t.Skipf("directory symlink unavailable: %v", err)
+	}
+	store := NewMetadataStore()
+	store.Set("tools", &MetadataEntry{Source: upstream, Type: "local"})
+	store.Set("work/team/kid", &MetadataEntry{Source: "kid", Type: "local", Group: "work/team"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	follow := sourcewalk.NewFollow(root, nil)
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+	if _, err := Install(src, filepath.Join(root, "tools"), InstallOptions{SourceDir: root, SourceFollow: follow, Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "tools", "SKILL.md")); err != nil || string(got) != "new" {
+		t.Errorf("tools = %q, %v", got, err)
+	}
+}
+
 func TestInstallNestedSkill(t *testing.T) {
 	for _, mode := range []string{"direct", "discovery", "missing", "preview", "alias", "update", "dot-group"} {
 		t.Run(mode, func(t *testing.T) {
@@ -248,5 +276,23 @@ func TestInstallNestedSkill(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// move refuses a tracked repo, so the refusal names another way out.
+func TestInstallForce_TrackedRepoInside(t *testing.T) {
+	root, upstream := t.TempDir(), t.TempDir()
+	writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+	writeTree(t, root, map[string]string{"tools/SKILL.md": "old", "tools/_repo/SKILL.md": "repo"})
+	store := NewMetadataStore()
+	store.Set("tools", &MetadataEntry{Source: upstream, Type: "local"})
+	store.Set("tools/_repo", &MetadataEntry{Source: "o/repo", Tracked: true, Group: "tools"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+	_, err := Install(src, filepath.Join(root, "tools"), InstallOptions{SourceDir: root, Force: true})
+	if err == nil || !strings.Contains(err.Error(), "uninstall it") || strings.Contains(err.Error(), "skillshare move") {
+		t.Fatalf("error = %v, want uninstall instructions", err)
 	}
 }

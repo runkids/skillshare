@@ -416,12 +416,16 @@ func skillsRootFor(destPath string, opts InstallOptions) string {
 // NestedSkillError reports an independent install that replacing a directory would delete.
 type NestedSkillError struct {
 	Parent, Child, Bundle string
+	Tracked               bool // Child is a tracked repo, which move refuses
 }
 
 func (e *NestedSkillError) Error() string {
 	reason := fmt.Sprintf("cannot replace %q: contains installed skill %q", e.Parent, e.Child)
 	if e.Bundle != "" {
-		return fmt.Sprintf("%s; unpack plugin %q again with a different --into, then use skillshare move if an edited copy remains", reason, e.Bundle)
+		return fmt.Sprintf("%s; run your plugin unpack command for %q again with a different --into, then use skillshare move if an edited copy remains", reason, e.Bundle)
+	}
+	if e.Tracked {
+		return fmt.Sprintf("%s, a tracked repo; push or copy your changes in it, uninstall it, and install it again outside %q", reason, e.Parent)
 	}
 	return fmt.Sprintf("%s; use skillshare move to move it outside %q", reason, e.Parent)
 }
@@ -452,10 +456,14 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 		child := KeyToRelPath(key, entry)
 		nested, err := installedBelow(src, parent, filepath.FromSlash(child))
 		if err != nil {
+			// A record elsewhere, such as one below a link to an unmounted drive, is not in the way.
+			if !strings.HasPrefix(strings.ToLower(child), strings.ToLower(filepath.ToSlash(rel))+"/") {
+				continue
+			}
 			return err
 		}
 		if nested {
-			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle}
+			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle, Tracked: entry.Tracked}
 		}
 	}
 	return nil

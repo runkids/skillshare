@@ -473,7 +473,7 @@ skillshare update my-skill --force
 
 在 dashboard 的 **Updates** 分頁中，該 skill 顯示為 **Modified locally**，並有 **View changes** 按鈕，可查看這些變更，並可選擇 **Merge** 或 **Force overwrite local edits**；也可在更新前勾選 **Force overwrite local edits**，或對被略過的列使用 **Merge** 或 **Force Retry**。從該 skill 自己的頁面更新時，會顯示這些變更，並在捨棄選項旁提供 **Merge**。無論指定名稱還是使用 `--all`，`update --dry-run` 都會將該 skill 回報為將被略過。它不會檢查 upstream，因此預覽無法得知其他 skill 是否已在 upstream 變更或刪除。若一個 modified 的 skill 同時已在 upstream 被刪除，即使使用 `--prune`，在你加上 `--force` 之前也會保留它。
 
-如果某個 skill 的資料夾內還有另一個單獨安裝的 skill，`update` 和 `install --force` 會拒絕取代它，因為取代資料夾會刪除裡面的 skill。若內層 skill 來自解開的 plugin，請用不同的 `--into` 重新解開該 plugin，再用 `skillshare move` 移走留下的已編輯副本；否則直接用 `skillshare move` 將內層 skill 移出。
+如果某個 skill 的資料夾內還有另一個單獨安裝的 skill，`update` 和 `install --force` 會拒絕取代它，因為取代資料夾會刪除裡面的 skill。若內層 skill 來自解開的 plugin，請用不同的 `--into` 重新解開該 plugin，再用 `skillshare move` 移走留下的已編輯副本。若內層資料夾是 tracked repo，請先 push 或複製其中的變更，將它解除安裝，再安裝到該 skill 之外。其他情況直接用 `skillshare move` 將內層 skill 移出。
 
 安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。
 
