@@ -434,9 +434,11 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 	for name, tc := range map[string]struct {
 		below     string // a SKILL.md written by hand below the leftover
 		declared  string // what the teammate's config lists
+		linked    bool   // the skills folder is a link to another place
 		suggested bool
 	}{
 		"nothing below":   {suggested: true},
+		"linked source":   {linked: true, suggested: true},
 		"declared below":  {declared: "skills:\n  - name: other\n    source: SOURCE\n    group: tools\n"},
 		"written by hand": {below: "mine"},
 	} {
@@ -454,6 +456,15 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 			sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\n"+declared)
 			if tc.below != "" {
 				sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "tools", tc.below, "SKILL.md"), "---\nname: "+tc.below+"\n---\n")
+			}
+			if tc.linked {
+				skills, elsewhere := filepath.Join(project, ".skillshare", "skills"), filepath.Join(sb.Root, "elsewhere")
+				if err := os.Rename(skills, elsewhere); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(elsewhere, skills); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")

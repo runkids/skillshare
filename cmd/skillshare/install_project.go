@@ -13,7 +13,9 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 func cmdInstallProject(args []string, root string) (installLogSummary, error) {
@@ -228,8 +230,9 @@ func holdsOtherSkills(runtime *projectRuntime, name string) bool {
 	if runtime.skillsStore.GetByPath(name).Tracked { // the skills in it came with the repo
 		return false
 	}
-	dir, found := filepath.Join(runtime.sourcePath, filepath.FromSlash(name)), false
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	found := false
+	dir := utils.ResolveSymlink(filepath.Join(runtime.sourcePath, filepath.FromSlash(name)))
+	err := sourcewalk.WalkDir(dir, sourcewalk.Options{}, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && d.Name() == "SKILL.md" && filepath.Dir(p) != dir {
 			found = true
 			return filepath.SkipAll
