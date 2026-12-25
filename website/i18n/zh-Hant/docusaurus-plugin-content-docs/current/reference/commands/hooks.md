@@ -227,7 +227,7 @@ command 腳本寫入 `<config_dir>/hooks/skillshare/NAME/`。帳號僅用於 glo
 
 ### Codex 信任 {#codex-trust}
 
-Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。移除 hook 使後面的 hook 位置改變時，同步會提醒你需要重新信任。
+Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。移除或重新排列 hook 等變更使其他 hook 的位置改變時，Skillshare 會提醒你需要重新信任。
 
 ```bash
 skillshare hooks sync --trust -g

@@ -247,6 +247,7 @@ export default function SyncPage() {
   const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  const [hookWarnings, setHookWarnings] = useState<string[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
   const [written, setWritten] = useState(0);
   const [stopping, setStopping] = useState('');
@@ -403,11 +404,13 @@ export default function SyncPage() {
     setListingError('');
     setOutcome(null);
     setFailures([]);
+    setHookWarnings([]);
     setWritten(0);
     try {
       const {
         resources: result,
         failures: failed,
+        hookWarnings: hooksWarned = [],
         listingError: listingFailed = '',
       } = await runSync({
         resources:
@@ -424,6 +427,7 @@ export default function SyncPage() {
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setHookWarnings(hooksWarned);
       setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
@@ -1007,7 +1011,7 @@ export default function SyncPage() {
       <div className="ss-calm contents">
         <SyncResult
           failures={failures}
-          warnings={otherWarnings(outcome)}
+          warnings={[...otherWarnings(outcome), ...hookWarnings]}
           synced={syncedTargets}
           force={force}
           onForce={() => setForce(true)}

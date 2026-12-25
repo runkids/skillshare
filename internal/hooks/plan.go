@@ -699,6 +699,11 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		}
 		p.Changes = append(p.Changes, *c)
 	}
+	if !p.Blocked { // a blocked plan writes nothing, so nothing moves
+		for _, root := range sortedKeys(p.moved) {
+			p.Warnings = append(p.Warnings, p.moved[root]...)
+		}
+	}
 	p.Revision = digest([]byte(revision))
 	changes, _ := json.Marshal(p.Changes)
 	p.Fingerprint = digest([]byte(fmt.Sprintf("%s%s\x00%t\x00%s", fingerprint, source.ConfigPath, p.Blocked, digest(changes))))
@@ -1073,9 +1078,6 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	f.after = after
-	if agent == "codex" {
-		warnMovedCodexHooks(p, path, root, s.ProjectRoot != "", doc, f.ops)
-	}
 	if len(f.ops) > 0 && p.state.NewFiles[path] && skeleton(agent, after) {
 		f.remove, f.after = true, nil
 		for _, key := range pl.order {
@@ -1112,6 +1114,12 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		for _, item := range items {
 			counts[event+"\x00"+elementHash(item)]++
 		}
+	}
+	if agent == "codex" && len(f.ops) > 0 {
+		if p.moved == nil {
+			p.moved = map[string][]string{}
+		}
+		p.moved[root] = append(p.moved[root], movedCodexHooks(path, root, owner, s.ProjectRoot != "", doc, written, p.state.Records)...)
 	}
 	for key, r := range p.state.Records {
 		if r.Owner == owner && r.Path == path && r.Event != "" {
@@ -1305,40 +1313,77 @@ func droidInlineHooks(path string) (map[string]any, error) {
 	return out, nil
 }
 
-// warnMovedCodexHooks names the events whose remaining hooks a removal moves up.
-// Codex keeps trust by position, so it stops running them until they are trusted
-// again, although nothing about them changed.
-func warnMovedCodexHooks(p *Plan, path, root string, project bool, doc *nativeDoc, ops []elementOp) {
-	gone := map[string]map[int]bool{}
-	for _, op := range ops {
-		if op.Value == nil {
-			if gone[op.Event] == nil {
-				gone[op.Event] = map[int]bool{}
-			}
-			gone[op.Event][op.Index] = true
+// movedCodexHooks warns, per event, about hooks that a write leaves as they are
+// but puts at another position. Codex keeps trust by position, so it stops
+// running them until they are trusted again.
+func movedCodexHooks(path, root, owner string, project bool, before, after *nativeDoc, records map[string]record) []string {
+	inFile := map[string]record{}
+	for key, r := range records {
+		if r.Path == path && r.Event != "" {
+			inFile[key] = r
 		}
 	}
-	for _, event := range sortedKeys(gone) {
-		first, moved := len(doc.events[event]), 0
-		for i := range doc.events[event] {
-			if gone[event][i] {
-				first = min(first, i)
-			} else if i > first {
-				moved++
+	ours := map[string]bool{} // event and group that --trust can trust
+	for key, i := range locate(after, inFile) {
+		if r := inFile[key]; r.Owner == owner && root == "" {
+			ours[fmt.Sprint(r.Event, "\x00", i)] = true
+		}
+	}
+	var warnings []string
+	for _, event := range sortedKeys(after.events) {
+		was, now := codexHandlers(before.events[event]), codexHandlers(after.events[event])
+		left := map[string]int{} // unchanged hooks that are no longer where they were
+		for at, hook := range was {
+			if now[at] != hook {
+				left[hook]++
+			}
+		}
+		moved, trustable := 0, 0
+		for at, hook := range now {
+			if was[at] == hook || left[hook] == 0 {
+				continue
+			}
+			left[hook]--
+			moved++
+			if ours[fmt.Sprint(event, "\x00", at[0])] {
+				trustable++
 			}
 		}
 		if moved == 0 {
 			continue
 		}
-		how := "run 'skillshare hooks sync --trust', or review them in Codex /hooks"
+		command := "'skillshare hooks sync --trust -g'"
 		if project {
-			how = "run 'skillshare hooks sync -p --trust', or review them in Codex /hooks"
+			command = "'skillshare hooks sync --trust -p'"
 		}
-		if root != "" { // --trust leaves out hooks.projects
+		how := "run " + command + ", or review them in Codex /hooks"
+		if trustable == 0 {
 			how = "review them in Codex /hooks"
+		} else if trustable < moved {
+			how = "run " + command + " for the ones Skillshare manages, and review the others in Codex /hooks"
 		}
-		p.Warnings = append(p.Warnings, fmt.Sprintf("Codex trusts a hook by its position, and %d %s %s in %s move up, so Codex may skip them until you trust them again: %s", moved, event, map[bool]string{true: "hook", false: "hooks"}[moved == 1], path, how))
+		what := fmt.Sprintf("%d %s hooks", moved, event)
+		if moved == 1 {
+			what = fmt.Sprintf("1 %s hook", event)
+			how = strings.Replace(how, "review them", "review it", 1)
+		}
+		warnings = append(warnings, fmt.Sprintf("Codex trusts a hook by its position. This moves %s in %s, so Codex may skip %s until trusted again: %s", what, path, map[bool]string{true: "it", false: "them"}[moved == 1], how))
 	}
+	return warnings
+}
+
+// codexHandlers lists what each group and handler position of an event runs, with
+// the group's matcher, which Codex's trust covers too.
+func codexHandlers(groups []any) map[[2]int]string {
+	out := map[[2]int]string{}
+	for i, item := range groups {
+		group, _ := item.(map[string]any)
+		handlers, _ := group["hooks"].([]any)
+		for j, handler := range handlers {
+			out[[2]int{i, j}] = elementHash([]any{group["matcher"], handler})
+		}
+	}
+	return out
 }
 
 // editedRegistration finds the element that is value as someone edited it: one

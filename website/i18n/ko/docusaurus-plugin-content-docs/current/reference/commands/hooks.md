@@ -225,7 +225,7 @@ target이 삭제되거나 홈이 이동하거나 계정 홈이 없으면 관리 
 
 ### Codex 신뢰 {#codex-trust}
 
-Codex는 신뢰된 사용자 수준 hook만 실행하며, 그 신뢰를 같은 홈의 `config.toml`에 `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`로 저장합니다. 키가 hook의 위치이므로 Skillshare가 추가하거나 옮긴 hook은 신뢰되지 않은 상태로 시작하고, `codex exec`는 이를 건너뜁니다. hook을 제거해 뒤의 hook 위치가 바뀌면, 동기화가 다시 신뢰해야 한다고 경고합니다.
+Codex는 신뢰된 사용자 수준 hook만 실행하며, 그 신뢰를 같은 홈의 `config.toml`에 `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`로 저장합니다. 키가 hook의 위치이므로 Skillshare가 추가하거나 옮긴 hook은 신뢰되지 않은 상태로 시작하고, `codex exec`는 이를 건너뜁니다. hook을 제거하거나 순서를 바꿔 다른 hook의 위치가 바뀌면, Skillshare가 다시 신뢰해야 한다고 경고합니다.
 
 ```bash
 skillshare hooks sync --trust -g

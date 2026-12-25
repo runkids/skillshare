@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -449,6 +450,11 @@ func (s *Service) ApplyProject(revision, root string) (*Result, error) {
 	if revision != p.Revision {
 		return nil, ErrStaleRevision
 	}
+	// Only this root's files are written, also when another one blocks the plan.
+	for _, moved := range p.moved {
+		p.Warnings = slices.DeleteFunc(p.Warnings, func(w string) bool { return slices.Contains(moved, w) })
+	}
+	p.Warnings = append(p.Warnings, p.moved[root]...)
 	return s.applyScoped(p, &root)
 }
 
