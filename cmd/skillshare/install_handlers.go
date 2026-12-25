@@ -276,7 +276,18 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 	ui.StepEnd("Found", foundMsg)
 
-	// Apply --exclude early so excluded skills never appear in prompts
+	// Apply -s/--skill before --exclude and --name so:
+	// 1) --skill a,b,docs --exclude docs excludes docs instead of failing "not found",
+	// 2) --name and single-skill handling see the resolved selection.
+	if opts.HasSkillFilter() {
+		selected, err := selectSkills(discovery.Skills, opts)
+		if err != nil {
+			return logSummary, err
+		}
+		discovery.Skills = selected
+	}
+
+	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
 		discovery.Skills = applyExclude(discovery.Skills, opts.Exclude)
 		if len(discovery.Skills) == 0 {
@@ -289,8 +300,10 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		return logSummary, fmt.Errorf("--name can only be used when exactly one skill is discovered")
 	}
 
-	// Single skill (non-subdir): show detailed box and install directly
-	if len(discovery.Skills) == 1 {
+	// Single skill (non-subdir): show detailed box and install directly.
+	// Keep filtered dry-runs on the compact preview path so "Would install 1 skill"
+	// remains consistent for -s/--all dry-run output.
+	if len(discovery.Skills) == 1 && !(opts.DryRun && (opts.HasSkillFilter() || opts.ShouldInstallAll())) {
 		if err := resolveSkillUpdateNames(discovery.Skills, source, cfg, opts); err != nil {
 			return logSummary, err
 		}
@@ -333,12 +346,15 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Non-interactive path: --skill or --all/--yes
 	if opts.HasSkillFilter() || opts.ShouldInstallAll() {
-		selected, err := selectSkills(discovery.Skills, opts)
-		if err != nil {
-			return logSummary, err
-		}
+		selected := discovery.Skills
 		if err := resolveSkillUpdateNames(selected, source, cfg, opts); err != nil {
 			return logSummary, err
+		}
+		if opts.Name != "" && len(selected) == 1 {
+			if err := validate.SkillName(opts.Name); err != nil {
+				return logSummary, fmt.Errorf("invalid skill name '%s': %w", opts.Name, err)
+			}
+			selected[0].Name = opts.Name
 		}
 
 		if opts.DryRun {

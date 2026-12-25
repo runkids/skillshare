@@ -187,3 +187,97 @@ func TestInstall_SkillAndTrackConflict(t *testing.T) {
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "--skill cannot be used with --track")
 }
+
+func TestInstall_SkillFlag_WithExclude(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	gitRepoPath := createMultiSkillGitRepo(t, sb, "skill-exclude-repo", []string{"one", "two", "docs"})
+
+	result := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "one,two,docs", "--exclude", "docs")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Excluded 1 skill: docs")
+
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "one", "SKILL.md")) {
+		t.Error("one should be installed")
+	}
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "two", "SKILL.md")) {
+		t.Error("two should be installed")
+	}
+	if sb.FileExists(filepath.Join(sb.SourcePath, "docs")) {
+		t.Error("docs should NOT be installed")
+	}
+}
+
+func TestInstall_SkillFlag_WithName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	gitRepoPath := createMultiSkillGitRepo(t, sb, "skill-name-repo", []string{"one", "two", "docs"})
+
+	result := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "one", "--name", "renamed")
+	result.AssertSuccess(t)
+
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "renamed", "SKILL.md")) {
+		t.Error("renamed should be installed")
+	}
+	if sb.FileExists(filepath.Join(sb.SourcePath, "one")) {
+		t.Error("original name 'one' should NOT be installed")
+	}
+	if sb.FileExists(filepath.Join(sb.SourcePath, "two")) {
+		t.Error("two should NOT be installed")
+	}
+}
+
+func TestInstall_SkillFlag_WithExcludeAndName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	gitRepoPath := createMultiSkillGitRepo(t, sb, "skill-exclude-name-repo", []string{"one", "two", "docs"})
+
+	// Multiple skills remain after -s + --exclude: --name must still fail.
+	bad := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "one,two", "--name", "renamed")
+	bad.AssertFailure(t)
+	bad.AssertAnyOutputContains(t, "--name can only be used when exactly one skill is discovered")
+
+	// Dry-run with -s + --exclude + --name resolving to 1 skill previews renamed skill.
+	dry := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "one,docs", "--exclude", "docs", "--name", "renamed", "--dry-run")
+	dry.AssertSuccess(t)
+	dry.AssertOutputContains(t, "renamed")
+	dry.AssertOutputContains(t, "Would install 1 skill")
+	if sb.FileExists(filepath.Join(sb.SourcePath, "renamed")) {
+		t.Error("dry-run should not write renamed skill")
+	}
+
+	// Real install with -s + --exclude + --name resolving to 1 skill installs under --name.
+	ok := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "one,docs", "--exclude", "docs", "--name", "renamed")
+	ok.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "renamed", "SKILL.md")) {
+		t.Error("renamed should be installed")
+	}
+	if sb.FileExists(filepath.Join(sb.SourcePath, "docs")) {
+		t.Error("docs should NOT be installed")
+	}
+}
+
+func TestInstall_SkillFlag_AllExcluded(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	gitRepoPath := createMultiSkillGitRepo(t, sb, "skill-all-excluded-repo", []string{"one", "docs"})
+
+	result := sb.RunCLI("install", "file://"+gitRepoPath, "-s", "docs", "--exclude", "docs")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "All skills were excluded")
+	if sb.FileExists(filepath.Join(sb.SourcePath, "docs")) {
+		t.Error("docs should NOT be installed")
+	}
+}
