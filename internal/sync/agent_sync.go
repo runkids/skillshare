@@ -479,7 +479,8 @@ func AgentsFolderLinked(targetDir, sourceDir string) bool {
 }
 
 // AgentsFolderChange is why a diff lists the agents folder of a symlink mode
-// target as one change, or "" when the folder is linked or not there yet.
+// target as one change, or "" when the folder is linked or not there yet, or
+// there is no source to link to.
 // LocalAgentReason needs --force.
 func AgentsFolderChange(targetDir, sourceDir string) string {
 	switch ClassifyTargetRoot(targetDir, sourceDir) {
@@ -488,8 +489,10 @@ func AgentsFolderChange(targetDir, sourceDir string) string {
 	case TargetRootExternalLink, TargetRootBrokenLink:
 		return FolderElsewhereReason
 	}
-	if _, err := os.Lstat(targetDir); os.IsNotExist(err) {
-		return ""
+	for _, dir := range []string{targetDir, sourceDir} {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			return ""
+		}
 	}
 	if holdsOnlySyncedAgents(targetDir, sourceDir) {
 		return FolderToLinkReason

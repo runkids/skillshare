@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -622,19 +623,37 @@ func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
 }
 
 // The dashboard stores an agents path as typed. A trailing slash removed the
-// folder and then failed to put the link in its place.
-func TestSyncAgents_SymlinkMode_PathWithATrailingSlash(t *testing.T) {
+// folder and then failed to put the link in its place, and once linked it looked
+// like the source itself, which stopped every later sync.
+func TestRunAgentSync_SymlinkMode_PathWithATrailingSlash(t *testing.T) {
 	sourceDir, targetDir := t.TempDir(), filepath.Join(t.TempDir(), "agents")
 	if err := os.Mkdir(targetDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // the second sync finds the link
-		if _, err := SyncAgents(nil, sourceDir, targetDir+string(filepath.Separator), "symlink", false, false); err != nil {
-			t.Fatal(err)
+	src := filepath.Join(sourceDir, "tutor.md")
+	if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", RelPath: "tutor.md", AbsPath: src}}
+	typed := targetDir + string(filepath.Separator)
+	for i, mode := range []string{"symlink", "symlink", "copy", "symlink", "merge"} {
+		target := AgentTarget{Name: "claude", Path: typed, Config: config.ResourceTargetConfig{Mode: mode}}
+		res := RunAgentSync([]AgentTarget{target}, agents, AgentRunOptions{Source: sourceDir, ResolveExtension: func(string) (*ExtensionSpec, error) { return nil, nil }})[0]
+		if res.Err != nil || res.SyncErr != nil {
+			t.Fatalf("sync %d in %s mode: %v, %v", i, mode, res.Err, res.SyncErr)
 		}
-		if !AgentsFolderLinked(targetDir+string(filepath.Separator), sourceDir) {
-			t.Fatal("the folder is not linked")
+		if linked := AgentsFolderLinked(typed, sourceDir); linked != (mode == "symlink") {
+			t.Fatalf("sync %d in %s mode: folder linked = %v", i, mode, linked)
 		}
+		if data, _ := os.ReadFile(src); string(data) != "# Tutor" {
+			t.Fatalf("sync %d in %s mode changed the source", i, mode)
+		}
+	}
+}
+
+func TestAgentsFolderChange_NoSourceToLinkTo(t *testing.T) {
+	if got := AgentsFolderChange(t.TempDir(), filepath.Join(t.TempDir(), "gone")); got != "" {
+		t.Errorf("change = %q, want none: sync does nothing without a source", got)
 	}
 }
 
