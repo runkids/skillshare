@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -423,6 +424,42 @@ func TestInit_CopyFromByName(t *testing.T) {
 	copiedSkillPath := filepath.Join(sb.SourcePath, "copy-test-skill", "SKILL.md")
 	if !sb.FileExists(copiedSkillPath) {
 		t.Error("skill should be copied when using --copy-from claude")
+	}
+}
+
+// Regression for #1988: a copy that failed halfway stayed in the source, and
+// the sync --force that init then suggested used it in place of the real skill.
+func TestInit_CopyFromLeavesNoPartialSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	for _, name := range []string{"broken", "whole"} {
+		sb.WriteFile(filepath.Join(claude, name, "SKILL.md"), "---\nname: "+name+"\ndescription: d\n---\n")
+		sb.WriteFile(filepath.Join(claude, name, "z-notes.md"), "my notes")
+	}
+	if err := os.Symlink(filepath.Join(sb.Home, "gone"), filepath.Join(claude, "broken", "m-link")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	result := sb.RunCLI("init", "--copy-from", "claude", "--targets", "claude", "--mode", "merge", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Failed to copy broken")
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+
+	entries, err := os.ReadDir(sb.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != "whole" && e.Name() != ".metadata.json" && e.Name() != ".gitignore" {
+			t.Errorf("unexpected entry left in the source: %s", e.Name())
+		}
+	}
+	for _, name := range []string{"broken", "whole"} {
+		if got := sb.ReadFile(filepath.Join(claude, name, "z-notes.md")); got != "my notes" {
+			t.Errorf("%s/z-notes.md = %q, want it still reachable", name, got)
+		}
 	}
 }
 
@@ -1327,6 +1364,100 @@ func TestInit_Headless_RemoteWithSameNameSkill_UsesRepoVersion(t *testing.T) {
 	}
 	if !sb.FileExists(filepath.Join(sb.SourcePath, "tdd", "SKILL.md")) {
 		t.Error("the repo's other skills should be pulled")
+	}
+}
+
+// A skill already in the source also gives way to the repo's version, and git
+// would replace its files without a copy (#1815).
+func TestInit_Headless_RemoteKeepsReplacedSourceFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	os.Remove(sb.ConfigPath)
+	remote := createSkillsRemote(t, sb.Root, map[string]string{
+		"notes": "repo notes", "same": "same text", "tdd": "repo tdd", "team/lint": "repo lint", "docs": "repo docs",
+		"linked": "repo linked",
+	})
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "local notes", "extra.md": "local extra"})
+	sb.CreateSkill("same", map[string]string{"SKILL.md": "same text"})
+	sb.CreateSkill("team/lint", map[string]string{"SKILL.md": "local lint"})
+	sb.CreateSkill("mine", map[string]string{"SKILL.md": "only here"})
+	checkout := filepath.Join(sb.Root, "checkout")
+	sb.WriteFile(filepath.Join(checkout, "SKILL.md"), "my checkout")
+	if err := os.Symlink(checkout, filepath.Join(sb.SourcePath, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	result := sb.RunCLI("init", "--remote", remote, "--no-skill", "--no-copy")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "linked, notes, team/lint (repo version used; yours is in the trash: skillshare trash list)")
+
+	for path, want := range map[string]string{
+		"notes/SKILL.md": "repo notes", "team/lint/SKILL.md": "repo lint", "same/SKILL.md": "same text",
+		"tdd/SKILL.md": "repo tdd", "mine/SKILL.md": "only here", "notes/extra.md": "local extra",
+		"linked/SKILL.md": "repo linked",
+	} {
+		if got := sb.ReadFile(filepath.Join(sb.SourcePath, path)); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	trashDir := filepath.Join(sb.Home, ".local", "share", "skillshare", "trash")
+	for path, want := range map[string]string{
+		"notes_*/SKILL.md": "local notes", "notes_*/extra.md": "local extra", "team/lint_*/SKILL.md": "local lint",
+		"linked_*/SKILL.md": "my checkout",
+	} {
+		found, _ := filepath.Glob(filepath.Join(trashDir, path))
+		if len(found) != 1 {
+			t.Errorf("trash copies of %s = %v, want one", path, found)
+		} else if got := sb.ReadFile(found[0]); got != want {
+			t.Errorf("%s = %q, want %q", found[0], got, want)
+		}
+	}
+	if got := sb.ReadFile(filepath.Join(checkout, "SKILL.md")); got != "my checkout" {
+		t.Errorf("the linked checkout changed: %q", got)
+	}
+	if found, _ := filepath.Glob(filepath.Join(trashDir, "same_*")); len(found) > 0 {
+		t.Errorf("an identical skill was reported as replaced: %v", found)
+	}
+}
+
+// Files outside a skill go to the file history, and a local folder that cannot
+// be saved stops the pull before anything is replaced.
+func TestInit_Headless_RemoteKeepsReplacedAgents(t *testing.T) {
+	for _, blocked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("blocked=%v", blocked), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			os.Remove(sb.ConfigPath)
+			work := filepath.Join(sb.Root, "remote-work")
+			sb.WriteFile(filepath.Join(work, ".gitignore"), "/config.yaml\n")
+			sb.WriteFile(filepath.Join(work, "agents", "helper.md"), "repo helper")
+			remote := createSkillsRemote(t, sb.Root, map[string]string{"skills/tdd": "repo tdd"})
+			base := filepath.Dir(sb.SourcePath)
+			agent := filepath.Join(base, "agents", "helper.md")
+			if blocked {
+				agent = filepath.Join(agent, "mine.md")
+			}
+			sb.WriteFile(agent, "local helper")
+
+			result := sb.RunCLI("init", "--remote", remote, "--git-root", "root", "--no-skill", "--no-copy")
+			result.AssertSuccess(t)
+			if blocked {
+				result.AssertAnyOutputContains(t, "helper.md is in the way")
+				if got := sb.ReadFile(agent); got != "local helper" {
+					t.Errorf("the local file changed: %q", got)
+				}
+				return
+			}
+			result.AssertOutputContains(t, "agents/helper.md (repo version used; yours is saved: skillshare backup files)")
+			if got := sb.ReadFile(agent); got != "repo helper" {
+				t.Errorf("agent = %q, want the repo version", got)
+			}
+			shown := sb.RunCLI("backup", "files", "show", agent, "-g")
+			shown.AssertSuccess(t)
+			shown.AssertAnyOutputContains(t, ".pull")
+		})
 	}
 }
 

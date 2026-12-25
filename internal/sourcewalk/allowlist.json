@@ -129,6 +129,14 @@
   },
   {
     "file": "cmd/skillshare/init_apply.go",
+    "function": "holdsGit",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Look for a Git checkout in one tool's skill folder"
+  },
+  {
+    "file": "cmd/skillshare/init_apply.go",
     "function": "sameTree",
     "callee": "filepath.WalkDir",
     "root": "root",
@@ -297,7 +305,7 @@
   },
   {
     "file": "internal/audit/audit_scan_skill.go",
-    "function": "scanSkillImpl",
+    "function": "scanSkillInRun",
     "callee": "filepath.Walk",
     "root": "skillPath",
     "reason": "skill-dir",
@@ -358,6 +366,14 @@
     "root": "src",
     "reason": "backup",
     "note": "Copy snapshot contents without following child links"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "sameTree",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "backup",
+    "note": "Compare two snapshots of one second"
   },
   {
     "file": "internal/backup/backup.go",
@@ -966,6 +982,14 @@
     "root": "dir",
     "reason": "target",
     "note": "List target extension overlay directories"
+  },
+  {
+    "file": "internal/sync/extras_backup.go",
+    "function": "backupExtraFolder",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Save the files of a folder that force replaces"
   },
   {
     "file": "internal/sync/extras.go",

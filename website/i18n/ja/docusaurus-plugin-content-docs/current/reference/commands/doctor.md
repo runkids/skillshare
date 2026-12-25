@@ -155,7 +155,7 @@ Doctor は、ランタイムのピッカーに到達する前に、Skill 重複�
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-解決方法: 重複している Target のいずれかを無効化するか、`skillshare target <name> --path <dir>` で別のパスを設定してください。
+解決方法: `skillshare target <name> --skills=false` で重複している Target のいずれかの skill をオフにするか、`config.yaml` のその Target に `skills.path` を設定して専用のフォルダを使わせてください。
 
 パスを共有する Target 同士で `include`、`exclude` のフィルター、`mode`、`target_naming` のいずれかが異なる場合（両方の Target が `symlink` モードの場合はフォルダ全体をリンクするため、フィルターと命名は影響しません）、同期のたびに一方の Target の設定どおりにフォルダが書き直され、もう一方の結果が打ち消されます。そのためフォルダが落ち着かず、`sync` には同じ保留中の変更が表示され続けます。Doctor はこのケースを示し、Target を削除する代わりに 1 つ（`universal` が含まれていればそれ）を残して残りの Skills 同期をオフにするよう提案します:
 

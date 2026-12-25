@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
+	"skillshare/internal/install"
 )
 
 type gitStatusResponse struct {
@@ -733,6 +734,16 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	if !git.HasRemote(src) {
 		writeError(w, http.StatusBadRequest, "no git remote configured")
 		return
+	}
+
+	// The CLI or a second dashboard may be pulling into the same checkout.
+	if !body.DryRun {
+		unlock, err := install.LockCheckout(src)
+		if err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		defer unlock()
 	}
 
 	// Check dirty

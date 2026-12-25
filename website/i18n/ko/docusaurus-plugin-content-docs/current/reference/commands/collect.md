@@ -26,7 +26,7 @@ target 디렉터리에서 직접 리소스를 생성하거나 수정했고, 이�
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다. 폴더 이름이 source 루트의 `.skillignore` 또는 `.skillignore.local`에서 [비활성화](/docs/reference/commands/enable)된 스킬은 `--force`를 사용해도 collect되지 않습니다. [Target Naming](/docs/understand/sync-modes#target-naming)이 `standard` 또는 `prefixed`이면 `frontend/foo`처럼 경로로 비활성화된 중첩 스킬은 타깃의 폴더 이름으로 인식되지 않으므로, 로컬 `foo`는 별개의 스킬로 여전히 collect됩니다.
+스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다. 폴더 이름이 source 루트의 `.skillignore` 또는 `.skillignore.local`에서 [비활성화](/docs/reference/commands/enable)된 스킬은 `--force`를 사용해도 collect되지 않습니다. [Target Naming](/docs/understand/sync-modes#target-naming)이 `standard` 또는 `prefixed`이면 `frontend/foo`처럼 경로로 비활성화된 중첩 스킬은 타깃의 폴더 이름으로 인식되지 않으므로, 로컬 `foo`는 별개의 스킬로 여전히 collect됩니다. agent source의 `.agentignore` 또는 `.agentignore.local`에서 비활성화된 agent도 마찬가지로 collect되지 않습니다.
 
 ## 동작 방식
 
@@ -41,10 +41,6 @@ flowchart TD
 
 :::tip
 `.git/` 디렉터리는 수집 과정에서 자동으로 제외됩니다. skill 저장소를 target 디렉터리에 직접 git clone한 경우, skill 내용만 복사되고 저장소 메타데이터는 그대로 남습니다.
-:::
-
-:::note
-웹 대시보드의 **Collect** 페이지는 현재 skill 전용입니다. `collect agents`를 사용하려면 CLI를 이용하세요.
 :::
 
 ## 옵션
