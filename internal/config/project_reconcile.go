@@ -194,6 +194,11 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
 	}
+	if store.ClearInstalledMarks(sourcePath) {
+		if err := store.Save(sourcePath); err != nil {
+			return err
+		}
+	}
 	if !prune && !anyRecordGone(sourcePath, store) {
 		return nil
 	}
@@ -257,9 +262,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 	}
 	if prune && !result.incomplete {
 		// A record the config no longer lists must not declare the skill again.
-		if keepNotInstalled(store, result.live, func(rel string) bool { _, ok := declared[rel]; return ok }) {
-			result.changed = true
-		}
+		keepNotInstalled(store, result.live, func(rel string) bool { _, ok := declared[rel]; return ok })
 		for _, key := range store.List() {
 			if !result.live[key] {
 				gone[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true

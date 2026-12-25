@@ -1252,6 +1252,24 @@ func TestUninstallProject_SkillWithoutFolder(t *testing.T) {
 	}
 }
 
+// A fresh clone has no skills folder at all.
+func TestUninstallProject_FreshCloneWithoutSkillsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	configFile := filepath.Join(root, ".skillshare", "config.yaml")
+	sb.WriteFile(configFile, "targets: [claude]\nskills:\n  - name: web\n    source: https://example.com/web\n")
+	if err := os.RemoveAll(filepath.Join(root, ".skillshare", "skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "uninstall", "web", "-p", "--force").AssertSuccess(t)
+
+	if got := sb.ReadFile(configFile); strings.Contains(got, "web") {
+		t.Errorf("config still lists web:\n%s", got)
+	}
+}
+
 // Naming a folder must leave no record of a repo the same name could mean.
 func TestUninstallProject_FolderBesideDeclaredRepo(t *testing.T) {
 	sb := testutil.NewSandbox(t)

@@ -796,3 +796,14 @@ func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
 		t.Errorf("Save replaced the file with %q", got)
 	}
 }
+
+// Older versions stored a grouped skill under its name alone.
+func TestMetadataStore_ForgetSkillWithoutFolder_LegacyKey(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("kid", &MetadataEntry{Source: "a", Group: "web"})
+	store.AuditAccepted = map[string][]string{"web/kid": {"x"}, "web/other": {"y"}}
+
+	if !store.ForgetSkillWithoutFolder(t.TempDir(), "web/kid") || len(store.Entries) != 0 || len(store.AuditAccepted) != 1 {
+		t.Errorf("entries = %v, accepted = %v; want none and only web/other", store.List(), store.AuditAccepted)
+	}
+}

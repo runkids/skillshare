@@ -512,6 +512,21 @@ func TestInstallFromConfig_UnansweredAuditIsNotInstalled(t *testing.T) {
 	}
 }
 
+func TestInstallFromConfig_DryRunLeavesRecords(t *testing.T) {
+	ctx := auditConfigContext(t)
+	store := NewMetadataStore()
+	store.Set("flagged", &MetadataEntry{Source: ctx.skills[1].Source})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if LoadMetadataOrNew(ctx.dir).Get("flagged").NotInstalled {
+		t.Error("a dry run marked a skill as not installed")
+	}
+}
+
 // Declining a skill that failed before lets its record go.
 func TestInstallFromConfig_DeclineClearsMark(t *testing.T) {
 	ctx := auditConfigContext(t)

@@ -26,6 +26,11 @@ func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
 	}
+	if store.ClearInstalledMarks(sourcePath) {
+		if err := store.Save(sourcePath); err != nil {
+			return err
+		}
+	}
 	if !prune && !anyRecordGone(sourcePath, store) {
 		return nil
 	}
@@ -36,9 +41,7 @@ func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool
 	}
 
 	if prune && !result.incomplete {
-		if keepNotInstalled(store, result.live, func(string) bool { return true }) {
-			result.changed = true
-		}
+		keepNotInstalled(store, result.live, func(string) bool { return true })
 		keepTrackedDeclarations(store, result.live)
 		if pruneStaleEntries(store, result.live) {
 			result.changed = true

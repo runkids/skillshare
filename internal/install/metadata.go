@@ -657,6 +657,22 @@ func markNotInstalled(sourceDir string, declined map[string]bool) error {
 	return store.Save(sourceDir)
 }
 
+// ClearInstalledMarks drops the not-installed mark of each skill that has a
+// folder by now. It reports whether it dropped any.
+func (s *MetadataStore) ClearInstalledMarks(sourceDir string) bool {
+	changed := false
+	for key, entry := range s.Entries {
+		if !entry.NotInstalled {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(KeyToRelPath(key, entry)))); err == nil {
+			entry.NotInstalled = false
+			changed = true
+		}
+	}
+	return changed
+}
+
 func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *SkillMeta) (bool, error) {
 	rel, err := filepath.Rel(sourceDir, destPath)
 	if err != nil {

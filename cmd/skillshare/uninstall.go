@@ -249,6 +249,9 @@ func resolveSkillRecord(name string, mode *uninstallMode) (*uninstallTarget, err
 func movedSkillCopies(key, base string, mode *uninstallMode) ([]string, error) {
 	var copies []string
 	root := utils.ResolveSymlink(mode.sourceDir)
+	if _, err := os.Stat(root); os.IsNotExist(err) {
+		return nil, nil // a fresh clone has no skills folder
+	}
 	err := sourcewalk.Walk(root, mode.walk, func(dir string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err

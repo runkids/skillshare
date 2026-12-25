@@ -373,6 +373,15 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 	}
 
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Mark those before anything is installed, so that a
+	// process killed at any point leaves the rest listed.
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	groups, singles := groupConfigSkillsByRepo(plain)
 
 	// ── Phase 1: tracked repos (unchanged — each does its own clone+discover) ──
@@ -548,9 +557,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		return result, stop.err()
 	}
 
-	// Reconcile, here or in a later command, takes a recorded skill without a
-	// folder as removed. Those that failed or that an interrupt left out are not.
-	if !opts.DryRun {
+	if !opts.DryRun { // the user may have declined some
 		if err := markNotInstalled(sourcePath, handled); err != nil {
 			return result, err
 		}

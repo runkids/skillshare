@@ -895,6 +895,38 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 }
 
 // The mark keeps a record without a folder, and goes once the skill has one.
+// A command that does not prune also drops the mark of a skill that is back or
+// was moved, so that deleting its folder later counts as removing it.
+func TestAdoptMovedGlobalSkills_ClearsNotInstalled(t *testing.T) {
+	source := t.TempDir()
+	for _, dir := range []string{"back", "web/moved"} {
+		if err := os.MkdirAll(filepath.Join(source, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "web/moved/SKILL.md"), []byte("# moved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := install.ComputeFileHashes(filepath.Join(source, "web/moved"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+	store.Set("moved", &install.MetadataEntry{Source: "https://example.com/moved", FileHashes: hashes, NotInstalled: true})
+
+	if err := AdoptMovedGlobalSkills(&Config{Source: source}, store); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := install.LoadMetadataOrNew(source)
+	for _, name := range []string{"back", "web/moved"} {
+		if entry := saved.Get(name); entry == nil || entry.NotInstalled {
+			t.Errorf("%s = %+v, want a record without a mark", name, entry)
+		}
+	}
+}
+
 func TestReconcileGlobalSkills_NotInstalled(t *testing.T) {
 	sourceDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(sourceDir, "back"), 0o755); err != nil {

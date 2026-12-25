@@ -5,10 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
@@ -322,5 +324,23 @@ func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
 	}
 	if names := countGroupSkills(filepath.Join(src, "group")); len(names) != 1 {
 		t.Errorf("group count: got %v, want guide", names)
+	}
+}
+
+// Only a named skill without a folder gets a record for the uninstall.
+func TestAddUninstalledEntries(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "present"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.ProjectConfig{Skills: []config.SkillEntry{
+		{Name: "missing", Source: "a"}, {Name: "present", Source: "b"}, {Name: "helper", Kind: "agent", Source: "c"}, {Name: "other", Source: "d"},
+	}}
+
+	store := install.NewMetadataStore()
+	added := addUninstalledEntries(store, cfg, source, []string{"missing", "present", "helper"})
+
+	if want := []string{"missing"}; !slices.Equal(added, want) || !slices.Equal(store.List(), want) {
+		t.Errorf("added %v, records %v; want %v", added, store.List(), want)
 	}
 }

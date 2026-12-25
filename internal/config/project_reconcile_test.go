@@ -802,6 +802,24 @@ func TestReconcileProjectSkills_NotInstalled(t *testing.T) {
 	}
 }
 
+func TestAdoptMovedProjectSkills_ClearsNotInstalled(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(filepath.Join(source, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+
+	if err := AdoptMovedProjectSkills(root, &ProjectConfig{}, store, source); err != nil {
+		t.Fatal(err)
+	}
+
+	if install.LoadMetadataOrNew(source).Get("back").NotInstalled {
+		t.Error("back is still marked as not installed")
+	}
+}
+
 func TestForgetProjectSkills_RecordLeavesSkillsBelow(t *testing.T) {
 	root := t.TempDir()
 	cfg := &ProjectConfig{Skills: []SkillEntry{

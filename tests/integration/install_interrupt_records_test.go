@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -71,6 +72,34 @@ func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
 	sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\n---\n# Skill\n")
 	sb.RunCLI("install", other, "-g").AssertSuccess(t)
 	checkGlobalRecords(t, sb)
+}
+
+// A process stopped while it clones saves nothing on its way out.
+func TestInstallGlobal_FromConfig_KilledCloneKeepsRecords(t *testing.T) {
+	sb, _ := globalSkillsToReinstall(t)
+	store := install.LoadMetadataOrNew(sb.SourcePath)
+	store.Get("c").Source = "https://example.invalid/c.git" // cloned before a and b are copied
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	git := filepath.Join(sb.Root, "bin", "git")
+	sb.WriteFile(git, "#!/bin/sh\nkill -9 $PPID\n")
+	if err := os.Chmod(git, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), sb.BinaryPath, "install", "-g")
+	cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PATH="+filepath.Dir(git)+":"+os.Getenv("PATH"))
+	if output, err := cmd.CombinedOutput(); cmd.ProcessState.Exited() {
+		t.Fatalf("not killed: %v, output: %s", err, output)
+	}
+
+	other := filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\n---\n# Skill\n")
+	sb.RunCLI("install", other, "-g").AssertSuccess(t)
+
+	if got := install.LoadMetadataOrNew(sb.SourcePath).List(); !slices.Equal(got, []string{"a", "b", "c", "other"}) {
+		t.Errorf("records = %v, want a, b, c and other", got)
+	}
 }
 
 func TestInstallGlobal_FromConfig_FailedSourceKeepsRecord(t *testing.T) {

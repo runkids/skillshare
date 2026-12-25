@@ -163,6 +163,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		}
 		result.moved[filepath.ToSlash(install.KeyToRelPath(key, entry))] = dests[0]
 		store.MoveEntry(key, dests[0])
+		entry.NotInstalled = false
 		entry.Group = ""
 		if idx := strings.LastIndex(dests[0], "/"); idx >= 0 {
 			entry.Group = dests[0][:idx]
@@ -235,23 +236,14 @@ func keepTrackedDeclarations(store *install.MetadataStore, live map[string]bool)
 }
 
 // keepNotInstalled retains the declared records an install from the config could
-// not install, and clears the mark of those that are installed by now. It
-// reports whether it cleared any.
-func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declared func(rel string) bool) bool {
-	changed := false
+// not install.
+func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declared func(rel string) bool) {
 	for _, key := range store.List() {
 		entry := store.Get(key)
-		if !entry.NotInstalled {
-			continue
-		}
-		if live[key] {
-			entry.NotInstalled = false
-			changed = true
-		} else if declared(filepath.ToSlash(install.KeyToRelPath(key, entry))) {
+		if entry.NotInstalled && declared(filepath.ToSlash(install.KeyToRelPath(key, entry))) {
 			live[key] = true
 		}
 	}
-	return changed
 }
 
 // pruneStaleEntries removes store entries not present in the live set.
