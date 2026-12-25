@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+リポジトリの一部のフォルダーだけを追跡していて、アップストリームでそのすべてが名前変更または削除された場合、`--force` の有無にかかわらず更新は拒否され、インストール済みのバージョンが残ります。フォルダーが移動した場合は、`skillshare install <repo>//<folder> --track --force` でインストール済みのバージョンを新しいフォルダーに置き換えてください。`update --all` はそのようなリポジトリの名前を表示し、ほかを更新したうえでエラーで終了します。
+
 ### 通常の Skill の場合
 
 リモートソースからインストールした Skill は、そのソースから再インストールされます。ローカルパスからインストールした Skill（`skillshare install /path/to/skill`）はそのパスから再コピーされるため、`update` でそこでの変更を取り込めます。パスが変更されたことは [`check`](./check.md#local-path-installs) で確認できます。
@@ -243,6 +245,8 @@ skillshare update --all
 `update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。1 つのコマンドで複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
 
 skillshare は 1 つの git checkout を同時に 1 つのプロセスだけで更新します。同じ tracked repo や git でインストールした skill を別の `update` やダッシュボードが更新中の場合、その完了を待ちます。1 分経っても終わらなければ `another skillshare process is still updating <path>` で中止します。
+
+`pull`、`push --pull`、ダッシュボードの pull も Skill リポジトリに対して同じロックを使うため、起動時に pull する複数のターミナルは順番に実行されます。
 
 ### 出力例
 

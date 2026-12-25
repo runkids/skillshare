@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -424,6 +425,42 @@ func TestInit_CopyFromByName(t *testing.T) {
 	copiedSkillPath := filepath.Join(sb.SourcePath, "copy-test-skill", "SKILL.md")
 	if !sb.FileExists(copiedSkillPath) {
 		t.Error("skill should be copied when using --copy-from claude")
+	}
+}
+
+// Regression for #1988: a copy that failed halfway stayed in the source, and
+// the sync --force that init then suggested used it in place of the real skill.
+func TestInit_CopyFromLeavesNoPartialSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	for _, name := range []string{"broken", "whole"} {
+		sb.WriteFile(filepath.Join(claude, name, "SKILL.md"), "---\nname: "+name+"\ndescription: d\n---\n")
+		sb.WriteFile(filepath.Join(claude, name, "z-notes.md"), "my notes")
+	}
+	if err := os.Symlink(filepath.Join(sb.Home, "gone"), filepath.Join(claude, "broken", "m-link")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	result := sb.RunCLI("init", "--copy-from", "claude", "--targets", "claude", "--mode", "merge", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Failed to copy broken")
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+
+	entries, err := os.ReadDir(sb.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != "whole" && e.Name() != ".metadata.json" && e.Name() != ".gitignore" {
+			t.Errorf("unexpected entry left in the source: %s", e.Name())
+		}
+	}
+	for _, name := range []string{"broken", "whole"} {
+		if got := sb.ReadFile(filepath.Join(claude, name, "z-notes.md")); got != "my notes" {
+			t.Errorf("%s/z-notes.md = %q, want it still reachable", name, got)
+		}
 	}
 }
 
@@ -1524,5 +1561,47 @@ func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
 	}
 	if sb.FileExists(legacy) {
 		t.Error("sync should not recreate ~/forge")
+	}
+}
+
+// Regression for #1933: a relative source was saved as given, so every command
+// used the skills folder below wherever it ran.
+func TestInit_RelativeSourceStaysWhereItWasGiven(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	work, other := filepath.Join(sb.Root, "work"), filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(work, "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	sb.WriteFile(filepath.Join(other, "skills", "theirs", "SKILL.md"), "---\nname: theirs\n---\n# Theirs")
+	os.Remove(sb.ConfigPath)
+
+	sb.RunCLIInDir(work, "init", "--source", "./skills", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+	result := sb.RunCLIInDir(other, "list", "-g", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "mine")
+	result.AssertOutputNotContains(t, "theirs")
+}
+
+// $PWD keeps the name of a link the user went through, and ".." of that name is
+// another folder than the one the system means.
+func TestInit_RelativeSourceFromALinkedFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, link := filepath.Join(sb.Root, "dotfiles", "repo"), filepath.Join(sb.Root, "short")
+	sb.WriteFile(filepath.Join(sb.Root, "dotfiles", "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	if err := os.MkdirAll(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves .. by name")
+	}
+	for _, source := range []string{"../skills", link + "/../skills"} { // the second is what "$PWD/../skills" gives
+		os.Remove(sb.ConfigPath)
+		sb.RunCLIInDir(link, "init", "--source", source, "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+		result := sb.RunCLIInDir(sb.Root, "list", "-g", "--no-tui")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "mine")
 	}
 }

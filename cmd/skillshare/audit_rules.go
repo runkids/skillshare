@@ -19,6 +19,10 @@ type auditRulesOptions struct {
 }
 
 func cmdAuditRules(mode runMode, args []string) error {
+	if wantsHelp(args) {
+		printAuditRulesHelp()
+		return nil
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "disable":
@@ -28,12 +32,15 @@ func cmdAuditRules(mode runMode, args []string) error {
 		case "severity":
 			return cmdAuditRulesSeverity(mode, args[1:])
 		case "reset":
+			if len(args) > 1 {
+				return unknownArg(args[1])
+			}
 			return cmdAuditRulesReset(mode)
 		case "init":
+			if len(args) > 1 {
+				return unknownArg(args[1])
+			}
 			return cmdAuditRulesInit(mode)
-		case "--help", "-h":
-			printAuditRulesHelp()
-			return nil
 		}
 	}
 	return cmdAuditRulesList(mode, args)
@@ -190,9 +197,10 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 			i++
 			pattern = args[i]
 		default:
-			if !strings.HasPrefix(args[i], "-") {
-				ids = append(ids, args[i])
+			if strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
 			}
+			ids = append(ids, args[i])
 		}
 	}
 
@@ -242,10 +250,11 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 			i++
 			pattern = args[i]
 		default:
-			if !strings.HasPrefix(args[i], "-") {
-				// Last positional arg is the severity level
-				ids = append(ids, args[i])
+			if strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
 			}
+			// Last positional arg is the severity level
+			ids = append(ids, args[i])
 		}
 	}
 

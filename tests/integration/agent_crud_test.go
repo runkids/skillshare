@@ -751,6 +751,33 @@ targets:
 	}
 }
 
+func TestCollect_Agents_Force_KeepsDisabledSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsSource := createAgentSource(t, sb, map[string]string{"tutor.md": "# Source version"})
+	claudeAgents := createAgentTarget(t, sb, "claude")
+	sb.WriteFile(filepath.Join(claudeAgents, "tutor.md"), "# Target version")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + claudeAgents + `
+`)
+	sb.RunCLI("disable", "tutor", "--kind", "agent", "-g").AssertSuccess(t)
+
+	diff := sb.RunCLI("diff", "agents", "-g", "--no-tui")
+	diff.AssertSuccess(t)
+	diff.AssertOutputNotContains(t, "tutor.md")
+
+	sb.RunCLI("collect", "agents", "--all", "--force", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(agentsSource, "tutor.md")); got != "# Source version" {
+		t.Errorf("disabled source agent = %q, want it unchanged", got)
+	}
+}
+
 // --- trash agents ---
 
 func TestTrash_Agents_Restore(t *testing.T) {

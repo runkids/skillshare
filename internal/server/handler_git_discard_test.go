@@ -146,6 +146,25 @@ func TestHandleGitDiscard_KeepsLeftover(t *testing.T) {
 	}
 }
 
+// The change list does not show a personal override either.
+func TestHandleGitDiscard_KeepsLocalOverrides(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "commit", "--allow-empty", "-m", "initial")
+	addSkill(t, src, "group/fresh")
+	for _, dir := range []string{src, filepath.Join(src, "group")} {
+		if err := os.WriteFile(filepath.Join(dir, ".skillignore.local"), []byte("!mine\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rr := discardRequest(s, `{}`)
+
+	if got := testutil.RunGit(t, src, "status", "--porcelain", "-uall"); rr.Code != http.StatusOK || got != "?? .skillignore.local\n?? group/.skillignore.local" {
+		t.Errorf("status = %d, left = %q: %s", rr.Code, got, rr.Body.String())
+	}
+}
+
 func TestHandleGitDiscard_RootPreservesConfigAndNestedRepo(t *testing.T) {
 	s, src := newTestServer(t)
 	setServerGitRoot(t, "root", src)

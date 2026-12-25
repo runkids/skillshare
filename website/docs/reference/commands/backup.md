@@ -84,7 +84,7 @@ backup:
   max_size_mb: 1000  # default 500
 ```
 
-The newest snapshot is always kept, even when it alone exceeds the size cap — you are never left without a restore point.
+The newest snapshot is always kept, even when it is older than 30 days or alone exceeds the size cap — you are never left without a restore point. All target backups from one `sync` share a snapshot, so the limits never remove some of them before the sync replaces files.
 
 This same policy runs automatically after every `sync`, so `--cleanup` is only needed to prune on demand.
 
@@ -201,6 +201,7 @@ A backup protects only what `sync` could destroy: **local content that exists in
 
 - Regular files and directories in targets are backed up
 - Per-skill symlinks in merge-mode targets are **skipped** — they point into your source, which is the single source of truth and already safe. `skillshare sync` recreates them
+- Other links, such as one you made to a skill in your work folder or a link inside a local skill, are kept **as links**. The files they lead to are not copied, and `restore` creates the links again
 
 This means:
 - In merge mode: Only local (non-symlinked) skills are backed up. Synced skills live in the source
@@ -218,7 +219,7 @@ Snapshots never copy your source, so they stay small; the [file history](#file-h
 |-----------|-------|------------------|
 | `.gitignore` in your source | Git only | What Git tracks. Ignored files still exist on disk |
 | `ignore:` in `config.yaml` | `sync` | Which files `sync` copies into targets (mainly copy mode). See [sync](/docs/reference/commands/sync) |
-| Backup | Snapshot | Local target content only — symlinks and therefore source artifacts are excluded |
+| Backup | Snapshot | Local target content only — symlinks are not followed, so source artifacts are excluded |
 
 Because symlinked skills are not followed, heavy artifacts living inside a source skill (model weights, `.venv`, browser profiles, media) are **never** copied into a snapshot, whether or not `.gitignore` or `ignore:` mentions them.
 

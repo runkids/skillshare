@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+저장소의 일부 폴더만 추적하는데 업스트림에서 그 폴더가 모두 이름이 바뀌거나 삭제되면, `--force` 여부와 관계없이 업데이트가 거부되고 설치된 버전이 유지됩니다. 폴더가 옮겨졌다면 `skillshare install <repo>//<folder> --track --force`로 설치된 버전을 새 폴더로 바꾸세요. `update --all`은 그런 저장소의 이름을 알리고 나머지를 업데이트한 뒤 오류로 끝납니다.
+
 ### 일반 Skill의 경우
 
 원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다.
@@ -243,6 +245,8 @@ skillshare update --all
 `update --all`과 `update --group`은 원격 skill을 저장소별로 묶어 저장소마다 한 번만 clone합니다. upstream에서 폴더가 바뀌지 않은 skill은 그대로 두고 up to date로 집계합니다. 단, 폴더에 symlink가 있는 skill은 예외입니다. 폴더가 바뀌지 않아도 파일이 바뀔 수 있으므로 upstream commit이 바뀔 때마다 다시 설치합니다. `.agents/skills/<name>`처럼 폴더를 가리키는 링크로 설치한 skill은 링크가 가리키는 폴더로 비교합니다. 한 명령에서 여러 skill을 이름으로 지정해도 같습니다. 모든 skill을 다시 설치하려면 `--force`를 사용하세요. skill이 하나뿐이면 항상 다시 설치합니다. 저장소 하위 폴더에서 같은 파일을 다시 설치하면 `.metadata.json`은 바뀌지 않으므로, Git으로 관리하는 skills source는 깨끗하게 유지됩니다. 설치 후 파일을 변경한 skill은 어떤 경우에도 `--merge` 또는 `--force`를 추가하기 전까지 건너뜁니다([충돌 처리](#충돌-처리) 참고). 저장소를 가져오지 못하면 해당 skill은 skipped로 집계되고, 저장소와 오류를 알려 주는 경고가 표시됩니다. URL에 포함된 인증 정보는 제거됩니다.
 
 skillshare는 하나의 git checkout을 한 번에 한 프로세스만 업데이트합니다. 같은 tracked 저장소나 git으로 설치한 skill을 다른 `update`나 대시보드가 이미 업데이트하고 있으면 끝날 때까지 기다립니다. 1분이 지나도 끝나지 않으면 `another skillshare process is still updating <path>`와 함께 중단합니다.
+
+`pull`, `push --pull`, 대시보드의 pull도 Skill 저장소에 같은 잠금을 사용하므로, 시작할 때 pull하는 여러 터미널은 차례대로 실행됩니다.
 
 ### 출력 예시
 

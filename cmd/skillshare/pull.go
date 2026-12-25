@@ -67,6 +67,18 @@ func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
 		return err
 	}
 
+	// Shell profiles start several pulls at once. Hold the checkout from the
+	// dirty check on: a pull that loses git's own lock would otherwise put the
+	// files the winner just updated back to their old version.
+	unlock := func() {}
+	if !dryRun {
+		if unlock, err = install.LockCheckout(source); err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+	}
+	defer unlock()
+
 	// Check for uncommitted changes
 	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
 	if err != nil {

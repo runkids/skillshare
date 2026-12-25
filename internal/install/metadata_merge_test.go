@@ -2,6 +2,7 @@ package install
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -45,5 +46,30 @@ func TestMergeMetadata_BaselinesKeepEverySkillEitherSideAbsorbed(t *testing.T) {
 	}
 	if b := got.Baseline("https://github.com/o/local.git", ""); b == nil || !slices.Equal(b.Skills, []string{"x"}) {
 		t.Errorf("baseline only here = %+v, want x", b)
+	}
+}
+
+// Regression for #1931: the merge started from the remote file and dropped the
+// audit findings accepted and the targets chosen on this machine.
+func TestMergeMetadata_KeepsAcceptedFindingsAndTargetChoices(t *testing.T) {
+	base := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a"],"removed-here":["r"]},"target_overrides":{"both":["claude"],"removed-here":["claude"]}}`)
+	ours := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]}}`)
+	theirs := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a","c"],"removed-here":["r"],"remote":["y"]},"target_overrides":{"both":["codex"],"removed-here":["claude"],"remote":["claude"]}}`)
+
+	out, err := MergeMetadata(base, ours, theirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got MetadataStore
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	wantAccepted := map[string][]string{"same": {"x"}, "both": {"a", "b", "c"}, "_team": {"k"}, "remote": {"y"}}
+	if !reflect.DeepEqual(got.AuditAccepted, wantAccepted) {
+		t.Errorf("audit_accepted = %v, want %v", got.AuditAccepted, wantAccepted)
+	}
+	wantTargets := map[string][]string{"both": {"codex"}, "_team/one": {}, "remote": {"claude"}}
+	if !reflect.DeepEqual(got.TargetOverrides, wantTargets) {
+		t.Errorf("target_overrides = %v, want %v", got.TargetOverrides, wantTargets)
 	}
 }

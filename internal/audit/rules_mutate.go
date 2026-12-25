@@ -57,11 +57,21 @@ func TogglePattern(path, pattern string, enabled bool) error {
 	return writeRulesFile(path, rules)
 }
 
-// writeRulesFile writes rules back to YAML file with a header comment.
+// writeRulesFile writes rules back to the YAML file. In an existing file only
+// the rules that differ change; a new one gets a header comment.
 // Creates parent directories if they don't exist.
 func writeRulesFile(path string, rules []yamlRule) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create directory: %w", err)
+	}
+
+	if existing, err := os.ReadFile(path); err == nil {
+		if edited, ok := editRulesText(existing, rules); ok {
+			if err := os.WriteFile(path, edited, 0644); err != nil {
+				return fmt.Errorf("write %s: %w", path, err)
+			}
+			return nil
+		}
 	}
 
 	f := rulesFile{Rules: rules}

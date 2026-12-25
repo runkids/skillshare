@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -37,7 +38,26 @@ func LoadMetadataWithMigration(dir, kind string) (*MetadataStore, error) {
 	// Fast path: .metadata.json exists — LoadMetadata handles sidecar cleanup.
 	metaPath := filepath.Join(dir, MetadataFileName)
 	if _, err := os.Stat(metaPath); err == nil {
-		return LoadMetadata(dir)
+		store, err := LoadMetadata(dir)
+		if err != nil || !store.RegistryPending {
+			return store, err
+		}
+		// A file without an entry of this kind is left for the folder it is for:
+		// the skills and agents folders may share one.
+		var merged []string
+		for _, d := range legacyRegistryDirs(dir) {
+			if migrateRegistryEntries(store, d, kind) {
+				merged = append(merged, d)
+			}
+		}
+		store.RegistryPending = false
+		if err := store.Save(dir); err != nil {
+			return store, err
+		}
+		for _, d := range merged {
+			cleanupOldRegistry(d)
+		}
+		return store, nil
 	}
 
 	store := NewMetadataStore()
@@ -89,6 +109,23 @@ type localRegistryEntry struct {
 // localRegistry mirrors config.Registry without importing internal/config.
 type localRegistry struct {
 	Skills []localRegistryEntry `yaml:"skills,omitempty"`
+}
+
+// legacyRegistryDirs returns dir and its parent when their registry.yaml holds
+// entries to migrate. Any other file of that name may be the user's own.
+func legacyRegistryDirs(dir string) []string {
+	var found []string
+	for _, d := range []string{dir, filepath.Dir(dir)} {
+		var reg localRegistry
+		data, err := os.ReadFile(filepath.Join(d, "registry.yaml"))
+		if err != nil || yaml.Unmarshal(data, &reg) != nil || slices.Contains(found, d) {
+			continue
+		}
+		if slices.ContainsFunc(reg.Skills, func(e localRegistryEntry) bool { return e.Name != "" && e.Source != "" }) {
+			found = append(found, d)
+		}
+	}
+	return found
 }
 
 // migrateRegistryEntries reads registry.yaml in dir and merges matching entries into store.
@@ -158,7 +195,13 @@ func migrateSkillSidecars(store *MetadataStore, dir string) {
 
 // walkSkillDir recursively walks a skill directory to find .skillshare-meta.json sidecars.
 // group is the parent group prefix (empty for top-level skills).
+// A tracked repo is left alone: a sidecar in it belongs to the repo's author, and
+// removing it would leave uncommitted changes that block every update. Any other
+// folder with a .git is an ordinary skill that an old version installed.
 func walkSkillDir(store *MetadataStore, skillPath, name, group string) {
+	if IsTrackedCheckout(skillPath) {
+		return
+	}
 	sidecarPath := filepath.Join(skillPath, MetaFileName)
 	if _, err := os.Stat(sidecarPath); err == nil {
 		// This directory has a sidecar — it's a leaf skill
@@ -260,6 +303,7 @@ func migrateAgentSidecars(store *MetadataStore, dir string) {
 
 // walkAgentSidecars recursively walks dir for agent sidecar files.
 // group is the parent prefix (empty for top-level, e.g. "demo" for agents/demo/).
+// Tracked repos are left alone, as in walkSkillDir.
 func walkAgentSidecars(store *MetadataStore, dir, group string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -269,6 +313,9 @@ func walkAgentSidecars(store *MetadataStore, dir, group string) {
 	const suffix = ".skillshare-meta.json"
 	for _, de := range entries {
 		if de.IsDir() {
+			if IsTrackedCheckout(filepath.Join(dir, de.Name())) {
+				continue
+			}
 			subGroup := de.Name()
 			if group != "" {
 				subGroup = group + "/" + de.Name()

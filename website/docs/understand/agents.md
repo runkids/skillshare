@@ -195,6 +195,7 @@ Rules:
 - Existing source agents are skipped by default
 - Use `--force` to overwrite existing source agents
 - `--json` skips the confirmation prompt; existing source agents still require `--force` to overwrite
+- Agents [disabled](#agentignore) in `.agentignore` or `.agentignore.local` are not collected, even with `--force`
 - Targets with an agent [extension](#extensions) hold converted files, so they are never collected: `--all` skips them and naming one is an error
 
 ---

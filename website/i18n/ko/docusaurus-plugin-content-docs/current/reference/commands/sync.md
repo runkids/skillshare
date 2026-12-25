@@ -82,7 +82,7 @@ skillshare sync          # 자동 감지된 project mode
 skillshare sync -p       # 명시적 project mode
 ```
 
-**Project sync**는 기본적으로 merge mode(skill별 symlink)를 사용하지만, 각 target은 `skillshare target <name> --mode copy -p`를 통해 copy 또는 symlink mode로 설정할 수 있습니다. Backup은 생성되지 않습니다(project target은 source로부터 재현 가능하기 때문입니다).
+**Project sync**는 기본적으로 merge mode(skill별 symlink)를 사용하지만, 각 target은 `skillshare target <name> --mode copy -p`를 통해 copy 또는 symlink mode로 설정할 수 있습니다. Project의 skill target은 source로부터 재현할 수 있으므로 backup하지 않습니다. Agent target은 `.skillshare/backups/`에 backup합니다.
 
 sync가 수동으로 이동한 선언된 skill을 인계받으면 해당 skill의 project 설정, ignore rule 및 기존 lock pin만 업데이트합니다. 오래된 설치 기록만 있고 이동이 없으면 `config.yaml`, `.gitignore`, `skills.lock.json`은 변경되지 않습니다. source의 다른 remote installs도 project의 `skills:` 목록에 추가되지 않습니다.
 
@@ -179,7 +179,7 @@ skillshare sync --json
 
 `ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 symlink mode target에만 도달하며, 해당 target의 `context_cost`에는 계속 포함됩니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
-`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시되며, sync는 계속 진행됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
+`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시됩니다. 일반 sync는 계속 진행되지만, `--force`를 사용하면 backup하지 못한 target은 변경되지 않고 실패로 보고됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
 
 skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
 
@@ -209,7 +209,7 @@ skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync�
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]

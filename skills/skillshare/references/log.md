@@ -43,7 +43,7 @@ When `--cmd` targets a command that only exists in one log file (e.g. `--cmd aud
 | `operations.log` | Recorded operations (sync, install, update, etc.) |
 | `audit.log` | Security scan results |
 
-Location: `~/.config/skillshare/logs/` (global) or `.skillshare/logs/` (project).
+Location: `~/.local/state/skillshare/logs/` (global) or `.skillshare/logs/` (project).
 
 ## Output Format
 
