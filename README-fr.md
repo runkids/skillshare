@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Dernière version** : v0.38.8 — Les plugins Claude peuvent suivre une branche de publication du même dépôt GitHub. Si un plugin Codex déclare des hooks, Skillshare vous rappelle de les examiner dans `/hooks`. L’audit montre où une adresse de métadonnées signalée est utilisée dans le même fichier. Crow est désormais pris en charge. [Toutes les versions →](https://github.com/runkids/skillshare/releases)
+> **Dernière version** : v0.38.9 — Cette version protège surtout vos fichiers. Si une sauvegarde échoue, `sync --force` laisse la cible inchangée, et enregistre les règles ou les commandes avant de les remplacer. `update --force` conserve vos commits locaux. Les commandes refusent désormais les options inconnues : un `--dryrun` mal saisi ne s’exécute plus pour de vrai. Le tableau de bord indique quels projets remplacent les réglages d’un serveur MCP global. [Toutes les versions →](https://github.com/runkids/skillshare/releases)
 
 ## Pourquoi skillshare
 

@@ -71,6 +71,40 @@ targets: {}
 	}
 }
 
+func TestInstall_Into_TrailingSlash(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+
+	localA := filepath.Join(sb.Root, "skill-a")
+	os.MkdirAll(localA, 0755)
+	os.WriteFile(filepath.Join(localA, "SKILL.md"), []byte("---\nname: skill-a\n---\n# Skill A"), 0644)
+
+	result := sb.RunCLI("install", localA, "--into", "fe/")
+	result.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "fe", "skill-a", "SKILL.md")) {
+		t.Error("skill should be installed to source/fe/skill-a/")
+	}
+
+	localB := filepath.Join(sb.Root, "skill-b")
+	os.MkdirAll(localB, 0755)
+	os.WriteFile(filepath.Join(localB, "SKILL.md"), []byte("---\nname: skill-b\n---\n# Skill B"), 0644)
+
+	result = sb.RunCLI("install", localB, "--into", "fe/ui/")
+	result.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "fe", "ui", "skill-b", "SKILL.md")) {
+		t.Error("skill should be installed to source/fe/ui/skill-b/")
+	}
+
+	// Root slash must still be rejected as absolute rather than stripped to empty.
+	result = sb.RunCLI("install", localA, "--into", "/")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "must be relative")
+}
+
 func TestInstall_Into_Validation(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

@@ -1092,12 +1092,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode；如果你的 cwd 是一个项目，加上 -g
 ```
 
-这会在新的 scope 目录下初始化一个 git 仓库（如果那里已经有一个则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。不过它**不会**移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
+这条命令会在新 scope 目录下创建 git 仓库（如果那里已有仓库则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。它不会移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
 
-- **全新历史** —— `skillshare init --git-root <scope>` 会在新 scope 处初始化一个空仓库。
-- **保留历史** —— 先执行 `mv <old-scope>/.git <new-scope>/.git`，然后运行 `skillshare init --git-root <scope>` 以记录该 scope。
+- **全新历史** —— 运行上面的命令。如果该 scope 目录已经位于另一个仓库之内（例如现有仓库在 `root` 时的 `skills`），这条命令不会在其中创建仓库。请先运行 `git init`：
 
-你也可以直接在 `config.yaml` 中编辑 `git_root`。如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，其中包含用于解决问题的确切 `skillshare init` / `mv` 命令。
+  ```bash
+  git init "<scope-dir>"
+  # 仅当 Git 没有 user.name 和 user.email 时才需要；缺少它们，commit 会失败
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留历史** —— 让 `git_root` 保持为（或改回）仓库所在的 scope。不要把 `.git` 移到另一个 scope 的目录：仓库中的文件路径是相对于 scope 目录的，移动后下一次 `push` 会在 remote 上删除或移动文件。
+
+你也可以直接在 `config.yaml` 中编辑 `git_root`。无论以何种方式修改，如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误。它始终会给出可继续使用既有仓库的 `git_root` 值，并在 `skillshare init --git-root <scope>` 能够创建新仓库时给出该命令。
 
 :::note 仅限 Global mode
 `git_root` 仅适用于 Global mode。Project mode 使用 `.skillshare/` 目录，不支持此字段。

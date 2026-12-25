@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
+	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
@@ -13,8 +13,6 @@ import (
 )
 
 func cmdExtrasRemove(args []string) error {
-	start := time.Now()
-
 	mode, rest, err := parseModeArgs(args)
 	if err != nil {
 		return err
@@ -58,13 +56,10 @@ func cmdExtrasRemove(args []string) error {
 	if ok {
 		return extrasRemoveProjectExtra(project, extra, force, prune)
 	}
-	if prune {
-		return fmt.Errorf("--prune applies to project extras (<project>@<extra>); use --remove-target --prune to clear one target of %q", name)
-	}
 	if mode == modeProject {
-		return extrasRemoveProject(cwd, name, force, start)
+		return extrasRemoveProject(cwd, name, force, prune)
 	}
-	return extrasRemoveGlobal(name, force, start)
+	return extrasRemoveGlobal(name, force, prune)
 }
 
 func removeExtraFromGlobalConfig(cfg *config.Config, name string) (string, error) {
@@ -127,23 +122,61 @@ func removeExtraFromProjectConfig(projCfg *config.ProjectConfig, cwd, name strin
 	return sourceDir, restoreErr
 }
 
-func extraRemoveTargetNote(extra config.ExtraConfig) string {
-	if extra.File != "" {
+func extraRemoveTargetNote(extra config.ExtraConfig, prune bool) string {
+	switch {
+	case extra.File != "":
 		return "Target files will be restored to how they were before skillshare replaced them."
+	case prune:
+		return "Files synced to its targets are removed."
+	default:
+		return "Files synced to its targets stay; add --prune to remove them."
 	}
-	return "Existing symlinks in targets will become orphaned."
+}
+
+// pruneExtraTargets removes what sync put in the targets of a directory extra
+// that is about to leave the config, so a failure can be retried. A
+// single-file extra needs none: its targets are restored on removal.
+func pruneExtraTargets(extra config.ExtraConfig, sourceDir, extensionsDir string, mode runMode, cwd string) error {
+	if extra.File != "" {
+		return nil
+	}
+	total := 0
+	for _, target := range extra.Targets {
+		pruned, kept, err := clearExtraTarget("", target, sourceDir, canonicalExtraTargetPath(mode, cwd, target.Path), extensionsDir)
+		if err != nil {
+			return err
+		}
+		if kept {
+			warnExtraTargetKept(target.Path, extra.Name, target.Mode)
+		}
+		total += pruned
+	}
+	ui.Note("Pruned " + plural(total, "file") + " from " + plural(len(extra.Targets), "target"))
+	return nil
+}
+
+// noteExtraFilesLeft says where the files of a removed directory extra remain:
+// it is no longer in the config, so sync does not visit its targets.
+func noteExtraFilesLeft(extra config.ExtraConfig) {
+	paths := make([]string, len(extra.Targets))
+	for i, target := range extra.Targets {
+		paths[i] = shortenPath(target.Path)
+	}
+	if len(paths) > 0 {
+		ui.Note("Synced files stay in " + strings.Join(paths, ", ") + ". Sync will not remove them; --prune removes them with the extra.")
+	}
 }
 
 // restoreExtraFileTargets undoes the targets of a removed single-file extra:
 // its links, copies, or import lines go, and files it replaced come back.
-// Directory extras keep their targets (sync extras cleans orphans).
+// Directory extras keep their targets unless pruneExtraTargets clears them.
 func restoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, mode runMode, cwd string) (int, error) {
 	return sync.RestoreExtraFileTargets(extra, sourceDir, func(path string) string {
 		return canonicalExtraTargetPath(mode, cwd, path)
 	})
 }
 
-func extrasRemoveGlobal(name string, force bool, start time.Time) error {
+func extrasRemoveGlobal(name string, force, prune bool) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -159,7 +192,7 @@ func extrasRemoveGlobal(name string, force bool, start time.Time) error {
 	if !force {
 		ui.Warning("This removes %q from the config", name)
 		ui.Note(fmt.Sprintf("Source files in %s stay", shortenPath(sourceDir)))
-		ui.Note(extraRemoveTargetNote(found))
+		ui.Note(extraRemoveTargetNote(found, prune))
 		fmt.Println()
 		ok, err := ui.ConfirmAction("Remove?", false)
 		if err != nil {
@@ -171,6 +204,11 @@ func extrasRemoveGlobal(name string, force bool, start time.Time) error {
 		}
 	}
 
+	if prune {
+		if err := pruneExtraTargets(found, sourceDir, globalExtensionsDir(), modeGlobal, ""); err != nil {
+			return err
+		}
+	}
 	sourceDir, err = removeExtraFromGlobalConfig(cfg, name)
 	if err != nil {
 		return err
@@ -178,25 +216,27 @@ func extrasRemoveGlobal(name string, force bool, start time.Time) error {
 
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed %q from the extras config", name), 0)
 	cleanEmptyExtrasDir(sourceDir)
-	if found.File == "" {
-		ui.Next("skillshare sync extras", "clean up orphaned links")
+	if found.File == "" && !prune {
+		noteExtraFilesLeft(found)
 	}
-	_ = start
 	return nil
 }
 
-func extrasRemoveProject(cwd, name string, force bool, start time.Time) error {
+func extrasRemoveProject(cwd, name string, force, prune bool) error {
 	projCfg, err := config.LoadProject(cwd)
 	if err != nil {
 		return err
 	}
 
-	_, found := findExtraByName(projCfg.Extras, name)
+	idx, found := findExtraByName(projCfg.Extras, name)
+	if idx == -1 {
+		return fmt.Errorf("extra %q not found in project config", name)
+	}
+	sourceDir := config.ResolveExtrasSourceDirProject(found, projCfg.EffectiveExtrasSource(cwd), cwd)
 	if !force {
-		sourceDir := config.ResolveExtrasSourceDirProject(found, projCfg.EffectiveExtrasSource(cwd), cwd)
 		ui.Warning("This removes %q from the project config", name)
 		ui.Note(fmt.Sprintf("Source files in %s stay", shortenPath(sourceDir)))
-		ui.Note(extraRemoveTargetNote(found))
+		ui.Note(extraRemoveTargetNote(found, prune))
 		fmt.Println()
 		ok, err := ui.ConfirmAction("Remove?", false)
 		if err != nil {
@@ -208,17 +248,21 @@ func extrasRemoveProject(cwd, name string, force bool, start time.Time) error {
 		}
 	}
 
-	sourceDir, err := removeExtraFromProjectConfig(projCfg, cwd, name)
+	if prune {
+		if err := pruneExtraTargets(found, sourceDir, projectExtensionsDir(cwd), modeProject, cwd); err != nil {
+			return err
+		}
+	}
+	sourceDir, err = removeExtraFromProjectConfig(projCfg, cwd, name)
 	if err != nil {
 		return err
 	}
 
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed %q from the project extras config", name), 0)
 	cleanEmptyExtrasDir(sourceDir)
-	if found.File == "" {
-		ui.Next("skillshare sync extras -p", "clean up orphaned links")
+	if found.File == "" && !prune {
+		noteExtraFilesLeft(found)
 	}
-	_ = start
 	return nil
 }
 
@@ -264,12 +308,12 @@ func findExtraByName(extras []config.ExtraConfig, name string) (int, config.Extr
 }
 
 func printExtrasRemoveHelp() {
-	printHelp("skillshare extras remove <name> [options]", "Remove an extra resource type from config.\n\nSource files are NOT deleted. Single-file targets are restored to their\npre-attach state. Directory extras leave target files in place; run\n'skillshare sync extras' to clean up their orphaned links.",
+	printHelp("skillshare extras remove <name> [options]", "Remove an extra resource type from config.\n\nSource files are NOT deleted. Single-file targets are restored to their\npre-attach state. Directory extras leave target files in place;\nuse --prune to remove those too.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"name", "Name of the extra to remove, or <project>@<name> for an extra of a project"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--prune", "Project extras only: also take the files it delivered out of the project folder"},
+			{"--prune", "Also remove the files sync put in its targets"},
 			{"-f, --force", "Skip confirmation prompt"},
 			{"-p, --project", "Remove from project config (.skillshare/)"},
 			{"-g, --global", "Remove from global config (~/.config/skillshare/)"},

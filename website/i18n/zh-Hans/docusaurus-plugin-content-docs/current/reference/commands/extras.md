@@ -265,13 +265,13 @@ skillshare extras rules --remove-target ~/.cursor/rules --prune
 从配置中移除一个 extra。
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source 文件会保留。目录 extra 会保留已同步的 target。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
+Source 文件会保留。目录 extra 会把已同步的文件留在 target 中；`sync` 只处理配置中的 extra，之后也不会删除它们。加上 `--prune` 可随 extra 一起删除：指向 source 的链接、sync 创建的副本，或仍指向 source 的 `symlink` target。这些文件夹中你自己的文件会保留；与已同步文件同名、但被 sync 跳过或被你修改过的文件也会保留，命令会列出它们。如果某个 target 无法清理，则保留配置条目。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
 
-`--prune` 只适用于[项目的 extra](#project-extras)：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
+对于[项目的 extra](#project-extras)，`--prune` 作用于项目文件夹：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
 
 ### `extras collect`
 
@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge`（默认） | 从 target 到 source 的按文件 symlink |
-| `copy` | 按文件复制 |
+| `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 
@@ -470,7 +470,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
+`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。Claude 的模型名称（`inherit`、`opus`、`sonnet`、`haiku`、`fable` 和 `claude-*`）不会写入，Codex 会改用会话的模型。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
 
 agent target 也可以直接设置 `extension`，不需要 extra。参见[使用 extension 转换 agent](/docs/understand/agents#extensions)。
 

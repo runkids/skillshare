@@ -1,0 +1,95 @@
+package git
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func writeLeftover(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "SKILL.md"), []byte("# old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSourcePathspec_NilWithoutLeftovers(t *testing.T) {
+	root := initTestRepo(t)
+	if got := SourcePathspec(root, filepath.Join(root, "skills")); got != nil {
+		t.Errorf("got %v, want nil", got)
+	}
+}
+
+func TestSourcePathspec_LeftoversAreNoChange(t *testing.T) {
+	for _, subdir := range []string{"", "skills"} {
+		t.Run("skills in "+subdir, func(t *testing.T) {
+			root := initTestRepo(t)
+			skills := filepath.Join(root, subdir)
+			writeLeftover(t, filepath.Join(skills, ".skillshare-notes.old.dnrfdebdvb94"))
+			writeLeftover(t, filepath.Join(skills, "group", ".skillshare-collect-dnrfdebdvb94"))
+
+			if got, err := GetStatus(root, SourcePathspec(root, skills)...); err != nil || got != "" {
+				t.Errorf("status = %q, %v, want clean", got, err)
+			}
+		})
+	}
+}
+
+func TestStageAll_LeavesLeftoversOut(t *testing.T) {
+	root := initTestRepo(t)
+	writeLeftover(t, filepath.Join(root, "group", ".skillshare-notes.old.dnrfdebdvb94"))
+	writeLeftover(t, filepath.Join(root, "group", "fresh"))
+
+	if err := StageAll(root, root, "commit", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetStatus(root); got != "A  group/fresh/SKILL.md\n?? group/.skillshare-notes.old.dnrfdebdvb94/SKILL.md" {
+		t.Errorf("status = %q", got)
+	}
+}
+
+// git add fails when an exclude names a path that an ignore rule covers.
+func TestStageAll_IgnoredLeftover(t *testing.T) {
+	for _, rule := range []string{".*", "group/"} {
+		t.Run(rule, func(t *testing.T) {
+			root := initTestRepo(t)
+			if err := os.WriteFile(filepath.Join(root, ".git", "info", "exclude"), []byte(rule+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			writeLeftover(t, filepath.Join(root, "group", ".skillshare-notes.old.dnrfdebdvb94"))
+			writeLeftover(t, filepath.Join(root, "fresh"))
+
+			if err := StageAll(root, root, "commit", func(string) {}); err != nil {
+				t.Errorf("StageAll: %v", err)
+			}
+		})
+	}
+}
+
+// An older version may have committed one: removing it must still be a change.
+func TestSourcePathspec_KeepsCommittedLeftover(t *testing.T) {
+	root := initTestRepo(t)
+	leftover := filepath.Join(root, ".skillshare-notes.old.dnrfdebdvb94")
+	writeLeftover(t, leftover)
+	gitExec(t, root, "add", "-A")
+	gitExec(t, root, "commit", "-q", "-m", "old version")
+	if err := os.Remove(filepath.Join(leftover, "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := GetStatus(root, SourcePathspec(root, root)...); got == "" {
+		t.Error("the removal of a committed leftover is hidden")
+	}
+}
+
+func TestNestedRepos_SkipsLeftovers(t *testing.T) {
+	root := initTestRepo(t)
+	gitExec(t, root, "init", "-q", "skills/.skillshare-_team.old.dnrfdebdvb94")
+
+	if got, err := NestedRepos(root, filepath.Join(root, "skills")); err != nil || len(got) != 0 {
+		t.Errorf("got %v, %v, want none", got, err)
+	}
+}

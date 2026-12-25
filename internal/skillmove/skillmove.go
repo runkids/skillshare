@@ -70,7 +70,8 @@ type Target struct {
 // EnabledTargets lists the skills targets a move is checked against, in name
 // order. A symlink-mode target links the whole source, so neither its filters
 // nor its naming apply.
-func EnabledTargets(targets map[string]config.TargetConfig) []Target {
+func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) []Target {
+	targets = sync.PerSkillTargets(targets, defaultMode)
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)
@@ -79,7 +80,7 @@ func EnabledTargets(targets map[string]config.TargetConfig) []Target {
 	var out []Target
 	for _, name := range names {
 		target := targets[name]
-		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Mode != "symlink" {
+		if sc := target.SkillsConfig(); sc.IsEnabled() {
 			out = append(out, Target{Name: name, Config: sc})
 		}
 	}
@@ -130,12 +131,25 @@ type Planned struct {
 }
 
 // renames maps each path that moves to where it goes: the root, its skills and
-// whatever carries a record below it, so a literal ignore line or a lock pin
-// naming any of them follows.
+// whatever carries a record below it, so a lock pin naming any of them follows.
 func (p Planned) renames() map[string]string {
 	m := map[string]string{p.From: p.To}
 	for _, s := range p.Skills {
 		m[s.From] = s.To
+	}
+	return m
+}
+
+// ignoreRenames is renames plus the folders between the root and its skills,
+// which a literal ignore line can name too. Only ignore lines may use it: to
+// Reconcile a path in the map is a skill that left, and it drops the config
+// entry of one that is declared there but not installed yet.
+func (p Planned) ignoreRenames() map[string]string {
+	m := p.renames()
+	for _, s := range p.Skills {
+		for from := s.From; from != p.From; from = path.Dir(from) {
+			m[from] = p.To + strings.TrimPrefix(from, p.From)
+		}
 	}
 	return m
 }
@@ -600,7 +614,7 @@ func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher) 
 	if !before.HasRules() {
 		return nil
 	}
-	after := files.matcher(p.renames())
+	after := files.matcher(p.ignoreRenames())
 	var warnings []string
 	for _, s := range p.Skills {
 		if was, now := before.Match(s.From, true), after.Match(s.To, true); was != now {
@@ -668,8 +682,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	}
 
 	pins := map[string]string{} // every old path that follows its root
+	rules := map[string]string{}
 	for _, p := range moved {
 		maps.Copy(pins, p.renames())
+		maps.Copy(rules, p.ignoreRenames())
 		if o.Store != nil {
 			// A record below an installed skill may have no skill of its own.
 			for _, key := range o.Store.KeysUnder(p.From) {
@@ -695,10 +711,19 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	if o.ProjectRoot != "" {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	maps.Copy(rules, pins)
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
-		if out, changed := skillignore.RenamePatterns(string(data), pins); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

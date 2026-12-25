@@ -450,7 +450,7 @@ func TestRelockGitRepo_RefusesLinkOutsideRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = relockGitRepo(filepath.Join(root, "_demo"), locked, InstallOptions{SourceDir: root, SkipAudit: true})
+	err = relockGitRepo(filepath.Join(root, "_demo"), locked, "", InstallOptions{SourceDir: root, SkipAudit: true})
 
 	assertRefused(t, err, filepath.Join(root, "_demo", "skills", "demo", "notes.md"))
 }

@@ -133,6 +133,74 @@ func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
 	}
 }
 
+// The dashboard shows the skills before the session logs are read, then with the counts
+// the last full answer left.
+func TestHandleAnalyze_CachedUsageReadsNoLog(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	claudeDir := filepath.Join(home, ".claude", "skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir})
+	addSkill(t, src, "used")
+	log := filepath.Join(home, ".claude", "projects", "p", "session.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0755)
+	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","timestamp":"`+
+		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
+		filepath.Join(claudeDir, "used")+`"}]}}`+"\n"), 0644)
+	skill := func(query string) analyzeSkillResponse {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze"+query, nil))
+		var resp struct {
+			Targets []analyzeTargetResponse `json:"targets"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.Targets) != 1 || len(resp.Targets[0].Skills) != 1 {
+			t.Fatalf("%q: %s", query, rr.Body.String())
+		}
+		return resp.Targets[0].Skills[0]
+	}
+
+	if got := skill("?usage=cached"); got.Name != "used" || got.Usage != nil {
+		t.Fatalf("before any count: %+v", got)
+	}
+	skill("")
+	if got := skill("?usage=cached"); got.Usage == nil || got.Usage.Count != 1 {
+		t.Fatalf("after a count: usage = %+v", got.Usage)
+	}
+}
+
+// The dashboard shows the first target, and asks twice: targets that cost the same must
+// not trade places between the answers.
+func TestHandleAnalyze_OrdersEqualTargetsByName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	s, src := newTestServerWithTargets(t, map[string]string{
+		"cursor": filepath.Join(home, "cursor"), "claude": filepath.Join(home, "claude"), "windsurf": filepath.Join(home, "windsurf"),
+	})
+	addSkill(t, src, "review")
+
+	for range 20 {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze?usage=cached", nil))
+		var resp struct {
+			Targets []analyzeTargetResponse `json:"targets"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, tgt := range resp.Targets {
+			names = append(names, tgt.Name)
+		}
+		if got := strings.Join(names, " "); got != "claude cursor windsurf" {
+			t.Fatalf("targets = %s", got)
+		}
+	}
+}
+
 // A listing within its limit is not a warning, but the target page still
 // shows how much of the limit it uses.
 func TestHandleAnalyze_ReportsListingUsageWithinTheLimit(t *testing.T) {
