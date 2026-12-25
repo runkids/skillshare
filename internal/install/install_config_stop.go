@@ -14,13 +14,16 @@ type configStop struct {
 	saveErr error
 	halted  bool           // a skill was left out because of it
 	held    chan os.Signal // the signal caught by the latest hold
-	release func()         // ends the latest hold; nil before the first
+	release func()         // ends the current hold; nil without one
 }
 
 // hold catches any unignored interrupt, SIGTERM or hangup. Only the first is
 // held: the signals then act as before, so a second one ends the process.
 // SIGKILL and power loss cannot be caught and leave pending records unsaved.
 func (s *configStop) hold() {
+	if s.release != nil {
+		return
+	}
 	var signals []os.Signal
 	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
 		if !signal.Ignored(sig) { // nohup, trap ''
@@ -52,6 +55,7 @@ func (s *configStop) hold() {
 func (s *configStop) unhold() {
 	if s.release != nil {
 		s.release()
+		s.release = nil
 	}
 }
 

@@ -3,6 +3,7 @@
 package install
 
 import (
+	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -86,6 +87,52 @@ func TestInstallFromConfig_FinishesDespiteSignal(t *testing.T) {
 				t.Error("missing record for three")
 			}
 		})
+	}
+}
+
+// The interrupt lands on the first copy after a full batch was saved.
+func TestInstallFromConfig_InterruptedAfterFullBatch(t *testing.T) {
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
+	for i := range maxPendingRecords + 2 {
+		ctx.skills = append(ctx.skills, localConfigSkill(t, fmt.Sprintf("s%02d", i), cleanSkill))
+	}
+	pipe := filepath.Join(ctx.skills[maxPendingRecords].Source, "asset")
+	if err := syscall.Mkfifo(pipe, 0600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := InstallFromConfig(ctx, InstallOptions{Quiet: true})
+		done <- err
+	}()
+	signalDuringCopy(t, pipe, syscall.SIGINT, done)
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "install interrupted") {
+		t.Fatalf("install error: %v", err)
+	}
+	if got := len(LoadMetadataOrNew(ctx.dir).Entries); got != maxPendingRecords+1 {
+		t.Errorf("records = %d, want %d", got, maxPendingRecords+1)
+	}
+}
+
+type interruptingContext struct{ *declaredInstallContext }
+
+func (c interruptingContext) PostInstallSkills(names []string) error {
+	if len(c.batches) == 0 {
+		_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+		time.Sleep(100 * time.Millisecond)
+	}
+	return c.declaredInstallContext.PostInstallSkills(names)
+}
+
+func TestInstallFromConfig_InterruptedInsideGroup(t *testing.T) {
+	names := make([]string, maxPendingRecords+1)
+	for i := range names {
+		names[i] = fmt.Sprintf("s%02d", i)
+	}
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: remoteConfigSkills(t, names...)}
+	result, err := InstallFromConfig(interruptingContext{ctx}, InstallOptions{Quiet: true})
+	if err == nil || !strings.Contains(err.Error(), "install interrupted") || result.Installed != maxPendingRecords {
+		t.Fatalf("installed %d, error: %v", result.Installed, err)
 	}
 }
 

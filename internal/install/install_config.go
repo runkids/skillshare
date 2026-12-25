@@ -400,7 +400,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
-	// Catch signals only while a batch is pending. Finish the current
+	// Catch signals from the first pending record on. Finish the current
 	// copy before saving so a retry won't skip a partially copied skill.
 	var stop configStop
 	defer stop.unhold()
@@ -422,8 +422,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		stop.unhold()
 	}
 	flushFull := func() {
-		if len(writes) >= maxPendingRecords {
-			flush()
+		if len(writes) < maxPendingRecords {
+			return
+		}
+		flush()
+		if stop.err() == nil {
+			stop.hold() // the next copy starts right away
 		}
 	}
 
@@ -536,7 +540,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun {
+	// Global records are also the list of skills to install. Reconcile would
+	// drop those of skills left out here, so wait for an install that has all.
+	leftOut := ctx.Mode() == "global" && (stop.halted || len(result.FailedSkills) > 0)
+	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !leftOut {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}
