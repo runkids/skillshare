@@ -1182,22 +1182,37 @@ func TestAuthEnvForRepo_ConfiguredProviderOrigins(t *testing.T) {
 	}
 }
 
-// No status shows a personal override, so force must not replace it unasked.
-func TestFirstPull_ForceKeepsALocalOverride(t *testing.T) {
-	remote := createBareRemoteWithBranch(t, "main", map[string]string{"skills/.skillignore.local": "theirs\n"})
-	repo := initTestRepo(t)
-	runGit(t, repo, "remote", "add", "origin", remote)
-	local := filepath.Join(repo, "skills", ".skillignore.local")
-	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(local, []byte("mine\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+// No status shows a personal override, so a first pull must not replace it unasked.
+func TestFirstPull_KeepsALocalOverride(t *testing.T) {
+	for name, tc := range map[string]struct{ force, ignored bool }{
+		"force":          {force: true},
+		"ignored":        {ignored: true},
+		"ignored, force": {force: true, ignored: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			remote := createBareRemoteWithBranch(t, "main", map[string]string{"skills/.skillignore.local": "theirs\n"})
+			repo := initTestRepo(t)
+			runGit(t, repo, "remote", "add", "origin", remote)
+			local := filepath.Join(repo, "skills", ".skillignore.local")
+			if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(local, []byte("mine\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.ignored {
+				if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".skillignore.local\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				runGit(t, repo, "add", ".gitignore")
+				runGit(t, repo, "commit", "-m", "ignore")
+			}
 
-	_, err := FirstPull(repo, true, install.ParseOptions{})
+			_, err := FirstPull(repo, tc.force, install.ParseOptions{})
 
-	if got, _ := os.ReadFile(local); err == nil || string(got) != "mine\n" {
-		t.Errorf("err = %v, file = %q", err, got)
+			if got, _ := os.ReadFile(local); err == nil || string(got) != "mine\n" {
+				t.Errorf("err = %v, file = %q", err, got)
+			}
+		})
 	}
 }

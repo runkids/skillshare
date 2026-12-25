@@ -34,8 +34,12 @@ func untrackedLeftovers(dir, skills string) []string {
 // machine. They get no .gitignore rule, because a merge replaces an ignored file
 // without asking when another machine did commit one.
 func untrackedOverrides(dir string) []string {
-	cmd := gitenv.Command("ls-files", "-z", "--others", "--exclude-standard", "--",
-		":(top,glob)**/.skillignore.local", ":(top,glob)**/.agentignore.local")
+	return listOverrides(dir, "--others", "--exclude-standard")
+}
+
+func listOverrides(dir string, which ...string) []string {
+	args := append([]string{"ls-files", "-z"}, which...)
+	cmd := gitenv.Command(append(args, "--", ":(top,glob)**/.skillignore.local", ":(top,glob)**/.agentignore.local")...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
