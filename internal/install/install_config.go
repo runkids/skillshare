@@ -255,12 +255,25 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Classify skills: tracked / plain (groupable vs singles) ──
 	var tracked, plain []configSkillEntry
 
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Mark those before anything is installed, so that a
+	// process killed at any point leaves the rest listed.
+	skills := ctx.ConfigSkills()
+	handled := make(map[string]bool, len(skills)) // whether the user declined the skill
+	for _, skill := range skills {
+		handled[skill.FullName()] = false
+	}
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	store := LoadMetadataOrNew(sourcePath)
 	moved := 0
 	sources := map[string]string{}
-	declined := false            // the answer to the last audit question
-	handled := map[string]bool{} // whether the user declined the skill
-	refused := false             // the user declined some skill
+	declined := false // the answer to the last audit question
+	refused := false  // the user declined some skill
 	fail := func(name string, err error) {
 		if declined {
 			handled[name], refused = true, true
@@ -278,14 +291,14 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.Failures = append(result.Failures, SkillFailure{Name: name, Err: err})
 	}
 
-	for _, skill := range ctx.ConfigSkills() {
+	for _, skill := range skills {
 		_, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
 		}
 
 		displayName := skill.FullName()
-		sources[displayName], handled[displayName] = skill.Source, false
+		sources[displayName] = skill.Source
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
@@ -370,15 +383,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			tracked = append(tracked, configSkillEntry{dto: skill, fresh: fresh})
 		} else {
 			plain = append(plain, configSkillEntry{dto: skill, source: source, relock: relock, fresh: fresh})
-		}
-	}
-
-	// Reconcile, here or in a later command, takes a recorded skill without a
-	// folder as removed. Mark those before anything is installed, so that a
-	// process killed at any point leaves the rest listed.
-	if !opts.DryRun {
-		if err := markNotInstalled(sourcePath, handled); err != nil {
-			return result, err
 		}
 	}
 

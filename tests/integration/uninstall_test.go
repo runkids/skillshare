@@ -1270,6 +1270,34 @@ func TestUninstallProject_FreshCloneWithoutSkillsFolder(t *testing.T) {
 	}
 }
 
+// A skills folder on a drive that is not mounted may still hold the skills.
+func TestUninstallProject_UnavailableSkillsFolderKeepsConfig(t *testing.T) {
+	const declared = "targets: [claude]\nskills:\n  - name: web\n    source: https://example.com/web\n" +
+		"  - name: _team\n    source: https://example.com/team.git\n    tracked: true\n"
+	for _, name := range []string{"web", "_team"} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			configFile := filepath.Join(root, ".skillshare", "config.yaml")
+			sb.WriteFile(configFile, declared)
+			source := filepath.Join(root, ".skillshare", "skills")
+			if err := os.RemoveAll(source); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(sb.Root, "unmounted"), source); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+
+			sb.RunCLIInDir(root, "uninstall", name, "-p", "--force").AssertFailure(t)
+
+			if got := sb.ReadFile(configFile); got != declared {
+				t.Errorf("config changed:\n%s", got)
+			}
+		})
+	}
+}
+
 // Naming a folder must leave no record of a repo the same name could mean.
 func TestUninstallProject_FolderBesideDeclaredRepo(t *testing.T) {
 	sb := testutil.NewSandbox(t)

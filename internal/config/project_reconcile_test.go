@@ -815,8 +815,8 @@ func TestAdoptMovedProjectSkills_ClearsNotInstalled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if install.LoadMetadataOrNew(source).Get("back").NotInstalled {
-		t.Error("back is still marked as not installed")
+	if entry := install.LoadMetadataOrNew(source).Get("back"); entry == nil || entry.NotInstalled {
+		t.Errorf("back = %+v, want a record without a mark", entry)
 	}
 }
 
