@@ -185,7 +185,7 @@ func TestReconcileProjectSkills_AddsToConfigSkills(t *testing.T) {
 	store := install.NewMetadataStore()
 	store.Set("new-skill", &install.MetadataEntry{Source: "github.com/user/repo"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
@@ -744,7 +744,7 @@ func TestReconcileProjectSkills_KeepsDeclaredSkillsNotInstalledHere(t *testing.T
 	store := install.NewMetadataStore()
 	store.Set("added", &install.MetadataEntry{Source: "github.com/user/added"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
@@ -776,6 +776,86 @@ func TestTrackProjectLock_KeepsAPinWrittenMeanwhile(t *testing.T) {
 	}
 	if lock, err := install.LoadLock(lockDir); err != nil || lock.Skills["grp/behind"] != pin {
 		t.Errorf("lock = %+v (%v), want %+v", lock, err, pin)
+	}
+}
+
+// A skill that the config does not declare stays out of it when a command moves
+// or removes another one. The command's own skill keeps its entry.
+func TestReconcileProject_LeavesUndeclaredSkillsOut(t *testing.T) {
+	for name, tt := range map[string]struct {
+		run  func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error
+		want []string
+	}{
+		"uninstall": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir)
+		}, []string{"declared"}},
+		"restore": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir, "tools")
+		}, []string{"declared", "tools/left"}},
+		"move declared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "declared", "new/declared")
+		}, []string{"new/declared"}},
+		"move undeclared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "tools/left", "new/left")
+		}, []string{"declared"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, ".skillshare", "skills")
+			store := install.NewMetadataStore()
+			for _, path := range []string{"declared", "tools/left"} {
+				if err := os.MkdirAll(filepath.Join(dir, path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, path, "SKILL.md"), []byte("# x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				entry := &install.MetadataEntry{Source: "github.com/acme/" + path}
+				if d := filepath.Dir(path); d != "." {
+					entry.Group = d
+				}
+				store.Set(path, entry)
+			}
+			cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "declared", Source: "github.com/acme/declared"}}}
+			if err := tt.run(root, cfg, store, dir); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, s := range cfg.Skills {
+				got = append(got, s.FullName())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("declared = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func moveInProject(t *testing.T, root string, cfg *ProjectConfig, store *install.MetadataStore, dir, from, to string) error {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, to)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, from), filepath.Join(dir, to)); err != nil {
+		t.Fatal(err)
+	}
+	entry := store.Get(from)
+	store.Remove(from)
+	entry.Group = filepath.Dir(to)
+	store.Set(to, entry)
+	return ReconcileProjectMove(root, cfg, store, dir, map[string]string{from: to})
+}
+
+func TestUndeclaredProjectSkills_OnlyInstalledOnes(t *testing.T) {
+	dir := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("here", &install.MetadataEntry{Source: "github.com/acme/here"})
+	store.Set("gone", &install.MetadataEntry{Source: "github.com/acme/gone"})
+	if err := os.Mkdir(filepath.Join(dir, "here"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := UndeclaredProjectSkills(&ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
+		t.Errorf("undeclared = %v, want only the skill that is there", got)
 	}
 }
 

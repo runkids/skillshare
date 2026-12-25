@@ -306,6 +306,18 @@ func MigrateToSource(targetPath, sourcePath string, ignorePatterns []string, for
 	return nil
 }
 
+// CheckFolderSwitch returns the error that stops a sync, without force, from
+// replacing the target's own folder with a link to the source. It changes nothing.
+func CheckFolderSwitch(targetPath, sourcePath string, ignorePatterns []string) error {
+	if _, err := os.Stat(sourcePath); err != nil {
+		return fmt.Errorf("cannot read the source folder: %w", err)
+	}
+	if err := checkSourceApart(targetPath, sourcePath, true); err != nil {
+		return err
+	}
+	return MigrateToSource(targetPath, sourcePath, ignorePatterns, false, true)
+}
+
 // resolveLinkRoot resolves an operation root like filepath.EvalSymlinks, but a
 // root that is itself a link is first replaced by its physical target: since
 // Go 1.23 EvalSymlinks leaves a Windows junction in place, and walking the

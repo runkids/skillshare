@@ -198,3 +198,43 @@ it('shows file coverage for a clean resource as well as the summary', () => {
   expect(screen.getByText('partial')).toBeInTheDocument();
   expect(screen.getAllByText('2 files skipped (1 binary, 1 oversized)')).toHaveLength(2);
 });
+
+it('offers Ignore rule only for findings that have a rule to turn off', () => {
+  const findings = ['ssrf-metadata', 'content-tampered', 'low-analyzability'].map((ruleId) => ({
+    severity: 'HIGH' as const,
+    pattern: ruleId,
+    ruleId,
+    message: ruleId,
+    file: 'SKILL.md',
+    line: 1,
+    snippet: '',
+  }));
+  renderAudit({
+    results: [
+      {
+        skillName: 'review',
+        findings,
+        riskScore: 50,
+        riskLabel: 'high',
+        threshold: 'CRITICAL',
+        isBlocked: false,
+      },
+    ],
+    summary: {
+      total: 1,
+      passed: 0,
+      warning: 1,
+      failed: 0,
+      critical: 0,
+      high: 3,
+      medium: 0,
+      low: 0,
+      info: 0,
+      threshold: 'CRITICAL',
+      riskScore: 50,
+      riskLabel: 'high',
+    },
+  });
+  expect(screen.getAllByText('content-tampered').length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('button', { name: 'Ignore rule' })).toHaveLength(1);
+});

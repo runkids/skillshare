@@ -202,6 +202,31 @@ describe('resourceGroups', () => {
     ]);
   });
 
+  it('says an agents folder waits for its link, or is kept because it holds local files', () => {
+    const row = (action: string, reason: string) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [{ skill: '(entire directory)', action, reason, kind: 'agent' }],
+          },
+        ],
+        [{ ...target('claude'), agentPath: '/home/claude/agents' }],
+        new Set(['agent']),
+        false,
+      ).groups[0].rows[0];
+    expect(row('link', 'still a folder of its own, not a link to the source')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.folder',
+      counts: true,
+    });
+    expect(row('skip', 'local copy (sync --force to replace)')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.kept',
+      counts: false,
+    });
+  });
+
   it('treats a target with only local items as in sync', () => {
     expect(
       resourceGroups(diff, [target('claude'), target('codex')], new Set(['skill', 'agent']), false)
@@ -905,6 +930,17 @@ describe('failureExplanation', () => {
       vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
       await runSync({ resources: null, extras: false, mcp: null, hooks, force: false });
       expect(hooksApi.configure).toHaveBeenCalledWith({}, 'h2', true);
+    });
+
+    it('returns what the hooks sync warned about', async () => {
+      vi.mocked(hooksApi.preview).mockResolvedValue(hooks);
+      vi.mocked(hooksApi.configure).mockResolvedValue({
+        plan: { ...hooks, warnings: ['trust again'] },
+        applied: [],
+        backupIds: [],
+      });
+      const run = { resources: null, extras: false, mcp: null, hooks, force: false } as const;
+      expect((await runSync(run)).hookWarnings).toEqual(['trust again']);
     });
 
     it('applies nothing when the hooks plan moved since it was reviewed', async () => {
