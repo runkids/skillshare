@@ -180,10 +180,13 @@ func FollowRepairedSources(projectRoot string, cfg *ProjectConfig, before, store
 
 // ForgetProjectSkills drops the config entries and lock pins of uninstalled
 // skills, so a later `install -p`, here or on a teammate's machine, does not
-// bring them back. A name is a skill, or a group folder with every skill
-// below it.
-func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed []string) error {
+// bring them back. A name in removed is a skill, or a group folder with every
+// skill below it. A name in records had no folder and stands for itself alone.
+func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed, records []string) error {
 	gone := func(name string) bool {
+		if slices.Contains(records, name) {
+			return true
+		}
 		for _, r := range removed {
 			if name == r || strings.HasPrefix(name, r+"/") {
 				return true
@@ -240,6 +243,11 @@ func AdoptMovedProjectSkills(projectRoot string, projectCfg *ProjectConfig, stor
 func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, named []string, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeManifest bool) error {
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
+	}
+	if store.ClearInstalledMarks(sourcePath) {
+		if err := store.Save(sourcePath); err != nil {
+			return err
+		}
 	}
 	if !prune && !anyRecordGone(sourcePath, store) {
 		return nil
@@ -310,6 +318,8 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 		gone[old] = true
 	}
 	if prune && !result.incomplete {
+		// A record the config no longer lists must not declare the skill again.
+		keepNotInstalled(store, result.live, func(rel string) bool { _, ok := declared[rel]; return ok })
 		for _, key := range store.List() {
 			if !result.live[key] {
 				gone[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true

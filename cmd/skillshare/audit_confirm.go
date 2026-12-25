@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"skillshare/internal/audit"
@@ -48,6 +49,9 @@ func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, na
 // never stands in for the user. Tests replace it.
 var canAsk = runningInInteractiveTTY
 
+// askConfirm asks an audit question. Tests replace it.
+var askConfirm = ui.Confirm
+
 // interactiveAuditConfirm is install.InstallOptions.AuditConfirm for a command
 // that may ask: it lists the findings, then asks question. It returns nil
 // without a terminal or with --json, so the audit blocks as it always has. A
@@ -62,7 +66,10 @@ func interactiveAuditConfirm(jsonOutput bool, question, nothingWas string) func(
 		var err error
 		ui.WithLivePaused(func() {
 			printBlockingFindings(g.Audit, g.AcceptedSkipped, g.Threshold, g.Name)
-			apply, err = ui.ConfirmAction(question, false)
+			apply, err = askConfirm(question, false)
+			if errors.Is(err, ui.ErrCancelled) {
+				g.Unanswered, err = true, nil
+			}
 			if err == nil && !apply {
 				ui.Cancelled(nothingWas)
 			}
