@@ -347,3 +347,44 @@ func TestPush_NewSkillWhateverGitShows(t *testing.T) {
 		t.Errorf("the remote holds %q (%v), want the new skill", out, err)
 	}
 }
+
+// Regression for #1552: push committed the personal overrides, so they applied
+// on every machine.
+func TestPush_LeavesLocalOverridesOut(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	remote, other := filepath.Join(sb.Root, "remote.git"), filepath.Join(sb.Root, "other")
+	run(t, sb.Root, "git", "init", "--bare", remote)
+	sb.WriteFile(filepath.Join(sb.SourcePath, "wip", "SKILL.md"), "# WIP")
+	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), "wip\n")
+	initGitRepo(t, sb.SourcePath)
+	run(t, sb.SourcePath, "git", "remote", "add", "origin", remote)
+	run(t, sb.SourcePath, "git", "push", "-u", "origin", "HEAD")
+
+	local := filepath.Join(sb.SourcePath, ".skillignore.local")
+	sb.WriteFile(local, "!wip\n")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "two", "SKILL.md"), "# Two")
+	preview := sb.RunCLI("push", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputNotContains(t, ".skillignore.local")
+	sb.RunCLI("push").AssertSuccess(t)
+
+	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
+	cmd.Dir = remote
+	out, err := cmd.Output()
+	if err != nil || strings.Contains(string(out), ".skillignore.local") || !strings.Contains(string(out), "two/SKILL.md") {
+		t.Errorf("the remote holds %q (%v)", out, err)
+	}
+
+	// Another machine did commit its own: pull must not replace this one.
+	run(t, sb.Root, "git", "clone", remote, other)
+	sb.WriteFile(filepath.Join(other, ".skillignore.local"), "theirs\n")
+	run(t, other, "git", "add", "-A")
+	run(t, other, "git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-m", "theirs")
+	run(t, other, "git", "push")
+	sb.RunCLI("pull").AssertFailure(t)
+	if got := sb.ReadFile(local); got != "!wip\n" {
+		t.Errorf("the local file changed: %q", got)
+	}
+}
