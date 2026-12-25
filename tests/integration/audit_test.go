@@ -1517,6 +1517,35 @@ func TestAuditRules_Init(t *testing.T) {
 	}
 }
 
+// Regression for #1811.
+func TestAuditRules_RefusesWhatHasNoEffect(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("fine", map[string]string{"SKILL.md": "---\nname: fine\n---\n# Fine"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	for _, args := range [][]string{
+		{"severity", "tier-interpreter", "high"},
+		{"severity", "no-such-rule", "high"},
+		{"severity", "--pattern", "destructive-command", "critical"},
+		{"disable", "no-such-rule"},
+		{"disable", "--pattern", "destructive-command"},
+	} {
+		sb.RunCLI(append([]string{"audit", "rules", "-g"}, args...)...).AssertFailure(t)
+	}
+	sb.RunCLI("audit", "-g").AssertSuccess(t)
+
+	// A check without a rule of its own can still be turned off.
+	sb.WriteFile(filepath.Join(sb.SourcePath, "fine", "helper.pyc"), "\xcb\x0d\x0d\x0a"+strings.Repeat("\x00", 28))
+	if out := sb.RunCLI("audit", "-g", "--format", "json", "--no-tui").Output(); !strings.Contains(out, "python-bytecode") {
+		t.Fatalf("the scan does not report python-bytecode:\n%s", out)
+	}
+	sb.RunCLI("audit", "rules", "-g", "disable", "python-bytecode").AssertSuccess(t)
+	if out := sb.RunCLI("audit", "-g", "--format", "json", "--no-tui").Output(); strings.Contains(out, "python-bytecode") {
+		t.Errorf("python-bytecode is still reported after disabling it:\n%s", out)
+	}
+}
+
 // Regression for #1810: when nothing could be scanned the reports still said
 // CLEAN, or held no results and no error.
 func TestAudit_ReportsSayWhatWasNotScanned(t *testing.T) {
