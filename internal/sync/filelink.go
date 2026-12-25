@@ -82,10 +82,13 @@ func (t *copyTracker) owns(rel string) bool {
 	return err == nil && h == sum
 }
 
+// record remembers rel's current content. New content drops the source it was
+// converted from; a transform records its source again right after.
 func (t *copyTracker) record(rel string) {
 	key := filepath.ToSlash(rel)
 	if h, err := utils.FileHash(filepath.Join(t.dir, rel)); err == nil && t.m.Managed[key] != h {
 		t.m.Managed[key] = h
+		delete(t.m.Sources, key)
 		t.changed = true
 	}
 }
@@ -129,6 +132,13 @@ func (t *copyTracker) convertedMatches(rel, srcPath string) bool {
 	}
 	h, err := utils.FileHash(srcPath)
 	return err == nil && h == sum
+}
+
+// ConvertedFileMatches returns a func that tells whether the converted file rel
+// in targetDir and its source are both unchanged since sync. The manifest is
+// read once, here.
+func ConvertedFileMatches(targetDir string) func(rel, srcPath string) bool {
+	return loadCopyTracker(targetDir).convertedMatches
 }
 
 func (t *copyTracker) forget(rel string) {

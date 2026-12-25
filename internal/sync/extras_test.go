@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -1253,6 +1254,40 @@ func TestCheckSyncStatus_FallbackCopyThenExtension(t *testing.T) {
 	result, err = syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
 	if err != nil || result.Skipped != 1 {
 		t.Fatalf("conversion: %+v, %v", result, err)
+	}
+	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
+		t.Errorf("status = %s, want drift", got)
+	}
+}
+
+func TestCheckSyncStatus_FlattenConvertedCopy(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"sub/notes.md": "Take notes."})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	if result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: true}, spec, ExtraSyncOptions{}); err != nil || result.Synced != 1 {
+		t.Fatalf("sync: %+v, %v", result, err)
+	}
+	if got := CheckSyncStatus([]string{filepath.Join("sub", "notes.md")}, src, tgt, "copy", true, spec); got != "synced" {
+		t.Errorf("status = %s, want synced", got)
+	}
+}
+
+// An agent copied over a converted file leaves the extra's file unsynced, though
+// the extra's source has not changed since the conversion.
+func TestCheckSyncStatus_PlainCopyOverConvertedFile(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"notes.md": "Take notes."})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	if result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil || result.Synced != 1 {
+		t.Fatalf("sync: %+v, %v", result, err)
+	}
+	agentSrc := t.TempDir()
+	agentFile := filepath.Join(agentSrc, "notes.md")
+	mustWrite(t, agentFile, "agent")
+	agents := []resource.DiscoveredResource{{Name: "notes", FlatName: "notes.md", RelPath: "notes.md", AbsPath: agentFile}}
+	if _, err := SyncAgents(agents, agentSrc, tgt, "copy", false, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, filepath.Join(tgt, "notes.md")); got != "agent" {
+		t.Fatalf("file = %q, want the agent's copy", got)
 	}
 	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
 		t.Errorf("status = %s, want drift", got)

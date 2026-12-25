@@ -693,6 +693,13 @@ func TestHandleExtrasSync_AppliesExtension(t *testing.T) {
 		if len(resp.Extras) != 1 || len(resp.Extras[0].Targets) != 1 || resp.Extras[0].Targets[0].Status != want {
 			t.Errorf("expected status %q, got %s", want, rr.Body.String())
 		}
+		rr = serveExtras(s, http.MethodGet, "/api/extras/diff", "")
+		diff := decodeBody[struct {
+			Extras []extrasDiffEntry `json:"extras"`
+		}](t, rr)
+		if len(diff.Extras) != 1 || diff.Extras[0].Synced != (want == "synced") {
+			t.Errorf("expected the diff to agree with status %q, got %s", want, rr.Body.String())
+		}
 	}
 	checkStatus("synced")
 	if err := os.WriteFile(filepath.Join(targetDir, "api-architect.toml"), []byte("edited"), 0644); err != nil {
@@ -1024,7 +1031,7 @@ func TestBuildExtrasDiffItems_SymlinkModeFolderWithOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "symlink", false, "")
+	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "symlink", false, nil)
 	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "holds files skillshare did not place"}}
 	if !reflect.DeepEqual(items, want) {
 		t.Errorf("got %+v, want %+v", items, want)
@@ -1038,7 +1045,7 @@ func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"a.md", "b.md"}, sourceDir, targetDir, "symlink", false, "")
+	items := buildExtrasDiffItems([]string{"a.md", "b.md"}, sourceDir, targetDir, "symlink", false, nil)
 	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked elsewhere"}}
 	if !reflect.DeepEqual(items, want) {
 		t.Errorf("got %+v, want %+v", items, want)
@@ -1055,7 +1062,7 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, targetDir, "copy", false, "")
+	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, targetDir, "copy", false, nil)
 	if len(items) != 1 {
 		t.Fatalf("expected one diff item, got %+v", items)
 	}
