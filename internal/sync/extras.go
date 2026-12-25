@@ -18,7 +18,7 @@ import (
 // ExtraResult holds the result of an extras sync operation.
 type ExtraResult struct {
 	Preserved    int           // Skipped files whose identical local content was kept
-	Shadowed     int           // Skipped files whose flattened name another file took; force does not help
+	Explained    int           // Skipped files a warning names; force does not help
 	Synced       int           // Files synced (new + already correct)
 	Skipped      int           // Files skipped (local conflict, no --force)
 	Pruned       int           // Orphan files removed
@@ -176,7 +176,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			base := filepath.Base(rel)
 			if prev, ok := seen[base]; ok {
 				result.Skipped++
-				result.Shadowed++
+				result.Explained++
 				result.Warnings = append(result.Warnings,
 					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
 				continue
@@ -491,7 +491,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			base := filepath.Base(rel)
 			if prev, exists := seen[base]; exists {
 				result.Skipped++
-				result.Shadowed++
+				result.Explained++
 				result.Warnings = append(result.Warnings,
 					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
 				continue
@@ -500,6 +500,14 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			tgtRel = base
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
+		// A link to the folder at the target itself is up to date.
+		if info, err := os.Stat(srcFile); mode == "copy" && err == nil && info.IsDir() && !HoldsSource(tgtFile, srcFile) {
+			result.Skipped++
+			result.Explained++
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("%s skipped: a link to a folder is not copied; use merge mode, or a real folder in the source", rel))
+			continue
+		}
 		if left && dryRun {
 			result.Synced++
 			continue
@@ -652,6 +660,8 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 		}
 	case "copy":
 		if err := copyFile(srcFile, tgtFile); err != nil {
+			// Half a file would pass for the user's own on the next sync.
+			os.Remove(tgtFile)
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {

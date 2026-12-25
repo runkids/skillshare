@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | モード | 動作 |
 |------|----------|
 | `merge`（デフォルト） | Target から Source へのファイルごとのシンボリックリンク |
-| `copy` | ファイルごとのコピー |
+| `copy` | ファイルごとのコピー。Source 内のフォルダーへのリンクは警告を出してスキップします |
 | `symlink` | ディレクトリ全体のシンボリックリンク |
 | `import` | [単一ファイルの Extras](#single-file-extras) のみ: Target のファイル内の `@<source file>` 行 |
 

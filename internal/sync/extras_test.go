@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -146,6 +147,83 @@ func TestSyncExtra_CopyMode(t *testing.T) {
 	}
 	if string(content) != "hello world" {
 		t.Errorf("expected 'hello world', got %q", string(content))
+	}
+}
+
+// Regression for #2035: a link to a folder in the source left an empty file in
+// the target, which later syncs kept as the user's own.
+func TestSyncExtra_CopyModeSkipsALinkToAFolder(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(srcDir, "shared")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	for _, opts := range []ExtraSyncOptions{{DryRun: true}, {}, {Force: true}} {
+		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors) != 0 || result.Synced != 1 || result.Skipped != 1 || result.Explained != 1 {
+			t.Errorf("%+v: got %+v, want a.md synced and shared skipped", opts, result)
+		}
+		if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "shared skipped") {
+			t.Errorf("%+v: warnings = %v, want one that names shared", opts, result.Warnings)
+		}
+		if _, err := os.Lstat(filepath.Join(tgtDir, "shared")); !os.IsNotExist(err) {
+			t.Errorf("left something for the linked folder: %v", err)
+		}
+	}
+	if data, _ := os.ReadFile(filepath.Join(tgtDir, "a.md")); string(data) != "a" {
+		t.Errorf("a.md = %q", data)
+	}
+}
+
+// A skipped link does not take the name from a file that flatten puts there.
+func TestSyncExtra_FlattenCopiesAFileNamedLikeASkippedLink(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"b/note": "b", "a/other": "a"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(srcDir, "a", "note")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{Mode: "copy", Flatten: true}, nil, ExtraSyncOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Synced != 2 || len(result.Warnings) != 1 {
+		t.Errorf("got %+v, want two files and one warning", result)
+	}
+	if data, _ := os.ReadFile(filepath.Join(tgtDir, "note")); string(data) != "b" {
+		t.Errorf("note = %q, want the file from b", data)
+	}
+	// extras remove --prune takes the copy for its own again.
+	managed, changed, err := ManagedExtraTargetFiles(config.ExtraTargetConfig{Mode: "copy", Flatten: true}, srcDir, tgtDir, "")
+	if err != nil || !managed["note"] || len(changed) != 0 {
+		t.Errorf("managed = %v, changed = %v (%v), want note managed", managed, changed, err)
+	}
+}
+
+// The source can link to a folder the user keeps at the target itself.
+func TestSyncExtra_CopyModeKeepsTheFolderTheSourceLinksTo(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	own := filepath.Join(tgtDir, "shared", "rule.md")
+	if err := os.MkdirAll(filepath.Dir(own), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(own), filepath.Join(srcDir, "shared")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	for _, opts := range []ExtraSyncOptions{{}, {Force: true}} {
+		result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, nil, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors)+len(result.Warnings) != 0 || result.Synced != 2 || result.Skipped != 0 {
+			t.Errorf("%+v: got %+v, want both up to date", opts, result)
+		}
+		if data, _ := os.ReadFile(own); string(data) != "mine" {
+			t.Errorf("rule.md = %q", data)
+		}
 	}
 }
 

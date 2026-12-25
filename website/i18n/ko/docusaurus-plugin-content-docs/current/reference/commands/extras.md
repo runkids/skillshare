@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (기본값) | target에서 source로의 파일별 symlink |
-| `copy` | 파일별 복사 |
+| `copy` | 파일별 복사. source 안의 폴더 링크는 경고와 함께 건너뜁니다 |
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
 
