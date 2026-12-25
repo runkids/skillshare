@@ -471,6 +471,9 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 
 			result.AssertSuccess(t)
 			result.AssertAnyOutputContains(t, "not in config.yaml: tools")
+			if !tc.suggested {
+				result.AssertAnyOutputContains(t, "tools also holds other skills")
+			}
 			if got := strings.Contains(result.Stdout+result.Stderr, "skillshare uninstall tools"); got != tc.suggested {
 				t.Errorf("uninstall suggested = %v, want %v:\n%s", got, tc.suggested, result.Stdout+result.Stderr)
 			}
@@ -499,6 +502,15 @@ func TestInstallProject_AgentDoesNotDeclareASkillAgain(t *testing.T) {
 	if got := sb.ReadFile(config); strings.Contains(got, "source:") {
 		t.Errorf("the removed skill was declared again:\n%s", got)
 	}
+
+	// Nor does an agent that comes with other skills, also when it is there already.
+	sb.WriteFile(filepath.Join(agents, "skills", "other", "SKILL.md"), "---\nname: other\n---\n")
+	run(t, agents, "git", "add", "-A")
+	run(t, agents, "git", "commit", "-m", "a skill")
+	sb.RunCLIInDir(project, "install", "file://"+agents, "--all", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(config); strings.Contains(got, "name: helper") || !strings.Contains(got, "name: other") {
+		t.Errorf("want only other declared:\n%s", got)
+	}
 }
 
 // v0.16 to v0.18 listed a project's skills in registry.yaml. Upgrading keeps them
@@ -517,8 +529,9 @@ func TestInstallProject_KeepsTheSkillsOfAnOldRegistry(t *testing.T) {
 			}
 			initGitRepo(t, repo)
 			source := "file://" + repo + "//"
-			sb.WriteFile(filepath.Join(project, ".skillshare", "registry.yaml"),
-				"skills:\n  - name: one\n    source: "+source+"one\n  - name: two\n    source: "+source+"two\n")
+			registry := filepath.Join(project, ".skillshare", "registry.yaml")
+			listed := "skills:\n  - name: one\n    source: " + source + "one\n  - name: two\n    source: " + source + "two\n"
+			sb.WriteFile(registry, listed)
 			want := []string{"name: one", "name: two"}
 			args := []string{first, "-p"}
 			if first == "uninstall" {
@@ -538,6 +551,14 @@ func TestInstallProject_KeepsTheSkillsOfAnOldRegistry(t *testing.T) {
 				if !strings.Contains(config, name) {
 					t.Errorf("%s is not declared:\n%s", name, config)
 				}
+			}
+
+			// The file comes back with an old commit: what was uninstalled stays away.
+			sb.RunCLIInDir(project, "uninstall", "one", "-p", "--force").AssertSuccess(t)
+			sb.WriteFile(registry, listed)
+			sb.RunCLIInDir(project, "list", "-p").AssertSuccess(t)
+			if config := sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml")); strings.Contains(config, "name: one") {
+				t.Errorf("one was declared again:\n%s", config)
 			}
 		})
 	}

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
@@ -459,7 +459,7 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	// Persist migrated format if the skills were in registry.yaml, or if any
 	// target had legacy flat fields.
 	// UnmarshalYAML sets wasMigrated on each entry it migrated.
-	migrated := cfg.adoptRegistry(filepath.Dir(path))
+	migrated := cfg.adoptRegistry(projectRoot)
 	for _, t := range cfg.Targets {
 		if t.wasMigrated {
 			migrated = true
@@ -495,22 +495,24 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 }
 
 // adoptRegistry declares the skills that v0.16 to v0.18 listed in registry.yaml
-// beside the project config. Loading the install records deletes that file, and
-// a skill that config.yaml does not declare counts as removed by a teammate.
-func (c *ProjectConfig) adoptRegistry(dir string) (adopted bool) {
-	reg, err := LoadRegistry(dir)
+// beside the project config, because a skill that config.yaml does not declare
+// counts as removed by a teammate. The file is the list only until its entries
+// are in the install records: one that is there later, such as from an old
+// commit, must not bring back what was uninstalled.
+func (c *ProjectConfig) adoptRegistry(projectRoot string) (adopted bool) {
+	if len(c.Skills) > 0 {
+		return false
+	}
+	store, legacy, err := install.ReadMetadata(c.EffectiveSkillsSource(projectRoot))
+	if err != nil || (!legacy && !store.RegistryPending) {
+		return false
+	}
+	reg, err := LoadRegistry(ProjectDir(projectRoot))
 	if err != nil {
 		return false // may be the user's own file of that name
 	}
-	for _, skill := range reg.Skills {
-		if !slices.ContainsFunc(c.Skills, func(s SkillEntry) bool {
-			return s.EffectiveKind() == skill.EffectiveKind() && s.FullName() == skill.FullName()
-		}) {
-			c.Skills = append(c.Skills, skill)
-			adopted = true
-		}
-	}
-	return adopted
+	c.Skills = reg.Skills
+	return len(reg.Skills) > 0
 }
 
 // slashPaths respells the relative and ~ paths of c with /, so a config edited on
