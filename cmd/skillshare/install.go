@@ -415,6 +415,7 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 		return nil, fmt.Errorf("invalid source in metadata: %w", err)
 	}
 
+	source.ApplyRecordedBranch(entry.Branch)
 	source.Name = skillPath
 	return source, nil
 }
@@ -433,7 +434,7 @@ func useRecordedFolder(source *install.Source, opts *install.InstallOptions) {
 // installedSkillPath returns the recorded path that name stands for: the path
 // itself, or the only installed skill in a folder with that name.
 func installedSkillPath(store *install.MetadataStore, name string) (string, error) {
-	name = strings.Trim(filepath.ToSlash(name), "/")
+	name = strings.TrimRight(filepath.ToSlash(name), "/")
 	if store.GetByPath(name) != nil || strings.Contains(name, "/") {
 		return name, nil
 	}
@@ -450,27 +451,57 @@ func installedSkillPath(store *install.MetadataStore, name string) (string, erro
 		return found[0], nil
 	}
 	sort.Strings(found)
-	return "", fmt.Errorf("'%s' matches several installed skills: %s", name, strings.Join(found, ", "))
+	return "", fmt.Errorf("'%s' matches several installed skills: %s; update one with: skillshare install %s --update", name, strings.Join(found, ", "), found[0])
+}
+
+// checkUpdateFolder refuses a GitHub shorthand whose last part is the name of a
+// skill installed in another folder: tols/docx, when tools/docx was meant, would
+// bring in someone else's repo. A skill that came from that repo is no mistake.
+func checkUpdateFolder(store *install.MetadataStore, sourceArg string, source *install.Source) error {
+	dir, name, ok := strings.Cut(strings.TrimRight(sourceArg, "/"), "/")
+	if !ok || dir == "" || strings.ContainsAny(dir, ".:") || strings.Contains(name, "/") {
+		return nil
+	}
+	installed, err := installedSkillPath(store, name)
+	if err != nil {
+		return fmt.Errorf("no skill is installed at '%s': %w", sourceArg, err)
+	}
+	entry := store.GetByPath(installed)
+	if installed == name || entry == nil || entry.Source == "" || install.CloneURLKey(entry.RepoURL) == install.CloneURLKey(source.CloneURL) {
+		return nil
+	}
+	return fmt.Errorf("no skill is installed at '%s'; '%s' is installed at '%s'. For the GitHub repository, use its URL: %s", sourceArg, name, installed, source.CloneURL)
 }
 
 // resolveInstallSource parses and resolves the install source
 func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *config.Config) (*install.Source, bool, error) {
+	var store *install.MetadataStore
+	if opts.Update || opts.Force || opts.DryRun {
+		store, _ = install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
+	}
 	// A bundle skill's name, such as aws/aws-cdk, can also parse as a GitHub
 	// shorthand, so refuse it before parsing.
-	if opts.Update || opts.Force || opts.DryRun {
-		if store, loadErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), ""); loadErr == nil {
-			if bErr := install.BundleSkillError(sourceArg, store.GetByPath(sourceArg)); bErr != nil {
+	if store != nil {
+		if installed, nameErr := installedSkillPath(store, sourceArg); nameErr == nil {
+			if bErr := install.BundleSkillError(installed, store.GetByPath(installed)); bErr != nil {
 				return nil, false, bErr
 			}
 		}
 	}
 	source, err := install.ParseSourceWithOptions(sourceArg, parseOptsFromConfig(cfg))
 	// The path of an installed skill, such as tools/docx, also parses as a GitHub
-	// shorthand. An update means the skill, never someone else's repo.
-	if err == nil && opts.Update && source.IsGit() {
+	// shorthand. An update means the skill, never someone else's repo. The flags
+	// that pick something out of a repo say that the repo is meant.
+	picksFromRepo := opts.Track || opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
+	if err == nil && store != nil && opts.Update && !picksFromRepo && source.IsGit() {
 		if resolved, resolveErr := resolveSkillFromName(sourceArg, cfg); resolveErr == nil {
 			ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
 			return resolved, true, nil
+		}
+		if opts.Into == "" {
+			if err := checkUpdateFolder(store, sourceArg, source); err != nil {
+				return nil, false, err
+			}
 		}
 	}
 	if err == nil {

@@ -390,6 +390,69 @@ func TestResolveInstallSource_RefusesANestedBundleSkill(t *testing.T) {
 	wantBundleRefusal(t, "", err)
 }
 
+// A bundle skill in a folder is refused by its bare name too.
+func TestResolveInstallSource_RefusesABundleSkillInAFolderByName(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "org/solo")
+	markBundleSkill(t, src, "org/solo")
+
+	_, _, err := resolveInstallSource("solo", install.InstallOptions{Update: true}, &config.Config{Source: src})
+
+	wantBundleRefusal(t, "", err)
+}
+
+// What owner/name means in an update depends on what is installed and on the
+// flags: the installed skill, or the GitHub repository.
+func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "tools/docx")
+	setupUpdatableSkill(t, src, "pdf")
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docx := store.GetByPath("tools/docx")
+	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "https://github.com/acme/docx.git", "dev"
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		name, arg   string
+		opts        install.InstallOptions
+		fromRecord  bool
+		wantErr     string
+		wantInstall string // source.Name when fromRecord
+	}{
+		{name: "path", arg: "tools/docx", fromRecord: true, wantInstall: "tools/docx"},
+		{name: "path with a slash at the end", arg: "tools/docx/", fromRecord: true, wantInstall: "tools/docx"},
+		{name: "wrong folder", arg: "tols/docx", wantErr: "is installed at 'tools/docx'"},
+		{name: "its own repository", arg: "acme/docx"},
+		{name: "a repository named like a top-level skill", arg: "acme/pdf"},
+		{name: "a repository with no such skill", arg: "acme/other"},
+		{name: "wrong folder, but a place is named", arg: "tols/docx", opts: install.InstallOptions{Into: "new"}},
+		{name: "a skill picked from the repository", arg: "tools/docx", opts: install.InstallOptions{Skills: []string{"x"}}},
+		{name: "the repository tracked", arg: "tools/docx", opts: install.InstallOptions{Track: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.opts.Update = true
+			source, fromRecord, err := resolveInstallSource(tt.arg, tt.opts, &config.Config{Source: src})
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || fromRecord != tt.fromRecord {
+				t.Fatalf("from the record = %v, err = %v; want %v", fromRecord, err, tt.fromRecord)
+			}
+			if fromRecord && (source.Name != tt.wantInstall || source.Branch != "dev") {
+				t.Errorf("name = %q, branch = %q; want %q on dev", source.Name, source.Branch, tt.wantInstall)
+			}
+		})
+	}
+}
+
 // check <bundle-skill> names the bundle instead of saying the skill is not found.
 func TestCheckFiltered_NamesTheBundleOfABundleSkill(t *testing.T) {
 	src := t.TempDir()

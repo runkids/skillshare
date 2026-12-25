@@ -504,9 +504,14 @@ skillshare install ~/my-skill --force
 # By skill name (uses stored source)
 skillshare install pdf --update
 
+# By its path, when it is in a folder
+skillshare install tools/docx --update
+
 # By source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+With `--update`, the path of an installed skill wins over the GitHub shorthand `owner/repo` that looks the same. To install from that repository, use its full URL, or name what you want with `--skill` or `--track`.
 
 **Install into a subdirectory:**
 ```bash
