@@ -191,7 +191,7 @@ skillshare update skill-a skill-b skill-c
 
 更新可能な skill（tracked repos または metadata を持つ skill）のみが処理されます。見つからない skill は警告されますが失敗にはなりません。ただし、いずれかの skill が **security audit gate によってブロック**された場合、バッチコマンドは非ゼロのコードで終了します。
 
-skill または tracked repo の更新に失敗した場合、コマンドは理由を表示し、残りの更新を続けてから終了コード 1 で終了します。
+skill または tracked repo の更新に失敗した場合、コマンドは理由を表示し、残りの更新を続けてから終了コード 1 で終了します。`--group` と `--all` でも同じです。
 
 ### Glob パターン
 

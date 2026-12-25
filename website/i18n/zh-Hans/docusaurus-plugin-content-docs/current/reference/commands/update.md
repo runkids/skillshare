@@ -191,7 +191,7 @@ skillshare update skill-a skill-b skill-c
 
 只有可更新的 skills（tracked repos 或带 metadata 的 skills）会被处理。找不到的 skills 会被警告但不会导致失败。但是，如果任何 skill 被 **security audit gate 阻止**，批量命令会以非零代码退出。
 
-如果某个 skill 或 tracked repo 更新失败，命令会报告原因，继续更新其余项，最后以退出码 1 结束。
+如果某个 skill 或 tracked repo 更新失败，命令会报告原因，继续更新其余项，最后以退出码 1 结束。`--group` 和 `--all` 也是如此。
 
 ### Glob 模式
 

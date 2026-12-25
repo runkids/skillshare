@@ -192,7 +192,7 @@ skillshare update skill-a skill-b skill-c
 
 Only updatable skills (tracked repos or skills with metadata) are processed. Skills not found are warned but don't cause failure. However, if any skill is **blocked by the security audit gate**, the batch command exits with a non-zero code.
 
-If a skill or tracked repo fails to update, the command reports the reason, continues with the rest, then exits with code 1.
+If a skill or tracked repo fails to update, the command reports the reason, continues with the rest, then exits with code 1. `--group` and `--all` do the same.
 
 ### Glob Patterns
 

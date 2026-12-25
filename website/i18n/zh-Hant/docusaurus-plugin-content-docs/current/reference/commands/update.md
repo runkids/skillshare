@@ -191,7 +191,7 @@ skillshare update skill-a skill-b skill-c
 
 只有可更新的 skills（tracked 儲存庫或有 metadata 的 skills）會被處理。找不到的 skills 會有警告但不會導致失敗。不過，若任何 skill 被**安全性 audit 關卡封鎖**，批次指令會以非零狀態碼結束。
 
-如果某個 skill 或 tracked 儲存庫更新失敗，命令會列出原因，繼續更新其餘項目，最後以結束碼 1 結束。
+如果某個 skill 或 tracked 儲存庫更新失敗，命令會列出原因，繼續更新其餘項目，最後以結束碼 1 結束。`--group` 與 `--all` 也是如此。
 
 ### Glob 模式
 

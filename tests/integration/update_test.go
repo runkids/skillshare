@@ -1351,8 +1351,8 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	}
 
 	out := runUpdateAllAuditJSON(t, sb)
-	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "skipped" || out.Items[0].Error == "" {
-		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
+	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "failed" || out.Items[0].Error == "" {
+		t.Errorf("security_failed = %d, items = %+v, want one failed %s", out.SecurityFailed, out.Items, repoName)
 	}
 }
 
@@ -1474,6 +1474,13 @@ func TestUpdate_TrackedPullFailure(t *testing.T) {
 	item := out.item(t, name)
 	if out.Skipped != 1 || item.Status != "failed" || item.Error == "" || out.item(t, clean).Status != "updated" {
 		t.Fatalf("unexpected pull results: %+v", out)
+	}
+
+	// The same repo updated alone reports the same item.
+	single := sb.RunCLI("update", name, "--json")
+	single.AssertExitCode(t, 1)
+	if out := parseMergeJSON(t, single.Stdout); out.Skipped != 1 || len(out.Items) != 1 || out.item(t, name).Status != "failed" || out.item(t, name).Error == "" {
+		t.Fatalf("unexpected single result: %+v", out)
 	}
 }
 

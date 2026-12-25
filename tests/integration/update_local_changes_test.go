@@ -254,4 +254,7 @@ func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
 	r := sb.RunCLI("update", "--all", "--dry-run", "--json")
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, "local changes since install")
+	if out := parseMergeJSON(t, r.Stdout); out.Skipped != len(out.Items) || out.item(t, "alpha").Status != "skipped" || out.item(t, "beta").Status != "skipped" {
+		t.Errorf("dry run = %+v, want one skipped item per skill", out)
+	}
 }

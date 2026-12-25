@@ -191,7 +191,7 @@ skillshare update skill-a skill-b skill-c
 
 업데이트 가능한 skill(tracked 저장소 또는 metadata가 있는 skill)만 처리됩니다. 찾을 수 없는 skill은 경고만 표시되고 실패로 이어지지 않습니다. 다만 어떤 skill이든 **보안 audit gate에 의해 차단**되면 batch 명령은 0이 아닌 코드로 종료됩니다.
 
-skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유를 표시하고 나머지 업데이트를 계속한 후 종료 코드 1로 종료합니다.
+skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유를 표시하고 나머지 업데이트를 계속한 후 종료 코드 1로 종료합니다. `--group`과 `--all`도 마찬가지입니다.
 
 ### Glob 패턴
 
