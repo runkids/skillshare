@@ -265,10 +265,8 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 		if dirIsEmpty(destPath) {
 			return nil
 		}
-		// --force would delete a group folder with every skill in it. The dashboard offers
-		// Force overwrite for errors that start with "already exists", so this one does not.
-		if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil && hasDescendantSkillFile(destPath) {
-			return errors.New("a folder with this name holds other skills. Install under another name (--name) or into another folder (--into); --force would delete those skills")
+		if err := groupFolderConflict(destPath); err != nil {
+			return err
 		}
 		// Non-empty directory without a record — unknown origin.
 		return fmt.Errorf("already exists. %s", forceHint)
@@ -281,6 +279,16 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 
 	// Another repo, or another skill of it — real conflict with provenance info.
 	return fmt.Errorf("already exists (installed from %s). %s", repoURL, forceHint)
+}
+
+// groupFolderConflict refuses a folder that is no skill but holds other skills, because
+// --force would delete them all. The dashboard offers Force overwrite for errors that
+// start with "already exists", so this one does not.
+func groupFolderConflict(destPath string) error {
+	if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil && hasDescendantSkillFile(destPath) {
+		return errors.New("a folder with this name holds other skills. Install under another name (--name) or into another folder (--into); --force would delete those skills")
+	}
+	return nil
 }
 
 // dirIsEmpty returns true if the directory has no entries (or only OS junk
