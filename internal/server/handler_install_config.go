@@ -35,15 +35,11 @@ func (c serverInstallContext) Reconcile() error {
 	return nil
 }
 
-func (c serverInstallContext) PostInstallSkill(displayName string) error {
+func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
-	dir := c.s.gitignoreDir()
-	if dir == "" {
-		return nil
-	}
-	return install.UpdateGitIgnore(dir, c.s.projectGitignorePrefix()+"/"+displayName)
+	return config.IgnoreProjectSkills(c.s.gitignoreDir(), c.s.projectGitignorePrefix(), names)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }
@@ -103,6 +99,10 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	// The records change even when nothing was installed.
+	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
+		s.skillsStore = st
+	}
 	failures := make([]map[string]string, len(result.Failures))
 	for i, f := range result.Failures {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
