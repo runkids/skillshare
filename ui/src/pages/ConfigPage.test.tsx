@@ -60,7 +60,9 @@ vi.mock('../api/client', async (load) => {
       getConfig: vi.fn(),
       putConfig: vi.fn(),
       getSkillignore: vi.fn(),
+      putSkillignore: vi.fn(),
       getAgentignore: vi.fn(),
+      putAgentignore: vi.fn(),
     },
   };
 });
@@ -90,8 +92,18 @@ describe('ConfigPage', () => {
       raw: 'source: ~/skills\n',
       revision: 'loaded',
     });
-    vi.mocked(api.getSkillignore).mockResolvedValue({ exists: true, path: '', raw: 'draft-*\n' });
-    vi.mocked(api.getAgentignore).mockResolvedValue({ exists: true, path: '', raw: 'old-*\n' });
+    vi.mocked(api.getSkillignore).mockResolvedValue({
+      exists: true,
+      path: '',
+      raw: 'draft-*\n',
+      revision: 'loaded',
+    });
+    vi.mocked(api.getAgentignore).mockResolvedValue({
+      exists: true,
+      path: '',
+      raw: 'old-*\n',
+      revision: 'loaded',
+    });
   });
 
   it('reverts the open ignore file, not config.yaml', async () => {
@@ -173,6 +185,50 @@ describe('ConfigPage', () => {
       await dismiss();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     }
+  });
+
+  it.each([
+    ['skillignore', 'draft-*', 'putSkillignore'],
+    ['agentignore', 'old-*', 'putAgentignore'],
+  ] as const)('keeps the text when .%s changed underneath', async (tab, loaded, put) => {
+    const user = userEvent.setup();
+    vi.mocked(api[put]).mockRejectedValue(new ApiError(409, 'changed', { code: 'config_changed' }));
+    renderPage(`tab=${tab}`);
+
+    const editor = await screen.findByDisplayValue(loaded);
+    fireEvent.change(editor, { target: { value: 'mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(`.${tab}`);
+    expect(api[put]).toHaveBeenCalledWith('mine\n', 'loaded');
+    expect((editor as HTMLTextAreaElement).value).toBe('mine\n');
+  });
+
+  it('reloads the file whose save was refused, not the tab open by then', async () => {
+    const user = userEvent.setup();
+    let refuse = () => {};
+    vi.mocked(api.putSkillignore).mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = () => reject(new ApiError(409, 'changed', { code: 'config_changed' }));
+      }),
+    );
+    renderPage('tab=skillignore');
+
+    fireEvent.change(await screen.findByDisplayValue('draft-*'), { target: { value: 'mine\n' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'config.yaml' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard' }),
+    );
+    const editor = await screen.findByDisplayValue('source: ~/skills');
+    fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });
+    refuse();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('.skillignore');
+    await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toBe('source: ~/mine\n');
   });
 
   it('finishes a save on the re-read config, without waiting for other views', async () => {

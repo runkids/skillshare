@@ -68,7 +68,17 @@ const events = {
     bundleList,
   ],
   skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
-  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
+  // Disabling a skill or agent writes its ignore file, which the config editor shows.
+  skillsToggled: () =>
+    keys(
+      k.skills.all,
+      k.syncMatrixAll,
+      k.overview,
+      k.versionCheck,
+      k.doctor,
+      k.skillignore,
+      k.agentignore,
+    ),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
@@ -177,6 +187,8 @@ const events = {
       k.skills.all,
       k.overview,
       k.config,
+      k.skillignore,
+      k.agentignore,
       k.targets.all,
       k.diff(),
       k.versionCheck,

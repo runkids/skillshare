@@ -197,7 +197,7 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | GET | `/api/config` | 取得 YAML 格式的 config，並附上對應其確切內容的 `revision` |
 | PUT | `/api/config` | 更新 config YAML。送出 `GET` 回傳的 `revision` 後，如果檔案在此之後有變更，會以 `409` 和錯誤碼 `config_changed` 拒絕儲存；不送出時，儲存會直接取代現有內容 |
 | GET | `/api/skillignore` | 取得 `.skillignore` 內容、存在時的 `.skillignore.local` 內容，以及忽略統計 |
-| PUT | `/api/skillignore` | 更新 `.skillignore` 內容 |
+| PUT | `/api/skillignore` | 更新 `.skillignore` 內容。與 `/api/config` 一樣可送出 `GET` 回傳的 `revision` |
 | GET | `/api/doctor` | 執行所有健康檢查（JSON） |
 | GET | `/api/doctor/stream` | 以 Server-Sent Events 執行所有健康檢查：每完成一項送出一個 `check` 事件。較慢的檢查會先以狀態 `pending` 送出，之後同名的 `check` 事件會取代它，不需要它結果的檢查會先送出；最後以 `done` 送出與 `/api/doctor` 相同的 JSON |
 | GET | `/api/health` | 存活探測；伺服器就緒後回傳 `200` |

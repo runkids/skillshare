@@ -371,7 +371,7 @@
   "config.beautify.done": "已重新排版 YAML。",
   "config.beautify.noChange": "格式已经很整齐。",
   "config.beautify.invalid": "无法美化：{error}",
-  "config.changed.title": "config.yaml 已更改",
+  "config.changed.title": "{file} 已更改",
   "config.changed.message": "文件在你打开之后已被更改，因此未保存任何内容。重新加载即可获取当前文件。你在此处未保存的编辑将会丢失。",
   "config.changed.reload": "重新加载",
   "config.discard.confirmText": "丢弃",

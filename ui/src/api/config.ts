@@ -20,7 +20,9 @@ export const configApi = {
     http.put<ConfigSaveResponse>('/config', { raw, revision }),
   availableTargets: () => http.get<{ targets: AvailableTarget[] }>('/config/available-targets'),
   getSkillignore: () => http.get<SkillignoreResponse>('/skillignore'),
-  putSkillignore: (raw: string) => http.put<{ success: boolean }>('/skillignore', { raw }),
+  putSkillignore: (raw: string, revision?: string) =>
+    http.put<{ success: boolean }>('/skillignore', { raw, revision }),
   getAgentignore: () => http.get<AgentignoreResponse>('/agentignore'),
-  putAgentignore: (raw: string) => http.put<{ success: boolean }>('/agentignore', { raw }),
+  putAgentignore: (raw: string, revision?: string) =>
+    http.put<{ success: boolean }>('/agentignore', { raw, revision }),
 };

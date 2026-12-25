@@ -197,7 +197,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | GET | `/api/config` | config를 YAML로 조회하며, 정확한 내용에 대한 `revision`을 함께 반환 |
 | PUT | `/api/config` | config YAML 업데이트. `GET`에서 받은 `revision`을 보내면 그 후 파일이 변경된 경우 `409`와 오류 코드 `config_changed`로 저장을 거부합니다. 보내지 않으면 현재 내용을 그대로 교체합니다 |
 | GET | `/api/skillignore` | `.skillignore` 내용, 있으면 `.skillignore.local` 내용, ignore 통계 조회 |
-| PUT | `/api/skillignore` | `.skillignore` 내용 업데이트 |
+| PUT | `/api/skillignore` | `.skillignore` 내용 업데이트. `/api/config`처럼 `GET`의 `revision`을 보낼 수 있습니다 |
 | GET | `/api/doctor` | 모든 상태 검사 실행(JSON) |
 | GET | `/api/doctor/stream` | 모든 상태 검사를 Server-Sent Events로 실행: 검사가 끝날 때마다 `check` 이벤트를 보냅니다. 오래 걸리는 검사는 먼저 `pending` 상태로 오고, 이름이 같은 이후 `check` 이벤트가 이를 대체합니다. 그 결과가 필요 없는 검사는 먼저 옵니다. 마지막에 `/api/doctor`와 같은 JSON을 담은 `done`을 보냅니다 |
 | GET | `/api/health` | liveness probe. 서버가 준비되면 `200`을 반환합니다 |

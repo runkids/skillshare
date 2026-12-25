@@ -48,6 +48,7 @@ import { invalidate } from '../lib/queryEvents';
 import EmptyState from '../components/EmptyState';
 
 type ConfigTab = 'config' | 'skillignore' | 'agentignore' | 'extensions';
+type EditableTab = Exclude<ConfigTab, 'extensions'>;
 
 const FILES: { value: ConfigTab; label: string }[] = [
   { value: 'config', label: 'config.yaml' },
@@ -90,7 +91,26 @@ export default function ConfigPage() {
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
   const [pendingTab, setPendingTab] = useState<ConfigTab | null>(null);
   const [showRevertDialog, setShowRevertDialog] = useState(false);
-  const [showChangedDialog, setShowChangedDialog] = useState(false);
+  const [changedFile, setChangedFile] = useState<EditableTab | null>(null);
+  // Runs one write. False means the file changed since it was loaded: nothing was written.
+  const unlessChanged = async <T,>(file: EditableTab, write: Promise<T>): Promise<T | false> => {
+    try {
+      return await write;
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === 'config_changed')) throw e;
+      setChangedFile(file);
+      return false;
+    }
+  };
+  // After a save or a Reload. Wait for the file's own re-read: it puts the text in the editor
+  // together with the revision the next save must send.
+  const reread = (file: EditableTab) => {
+    void invalidate(queryClient, `${file}Saved`);
+    return queryClient.refetchQueries(
+      { queryKey: queryKeys[file], exact: true },
+      { cancelRefetch: false },
+    );
+  };
 
   // --- config.yaml state ---
   const {
@@ -103,30 +123,15 @@ export default function ConfigPage() {
     queryFn: () => api.getConfig(),
     staleTime: staleTimes.config,
   });
-  // After a save or a Reload. Wait for the config re-read alone: it puts the file's text in the
-  // editor together with the revision the next save must send.
-  const rereadConfig = () => {
-    void invalidate(queryClient, 'configSaved');
-    return queryClient.refetchQueries(
-      { queryKey: queryKeys.config, exact: true },
-      { cancelRefetch: false },
-    );
-  };
   const configFile = useEditableFile(configData, {
     skipEmpty: true,
-    save: async (value) => {
+    save: async (value, base) => {
       const formatted = formatYaml(value, { organizeConfig: true });
-      let res;
-      try {
-        res = await api.putConfig(formatted, configData?.revision);
-      } catch (e) {
-        if (!(e instanceof ApiError && e.code === 'config_changed')) throw e;
-        setShowChangedDialog(true);
-        return false;
-      }
+      const res = await unlessChanged('config', api.putConfig(formatted, base?.revision));
+      if (!res) return false;
       // The re-read brings the same data when the formatted text equals the loaded one, which
       // leaves the editor alone, so show what was written here.
-      configFile.change(formatted);
+      configFile.saved(formatted);
       if (res.warnings?.length) {
         toast(
           t('config.toast.savedWithWarnings', { warnings: res.warnings.join('; ') }),
@@ -136,7 +141,7 @@ export default function ConfigPage() {
         toast(t('config.toast.savedSuccess'), 'success');
       }
       setShowSyncBanner(true);
-      await rereadConfig();
+      await reread('config');
     },
   });
   const raw = configFile.value;
@@ -190,7 +195,7 @@ export default function ConfigPage() {
   // Assistant panel hooks
   const { errors: yamlErrors } = useYamlValidation(raw);
   const { fieldPath, cursorLine, extension: cursorExtension } = useCursorField();
-  const { diff, changeCount } = useLineDiff(configData?.raw ?? '', raw, true);
+  const { diff, changeCount } = useLineDiff(configFile.original, raw, true);
 
   // Linter reads errors from ref to stay stable
   const errorsRef = useRef<ValidationError[]>([]);
@@ -249,6 +254,7 @@ export default function ConfigPage() {
   const {
     data: ignoreData,
     isPending: ignorePending,
+    isFetching: ignoreFetching,
     error: ignoreError,
   } = useQuery({
     queryKey: queryKeys.skillignore,
@@ -257,10 +263,11 @@ export default function ConfigPage() {
     enabled: tab === 'skillignore',
   });
   const ignoreFile = useEditableFile(ignoreData, {
-    save: async (value) => {
-      await api.putSkillignore(value);
+    save: async (value, base) => {
+      if (!(await unlessChanged('skillignore', api.putSkillignore(value, base?.revision))))
+        return false;
       toast(t('config.skillignore.savedSuccess'), 'success');
-      void invalidate(queryClient, 'skillignoreSaved');
+      await reread('skillignore');
     },
   });
 
@@ -282,6 +289,7 @@ export default function ConfigPage() {
   const {
     data: agentIgnoreData,
     isPending: agentIgnorePending,
+    isFetching: agentIgnoreFetching,
     error: agentIgnoreError,
   } = useQuery({
     queryKey: queryKeys.agentignore,
@@ -290,10 +298,11 @@ export default function ConfigPage() {
     enabled: tab === 'agentignore',
   });
   const agentIgnoreFile = useEditableFile(agentIgnoreData, {
-    save: async (value) => {
-      await api.putAgentignore(value);
+    save: async (value, base) => {
+      if (!(await unlessChanged('agentignore', api.putAgentignore(value, base?.revision))))
+        return false;
       toast(t('config.agentignore.savedSuccess'), 'success');
-      void invalidate(queryClient, 'agentignoreSaved');
+      await reread('agentignore');
     },
   });
 
@@ -326,6 +335,14 @@ export default function ConfigPage() {
       : tab === 'skillignore'
         ? ignoreChangeCount
         : agentIgnoreChangeCount;
+  // Drops the edits only once the file was read, so a failed Reload loses nothing.
+  const reloadChanged = async () => {
+    if (!changedFile) return;
+    await reread(changedFile);
+    if (queryClient.getQueryState(queryKeys[changedFile])?.status === 'success')
+      fileOf(changedFile)?.reset();
+    setChangedFile(null);
+  };
   const dirtyOf = (file: ConfigTab) => fileOf(file)?.dirty ?? false;
 
   // What the editor edits, and the line under it that says what the side panel is for.
@@ -644,14 +661,16 @@ export default function ConfigPage() {
       />
 
       <ConfirmDialog
-        open={showChangedDialog}
-        onConfirm={() => void rereadConfig().then(() => setShowChangedDialog(false))}
-        onCancel={() => setShowChangedDialog(false)}
-        title={t('config.changed.title')}
+        open={changedFile !== null}
+        onConfirm={() => void reloadChanged()}
+        onCancel={() => setChangedFile(null)}
+        title={t('config.changed.title', {
+          file: changedFile === 'config' ? 'config.yaml' : `.${changedFile}`,
+        })}
         message={t('config.changed.message')}
         confirmText={t('config.changed.reload')}
         variant="danger"
-        loading={configFetching}
+        loading={configFetching || ignoreFetching || agentIgnoreFetching}
       />
     </div>
   );

@@ -204,6 +204,32 @@ func TestHandlePutConfig_Revision(t *testing.T) {
 	}
 }
 
+// Without a copy of the current file, a save must not replace it.
+func TestHandlePutConfig_BackupFailureKeepsConfig(t *testing.T) {
+	s, _ := newTestServer(t)
+	original, err := os.ReadFile(s.configPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A file where the history folder goes makes every backup fail.
+	if err := os.MkdirAll(config.StateDir(), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config.StateDir(), "extras"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]string{"raw": string(original) + "# edit\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if got, err := os.ReadFile(s.configPath()); err != nil || string(got) != string(original) {
+		t.Fatalf("config changed: %q, %v", got, err)
+	}
+}
+
 func TestHandlePutConfig_InvalidSource_400(t *testing.T) {
 	s, _ := newTestServer(t)
 	body := `{"raw":"source: /nonexistent/path\nmode: merge\ntargets: {}\n"}`

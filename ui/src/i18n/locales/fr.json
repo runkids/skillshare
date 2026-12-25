@@ -371,7 +371,7 @@
   "config.beautify.done": "YAML reformaté.",
   "config.beautify.noChange": "Déjà formaté.",
   "config.beautify.invalid": "Reformatage impossible : {error}",
-  "config.changed.title": "config.yaml a été modifié",
+  "config.changed.title": "{file} a été modifié",
   "config.changed.message": "Le fichier a été modifié après son ouverture, rien n'a donc été enregistré. Rechargez pour obtenir le fichier actuel. Vos modifications non enregistrées ici seront perdues.",
   "config.changed.reload": "Recharger",
   "config.discard.confirmText": "Ignorer",

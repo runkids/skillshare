@@ -1,32 +1,36 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '../components/Toast';
 
-interface EditableFileOptions {
-  // Writes the edited text. Return false when nothing was written so the edit
-  // stays unsaved.
-  save: (value: string) => Promise<false | void>;
+interface EditableFileOptions<T> {
+  // Writes the edited text, which started from base. Return false when nothing
+  // was written so the edit stays unsaved.
+  save: (value: string, base: T | undefined) => Promise<false | void>;
   // Keep the editor as it is when the fetched text is empty.
   skipEmpty?: boolean;
 }
 
 // useEditableFile holds the editor state for one server file: it loads the
 // fetched text, tracks whether the edit differs from it, saves, and resets.
-export function useEditableFile(
-  data: { raw?: string } | undefined,
-  { save, skipEmpty = false }: EditableFileOptions,
+export function useEditableFile<T extends { raw?: string }>(
+  data: T | undefined,
+  { save, skipEmpty = false }: EditableFileOptions<T>,
 ) {
   const { toast } = useToast();
   const [value, setValue] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const original = data?.raw ?? '';
+  // The fetched file the editor's text started from.
+  const [base, setBase] = useState<T>();
+  const original = base?.raw ?? '';
 
+  // Newer fetched text waits while there are unsaved edits.
   useEffect(() => {
-    if (data && (!skipEmpty || data.raw)) {
+    if (data && data !== base && !dirty && (!skipEmpty || data.raw)) {
+      setBase(data);
       setValue(data.raw ?? '');
       setDirty(false);
     }
-  }, [data, skipEmpty]);
+  }, [data, base, dirty, skipEmpty]);
 
   // Returns whether the new text differs from the fetched file.
   const change = (next: string) => {
@@ -36,11 +40,17 @@ export function useEditableFile(
     return changed;
   };
 
+  // Shows what a save wrote, so the re-read that follows may replace it.
+  const saved = (written: string) => {
+    setValue(written);
+    setDirty(false);
+  };
+
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      if ((await save(value)) === false) return;
+      if ((await save(value, base)) === false) return;
       setDirty(false);
     } catch (e: unknown) {
       toast((e as Error).message, 'error');
@@ -54,5 +64,5 @@ export function useEditableFile(
     setDirty(false);
   };
 
-  return { value, dirty, saving, change, save: handleSave, reset };
+  return { value, original, dirty, saving, change, saved, save: handleSave, reset };
 }

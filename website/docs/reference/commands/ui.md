@@ -198,7 +198,7 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | GET | `/api/config` | Get config as YAML, with a `revision` of its exact content |
 | PUT | `/api/config` | Update config YAML. Send the `revision` from `GET` to refuse the save with `409` and error code `config_changed` if the file has changed since; without it, the save replaces whatever is there |
 | GET | `/api/skillignore` | Get `.skillignore` content, `.skillignore.local` content when present, and ignore stats |
-| PUT | `/api/skillignore` | Update `.skillignore` content |
+| PUT | `/api/skillignore` | Update `.skillignore` content. Takes the `revision` from `GET` like `/api/config` |
 | GET | `/api/doctor` | Run all health checks (JSON) |
 | GET | `/api/doctor/stream` | Run all health checks as Server-Sent Events: a `check` event for each check as it is found, then `done` with the same JSON as `/api/doctor`. A slow check first arrives with status `pending`; a later `check` event with the same name replaces it. Checks that do not need its result stream in the meantime |
 | GET | `/api/health` | Liveness probe; returns `200` once the server is ready |
