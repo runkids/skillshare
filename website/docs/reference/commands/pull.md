@@ -87,7 +87,7 @@ git stash pop
 
 If this machine has commits the remote lacks and the remote has commits this machine lacks, `pull` merges the two histories into a merge commit, then syncs. Push afterwards to share the merge.
 
-Both machines rewrite `.metadata.json` whenever they install or update a skill, so it often conflicts. `pull` resolves those conflicts on its own: each skill's entry is merged separately, and when both machines changed the same entry, the one with the later `installed_at` wins.
+Both machines rewrite `.metadata.json` whenever they install or update a skill, so it often conflicts. `pull` resolves those conflicts on its own: each skill's entry is merged separately, and when both machines changed the same entry, the one with the later `installed_at` wins. Audit findings you accepted and target choices made on either machine are kept too; when both machines changed the targets of the same skill, the remote choice wins.
 
 A conflict in any other file stops the pull, undoes the merge, and names the files:
 
@@ -107,6 +107,8 @@ git add . && git commit --no-edit
 skillshare push
 skillshare sync
 ```
+
+A merge you make by hand has to resolve `.metadata.json` too, so it is named when it conflicts. While it cannot be read, for example because conflict markers were committed, `install`, `update`, `check` and `uninstall` stop and name the file instead of replacing its records.
 
 ## First Pull with Existing Skills
 

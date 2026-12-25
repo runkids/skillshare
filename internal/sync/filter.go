@@ -310,8 +310,12 @@ type targetSkillSelection struct {
 	Skipped  map[string]string // Physical relative path to its selection diagnostic
 }
 
+func enabledSkills(skills []DiscoveredSkill) []DiscoveredSkill {
+	return slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled })
+}
+
 func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.ResourceTargetConfig) (targetSkillSelection, error) {
-	enabled := slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled })
+	enabled := enabledSkills(skills)
 	filtered, err := FilterSkills(enabled, sc.Include, sc.Exclude)
 	if err != nil {
 		return targetSkillSelection{}, err

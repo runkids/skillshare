@@ -556,3 +556,29 @@ func TestRestore_RefusesFolderReplacedByInit(t *testing.T) {
 		t.Errorf("restore wrote into the source: %v", left)
 	}
 }
+
+// Regression for #1984: names hold local time but were read as UTC, so west of
+// UTC an item looked hours older and was removed for good too early.
+func TestCleanup_ReadsNamesAsLocalTime(t *testing.T) {
+	old := time.Local
+	t.Cleanup(func() { time.Local = old })
+	for _, zone := range []*time.Location{time.FixedZone("west", -8*3600), time.UTC, time.FixedZone("east", 9*3600)} {
+		t.Run(zone.String(), func(t *testing.T) {
+			time.Local = zone
+			base := t.TempDir()
+			stamp := func(age time.Duration) string { return time.Now().Add(-age).Format("2006-01-02_15-04-05") }
+			for _, name := range []string{"kept_" + stamp(7*24*time.Hour-time.Hour), "expired_" + stamp(7*24*time.Hour+time.Hour)} {
+				if err := os.MkdirAll(filepath.Join(base, name), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := Cleanup(base, 0); err != nil {
+				t.Fatal(err)
+			}
+			items := List(base)
+			if len(items) != 1 || items[0].Name != "kept" {
+				t.Fatalf("want only the item younger than 7 days, got %+v", items)
+			}
+		})
+	}
+}

@@ -532,20 +532,25 @@ Git for Windows には Git LFS が含まれています。
 
 ## Update エラー
 
-### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+### `your commits conflict with upstream in ...`（Tracked リポジトリ）
 
-**原因:** Tracked リポジトリに、リモートと競合するローカルコミットがある。`update` は分岐した履歴をマージするが、競合するファイルがあると停止し、マージは取り消される。
+**原因:** Tracked リポジトリに自分のコミットがあり、upstream が同じ行を変更した。`update` は何も変更せず、エラーで終了する。`--force` は自分のコミットを残すため、同じ競合で停止する。
 
-**解決策:**
+**解決策:** メッセージに示されたフォルダで git を使ってマージする:
 ```bash
-# 強制的に更新する（ローカルをリモートで置き換える）
-skillshare update --force
-
-# または手動で解決する
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+
+**原因:** Upstream が履歴を書き換え、古いバージョンと新しいバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
+
+**解決策:** リポジトリを新しい upstream のバージョンに移す。未コミットの変更も破棄され、監査の検出があってもインストールされる:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
@@ -823,9 +828,30 @@ skillshare install <repo> --kind agent --all --force
 1. そのマシンに Codex app または Codex CLI をインストールします。
 2. Codex が別の場所にある場合は、Skillshare を起動する環境（スケジュールされたジョブなど）で [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) にそのパスを設定します。この設定はそのマシンだけに残るため、他の OS と共有する config には影響しません。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因:** Skillshare は Agent の CLI 呼び出しを 3 分で打ち切ります。Codex の場合は、プラグインカタログのダウンロードが原因のことがあります。キャッシュが 3 時間より古いと `codex plugin list` はカタログ全体をダウンロードし直し、途中で止まったダウンロードは何も保存されません。
+
+プラグインの追加、sync、check、update、削除はこのカタログを読みません。ただし、対象のプラグインに Codex 自身の `openai-curated-remote` marketplace のものが含まれる場合や、Codex が marketplace を 1 つずつ一覧表示できない場合は読みます。`plugin list`、`plugin inspect`、プラグイン TUI の一覧とインポートの画面、dashboard の Plugins ページは、Skillshare の外でインストールされたものも表示するため、引き続きカタログを読みます。
+
+**解決策:**
+
+1. Codex の場合は、ターミナルで `codex plugin list --json` を実行し、完了するまで待ちます。ターミナルでは時間制限がありません。Codex アカウントの場合は、カタログのキャッシュがアカウントごとに分かれているため、先に `CODEX_HOME` をそのフォルダに設定します。その後、3 時間以内に再試行してください。ターミナルに `codex` コマンドがない場合は、Codex デスクトップアプリに含まれる CLI をフルパスで実行します。場所は [Skillshare が検索する場所](/docs/reference/appendix/environment-variables#skillshare_codex_cli)にあります。
+2. 他の Agent の場合は、その CLI をターミナルで実行し、何を待っているのかを確認します。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
+
+---
+
+## Command エラー
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因:** そのコマンドにはそのオプションや引数がありません。0.38.9 より前は、無視してそのまま実行するコマンドがあったため、以前は動いていたスクリプトがここで止まることがあります。たとえば `skillshare sync --dryrun` は実際に sync を行い、`skillshare sync claude` はすべての target を sync していました。
+
+**解決策:** 削除するか、正しいものに直してください。使えるオプションは、コマンドに `--help` を付けて確認できます。
 
 ---
 

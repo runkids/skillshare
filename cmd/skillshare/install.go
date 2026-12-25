@@ -295,6 +295,7 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	}
 
 	if result.opts.Into != "" {
+		result.opts.Into = normalizeIntoPath(result.opts.Into)
 		if err := validate.IntoPath(result.opts.Into); err != nil {
 			return nil, false, err
 		}
@@ -318,6 +319,15 @@ func applyInstallJSONDefaults(parsed *installArgs) {
 	if !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
 		parsed.opts.All = true
 	}
+}
+
+// normalizeIntoPath trims trailing path separators from a relative --into
+// value while leaving absolute paths untouched so validate.IntoPath rejects them.
+func normalizeIntoPath(p string) string {
+	if filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, "\\") {
+		return p
+	}
+	return strings.TrimRight(filepath.ToSlash(p), "/")
 }
 
 // destWithInto returns the destination path, prepending opts.Into if set.
@@ -346,7 +356,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
 	}
-	return sourcefs.MkdirAllIn(sourceDir, opts.Into, opts.SourceFollow)
+	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
 
 // checkIntoFolder reports why opts.Into is no place for an install, with the
@@ -708,7 +718,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if summary.FrozenMode {
 		fields["frozen"] = true
-		if failed := frozenFailedNames(summary.Frozen); len(failed) > 0 {
+		if failed := frozenFailedNames(summary.Frozen, true); len(failed) > 0 {
 			fields["frozen_mismatched"] = failed
 		}
 	}

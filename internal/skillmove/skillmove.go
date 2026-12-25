@@ -70,7 +70,8 @@ type Target struct {
 // EnabledTargets lists the skills targets a move is checked against, in name
 // order. A symlink-mode target links the whole source, so neither its filters
 // nor its naming apply.
-func EnabledTargets(targets map[string]config.TargetConfig) []Target {
+func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) []Target {
+	targets = sync.PerSkillTargets(targets, defaultMode)
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)
@@ -79,7 +80,7 @@ func EnabledTargets(targets map[string]config.TargetConfig) []Target {
 	var out []Target
 	for _, name := range names {
 		target := targets[name]
-		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Mode != "symlink" {
+		if sc := target.SkillsConfig(); sc.IsEnabled() {
 			out = append(out, Target{Name: name, Config: sc})
 		}
 	}
@@ -711,10 +712,18 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
 	maps.Copy(rules, pins)
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
 		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

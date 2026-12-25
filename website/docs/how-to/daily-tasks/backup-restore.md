@@ -109,7 +109,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**Note:** After restore, the target contains real files (not symlinks). Run `skillshare sync` to re-establish symlinks.
+**Note:** A restore brings back your local files and the links you made yourself. Links to synced skills are not in the backup; run `skillshare sync` to create them again.
 
 ---
 
