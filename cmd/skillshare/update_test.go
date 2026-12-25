@@ -407,12 +407,15 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "tools/docx")
 	setupUpdatableSkill(t, src, "pdf")
+	setupUpdatableSkill(t, src, "a/csv")
+	setupUpdatableSkill(t, src, "b/csv")
 	store, err := install.LoadMetadata(src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	docx := store.GetByPath("tools/docx")
-	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "https://github.com/acme/docx.git", "dev"
+	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com/acme/docx.git", "dev"
+	store.GetByPath("b/csv").RepoURL = "https://github.com/acme/csv.git"
 	if err := store.Save(src); err != nil {
 		t.Fatal(err)
 	}
@@ -427,11 +430,15 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 		{name: "path", arg: "tools/docx", fromRecord: true, wantInstall: "tools/docx"},
 		{name: "path with a slash at the end", arg: "tools/docx/", fromRecord: true, wantInstall: "tools/docx"},
 		{name: "wrong folder", arg: "tols/docx", wantErr: "is installed at 'tools/docx'"},
+		{name: "wrong folder, several with the name", arg: "tols/csv", wantErr: "'a/csv', 'b/csv'. For the GitHub repository, use its URL: https://github.com/tols/csv.git"},
+		{name: "a bare name of several", arg: "csv", wantErr: "matches several installed skills: a/csv, b/csv"},
 		{name: "its own repository", arg: "acme/docx"},
+		{name: "the repository of one of several", arg: "acme/csv"},
 		{name: "a repository named like a top-level skill", arg: "acme/pdf"},
 		{name: "a repository with no such skill", arg: "acme/other"},
 		{name: "wrong folder, but a place is named", arg: "tols/docx", opts: install.InstallOptions{Into: "new"}},
 		{name: "a skill picked from the repository", arg: "tools/docx", opts: install.InstallOptions{Skills: []string{"x"}}},
+		{name: "agents of the repository", arg: "tools/docx", opts: install.InstallOptions{Kind: "agent"}},
 		{name: "the repository tracked", arg: "tools/docx", opts: install.InstallOptions{Track: true}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -496,5 +503,18 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 	}
 	if out.Error != "1 agent(s) could not be checked" || len(out.Agents) != 1 {
 		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
+	}
+}
+
+// A folder the user names wins over the one the skill is in.
+func TestUseRecordedFolder(t *testing.T) {
+	for into, want := range map[string]string{"": "org/tools", "new": "new"} {
+		source, opts := &install.Source{Name: "org/tools/docx"}, install.InstallOptions{Into: into}
+
+		useRecordedFolder(source, &opts)
+
+		if source.Name != "docx" || opts.Into != want {
+			t.Errorf("--into %q: name = %q, into = %q; want docx in %q", into, source.Name, opts.Into, want)
+		}
 	}
 }

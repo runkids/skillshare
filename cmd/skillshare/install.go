@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -438,20 +439,26 @@ func installedSkillPath(store *install.MetadataStore, name string) (string, erro
 	if store.GetByPath(name) != nil || strings.Contains(name, "/") {
 		return name, nil
 	}
-	var found []string
-	for key, entry := range store.Entries {
-		if rel := install.KeyToRelPath(key, entry); path.Base(rel) == name && entry.Source != "" {
-			found = append(found, rel)
-		}
-	}
+	found := skillsNamed(store, name)
 	switch len(found) {
 	case 0:
 		return name, nil
 	case 1:
 		return found[0], nil
 	}
-	sort.Strings(found)
 	return "", fmt.Errorf("'%s' matches several installed skills: %s; update one with: skillshare install %s --update", name, strings.Join(found, ", "), found[0])
+}
+
+// skillsNamed lists the recorded paths of the installed skills with that name.
+func skillsNamed(store *install.MetadataStore, name string) []string {
+	var found []string
+	for key, entry := range store.Entries {
+		if rel := install.KeyToRelPath(key, entry); path.Base(rel) == name && entry.Source != "" {
+			found = append(found, rel)
+		}
+	}
+	sort.Strings(found)
+	return found
 }
 
 // checkUpdateFolder refuses a GitHub shorthand whose last part is the name of a
@@ -462,15 +469,16 @@ func checkUpdateFolder(store *install.MetadataStore, sourceArg string, source *i
 	if !ok || dir == "" || strings.ContainsAny(dir, ".:") || strings.Contains(name, "/") {
 		return nil
 	}
-	installed, err := installedSkillPath(store, name)
-	if err != nil {
-		return fmt.Errorf("no skill is installed at '%s': %w", sourceArg, err)
-	}
-	entry := store.GetByPath(installed)
-	if installed == name || entry == nil || entry.Source == "" || install.CloneURLKey(entry.RepoURL) == install.CloneURLKey(source.CloneURL) {
+	installed := skillsNamed(store, name)
+	if len(installed) == 0 || slices.Contains(installed, name) {
 		return nil
 	}
-	return fmt.Errorf("no skill is installed at '%s'; '%s' is installed at '%s'. For the GitHub repository, use its URL: %s", sourceArg, name, installed, source.CloneURL)
+	for _, rel := range installed {
+		if install.CloneURLKey(store.GetByPath(rel).RepoURL) == install.CloneURLKey(source.CloneURL) {
+			return nil
+		}
+	}
+	return fmt.Errorf("no skill is installed at '%s'; '%s' is installed at '%s'. For the GitHub repository, use its URL: %s", sourceArg, name, strings.Join(installed, "', '"), source.CloneURL)
 }
 
 // resolveInstallSource parses and resolves the install source
