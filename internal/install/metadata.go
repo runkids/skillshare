@@ -569,9 +569,41 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	if sourceDir == "" {
 		sourceDir = filepath.Dir(destPath)
 	}
+	return writeMetadataBatch(sourceDir, []metadataWrite{{destPath, meta}})
+}
+
+type metadataWrite struct {
+	destPath string
+	meta     *SkillMeta
+}
+
+func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	// Reload at flush time to retain audit acceptances and upstream baselines.
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, w := range writes {
+		applied, err := applyMetadata(store, sourceDir, w.destPath, w.meta)
+		if err != nil {
+			return err
+		}
+		changed = changed || applied
+	}
+	if changed {
+		return store.Save(sourceDir)
+	}
+	return nil
+}
+
+func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *SkillMeta) (bool, error) {
 	rel, err := filepath.Rel(sourceDir, destPath)
 	if err != nil {
-		return fmt.Errorf("relative path: %w", err)
+		return false, fmt.Errorf("relative path: %w", err)
 	}
 	rel = filepath.ToSlash(rel)
 	if meta.Kind == MetadataKindAgent {
@@ -582,11 +614,6 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	group := ""
 	if idx := strings.LastIndex(rel, "/"); idx >= 0 {
 		group = rel[:idx]
-	}
-
-	store, loadErr := LoadMetadata(sourceDir)
-	if loadErr != nil {
-		return loadErr
 	}
 
 	// Use full relative path as key to avoid collisions between grouped
@@ -616,10 +643,10 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		ContentHash: meta.ContentHash,
 	}
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
-		return nil
+		return false, nil
 	}
 	store.Set(rel, entry)
-	return store.Save(sourceDir)
+	return true, nil
 }
 
 // sameSubdirFiles reports whether entry reinstalled the files old recorded
