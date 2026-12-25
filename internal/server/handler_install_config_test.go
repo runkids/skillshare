@@ -342,3 +342,89 @@ func testStreamKeepsMeanwhilePin(t *testing.T, cli bool) {
 		t.Errorf("lock = %+v, want a pin for demo and late", lock.Skills)
 	}
 }
+
+// A skill whose source fails stays in the list of skills to install.
+func TestHandleInstallFromConfig_FailedSourceKeepsRecord(t *testing.T) {
+	s, src := newTestServer(t)
+	vendor := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(vendor, "ok"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vendor, "ok", "SKILL.md"), []byte("---\nname: ok\n---\n# Skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := install.LoadMetadataOrNew(src)
+	store.Set("ok", &install.MetadataEntry{Source: filepath.Join(vendor, "ok")})
+	store.Set("offline", &install.MetadataEntry{Source: filepath.Join(vendor, "offline")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	if got := install.LoadMetadataOrNew(src); got.Get("ok") == nil || got.Get("offline") == nil {
+		t.Errorf("records = %v, want ok and offline; response: %s", got.List(), rr.Body.String())
+	}
+}
+
+// The project config is shared, so a skill that fails here stays declared.
+func TestHandleInstallFromConfig_FailedSourceKeepsProjectEntry(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	vendor := t.TempDir()
+	for _, name := range []string{"ok", "offline"} {
+		if err := os.MkdirAll(filepath.Join(vendor, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(vendor, name, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# Skill\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+	}
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	installAll := func() string {
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+		return rr.Body.String()
+	}
+	installAll()
+	for _, dir := range []string{filepath.Join(vendor, "offline"), filepath.Join(s.skillsSource(), "ok"), filepath.Join(s.skillsSource(), "offline")} {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	body := installAll()
+
+	saved, err := config.LoadProject(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Skills) != 2 {
+		t.Errorf("config skills = %+v, want ok and offline; response: %s", saved.Skills, body)
+	}
+}
+
+// The dashboard saves its own copy of the records, so it must learn which skills
+// an install could not install even when it installed nothing.
+func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "other")
+	store := install.LoadMetadataOrNew(src)
+	store.Set("offline", &install.MetadataEntry{Source: filepath.Join(t.TempDir(), "offline")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = store
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	body := strings.NewReader(`{"names":["other"]}`)
+	s.handleBatchUninstall(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/uninstall/batch", body))
+
+	got := install.LoadMetadataOrNew(src)
+	if _, err := os.Stat(filepath.Join(src, "other")); !os.IsNotExist(err) || !got.Has("offline") {
+		t.Errorf("records = %v, want offline kept and other gone", got.List())
+	}
+}

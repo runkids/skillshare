@@ -262,7 +262,16 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 		Force:        force,
 		// An unpacked plugin bundle owns its skills; force does not override it.
 		BundleDeclared: s.bundleDeclared,
+		AdoptMoved: func() error {
+			if s.IsProjectMode() {
+				return config.AdoptMovedProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, s.skillsSource())
+			}
+			return config.AdoptMovedGlobalSkills(s.cfg, s.skillsStore)
+		},
 	})
+	if out.AdoptErr != nil {
+		log.Printf("warning: failed to update the records of moved skills: %v", out.AdoptErr)
+	}
 	if out.GitignoreErr != nil {
 		log.Printf("warning: failed to clean .gitignore: %v", out.GitignoreErr)
 	}
@@ -276,7 +285,7 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 				removed = append(removed, r.Item.Name)
 			}
 		}
-		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed); err != nil {
+		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed, nil); err != nil {
 			log.Printf("warning: failed to update project config after uninstall: %v", err)
 		}
 	}

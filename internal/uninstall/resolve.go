@@ -8,8 +8,7 @@ import (
 )
 
 // ResolveName selects an exact declaration without a checkout before disk,
-// then tries declaration shorthand. A nil store disables declaration removal
-// (project mode). disk returns an empty Item for no match, or an error for a
+// then tries declaration shorthand. A nil store disables declaration removal. disk returns an empty Item for no match, or an error for a
 // refusal that must not fall back to a declaration. Record-only intent requires
 // an exact declaration and refuses a checkout independently of the store.
 func ResolveName(sourceDir string, store *install.MetadataStore, name string, recordOnly bool, disk func() (Item, error)) (Item, error) {
