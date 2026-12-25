@@ -1212,7 +1212,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 // diffNext collects which commands would resolve the differences shown.
 type diffNext struct {
 	skills, agents, extras bool // something to sync
-	force                  bool // local copies sync would only replace with --force
+	force, forceAgents     bool // local copies sync would only replace with --force
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1233,6 +1233,9 @@ func (n diffNext) pairs() []string {
 	}
 	if n.force {
 		pairs = append(pairs, "skillshare sync --force", "also replace local copies")
+	}
+	if n.forceAgents {
+		pairs = append(pairs, "skillshare sync agents --force", "also replace local agent copies")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)
@@ -1275,6 +1278,8 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 			switch {
 			case cat.kind == "warn":
 				// Selection diagnostics describe skipped files, not sync work.
+			case cat.kind == "override" && agent:
+				next.forceAgents = true
 			case cat.kind == "override":
 				next.force = true
 			case cat.kind == "kept":

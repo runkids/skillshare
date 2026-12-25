@@ -202,6 +202,31 @@ describe('resourceGroups', () => {
     ]);
   });
 
+  it('says an agents folder waits for its link, or is kept because it holds local files', () => {
+    const row = (action: string, reason: string) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [{ skill: '(entire directory)', action, reason, kind: 'agent' }],
+          },
+        ],
+        [{ ...target('claude'), agentPath: '/home/claude/agents' }],
+        new Set(['agent']),
+        false,
+      ).groups[0].rows[0];
+    expect(row('link', 'still a folder of its own, not a link to the source')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.folder',
+      counts: true,
+    });
+    expect(row('skip', 'local copy (sync --force to replace)')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.kept',
+      counts: false,
+    });
+  });
+
   it('treats a target with only local items as in sync', () => {
     expect(
       resourceGroups(diff, [target('claude'), target('codex')], new Set(['skill', 'agent']), false)

@@ -194,6 +194,8 @@ Unedited copies that copy mode made are replaced with links on that sync, withou
 
 Switching to symlink mode replaces the whole target folder with a link. Links and unedited copies that skillshare made are dropped, and your own files move into the source. If a file in the target differs from the source's version, belongs to an edited copy of a skill you have since moved or uninstalled, or is a link to a folder outside the source, the sync stops before changing anything and names it. Copy your edits into the source and sync again, or run `sync --force` to keep the source's version. A link the source has nothing for must be removed by hand. A `name:` that copy mode rewrote for `prefixed` naming is not an edit, unless the source skill has changed since that copy was made. A `.git` folder in a copy is your own file: it moves into the source, and the sync stops if the source has one at that place.
 
+An agents folder is simpler: nothing in it moves into the source. The next sync replaces it with the link when it is empty or holds only links into the source and unedited copies of agents that are still in it. A folder with anything else in it stays as it is until you run `sync agents --force`, which removes what is in it.
+
 Switching away from symlink mode replaces the link to the whole source folder with a real folder on the next sync, for skills, agents and extras, without `--force`. The folder then holds only the entries your filters include, and the source stays as it is. A link that leads somewhere other than the source is kept.
 
 ### By-target overrides (recommended)

@@ -814,11 +814,15 @@ func (m diffTUIModel) buildDiffDetail() string {
 	// Next Steps
 	var hints []string
 	for _, cat := range cats {
+		sync := "sync"
+		if item := findDiffItem(m.cachedItems, cat.names[0]); item != nil && item.kind == "agent" {
+			sync = "sync agents"
+		}
 		switch cat.kind {
 		case "new", "modified", "restore", "orphan", "folder-link":
-			hints = append(hints, "sync")
+			hints = append(hints, sync)
 		case "override":
-			hints = append(hints, "sync --force")
+			hints = append(hints, sync+" --force")
 		case "kept":
 			hints = append(hints, "sync  "+theme.Dim().Render(keptSyncHint))
 		case "local":
