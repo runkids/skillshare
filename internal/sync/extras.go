@@ -1022,11 +1022,9 @@ func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, 
 	return base, true
 }
 
-// CheckSyncStatus compares source files against the target directory and
-// returns a status string: "synced" or "drift". When outputExt is non-empty a
-// transform extension is in effect, so the expected target file carries the
-// transformed extension (e.g. foo.md → foo.toml) instead of the source name.
-func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) string {
+// CheckSyncStatus compares plain copies directly and converted files against
+// the recorded source and output hashes, even when the filename is unchanged.
+func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, spec *ExtensionSpec) string {
 	if mode == "symlink" {
 		switch ExtraDirLinkState(sourceDir, targetDir) {
 		case ExtraLinkSynced:
@@ -1044,13 +1042,19 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 	if mode == "merge" && !canCreateFileLink() {
 		mode = "copy"
 	}
+	var copies *copyTracker
+	if spec != nil {
+		copies = loadCopyTracker(targetDir)
+	}
 	seen := make(map[string]bool)
 	for _, rel := range sourceFiles {
 		tgtRel, ok := FlattenRel(rel, flatten, seen)
 		if !ok {
 			continue
 		}
-		tgtRel = ApplyOutputExt(tgtRel, outputExt)
+		if spec != nil {
+			tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
+		}
 		targetFile := filepath.Join(targetDir, tgtRel)
 		sourceFile := filepath.Join(sourceDir, rel)
 
@@ -1073,7 +1077,11 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 			if !tInfo.Mode().IsRegular() {
 				return "drift"
 			}
-			if outputExt == "" && !contentEqual(sourceFile, targetFile) {
+			if copies != nil {
+				if !copies.convertedMatches(tgtRel, sourceFile) {
+					return "drift"
+				}
+			} else if !contentEqual(sourceFile, targetFile) {
 				return "drift"
 			}
 		}

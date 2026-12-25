@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 之後每次 sync 都會把它放進該資料夾的路徑列入 checkout 的 `.git/info/exclude`。Git 會像讀取 `.gitignore` 一樣讀取這個檔案，但它不會被 commit。儲存庫中的內容不會改變，因此不影響團隊成員。
 
-- **只包含 sync 放入的內容。** 清單中有 sync 放在專案工具資料夾裡的 skill 與 agent 項目、copy manifest，以及專案自身或頂層 extras 寫在該資料夾內的檔案，包括 transform extension 產生的檔案（與 extras 狀態相同，位於產生檔案名稱處的檔案即計入）。每一行都固定指向一個路徑，所以你在同一資料夾中自己建立的 skill 仍會顯示在 `git status` 中。
+- **只包含 sync 放入的內容。** 清單中有 sync 放在專案工具資料夾裡的 skill 與 agent 項目、copy manifest，以及專案自身或頂層 extras 寫在該資料夾內的檔案，包括 transform extension 產生的檔案（位於產生檔案名稱處的檔案即計入，之後編輯過的也算）。每一行都固定指向一個路徑，所以你在同一資料夾中自己建立的 skill 仍會顯示在 `git status` 中。
 - **每個專案一個區塊。** 這些行位於 `# BEGIN SKILLSHARE PROJECT <folder>` 與 `# END SKILLSHARE PROJECT <folder>` 之間。每次 sync 都會重寫該區塊，所以移除的 target 或 skill 不會留下行。區塊之外的行屬於你，保持不變。
 - **變更在儲存時生效。** `project add`、`project edit` 和儀表板的儲存會立即重寫該區塊，所以關閉該設定會移除它。向該資料夾寫入並儲存設定的儀表板變更也一樣，例如在其中新增的 instructions location。`project remove` 會刪除它。
 - **已追蹤的檔案不列入。** 儲存庫已經追蹤的放入路徑不會列出，因為 `info/exclude` 無法隱藏它們。`skillshare doctor` 會對每一個這樣的路徑發出警告，也會對不在 Git 工作樹內的專案資料夾發出警告。
