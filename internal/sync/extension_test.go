@@ -479,6 +479,7 @@ func TestBundledCodexAgentExtension_DropsClaudeModels(t *testing.T) {
 		{name: "opus", model: "opus"},
 		{name: "sonnet", model: "sonnet"},
 		{name: "haiku", model: "haiku"},
+		{name: "fable", model: "fable"},
 		{name: "case-insensitive-alias", model: "Opus"},
 		{name: "claude-sonnet", model: "claude-sonnet-4-5"},
 		{name: "claude-opus-date", model: "claude-opus-4-6-20260205"},

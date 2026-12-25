@@ -3,7 +3,7 @@ const { block, convert } = require("./md-toml");
 
 // Claude-specific model aliases and IDs cannot be resolved by Codex; omitting
 // `model` lets Codex fall back to the session's default model.
-const CLAUDE_MODELS = new Set(["inherit", "opus", "sonnet", "haiku"]);
+const CLAUDE_MODELS = new Set(["inherit", "opus", "sonnet", "haiku", "fable"]);
 
 function resolveModel(raw) {
   const model = (raw || "").trim();
