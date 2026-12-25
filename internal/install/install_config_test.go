@@ -323,6 +323,12 @@ type declaredInstallContext struct {
 	metadataInstallContext
 	skills  []SkillEntryDTO
 	batches [][]string
+	leftOut []string
+}
+
+func (c *declaredInstallContext) Reconcile(leftOut []string) error {
+	c.leftOut = leftOut
+	return nil
 }
 
 func (c *declaredInstallContext) ConfigSkills() []SkillEntryDTO { return c.skills }
@@ -453,5 +459,48 @@ func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
 				t.Fatalf("saw prior records during download=%v result=%+v err=%v", seen, result, err)
 			}
 		})
+	}
+}
+
+// A skill the user declined is not one the next install should ask about again.
+func TestInstallFromConfig_ReportsSkillsLeftOut(t *testing.T) {
+	ctx := auditConfigContext(t)
+	ctx.skills = append(ctx.skills, SkillEntryDTO{Name: "gone", Source: filepath.Join(t.TempDir(), "gone")})
+	result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
+		return false, nil
+	}})
+	if err != nil || !slices.Equal(result.FailedSkills, []string{"flagged", "gone"}) {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	if !slices.Equal(ctx.leftOut, []string{"gone"}) {
+		t.Errorf("left out = %v, want [gone]", ctx.leftOut)
+	}
+}
+
+func TestInstallFromConfig_ReconcilesAfterOnlyDeclines(t *testing.T) {
+	ctx := auditConfigContext(t)
+	ctx.skills = ctx.skills[1:] // flagged
+	ctx.leftOut = []string{"not reconciled"}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
+		return false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(ctx.leftOut) != 0 {
+		t.Errorf("left out = %v, want a reconcile that drops the declined record", ctx.leftOut)
+	}
+}
+
+// Leaving the audit question is not an answer: the skill is asked about again.
+func TestInstallFromConfig_UnansweredAuditIsLeftOut(t *testing.T) {
+	ctx := auditConfigContext(t)
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(gate *AuditGateResult) (bool, error) {
+		gate.Unanswered = true
+		return false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(ctx.leftOut, "flagged") {
+		t.Errorf("left out = %v, want flagged", ctx.leftOut)
 	}
 }

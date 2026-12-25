@@ -30,7 +30,7 @@ type uninstallMode struct {
 	store       *install.MetadataStore
 
 	emptySourceErr string   // --all found no skills
-	declarations   bool     // explicit global names may remove declarations without a checkout
+	declarations   bool     // explicit global names may remove records without a checkout or folder
 	globs          bool     // expand glob patterns in skill names
 	confirmSuffix  string   // appended to confirmation questions
 	reinstallFlags string   // appended to reinstall and trash commands
@@ -52,7 +52,7 @@ func (m *uninstallMode) items(targets []*uninstallTarget) []uninstall.Item {
 	items := make([]uninstall.Item, len(targets))
 	for i, t := range targets {
 		if t.declaration {
-			items[i] = uninstall.Item{Name: t.name, Path: t.path, MetadataOnly: true}
+			items[i] = uninstall.Item{Name: t.name, Path: t.path, MetadataOnly: true, SkillRecord: t.skillRecord}
 			continue
 		}
 		items[i] = uninstall.Item{
@@ -165,6 +165,9 @@ var projectUninstallPreflight = uninstallPreflightMessages{
 
 // confirmUninstall prompts user for confirmation
 func confirmUninstall(target *uninstallTarget, suffix string) (bool, error) {
+	if target.skillRecord {
+		return ui.ConfirmAction(fmt.Sprintf("Remove skill record %s? Nothing on disk is deleted", target.name), false)
+	}
 	if target.declaration {
 		return ui.ConfirmAction(fmt.Sprintf("Remove tracked repository record %s? Nothing on disk is deleted", target.name), false)
 	}
@@ -670,6 +673,9 @@ func displayUninstallBatch(targets []*uninstallTarget, summary uninstallTypeSumm
 }
 
 func batchTargetKind(t *uninstallTarget, summary uninstallTypeSummary) string {
+	if t.skillRecord {
+		return "skill record"
+	}
 	if t.declaration {
 		return "tracked repository record"
 	}

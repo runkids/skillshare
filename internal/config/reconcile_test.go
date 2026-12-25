@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"skillshare/internal/install"
@@ -890,5 +891,23 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 	got = append(got, gitCurrentBranch(repo))
 	if want := []string{"main", "HEAD"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("branches = %q; want %q", got, want)
+	}
+}
+
+// A member an older version recorded as its own repo is not worth retrying.
+func TestReconcileGlobalInstall_LeftOut(t *testing.T) {
+	sourceDir := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("offline", &install.MetadataEntry{Source: "https://example.com/offline"})
+	store.Set("removed", &install.MetadataEntry{Source: "https://example.com/removed"})
+	store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true})
+	store.Set("_team/member", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true, Group: "_team"})
+
+	if err := ReconcileGlobalInstall(&Config{Source: sourceDir}, store, []string{"offline", "_team", "_team/member"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := store.List(); !slices.Equal(got, []string{"_team", "offline"}) {
+		t.Errorf("records = %v, want _team and offline", got)
 	}
 }

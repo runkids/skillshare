@@ -154,6 +154,21 @@ func (s *MetadataStore) MigrateLegacyKey(fullPath string, existing *MetadataEntr
 	return true
 }
 
+// belowUnavailableLink reports whether rel lies below a first-level source link
+// whose target cannot be read, such as an unmounted drive.
+func belowUnavailableLink(sourcePath, rel string) bool {
+	first, _, nested := strings.Cut(rel, "/")
+	if !nested {
+		return false
+	}
+	top := filepath.Join(sourcePath, first)
+	if _, err := os.Lstat(top); err != nil {
+		return false
+	}
+	_, err := os.Stat(top)
+	return err != nil
+}
+
 // MovedEntryKey returns the key of the recorded skill that dir, found at
 // relPath under sourcePath, is a moved copy of: a plain skill of the same name
 // whose recorded directory is gone and whose recorded file hashes match dir.
@@ -178,13 +193,8 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 			continue
 		}
 		// Below a source link that cannot be read, the skill may still exist.
-		if first, _, nested := strings.Cut(old, "/"); nested {
-			top := filepath.Join(sourcePath, first)
-			if _, err := os.Lstat(top); err == nil {
-				if _, err := os.Stat(top); err != nil {
-					continue
-				}
-			}
+		if belowUnavailableLink(sourcePath, old) {
+			continue
 		}
 		if hashes == nil {
 			var err error
@@ -516,6 +526,12 @@ func (s *MetadataStore) ForgetTrackedRepo(rel string) bool {
 		return true
 	}
 	return false
+}
+
+// ForgetSkillWithoutFolder removes the record and audit acceptances of a plain
+// skill whose folder is gone. It reports false when the folder is back.
+func (s *MetadataStore) ForgetSkillWithoutFolder(sourceDir, rel string) bool {
+	return SkillRecordWithoutFolder(sourceDir, s, rel) != "" && s.forgetName(rel, removedWith)
 }
 
 // ForgetUnlinkedName removes records and acceptances at or below a removed

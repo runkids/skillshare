@@ -73,7 +73,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-在全局模式下，可选的 `record_only` 数组是 `removed` 中没有 checkout、仅移除声明的名称子集。这些名称没有 trash 条目，无法通过 trash 撤销；其他成功移除的项目会移入 trash。`dry_run: true` 时，两个数组都表示计划操作，尚未移除任何内容。子集为空时会省略 `record_only`，包括 agent 和项目模式的移除。 CLI uninstall 日志也使用可选的 `record_only` 子集；JSON 预览会在日志中加入 `dry_run: true`。
+在全局模式下，可选的 `record_only` 数组是 `removed` 中没有 checkout 或 Skill 文件夹、仅移除记录的名称子集。这些名称没有 trash 条目，无法通过 trash 撤销；其他成功移除的项目会移入 trash。`dry_run: true` 时，两个数组都表示计划操作，尚未移除任何内容。子集为空时会省略 `record_only`，包括 agent 和项目模式的移除。 CLI uninstall 日志也使用可选的 `record_only` 子集；JSON 预览会在日志中加入 `dry_run: true`。
 
 结合 `--dry-run` 进行预览：
 
@@ -184,6 +184,10 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 在 dashboard 中，这些 Skill 不显示 Uninstall；请改用 Plugins 页面上插件菜单里的 "Choose skills and MCP servers…"。API 以 `bundle_skill` 代码拒绝。
 
 给出多个名称、glob、`--group` 或 `--all` 时，bundle 的 Skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。已用 `plugin remove` 移除 bundle 的 Skill 是普通 Skill，可以 uninstall。
+
+## 没有文件夹的 Skill {#skills-without-a-folder}
+
+在全局模式下，Skill 可能有记录却没有文件夹，例如 `skillshare install -g` 无法连接其来源时。使用完整的记录路径（例如 `frontend/hooks`）运行 `skillshare uninstall <name> -g`，只会移除记录及其审计接受项。磁盘上的内容不会被删除，也不会移入 trash，因此无法用 `trash restore` 撤销。Glob、`--all` 和 `--group` 不会选中这些记录。
 
 ## Tracked Repositories
 

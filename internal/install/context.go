@@ -47,8 +47,9 @@ type InstallContext interface {
 	ConfigSkills() []SkillEntryDTO
 
 	// Reconcile performs post-install config reconciliation
-	// (e.g. ReconcileGlobalSkills or ReconcileProjectSkills).
-	Reconcile() error
+	// (e.g. ReconcileGlobalInstall or ReconcileProjectSkills). leftOut names
+	// the skills that failed and are still to install.
+	Reconcile(leftOut []string) error
 
 	// PostInstallSkills runs after a batch of successful plain installs.
 	// For example, project mode uses this to update .skillshare/.gitignore.

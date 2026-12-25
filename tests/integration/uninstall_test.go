@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -995,5 +996,153 @@ func assertUninstallPackRecord(t *testing.T, source string, want bool) {
 	}
 	if got := store.GetExact("team/pack") != nil; got != want {
 		t.Errorf("team/pack record present = %v, want %v", got, want)
+	}
+}
+
+// A record can outlive its folder, for example when its source fails. Naming
+// it removes the record, and never another skill that shares its last name.
+func TestUninstall_RecordOfSkillWithoutFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.CreateNestedSkill("web/gone", map[string]string{"SKILL.md": "# other\n"})
+	store := install.NewMetadataStore()
+	store.Set("gone", &install.MetadataEntry{Source: "/nonexistent/gone"})
+	store.Set("web/gone", &install.MetadataEntry{Source: "/nonexistent/web", Group: "web"})
+	store.AuditAccepted = map[string][]string{"gone": {"accepted"}}
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+
+	dry := sb.RunCLI("uninstall", "gone", "-g", "--dry-run")
+	dry.AssertSuccess(t)
+	dry.AssertOutputContains(t, "would remove record")
+	removed := sb.RunCLI("uninstall", "gone", "-g", "--force")
+	removed.AssertSuccess(t)
+	removed.AssertOutputContains(t, "Removed record gone (nothing moved)")
+
+	loaded, err := install.LoadMetadata(sb.SourcePath)
+	if err != nil || loaded.Has("gone") || !loaded.Has("web/gone") || len(loaded.AuditAccepted) != 0 {
+		t.Fatalf("records after uninstall: %+v, %v", loaded, err)
+	}
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "web", "gone", "SKILL.md")) {
+		t.Error("removed another skill of the same name")
+	}
+}
+
+// Naming a record without a folder must not fall through to something else
+// that the same name could mean.
+func TestUninstall_RecordWithoutFolderResolution(t *testing.T) {
+	record := func(source string) *install.MetadataEntry { return &install.MetadataEntry{Source: source} }
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore)
+		args  []string
+		want  string   // part of the output
+		kept  []string // records that stay
+	}{
+		{
+			name: "tracked_declaration",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				store.Set("gone", record("/nonexistent/gone"))
+				store.Set("_gone", &install.MetadataEntry{Source: "file:///nonexistent/gone.git", Tracked: true})
+			},
+			args: []string{"gone"}, want: "Removed record gone ", kept: []string{"_gone"},
+		},
+		{
+			name: "tracked_checkout",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				store.Set("gone", record("/nonexistent/gone"))
+				store.Set("_gone", &install.MetadataEntry{Source: "file:///nonexistent/gone.git", Tracked: true})
+				repo := sb.CreateSkill("_gone", map[string]string{"SKILL.md": "# repo\n"})
+				testutil.RunGit(t, repo, "init")
+			},
+			args: []string{"gone"}, want: "Removed record gone ", kept: []string{"_gone"},
+		},
+		{
+			name: "copy_moved_by_hand",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				movedSkillRecord(t, sb, store, "web/gone")
+			},
+			args: []string{"gone", "--dry-run"}, want: "would move to trash", kept: []string{"gone"},
+		},
+		{
+			name: "copy_moved_by_hand_beside_repo",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				movedSkillRecord(t, sb, store, "web/gone")
+				testutil.RunGit(t, sb.CreateSkill("_gone", map[string]string{"SKILL.md": "# repo\n"}), "init")
+			},
+			args: []string{"gone", "--dry-run"}, want: "web/gone", kept: []string{"gone"},
+		},
+		{
+			name: "same_files_inside_repo",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				movedSkillRecord(t, sb, store, "_team/gone")
+				testutil.RunGit(t, filepath.Join(sb.SourcePath, "_team"), "init")
+			},
+			args: []string{"gone"}, want: "Removed record gone ",
+		},
+		{
+			name: "copy_moved_by_hand_beside_another_skill",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				movedSkillRecord(t, sb, store, "web/gone")
+				sb.CreateNestedSkill("api/gone", map[string]string{"SKILL.md": "# other\n"})
+			},
+			args: []string{"gone", "--dry-run"}, want: "web/gone", kept: []string{"gone"},
+		},
+		{
+			name: "two_copies",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				movedSkillRecord(t, sb, store, "web/gone", "api/gone")
+			},
+			args: []string{"gone"}, want: "matches multiple skills", kept: []string{"gone"},
+		},
+		{
+			name: "ambiguous_repo_shorthand",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				store.Set("gone", record("/nonexistent/gone"))
+				for _, group := range []string{"a", "b"} {
+					store.Set(group+"/_gone", &install.MetadataEntry{Source: "file:///nonexistent/gone.git", Tracked: true, Group: group})
+				}
+			},
+			args: []string{"gone"}, want: "Removed record gone ", kept: []string{"a/_gone", "b/_gone"},
+		},
+		{
+			name: "unavailable_source_link",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				if err := os.Symlink(filepath.Join(sb.Root, "unmounted"), filepath.Join(sb.SourcePath, "ext")); err != nil {
+					t.Skip(err)
+				}
+				store.Set("ext/gone", record("/nonexistent/gone"))
+			},
+			args: []string{"ext/gone"}, want: "not found", kept: []string{"ext/gone"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			store := install.NewMetadataStore()
+			tc.setup(t, sb, store)
+			if err := store.Save(sb.SourcePath); err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLI(append([]string{"uninstall", "-g", "--force"}, tc.args...)...).AssertAnyOutputContains(t, tc.want)
+			if got := install.LoadMetadataOrNew(sb.SourcePath).List(); !slices.Equal(got, tc.kept) {
+				t.Errorf("records = %v, want %v", got, tc.kept)
+			}
+		})
+	}
+}
+
+// movedSkillRecord records the skill gone, whose folder now is at each of to.
+func movedSkillRecord(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore, to ...string) {
+	t.Helper()
+	for _, rel := range to {
+		hashes, err := install.ComputeFileHashes(sb.CreateNestedSkill(rel, map[string]string{"SKILL.md": "# gone\n"}), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store.Set("gone", &install.MetadataEntry{Source: "/nonexistent/gone", FileHashes: hashes})
 	}
 }

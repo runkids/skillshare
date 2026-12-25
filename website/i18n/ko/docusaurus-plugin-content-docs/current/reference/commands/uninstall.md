@@ -73,7 +73,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-global mode에서 선택적 `record_only` 배열은 checkout 없이 선언만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. agent 및 project 제거를 포함해 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
+global mode에서 선택적 `record_only` 배열은 checkout이나 skill 폴더 없이 기록만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. agent 및 project 제거를 포함해 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
 
 `--dry-run`과 조합하여 미리보기할 수 있습니다.
 
@@ -178,6 +178,10 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 대시보드에서는 이런 skill의 Uninstall이 숨겨집니다. 대신 Plugins 페이지의 플러그인 메뉴에서 "Choose skills and MCP servers…"를 고르세요. API는 `bundle_skill` 코드로 거부합니다.
 
 여러 이름, glob, `--group`, `--all`을 지정하면 번들의 skill은 경고와 함께 건너뛰고(`--json`에서는 `failed`에 담깁니다) 나머지를 uninstall합니다. `plugin remove`로 번들을 제거한 skill은 일반 skill이므로 uninstall할 수 있습니다.
+
+## 폴더가 없는 skill {#skills-without-a-folder}
+
+global mode에서는 `skillshare install -g`가 소스에 연결하지 못한 경우처럼 기록은 있지만 폴더가 없는 skill이 있을 수 있습니다. `frontend/hooks`처럼 기록된 전체 경로로 `skillshare uninstall <name> -g`를 실행하면 기록과 감사 승인만 제거됩니다. 디스크에서는 아무것도 삭제되지 않고 trash로 이동하는 항목도 없으므로 `trash restore`로 되돌릴 수 없습니다. Glob, `--all`, `--group`은 이러한 기록을 선택하지 않습니다.
 
 ## Tracked Repositories
 

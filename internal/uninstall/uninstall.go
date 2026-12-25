@@ -27,7 +27,8 @@ type Item struct {
 	Path         string // logical path below the source
 	TrashName    string // name of the trash entry, which decides where restore puts it
 	Repo         bool   // tracked repo; like one inside a folder, refused while dirty unless forced
-	MetadataOnly bool   // remove only the declaration; Path and Gitignore are ignored
+	MetadataOnly bool   // remove only the record; Path and Gitignore are ignored
+	SkillRecord  bool   // the MetadataOnly record is of a plain skill without a folder
 	Gitignore    string // .gitignore entry to drop once removed; "" for none
 }
 
@@ -54,6 +55,10 @@ var ErrInsideRepo = errors.New("inside a tracked repo; uninstall the repo instea
 
 // ErrNotDeclared refuses metadata-only removal when the declaration is gone.
 var ErrNotDeclared = errors.New("no tracked repository declaration")
+
+// ErrSkillRecordChanged refuses to forget a skill whose folder is back or
+// whose record is gone.
+var ErrSkillRecordChanged = errors.New("its folder exists again or its record is gone; run uninstall again")
 
 // ErrCheckoutRestored refuses a stale metadata-only selection, even with force.
 var ErrCheckoutRestored = errors.New("checkout now exists; refresh and confirm checkout removal")
@@ -169,7 +174,7 @@ func checkDirty(repoPath string) error {
 	return nil
 }
 
-// Run uninstalls the items in order: metadata-only items forget a declaration;
+// Run uninstalls the items in order: metadata-only items forget a record;
 // other items check move-out and git state, then move to trash. Only trashed
 // items drop .gitignore entries. The pruned metadata is saved once at the end.
 func Run(items []Item, o Options) Outcome {
@@ -183,6 +188,14 @@ func Run(items []Item, o Options) Outcome {
 			// Recheck the resolved name after confirmation, never the caller's Path.
 			if err := CheckRecordOnly(o.SourceDir, item.Name); err != nil {
 				out.Results[i].Err = err
+			} else if item.SkillRecord {
+				if owned := BundleSkills(item, o); len(owned) > 0 {
+					out.Results[i].Err = &owned[0]
+				} else if o.Store.ForgetSkillWithoutFolder(o.SourceDir, item.Name) {
+					forgot = true
+				} else {
+					out.Results[i].Err = ErrSkillRecordChanged
+				}
 			} else if o.Store.ForgetTrackedRepo(item.Name) {
 				forgot = true
 			} else {
@@ -222,7 +235,7 @@ func Run(items []Item, o Options) Outcome {
 // unpacked plugin bundle owns. A skill whose bundle is no longer declared, for
 // example after plugin remove kept an edited copy, is not listed.
 func BundleSkills(item Item, o Options) []BundleSkillError {
-	if item.MetadataOnly || o.Store == nil || o.BundleDeclared == nil {
+	if item.MetadataOnly && !item.SkillRecord || o.Store == nil || o.BundleDeclared == nil {
 		return nil
 	}
 	var owned []BundleSkillError

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/gitenv"
@@ -231,6 +232,26 @@ func keepNestedRecords(walkRoot string, store *install.MetadataStore, live map[s
 func keepTrackedDeclarations(store *install.MetadataStore, live map[string]bool) {
 	for _, key := range store.TrackedDeclarations() {
 		live[key] = true
+	}
+}
+
+// keepLeftOut retains the records of skills and repos an install could not
+// install. A tracked record that declares no repo, such as a member recorded by
+// an older version, still goes.
+func keepLeftOut(store *install.MetadataStore, live map[string]bool, names []string) {
+	left := map[string]bool{}
+	for _, name := range names {
+		left[name] = true
+	}
+	repos := store.TrackedDeclarations()
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		if entry.Tracked && !slices.Contains(repos, key) {
+			continue
+		}
+		if left[filepath.ToSlash(install.KeyToRelPath(key, entry))] {
+			live[key] = true
+		}
 	}
 }
 

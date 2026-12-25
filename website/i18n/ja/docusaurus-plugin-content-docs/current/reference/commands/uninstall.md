@@ -73,7 +73,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-global mode では、省略可能な `record_only` 配列は、checkout なしで宣言だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。agent や project の削除など、該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
+global mode では、省略可能な `record_only` 配列は、checkout または Skill のフォルダーがなく、記録だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。agent や project の削除など、該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
 
 `--dry-run` と組み合わせてプレビューできます。
 
@@ -178,6 +178,10 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 ダッシュボードでは、これらの Skill の Uninstall は表示されません。代わりに Plugins ページのプラグインメニューから「Choose skills and MCP servers…」を選びます。API は `bundle_skill` コードで拒否します。
 
 複数の名前、glob、`--group`、`--all` を指定した場合、バンドルの Skill は警告を出してスキップされ（`--json` では `failed` に入ります）、残りは uninstall されます。`plugin remove` でバンドルを削除した Skill は通常の Skill として uninstall できます。
+
+## フォルダーのない Skill {#skills-without-a-folder}
+
+global mode では、`skillshare install -g` がソースに接続できなかった場合などに、記録はあるがフォルダーのない Skill が残ることがあります。`frontend/hooks` のように記録されたフルパスを指定して `skillshare uninstall <name> -g` を実行すると、記録と監査の承認だけが削除されます。ディスク上のものは何も削除されず、trash にも移動しないため、`trash restore` では元に戻せません。Glob、`--all`、`--group` はこれらの記録を選択しません。
 
 ## トラック対象リポジトリ
 

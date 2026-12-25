@@ -258,7 +258,16 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	store := LoadMetadataOrNew(sourcePath)
 	moved := 0
 	sources := map[string]string{}
+	var leftOut []string // failed skills to try again next time
+	declined := false    // the answer to the last audit question
+	refused := false     // the user declined a skill
 	fail := func(name string, err error) {
+		if declined {
+			refused = true
+		} else if sources[name] != "" {
+			leftOut = append(leftOut, name)
+		}
+		declined = false
 		// Git repeats the URL in its errors, with any token it holds.
 		_, redact := RedactRepoURL(sources[name])
 		if text := redact.Replace(err.Error()); text != err.Error() {
@@ -437,7 +446,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			if stop.halt() {
 				return false, stop.err()
 			}
-			return confirm(gate)
+			ok, err := confirm(gate)
+			declined = !ok && err == nil && !gate.Unanswered
+			return ok, err
 		}
 	}
 
@@ -541,10 +552,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 	// ── Phase 4: Reconcile config after installs and moves ──
 	// Reconcile takes a recorded skill without a folder as removed, and would drop
-	// those left out here from the global records or the project config. Leave it
-	// to the run that finishes.
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !stop.halted {
-		if err := ctx.Reconcile(); err != nil {
+	// those an interrupt left out from the global records or the project config.
+	// Leave it to the run that finishes. A declined skill goes from the records
+	// even when nothing was installed.
+	changed := result.Installed > 0 || moved > 0 || refused && ctx.Mode() == "global"
+	if changed && !opts.DryRun && !stop.halted {
+		if err := ctx.Reconcile(leftOut); err != nil {
 			return result, err
 		}
 	}

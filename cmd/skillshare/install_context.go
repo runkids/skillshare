@@ -25,8 +25,14 @@ func (g *globalInstallContext) SourcePath() string { return g.cfg.EffectiveSkill
 func (g *globalInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return install.MetadataSkillEntries(g.store)
 }
-func (g *globalInstallContext) Reconcile() error {
-	return config.ReconcileGlobalSkills(g.cfg, g.store)
+func (g *globalInstallContext) Reconcile(leftOut []string) error {
+	// g.store predates the install; saving it would undo the new records.
+	store, err := install.LoadMetadataWithMigration(g.SourcePath(), "")
+	if err != nil {
+		return err
+	}
+	g.store = store
+	return config.ReconcileGlobalInstall(g.cfg, store, leftOut)
 }
 func (g *globalInstallContext) PostInstallSkills([]string) error { return nil }
 func (g *globalInstallContext) Mode() string                     { return "global" }
@@ -48,8 +54,10 @@ func (p *projectInstallContext) SourcePath() string { return p.runtime.sourcePat
 func (p *projectInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return config.ProjectSkillEntries(p.runtime.config.Skills)
 }
-func (p *projectInstallContext) Reconcile() error {
-	return reconcileProjectRemoteSkills(p.runtime)
+func (p *projectInstallContext) Reconcile(leftOut []string) error {
+	rt := p.runtime
+	reloadProjectSkillsStore(rt)
+	return config.ReconcileProjectFromConfig(rt.root, rt.config, rt.skillsStore, rt.sourcePath, leftOut)
 }
 func (p *projectInstallContext) PostInstallSkills(names []string) error {
 	gitDir, prefix := config.ProjectGitignoreTarget(p.runtime.root, p.runtime.sourcePath)

@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,13 +17,14 @@ import (
 	"skillshare/internal/testutil"
 )
 
-// In global mode the records are the list of skills to install, so an
-// interrupted install must keep those of the skills it left out.
-func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+// globalSkillsToReinstall records a, b and c in global mode, then deletes their
+// folders and changes their sources, as on a machine that only has the records.
+func globalSkillsToReinstall(t *testing.T) (sb *testutil.Sandbox, vendor string) {
+	t.Helper()
+	sb = testutil.NewSandbox(t)
+	t.Cleanup(sb.Cleanup)
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-	vendor := filepath.Join(sb.Root, "vendor")
+	vendor = filepath.Join(sb.Root, "vendor")
 	names := []string{"a", "b", "c"}
 	for _, name := range names {
 		file := filepath.Join(vendor, name, "SKILL.md")
@@ -35,44 +37,121 @@ func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
 		}
 		sb.WriteFile(filepath.Join(vendor, name, "SKILL.md"), "---\nname: "+name+"\n---\n# New\n")
 	}
+	return sb, vendor
+}
 
-	interruptInstall(t, sb, sb.Root, "-g", filepath.Join(vendor, "b", "asset"))
-
+// checkGlobalRecords checks that a, b and c are all still recorded and that
+// the record of a describes the copy just installed.
+func checkGlobalRecords(t *testing.T, sb *testutil.Sandbox) {
+	t.Helper()
 	store := install.LoadMetadataOrNew(sb.SourcePath)
-	for _, name := range names {
+	for _, name := range []string{"a", "b", "c"} {
 		if store.Get(name) == nil {
 			t.Errorf("lost the record of %s", name)
 		}
 	}
-	if entry := store.Get("a"); entry != nil && entry.LocallyModified(filepath.Join(sb.SourcePath, "a"), nil) {
+	hashes, err := install.ComputeFileHashes(filepath.Join(sb.SourcePath, "a"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := store.Get("a"); entry != nil && !maps.Equal(entry.FileHashes, hashes) {
 		t.Error("the record of a describes the copy it replaced")
 	}
 }
 
-// The project config is shared, so skills an interrupted reinstall left out
-// must stay declared.
-func TestInstallProject_FromConfig_InterruptKeepsConfig(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := sb.SetupProjectDir("claude")
+// In global mode the records are the list of skills to install, so an install
+// that leaves some out must keep theirs.
+func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
+	sb, vendor := globalSkillsToReinstall(t)
+	interruptInstall(t, sb, sb.Root, "-g", filepath.Join(vendor, "b", "asset"))
+	checkGlobalRecords(t, sb)
+}
+
+func TestInstallGlobal_FromConfig_FailedSourceKeepsRecord(t *testing.T) {
+	sb, vendor := globalSkillsToReinstall(t)
+	away := vendor + "-away"
+	if err := os.Rename(filepath.Join(vendor, "c"), away); err != nil {
+		t.Fatal(err)
+	}
+	// Dropping a record without a source makes reconcile write the store.
+	store := install.LoadMetadataOrNew(sb.SourcePath)
+	store.Set("sourceless", &install.MetadataEntry{})
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("install", "-g").AssertOutputContains(t, "failed")
+	checkGlobalRecords(t, sb)
+
+	// Once the source is back, the same command installs it.
+	if err := os.Rename(away, filepath.Join(vendor, "c")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("install", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "c", "SKILL.md")) {
+		t.Error("c was not installed once its source was back")
+	}
+}
+
+// projectSkillsToReinstall installs a, b and c in project mode, then deletes
+// their folders. It returns the project root and its config file.
+func projectSkillsToReinstall(t *testing.T) (sb *testutil.Sandbox, root, configFile string) {
+	t.Helper()
+	sb = testutil.NewSandbox(t)
+	t.Cleanup(sb.Cleanup)
+	root = sb.SetupProjectDir("claude")
 	declared := "targets: [claude]\nskills:\n"
-	for _, name := range []string{"a", "b", "c"} {
+	names := []string{"a", "b", "c"}
+	for _, name := range names {
 		sb.WriteFile(filepath.Join(root, "vendor", name, "SKILL.md"), "---\nname: "+name+"\n---\n# Skill\n")
 		declared += "  - name: " + name + "\n    source: ./vendor/" + name + "\n"
 	}
-	configFile := filepath.Join(root, ".skillshare", "config.yaml")
+	configFile = filepath.Join(root, ".skillshare", "config.yaml")
 	sb.WriteFile(configFile, declared)
 	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
-	for _, name := range []string{"a", "b", "c"} {
+	for _, name := range names {
 		if err := os.RemoveAll(filepath.Join(root, ".skillshare", "skills", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return sb, root, configFile
+}
 
+// The project config is shared, so skills a reinstall left out must stay
+// declared.
+func TestInstallProject_FromConfig_InterruptKeepsConfig(t *testing.T) {
+	sb, root, configFile := projectSkillsToReinstall(t)
 	interruptInstall(t, sb, root, "-p", filepath.Join(root, "vendor", "b", "asset"))
-
 	if got := sb.ReadFile(configFile); !strings.Contains(got, "name: c") {
 		t.Errorf("config lost c:\n%s", got)
+	}
+}
+
+func TestInstallProject_FromConfig_FailedSourceKeepsConfig(t *testing.T) {
+	sb, root, configFile := projectSkillsToReinstall(t)
+	if err := os.RemoveAll(filepath.Join(root, "vendor", "c")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "install", "-p").AssertOutputContains(t, "1 failed")
+	if got := sb.ReadFile(configFile); !strings.Contains(got, "name: c") {
+		t.Errorf("config lost c:\n%s", got)
+	}
+}
+
+func TestInstallProject_FromConfig_UnreachableRepoKeepsConfig(t *testing.T) {
+	sb, root, configFile := projectSkillsToReinstall(t)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"s/SKILL.md": "---\nname: s\n---\n# Skill\n"})
+	sb.WriteFile(configFile, sb.ReadFile(configFile)+"  - name: _team\n    source: file://"+remote+"\n    tracked: true\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	skills := filepath.Join(root, ".skillshare", "skills")
+	for _, dir := range []string{remote, filepath.Join(skills, "_team"), filepath.Join(skills, "a")} {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb.RunCLIInDir(root, "install", "-p").AssertOutputContains(t, "1 failed")
+	if got := sb.ReadFile(configFile); !strings.Contains(got, "name: _team") || !strings.Contains(got, "tracked: true") {
+		t.Errorf("config lost _team:\n%s", got)
 	}
 }
 

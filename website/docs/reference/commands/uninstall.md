@@ -74,7 +74,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-In global mode, the optional `record_only` array is the subset of `removed` names whose declarations were removed without a checkout. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent and project removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
+In global mode, the optional `record_only` array is the subset of `removed` names whose records were removed without a checkout or skill folder. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent and project removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
 
 Combine with `--dry-run` to preview:
 
@@ -179,6 +179,10 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 In the dashboard, Uninstall is hidden for these skills; choose "Choose skills and MCP servers…" from the plugin's menu on the Plugins page instead. The API refuses with the code `bundle_skill`.
 
 When several names, a glob, `--group` or `--all` are given, the bundle's skills are skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled. A skill whose bundle was removed with `plugin remove` is an ordinary skill and can be uninstalled.
+
+## Skills Without a Folder {#skills-without-a-folder}
+
+In global mode, a skill can have a record but no folder, for example when `skillshare install -g` could not reach its source. `skillshare uninstall <name> -g` with the full recorded path, such as `frontend/hooks`, removes only the record and its audit acceptances. Nothing on disk is deleted and nothing goes to trash, so `trash restore` cannot undo it. Globs, `--all`, and `--group` do not select these records.
 
 ## Tracked Repositories
 

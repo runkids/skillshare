@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -26,12 +27,20 @@ func (c serverInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return config.ProjectSkillEntries(c.s.projectCfg.Skills)
 }
 
-func (c serverInstallContext) Reconcile() error {
+func (c serverInstallContext) Reconcile(leftOut []string) error {
 	// Reload from the same folder the install wrote to; reloadSkillsStore reads the global one.
 	if st, err := install.LoadMetadataWithMigration(c.SourcePath(), ""); err == nil && st != nil {
 		c.s.skillsStore = st
 	}
-	c.s.reconcileSkillsConfig(c.SourcePath())
+	var err error
+	if c.s.IsProjectMode() {
+		err = config.ReconcileProjectFromConfig(c.s.projectRoot, c.s.projectCfg, c.s.skillsStore, c.SourcePath(), leftOut)
+	} else {
+		err = config.ReconcileGlobalInstall(c.s.cfg, c.s.skillsStore, leftOut)
+	}
+	if err != nil {
+		log.Printf("warning: failed to reconcile skills config: %v", err)
+	}
 	return nil
 }
 
