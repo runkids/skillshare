@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/utils"
@@ -487,6 +488,13 @@ func blockCollections(node *yaml.Node) {
 		return
 	}
 	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
+		// yaml.v3 writes the line comment of a block collection after its last
+		// entry, where it is read as the next key's.
+		if len(node.Content) > 0 && node.LineComment != "" {
+			first := node.Content[0]
+			first.HeadComment = strings.TrimSuffix(node.LineComment+"\n"+first.HeadComment, "\n")
+			node.LineComment = ""
+		}
 		node.Style &^= yaml.FlowStyle
 	}
 	for _, child := range node.Content {

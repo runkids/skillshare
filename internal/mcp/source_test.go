@@ -236,3 +236,55 @@ func TestSourceSaveKeepsServersThatShareAnAnchor(t *testing.T) {
 		}
 	}
 }
+
+// A list or mapping on one line is written out in full, and its comment moved to
+// the next server. It was lost when that one was removed.
+func TestSourceSaveKeepsTheCommentOfAOneLineList(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const text = `mcp:
+  servers:
+    a:
+      command: npx
+      args: [x, y] # pinned, do not upgrade
+    b:
+      url: https://example.com/b
+      headers: {X-Team: core} # ask before use
+    c:
+      command: c
+`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, edit := range []func(map[string]Server){
+		func(s map[string]Server) { s["d"] = Server{Command: "d"} },
+		func(s map[string]Server) { delete(s, "c") },
+		func(s map[string]Server) { delete(s, "d") },
+	} {
+		source, err := LoadSource(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit(source.Servers)
+		source.serversChanged = true
+		if err := source.save(""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = `mcp:
+  servers:
+    a:
+      command: npx
+      args:
+        # pinned, do not upgrade
+        - x
+        - y
+    b:
+      url: https://example.com/b
+      headers:
+        # ask before use
+        X-Team: core
+`
+	if got, err := os.ReadFile(path); err != nil || string(got) != want {
+		t.Errorf("got (%v):\n%s\nwant:\n%s", err, got, want)
+	}
+}
