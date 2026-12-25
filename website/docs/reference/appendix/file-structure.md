@@ -177,6 +177,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `version`, `commit`, `tree_hash` | The installed revision; `commit` is the full SHA, which project mode pins in `skills.lock.json` |
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
 | `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
+| `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
 | `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
