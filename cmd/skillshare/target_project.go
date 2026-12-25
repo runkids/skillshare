@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -164,15 +163,17 @@ func targetRemoveProject(args []string, root string) error {
 		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
 	}
 
-	var failures []error
-	var removed []string
+	width := ui.RowWidth(toRemove...)
 	var copiedFolders []string
+	var removed []string
+	failed := 0
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
 			path := target.SkillsConfig().Path
 			left := leavesSkillCopies(path, sourcePath)
 			if _, err := unlinkTarget(target, sourcePath); err != nil {
-				failures = append(failures, fmt.Errorf("%s: %w", name, err))
+				ui.Row(ui.MarkFail, name, err.Error(), width)
+				failed++
 				continue
 			} else if left {
 				copiedFolders = append(copiedFolders, path)
@@ -181,12 +182,12 @@ func targetRemoveProject(args []string, root string) error {
 		delete(targets, name)
 		removed = append(removed, name)
 	}
-	if len(removed) == 0 {
-		return errors.Join(failures...)
-	}
-	cfg.Targets = filterProjectTargets(cfg.Targets, removed)
-	if err := cfg.Save(root); err != nil {
-		return err
+
+	if len(removed) > 0 {
+		cfg.Targets = filterProjectTargets(cfg.Targets, removed)
+		if err := cfg.Save(root); err != nil {
+			return err
+		}
 	}
 	for _, path := range copiedFolders {
 		if warning := sync.CopiesAlsoReadWarning(targets, path, root, nil); warning != "" {
@@ -194,9 +195,14 @@ func targetRemoveProject(args []string, root string) error {
 		}
 	}
 
-	ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)
-	ui.Next("skillshare sync", "update target links")
-	return errors.Join(failures...)
+	if len(removed) > 0 {
+		ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)
+		ui.Next("skillshare sync", "update target links")
+	}
+	if failed > 0 {
+		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
+	}
+	return nil
 }
 
 func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
@@ -360,11 +366,12 @@ func targetInfoProject(name string, args []string, root string) error {
 	if filterOpts.hasUpdates() {
 		start := time.Now()
 		entry := &cfg.Targets[targetIdx]
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := entry.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -392,6 +399,7 @@ func targetInfoProject(name string, args []string, root string) error {
 			ac := entry.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -410,7 +418,7 @@ func targetInfoProject(name string, args []string, root string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{

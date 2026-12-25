@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -481,9 +480,9 @@ func targetRemove(args []string) error {
 		leaving[targetName] = true
 	}
 	var warnings []string
-	var failures []error
 	var copiedFolders []string
 	removed := 0
+	failed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		// Another target writing the same folder (codex and universal) still owns its links.
@@ -497,7 +496,8 @@ func targetRemove(args []string) error {
 			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
 			switch {
 			case err != nil:
-				failures = append(failures, fmt.Errorf("%s: %w", targetName, err))
+				ui.Row(ui.MarkFail, targetName, err.Error(), width)
+				failed++
 				continue
 			case done != "":
 				ui.Row(ui.MarkOK, targetName, done, width)
@@ -522,8 +522,10 @@ func targetRemove(args []string) error {
 		removed++
 	}
 
-	if err := cfg.Save(); err != nil {
-		return err
+	if removed > 0 {
+		if err := cfg.Save(); err != nil {
+			return err
+		}
 	}
 	for _, path := range copiedFolders {
 		if warning := sync.CopiesAlsoReadWarning(cfg.Targets, path, "", nil); warning != "" {
@@ -537,7 +539,10 @@ func targetRemove(args []string) error {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
 	}
-	return errors.Join(failures...)
+	if failed > 0 {
+		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
+	}
+	return nil
 }
 
 func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
@@ -672,11 +677,12 @@ func targetInfo(name string, args []string) error {
 	// Apply filter updates if any
 	if filterOpts.hasUpdates() {
 		start := time.Now()
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := target.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -704,6 +710,7 @@ func targetInfo(name string, args []string) error {
 			ac := target.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -723,7 +730,7 @@ func targetInfo(name string, args []string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{

@@ -289,7 +289,7 @@
   },
   {
     "file": "internal/audit/audit_scan_skill.go",
-    "function": "scanSkillImpl",
+    "function": "scanSkillInRun",
     "callee": "filepath.Walk",
     "root": "skillPath",
     "reason": "skill-dir",
