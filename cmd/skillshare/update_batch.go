@@ -666,7 +666,7 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 		// The config must not keep declaring a skill its source no longer has.
 		if cfg, cfgErr := config.LoadProject(uc.projectRoot); cfgErr != nil {
 			ui.Warning("Failed to update the project config after prune: %v", cfgErr)
-		} else if forgetErr := config.ForgetProjectSkills(uc.projectRoot, cfg, prunedNames); forgetErr != nil {
+		} else if forgetErr := config.ForgetProjectSkills(uc.projectRoot, cfg, prunedNames, nil); forgetErr != nil {
 			ui.Warning("Failed to update the project config after prune: %v", forgetErr)
 		}
 	}

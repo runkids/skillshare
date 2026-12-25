@@ -157,7 +157,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 存储位置为 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定时，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。请保持状态目录为本机位置。标识由解析后的配置文件目标决定；配置符号链接别名共享状态，移动目标会使用新注册。读取不创建文件，无效版本或内容会拒绝加载。
 
-仪表板的 **Convert** 操作会在一次写入中，把普通 target 替换为 `config.yaml` 中的 `projects` 声明。已经声明、被本机覆盖或在本机被隐藏的根目录无法转换。原始配置编辑器会在写入前，把提交的 YAML 与本机项目合并后再验证。
+仪表板的 **Convert** 操作会在一次写入中，把普通 target 替换为 `config.yaml` 中的 `projects` 声明。已经声明、被本机覆盖或在本机被隐藏的根目录无法转换。如果转换后（例如因为新名称 `<project>@<tool>`）下次 sync 会改变某个文件夹收到的 skill 或 agent，也无法转换；提示信息会列出这些项目。原始配置编辑器会在写入前，把提交的 YAML 与本机项目合并后再验证。
 
 ## 让同步的文件不出现在 git status 中 {#git-exclude}
 
@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 之后每次 sync 都会把它放进该文件夹的路径列入 checkout 的 `.git/info/exclude`。Git 会像读取 `.gitignore` 一样读取这个文件，但它不会被提交。仓库中的内容不会改变，因此不影响团队成员。
 
-- **只包含 sync 放入的内容。** 列表中有 sync 放在项目工具文件夹里的 skill 和 agent 条目、copy manifest，以及项目自身或顶层 extras 写在该文件夹内的文件，包括 transform extension 生成的文件（与 extras 状态一样，位于生成文件名称处的文件即计入）。每一行都固定指向一个路径，所以你在同一文件夹中自己创建的 skill 仍会显示在 `git status` 中。
+- **只包含 sync 放入的内容。** 列表中有 sync 放在项目工具文件夹里的 skill 和 agent 条目、copy manifest，以及项目自身或顶层 extras 写在该文件夹内的文件，包括 transform extension 生成的文件（位于生成文件名称处的文件即计入，之后编辑过的也算）。每一行都固定指向一个路径，所以你在同一文件夹中自己创建的 skill 仍会显示在 `git status` 中。
 - **每个项目一个块。** 这些行位于 `# BEGIN SKILLSHARE PROJECT <folder>` 和 `# END SKILLSHARE PROJECT <folder>` 之间。每次 sync 都会重写该块，所以移除的 target 或 skill 不会留下行。块之外的行属于你，保持不变。
 - **更改在保存时生效。** `project add`、`project edit` 和仪表板的保存会立即重写该块，所以关闭该设置会移除它。向该文件夹写入并保存配置的仪表板更改也一样，例如在其中添加的 instructions location。`project remove` 会删除它。
 - **已跟踪的文件不列入。** 仓库已经跟踪的放入路径不会列出，因为 `info/exclude` 无法隐藏它们。`skillshare doctor` 会对每一个这样的路径发出警告，也会对不在 Git 工作树内的项目文件夹发出警告。

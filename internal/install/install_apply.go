@@ -10,7 +10,6 @@ import (
 	"syscall"
 
 	"skillshare/internal/sourcefs"
-	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -794,7 +793,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 
 	if writeMeta {
-		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, fullSource, fullSubdir, opts); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 		}
 		if !opts.noBaseline && !opts.NoMetadata && opts.SourceDir != "" {
@@ -861,7 +860,7 @@ func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest strin
 	return nil
 }
 
-func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, sourceDir, fullSource, fullSubdir string, follow ...*sourcewalk.Follow) error {
+func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, fullSource, fullSubdir string, opts InstallOptions) error {
 	source := &Source{
 		Type:     discovery.Source.Type,
 		Raw:      fullSource,
@@ -888,13 +887,13 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 		// declaration for this path: the copy is left unmanaged.
 		meta.Source, meta.Type, meta.Subdir = "", "local", ""
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, follow...); hashErr == nil {
+	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if meta.Type != "local" && discovery.Source.Type == SourceTypeArchive {
 		meta.ContentHash, _ = memberContentHash(fullSource, sourceRoot)
 	}
-	return WriteMetaToStore(sourceDir, destPath, meta)
+	return opts.writeMeta(destPath, meta)
 }
 
 func installFromGitSubdir(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {

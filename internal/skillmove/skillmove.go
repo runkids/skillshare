@@ -713,10 +713,18 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
 	maps.Copy(rules, pins)
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
 		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

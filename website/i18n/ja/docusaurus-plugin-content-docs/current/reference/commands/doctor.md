@@ -200,7 +200,7 @@ OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分の�
 
 JCode（`jcode`）も `~/.agents/skills`、project の `.agents/skills` と `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。
 
-`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
+`shared_target_paths` は設定済みのパスを比較します。リンクもたどり、設定の異なる target がリンク経由で同じフォルダーを使う場合も報告します。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
 
 グローバルモードでは、`cross_target_discovery` は[登録済みプロジェクト](./project.md)の各 Target も、そのツールがそのプロジェクト内で読むフォルダーと照らし合わせて確認します。たとえば `app@goose` は `app@claude` が書き込む `.claude/skills` を読みます。グローバルの `sync` とダッシュボードもこれらの重複を数えます。フォルダーを共有するツールは 1 つの Target になり、その Target はそれぞれのツールが読むものをすべて読みます。名前ごとに 1 つの Skill だけを保持するとみなされるのは、すべてのツールがそうする場合だけです。プロジェクトの Target は単独では削除できないため、提案は上で説明したとおり、そのツールをプロジェクトから外す方法を示します。
 
