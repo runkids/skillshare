@@ -417,6 +417,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com:22/acme/docx.git", "dev"
 	store.GetByPath("a/csv").RepoURL = "ssh://git@github.com/team/csv.git"
 	store.GetByPath("b/csv").RepoURL = "https://github.com/acme/csv.git"
+	store.Set("tools/kept", &install.MetadataEntry{Group: "tools"})
 	if err := store.Save(src); err != nil {
 		t.Fatal(err)
 	}
@@ -430,6 +431,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 	}{
 		{name: "path", arg: "tools/docx", fromRecord: true, wantInstall: "tools/docx"},
 		{name: "path with a slash at the end", arg: "tools/docx/", fromRecord: true, wantInstall: "tools/docx"},
+		{name: "a skill kept from a removed plugin", arg: "tools/kept", wantErr: "'tools/kept' has no metadata"},
 		{name: "wrong folder", arg: "tols/docx", wantErr: "is installed at 'tools/docx'"},
 		{name: "wrong folder, several with the name", arg: "tols/csv", wantErr: "'a/csv', 'b/csv'. For the GitHub repository, use its URL: https://github.com/tols/csv.git"},
 		{name: "an address, not a folder", arg: "git@github.com:tols/csv"},
