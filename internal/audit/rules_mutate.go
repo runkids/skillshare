@@ -92,6 +92,11 @@ func removeEntryByID(rules []yamlRule, id string) []yamlRule {
 	result := make([]yamlRule, 0, len(rules))
 	for _, r := range rules {
 		if r.ID == id {
+			// What is left of an entry for a built-in check has no regex, and
+			// every scan fails on it.
+			if _, builtinCheck := generatedChecks[id]; builtinCheck && r.Regex == "" {
+				continue
+			}
 			r.Enabled = nil
 			if r.Severity == "" && r.Confidence == nil && r.Regex == "" && r.Pattern == "" && r.Message == "" && r.Exclude == "" && r.Files == nil {
 				continue

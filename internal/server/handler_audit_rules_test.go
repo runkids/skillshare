@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
+	"skillshare/internal/audit"
 	"skillshare/internal/config"
 )
 
@@ -146,5 +148,38 @@ func TestHandleAuditPolicy_SavesProfile(t *testing.T) {
 	}
 	if cfg.Audit.Profile != "strict" {
 		t.Fatalf("expected the saved profile to be strict, got %q", cfg.Audit.Profile)
+	}
+}
+
+func TestHandleToggleRule_RefusesWhatHasNoEffect(t *testing.T) {
+	s, _ := newTestServer(t)
+	toggle := func(body string) int {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/audit/rules/toggle", strings.NewReader(body)))
+		return rr.Code
+	}
+	for body, want := range map[string]int{
+		`{"id":"no-such-rule","enabled":false}`:                                            http.StatusBadRequest,
+		`{"id":"tier-interpreter","severity":"HIGH"}`:                                      http.StatusBadRequest,
+		`{"pattern":"no-such-pattern","enabled":false}`:                                    http.StatusBadRequest,
+		`{"pattern":"no-such-pattern","severity":"HIGH"}`:                                  http.StatusBadRequest,
+		`{"id":"prompt-injection-0","severity":"HIGH"}`:                                    http.StatusOK,
+		`{"id":"destructive-commands-0","pattern":"destructive-commands","enabled":false}`: http.StatusOK,
+		// "Ignore rule" on a finding of a built-in check sends its name as the pattern too.
+		`{"id":"python-bytecode","pattern":"python-bytecode","enabled":false}`:   http.StatusOK,
+		`{"id":"dataflow-taint-var","pattern":"dataflow-taint","enabled":false}`: http.StatusOK,
+	} {
+		if got := toggle(body); got != want {
+			t.Errorf("%s = %d, want %d", body, got, want)
+		}
+	}
+	data, err := os.ReadFile(audit.GlobalAuditRulesPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"id: python-bytecode", "id: dataflow-taint\n"} {
+		if !strings.Contains(string(data), id) {
+			t.Errorf("the rules file has no %q:\n%s", id, data)
+		}
 	}
 }

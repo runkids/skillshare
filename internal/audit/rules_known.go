@@ -3,6 +3,7 @@ package audit
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // generatedChecks are the ids of findings that no rule in rules.yaml defines.
@@ -45,16 +46,23 @@ func (r CompiledRule) matches() bool {
 }
 
 // CheckRuleIDs refuses ids whose entry in audit-rules.yaml would do nothing:
-// ones that no rule or check has, and checks that cannot be turned off. Enabling
-// an id that already has an entry is allowed, since it removes that entry.
+// ones that no rule or check has, and checks that cannot be turned off. An id
+// that already has an entry may be enabled, which removes that entry, and may be
+// disabled when the entry has no regex: scans fail on such an entry until then.
 func CheckRuleIDs(rules []CompiledRule, ids []string, enabled bool) error {
 	for _, id := range ids {
-		if slices.ContainsFunc(rules, func(r CompiledRule) bool { return r.ID == id && (enabled || r.matches()) }) {
+		if slices.ContainsFunc(rules, func(r CompiledRule) bool { return r.ID == id && (enabled || r.Enabled || r.matches()) }) {
 			continue
 		}
-		if canDisable, known := generatedChecks[id]; !known {
+		canDisable, known := generatedChecks[id]
+		switch {
+		case strings.HasPrefix(id, patternDataflowTaint+"-"):
+			return fmt.Errorf("%q is a finding of the check %q; use that name", id, patternDataflowTaint)
+		case !known:
 			return unknownRule(id)
-		} else if !canDisable {
+		case strings.HasPrefix(id, "content-") && !canDisable:
+			return fmt.Errorf("%q is a finding of the check %q; use that name", id, "content-integrity")
+		case !canDisable:
 			return fmt.Errorf("%q is a built-in check that cannot be turned off", id)
 		}
 	}
@@ -76,17 +84,31 @@ func CheckRuleSeverityIDs(rules []CompiledRule, ids []string) error {
 	return nil
 }
 
+// IsSingleCheck reports whether pattern is the name of a built-in check, which
+// is turned on and off by its id, and not a group of rules.
+func IsSingleCheck(rules []CompiledRule, pattern string) bool {
+	_, known := generatedChecks[pattern]
+	return known && !slices.ContainsFunc(rules, func(r CompiledRule) bool { return r.Pattern == pattern && r.matches() })
+}
+
+// HasPatternEntry reports whether the rules file has an entry for the whole
+// pattern, which can be removed also when no rule belongs to the pattern now.
+func HasPatternEntry(path, pattern string) bool {
+	rules, err := loadUserRules(path)
+	return err == nil && slices.ContainsFunc(rules, func(r yamlRule) bool { return isPatternLevel(r) && r.Pattern == pattern })
+}
+
 // CheckRulePattern refuses a pattern that no rule belongs to.
 func CheckRulePattern(rules []CompiledRule, pattern string) error {
 	if slices.ContainsFunc(rules, func(r CompiledRule) bool { return r.Pattern == pattern && r.matches() }) {
 		return nil
 	}
-	if _, known := generatedChecks[pattern]; known {
+	if IsSingleCheck(rules, pattern) {
 		return fmt.Errorf("%q is a single check, not a pattern; name it without --pattern", pattern)
 	}
-	return fmt.Errorf("unknown pattern %q; list them with: skillshare audit rules", pattern)
+	return fmt.Errorf("unknown pattern %q; list the patterns with: skillshare audit rules", pattern)
 }
 
 func unknownRule(id string) error {
-	return fmt.Errorf("unknown rule %q; list them with: skillshare audit rules", id)
+	return fmt.Errorf("unknown rule %q; list the rules with: skillshare audit rules", id)
 }

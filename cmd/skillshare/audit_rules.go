@@ -209,7 +209,7 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 		return err
 	}
 	if pattern != "" {
-		if err := audit.CheckRulePattern(rules, pattern); err != nil {
+		if err := audit.CheckRulePattern(rules, pattern); err != nil && !(enabled && audit.HasPatternEntry(rulesPath, pattern)) {
 			return err
 		}
 		if err := audit.TogglePattern(rulesPath, pattern, enabled); err != nil {

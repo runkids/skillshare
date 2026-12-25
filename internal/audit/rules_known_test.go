@@ -3,6 +3,7 @@ package audit
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +59,56 @@ func TestCheckRules_RefuseWhatHasNoEffect(t *testing.T) {
 	} {
 		if err := CheckRulePattern(rules, pattern); (err == nil) != want {
 			t.Errorf("pattern %s: err = %v, want allowed %v", pattern, err, want)
+		}
+	}
+}
+
+// Scans fail on an entry that has a severity and no regex. Every command that
+// takes the entry away has to stay open, and enabling must not leave one behind.
+func TestCheckRules_AnEntryThatBreaksScansCanBeRemoved(t *testing.T) {
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
+	path := GlobalAuditRulesPath()
+	write := func(content string) []CompiledRule {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		rules, err := ListRules()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rules
+	}
+
+	broken := write("rules:\n  - id: tier-interpreter\n    severity: HIGH\n  - id: old-typo\n    severity: HIGH\n")
+	if err := CheckRuleIDs(broken, []string{"tier-interpreter", "old-typo"}, false); err != nil {
+		t.Errorf("disabling the broken entries: %v", err)
+	}
+
+	write("rules:\n  - id: tier-interpreter\n    severity: HIGH\n    enabled: false\n")
+	if err := ToggleRule(path, "tier-interpreter", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Rules(); err != nil {
+		t.Errorf("rules do not load after enabling the check: %v", err)
+	}
+
+	write("rules:\n  - pattern: old-group\n    enabled: false\n")
+	if !HasPatternEntry(path, "old-group") || HasPatternEntry(path, "other") {
+		t.Error("the entry of a whole pattern was not recognised")
+	}
+}
+
+// A finding's id is not always the id that turns its check off.
+func TestCheckRules_NamesTheCheckOfAFinding(t *testing.T) {
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
+	rules, err := ListRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, check := range map[string]string{"content-tampered": "content-integrity", "dataflow-taint-var": "dataflow-taint"} {
+		if err := CheckRuleIDs(rules, []string{id}, false); err == nil || !strings.Contains(err.Error(), `check "`+check+`"`) {
+			t.Errorf("%s: err = %v, want it to name %s", id, err, check)
 		}
 	}
 }

@@ -796,9 +796,16 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
 	}
+	// The audit page sends the pattern of a finding, which for a built-in check
+	// is the name of that check.
+	if req.Severity == "" && req.Pattern != "" && audit.IsSingleCheck(rules, req.Pattern) {
+		req.ID, req.Pattern = req.Pattern, ""
+	}
 	switch {
 	case req.Pattern != "":
-		err = audit.CheckRulePattern(rules, req.Pattern)
+		if err = audit.CheckRulePattern(rules, req.Pattern); req.Severity == "" && req.Enabled && audit.HasPatternEntry(path, req.Pattern) {
+			err = nil
+		}
 	case req.ID != "" && req.Severity != "":
 		err = audit.CheckRuleSeverityIDs(rules, []string{req.ID})
 	case req.ID != "":

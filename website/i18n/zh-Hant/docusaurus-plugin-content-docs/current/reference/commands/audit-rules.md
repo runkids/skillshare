@@ -27,7 +27,7 @@ skillshare audit rules init                     # 建立起始 audit-rules.yaml
 skillshare audit rules init -p                  # 建立 project 層級的 rules 檔案
 ```
 
-不存在的規則或模式會被拒絕。沒有自身規則的檢查（例如 `tier-interpreter`）的嚴重等級是固定的。
+不存在的規則或模式會被拒絕。沒有自身規則的檢查（例如 `tier-interpreter`）的嚴重等級是固定的，但可以關閉。要關閉所有 `content-*` 發現項目，請停用 `content-integrity`；`dataflow-taint-*` 發現項目則停用 `dataflow-taint`。`low-analyzability` 無法關閉。
 
 ## Pattern 層級規則
 

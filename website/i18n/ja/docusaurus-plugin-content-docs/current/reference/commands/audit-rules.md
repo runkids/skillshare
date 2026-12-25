@@ -27,7 +27,7 @@ skillshare audit rules init                     # スターター用の audit-ru
 skillshare audit rules init -p                  # project レベルのルールファイルを作成
 ```
 
-存在しないルールやパターンは拒否されます。`tier-interpreter` のように専用のルールを持たないチェックの重大度は固定です。
+存在しないルールやパターンは拒否されます。`tier-interpreter` のように専用のルールを持たないチェックの重大度は固定ですが、無効にすることはできます。`content-*` の finding をすべて無効にするには `content-integrity` を、`dataflow-taint-*` の finding には `dataflow-taint` を無効にします。`low-analyzability` は無効にできません。
 
 ## パターン単位のルール
 
