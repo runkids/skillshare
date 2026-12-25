@@ -1106,21 +1106,6 @@ func TestConfigGitignoreNeedsRepair_ExplicitEntryUnderBroaderRule(t *testing.T) 
 	}
 }
 
-func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
-	repo, remote := rootScopeRepoTrackingRemote(t)
-	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})
-	restore, err := KeepLocalConfig(repo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := PullWithEnv(repo, nil); err != nil {
-		t.Fatalf("PullWithEnv() error: %v", err)
-	}
-	if tracked, err := restore(); err != nil || !tracked {
-		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
-	}
-}
-
 func TestCheckMovedSources(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "$backup")
 	if err := os.Mkdir(dir, 0755); err != nil {
@@ -1176,5 +1161,20 @@ func TestCheckMovedSources(t *testing.T) {
 	}
 	if err := CheckMovedSources(dir, moved); err == nil {
 		t.Fatal("expected refusal for ignored restored file")
+	}
+}
+
+func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
+	repo, remote := rootScopeRepoTrackingRemote(t)
+	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})
+	restore, err := KeepLocalConfig(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PullWithEnv(repo, nil); err != nil {
+		t.Fatalf("PullWithEnv() error: %v", err)
+	}
+	if tracked, err := restore(); err != nil || !tracked {
+		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
 	}
 }
