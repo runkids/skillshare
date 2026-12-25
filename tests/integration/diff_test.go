@@ -625,6 +625,7 @@ func TestDiff_SwitchToSymlinkThatSyncRefuses(t *testing.T) {
 	edited.AssertOutputNotContains(t, "apply the changes")
 
 	// --force does not help with a link the source has nothing for.
+	sb.WriteFile(filepath.Join(target, "shared", "SKILL.md"), "# Source")
 	if err := os.Symlink(t.TempDir(), filepath.Join(target, "outside")); err != nil {
 		t.Skipf("cannot create a link: %v", err)
 	}

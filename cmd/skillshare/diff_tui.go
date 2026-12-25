@@ -815,7 +815,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 	var hints []string
 	for _, cat := range cats {
 		switch cat.kind {
-		case "new", "modified", "restore", "orphan":
+		case "new", "modified", "restore", "orphan", "folder-link":
 			hints = append(hints, "sync")
 		case "override":
 			hints = append(hints, "sync --force")
