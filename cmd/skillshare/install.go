@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -474,11 +475,19 @@ func checkUpdateFolder(store *install.MetadataStore, sourceArg string, source *i
 		return nil
 	}
 	for _, rel := range installed {
-		if install.CloneURLKey(store.GetByPath(rel).RepoURL) == install.CloneURLKey(source.CloneURL) {
+		if repoAddress(store.GetByPath(rel).RepoURL) == repoAddress(source.CloneURL) {
 			return nil
 		}
 	}
 	return fmt.Errorf("no skill is installed at '%s'; '%s' is installed at '%s'. For the GitHub repository, use its URL: %s", sourceArg, name, strings.Join(installed, "', '"), source.CloneURL)
+}
+
+// repoAddress is install.CloneURLKey for a URL that may also be an ssh:// one.
+func repoAddress(cloneURL string) string {
+	if u, err := url.Parse(cloneURL); err == nil && u.Scheme == "ssh" {
+		cloneURL = "https://" + u.Hostname() + u.Path
+	}
+	return install.CloneURLKey(cloneURL)
 }
 
 // resolveInstallSource parses and resolves the install source

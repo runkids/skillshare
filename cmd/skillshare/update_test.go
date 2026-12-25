@@ -414,7 +414,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	docx := store.GetByPath("tools/docx")
-	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com/acme/docx.git", "dev"
+	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com:22/acme/docx.git", "dev"
 	store.GetByPath("b/csv").RepoURL = "https://github.com/acme/csv.git"
 	if err := store.Save(src); err != nil {
 		t.Fatal(err)

@@ -309,13 +309,6 @@ func normalizeCloneURL(u string) string {
 		u = u[at+1:]
 		u = strings.Replace(u, ":", "/", 1)
 	}
-	// ssh://git@github.com/owner/repo → github.com/owner/repo
-	if rest, ok := strings.CutPrefix(u, "ssh://"); ok {
-		if at := strings.Index(rest, "@"); at > 0 && at < strings.Index(rest, "/") {
-			rest = rest[at+1:]
-		}
-		u = rest
-	}
 	// https://github.com/owner/repo → github.com/owner/repo
 	u = strings.TrimPrefix(u, "https://")
 	u = strings.TrimPrefix(u, "http://")

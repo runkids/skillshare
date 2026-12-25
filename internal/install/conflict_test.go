@@ -18,8 +18,6 @@ func TestNormalizeCloneURL(t *testing.T) {
 		{"git@github.com:owner/repo.git", "github.com/owner/repo"},
 		{"git@github.com:owner/repo", "github.com/owner/repo"},
 		{"acme@acme.ghe.com:MyOrg/repo.git", "acme.ghe.com/myorg/repo"},
-		{"ssh://git@github.com/owner/repo.git", "github.com/owner/repo"},
-		{"ssh://git.example.com/owner/repo@v2", "git.example.com/owner/repo@v2"},
 		{"https://github.com/Owner/Repo.git", "github.com/owner/repo"},
 		{"https://github.com/owner/repo/", "github.com/owner/repo"},
 		{"http://github.com/owner/repo.git", "github.com/owner/repo"},
