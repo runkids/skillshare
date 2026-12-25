@@ -498,11 +498,26 @@ func (s *Server) convertKeepsItems(found config.ConvertibleProject, expanded *co
 					gained = append(gained, ssync.LiteralPattern(is.items[item]))
 				}
 			}
-			old, renamed := strings.Join(was.targets, ", "), ""
+			var converted []string
+			for _, name := range was.targets {
+				if slices.Contains(found.Targets, name) {
+					converted = append(converted, name)
+				}
+			}
+			old, renamed := strings.Join(converted, ", "), ""
+			if old == "" { // the project joins a folder only another target writes
+				old = strings.Join(was.targets, ", ")
+			}
 			for _, name := range is.targets {
 				if _, kept := s.cfg.Targets[name]; !kept {
 					renamed = name
 				}
+			}
+			if renamed == "" {
+				if gone := append(lost, replaced...); len(gone) > 0 {
+					problems = append(problems, fmt.Sprintf("%s would no longer get %s: a project does not write that folder, so %s cannot be converted while it does", path, strings.Join(gone, ", "), old))
+				}
+				continue
 			}
 			if len(lost) > 0 {
 				problems = append(problems, fmt.Sprintf("%s would lose %s: add %q to the targets of each", old, strings.Join(lost, ", "), renamed))

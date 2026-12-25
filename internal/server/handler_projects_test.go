@@ -748,3 +748,30 @@ func TestConvertProject_KeepsEveryAgentsFolder(t *testing.T) {
 		})
 	}
 }
+
+// A target that stays may write the same folder; no project target replaces the
+// converted one there, so there is no name to add.
+func TestConvertProject_NamesTheFolderAnotherTargetKeeps(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, _ := newTestServerWithTargets(t, map[string]string{
+		"claude": filepath.Join(root, ".claude", "skills"),
+		"keep":   filepath.Join(t.TempDir(), "skills"),
+	})
+	keep := s.cfg.Targets["keep"]
+	keep.Agents = &config.ResourceTargetConfig{Path: config.DefaultAgentTargets()["claude"].Path}
+	s.cfg.Targets["keep"] = keep
+	s.cfg.AgentsSource = t.TempDir()
+	if err := os.WriteFile(filepath.Join(s.cfg.AgentsSource, "own.md"), []byte("---\nname: own\ndescription: d\ntargets: [claude]\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"root": root})
+
+	rr := projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would no longer get own.md") || !strings.Contains(rr.Body.String(), "so claude cannot") {
+		t.Errorf("%d %s", rr.Code, rr.Body)
+	}
+}
