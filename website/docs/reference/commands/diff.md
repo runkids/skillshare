@@ -166,7 +166,7 @@ For targets using copy mode:
 For targets using symlink mode:
 - Simply checks if symlink points to correct source
 - Shows "in sync" or warns about wrong symlink
-- Reports a pending change while the target is still a real folder, because the next sync moves its files into the source
+- Reports a pending change while the target is still a real folder. The next sync moves your own files in it into the source, then replaces the folder with the link. If a file would be lost, sync stops, and `diff` says so
 
 A merge or copy target whose folder is still a link to the source lists every selected skill as new, because the next sync replaces the link with a real folder and fills it. A folder that is another tool's link (a dotfiles manager) is compared as the directory it leads to; if that link leads nowhere, `diff` reports it instead of listing every skill.
 

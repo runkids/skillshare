@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -659,10 +660,18 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		dp.add(len(resolution.Skills))
 		return r
 	case mode == "symlink":
-		// A folder left from another mode: sync empties it into the source.
-		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: "sync moves local files into the source, then links this folder to it", isSync: true})
-		r.syncCount++
+		// A folder left from another mode: sync moves the user's files into the
+		// source, then links the folder. The dry run stops where sync would.
 		dp.add(len(resolution.Skills))
+		reason := sync.FolderToLinkReason
+		if err := sync.MigrateToSource(sc.Path, source, ignorePatterns, false, true); errors.Is(err, sync.ErrLocalEdits) {
+			reason = "local copy (sync --force to replace)"
+		} else if err != nil {
+			r.errMsg = fmt.Sprintf("Cannot switch to symlink mode: %v", err)
+			return r
+		}
+		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: reason, isSync: true})
+		r.syncCount++
 		return r
 	}
 
@@ -990,6 +999,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("modified", "modified", "Modified", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
+		case item.reason == sync.FolderToLinkReason:
+			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
