@@ -177,6 +177,29 @@ func TestSyncExtra_CopyModeSkipsALinkToAFolder(t *testing.T) {
 	}
 }
 
+// A skipped link does not take the name from a file that flatten puts there.
+func TestSyncExtra_FlattenCopiesAFileNamedLikeASkippedLink(t *testing.T) {
+	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"b/note": "b", "a/other": "a"})
+	if err := os.Symlink(t.TempDir(), filepath.Join(srcDir, "a", "note")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	result, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{Mode: "copy", Flatten: true}, nil, ExtraSyncOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Synced != 2 || len(result.Warnings) != 1 {
+		t.Errorf("got %+v, want two files and one warning", result)
+	}
+	if data, _ := os.ReadFile(filepath.Join(tgtDir, "note")); string(data) != "b" {
+		t.Errorf("note = %q, want the file from b", data)
+	}
+	// extras remove --prune takes the copy for its own again.
+	managed, changed, err := ManagedExtraTargetFiles(config.ExtraTargetConfig{Mode: "copy", Flatten: true}, srcDir, tgtDir, "")
+	if err != nil || !managed["note"] || len(changed) != 0 {
+		t.Errorf("managed = %v, changed = %v (%v), want note managed", managed, changed, err)
+	}
+}
+
 // The source can link to a folder the user keeps at the target itself.
 func TestSyncExtra_CopyModeKeepsTheFolderTheSourceLinksTo(t *testing.T) {
 	srcDir, tgtDir := setupExtrasTest(t, map[string]string{"a.md": "a"})
