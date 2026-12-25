@@ -290,7 +290,7 @@ Next
 
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
-global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
+global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode では、`skillshare uninstall <name> -p` で共有の `config.yaml` からも削除できます。
 
 ## 展開したプラグインの Skill
 

@@ -256,6 +256,42 @@ func TestSync_AgentsExtension_OpencodeRejectsClaudeTools(t *testing.T) {
 	}
 }
 
+func codexAgentsExtension(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node not available")
+	}
+	path, err := filepath.Abs(filepath.Join("..", "..", "extensions", "codex-agents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestSync_AgentsExtension_CodexDropsClaudeModel(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{
+		"reviewer.md": "---\nname: reviewer\ndescription: Reviews PRs\nmodel: opus\n---\nCheck correctness.\n",
+	})
+	agentsPath := createAgentTarget(t, sb, "codex")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      extension: "+codexAgentsExtension(t)+"\n"))
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+
+	out, err := os.ReadFile(filepath.Join(agentsPath, "reviewer.toml"))
+	if err != nil {
+		t.Fatalf("expected reviewer.toml: %v", err)
+	}
+	if strings.Contains(string(out), "model =") {
+		t.Errorf("expected Claude model to be omitted from Codex TOML, got:\n%s", string(out))
+	}
+	if !strings.Contains(string(out), `name = "reviewer"`) {
+		t.Errorf("expected name in Codex TOML, got:\n%s", string(out))
+	}
+}
+
 func TestSync_AgentsExtension_PartialFailureStillPrunes(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

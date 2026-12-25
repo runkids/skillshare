@@ -137,7 +137,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(runtime.targets, nil, root, jsonOutput, "", discoveredSkills)
+		printSyncOverlapHint(runtime.targets, nil, root, jsonOutput, "", runtime.sourcePath, discoveredSkills)
 	}
 
 	// Compute context cost once — used by both text summary and JSON output

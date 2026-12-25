@@ -290,7 +290,7 @@ Next
 
 这适用于全局模式和项目（`-p`）模式。要从 metadata 重新创建克隆，运行不带参数的 [install](/docs/reference/commands/install)（参见 [全新克隆后的恢复](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
-在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。项目模式仅提示 `skillshare install -p`，不支持只移除声明。
+在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。在项目模式下，`skillshare uninstall <name> -p` 也会将它从共享的 `config.yaml` 移除。
 
 ## 解包插件的 Skills
 

@@ -291,7 +291,7 @@ If `.metadata.json` declares a tracked repo (`tracked: true`) but its clone dire
 
 This applies to both global and project (`-p`) mode. To recreate the clones from metadata, run no-argument [install](/docs/reference/commands/install) (see [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)).
 
-In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. Project mode suggests `skillshare install -p` and does not support declaration-only removal.
+In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. In project mode, `skillshare uninstall <name> -p` also removes it from the shared `config.yaml`.
 
 ## Unpacked Plugin Skills
 
