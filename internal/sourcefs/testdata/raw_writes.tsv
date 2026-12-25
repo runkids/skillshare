@@ -65,6 +65,7 @@ internal/audit/patterns.go	InitRulesFile	os.WriteFile	path	config
 internal/audit/rules_mutate.go	ResetRules	os.Remove	path	config
 internal/audit/rules_mutate.go	writeRulesFile	os.MkdirAll	filepath.Dir(path)	config
 internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
+internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
