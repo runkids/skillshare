@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -101,6 +102,10 @@ func TestGitRootSources(t *testing.T) {
 		}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/projects/one": false, "extras/projects/two": false}, []string{"extras/projects/one", "extras/projects/two"}},
 		{"moved parent", Config{GitRoot: "root", ExtrasSource: out, Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": false}, []string{"extras"}},
 		{"linked default", Config{GitRoot: "root", Extras: []ExtraConfig{{Name: "rules"}}}, map[string]bool{"skills": true, "agents": true, "extras": true, "extras/rules": false}, []string{"extras/rules"}},
+		{"moved mcp", Config{GitRoot: "root", Sources: GlobalSources{MCP: filepath.Join(out, "mcp.yaml")}}, map[string]bool{"skills": true, "agents": true, "extras": true, "mcp.yaml": false}, nil},
+		{"moved mcp with its own name", Config{GitRoot: "root", Sources: GlobalSources{MCP: filepath.Join(out, "team.yaml")}}, map[string]bool{"skills": true, "agents": true, "extras": true, "team.yaml": false, "mcp.yaml": false}, nil},
+		{"linked mcp", Config{GitRoot: "root", Sources: GlobalSources{MCP: "./servers.yaml"}}, map[string]bool{"skills": true, "agents": true, "extras": true, "servers.yaml": false, "mcp.yaml": false}, nil},
+		{"kept mcp", Config{GitRoot: "root", Sources: GlobalSources{MCP: "./mcp.yaml"}}, map[string]bool{"skills": true, "agents": true, "extras": true, "mcp.yaml": true}, nil},
 		{"custom parent", Config{GitRoot: "extras", ExtrasSource: t.TempDir(), Extras: []ExtraConfig{{Name: "rules", Source: out}}}, map[string]bool{".": true, "rules": false}, []string{"extras/rules"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -112,14 +117,25 @@ func TestGitRootSources(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, warnings := tc.cfg.GitRootSources()
-			if !maps.Equal(got, tc.want) || len(warnings) != len(tc.warnings) {
-				t.Fatalf("got %v, %v", got, warnings)
-			}
-			for _, name := range tc.warnings {
-				if !strings.Contains(strings.Join(warnings, "\n"), "The "+name+" source ") {
-					t.Errorf("missing %s in %v", name, warnings)
+			if tc.name == "linked mcp" {
+				if err := os.WriteFile(filepath.Join(out, "mcp.yaml"), nil, 0644); err != nil {
+					t.Fatal(err)
 				}
+				if err := os.Symlink(filepath.Join(out, "mcp.yaml"), filepath.Join(BaseDir(), "servers.yaml")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, unbacked := tc.cfg.GitRootSources()
+			var names []string
+			for _, source := range unbacked {
+				names = append(names, source.Name)
+				if strings.HasPrefix(source.Path, BaseDir()) {
+					t.Errorf("%s is reported at a path inside the repository: %s", source.Name, source.Path)
+				}
+			}
+			slices.Sort(names)
+			if !maps.Equal(got, tc.want) || !slices.Equal(names, slices.Sorted(slices.Values(tc.warnings))) {
+				t.Fatalf("got %v, %v", got, unbacked)
 			}
 		})
 	}

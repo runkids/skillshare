@@ -279,12 +279,12 @@ func cmdPush(args []string) (err error) {
 	}
 
 	sweep := gitSafetySweep(cfg, source, opts.dryRun)
-	folders, warnings := cfg.GitRootSources()
-	if sweep.hasNotice() || len(warnings) > 0 {
+	folders, unbacked := cfg.GitRootSources()
+	if sweep.hasNotice() || len(unbacked) > 0 {
 		spinner.Stop()
 		sweep.printNotices(source)
-		for _, warning := range warnings {
-			ui.Warning("%s", warning)
+		for _, source := range unbacked {
+			ui.Warning("%s", source)
 		}
 		if len(sweep.nested) > 0 {
 			return errNestedRepos // would push empty submodules — abort

@@ -711,6 +711,7 @@
   "gitSync.pull.blocked": "Não é possível baixar com alterações sem commit. Faça commit antes ou use stash no terminal.",
   "gitSync.pull.permission.hint": "Alguns arquivos desta pasta não pertencem a você, geralmente porque o skillshare foi executado com sudo. Execute isto em um terminal e faça o pull de novo:",
   "gitSync.pull.hint": "Pull busca os commits mais recentes e depois sincroniza as mudanças com seus destinos.",
+  "gitSync.push.notBackedUp": "A origem {name} ({path}) está fora deste repositório, então o push não faz backup dela.",
   "gitSync.repo.noRemote": "Não definido",
   "gitSync.repo.title": "Repositório",
   "gitSync.repo.remote": "Remoto",

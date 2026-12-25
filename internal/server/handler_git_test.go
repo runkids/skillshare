@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 // setServerGitRoot rewrites the test server's config file with a given git_root
@@ -980,6 +981,9 @@ func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 				if strings.Count(response.Message, operation+" will stage source link") != 1 || !strings.Contains(response.Message, "/_dev-skills") {
 					t.Fatalf("missing or duplicate warning: %s", response.Message)
 				}
+				if !dryRun && len(response.Warnings) != 1 {
+					t.Fatalf("warnings = %v, want the source link one", response.Warnings)
+				}
 			})
 		}
 	}
@@ -1052,7 +1056,10 @@ func TestGitOutsideSource(t *testing.T) {
 	for _, body := range []string{`{"dryRun":true}`, `{}`, `{}`} {
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(body)))
-		if rr.Code != 200 || !strings.Contains(rr.Body.String(), outside) || !strings.Contains(rr.Body.String(), "Warning:") {
+		var resp pushResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || rr.Code != 200 || !slices.ContainsFunc(resp.NotBackedUp, func(u config.UnbackedSource) bool {
+			return u.Name == "skills" && utils.SameDir(u.Path, outside)
+		}) {
 			t.Fatalf("%d %s", rr.Code, rr.Body.String())
 		}
 	}

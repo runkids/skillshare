@@ -159,16 +159,17 @@ commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
 
-If the user moved a source from its default folder in the Git repository to a folder
-outside it, `commit` and `push` (dry runs included) refuse when committing would delete
+If the user moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp`
+names) from its place in the Git repository to a folder outside it, `commit` and `push` (dry runs included) refuse when committing would delete
 its files from the repository, because other machines would lose them on their next pull.
-Ask the user which they want: move the folder back, replacing any link at its old
+Ask the user which they want: move it back, replacing any link at its old
 location, and restore its path in `config.yaml` if it changed; or stop backing it up there
-by running the two commands in the error. The first one also commits every other pending
-change to tracked files. If a link remains at the old location, first add it to
-`.gitignore` without a trailing slash (for example `/skills`) and untrack its path from the
-repository folder (for example `git rm -r --cached -- skills`), or `push` uploads the link.
-Otherwise `push` succeeds and warns that it does not back up that source.
+by running the last two commands in the error. Its `git commit -a` also commits every other
+pending change to tracked files. If a link remains at the old location, `push` would upload
+it, so first add the path the error names to `.gitignore`, without a trailing slash, and run
+the `git rm -r --cached` command it shows. Never swap in another folder: that deletes its
+backup. Otherwise `push` succeeds and warns that it does not back up that source (a moved
+`mcp.yaml` gets no such warning).
 
 **Project mode:** Use `git push` directly on the project repo.
 

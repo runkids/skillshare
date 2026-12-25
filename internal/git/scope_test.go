@@ -1145,7 +1145,7 @@ func TestCheckMovedSources(t *testing.T) {
 		if staged {
 			gitExec(t, dir, "add", "-u")
 		}
-		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "extras/rules") || !strings.Contains(err.Error(), shellQuoteLink(dir)) {
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "add /extras/rules to .gitignore") || !strings.Contains(err.Error(), "git -C "+shellQuoteLink(dir)+" rm -r --cached -- 'extras/rules'\n") {
 			t.Fatalf("staged=%v: %v", staged, err)
 		}
 		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {

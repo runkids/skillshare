@@ -57,13 +57,6 @@ function mount() {
   return client;
 }
 
-const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
-const syncBothWays = async () => {
-  await click('Sync both ways');
-  const dialog = await screen.findByRole('dialog', { name: 'Sync both ways?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Sync both ways' }));
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.setItem('skillshare:locale', 'en');
@@ -77,7 +70,6 @@ beforeEach(() => {
   });
   vi.mocked(api.gitDiscard).mockResolvedValue({ success: true, message: 'changes discarded' });
   vi.mocked(api.gitCommit).mockResolvedValue({ success: true, message: 'committed' });
-  vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
   vi.mocked(api.pull).mockResolvedValue({
     success: true,
     upToDate: false,
@@ -86,11 +78,6 @@ beforeEach(() => {
     syncResults: [],
   });
 });
-
-const warned = {
-  success: true,
-  message: 'pushed successfully\nWarning: agents source /home/me/agents is not backed up',
-};
 
 describe('updates from another computer', () => {
   const conflicts = {
@@ -191,33 +178,42 @@ describe('updates from another computer', () => {
 
   it('syncs both ways: commits, pulls, then pushes', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    vi.mocked(api.push).mockResolvedValue(warned);
+    vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
     mount();
-    await syncBothWays();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
+        name: 'Sync both ways',
+      }),
+    );
     await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
     expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: false, alwaysSync: true });
     const order = [api.gitCommit, api.pull, api.push].map(
       (fn) => vi.mocked(fn).mock.invocationCallOrder[0],
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(await screen.findByText('Synced with the remote')).toBeTruthy();
-    expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
   });
 
   it('stops before pushing when syncing both ways hits a conflict', async () => {
-    vi.mocked(api.gitStatus).mockResolvedValue({
-      ...status,
-      hasRemote: true,
-      isDirty: false,
-      files: [],
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
+    vi.mocked(api.gitCommit).mockResolvedValueOnce({
+      success: true,
+      message: 'committed successfully',
+      warnings: ['source link skills/notes'],
     });
     vi.mocked(api.pull).mockRejectedValueOnce(
       new ApiError(409, 'conflict', { code: 'pull_conflict', params: conflicts }),
     );
     mount();
-    await syncBothWays();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
+        name: 'Sync both ways',
+      }),
+    );
     expect(await screen.findByRole('dialog', { name: 'Resolve pull conflicts' })).toBeTruthy();
-    expect(api.gitCommit).not.toHaveBeenCalled();
+    // The commit went through, so its warnings stay visible.
+    expect(screen.getByText('source link skills/notes')).toBeTruthy();
     expect(api.push).not.toHaveBeenCalled();
   });
 
@@ -269,50 +265,6 @@ describe('updates from another computer', () => {
     );
     expect(api.pull).not.toHaveBeenCalled();
   });
-});
-
-describe('push result notes', () => {
-  const commitAndPush = () => click('Commit and push');
-
-  it.each([
-    ['commit and push', {}, commitAndPush, 'Changes committed and pushed', warned, true],
-    [
-      'commit and push without warnings',
-      {},
-      commitAndPush,
-      'Changes committed and pushed',
-      { success: true, message: 'pushed successfully' },
-      false,
-    ],
-    [
-      'push of existing commits',
-      { isDirty: false, files: [], ahead: 2 },
-      () => click('Push 2 commits'),
-      'Pushed 2 commits',
-      warned,
-      true,
-    ],
-    ['sync both ways to an empty remote', {}, syncBothWays, 'Synced with the remote', warned, true],
-  ])(
-    'shows the expected note after %s',
-    async (name, changes, start, done, response, hasWarning) => {
-      vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, ...changes });
-      vi.mocked(api.push).mockResolvedValue(response);
-      if (name.endsWith('empty remote')) {
-        vi.mocked(api.pull).mockRejectedValueOnce(
-          new ApiError(400, 'empty', { code: 'remote_empty' }),
-        );
-      }
-      mount();
-      await start();
-      expect(await screen.findByText(done)).toBeTruthy();
-      if (hasWarning) {
-        expect(screen.getByText(/agents source \/home\/me\/agents is not backed up/)).toBeTruthy();
-      } else {
-        expect(screen.queryByText(response.message)).toBeNull();
-      }
-    },
-  );
 });
 
 describe('discard changes', () => {

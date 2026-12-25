@@ -711,6 +711,7 @@
   "gitSync.pull.blocked": "No se puede obtener mientras haya cambios sin confirmar. Confírmalos primero o guárdalos con stash en una terminal.",
   "gitSync.pull.permission.hint": "Algunos archivos de esta carpeta no te pertenecen, normalmente porque skillshare se ejecutó con sudo. Ejecuta esto en una terminal y vuelve a hacer pull:",
   "gitSync.pull.hint": "Pull obtiene los últimos commits y luego sincroniza los cambios con tus destinos.",
+  "gitSync.push.notBackedUp": "La fuente {name} ({path}) está fuera de este repositorio, así que al hacer push no se guarda una copia.",
   "gitSync.repo.noRemote": "Sin configurar",
   "gitSync.repo.title": "Repositorio",
   "gitSync.repo.remote": "Remoto",

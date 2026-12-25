@@ -518,6 +518,7 @@
   "gitSync.pull.blocked": "Pull is blocked while there are uncommitted changes. Commit them first, or stash them in a terminal.",
   "gitSync.pull.permission.hint": "Some files in this folder aren't owned by you, usually because skillshare was run with sudo. Run this in a terminal, then pull again:",
   "gitSync.pull.hint": "Pull gets the latest commits, then syncs what changed to your targets.",
+  "gitSync.push.notBackedUp": "The {name} source {path} is outside this repository, so pushing does not back it up.",
   "gitSync.repo.noRemote": "Not set",
   "gitSync.repo.title": "Repository",
   "gitSync.repo.remote": "Remote",

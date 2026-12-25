@@ -335,9 +335,9 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
 
-**原因：** 你把某个 Source（skills、agents 或 extras）从 Git 仓库内的默认文件夹移到了仓库之外。Git 会认为原来的文件已被删除，因此提交会把它们从仓库中移除，其他机器下次 `pull` 时也会失去这些文件。`commit` 和 `push` 会在暂存任何内容之前中止，在已有设置上运行的 `init --remote` 会跳过提交。
+**原因：** 你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了 Git 仓库之外。Git 会认为原来的文件已被删除，因此提交会把它们从仓库中移除，其他机器下次 `pull` 时也会失去这些文件。`commit` 和 `push` 会在暂存任何内容之前中止，在已有设置上运行的 `init --remote` 会跳过提交。
 
-**解决方式：** 如果要继续在这里备份，请把文件夹移回原处（如果原处留有链接，用文件夹替换它）；如果改过它在 `config.yaml` 中的路径，也请恢复。如果不再在这里备份，请运行错误消息中显示的两条命令。如果原处留有链接，请先把它加入 `.gitignore`，末尾不带斜杠（例如 `/skills`），并在仓库文件夹中停止跟踪该路径（例如 `git rm -r --cached -- skills`），否则 `push` 会上传该链接。第一条命令 `git commit -a` 还会提交已跟踪文件的所有其他未提交更改。移走的文件夹保持不变，但其他机器下次 `pull` 时会失去原来的文件。此后 `push` 会成功，并警告它不会备份该 Source。
+**解决方式：** 如果要继续在这里备份，请把它移回原处（如果原处留有链接，请替换它）；如果改过它在 `config.yaml` 中的路径，也请恢复。如果不再在这里备份，请运行错误消息最后显示的两条命令。如果原处留有链接，`push` 会上传它，因此请先把错误消息指出的路径加入 `.gitignore`（末尾不带斜杠），并运行其中显示的 `git rm -r --cached` 命令。`git commit -a` 还会提交已跟踪文件的所有其他未提交更改。移走的文件保持不变，但其他机器下次 `pull` 时会失去原来的文件。此后 `push` 会成功，并警告它不会备份该 Source（移走的 `mcp.yaml` 不会有此警告）。
 
 ### `Invalid git_root`
 

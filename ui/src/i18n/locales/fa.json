@@ -711,6 +711,7 @@
   "gitSync.pull.blocked": "تا وقتی تغییرات کامیت‌نشده وجود دارد، دریافت ممکن نیست. ابتدا کامیت کنید یا در ترمینال stash کنید.",
   "gitSync.pull.permission.hint": "برخی از فایل‌های این پوشه متعلق به شما نیستند؛ معمولاً چون skillshare با sudo اجرا شده است. این دستور را در ترمینال اجرا کنید و سپس دوباره pull کنید:",
   "gitSync.pull.hint": "Pull آخرین commitها را می‌گیرد و سپس تغییرات را با مقصدها همگام می‌کند.",
+  "gitSync.push.notBackedUp": "منبع {name} در مسیر {path} بیرون از این مخزن است و با push از آن پشتیبان گرفته نمی‌شود.",
   "gitSync.repo.noRemote": "تنظیم نشده",
   "gitSync.repo.title": "مخزن",
   "gitSync.repo.remote": "راه دور",

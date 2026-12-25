@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/mcp"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -1212,9 +1213,19 @@ func normalizeAuditBlockThreshold(v string) (string, error) {
 	}
 }
 
+// UnbackedSource is a source outside the Git repository that push uploads.
+type UnbackedSource struct {
+	Name string `json:"name"`
+	Path string `json:"path"` // where the files are, after following links
+}
+
+func (u UnbackedSource) String() string {
+	return fmt.Sprintf("The %s source %s is outside the Git repository that push uploads, so push does not back it up.", u.Name, u.Path)
+}
+
 // GitRootSources maps Git paths to active (true) or moved (false) sources.
-// Only warn for sources whose conventional location belongs to this scope.
-func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
+// Only report sources whose conventional location belongs to this scope.
+func (c *Config) GitRootSources() (folders map[string]bool, unbacked []UnbackedSource) {
 	root, base, extras := c.EffectiveGitRoot(), BaseDir(), c.EffectiveExtrasSource()
 	canonicalRoot := sourcewalk.Canonical(root)
 	folders = make(map[string]bool)
@@ -1222,22 +1233,35 @@ func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
 		rel, err := filepath.Rel(root, dir)
 		return filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
 	}
-	check := func(name, source string, defaults ...string) {
-		if rel, ok := relative(canonicalRoot, sourcewalk.Canonical(source)); ok {
+	place := func(source string, defaults ...string) (moved bool) {
+		if rel, ok := relative(canonicalRoot, source); ok {
 			folders[rel] = true
-			return
+			return false
 		}
 		for _, dir := range defaults {
 			if rel, ok := relative(root, dir); ok {
 				if !folders[rel] {
 					folders[rel] = false
 				}
-				warnings = append(warnings, fmt.Sprintf("The %s source %s is outside the Git repository that push uploads, so push does not back it up.", name, source))
+				moved = true
 			}
+		}
+		return moved
+	}
+	check := func(name, source string, defaults ...string) {
+		if source = sourcewalk.Canonical(source); place(source, defaults...) {
+			unbacked = append(unbacked, UnbackedSource{Name: name, Path: source})
 		}
 	}
 	for _, name := range []string{"skills", "agents", "extras"} {
 		check(name, ScopeDir(c, name), filepath.Join(base, name))
+	}
+	// sources.mcp has no default, so keeping it elsewhere is not worth a warning on every push.
+	if c.Sources.MCP != "" {
+		if file, err := mcp.ExternalPath(ConfigPath(), c.Sources.MCP); err == nil {
+			// A moved file usually keeps its name; its old path is not recorded anywhere.
+			place(sourcewalk.Canonical(file), file, filepath.Join(base, "mcp.yaml"), filepath.Join(base, filepath.Base(file)))
+		}
 	}
 	checkExtra := func(extra ExtraConfig, dir string) {
 		name := filepath.Join("extras", dir, extra.File)
@@ -1256,6 +1280,6 @@ func (c *Config) GitRootSources() (folders map[string]bool, warnings []string) {
 			checkExtra(extra, filepath.Join("projects", name))
 		}
 	}
-	slices.Sort(warnings)
-	return folders, slices.Compact(warnings)
+	slices.SortFunc(unbacked, func(a, b UnbackedSource) int { return strings.Compare(a.String(), b.String()) })
+	return folders, slices.Compact(unbacked)
 }

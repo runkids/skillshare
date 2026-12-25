@@ -34,7 +34,7 @@ import { parseStatusLine } from '../components/git/gitView';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
-import type { GitPullConflict, GitPullResolution } from '../api/types/git';
+import type { GitPullConflict, GitPullResolution, PushResponse } from '../api/types/git';
 import { useAppContext } from '../context/AppContext';
 import { useT, plural } from '../i18n';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
@@ -143,10 +143,11 @@ export default function GitSyncPage() {
     }
   };
 
-  // A push can succeed with a warning; only then does its message stay on screen.
-  const keepWarning = ({ message }: { message: string }) => {
-    if (message.includes('\nWarning:')) setNote(message);
-  };
+  // A push can succeed and still leave a source out of the backup.
+  const leftOut = ({ notBackedUp = [] }: PushResponse) =>
+    notBackedUp.map((source) => t('gitSync.push.notBackedUp', source));
+  // The toast reports the success, so only the warnings stay on screen.
+  const pushWarnings = (res: PushResponse) => [...(res.warnings ?? []), ...leftOut(res)].join('\n');
   const commit = (push: boolean) =>
     run(push ? 'push' : 'commit', async () => {
       const res = await (push ? api.push : api.gitCommit)({
@@ -154,8 +155,9 @@ export default function GitSyncPage() {
         dryRun,
       });
       // Dry runs and a clean tree come back as plain server messages.
-      if (dryRun || res.message.startsWith('nothing')) return setNote(res.message);
-      if (push) keepWarning(res);
+      if (dryRun || res.message.startsWith('nothing'))
+        return setNote([res.message, ...leftOut(res)].join('\n'));
+      setNote(pushWarnings(res));
       setMessage('');
       toast(t(push ? 'gitSync.toast.pushed' : 'gitSync.toast.committed'), 'success');
     });
@@ -171,7 +173,7 @@ export default function GitSyncPage() {
   // A clean tree with commits the remote lacks: push them as they are.
   const upload = (count: number) =>
     run('upload', async () => {
-      keepWarning(await api.push({}));
+      setNote(pushWarnings(await api.push({})));
       toast(t(plural('gitSync.toast.uploaded', count), { count }), 'success');
     });
   const pull = (force = false, resolution?: GitPullResolution) =>
@@ -186,6 +188,7 @@ export default function GitSyncPage() {
     run('commitPull', async () => {
       const res = await api.gitCommit({ message: message.trim() || undefined, dryRun });
       if (dryRun) return setNote(res.message);
+      setNote(pushWarnings(res));
       setMessage('');
       setPulled(null);
       setPulled(await api.pull({ force: false, dryRun: false }));
@@ -197,18 +200,21 @@ export default function GitSyncPage() {
   const syncBoth = () =>
     run('syncBoth', async () => {
       if (dryRun) return setNote(t('gitSync.syncBoth.preview'));
+      let committed = '';
       if (status?.isDirty) {
-        await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
+        const res = await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
+        committed = pushWarnings(res);
+        setNote(committed); // stays when the pull below stops on a conflict
         setMessage('');
       }
       setPulled(null);
       const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
       try {
         setPulled(await pullAndSync());
-        keepWarning(await api.push({}));
+        setNote([committed, pushWarnings(await api.push({}))].filter(Boolean).join('\n'));
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
-        keepWarning(await api.push({}));
+        setNote([committed, pushWarnings(await api.push({}))].filter(Boolean).join('\n'));
         setPulled(await pullAndSync());
       }
       toast(t('gitSync.toast.syncedBoth'), 'success');

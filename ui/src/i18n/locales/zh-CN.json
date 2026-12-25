@@ -692,6 +692,7 @@
   "gitSync.pull.blocked": "有未提交的变更时无法拉取。请先提交，或在终端中 stash。",
   "gitSync.pull.permission.hint": "这个文件夹里有些文件不属于你，通常是之前用 sudo 运行 skillshare 留下的。请在终端中运行下面的命令，然后再 Pull 一次：",
   "gitSync.pull.hint": "Pull 会获取最新的 Commit，然后将变更同步到目标。",
+  "gitSync.push.notBackedUp": "{name} 来源（{path}）位于此仓库之外，推送时不会备份它。",
   "gitSync.repo.noRemote": "未设置",
   "gitSync.repo.title": "仓库",
   "gitSync.repo.remote": "远端",
