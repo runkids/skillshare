@@ -581,3 +581,36 @@ func testPluginNamedTarget(t *testing.T, scope, target, skills, native string) {
 		t.Errorf("unpacked skill = %q", got)
 	}
 }
+
+// Removing a native plugin from its last target keeps its plugins: entry
+// without targets, so the unpacked plugin is the only one left to update.
+func TestPluginNamedTarget_NativeWithoutTargets(t *testing.T) {
+	_, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	writeTestFile(t, repo, ".cursor-plugin/plugin.json", `{"name":"demo-bundle","version":"1.0.0","description":"Demo"}`)
+	run := func(args ...string) string {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() {
+			err = cmdPlugin(append(args, "-g", "--json"))
+		})
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	run("add", repo, "--target", "cursor")
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	run("remove", "demo-bundle", "--target", "cursor")
+	const skill = "skills/alpha/SKILL.md"
+	updated := readFileString(t, filepath.Join(repo, skill)) + "Updated\n"
+	writeTestFile(t, repo, skill, updated)
+
+	if out := run("check", "demo-bundle", "--target", "cursor"); !strings.Contains(out, `"status":"update_available"`) {
+		t.Errorf("expected a pending bundle update, got %s", out)
+	}
+	run("update", "demo-bundle", "--target", "cursor")
+	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != updated {
+		t.Errorf("unpacked skill = %q, want the updated source", got)
+	}
+}

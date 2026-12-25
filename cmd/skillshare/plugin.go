@@ -251,8 +251,8 @@ func pluginBundleTarget(s *plugin.Service, bundles *bundle.Service, r plugin.Req
 	if err != nil {
 		return false, err
 	}
-	_, native := inv.Packages[r.Name]
-	return !native, nil
+	// Removing a native plugin from its last target leaves an entry with no bindings.
+	return len(inv.Packages[r.Name].Bindings) == 0, nil
 }
 
 func executePlugin(s *plugin.Service, o pluginOptions) error {
