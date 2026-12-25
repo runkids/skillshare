@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/projects"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/testutil"
 )
 
 func projectRequest(t *testing.T, s *Server, method, url, body string) *httptest.ResponseRecorder {
@@ -520,5 +521,257 @@ func TestSaveProject_KeepsGitExclude(t *testing.T) {
 	save("false", "null")
 	if got := listed(); got.GitExclude != nil || got.GitExcludeOn {
 		t.Fatalf("gitExclude set = %v, on = %v, want unset and off (projects_git_exclude)", got.GitExclude != nil, got.GitExcludeOn)
+	}
+}
+
+// Regression for #1924: a converted target has a new name, so skills limited to
+// the old one left the project and one limited to the tool's own target came in.
+func TestConvertProject_RefusesToSwapSkills(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, src := newTestServerWithTargets(t, map[string]string{"shop-claude": filepath.Join(root, ".claude", "skills")})
+	skill := func(name, targets string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(src, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, name, "SKILL.md"), []byte("---\nname: "+name+"\ndescription: d\n"+targets+"---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	convert := func() *httptest.ResponseRecorder {
+		return projectRequest(t, s, http.MethodPost, "/api/projects/convert", `{"root":"`+root+`"}`)
+	}
+	skill("everywhere", "")
+	skill("own", "targets: [shop-claude]\n")
+	skill("private", "targets: [claude]\n")
+
+	before, _ := os.ReadFile(s.configPath())
+	rr := convert()
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would lose own") || !strings.Contains(rr.Body.String(), "would also get private") {
+		t.Fatalf("%d %s", rr.Code, rr.Body)
+	}
+	if after, _ := os.ReadFile(s.configPath()); !bytes.Equal(before, after) {
+		t.Error("the refused conversion wrote config.yaml")
+	}
+
+	// As the message says: name the new target too, and keep the other one out.
+	skill("own", "targets: [shop-claude, shop@claude]\n")
+	target := s.cfg.Targets["shop-claude"]
+	target.EnsureSkills().Exclude = []string{"private"}
+	s.cfg.Targets["shop-claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if rr := convert(); rr.Code != http.StatusOK {
+		t.Errorf("%d %s", rr.Code, rr.Body)
+	}
+}
+
+// The new target is named after one of the tools that share a folder, and a
+// folder in symlink mode holds the whole source whatever its target is called.
+func TestConvertProject_ComparesWhatEachFolderGets(t *testing.T) {
+	for name, tc := range map[string]struct {
+		targets map[string]string // target -> folder in the project
+		mode    string
+		skills  map[string]string // path in the source -> its targets
+		want    int
+		says    []string
+	}{
+		"shared folder": {
+			targets: map[string]string{"cursor": ".agents/skills", "codex": ".agents/skills"},
+			skills:  map[string]string{"plain": ""},
+			want:    http.StatusOK,
+		},
+		"shared folder, both names": {
+			targets: map[string]string{"cursor": ".agents/skills", "codex": ".agents/skills"},
+			skills:  map[string]string{"own": "targets: [cursor, codex, shop@codex]\n"},
+			want:    http.StatusOK,
+		},
+		"symlink mode": {
+			targets: map[string]string{"shop-claude": ".claude/skills"},
+			mode:    "symlink",
+			skills:  map[string]string{"own": "targets: [shop-claude]\n", "private": "targets: [claude]\n"},
+			want:    http.StatusOK,
+		},
+		"two folders and a nested skill": {
+			targets: map[string]string{"shop-claude": ".claude/skills", "shop-codex": ".agents/skills"},
+			skills:  map[string]string{"team/private[1]": "targets: [claude]\n"},
+			want:    http.StatusConflict,
+			says:    []string{"team__private[[]1]", "exclude of shop-claude, shop-codex"},
+		},
+		"skill only one of two folders gets": {
+			targets: map[string]string{"shop-claude": ".claude/skills", "shop-codex": ".agents/skills"},
+			skills:  map[string]string{"own": "targets: [shop-claude, shop@claude, universal]\n"},
+			want:    http.StatusConflict,
+			says:    []string{"shop-codex would also get own, which another target"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "shop")
+			targets := map[string]string{}
+			for target, dir := range tc.targets {
+				targets[target] = filepath.Join(root, filepath.FromSlash(dir))
+			}
+			s, src := newTestServerWithTargets(t, targets)
+			s.cfg.Mode = tc.mode
+			if err := s.cfg.Save(); err != nil {
+				t.Fatal(err)
+			}
+			for path, limit := range tc.skills {
+				dir := filepath.Join(src, filepath.FromSlash(path))
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: "+filepath.Base(dir)+"\ndescription: d\n"+limit+"---\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body, _ := json.Marshal(map[string]string{"root": root})
+			rr := projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+			if rr.Code != tc.want {
+				t.Fatalf("%d %s, want %d", rr.Code, rr.Body, tc.want)
+			}
+			for _, text := range tc.says {
+				if !strings.Contains(rr.Body.String(), text) {
+					t.Errorf("%s does not say %q", rr.Body, text)
+				}
+			}
+		})
+	}
+}
+
+// Agents go by the target's name too.
+func TestConvertProject_RefusesToSwapAgents(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, _ := newTestServerWithTargets(t, map[string]string{"shop-claude": filepath.Join(root, ".claude", "skills")})
+	target := s.cfg.Targets["shop-claude"]
+	target.Agents = &config.ResourceTargetConfig{Path: filepath.Join(root, ".claude", "agents")}
+	s.cfg.Targets["shop-claude"] = target
+	s.cfg.AgentsSource = t.TempDir()
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	agent := func(name, targets string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(s.cfg.AgentsSource, name+".md"), []byte("---\nname: "+name+"\ndescription: d\n"+targets+"---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agent("everywhere", "")
+	agent("own", "targets: [shop-claude]\n")
+	agent("private", "targets: [claude]\n")
+	body, _ := json.Marshal(map[string]string{"root": root})
+	convert := func() *httptest.ResponseRecorder {
+		return projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+	}
+	if rr := convert(); rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would lose own.md") || !strings.Contains(rr.Body.String(), "private: first add them to the agents exclude of shop-claude") {
+		t.Fatalf("%d %s", rr.Code, rr.Body)
+	}
+
+	agent("own", "targets: [shop-claude, shop@claude]\n")
+	target = s.cfg.Targets["shop-claude"]
+	target.Agents.Exclude = []string{"private"}
+	s.cfg.Targets["shop-claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if rr := convert(); rr.Code != http.StatusOK {
+		t.Errorf("%d %s", rr.Code, rr.Body)
+	}
+}
+
+// A variant follows the tool, so no targets: entry keeps it: adding one would
+// turn the routing off instead.
+func TestConvertProject_RefusesAnotherToolsVariant(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, src := newTestServerWithTargets(t, map[string]string{"work": filepath.Join(root, ".claude", "skills")})
+	target := s.cfg.Targets["work"]
+	target.Agent, target.ConfigDir = "codex", t.TempDir()
+	s.cfg.Targets["work"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	addSkill(t, src, "_team/skills/claude/review")
+	addSkill(t, src, "_team/skills/codex/review")
+	testutil.RunGit(t, filepath.Join(src, "_team"), "init")
+	body, _ := json.Marshal(map[string]string{"root": root})
+
+	rr := projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would lose _team/skills/codex/review, the variant for another tool") {
+		t.Errorf("%d %s", rr.Code, rr.Body)
+	}
+}
+
+// A project writes one agents folder per shared skills folder, none outside the
+// project, and one for every tool that has one.
+func TestConvertProject_KeepsEveryAgentsFolder(t *testing.T) {
+	for name, tc := range map[string]struct {
+		targets map[string][2]string // target -> its skills and agents folder in the project
+		mode    string
+		want    string // "" when it converts
+	}{
+		"one folder each":        {map[string][2]string{"shop-claude": {".claude/skills", ".claude/agents"}}, "", ""},
+		"linked folder":          {map[string][2]string{"shop-claude": {".claude/skills", ".claude/agents"}}, "symlink", ""},
+		"two on one skills":      {map[string][2]string{"cursor": {".agents/skills", ".cursor/agents"}, "muse": {".agents/skills", ".agents/agents"}}, "", ".agents/agents would no longer get agents"},
+		"built-in global folder": {map[string][2]string{"claude": {".claude/skills", ""}}, "", ".claude/agents would no longer get agents"},
+		"linked for one tool":    {map[string][2]string{"shop-claude": {".claude/skills", ".claude/agents"}, "shop-opencode": {".opencode/skills", ""}}, "symlink", ".opencode/agents would start to get agents"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "shop")
+			paths := map[string]string{}
+			for target, dirs := range tc.targets {
+				paths[target] = filepath.Join(root, filepath.FromSlash(dirs[0]))
+			}
+			s, _ := newTestServerWithTargets(t, paths)
+			for name, dirs := range tc.targets {
+				if dirs[1] != "" {
+					target := s.cfg.Targets[name]
+					target.Agents = &config.ResourceTargetConfig{Path: filepath.Join(root, filepath.FromSlash(dirs[1])), Mode: tc.mode}
+					s.cfg.Targets[name] = target
+				}
+			}
+			s.cfg.AgentsSource = t.TempDir()
+			if err := os.WriteFile(filepath.Join(s.cfg.AgentsSource, "a.md"), []byte("---\nname: a\ndescription: d\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.cfg.Save(); err != nil {
+				t.Fatal(err)
+			}
+			body, _ := json.Marshal(map[string]string{"root": root})
+
+			rr := projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+
+			if tc.want == "" && rr.Code != http.StatusOK || tc.want != "" && (rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), filepath.FromSlash(tc.want))) {
+				t.Errorf("%d %s, want %q", rr.Code, rr.Body, tc.want)
+			}
+		})
+	}
+}
+
+// A target that stays may write the same folder; no project target replaces the
+// converted one there, so there is no name to add.
+func TestConvertProject_NamesTheFolderAnotherTargetKeeps(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shop")
+	s, _ := newTestServerWithTargets(t, map[string]string{
+		"claude": filepath.Join(root, ".claude", "skills"),
+		"keep":   filepath.Join(t.TempDir(), "skills"),
+	})
+	keep := s.cfg.Targets["keep"]
+	keep.Agents = &config.ResourceTargetConfig{Path: config.DefaultAgentTargets()["claude"].Path}
+	s.cfg.Targets["keep"] = keep
+	s.cfg.AgentsSource = t.TempDir()
+	if err := os.WriteFile(filepath.Join(s.cfg.AgentsSource, "own.md"), []byte("---\nname: own\ndescription: d\ntargets: [claude]\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"root": root})
+
+	rr := projectRequest(t, s, http.MethodPost, "/api/projects/convert", string(body))
+
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "would no longer get own.md") || !strings.Contains(rr.Body.String(), "so claude cannot") {
+		t.Errorf("%d %s", rr.Code, rr.Body)
 	}
 }

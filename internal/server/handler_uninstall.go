@@ -224,7 +224,7 @@ func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, so
 	if skill.IsInRepo && !followed {
 		return uninstall.Item{}, errors.New("skill is inside a tracked repo; uninstall the repo instead")
 	}
-	return skillUninstallItem(skill, followed), nil
+	return s.skillUninstallItem(skill, followed), nil
 }
 
 // repoUninstallItem describes a tracked repo by its source-relative name.
@@ -239,12 +239,16 @@ func (s *Server) repoUninstallItem(name, repoPath string) uninstall.Item {
 // skillUninstallItem describes a discovered skill. A skill below a followed
 // source link keeps its logical path in the trash so restore goes back through
 // the same link.
-func skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
+func (s *Server) skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
 	trashName := filepath.Base(skill.SourcePath)
 	if followed {
 		trashName = skill.RelPath
 	}
-	return uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	item := uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	if s.IsProjectMode() { // a project ignores every installed skill
+		item.Gitignore = s.projectGitignorePrefix() + "/" + skill.RelPath
+	}
+	return item
 }
 
 // uninstallSkills runs the shared uninstall for resolved skills and repos.
@@ -258,7 +262,16 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 		Force:        force,
 		// An unpacked plugin bundle owns its skills; force does not override it.
 		BundleDeclared: s.bundleDeclared,
+		AdoptMoved: func() error {
+			if s.IsProjectMode() {
+				return config.AdoptMovedProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, s.skillsSource())
+			}
+			return config.AdoptMovedGlobalSkills(s.cfg, s.skillsStore)
+		},
 	})
+	if out.AdoptErr != nil {
+		log.Printf("warning: failed to update the records of moved skills: %v", out.AdoptErr)
+	}
 	if out.GitignoreErr != nil {
 		log.Printf("warning: failed to clean .gitignore: %v", out.GitignoreErr)
 	}
@@ -272,7 +285,7 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 				removed = append(removed, r.Item.Name)
 			}
 		}
-		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed); err != nil {
+		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed, nil); err != nil {
 			log.Printf("warning: failed to update project config after uninstall: %v", err)
 		}
 	}

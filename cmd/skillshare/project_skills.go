@@ -34,7 +34,7 @@ func reconcileProjectInstalledSkills(runtime *projectRuntime) error {
 func trackProjectLock(runtime *projectRuntime) func() {
 	done := config.TrackProjectLock(runtime.root, runtime.config, runtime.sourcePath)
 	return func() {
-		if err := done(); err != nil {
+		if err := done(runtime.config); err != nil {
 			ui.Warning("Could not update %s: %v", install.LockFileName, err)
 		}
 	}
