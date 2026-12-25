@@ -818,27 +818,27 @@ func isAzureHost(host string, extraHosts []string) bool {
 
 // isGitLabHost returns true if the host should be treated as a GitLab instance.
 func isGitLabHost(host string, extraHosts []string) bool {
-	hostname := strings.ToLower(stripHostPort(host))
-	return strings.Contains(hostname, "gitlab") || strings.Contains(hostname, "jihulab") ||
-		hostMatchesAny(hostname, extraHosts)
+	lower := strings.ToLower(host)
+	return strings.Contains(lower, "gitlab") || strings.Contains(lower, "jihulab") ||
+		hostMatchesAny(host, extraHosts)
 }
 
 // isCNBHost returns true if the host should be treated as a CNB instance.
 func isCNBHost(host string, extraHosts []string) bool {
-	hostname := strings.ToLower(stripHostPort(host))
-	return strings.Contains(hostname, "cnb.cool") || hostMatchesAny(hostname, extraHosts)
+	lower := strings.ToLower(host)
+	return strings.Contains(lower, "cnb.cool") || hostMatchesAny(host, extraHosts)
 }
 
 // isGiteaHost returns true if the host should be treated as a Gitea instance.
 func isGiteaHost(host string, extraHosts []string) bool {
-	hostname := strings.ToLower(stripHostPort(host))
-	return strings.Contains(hostname, "gitea") || hostMatchesAny(hostname, extraHosts)
+	lower := strings.ToLower(host)
+	return strings.Contains(lower, "gitea") || hostMatchesAny(host, extraHosts)
 }
 
 // detectPlatformFromHost returns the platform for a given hostname, using
 // configured extra hosts for CNB and Gitea self-hosted instances.
 func detectPlatformFromHost(host string, cnbHosts, giteaHosts []string) Platform {
-	host = strings.ToLower(stripHostPort(host))
+	host = strings.ToLower(host)
 	if host == "" {
 		return PlatformUnknown
 	}

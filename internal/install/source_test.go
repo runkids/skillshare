@@ -1788,13 +1788,13 @@ func TestParseSourceWithOptions_GitLabHostsWithPort(t *testing.T) {
 			wantPinOK:  false,
 		},
 		{
-			name:       "gitlab in userinfo does not make non-gitlab host GitLab",
-			input:      "https://gitlab@example.com/team/frontend/ui",
+			name:       "gitlab-ci-token userinfo keeps nested GitLab repo resolution without gitlab_hosts",
+			input:      "https://gitlab-ci-token:TOKEN@git.company.com/a/b/c",
 			hosts:      nil,
-			wantURL:    "https://gitlab@example.com/team/frontend.git",
-			wantSubdir: "ui",
-			wantName:   "ui",
-			wantPinOK:  false,
+			wantURL:    "https://gitlab-ci-token:TOKEN@git.company.com/a/b/c.git",
+			wantSubdir: "",
+			wantName:   "c",
+			wantPinOK:  true,
 		},
 	}
 
