@@ -307,7 +307,9 @@ func TestTargetProject_RemoveSharedSkills(t *testing.T) {
 			preview := sb.RunCLIInDir(root, "target", "remove", "cursor", "-p", "--dry-run")
 			preview.AssertSuccess(t)
 			preview.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
-			sb.RunCLIInDir(root, "target", "remove", "cursor", "-p").AssertSuccess(t)
+			removed := sb.RunCLIInDir(root, "target", "remove", "cursor", "-p")
+			removed.AssertSuccess(t)
+			removed.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
 
 			cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
 			if strings.Contains(cfg, "cursor") || !strings.Contains(cfg, "codex") {
@@ -330,6 +332,11 @@ func TestTargetProject_RemoveSharedSkills(t *testing.T) {
 			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
 			if got := sb.ReadFile(filepath.Join(notes, "SKILL.md")); got != "# Revised notes" {
 				t.Fatalf("remaining target got %q", got)
+			}
+
+			sb.RunCLIInDir(root, "target", "remove", "codex", "-p").AssertSuccess(t)
+			if sb.IsSymlink(notes) || sb.FileExists(filepath.Join(skills, sync.ManifestFile)) {
+				t.Fatal("removing the last target should detach the folder")
 			}
 		})
 	}
