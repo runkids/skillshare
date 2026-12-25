@@ -289,6 +289,38 @@ func TestTargetProject_RemoveDryRunPreviewsTheCopiesWarning(t *testing.T) {
 	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
 }
 
+func TestTargetProject_RemoveSaysNothingWasCopiedBack(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "target", "claude", "--mode", "symlink", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(root, ".skillshare", "skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	preview := sb.RunCLIInDir(root, "target", "remove", "claude", "--dry-run", "-p")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "no skills are copied back")
+	result := sb.RunCLIInDir(root, "target", "remove", "claude", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "no skills were copied back")
+}
+
+func TestTargetProject_RemoveAllOmitsRemovedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude", "cursor")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "target", "remove", "--all", "-p")
+	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "also reads")
+}
+
 func TestTargetProject_RemoveAllWarnsAboutFailedReader(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

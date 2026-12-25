@@ -13,8 +13,6 @@ cmd/skillshare/extras_init.go	extrasInitGlobal	os.MkdirAll	sourceDir	extras
 cmd/skillshare/extras_init.go	extrasInitProject	os.MkdirAll	sourceDir	extras
 cmd/skillshare/extras_remove.go	cleanEmptyExtrasDir	os.Remove	dir	extras
 cmd/skillshare/extras_remove.go	cleanEmptyExtrasDirQuiet	os.Remove	dir	extras
-cmd/skillshare/helpers.go	copyDir	os.MkdirAll	dstPath	source-unmigrated
-cmd/skillshare/helpers.go	copyFile	os.OpenFile	dst	source-unmigrated
 cmd/skillshare/helpers.go	removeEmptyDir	os.Remove	dir	extras
 cmd/skillshare/init_apply.go	applyInitPlan	os.MkdirAll	dir	source-root
 cmd/skillshare/init_project.go	createProjectTargetDirs	os.MkdirAll	absPath	target

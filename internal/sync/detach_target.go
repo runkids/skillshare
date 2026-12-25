@@ -1,11 +1,13 @@
 package sync
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"skillshare/internal/config"
 	"skillshare/internal/utils"
@@ -76,7 +78,7 @@ func ManagedCopies(targetPath string) []string {
 func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	report := DetachReport{}
 	info, err := os.Lstat(path)
-	if os.IsNotExist(err) {
+	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
 		return report, nil
 	}
 	if err != nil {
@@ -108,16 +110,26 @@ func HasNonDotEntries(path string) bool {
 	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 }
 
+// SourceGone reports that a folder link's source no longer exists, so there is
+// nothing to copy back and the link leads nowhere.
+func SourceGone(sourcePath string) bool {
+	_, err := os.Stat(sourcePath)
+	return os.IsNotExist(err)
+}
+
 // RestoreFolderLink replaces a target's source link with an independent copy.
 func RestoreFolderLink(targetPath, sourcePath string) error {
+	if SourceGone(sourcePath) {
+		return removeTargetPath(targetPath)
+	}
 	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot copy skills beside %s: %w", targetPath, err)
 	}
 	defer os.RemoveAll(stage)
 	staged := filepath.Join(stage, "skills")
 	if err := copyDirectory(sourcePath, staged); err != nil {
-		return fmt.Errorf("failed to copy skills: %w", err)
+		return fmt.Errorf("failed to copy skills from %s to %s; the link is unchanged: %w", sourcePath, targetPath, err)
 	}
 	if err := removeTargetPath(targetPath); err != nil {
 		return fmt.Errorf("failed to remove symlink: %w", err)
@@ -183,7 +195,7 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 		}
 		staged := filepath.Join(stage, entry.Name())
 		if err := copyDirectory(absLink, staged); err != nil {
-			return fmt.Errorf("restore %s from %s: %w", skillPath, absLink, err)
+			return fmt.Errorf("failed to copy %s to %s; no link was removed: %w", absLink, skillPath, err)
 		}
 		copies[skillPath] = staged
 	}
@@ -205,7 +217,7 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 	for _, skillPath := range links {
 		if !opts.DryRun {
 			if err := removeTargetPath(skillPath); err != nil {
-				return fmt.Errorf("remove %s: %w", skillPath, err)
+				return err // names the link
 			}
 		}
 		report.Removed = append(report.Removed, skillPath)

@@ -91,7 +91,7 @@ skillshare target remove cursor --dry-run # Preview
 **What happens:**
 1. Creates backup of target
 2. Detects sync mode:
-   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory
+   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory. If the source folder is gone, only the symlink is removed
    - **Merge mode:** Removes only symlinks pointing to source (by path prefix), copies each skill back as real files. Local (non-symlink) skills are preserved.
    - **Copy mode:** Removes `.skillshare-manifest.json`. Managed copies and local skills are preserved as regular directories.
 3. Removes target from config

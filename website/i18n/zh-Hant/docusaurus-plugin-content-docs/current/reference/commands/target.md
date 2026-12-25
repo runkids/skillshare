@@ -90,7 +90,7 @@ skillshare target remove cursor --dry-run # 預覽
 **執行內容：**
 1. 建立該 target 的備份
 2. 偵測 sync 模式：
-   - **Symlink 模式：** 移除目錄 symlink，將 source 內容以真實目錄的形式複製回去
+   - **Symlink 模式：** 移除目錄 symlink，將 source 內容以真實目錄的形式複製回去。如果 source 資料夾已不存在，則只移除 symlink
    - **Merge 模式：** 只移除指向 source 的 symlinks（依路徑前綴判斷），將每個 skill 以真實檔案複製回去。本機（非 symlink）的 skills 會被保留。
    - **Copy 模式：** 移除 `.skillshare-manifest.json`。受管理的複本與本機 skills 會保留為一般目錄。
 3. 從設定中移除該 target

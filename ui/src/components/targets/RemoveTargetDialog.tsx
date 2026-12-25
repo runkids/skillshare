@@ -7,7 +7,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 
-/** What removal does mirrors handleRemoveTarget: merge links become copies, a whole-folder link is deleted, copies stay. */
+/** What removal does mirrors handleRemoveTarget: merge links become copies, a whole-folder link becomes a copy (or just goes when it is broken), copies stay. A folder another target uses is left as it is. */
 export default function RemoveTargetDialog({
   target,
   onClose,
@@ -32,15 +32,26 @@ export default function RemoveTargetDialog({
       setBusy(false);
     }
   };
+  const sharedWith = target.skillsSharedWith ?? [];
   const effect =
-    target.mode === 'symlink'
-      ? t('targets.remove.symlink', { path: shortenHome(target.path) })
-      : target.mode === 'copy'
-        ? t('targets.remove.copy')
-        : t(plural('targets.remove.merge', target.linkedCount), {
-            count: target.linkedCount,
-            name: target.name,
-          });
+    sharedWith.length > 0
+      ? t('targets.remove.shared', {
+          path: shortenHome(target.path),
+          others: sharedWith.join(', '),
+        })
+      : target.mode === 'symlink'
+        ? t(
+            target.status === 'broken' ? 'targets.remove.symlinkBroken' : 'targets.remove.symlink',
+            {
+              path: shortenHome(target.path),
+            },
+          )
+        : target.mode === 'copy'
+          ? t('targets.remove.copy')
+          : t(plural('targets.remove.merge', target.linkedCount), {
+              count: target.linkedCount,
+              name: target.name,
+            });
   return (
     <DialogShell
       open

@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -954,32 +955,40 @@ func TestHandleRemoveTarget_FolderLink(t *testing.T) {
 	}
 }
 
-func TestHandleRemoveTarget_EmptyFolderLink(t *testing.T) {
-	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
-	source := filepath.Join(root, ".skillshare", "skills")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(root, ".claude", "skills")
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(source, path); err != nil {
-		t.Fatal(err)
-	}
+func TestHandleRemoveTarget_FolderLinkWarning(t *testing.T) {
+	for _, skills := range []int{0, 1} {
+		t.Run(fmt.Sprintf("%d skills", skills), func(t *testing.T) {
+			s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
+			source := filepath.Join(root, ".skillshare", "skills")
+			if err := os.MkdirAll(source, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if skills > 0 {
+				addSkill(t, source, "alpha")
+			}
+			path := filepath.Join(root, ".claude", "skills")
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
 
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-	var resp struct {
-		Warnings []string `json:"warnings"`
-	}
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if len(resp.Warnings) != 0 {
-		t.Errorf("unexpected warnings: %v", resp.Warnings)
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			var resp struct {
+				Warnings []string `json:"warnings"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			// Only copied skills are worth a warning that goose still reads them.
+			if len(resp.Warnings) != skills {
+				t.Errorf("warnings = %v, want %d", resp.Warnings, skills)
+			}
+		})
 	}
 }

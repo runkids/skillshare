@@ -90,7 +90,7 @@ skillshare target remove cursor --dry-run # Preview
 **진행 과정:**
 1. target의 백업을 생성합니다
 2. sync mode를 감지합니다.
-   - **Symlink mode:** 디렉터리 symlink를 제거하고 source 콘텐츠를 실제 디렉터리로 다시 복사합니다
+   - **Symlink mode:** 디렉터리 symlink를 제거하고 source 콘텐츠를 실제 디렉터리로 다시 복사합니다. source 폴더가 없어졌으면 symlink만 제거합니다
    - **Merge mode:** source를 가리키는 symlink만(경로 접두사 기준) 제거하고 각 skill을 실제 파일로 다시 복사합니다. 로컬(symlink가 아닌) skill은 보존됩니다.
    - **Copy mode:** `.skillshare-manifest.json`을 제거합니다. 관리되는 복사본과 로컬 skill은 일반 디렉터리로 보존됩니다.
 3. config에서 target을 제거합니다

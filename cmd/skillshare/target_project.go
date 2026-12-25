@@ -171,11 +171,16 @@ func targetRemoveProject(args []string, root string) error {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
 			path := target.SkillsConfig().Path
 			left := leavesSkillCopies(path, sourcePath)
-			if _, err := unlinkTarget(target, sourcePath); err != nil {
+			done, err := unlinkTarget(target, sourcePath)
+			if err != nil {
 				ui.Row(ui.MarkFail, name, err.Error(), width)
 				failed++
 				continue
-			} else if left {
+			}
+			if done == unlinkedSourceGone {
+				ui.Row(ui.MarkOK, name, done, width)
+			}
+			if left {
 				copiedFolders = append(copiedFolders, path)
 			}
 		}
@@ -225,7 +230,7 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 			continue
 		}
 		if _, err := os.Lstat(sc.Path); err != nil {
-			if os.IsNotExist(err) {
+			if folderMissing(err) {
 				ui.Row(ui.MarkNone, name, "would remove from config · folder not found", width)
 				continue
 			}
@@ -235,7 +240,11 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 
 		switch skillsUnlinkKind(sc.Path, sourcePath) {
 		case unlinkFolderLink:
-			ui.Row(ui.MarkNone, name, "would unlink and restore contents, and remove from config", width)
+			action := "would unlink and restore contents, and remove from config"
+			if sync.SourceGone(sourcePath) {
+				action = "would unlink and remove from config · the source folder is gone, so no skills are copied back"
+			}
+			ui.Row(ui.MarkNone, name, action, width)
 		case unlinkSkillLinks:
 			ui.Row(ui.MarkNone, name, "would remove skill symlinks and remove from config", width)
 		default:

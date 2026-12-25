@@ -542,6 +542,68 @@ func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills, where the skills left behind no longer follow your source")
 }
 
+// A tool that could not be removed still reads the copies the others left.
+func TestTargetRemove_AllWarnsAboutFailedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	beta := sb.CreateSkill("beta", map[string]string{"SKILL.md": "# Beta"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	// Only opencode still links to the skill that cannot be copied.
+	if err := os.Remove(filepath.Join(claude, "beta")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(sb.Root, "missing"), filepath.Join(beta, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("target", "remove", "--all")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills")
+}
+
+// A target must stay removable when its folder cannot exist or its source is gone.
+func TestTargetRemove_NothingToCopyBack(t *testing.T) {
+	for _, name := range []string{"parent is a file", "source is gone"} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			parent := filepath.Join(sb.Home, "tool")
+			skills := filepath.Join(parent, "skills")
+			source := sb.SourcePath
+			if name == "parent is a file" {
+				sb.WriteFile(parent, "")
+			} else {
+				source = filepath.Join(sb.Root, "gone")
+				if err := os.MkdirAll(parent, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(source, skills); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+
+			preview := sb.RunCLI("target", "remove", "claude", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "remove from config")
+			preview.AssertOutputNotContains(t, "restore contents")
+			sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+			if strings.Contains(sb.ReadFile(sb.ConfigPath), "claude") {
+				t.Error("claude is still in the config")
+			}
+			if _, err := os.Readlink(skills); err == nil {
+				t.Error("dangling link still there")
+			}
+		})
+	}
+}
+
 func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

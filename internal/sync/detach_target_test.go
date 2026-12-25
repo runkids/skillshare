@@ -104,6 +104,20 @@ func TestDetachSkillsTarget_CopyFailureKeepsLinks(t *testing.T) {
 	}
 }
 
+func TestRestoreFolderLink_MissingSourceRemovesLink(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	if err := os.Symlink(source, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := RestoreFolderLink(target, source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("dangling link still there: %v", err)
+	}
+}
+
 func TestDetachSkillsTarget_MissingAndPlainFile(t *testing.T) {
 	for _, dryRun := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dryRun=%v", dryRun), func(t *testing.T) {
@@ -115,6 +129,9 @@ func TestDetachSkillsTarget_MissingAndPlainFile(t *testing.T) {
 			}
 			file := filepath.Join(root, "file")
 			writeDetachFile(t, file, "local")
+			if report, err := DetachSkillsTarget(filepath.Join(file, "skills"), opts); err != nil || !reflect.DeepEqual(report, DetachReport{}) {
+				t.Fatalf("target below a file = %+v, %v", report, err)
+			}
 			report, err := DetachSkillsTarget(file, opts)
 			if err != nil || !reflect.DeepEqual(report, DetachReport{Retained: []string{file}}) {
 				t.Fatalf("plain file = %+v, %v", report, err)

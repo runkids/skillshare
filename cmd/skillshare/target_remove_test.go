@@ -10,41 +10,6 @@ import (
 	ssync "skillshare/internal/sync"
 )
 
-func TestCopyFile_RefusesSelfCopy(t *testing.T) {
-	root := t.TempDir()
-	srcDir := filepath.Join(root, "source", "alpha")
-	if err := os.MkdirAll(srcDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	srcFile := filepath.Join(srcDir, "SKILL.md")
-	const want = "---\nname: alpha\n---\n# Keep me intact\n"
-	if err := os.WriteFile(srcFile, []byte(want), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := copyFile(srcFile, srcFile); err == nil {
-		t.Fatal("copyFile(src, src) returned nil, want error")
-	}
-	if got, err := os.ReadFile(srcFile); err != nil || string(got) != want {
-		t.Fatalf("source file modified after self-copy: got %q (err=%v), want %q", got, err, want)
-	}
-
-	linkDir := filepath.Join(root, "target", "alpha")
-	if err := os.MkdirAll(filepath.Dir(linkDir), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(srcDir, linkDir); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-
-	if err := copyFile(srcFile, filepath.Join(linkDir, "SKILL.md")); err == nil {
-		t.Fatal("copyFile via symlink to same file returned nil, want error")
-	}
-	if got, err := os.ReadFile(srcFile); err != nil || string(got) != want {
-		t.Fatalf("source file modified after symlink self-copy: got %q (err=%v), want %q", got, err, want)
-	}
-}
-
 func TestDetachSkillsTarget_ReadOnlyTargetPreservesSource(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("POSIX directory write permissions are bypassed on Windows or as root")

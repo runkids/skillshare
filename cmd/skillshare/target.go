@@ -2,11 +2,13 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"skillshare/internal/backup"
@@ -381,16 +383,23 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 }
 
+// unlinkedSourceGone is what unlinkTarget says when only the link was removed.
+const unlinkedSourceGone = "unlinked; the source folder is gone, so no skills were copied back"
+
 // unlinkTarget unlinks a single target and says what it did, or "" when
 // there was nothing to unlink.
 func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error) {
 	sc := target.SkillsConfig()
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
 	case unlinkFolderLink:
+		done := "unlinked and restored"
+		if sync.SourceGone(sourcePath) {
+			done = unlinkedSourceGone
+		}
 		if err := sync.RestoreFolderLink(sc.Path, sourcePath); err != nil {
 			return "", err
 		}
-		return "unlinked and restored", nil
+		return done, nil
 	case unlinkSkillLinks:
 		if _, err := sync.DetachSkillsTarget(sc.Path, sync.DetachOptions{Source: sourcePath}); err != nil {
 			return "", err
@@ -444,12 +453,17 @@ func skillsUnlinkKind(path, sourcePath string) unlinkKind {
 		return unlinkSkillLinks
 	case sync.TargetRootPlain:
 		info, err := os.Lstat(path)
-		if os.IsNotExist(err) || (err == nil && !info.IsDir()) {
+		if folderMissing(err) || (err == nil && !info.IsDir()) {
 			return unlinkNothing
 		}
 		return unlinkSkillLinks
 	}
 	return unlinkNothing
+}
+
+// folderMissing also covers a path below a file, where no folder can be either.
+func folderMissing(err error) bool {
+	return os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR)
 }
 
 func targetRemove(args []string) error {
@@ -563,7 +577,7 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 			continue
 		}
 		if _, err := os.Lstat(target.SkillsConfig().Path); err != nil {
-			if os.IsNotExist(err) {
+			if folderMissing(err) {
 				ui.Row(ui.MarkNone, targetName, "would remove from config · folder not found", width)
 				continue
 			}
@@ -573,7 +587,11 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 
 		switch skillsUnlinkKind(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()) {
 		case unlinkFolderLink:
-			ui.Row(ui.MarkNone, targetName, "would back up, unlink and restore contents, and remove from config", width)
+			action := "would back up, unlink and restore contents, and remove from config"
+			if sync.SourceGone(cfg.EffectiveSkillsSource()) {
+				action = "would unlink and remove from config · the source folder is gone, so no skills are copied back"
+			}
+			ui.Row(ui.MarkNone, targetName, action, width)
 		case unlinkSkillLinks:
 			ui.Row(ui.MarkNone, targetName, "would back up, remove skill symlinks, and remove from config", width)
 		default:

@@ -97,14 +97,6 @@
   },
   {
     "file": "cmd/skillshare/helpers.go",
-    "function": "copyDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "target",
-    "note": "Copy imported skills or source contents into an existing target"
-  },
-  {
-    "file": "cmd/skillshare/helpers.go",
     "function": "removeEmptyDir",
     "callee": "os.ReadDir",
     "root": "dir",
