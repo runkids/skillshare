@@ -1090,6 +1090,7 @@ func truncateDesc(s string, max int) string {
 // Matches the skill install flow: single→direct, multi→TUI/flags, batch progress.
 func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, opts install.InstallOptions, logSummary installLogSummary) (installLogSummary, error) {
 	agents := discovery.Agents
+	logSummary.agentsFollow()
 
 	// Single agent: install directly (matches single-skill pattern)
 	if len(agents) == 1 && !opts.HasAgentFilter() && !opts.ShouldInstallAll() {
@@ -1203,6 +1204,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	if len(selected) == 0 {
 		return nil
 	}
+	summary.agentsFollow()
 
 	agentsRoot := cfg.EffectiveAgentsSource()
 	agentsDir := agentsDirWithInto(agentsRoot, opts)

@@ -427,3 +427,65 @@ func TestInstallProject_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 		})
 	}
 }
+
+// Uninstalling a folder takes every skill in it, so install -p must not suggest
+// that for a leftover that a teammate's skill is now in.
+func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
+	for name, tc := range map[string]struct {
+		below     string // a SKILL.md written by hand below the leftover
+		declared  string // what the teammate's config lists
+		suggested bool
+	}{
+		"nothing below":   {suggested: true},
+		"declared below":  {declared: "skills:\n  - name: other\n    source: SOURCE\n    group: tools\n"},
+		"written by hand": {below: "mine"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			project := sb.SetupProjectDir("claude")
+			repo := filepath.Join(sb.Root, "remote")
+			sb.WriteFile(filepath.Join(repo, "tools", "SKILL.md"), "---\nname: tools\n---\n")
+			sb.WriteFile(filepath.Join(repo, "other", "SKILL.md"), "---\nname: other\n---\n")
+			initGitRepo(t, repo)
+			sb.RunCLIInDir(project, "install", "file://"+repo+"//tools", "-p").AssertSuccess(t)
+			declared := strings.ReplaceAll(tc.declared, "SOURCE", "file://"+repo+"//other")
+			sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\n"+declared)
+			if tc.below != "" {
+				sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "tools", tc.below, "SKILL.md"), "---\nname: "+tc.below+"\n---\n")
+			}
+
+			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "not in config.yaml: tools")
+			if got := strings.Contains(result.Stdout+result.Stderr, "skillshare uninstall tools"); got != tc.suggested {
+				t.Errorf("uninstall suggested = %v, want %v:\n%s", got, tc.suggested, result.Stdout+result.Stderr)
+			}
+		})
+	}
+}
+
+// Installing an agent says nothing about a skill that has its name.
+func TestInstallProject_AgentDoesNotDeclareASkillAgain(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
+	repo := filepath.Join(sb.Root, "remote")
+	sb.WriteFile(filepath.Join(repo, "helper", "SKILL.md"), "---\nname: helper\n---\n")
+	initGitRepo(t, repo)
+	agents := filepath.Join(sb.Root, "agents-repo")
+	sb.WriteFile(filepath.Join(agents, "agents", "helper.md"), "---\nname: helper\n---\nx\n")
+	initGitRepo(t, agents)
+	sb.RunCLIInDir(project, "install", "file://"+repo+"//helper", "-p").AssertSuccess(t)
+	config := filepath.Join(project, ".skillshare", "config.yaml")
+	sb.WriteFile(config, "targets:\n  - claude\n") // as a teammate left it
+
+	sb.RunCLIInDir(project, "install", "file://"+agents, "--kind", "agent", "-a", "helper", "-p").AssertSuccess(t)
+
+	if got := sb.ReadFile(config); strings.Contains(got, "source:") {
+		t.Errorf("the removed skill was declared again:\n%s", got)
+	}
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -110,10 +111,18 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime, summary.namedPaths(parsed.opts.Into)...))
 }
 
+// agentsFollow notes which names are skills before agents join the same lists.
+func (s *installLogSummary) agentsFollow() {
+	s.SkillsOnly, s.WithAgents = slices.Concat(s.InstalledSkills, s.SkippedSkills), true
+}
+
 // namedPaths lists the source-relative paths the install was asked for, those
 // that were there already included.
 func (s installLogSummary) namedPaths(into string) []string {
 	names := slices.Concat(s.InstalledSkills, s.SkippedSkills)
+	if s.WithAgents { // an agent must not declare a skill of the same name
+		names = s.SkillsOnly
+	}
 	if s.Tracked { // the skills are inside the repo, which has the record
 		names = []string{s.TrackedRepo}
 	}
@@ -191,12 +200,14 @@ func warnUndeclaredSkills(runtime *projectRuntime) []string {
 	}
 	ui.Warning("Installed here but not in config.yaml: %s", strings.Join(names, ", "))
 	ui.Note("To keep one in the project, install it again from its source.")
-	// Uninstalling a folder also takes the skills below it.
+	// Uninstalling a folder also takes the skills below it, a teammate's included.
 	var alone []string
 	for _, name := range names {
-		if !holdsOtherSkills(runtime, name) {
-			alone = append(alone, name)
+		if holdsOtherSkills(runtime, name) {
+			ui.Note(name + " also holds other skills. Uninstalling it removes them too.")
+			continue
 		}
+		alone = append(alone, name)
 	}
 	if len(alone) == 0 {
 		return nil
@@ -204,10 +215,26 @@ func warnUndeclaredSkills(runtime *projectRuntime) []string {
 	return []string{"skillshare uninstall " + strings.Join(alone, " ") + " -p", "if your team moved or removed them"}
 }
 
-// holdsOtherSkills reports whether a skill that has a record of its own is in a
-// folder below name.
+// holdsOtherSkills reports whether the folder of name holds a skill that did not
+// come with it: installed or declared on its own, or written there by hand.
 func holdsOtherSkills(runtime *projectRuntime, name string) bool {
-	return slices.ContainsFunc(runtime.skillsStore.List(), func(other string) bool {
-		return strings.HasPrefix(other, name+"/")
+	others := runtime.skillsStore.List()
+	for _, s := range runtime.config.Skills {
+		others = append(others, s.FullName())
+	}
+	if slices.ContainsFunc(others, func(other string) bool { return strings.HasPrefix(other, name+"/") }) {
+		return true
+	}
+	if runtime.skillsStore.GetByPath(name).Tracked { // the skills in it came with the repo
+		return false
+	}
+	dir, found := filepath.Join(runtime.sourcePath, filepath.FromSlash(name)), false
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Name() == "SKILL.md" && filepath.Dir(p) != dir {
+			found = true
+			return filepath.SkipAll
+		}
+		return err
 	})
+	return found || err != nil
 }

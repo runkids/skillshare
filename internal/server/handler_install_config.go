@@ -12,10 +12,7 @@ import (
 
 // serverInstallContext runs the CLI's bare `skillshare install` (install
 // everything recorded in config that is not on disk) for the dashboard.
-type serverInstallContext struct {
-	s      *Server
-	before *install.MetadataStore // as the install found it
-}
+type serverInstallContext struct{ s *Server }
 
 var _ install.InstallContext = serverInstallContext{}
 
@@ -34,7 +31,7 @@ func (c serverInstallContext) Reconcile() error {
 	if st, err := install.LoadMetadataWithMigration(c.SourcePath(), ""); err == nil && st != nil {
 		c.s.skillsStore = st
 	}
-	c.s.reconcileInstalledSkills(c.before, c.SourcePath())
+	c.s.reconcileSkillsConfig(c.SourcePath())
 	return nil
 }
 
@@ -62,7 +59,7 @@ type configEntryInfo struct {
 // dashboard can offer to install them (bare `skillshare install`).
 func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
-	missing := install.MissingFromConfig(serverInstallContext{s: s})
+	missing := install.MissingFromConfig(serverInstallContext{s})
 	s.mu.RUnlock()
 	entries := make([]configEntryInfo, 0, len(missing))
 	for _, m := range missing {
@@ -101,8 +98,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		opts.Lock = lock
 	}
 
-	ctx := serverInstallContext{s: s, before: install.LoadMetadataOrNew(s.skillsSource())}
-	result, err := install.InstallFromConfig(ctx, opts)
+	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
 	// The records change even when nothing was installed.
 	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
 		s.skillsStore = st
