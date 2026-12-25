@@ -932,6 +932,17 @@ describe('failureExplanation', () => {
       expect(hooksApi.configure).toHaveBeenCalledWith({}, 'h2', true);
     });
 
+    it('returns what the hooks sync warned about', async () => {
+      vi.mocked(hooksApi.preview).mockResolvedValue(hooks);
+      vi.mocked(hooksApi.configure).mockResolvedValue({
+        plan: { ...hooks, warnings: ['trust again'] },
+        applied: [],
+        backupIds: [],
+      });
+      const run = { resources: null, extras: false, mcp: null, hooks, force: false } as const;
+      expect((await runSync(run)).hookWarnings).toEqual(['trust again']);
+    });
+
     it('applies nothing when the hooks plan moved since it was reviewed', async () => {
       vi.mocked(hooksApi.preview).mockResolvedValue({
         ...hooks,
