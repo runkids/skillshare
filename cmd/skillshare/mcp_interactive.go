@@ -253,9 +253,7 @@ func runMCPRestore(service *mcp.Service, o mcpOptions, prompts mcpPrompts) error
 		conflictErr := fmt.Errorf("MCP restore conflicts found; no files changed")
 		if o.json {
 			if !o.dryRun {
-				if err := printMCPPlan(p, true); err != nil {
-					return err
-				}
+				return writeMCPResultJSON(&mcp.Result{Plan: p, Applied: []string{}, BackupIDs: []string{}}, conflictErr)
 			}
 			return &jsonSilentError{cause: conflictErr}
 		}

@@ -76,12 +76,18 @@ func TestCLI_SyncMCP_JSONConflictOutputsValidJSON(t *testing.T) {
 					t.Fatalf("expected blocked plan in JSON output:\n%s", out)
 				}
 			} else {
-				var res mcp.Result
-				if jerr := json.Unmarshal([]byte(out), &res); jerr != nil {
+				var payload struct {
+					*mcp.Result
+					Error string `json:"error"`
+				}
+				if jerr := json.Unmarshal([]byte(out), &payload); jerr != nil {
 					t.Fatalf("stdout is not valid JSON: %v\nstdout:\n%s", jerr, out)
 				}
-				if res.Plan == nil || !res.Plan.Blocked {
+				if payload.Plan == nil || !payload.Plan.Blocked {
 					t.Fatalf("expected blocked result plan in JSON output:\n%s", out)
+				}
+				if payload.Error == "" {
+					t.Fatalf("expected non-empty error field in JSON output:\n%s", out)
 				}
 			}
 		})
@@ -154,13 +160,16 @@ func TestCLI_MCPRestore_JSONConflictOutputsSingleValidJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, args := range [][]string{
-		{"restore", backupID, "-g", "--dry-run", "--json"},
-		{"restore", backupID, "-g", "--json"},
+	for _, tc := range []struct {
+		args []string
+		plan bool
+	}{
+		{args: []string{"restore", backupID, "-g", "--dry-run", "--json"}, plan: true},
+		{args: []string{"restore", backupID, "-g", "--json"}},
 	} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			out, err := captureCmdStdout(t, func() error {
-				return cmdMCP(args)
+				return cmdMCP(tc.args)
 			})
 			if err == nil {
 				t.Fatal("expected restore conflict error")
@@ -169,14 +178,74 @@ func TestCLI_MCPRestore_JSONConflictOutputsSingleValidJSON(t *testing.T) {
 			if !errors.As(err, &silent) {
 				t.Fatalf("expected *jsonSilentError, got %T (%v)", err, err)
 			}
-			var p mcp.Plan
-			if jerr := json.Unmarshal([]byte(out), &p); jerr != nil {
-				t.Fatalf("stdout is not a single valid JSON document: %v\nstdout:\n%s", jerr, out)
-			}
-			if !p.Blocked {
-				t.Fatalf("expected blocked restore plan:\n%s", out)
+			if tc.plan {
+				var p mcp.Plan
+				if jerr := json.Unmarshal([]byte(out), &p); jerr != nil {
+					t.Fatalf("stdout is not a single valid JSON document: %v\nstdout:\n%s", jerr, out)
+				}
+				if !p.Blocked {
+					t.Fatalf("expected blocked restore plan:\n%s", out)
+				}
+			} else {
+				var payload struct {
+					*mcp.Result
+					Error string `json:"error"`
+				}
+				if jerr := json.Unmarshal([]byte(out), &payload); jerr != nil {
+					t.Fatalf("stdout is not a single valid JSON document: %v\nstdout:\n%s", jerr, out)
+				}
+				if payload.Plan == nil || !payload.Plan.Blocked {
+					t.Fatalf("expected blocked restore result plan:\n%s", out)
+				}
+				if payload.Applied == nil || payload.BackupIDs == nil {
+					t.Fatalf("expected applied and backupIds arrays matching sync mcp --json:\n%s", out)
+				}
+				if payload.Error == "" {
+					t.Fatalf("expected non-empty error field matching sync mcp --json:\n%s", out)
+				}
 			}
 		})
+	}
+}
+
+func TestCLI_MCPList_JSONBrokenClaudeConfigOutputsValidJSON(t *testing.T) {
+	home := t.TempDir()
+	cfgDir := filepath.Join(home, ".config", "skillshare")
+	skillsDir := filepath.Join(cfgDir, "skills")
+	if err := os.MkdirAll(skillsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte("{invalid json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "source: " + skillsDir + "\ntargets: {}\nmcp:\n  servers:\n    docs:\n      transport: stdio\n      command: uvx\n      args:\n        - docs==2.0.0\n      targets:\n        - claude\n"
+	cfgPath := filepath.Join(cfgDir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
+	t.Setenv("SKILLSHARE_STATE_DIR", filepath.Join(home, ".local", "state", "skillshare"))
+
+	out, err := captureCmdStdout(t, func() error {
+		return cmdMCP([]string{"list", "-g", "--json"})
+	})
+	if err == nil {
+		t.Fatal("expected error for broken ~/.claude.json")
+	}
+	var silent *jsonSilentError
+	if !errors.As(err, &silent) {
+		t.Fatalf("expected *jsonSilentError, got %T (%v)", err, err)
+	}
+	var payload map[string]string
+	if jerr := json.Unmarshal([]byte(out), &payload); jerr != nil {
+		t.Fatalf("stdout is not a single valid JSON document: %v\nstdout:\n%s", jerr, out)
+	}
+	if !strings.Contains(payload["error"], ".claude.json") {
+		t.Fatalf("expected broken ~/.claude.json diagnostic in JSON error field, got %q\nstdout:\n%s", payload["error"], out)
 	}
 }
 
