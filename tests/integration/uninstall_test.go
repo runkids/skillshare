@@ -1289,6 +1289,7 @@ func TestUninstallProject_UnavailableSkillsFolderKeepsConfig(t *testing.T) {
 				t.Skipf("symlinks unavailable: %v", err)
 			}
 
+			sb.RunCLIInDir(root, "uninstall", name, "-p", "--dry-run").AssertFailure(t)
 			sb.RunCLIInDir(root, "uninstall", name, "-p", "--force").AssertFailure(t)
 
 			if got := sb.ReadFile(configFile); got != declared {

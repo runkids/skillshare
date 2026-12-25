@@ -112,6 +112,11 @@ func cmdUninstallProject(args []string, root string) error {
 // installed here, as after a fresh clone, so that they can be uninstalled like
 // one whose folder is gone. It returns their names.
 func addUninstalledEntries(store *install.MetadataStore, cfg *config.ProjectConfig, sourceDir string, names []string) (added []string) {
+	if _, err := os.Stat(sourceDir); err != nil {
+		if _, err := os.Lstat(sourceDir); err == nil {
+			return nil // a link to an unmounted drive, say, may still hold them
+		}
+	}
 	for _, skill := range cfg.Skills {
 		full := skill.FullName()
 		if skill.EffectiveKind() != "skill" || skill.Name == "" || store.GetExact(full) != nil {
