@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -27,20 +26,12 @@ func (c serverInstallContext) ConfigSkills() []install.SkillEntryDTO {
 	return config.ProjectSkillEntries(c.s.projectCfg.Skills)
 }
 
-func (c serverInstallContext) Reconcile(leftOut []string) error {
+func (c serverInstallContext) Reconcile() error {
 	// Reload from the same folder the install wrote to; reloadSkillsStore reads the global one.
 	if st, err := install.LoadMetadataWithMigration(c.SourcePath(), ""); err == nil && st != nil {
 		c.s.skillsStore = st
 	}
-	var err error
-	if c.s.IsProjectMode() {
-		err = config.ReconcileProjectFromConfig(c.s.projectRoot, c.s.projectCfg, c.s.skillsStore, c.SourcePath(), leftOut)
-	} else {
-		err = config.ReconcileGlobalInstall(c.s.cfg, c.s.skillsStore, leftOut)
-	}
-	if err != nil {
-		log.Printf("warning: failed to reconcile skills config: %v", err)
-	}
+	c.s.reconcileSkillsConfig(c.SourcePath())
 	return nil
 }
 
@@ -108,6 +99,10 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	// The records change even when nothing was installed.
+	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
+		s.skillsStore = st
+	}
 	failures := make([]map[string]string, len(result.Failures))
 	for i, f := range result.Failures {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}

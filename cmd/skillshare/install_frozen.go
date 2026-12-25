@@ -20,7 +20,7 @@ type frozenInstallContext struct {
 	*projectInstallContext
 }
 
-func (f *frozenInstallContext) Reconcile([]string) error {
+func (f *frozenInstallContext) Reconcile() error {
 	rt := f.runtime
 	reloadProjectSkillsStore(rt)
 	return config.ReconcileProjectSkillsFrozen(rt.root, rt.config, rt.skillsStore, rt.sourcePath)

@@ -241,7 +241,7 @@ skillshare sync
 
 標記 `tracked: true` 的 skills 會以完整 git 歷史 clone（與 `--track` 相同），讓 `skillshare update` 可以正常運作。磁碟上已存在的 skills 會被跳過，除非專案的釘選版本已變更。即使如此，你編輯過的 skill、含有你自己 commit 的 repo，以及沒有安裝紀錄的資料夾（例如你自己寫的 skill）也只有加上 `--force` 才會被取代，詳見 [Lockfile](/docs/understand/project-skills#lockfile)。當 tracked repo 目錄被 gitignore 而在本地遺失時，這是在全新 clone 後用來復原的指令。 使用 `--json` 時，即使專案鎖定檔指向不同的 commit，也會跳過既有副本；加上 `--force` 才會更新到該釘選版本。
 
-無法安裝的 skill（例如來源連不上）會保留在 project 設定或 global 紀錄中，因此再次執行 `skillshare install` 就會重試。之後用 `skillshare install <source>` 安裝其他 skill 或移動 skill 時，沒有資料夾的 skill 會從中移除。在 global 模式下，在稽核提示中拒絕的 skill 會移除紀錄；按 Esc 或 Ctrl-C 離開提示則會保留。如果來源已不存在，不想再安裝該 skill，請從 project 的 `config.yaml` 移除該項目，或在 global 模式下執行 [`skillshare uninstall <name> -g`](./uninstall.md#skills-without-a-folder)。
+無法安裝的 skill（例如來源連不上）會保留在 project 設定或 global 紀錄中，因此再次執行 `skillshare install` 就會重試。之後安裝或移動其他 skill 時，不會把它移除。在 global 模式下，在稽核提示中拒絕的 skill 會移除紀錄；按 Esc 或 Ctrl-C 離開提示則會保留。如果來源已不存在，不想再安裝該 skill，請執行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
 
 :::tip push/pull 與 install from config 的差異
 `push`/`pull` 會透過 git 同步實際的 skill **檔案**。`install`（從 config）則是從 **source URLs** 重新下載。兩者是互補的 — 何時該用哪個，見 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。

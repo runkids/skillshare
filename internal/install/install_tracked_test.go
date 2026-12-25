@@ -65,7 +65,7 @@ func (c metadataInstallContext) SourcePath() string { return c.dir }
 func (c metadataInstallContext) ConfigSkills() []SkillEntryDTO {
 	return MetadataSkillEntries(LoadMetadataOrNew(c.dir))
 }
-func (metadataInstallContext) Reconcile([]string) error         { return nil }
+func (metadataInstallContext) Reconcile() error                 { return nil }
 func (metadataInstallContext) PostInstallSkills([]string) error { return nil }
 func (metadataInstallContext) Mode() string                     { return "global" }
 func (metadataInstallContext) GitLabHosts() []string            { return nil }

@@ -190,9 +190,12 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 	if target, err := resolveSkillRecord(name, mode); target != nil || err != nil {
 		return target, err
 	}
-	var store *install.MetadataStore
-	if mode.declarations {
-		store = mode.store
+	store := mode.store
+	if mode.project {
+		// A folder at a project's declared path goes to trash with its entry.
+		if _, err := os.Lstat(filepath.Join(mode.sourceDir, filepath.FromSlash(strings.TrimSpace(name)))); err == nil {
+			store = nil
+		}
 	}
 	var diskErr error
 	item, err := uninstall.ResolveName(mode.sourceDir, store, name, false, func() (uninstall.Item, error) {
@@ -220,7 +223,7 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 // or another skill with the same last name. It returns nil when there is no
 // such record.
 func resolveSkillRecord(name string, mode *uninstallMode) (*uninstallTarget, error) {
-	if !mode.declarations {
+	if mode.store == nil {
 		return nil, nil
 	}
 	key := install.SkillRecordWithoutFolder(mode.sourceDir, mode.store, strings.TrimSpace(name))
@@ -656,7 +659,6 @@ func cmdUninstall(args []string) error {
 		store:          skillsStore,
 		emptySourceErr: "no skills found in source",
 		globs:          true,
-		declarations:   true,
 		targetNames:    targetNames,
 		dryRunGitignore: func(t *uninstallTarget) string {
 			if t.isTrackedRepo {
@@ -672,6 +674,7 @@ func cmdUninstall(args []string) error {
 			}
 			return ""
 		},
+		adoptMoved:     func() error { return config.AdoptMovedGlobalSkills(cfg, skillsStore) },
 		preflight:      globalUninstallPreflight,
 		bundleDeclared: bundleDeclaredForScope(""),
 	}
@@ -744,7 +747,7 @@ func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []
 }
 
 func printUninstallHelp() {
-	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n  - In global mode, a declaration without a checkout removes only its record; nothing on disk is deleted\n\nIn global mode, naming a skill whose folder is gone removes only its record.\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
+	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n\nNaming a skill or repository that has no folder here removes only its record and, in project mode, its config.yaml entry.\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--all", "Remove ALL skills from source (requires confirmation)"},
 			{"-G, --group <name>", "Remove all skills in a group (prefix match, repeatable)"},

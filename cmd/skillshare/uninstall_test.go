@@ -217,7 +217,7 @@ func TestResolveUninstallName_DeclarationWiring(t *testing.T) {
 	src := t.TempDir()
 	store := install.NewMetadataStore()
 	store.Set("_team", &install.MetadataEntry{Source: "unreachable", Tracked: true})
-	mode := &uninstallMode{sourceDir: src, sourceLabel: "source", store: store, declarations: true, gitignoreEntry: func(*uninstallTarget) string { return "must-not-collect" }}
+	mode := &uninstallMode{sourceDir: src, sourceLabel: "source", store: store, gitignoreEntry: func(*uninstallTarget) string { return "must-not-collect" }}
 	got, err := resolveUninstallName("_team", mode)
 	if err != nil {
 		t.Fatal(err)

@@ -1117,6 +1117,19 @@ func TestUninstall_RecordWithoutFolderResolution(t *testing.T) {
 			},
 			args: []string{"ext/gone"}, want: "not found", kept: []string{"ext/gone"},
 		},
+		{
+			name: "unavailable_nested_link",
+			setup: func(t *testing.T, sb *testutil.Sandbox, store *install.MetadataStore) {
+				if err := os.MkdirAll(filepath.Join(sb.SourcePath, "web"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(sb.Root, "unmounted"), filepath.Join(sb.SourcePath, "web", "ext")); err != nil {
+					t.Skip(err)
+				}
+				store.Set("web/ext/deep/gone", record("/nonexistent/gone"))
+			},
+			args: []string{"web/ext/deep/gone"}, want: "not found", kept: []string{"web/ext/deep/gone"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
@@ -1144,5 +1157,170 @@ func movedSkillRecord(t *testing.T, sb *testutil.Sandbox, store *install.Metadat
 			t.Fatal(err)
 		}
 		store.Set("gone", &install.MetadataEntry{Source: "/nonexistent/gone", FileHashes: hashes})
+	}
+}
+
+// Uninstalling a skill that has no folder must not take those below its path.
+func TestUninstall_RecordLeavesSkillsBelow(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	store := install.NewMetadataStore()
+	store.Set("web", &install.MetadataEntry{Source: "/nonexistent/web"})
+	store.Set("web/kid", &install.MetadataEntry{Source: "/nonexistent/kid", Group: "web"})
+	store.AuditAccepted = map[string][]string{"web": {"x"}, "web/kid": {"y"}}
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("uninstall", "web", "-g", "--force").AssertSuccess(t)
+
+	got := install.LoadMetadataOrNew(sb.SourcePath)
+	if !slices.Equal(got.List(), []string{"web/kid"}) || len(got.AuditAccepted) != 1 {
+		t.Errorf("records = %v, accepted = %v; want only web/kid", got.List(), got.AuditAccepted)
+	}
+}
+
+// A project skill that cannot be installed here, or was not yet, can still be
+// taken out of the config.
+func TestUninstallProject_SkillWithoutFolder(t *testing.T) {
+	const declared = "targets: [claude]\nskills:\n" +
+		"  - name: web\n    source: https://example.com/web\n" +
+		"  - name: kid\n    group: web\n    source: https://example.com/kid\n" +
+		"  - name: _team\n    source: https://example.com/team.git\n    tracked: true\n"
+	for _, tc := range []struct {
+		name, arg, full string
+		recorded        bool
+	}{
+		{"plain_never_installed", "web", "web", false},
+		{"plain_recorded", "web", "web", true},
+		{"nested", "web/kid", "web/kid", false},
+		{"tracked_never_installed", "team", "_team", false},
+		{"tracked_recorded", "_team", "_team", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			configFile := filepath.Join(root, ".skillshare", "config.yaml")
+			sb.WriteFile(configFile, declared)
+			source := filepath.Join(root, ".skillshare", "skills")
+			if err := install.UpdateGitIgnoreBatch(filepath.Dir(source), []string{"skills/" + tc.full}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.recorded {
+				store := install.NewMetadataStore()
+				store.Set(tc.full, &install.MetadataEntry{Source: "https://example.com/" + tc.full, Tracked: tc.full == "_team"})
+				if err := store.Save(source); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			pins := map[string]install.LockEntry{}
+			for _, name := range []string{"web", "web/kid", "_team"} {
+				pins[name] = install.LockEntry{Source: "https://example.com/" + name, Commit: strings.Repeat("a", 40)}
+			}
+			if err := (&install.Lock{Skills: pins}).Save(filepath.Dir(source)); err != nil {
+				t.Fatal(err)
+			}
+
+			dry := sb.RunCLIInDir(root, "uninstall", tc.arg, "-p", "--dry-run")
+			dry.AssertSuccess(t)
+			dry.AssertOutputContains(t, "would remove from the project config")
+			if got := sb.ReadFile(configFile); got != declared {
+				t.Fatalf("dry run changed the config:\n%s", got)
+			}
+			sb.RunCLIInDir(root, "uninstall", tc.arg, "-p", "--force").AssertSuccess(t)
+
+			got := sb.ReadFile(configFile)
+			for _, name := range []string{"web", "kid", "_team"} {
+				if has := strings.Contains(got, "name: "+name+"\n"); has == (name == filepath.Base(tc.full)) {
+					t.Errorf("config lists %s = %v:\n%s", name, has, got)
+				}
+			}
+			if names := install.LoadMetadataOrNew(source).List(); len(names) != 0 {
+				t.Errorf("records = %v, want none", names)
+			}
+			lock, err := install.LoadLock(filepath.Dir(source))
+			if _, pinned := lock.Skills[tc.full]; err != nil || pinned || len(lock.Skills) != 2 {
+				t.Errorf("pins = %v, %v; want all but %s", lock.Skills, err, tc.full)
+			}
+			if ignored := sb.ReadFile(filepath.Join(root, ".skillshare", ".gitignore")); strings.Contains(ignored, "skills/"+tc.full+"/") {
+				t.Errorf("still ignored:\n%s", ignored)
+			}
+		})
+	}
+}
+
+// Naming a folder must leave no record of a repo the same name could mean.
+func TestUninstallProject_FolderBesideDeclaredRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: [claude]\nskills:\n  - name: _team\n    source: https://example.com/team.git\n    tracked: true\n")
+	folder := sb.CreateProjectSkill(root, "team", map[string]string{"SKILL.md": "# team\n"})
+
+	sb.RunCLIInDir(root, "uninstall", "team", "-p", "--force").AssertSuccess(t)
+
+	names := install.LoadMetadataOrNew(filepath.Join(root, ".skillshare", "skills")).List()
+	if sb.FileExists(folder) || len(names) != 0 {
+		t.Errorf("folder still there = %v, records = %v; want neither", sb.FileExists(folder), names)
+	}
+	if got := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml")); !strings.Contains(got, "_team") {
+		t.Errorf("config lost _team:\n%s", got)
+	}
+}
+
+// A folder at the path of a declared repo goes to trash with its entry.
+func TestUninstallProject_FolderAtRepoPath(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	folder := sb.CreateProjectSkill(root, "_team", map[string]string{"SKILL.md": "# not a checkout\n"})
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true})
+	if err := store.Save(filepath.Join(root, ".skillshare", "skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "uninstall", "_team", "-p", "--force").AssertSuccess(t)
+
+	if sb.FileExists(folder) {
+		t.Error("the folder is still there")
+	}
+}
+
+// Uninstalling a skill that was moved by hand must not leave the record or
+// config entry that would install it again.
+func TestUninstall_MovedSkillStaysUninstalled(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		for _, name := range []string{"foo", "web/foo", "web"} {
+			t.Run(mode+"_"+strings.ReplaceAll(name, "/", "_"), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+				root, source := sb.Root, sb.SourcePath
+				if mode == "-p" {
+					root = sb.SetupProjectDir("claude")
+					source = filepath.Join(root, ".skillshare", "skills")
+				}
+				vendor := filepath.Join(sb.Root, "vendor", "foo")
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), "---\nname: foo\n---\n# Skill\n")
+				sb.RunCLIInDir(root, "install", vendor, mode).AssertSuccess(t)
+				if err := os.MkdirAll(filepath.Join(source, "web"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(filepath.Join(source, "foo"), filepath.Join(source, "web", "foo")); err != nil {
+					t.Fatal(err)
+				}
+
+				sb.RunCLIInDir(root, "uninstall", name, mode, "--force").AssertSuccess(t)
+				sb.RunCLIInDir(root, "install", mode)
+
+				if sb.FileExists(filepath.Join(source, "foo")) || sb.FileExists(filepath.Join(source, "web", "foo")) {
+					t.Error("the uninstalled skill was installed again")
+				}
+			})
+		}
 	}
 }

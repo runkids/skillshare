@@ -258,14 +258,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	store := LoadMetadataOrNew(sourcePath)
 	moved := 0
 	sources := map[string]string{}
-	var leftOut []string // failed skills to try again next time
-	declined := false    // the answer to the last audit question
-	refused := false     // the user declined a skill
+	declined := false            // the answer to the last audit question
+	handled := map[string]bool{} // whether the user declined the skill
+	refused := false             // the user declined some skill
 	fail := func(name string, err error) {
 		if declined {
-			refused = true
-		} else if sources[name] != "" {
-			leftOut = append(leftOut, name)
+			handled[name], refused = true, true
 		}
 		declined = false
 		// Git repeats the URL in its errors, with any token it holds.
@@ -287,7 +285,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 
 		displayName := skill.FullName()
-		sources[displayName] = skill.Source
+		sources[displayName], handled[displayName] = skill.Source, false
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
@@ -550,14 +548,20 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		return result, stop.err()
 	}
 
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Those that failed or that an interrupt left out are not.
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	// ── Phase 4: Reconcile config after installs and moves ──
-	// Reconcile takes a recorded skill without a folder as removed, and would drop
-	// those an interrupt left out from the global records or the project config.
-	// Leave it to the run that finishes. A declined skill goes from the records
-	// even when nothing was installed.
+	// After an interrupt, leave it to the run that finishes. A declined skill goes
+	// from the records even when nothing was installed.
 	changed := result.Installed > 0 || moved > 0 || refused && ctx.Mode() == "global"
 	if changed && !opts.DryRun && !stop.halted {
-		if err := ctx.Reconcile(leftOut); err != nil {
+		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}
 	}

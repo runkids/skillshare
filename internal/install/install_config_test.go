@@ -321,13 +321,13 @@ func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
 
 type declaredInstallContext struct {
 	metadataInstallContext
-	skills  []SkillEntryDTO
-	batches [][]string
-	leftOut []string
+	skills     []SkillEntryDTO
+	batches    [][]string
+	reconciled int
 }
 
-func (c *declaredInstallContext) Reconcile(leftOut []string) error {
-	c.leftOut = leftOut
+func (c *declaredInstallContext) Reconcile() error {
+	c.reconciled++
 	return nil
 }
 
@@ -462,45 +462,71 @@ func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
 	}
 }
 
-// A skill the user declined is not one the next install should ask about again.
-func TestInstallFromConfig_ReportsSkillsLeftOut(t *testing.T) {
-	ctx := auditConfigContext(t)
-	ctx.skills = append(ctx.skills, SkillEntryDTO{Name: "gone", Source: filepath.Join(t.TempDir(), "gone")})
-	result, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
-		return false, nil
-	}})
-	if err != nil || !slices.Equal(result.FailedSkills, []string{"flagged", "gone"}) {
-		t.Fatalf("result=%+v err=%v", result, err)
+// notInstalled records the skills of ctx, plus one whose source is gone and a
+// member an older version recorded as its own repo, runs an install that answers
+// audit questions with answer, and returns the records marked as not installed.
+func notInstalled(t *testing.T, ctx *declaredInstallContext, answer func(*AuditGateResult)) []string {
+	t.Helper()
+	team := filepath.Join(t.TempDir(), "team.git")
+	ctx.skills = append(ctx.skills,
+		SkillEntryDTO{Name: "gone", Source: filepath.Join(t.TempDir(), "gone")},
+		SkillEntryDTO{Name: "_team", Source: "file://" + team, Tracked: true},
+		SkillEntryDTO{Name: "member", Group: "_old", Source: "file://" + team, Tracked: true})
+	store := NewMetadataStore()
+	for _, s := range ctx.skills {
+		store.Set(s.FullName(), &MetadataEntry{Source: s.Source, Tracked: s.Tracked, Group: s.Group})
 	}
-	if !slices.Equal(ctx.leftOut, []string{"gone"}) {
-		t.Errorf("left out = %v, want [gone]", ctx.leftOut)
+	store.Set("elsewhere", &MetadataEntry{Source: "not in the config"})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(gate *AuditGateResult) (bool, error) {
+		answer(gate)
+		return false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	var marked []string
+	store = LoadMetadataOrNew(ctx.dir)
+	for _, key := range store.List() {
+		if store.Get(key).NotInstalled {
+			marked = append(marked, key)
+		}
+	}
+	return marked
+}
+
+// A skill the user declined is not one the next install should ask about again.
+func TestInstallFromConfig_MarksSkillsNotInstalled(t *testing.T) {
+	marked := notInstalled(t, auditConfigContext(t), func(*AuditGateResult) {})
+	if !slices.Equal(marked, []string{"_team", "gone"}) {
+		t.Errorf("not installed = %v, want _team and gone", marked)
 	}
 }
 
-func TestInstallFromConfig_ReconcilesAfterOnlyDeclines(t *testing.T) {
+// Leaving the audit question is not an answer: the skill is asked about again.
+func TestInstallFromConfig_UnansweredAuditIsNotInstalled(t *testing.T) {
+	marked := notInstalled(t, auditConfigContext(t), func(gate *AuditGateResult) { gate.Unanswered = true })
+	if !slices.Contains(marked, "flagged") {
+		t.Errorf("not installed = %v, want flagged", marked)
+	}
+}
+
+// Declining a skill that failed before lets its record go.
+func TestInstallFromConfig_DeclineClearsMark(t *testing.T) {
 	ctx := auditConfigContext(t)
 	ctx.skills = ctx.skills[1:] // flagged
-	ctx.leftOut = []string{"not reconciled"}
+	store := NewMetadataStore()
+	store.Set("flagged", &MetadataEntry{Source: ctx.skills[0].Source, NotInstalled: true})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
 		return false, nil
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(ctx.leftOut) != 0 {
-		t.Errorf("left out = %v, want a reconcile that drops the declined record", ctx.leftOut)
-	}
-}
-
-// Leaving the audit question is not an answer: the skill is asked about again.
-func TestInstallFromConfig_UnansweredAuditIsLeftOut(t *testing.T) {
-	ctx := auditConfigContext(t)
-	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(gate *AuditGateResult) (bool, error) {
-		gate.Unanswered = true
-		return false, nil
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(ctx.leftOut, "flagged") {
-		t.Errorf("left out = %v, want flagged", ctx.leftOut)
+	if ctx.reconciled != 1 || LoadMetadataOrNew(ctx.dir).Get("flagged").NotInstalled {
+		t.Errorf("reconciled %d times; want once, without a mark on flagged", ctx.reconciled)
 	}
 }

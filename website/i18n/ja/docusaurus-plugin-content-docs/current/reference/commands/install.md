@@ -241,7 +241,7 @@ skillshare sync
 
 `tracked: true` の Skill は（`--track` と同様に）完全な git 履歴付きでクローンされるため、`skillshare update` が正しく動作します。すでにディスクに存在する Skill は、プロジェクトの固定コミットが変わった場合を除きスキップされます。その場合でも、手元で編集した Skill、独自のコミットがあるリポジトリ、インストール記録のないフォルダー（自分で書いた Skill など）は `--force` を付けたときだけ置き換えられます。[ロックファイル](/docs/understand/project-skills#lockfile)を参照してください。これは、トラック対象リポジトリのディレクトリが gitignore されていてローカルに存在しない状態で、クローン直後に実行する復旧コマンドです。 `--json` を使用すると、プロジェクトのロックファイルが別のコミットを指していても既存のコピーはスキップされます。その固定コミットに合わせるには `--force` を追加してください。
 
-ソースに接続できないなどの理由でインストールできなかった Skill は、project の設定または global の記録に残るため、`skillshare install` をもう一度実行すると再試行されます。その後 `skillshare install <source>` で別の Skill をインストールしたり、Skill を移動したりすると、フォルダーのない Skill はそこから削除されます。global mode では、監査の確認で拒否した Skill の記録も削除されます。Esc または Ctrl-C で確認を閉じた場合は残ります。ソースがなくなった Skill のインストールをやめるには、project の `config.yaml` から項目を削除するか、global mode では [`skillshare uninstall <name> -g`](./uninstall.md#skills-without-a-folder) を実行します。
+ソースに接続できないなどの理由でインストールできなかった Skill は、project の設定または global の記録に残るため、`skillshare install` をもう一度実行すると再試行されます。その後、別の Skill をインストールまたは移動しても、そこから削除されることはありません。global mode では、監査の確認で拒否した Skill の記録は削除されます。Esc または Ctrl-C で確認を閉じた場合は残ります。ソースがなくなった Skill のインストールをやめるには、[`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder) を実行します。
 
 :::tip push/pull と install from config の違い
 `push`/`pull` は実際の Skill **ファイル** を git 経由で sync します。`install`（config から）は **ソース URL** から再ダウンロードします。両者は補完関係にあります — どちらを使うべきかは [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) を参照してください。

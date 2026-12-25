@@ -65,6 +65,12 @@ func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
 	sb, vendor := globalSkillsToReinstall(t)
 	interruptInstall(t, sb, sb.Root, "-g", filepath.Join(vendor, "b", "asset"))
 	checkGlobalRecords(t, sb)
+
+	// Nor does installing something else drop them.
+	other := filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\n---\n# Skill\n")
+	sb.RunCLI("install", other, "-g").AssertSuccess(t)
+	checkGlobalRecords(t, sb)
 }
 
 func TestInstallGlobal_FromConfig_FailedSourceKeepsRecord(t *testing.T) {
@@ -152,6 +158,58 @@ func TestInstallProject_FromConfig_UnreachableRepoKeepsConfig(t *testing.T) {
 	sb.RunCLIInDir(root, "install", "-p").AssertOutputContains(t, "1 failed")
 	if got := sb.ReadFile(configFile); !strings.Contains(got, "name: _team") || !strings.Contains(got, "tracked: true") {
 		t.Errorf("config lost _team:\n%s", got)
+	}
+}
+
+// Installing or moving another skill must not drop those still to install.
+func TestInstallFromConfig_LaterCommandsKeepFailedSkill(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		for _, later := range []string{"install", "move"} {
+			t.Run(mode+"_"+later, func(t *testing.T) {
+				var sb *testutil.Sandbox
+				var root, vendor, list string
+				if mode == "-g" {
+					sb, vendor = globalSkillsToReinstall(t)
+					root, list = sb.Root, filepath.Join(sb.SourcePath, install.MetadataFileName)
+				} else {
+					sb, root, list = projectSkillsToReinstall(t)
+					vendor = filepath.Join(root, "vendor")
+				}
+				// Nothing can be installed, so no reconcile runs either.
+				away := vendor + "-away"
+				if err := os.Rename(vendor, away); err != nil {
+					t.Fatal(err)
+				}
+				sb.RunCLIInDir(root, "install", mode)
+				sb.WriteFile(filepath.Join(root, "other", "SKILL.md"), "---\nname: other\n---\n# Skill\n")
+				sb.RunCLIInDir(root, "install", filepath.Join(root, "other"), mode).AssertSuccess(t)
+				if later == "move" {
+					sb.RunCLIInDir(root, "move", "other", "moved", mode).AssertSuccess(t)
+				}
+				got := sb.ReadFile(list)
+				for _, name := range []string{"a", "b", "c"} {
+					if !strings.Contains(got, filepath.Join("vendor", name)) {
+						t.Errorf("lost %s:\n%s", name, got)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestInstallProject_Frozen_FailedSkillKeepsRecord(t *testing.T) {
+	sb, root, configFile := projectSkillsToReinstall(t)
+	before := sb.ReadFile(configFile)
+	if err := os.RemoveAll(filepath.Join(root, "vendor", "c")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "install", "-p", "--frozen").AssertFailure(t)
+	store := install.LoadMetadataOrNew(filepath.Join(root, ".skillshare", "skills"))
+	if !store.Has("a") || !store.Has("c") {
+		t.Errorf("records = %v, want a and c", store.List())
+	}
+	if after := sb.ReadFile(configFile); after != before {
+		t.Errorf("config changed:\n%s", after)
 	}
 }
 

@@ -771,6 +771,11 @@ func TestRun_RefusesBundleSkillWhileItsBundleIsDeclared(t *testing.T) {
 	if err := Run([]Item{record}, f.opts).Results[0].Err; !errors.As(err, &bErr) {
 		t.Fatalf("record without a folder: got %v, want BundleSkillError", err)
 	}
+	// Only the named record goes, so a bundle skill below it is no obstacle.
+	f.opts.Store.Set("aws", &install.MetadataEntry{Source: "github.com/example/aws"})
+	if err := Run([]Item{{Name: "aws", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: t.TempDir(), Store: f.opts.Store, BundleDeclared: f.opts.BundleDeclared}).Results[0].Err; err != nil {
+		t.Fatalf("record above a bundle skill: %v", err)
+	}
 
 	declared = false
 	if err := Run([]Item{owned}, f.opts).Results[0].Err; err != nil {

@@ -894,20 +894,26 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 	}
 }
 
-// A member an older version recorded as its own repo is not worth retrying.
-func TestReconcileGlobalInstall_LeftOut(t *testing.T) {
+// The mark keeps a record without a folder, and goes once the skill has one.
+func TestReconcileGlobalSkills_NotInstalled(t *testing.T) {
 	sourceDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(sourceDir, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	store := install.NewMetadataStore()
-	store.Set("offline", &install.MetadataEntry{Source: "https://example.com/offline"})
+	store.Set("offline", &install.MetadataEntry{Source: "https://example.com/offline", NotInstalled: true})
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
 	store.Set("removed", &install.MetadataEntry{Source: "https://example.com/removed"})
-	store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true})
-	store.Set("_team/member", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true, Group: "_team"})
 
-	if err := ReconcileGlobalInstall(&Config{Source: sourceDir}, store, []string{"offline", "_team", "_team/member"}); err != nil {
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := store.List(); !slices.Equal(got, []string{"_team", "offline"}) {
-		t.Errorf("records = %v, want _team and offline", got)
+	saved := install.LoadMetadataOrNew(sourceDir)
+	if got := saved.List(); !slices.Equal(got, []string{"back", "offline"}) {
+		t.Fatalf("records = %v, want back and offline", got)
+	}
+	if saved.Get("back").NotInstalled || !saved.Get("offline").NotInstalled {
+		t.Errorf("marks: back=%v offline=%v, want only offline", saved.Get("back").NotInstalled, saved.Get("offline").NotInstalled)
 	}
 }

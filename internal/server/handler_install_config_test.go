@@ -406,3 +406,25 @@ func TestHandleInstallFromConfig_FailedSourceKeepsProjectEntry(t *testing.T) {
 		t.Errorf("config skills = %+v, want ok and offline; response: %s", saved.Skills, body)
 	}
 }
+
+// The dashboard saves its own copy of the records, so it must learn which skills
+// an install could not install even when it installed nothing.
+func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "other")
+	store := install.LoadMetadataOrNew(src)
+	store.Set("offline", &install.MetadataEntry{Source: filepath.Join(t.TempDir(), "offline")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = store
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	body := strings.NewReader(`{"names":["other"]}`)
+	s.handleBatchUninstall(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/uninstall/batch", body))
+
+	got := install.LoadMetadataOrNew(src)
+	if _, err := os.Stat(filepath.Join(src, "other")); !os.IsNotExist(err) || !got.Has("offline") {
+		t.Errorf("records = %v, want offline kept and other gone", got.List())
+	}
+}

@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"skillshare/internal/gitenv"
@@ -235,24 +234,24 @@ func keepTrackedDeclarations(store *install.MetadataStore, live map[string]bool)
 	}
 }
 
-// keepLeftOut retains the records of skills and repos an install could not
-// install. A tracked record that declares no repo, such as a member recorded by
-// an older version, still goes.
-func keepLeftOut(store *install.MetadataStore, live map[string]bool, names []string) {
-	left := map[string]bool{}
-	for _, name := range names {
-		left[name] = true
-	}
-	repos := store.TrackedDeclarations()
+// keepNotInstalled retains the declared records an install from the config could
+// not install, and clears the mark of those that are installed by now. It
+// reports whether it cleared any.
+func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declared func(rel string) bool) bool {
+	changed := false
 	for _, key := range store.List() {
 		entry := store.Get(key)
-		if entry.Tracked && !slices.Contains(repos, key) {
+		if !entry.NotInstalled {
 			continue
 		}
-		if left[filepath.ToSlash(install.KeyToRelPath(key, entry))] {
+		if live[key] {
+			entry.NotInstalled = false
+			changed = true
+		} else if declared(filepath.ToSlash(install.KeyToRelPath(key, entry))) {
 			live[key] = true
 		}
 	}
+	return changed
 }
 
 // pruneStaleEntries removes store entries not present in the live set.

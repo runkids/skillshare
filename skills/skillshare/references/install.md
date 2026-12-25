@@ -276,7 +276,7 @@ version. Without a terminal or with `--json` it never asks: the update is blocke
 
 ## uninstall
 
-Remove one or more skills from source. Installed content moves to trash (7-day retention) instead of permanent deletion. A global tracked declaration without a checkout is removed as metadata only.
+Remove one or more skills from source. Installed content moves to trash (7-day retention) instead of permanent deletion. A skill or tracked repo with no folder here is removed as metadata only.
 
 ```bash
 # Single skill
@@ -310,11 +310,9 @@ skillshare uninstall my-skill --json
 
 `uninstall --json` includes an optional `record_only` subset of `removed` for records removed without a checkout or skill folder; these names have no trash undo. The field is omitted for an empty subset. In dry runs both arrays describe planned actions. CLI uninstall log entries also include the `record_only` subset; JSON previews carry `dry_run: true` in the log.
 
-**Declarations without checkouts (global only):** Deleting a checkout by hand leaves its tracked declaration and audit acceptances. An explicit `skillshare uninstall org/_team -g` removes that declaration and its acceptances without contacting the source, even when it is unreachable. While it remains a tracked declaration without a checkout, a plain folder or link to a non-checkout at that path is untouched; `.gitignore` is unchanged, no Git check runs, and nothing goes to trash. Use the canonical recorded name including `_` and any group: shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select these declarations. To restore missing checkouts instead, use `skillshare install -g` with reachable sources and free destinations.
+**Declarations without checkouts (global; for projects see below):** Deleting a checkout by hand leaves its tracked declaration and audit acceptances. An explicit `skillshare uninstall org/_team -g` removes that declaration and its acceptances without contacting the source, even when it is unreachable. While it remains a tracked declaration without a checkout, a plain folder or link to a non-checkout at that path is untouched; `.gitignore` is unchanged, no Git check runs, and nothing goes to trash. Use the canonical recorded name including `_` and any group: shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select these declarations. To restore missing checkouts instead, use `skillshare install -g` with reachable sources and free destinations.
 
-A skill `skillshare install -p` could not install stays in the project config until a later `install <source>` or `move`; edit `config.yaml` to drop it for good.
-
-**Skills without a folder (global only):** A plain skill that `skillshare install -g` could not install keeps its record, so the next `install -g` retries it; one declined at the audit prompt loses its record (Esc or Ctrl-C keeps it), and `skillshare install <source>` or `move` drops every plain record without a folder. `skillshare uninstall <full recorded path> -g` removes such a record and its acceptances; nothing goes to trash.
+**Skills without a folder:** A skill that `skillshare install` could not install keeps its record (`not_installed` in `.metadata.json`), so the next bare `install` retries it, also after `install <source>` or `move`. In global mode, one declined at the audit prompt loses its record (Esc or Ctrl-C keeps it). `skillshare uninstall <full recorded path>` removes such a record and its acceptances, and in project mode its `config.yaml` entry, lockfile pin and ignore rule, also for a skill or tracked repo never installed here; nothing goes to trash. A plain folder at a project repo's declared path does go to trash.
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 
