@@ -116,6 +116,11 @@ func cmdHubRemove(args []string, mode runMode, cwd string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("usage: skillshare hub remove <label>")
 	}
+	for i, arg := range args {
+		if i > 0 || strings.HasPrefix(arg, "-") {
+			return unknownArg(arg)
+		}
+	}
 	label := strings.TrimSpace(args[0])
 
 	hubCfg, saveFn, err := loadHubConfigForWrite(mode, cwd)

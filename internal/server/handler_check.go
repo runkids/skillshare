@@ -137,6 +137,10 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	parseOpts := s.parseOpts()
 	s.mu.RUnlock()
 
+	if err := install.CheckMetadata(sourceDir); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	repos, linked := dashboardRepos(sourceDir, walk)
 	plan := s.planSkillCheck(sourceDir, projectRoot, walk, nil)
 

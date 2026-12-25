@@ -44,7 +44,7 @@ skillshare log --no-tui | less    # 手動でページャーにパイプする
 
 | コマンド | ログファイル |
 |---------|------|
-| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `upgrade` | `operations.log` |
+| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `new`, `upgrade` | `operations.log` |
 | `audit` | `audit.log` |
 
 これらの API を呼び出す Web UI のアクションも、CLI の操作と同じ方法で記録されます。
@@ -173,7 +173,7 @@ project モードでは、コミットが煩雑にならないよう、デフォ
 | `--stats` | サマリー統計を表示（合計、成功率、コマンド別の内訳） |
 | `--json` | 生の JSONL を出力（1 行につき 1 つの JSON オブジェクト） |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |
-| `-c`, `--clear` | 選択したログファイルをクリア（デフォルトは operations、`--audit` で audit） |
+| `-c`, `--clear` | 選択したログファイルをクリア（デフォルトは operations、`--audit` で audit）。`--cmd`、`--status`、`--since` とは併用できません |
 | `-p`, `--project` | project レベルのログを使用 |
 | `-g`, `--global` | グローバルなログを使用 |
 | `-h`, `--help` | ヘルプを表示 |

@@ -18,7 +18,7 @@ func checkFollowedCheckoutClean(repoPath string, opts InstallOptions) error {
 	if !followed {
 		return nil
 	}
-	status, err := gitOutput(checkout, "status", "--porcelain")
+	status, err := gitOutput(checkout, "status", "--porcelain", "--untracked-files=normal")
 	if err != nil {
 		return fmt.Errorf("cannot check Git status of followed checkout %s; resolve the status error and commit or stash changes before updating: %w", checkout, err)
 	}
@@ -474,6 +474,9 @@ func auditTrackedRepoUpdate(candidate *GitUpdateCandidate, result *TrackedRepoRe
 	// Checked before the audit, whose block offers --force and --skip-audit,
 	// neither of which lets such a link through.
 	if revision != beforeHash {
+		if err := candidate.HoldsTrackedFolders(revision); err != nil {
+			return err
+		}
 		if err := candidate.LinksWithin(); err != nil {
 			return err
 		}

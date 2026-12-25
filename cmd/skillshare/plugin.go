@@ -496,8 +496,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		} else if r.All {
 			if bundles, bErr := bundleSvc.List(); bErr == nil && len(bundles) > 0 {
-				inv, invErr := s.Inventory(ctx)
-				hasNative := invErr == nil && len(inv.Packages) > 0
+				packages, packagesErr := s.BoundPackages(ctx)
+				hasNative := packagesErr == nil && len(packages) > 0
 				if !hasNative {
 					start := time.Now()
 					results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
@@ -537,8 +537,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	case "remove":
 		if r.Name != "" {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
-				inv, invErr := s.Inventory(ctx)
-				if invErr != nil || inv.Packages[r.Name].Source == "" && len(inv.Packages[r.Name].Bindings) == 0 {
+				packages, packagesErr := s.BoundPackages(ctx)
+				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
 					res, err := bundleSvc.Remove(r.Name, o.dryRun, o.force)
 					if !o.dryRun {
