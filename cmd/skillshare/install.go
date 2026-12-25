@@ -49,6 +49,9 @@ type installLogSummary struct {
 	SkippedSkills   []string
 	FailedSkills    []string
 	PlannedSkills   []installPlannedSkill
+	TrackedRepo     string   // name of the repo a --track install added or found
+	SkillsOnly      []string // the skills in the two lists above, once WithAgents
+	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
 	Tracked         bool
 	Into            string

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -427,4 +428,54 @@ func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(src, "other")); !os.IsNotExist(err) || !got.Has("offline") {
 		t.Errorf("records = %v, want offline kept and other gone", got.List())
 	}
+}
+
+// Installing what the config lists does not declare what it no longer lists, and
+// restoring a skill from the trash does.
+func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	vendor := t.TempDir()
+	for _, name := range []string{"old", "kept"} {
+		addSkill(t, vendor, name)
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+	}
+	call := func(method, url string) {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, url, nil))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", url, rr.Code, rr.Body.String())
+		}
+	}
+	wantDeclared := func(step string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, skill := range s.projectCfg.Skills {
+			got = append(got, skill.FullName())
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: declared %v, want %v", step, got, want)
+		}
+	}
+	save := func() {
+		t.Helper()
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	call(http.MethodPost, "/api/install/from-config")
+	s.projectCfg.Skills = s.projectCfg.Skills[1:] // a teammate removed old
+	save()
+	if err := os.RemoveAll(filepath.Join(s.skillsSource(), "kept")); err != nil {
+		t.Fatal(err)
+	}
+
+	call(http.MethodPost, "/api/install/from-config")
+	wantDeclared("install from the config", "kept")
+
+	call(http.MethodDelete, "/api/resources/kept")
+	wantDeclared("uninstall")
+	call(http.MethodPost, "/api/trash/kept/restore")
+	wantDeclared("restore", "kept")
 }

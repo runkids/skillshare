@@ -553,7 +553,13 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	// Phase 3: reconcile once after all installs.
 	if mode == modeProject {
 		if projectRT != nil {
-			_ = reconcileProjectInstalledSkills(projectRT)
+			var named []string
+			for _, r := range results {
+				if r.status != "failed" {
+					named = append(named, r.name)
+				}
+			}
+			_ = reconcileProjectInstalledSkills(projectRT, named...)
 		}
 	} else {
 		store, _ := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
