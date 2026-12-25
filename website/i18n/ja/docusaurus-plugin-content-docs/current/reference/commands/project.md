@@ -157,7 +157,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 保存先は `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`、未指定なら Unix では `~/.local/state/skillshare/projects`、Windows では `%LOCALAPPDATA%\skillshare\state\projects` です。状態ディレクトリはローカルに保ってください。識別子は解決済み設定ファイルの保存先に基づき、設定シンボリックリンクの別名は状態を共有します。保存先の移動は新しい登録領域になります。読み取りはファイルを作成せず、不正な内容やバージョンは拒否します。
 
-ダッシュボードの **Convert** は、通常の Target を `config.yaml` の `projects` 宣言に 1 回の書き込みで置き換えます。すでに宣言済み、ローカルで上書き済み、またはこのマシンで隠されているルートは変換できません。生の設定エディターは、提出された YAML とこのマシンの project の統合結果を、書き込み前に検証します。
+ダッシュボードの **Convert** は、通常の Target を `config.yaml` の `projects` 宣言に 1 回の書き込みで置き換えます。すでに宣言済み、ローカルで上書き済み、またはこのマシンで隠されているルートは変換できません。新しい名前 `<project>@<tool>` などが原因で、次の sync でフォルダーに入る skill や agent が変わる場合も変換できません。メッセージに該当するものが表示されます。生の設定エディターは、提出された YAML とこのマシンの project の統合結果を、書き込み前に検証します。
 
 ## sync したファイルを git status に出さない {#git-exclude}
 
@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 以後の sync ごとに、フォルダーに配置したパスが checkout の `.git/info/exclude` に記載されます。このファイルは Git が `.gitignore` と同じように読みますが、コミットされることはありません。リポジトリの内容は変わらないため、チームメンバーには影響しません。
 
-- **sync が配置したものだけ。** 一覧に入るのは、sync が project のツールフォルダーに置いた Skill と Agent のエントリー、コピーの manifest、project 自身またはトップレベルの extras がフォルダー内に書き込んだファイル（transform extension が生成するファイルを含む。extras のステータスと同じく、生成ファイルの名前にあるファイルが対象になります）です。各行は 1 つのパスに固定されるため、同じフォルダーに自分で作成した Skill は引き続き `git status` に表示されます。
+- **sync が配置したものだけ。** 一覧に入るのは、sync が project のツールフォルダーに置いた Skill と Agent のエントリー、コピーの manifest、project 自身またはトップレベルの extras がフォルダー内に書き込んだファイル（transform extension が生成するファイルを含む。生成ファイルの名前にあるファイルは、その後編集されていても対象になります）です。各行は 1 つのパスに固定されるため、同じフォルダーに自分で作成した Skill は引き続き `git status` に表示されます。
 - **project ごとに 1 ブロック。** 行は `# BEGIN SKILLSHARE PROJECT <folder>` と `# END SKILLSHARE PROJECT <folder>` の間に入ります。sync のたびにブロックが書き直されるため、外した Target や Skill の行は残りません。ブロックの外の行はあなたのもので、そのまま残ります。
 - **変更は保存時に反映されます。** `project add`、`project edit`、ダッシュボードの保存はブロックをその場で書き直すため、設定をオフにするとブロックが消えます。フォルダーに書き込んで設定を保存するダッシュボードの変更も同様です（例: そこに追加した instructions location）。`project remove` はブロックを削除します。
 - **追跡中のファイルは載せません。** リポジトリがすでに追跡している配置先のパスは、`info/exclude` では隠せないため記載しません。`skillshare doctor` は、そのようなパスごとに、また Git 作業ツリーの外にある project フォルダーについて警告します。

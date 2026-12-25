@@ -72,7 +72,9 @@ type InstallOptions struct {
 	recordedSubdir string
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
-	noBaseline bool
+	noBaseline          bool
+	metadataQueue       *[]metadataWrite
+	beforeMetadataBatch func()
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
@@ -87,6 +89,17 @@ type InstallOptions struct {
 // unless the install keeps the skill out of it.
 func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 	if o.NoMetadata {
+		return nil
+	}
+	return o.writeMeta(destPath, meta)
+}
+
+func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
+	if o.metadataQueue != nil {
+		if len(*o.metadataQueue) == 0 {
+			o.beforeMetadataBatch()
+		}
+		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
 		return nil
 	}
 	return WriteMetaToStore(o.SourceDir, destPath, meta)
@@ -431,9 +444,9 @@ func InstallFromDiscovery(discovery *DiscoveryResult, skill SkillInfo, destPath 
 }
 
 // checkRecordable refuses an install whose record could not be saved beside
-// those already in dir.
+// those already in dir. A batch is checked at its start; its save checks again.
 func checkRecordable(dir string, opts InstallOptions) error {
-	if opts.NoMetadata {
+	if opts.NoMetadata || opts.metadataQueue != nil && len(*opts.metadataQueue) > 0 {
 		return nil
 	}
 	return CheckMetadata(dir)

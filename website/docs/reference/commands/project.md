@@ -158,7 +158,7 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
-The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML together with this machine's projects before writing it.
 
 ## Keep synced files out of git status {#git-exclude}
 
@@ -170,7 +170,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 Each sync then lists the paths it delivered into the folder in the checkout's `.git/info/exclude`, a file Git reads like `.gitignore` but never commits. Nothing in the repository changes, so teammates are not affected.
 
-- **Only what sync delivered.** The list holds the skill and agent entries sync placed in the project's tool folders, the copy manifest, and files that the project's own or top-level extras write inside the folder, including the files a transform extension generates (a file at a generated file's name counts, as in the extras status). Each line is anchored to one path, so a skill you create in the same folder still shows in `git status`.
+- **Only what sync delivered.** The list holds the skill and agent entries sync placed in the project's tool folders, the copy manifest, and files that the project's own or top-level extras write inside the folder, including the files a transform extension generates (any file at a generated file's name counts, even one edited since). Each line is anchored to one path, so a skill you create in the same folder still shows in `git status`.
 - **One block per project.** The lines sit between `# BEGIN SKILLSHARE PROJECT <folder>` and `# END SKILLSHARE PROJECT <folder>`. Each sync rewrites the block, so a dropped target or skill leaves no line behind. Lines outside the block are yours and stay as they are.
 - **Changes apply on save.** `project add`, `project edit` and the dashboard's save rewrite the block at once, so turning the setting off removes it. So does a dashboard change that writes into the folder and saves the config, such as an instructions location added there. `project remove` deletes it.
 - **Tracked files are left out.** A delivered path the repository already tracks is not listed, since `info/exclude` cannot hide it. `skillshare doctor` warns about each one, and about a project folder that is not inside a Git work tree.

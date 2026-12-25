@@ -2,6 +2,9 @@ package sync
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -116,10 +119,25 @@ func DiscoverExtraTargetFiles(sourceDir, file string, target config.ExtraTargetC
 		return nil, nil, err
 	}
 	kept := FilterExtraFiles(files, target.Include, target.Exclude)
+	if target.Flatten && (ExtraTargetMode(target.Mode, false) == "copy" || !canCreateFileLink()) {
+		// The first file of a name gets it. A link to a folder is not copied, so
+		// it comes last and leaves the name to a file.
+		slices.SortStableFunc(kept, func(a, b string) int {
+			return linkedFolderRank(sourceDir, a) - linkedFolderRank(sourceDir, b)
+		})
+	}
 	unmatched := UnmatchedIncludes(files, target.Include)
 	warnings := make([]string, 0, len(unmatched))
 	for _, p := range unmatched {
 		warnings = append(warnings, UnmatchedIncludeWarning(p))
 	}
 	return kept, warnings, nil
+}
+
+// linkedFolderRank is 1 for a source entry that leads to a folder, else 0.
+func linkedFolderRank(sourceDir, rel string) int {
+	if info, err := os.Stat(filepath.Join(sourceDir, rel)); err == nil && info.IsDir() {
+		return 1
+	}
+	return 0
 }
