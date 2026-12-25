@@ -562,7 +562,11 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		})
 		if errors.Is(err, install.ErrSkipSameRepo) && result != nil {
 			// Already tracked from this repo: kept, not failed. Nothing was
-			// installed, so the request is still refused.
+			// installed, so the request is still refused. The project declares
+			// it, as after the same install in the CLI.
+			if trackedKind == "skill" {
+				s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+			}
 			s.writeOpsLog("install", "ok", start, map[string]any{
 				"source":         body.Source,
 				"mode":           s.installLogMode(),
@@ -680,6 +684,9 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			"scope":         "ui",
 			"failed_skills": []string{source.Name},
 		}, err.Error())
+		if errors.Is(err, install.ErrSkipSameRepo) { // declared, as after the same install in the CLI
+			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

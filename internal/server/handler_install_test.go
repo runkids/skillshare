@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -632,11 +633,16 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 // A skill that the project config no longer lists stays out of it until the user
 // installs it again.
 func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
-	for name, tc := range map[string]struct{ url, body string }{
-		"single": {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`},
-		"batch":  {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`},
-		"kept":   {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"skipAudit":true}`},
-		"track":  {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`},
+	for name, tc := range map[string]struct {
+		url, body string
+		again     int // status of the second install, 200 when 0
+	}{
+		"single, kept": {"/api/install", `{"source":"%s//demo","skipAudit":true}`, http.StatusInternalServerError},
+		"track, kept":  {"/api/install", `{"source":"%s","track":true,"into":"tools","skipAudit":true}`, http.StatusConflict},
+		"single":       {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`, 0},
+		"batch":        {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`, 0},
+		"kept":         {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"skipAudit":true}`, 0},
+		"track":        {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newTestProjectServerWithExtras(t, nil)
@@ -649,16 +655,16 @@ func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 				t.Fatal(err)
 			}
 			initGitRepo(t, repo)
-			post := func(url, body string) {
+			post := func(url, body string, want int) {
 				t.Helper()
 				rr := httptest.NewRecorder()
 				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
-				if rr.Code != http.StatusOK {
+				if rr.Code != cmp.Or(want, http.StatusOK) {
 					t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
 				}
 			}
 			install := fmt.Sprintf(tc.body, "file://"+repo)
-			post(tc.url, install)
+			post(tc.url, install, 0)
 			if len(s.projectCfg.Skills) != 1 {
 				t.Fatalf("declared after the install: %+v", s.projectCfg.Skills)
 			}
@@ -666,7 +672,7 @@ func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 			if err := s.projectCfg.Save(s.projectRoot); err != nil {
 				t.Fatal(err)
 			}
-			post(tc.url, install)
+			post(tc.url, install, tc.again)
 			if len(s.projectCfg.Skills) != 1 {
 				t.Errorf("declared after installing it again: %+v", s.projectCfg.Skills)
 			}
