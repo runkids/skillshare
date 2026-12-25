@@ -415,6 +415,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 	}
 	docx := store.GetByPath("tools/docx")
 	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com:22/acme/docx.git", "dev"
+	store.GetByPath("a/csv").RepoURL = "ssh://git@github.com/team/csv.git"
 	store.GetByPath("b/csv").RepoURL = "https://github.com/acme/csv.git"
 	if err := store.Save(src); err != nil {
 		t.Fatal(err)
@@ -435,6 +436,7 @@ func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
 		{name: "a bare name of several", arg: "csv", wantErr: "matches several installed skills: a/csv, b/csv"},
 		{name: "its own repository", arg: "acme/docx"},
 		{name: "the repository of one of several", arg: "acme/csv"},
+		{name: "the repository of another, over ssh", arg: "team/csv"},
 		{name: "a repository named like a top-level skill", arg: "acme/pdf"},
 		{name: "a repository with no such skill", arg: "acme/other"},
 		{name: "wrong folder, but a place is named", arg: "tols/docx", opts: install.InstallOptions{Into: "new"}},
