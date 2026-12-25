@@ -236,7 +236,12 @@ type TrackedRepoResult struct {
 // friendly skip, not a hard failure.
 var ErrSkipSameRepo = errors.New("already installed from same repo")
 
-const forceHint = "To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace."
+const (
+	forceRetry = `To overwrite, run the same install again with --force ("Force overwrite" in the dashboard).`
+	forceHint  = forceRetry + ` --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.`
+	// --track takes no selection.
+	trackedForceHint = forceRetry + ` --force replaces the whole repo and accepts its audit findings.`
+)
 
 // checkExistingConflict compares the repo_url and subdir recorded for an
 // existing skill with the incoming source. recorded is the skill's entry in
@@ -259,6 +264,11 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 		// No record — check if directory is truly empty.
 		if dirIsEmpty(destPath) {
 			return nil
+		}
+		// --force would delete a group folder with every skill in it. The dashboard offers
+		// Force overwrite for errors that start with "already exists", so this one does not.
+		if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil && hasDescendantSkillFile(destPath) {
+			return errors.New("a folder with this name holds other skills. Install under another name (--name) or into another folder (--into); --force would delete those skills")
 		}
 		// Non-empty directory without a record — unknown origin.
 		return fmt.Errorf("already exists. %s", forceHint)

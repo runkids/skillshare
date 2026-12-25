@@ -227,6 +227,7 @@ func TestInstall_TrackAgentForce(t *testing.T) {
 	result := sb.RunCLI(args...)
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "tracked repo '_drafts' already exists. To overwrite, run the same install again with --force")
+	result.AssertOutputNotContains(t, "-s <name>")
 	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
 	if sb.ReadFile(agent) != "# Reviewer" || sb.ReadFile(skill) != sibling {
 		t.Error("retry should replace only the tracked agent repo")

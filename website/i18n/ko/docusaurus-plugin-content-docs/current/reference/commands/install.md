@@ -461,10 +461,12 @@ destination 디렉터리가 존재하지만 **다른** repo에서 설치된 것�
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force (force in the API). --force applies to everything the install selects, so select only what you want to replace.
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되므로, 일부 skill만 교체하려면 `--all`이나 `--yes` 대신 `--skill`을 사용하세요. `--track`에서는 항상 저장소 전체가 교체됩니다.
+`--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되며, 해당 항목의 audit findings도 수락합니다. 일부 skill만 교체하려면 `--all`이나 `--yes` 대신 `--skill`을 사용하세요. `--json`도 이름을 지정하지 않으면 모두 선택합니다. `--track`에서는 항상 저장소 전체가 교체됩니다.
+
+그 이름이 다른 skill을 묶는 폴더의 이름이면 `--force`는 안의 모든 skill과 함께 폴더를 삭제합니다. 다른 이름(`--name`)이나 다른 폴더(`--into`)에 설치하세요.
 
 ## 일반적인 시나리오
 

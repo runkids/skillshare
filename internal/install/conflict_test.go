@@ -49,6 +49,21 @@ func TestRepoURLsMatch(t *testing.T) {
 	}
 }
 
+// --force would delete a group folder with every skill in it.
+func TestCheckExistingConflict_GroupFolder(t *testing.T) {
+	group := filepath.Join(t.TempDir(), "tools")
+	if err := os.MkdirAll(filepath.Join(group, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(group, "notes", "SKILL.md"), []byte("# Notes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := checkExistingConflict(group, nil, "https://github.com/owner/repo.git", "")
+	if err == nil || strings.HasPrefix(err.Error(), "already exists") || !strings.Contains(err.Error(), "--into") {
+		t.Errorf("expected another place to install, got: %v", err)
+	}
+}
+
 func TestCheckExistingConflict_SameRepo(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "my-skill")

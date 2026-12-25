@@ -161,9 +161,9 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
 			if existingURL != "" {
-				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). %s", trackedName, existingURL, forceHint)
+				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). %s", trackedName, existingURL, trackedForceHint)
 			}
-			return nil, fmt.Errorf("tracked repo '%s' already exists. %s", trackedName, forceHint)
+			return nil, fmt.Errorf("tracked repo '%s' already exists. %s", trackedName, trackedForceHint)
 		}
 		// A local source that is, or lies inside, the destination would be
 		// replaced under itself; a clone cannot carry its uncommitted work.
@@ -378,7 +378,7 @@ func (e *TrackedPartMissingError) Error() string {
 	if want == "" {
 		want = "the whole repository"
 	}
-	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track. To replace the tracked repo, run it with --track --force and without --update.",
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track and --name. To replace the tracked repo and any local changes in it, run it with --force and without --update.",
 		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
 		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))

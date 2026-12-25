@@ -132,8 +132,20 @@ func TestInstallFromSearchResult_SkipOmitsForceHint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(out, "drafts") || !strings.Contains(out, "already installed") || strings.Contains(out, "--force") {
-				t.Errorf("expected drafts skip without a force hint, got %q", out)
+			if !strings.Contains(out, "drafts") || !strings.Contains(out, "already installed") || !strings.Contains(out, "uninstall drafts") || strings.Contains(out, "--force") {
+				t.Errorf("expected drafts skip with a way to replace it and no force hint, got %q", out)
+			}
+
+			writeSkill(t, dir, "team/inner")
+			group := []searchpkg.SearchResult{{Name: "team", Source: results[0].Source, Skill: "notes"}}
+			out = captureStdoutStderr(t, func() {
+				err = batchInstallFromSearch(group, mode, project)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out, "uninstall") || !strings.Contains(out, "-s notes --into <folder>") {
+				t.Errorf("a group folder should not be offered for uninstall, got %q", out)
 			}
 		})
 	}
