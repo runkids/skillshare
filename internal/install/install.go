@@ -453,9 +453,9 @@ func InstallFromDiscovery(discovery *DiscoveryResult, skill SkillInfo, destPath 
 }
 
 // checkRecordable refuses an install whose record could not be saved beside
-// those already in dir.
+// those already in dir. A batch is checked at its start; its save checks again.
 func checkRecordable(dir string, opts InstallOptions) error {
-	if opts.NoMetadata {
+	if opts.NoMetadata || opts.metadataQueue != nil && len(*opts.metadataQueue) > 0 {
 		return nil
 	}
 	return CheckMetadata(dir)

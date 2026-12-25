@@ -221,6 +221,10 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 	return missing
 }
 
+// maxPendingRecords bounds how many copied skills can wait for their records. A
+// process that is killed leaves those unrecorded, and a rerun skips them.
+const maxPendingRecords = 50
+
 // InstallFromConfig iterates over the remote skills listed in the config
 // (via ctx.ConfigSkills) and installs each one that is not already present.
 // It handles both tracked repos and plain skills, delegates batch hooks
@@ -417,6 +421,11 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 		stop.unhold()
 	}
+	flushFull := func() {
+		if len(writes) >= maxPendingRecords {
+			flush()
+		}
+	}
 
 	if confirm := opts.AuditConfirm; confirm != nil {
 		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
@@ -490,6 +499,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			result.InstalledSkills = append(result.InstalledSkills, displayName)
 			result.Installed++
+			flushFull()
 		}
 
 		CleanupDiscovery(discovery)
@@ -517,6 +527,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 		result.InstalledSkills = append(result.InstalledSkills, displayName)
 		result.Installed++
+		flushFull()
 	}
 
 	flush()

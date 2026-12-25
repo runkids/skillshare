@@ -1,6 +1,7 @@
 package install
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -402,6 +403,29 @@ func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ctx.dir, "remote")); !os.IsNotExist(err) {
 		t.Errorf("installed after the failed save: %v", err)
+	}
+}
+
+func TestInstallFromConfig_BoundsPendingRecords(t *testing.T) {
+	names := make([]string, maxPendingRecords+1)
+	var local []SkillEntryDTO
+	for i := range names {
+		names[i] = fmt.Sprintf("s%02d", i)
+		local = append(local, localConfigSkill(t, names[i], cleanSkill))
+	}
+	for name, skills := range map[string][]SkillEntryDTO{"singles": local, "group": remoteConfigSkills(t, names...)} {
+		t.Run(name, func(t *testing.T) {
+			ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: skills}
+			if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true}); err != nil {
+				t.Fatal(err)
+			}
+			if len(ctx.batches) != 2 || len(ctx.batches[0]) != maxPendingRecords || len(ctx.batches[1]) != 1 {
+				t.Errorf("batches = %v", ctx.batches)
+			}
+			if got := len(LoadMetadataOrNew(ctx.dir).Entries); got != len(names) {
+				t.Errorf("records = %d, want %d", got, len(names))
+			}
+		})
 	}
 }
 

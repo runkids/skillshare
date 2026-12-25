@@ -26,16 +26,20 @@ func (s *configStop) hold() {
 			signals = append(signals, sig)
 		}
 	}
-	held := make(chan os.Signal, 1)
-	// A closed progress pipe can signal on every write. Record it as a
-	// stop request, but keep catching repeated writes until the batch is saved.
-	signal.Notify(held, append(signals, syscall.SIGPIPE)...)
-	pipe := make(chan os.Signal, 1) // outlives the first signal, until unhold
+	// A closed progress pipe would end the process at the next write, so absorb
+	// it until the batch is saved. It is no stop request: in the dashboard, any
+	// browser connection that closes early raises the same signal.
+	pipe := make(chan os.Signal, 1)
 	signal.Notify(pipe, syscall.SIGPIPE)
-	// ctx ends on the first signal; held keeps one that lands during release.
-	ctx, stop := signal.NotifyContext(context.Background(), signals...)
-	release := func() { stop(); signal.Stop(held) }
-	context.AfterFunc(ctx, release)
+	held := make(chan os.Signal, 1)
+	release := func() {}
+	if len(signals) > 0 { // Notify without signals would catch all of them
+		signal.Notify(held, signals...)
+		// ctx ends on the first signal; held keeps one that lands during release.
+		ctx, stop := signal.NotifyContext(context.Background(), signals...)
+		release = func() { stop(); signal.Stop(held) }
+		context.AfterFunc(ctx, release)
+	}
 	s.held, s.release = held, func() { release(); signal.Stop(pipe) }
 }
 

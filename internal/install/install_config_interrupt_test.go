@@ -4,6 +4,7 @@ package install
 
 import (
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -29,11 +30,71 @@ func TestInstallFromConfig_InterruptedBeforeAuditConfirm(t *testing.T) {
 		}})
 		done <- err
 	}()
+	signalDuringCopy(t, pipe, syscall.SIGINT, done)
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "install interrupted") {
+		t.Fatalf("install error: %v", err)
+	}
+	if LoadMetadataOrNew(ctx.dir).Get("clean") == nil {
+		t.Error("missing clean skill record")
+	}
+	if _, err := os.Stat(filepath.Join(ctx.dir, "flagged")); !os.IsNotExist(err) {
+		t.Fatalf("flagged: %v", err)
+	}
+}
+
+func TestInstallFromConfig_FinishesAfterUnrelatedSignal(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		sig    syscall.Signal
+		ignore bool
+	}{
+		{"closed_connection", syscall.SIGPIPE, false},
+		{"interrupts_ignored", syscall.SIGURG, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.ignore {
+				signals := []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
+				signal.Ignore(signals...)
+				defer func() {
+					// Reset alone leaves signal.Ignored true for later tests.
+					c := make(chan os.Signal, 1)
+					signal.Notify(c, signals...)
+					signal.Stop(c)
+				}()
+			}
+			ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}}
+			for _, name := range []string{"one", "two", "three"} {
+				ctx.skills = append(ctx.skills, localConfigSkill(t, name, cleanSkill))
+			}
+			pipe := filepath.Join(ctx.skills[1].Source, "asset")
+			if err := syscall.Mkfifo(pipe, 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			done := make(chan error, 1)
+			go func() {
+				_, err := InstallFromConfig(ctx, InstallOptions{Quiet: true})
+				done <- err
+			}()
+			signalDuringCopy(t, pipe, tc.sig, done)
+			if err := <-done; err != nil {
+				t.Fatalf("install error: %v", err)
+			}
+			if LoadMetadataOrNew(ctx.dir).Get("three") == nil {
+				t.Error("missing record for three")
+			}
+		})
+	}
+}
+
+// signalDuringCopy sends sig to this process while an install copies pipe.
+func signalDuringCopy(t *testing.T, pipe string, sig syscall.Signal, done <-chan error) {
+	t.Helper()
 	deadline := time.After(10 * time.Second)
 	for {
 		writer, err := os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
 		if err == nil {
-			err = syscall.Kill(os.Getpid(), syscall.SIGINT)
+			err = syscall.Kill(os.Getpid(), sig)
 			time.Sleep(100 * time.Millisecond)
 			writer.Close()
 			if err != nil {
@@ -48,14 +109,5 @@ func TestInstallFromConfig_InterruptedBeforeAuditConfirm(t *testing.T) {
 			t.Fatalf("waiting for copy: %v", err)
 		case <-time.After(10 * time.Millisecond):
 		}
-	}
-	if err := <-done; err == nil || !strings.Contains(err.Error(), "install interrupted") {
-		t.Fatalf("install error: %v", err)
-	}
-	if LoadMetadataOrNew(ctx.dir).Get("clean") == nil {
-		t.Error("missing clean skill record")
-	}
-	if _, err := os.Stat(filepath.Join(ctx.dir, "flagged")); !os.IsNotExist(err) {
-		t.Fatalf("flagged: %v", err)
 	}
 }
