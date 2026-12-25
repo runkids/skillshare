@@ -121,13 +121,12 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// As in handleUpdate. It also runs when the client left: what was updated
 	// until then keeps its pin.
 	s.mu.Lock()
-	trackLock, followSources := s.trackProjectLock(), s.followRepairedSources()
+	done := s.trackProjectUpdate()
 	s.mu.Unlock()
 	saveProject := gosync.OnceFunc(func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		followSources()
-		trackLock()
+		done()
 	})
 	defer saveProject()
 

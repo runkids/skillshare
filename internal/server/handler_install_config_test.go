@@ -280,3 +280,65 @@ func TestHandleUpdateStream_AdvancesTheProjectLock(t *testing.T) {
 		})
 	}
 }
+
+// startHook runs once, when the update stream sends its first event.
+type startHook struct {
+	*httptest.ResponseRecorder
+	run func()
+}
+
+func (h *startHook) Write(data []byte) (int, error) {
+	if run := h.run; run != nil {
+		h.run = nil
+		run()
+	}
+	return h.ResponseRecorder.Write(data)
+}
+
+// Other requests run between the updates of a stream. The lock written at its
+// end dropped the pin of a skill installed meanwhile.
+func TestHandleUpdateStream_KeepsThePinOfASkillInstalledMeanwhile(t *testing.T) {
+	for _, by := range []string{"dashboard", "cli"} {
+		t.Run(by, func(t *testing.T) { testStreamKeepsMeanwhilePin(t, by == "cli") })
+	}
+}
+
+// A CLI install changes the files but not the config the server holds.
+func testStreamKeepsMeanwhilePin(t *testing.T, cli bool) {
+	t.Helper()
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n", "late/SKILL.md": "# Late\n"})
+	installAll := func(names ...string) {
+		t.Helper()
+		next := *s.projectCfg // a reload replaces the config too
+		next.Skills = nil
+		for _, name := range names {
+			next.Skills = append(next.Skills, config.SkillEntry{Name: name, Source: "file://" + remote + "//" + name})
+		}
+		if err := next.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		s.projectCfg = &next
+		s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	}
+	installAll("demo")
+	w := &startHook{ResponseRecorder: httptest.NewRecorder(), run: func() {
+		held := s.projectCfg
+		installAll("demo", "late")
+		if cli {
+			s.projectCfg = held
+		}
+	}}
+	s.handleUpdateStream(w, httptest.NewRequest(http.MethodGet, "/api/update/stream?names=demo", nil))
+
+	lock, err := install.LoadLock(filepath.Join(project, ".skillshare"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.Skills["demo"].Commit == "" || lock.Skills["late"].Commit == "" {
+		t.Errorf("lock = %+v, want a pin for demo and late", lock.Skills)
+	}
+}
