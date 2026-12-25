@@ -262,13 +262,15 @@ func TestWritesWarnAboutCodexHooksThatMove(t *testing.T) {
 		want   string // "" for no warning
 		how    string
 	}{
-		"remove the last":      {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "b", Remove: true}, "", ""},
-		"add at the end":       {"", map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "b", Entry: bind(group("two"))}, "", ""},
-		"change one in place":  {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("new"), group("two"))}, "", ""},
-		"remove the first":     {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "a", Remove: true}, "1 SessionStart hook ", "hooks sync --trust -g"},
-		"swap two groups":      {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("two"), group("one"))}, "2 SessionStart hooks ", "hooks sync --trust -g"},
-		"drop a first handler": {"", map[string]*Entry{"a": bind(two)}, Mutation{Name: "a", Entry: bind(group("two"))}, "1 SessionStart hook ", "hooks sync --trust -g"},
-		"move only the user's": {own, map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "a", Remove: true}, "", ""},
+		"remove the last":           {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "b", Remove: true}, "", ""},
+		"add at the end":            {"", map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "b", Entry: bind(group("two"))}, "", ""},
+		"change one in place":       {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("new"), group("two"))}, "", ""},
+		"remove the first":          {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "a", Remove: true}, "1 SessionStart hook ", "hooks sync --trust -g"},
+		"swap two groups":           {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("two"), group("one"))}, "2 SessionStart hooks ", "hooks sync --trust -g"},
+		"drop a first handler":      {"", map[string]*Entry{"a": bind(two)}, Mutation{Name: "a", Entry: bind(group("two"))}, "1 SessionStart hook ", "hooks sync --trust -g"},
+		"change a matcher":          {"", map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "a", Entry: bind(`{"matcher":"resume","hooks":[{"type":"command","command":"one"}]}`)}, "", ""},
+		"move and change a matcher": {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(`{"matcher":"resume","hooks":[{"type":"command","command":"two"}]}`)}, "", ""},
+		"move only the user's":      {own, map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "a", Remove: true}, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, _ := trustEnv(t)
@@ -344,6 +346,52 @@ func TestMovedCodexHooksOfTheUserAreReviewedInCodex(t *testing.T) {
 	must(t, err)
 	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "1 SessionStart hook ") {
 		t.Errorf("native edit warnings = %v, want the hook that moves", p.Warnings)
+	}
+}
+
+// A plan with a conflict writes nothing, so nothing moves.
+func TestBlockedPlanDoesNotWarnAboutMovedCodexHooks(t *testing.T) {
+	e, _ := trustEnv(t)
+	path := filepath.Join(e.home, ".codex", "hooks.json")
+	save(t, e.service, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, e.service, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	write(t, path, strings.Replace(read(t, path), `"two"`, `"two", "timeout": 5`, 1))
+	write(t, e.config, "hooks:\n  entries:\n    b: {bindings: {codex: {events: {SessionStart: [{hooks: [{type: command, command: two}]}]}}}}\n")
+	p, err := e.service.Preview()
+	must(t, err)
+	if !p.Blocked || strings.Contains(strings.Join(p.Warnings, "\n"), "Codex trusts a hook") {
+		t.Errorf("blocked = %v, warnings = %v; want a conflict and no moved hooks", p.Blocked, p.Warnings)
+	}
+}
+
+// Undoing the write that added a hook moves the ones added after it.
+func TestRestoreWarnsAboutCodexHooksThatMove(t *testing.T) {
+	e, _ := trustEnv(t)
+	added := save(t, e.service, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, e.service, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	p, err := e.service.PreviewRestore(added.BackupIDs[0])
+	must(t, err)
+	if p.Blocked || len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "1 SessionStart hook ") || !strings.Contains(p.Warnings[0], "--trust -g") {
+		t.Errorf("blocked = %v, warnings = %v; want the hook that moves", p.Blocked, p.Warnings)
+	}
+}
+
+// Skillshare's own hook and the user's move together, so each gets its own way back.
+func TestMovedCodexHooksOfBothKindsAreNamedApart(t *testing.T) {
+	e, _ := trustEnv(t)
+	s := e.project(t.TempDir())
+	s.CodexAppServer = e.service.CodexAppServer
+	path := filepath.Join(s.ProjectRoot, ".codex", "hooks.json")
+	save(t, s, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, s, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	groups := append(events(t, path, true)["SessionStart"], map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "mine"}}})
+	data, err := json.Marshal(map[string]any{"hooks": map[string]any{"SessionStart": groups}})
+	must(t, err)
+	write(t, path, string(data))
+	p, err := s.PreviewMutation(Mutation{Name: "a", Remove: true})
+	must(t, err)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "2 SessionStart hooks ") || !strings.Contains(p.Warnings[0], "--trust -p' for the ones Skillshare manages") {
+		t.Errorf("warnings = %v, want both ways to trust them", p.Warnings)
 	}
 }
 
