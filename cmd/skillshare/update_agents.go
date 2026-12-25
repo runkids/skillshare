@@ -776,9 +776,19 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	}
 	mergeTrackedAgentResults(results, tracked)
 
-	var updatable, modified []check.AgentCheckResult
+	var updatable, modified, dirty []check.AgentCheckResult
+	seenDirtyRepos := map[string]bool{}
 	for _, r := range tracked {
 		switch {
+		case r.Status == "dirty":
+			key := r.RepoPath
+			if key == "" {
+				key = r.Name
+			}
+			if !seenDirtyRepos[key] {
+				seenDirtyRepos[key] = true
+				dirty = append(dirty, r)
+			}
 		case r.Status == "update_available":
 			updatable = append(updatable, r)
 		case r.UpstreamChanged && opts.merge:
@@ -791,13 +801,14 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	unchecked := reportUncheckedAgents(results, !opts.jsonOutput)
 	if !opts.jsonOutput {
 		printModifiedAgents(modified)
+		printDirtyAgentRepos(scope.agentsDir, dirty)
 	}
 
 	if len(updatable) == 0 {
 		if err := agentUpdateError(0, unchecked); err != nil || opts.jsonOutput {
 			return finish(items, err)
 		}
-		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified))
+		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified), len(dirty))
 		ui.Done(mark, msg, time.Since(start))
 		return nil
 	}
@@ -854,12 +865,53 @@ func agentUpdateError(failed, unchecked int) error {
 }
 
 // agentUpdateNoChangesSummary returns the closing mark and message when no
-// agents can be updated, avoiding "up to date" if modified agents were skipped.
-func agentUpdateNoChangesSummary(noun string, modifiedCount int) (string, string) {
+// agents can be updated, avoiding "up to date" if modified agents or dirty
+// tracked repositories were skipped.
+func agentUpdateNoChangesSummary(noun string, modifiedCount, dirtyCount int) (string, string) {
+	var parts []string
 	if modifiedCount > 0 {
-		return ui.MarkWarn, fmt.Sprintf("No %s updated (%s skipped due to local changes)", noun, plural(modifiedCount, "agent"))
+		parts = append(parts, plural(modifiedCount, "agent")+" skipped due to local changes")
+	}
+	if dirtyCount > 0 {
+		parts = append(parts, plural(dirtyCount, "tracked repo")+" skipped due to uncommitted changes")
+	}
+	if len(parts) > 0 {
+		return ui.MarkWarn, fmt.Sprintf("No %s updated (%s)", noun, strings.Join(parts, ", "))
 	}
 	return ui.MarkOK, "All " + noun + " are up to date"
+}
+
+func dirtyAgentRepoName(agentsDir string, r check.AgentCheckResult) string {
+	if r.RepoPath == "" {
+		return r.Name
+	}
+	if agentsDir != "" {
+		if rel, err := filepath.Rel(agentsDir, r.RepoPath); err == nil && rel != "" && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.Base(r.RepoPath)
+}
+
+// printDirtyAgentRepos lists tracked agent repositories skipped because of
+// uncommitted changes.
+func printDirtyAgentRepos(agentsDir string, dirty []check.AgentCheckResult) {
+	if len(dirty) == 0 {
+		return
+	}
+	ui.Section("Skipped repositories")
+	names := make([]string, len(dirty))
+	for i, r := range dirty {
+		names[i] = dirtyAgentRepoName(agentsDir, r)
+	}
+	width := ui.RowWidth(names...)
+	for i, r := range dirty {
+		reason := r.Message
+		if reason == "" {
+			reason = "tracked repo has uncommitted changes"
+		}
+		ui.Row(ui.MarkWarn, names[i], reason, width)
+	}
 }
 
 // printModifiedAgents lists agents with an upstream update that update
