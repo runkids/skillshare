@@ -540,10 +540,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
-	// Global records are also the list of skills to install. Reconcile would
-	// drop those of skills left out here, so leave it to the run that finishes.
-	leftOut := stop.halted && ctx.Mode() == "global"
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !leftOut {
+	// Reconcile takes a recorded skill without a folder as removed, and would drop
+	// those left out here from the global records or the project config. Leave it
+	// to the run that finishes.
+	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !stop.halted {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}

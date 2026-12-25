@@ -36,7 +36,7 @@ func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
 		sb.WriteFile(filepath.Join(vendor, name, "SKILL.md"), "---\nname: "+name+"\n---\n# New\n")
 	}
 
-	interruptGlobalInstall(t, sb, filepath.Join(vendor, "b", "asset"))
+	interruptInstall(t, sb, sb.Root, "-g", filepath.Join(vendor, "b", "asset"))
 
 	store := install.LoadMetadataOrNew(sb.SourcePath)
 	for _, name := range names {
@@ -49,16 +49,44 @@ func TestInstallGlobal_FromConfig_InterruptKeepsRecords(t *testing.T) {
 	}
 }
 
-// interruptGlobalInstall interrupts a global install while it copies pipe.
-func interruptGlobalInstall(t *testing.T, sb *testutil.Sandbox, pipe string) {
+// The project config is shared, so skills an interrupted reinstall left out
+// must stay declared.
+func TestInstallProject_FromConfig_InterruptKeepsConfig(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	declared := "targets: [claude]\nskills:\n"
+	for _, name := range []string{"a", "b", "c"} {
+		sb.WriteFile(filepath.Join(root, "vendor", name, "SKILL.md"), "---\nname: "+name+"\n---\n# Skill\n")
+		declared += "  - name: " + name + "\n    source: ./vendor/" + name + "\n"
+	}
+	configFile := filepath.Join(root, ".skillshare", "config.yaml")
+	sb.WriteFile(configFile, declared)
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	for _, name := range []string{"a", "b", "c"} {
+		if err := os.RemoveAll(filepath.Join(root, ".skillshare", "skills", name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	interruptInstall(t, sb, root, "-p", filepath.Join(root, "vendor", "b", "asset"))
+
+	if got := sb.ReadFile(configFile); !strings.Contains(got, "name: c") {
+		t.Errorf("config lost c:\n%s", got)
+	}
+}
+
+// interruptInstall interrupts an install from config while it copies pipe.
+func interruptInstall(t *testing.T, sb *testutil.Sandbox, dir, mode, pipe string) {
 	t.Helper()
 	if err := syscall.Mkfifo(pipe, 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", "-g")
-	cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath)
+	cmd := exec.CommandContext(ctx, sb.BinaryPath, "install", mode)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath, "PWD="+dir)
 	var output strings.Builder
 	cmd.Stdout, cmd.Stderr = &output, &output
 	if err := cmd.Start(); err != nil {
