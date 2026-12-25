@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -75,6 +76,9 @@ type MetadataEntry struct {
 	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
 	ContentHash string `json:"content_hash,omitempty"`
+	// NotInstalled marks a skill without a folder that an install from the
+	// config could not install: reconcile keeps its record for the next one.
+	NotInstalled bool `json:"not_installed,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -154,6 +158,19 @@ func (s *MetadataStore) MigrateLegacyKey(fullPath string, existing *MetadataEntr
 	return true
 }
 
+// belowUnavailableLink reports whether rel lies below a link whose target
+// cannot be read, such as an unmounted drive.
+func belowUnavailableLink(sourcePath, rel string) bool {
+	for dir := path.Dir(rel); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		full := filepath.Join(sourcePath, filepath.FromSlash(dir))
+		if _, err := os.Lstat(full); err == nil {
+			_, err := os.Stat(full)
+			return err != nil
+		}
+	}
+	return false
+}
+
 // MovedEntryKey returns the key of the recorded skill that dir, found at
 // relPath under sourcePath, is a moved copy of: a plain skill of the same name
 // whose recorded directory is gone and whose recorded file hashes match dir.
@@ -178,13 +195,8 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 			continue
 		}
 		// Below a source link that cannot be read, the skill may still exist.
-		if first, _, nested := strings.Cut(old, "/"); nested {
-			top := filepath.Join(sourcePath, first)
-			if _, err := os.Lstat(top); err == nil {
-				if _, err := os.Stat(top); err != nil {
-					continue
-				}
-			}
+		if belowUnavailableLink(sourcePath, old) {
+			continue
 		}
 		if hashes == nil {
 			var err error
@@ -512,23 +524,39 @@ func (s *MetadataStore) ForgetTrackedRepo(rel string) bool {
 		if filepath.ToSlash(KeyToRelPath(key, s.Get(key))) != rel {
 			continue
 		}
-		s.forgetName(rel, unlinkedWith)
+		s.forgetName(rel)
 		return true
 	}
 	return false
+}
+
+// ForgetSkillWithoutFolder removes what the store holds for a plain skill whose
+// folder is gone, and nothing below it: those skills have records of their own.
+// It reports false when the folder is back.
+func (s *MetadataStore) ForgetSkillWithoutFolder(sourceDir, rel string) bool {
+	rel = cleanName(rel)
+	key := SkillRecordWithoutFolder(sourceDir, s, rel)
+	if key == "" {
+		return false
+	}
+	s.Remove(key)
+	delete(s.AuditAccepted, rel)
+	delete(s.TargetOverrides, rel)
+	s.pruneBaselines()
+	return true
 }
 
 // ForgetUnlinkedName removes records and acceptances at or below a removed
 // source link, including ordinary records normalized by reconcile. It never
 // reads the link's referent. Removal uses the existing resolved/legacy paths.
 func (s *MetadataStore) ForgetUnlinkedName(rel string) bool {
-	return s.forgetName(rel, unlinkedWith)
+	return s.forgetName(rel)
 }
 
-func (s *MetadataStore) forgetName(rel string, matches func(string, *MetadataEntry, string) bool) bool {
+func (s *MetadataStore) forgetName(rel string) bool {
 	rel = cleanName(rel)
 	before := len(s.Entries) + len(s.AuditAccepted) + len(s.TargetOverrides)
-	s.removeByNames(map[string]bool{rel: true}, matches)
+	s.removeByNames(map[string]bool{rel: true}, unlinkedWith)
 	for accepted := range s.AuditAccepted {
 		if accepted == rel || strings.HasPrefix(accepted, rel+"/") {
 			delete(s.AuditAccepted, accepted)
@@ -598,6 +626,51 @@ func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
 		return store.Save(sourceDir)
 	}
 	return nil
+}
+
+// markNotInstalled notes which of the skills an install from the config handled
+// have no folder. A skill the user declined, true in declined, is let go.
+func markNotInstalled(sourceDir string, declined map[string]bool) error {
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	repos := store.TrackedDeclarations()
+	changed := false
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		rel := filepath.ToSlash(KeyToRelPath(key, entry))
+		no, handled := declined[rel]
+		// A member an older version recorded as its own repo is not worth retrying.
+		if !handled || entry.Source == "" || entry.Tracked && !slices.Contains(repos, key) {
+			continue
+		}
+		_, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(rel)))
+		if missing := err != nil && !no; entry.NotInstalled != missing {
+			entry.NotInstalled = missing
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return store.Save(sourceDir)
+}
+
+// ClearInstalledMarks drops the not-installed mark of each skill that has a
+// folder by now. It reports whether it dropped any.
+func (s *MetadataStore) ClearInstalledMarks(sourceDir string) bool {
+	changed := false
+	for key, entry := range s.Entries {
+		if !entry.NotInstalled {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(KeyToRelPath(key, entry)))); err == nil {
+			entry.NotInstalled = false
+			changed = true
+		}
+	}
+	return changed
 }
 
 func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *SkillMeta) (bool, error) {
