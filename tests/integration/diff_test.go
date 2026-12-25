@@ -634,3 +634,30 @@ func TestDiff_SwitchToSymlinkThatSyncRefuses(t *testing.T) {
 	linked.AssertOutputNotContains(t, "sync --force")
 	linked.AssertOutputNotContains(t, "in sync")
 }
+
+// sync also stops when linking the folder would delete what the source points to,
+// or when there is no source to link to.
+func TestDiff_SwitchToSymlinkWithoutAUsableSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteFile(filepath.Join(target, "mine", "SKILL.md"), "# Mine")
+	sb.WriteConfig(singleTargetConfig(sb.SourcePath, target, "symlink"))
+	refused := func(want string) {
+		t.Helper()
+		sb.RunCLI("sync").AssertFailure(t)
+		text := sb.RunCLI("diff", "--no-tui")
+		text.AssertAnyOutputContains(t, want)
+		text.AssertOutputNotContains(t, "apply the changes")
+	}
+
+	link := filepath.Join(sb.SourcePath, "mine")
+	if err := os.Symlink(filepath.Join(target, "mine"), link); err != nil {
+		t.Skipf("cannot create a link: %v", err)
+	}
+	refused("source entry mine links into the target folder")
+	if err := os.RemoveAll(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	refused("cannot read the source folder")
+}

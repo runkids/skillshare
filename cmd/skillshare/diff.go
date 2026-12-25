@@ -664,7 +664,7 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		// source, then links the folder. The dry run stops where sync would.
 		dp.add(len(resolution.Skills))
 		reason := sync.FolderToLinkReason
-		if err := sync.MigrateToSource(sc.Path, source, ignorePatterns, false, true); errors.Is(err, sync.ErrLocalEdits) {
+		if err := sync.CheckFolderSwitch(sc.Path, source, ignorePatterns); errors.Is(err, sync.ErrLocalEdits) {
 			reason = "local copy (sync --force to replace)"
 		} else if err != nil {
 			r.errMsg = fmt.Sprintf("Cannot switch to symlink mode: %v", err)
