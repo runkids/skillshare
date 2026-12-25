@@ -2393,7 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} importados · {skipped} omitidos · {failed} fallidos",
   "collectDialog.pulled": "Importado",
   "collectDialog.skipped": "Omitido · ya está en el origen",
-  "collectDialog.skipReason.holdsSkills": "Omitido · la carpeta de origen contiene otras skills; no se puede reemplazar al importar",
+  "collectDialog.skipReason.holdsSkills": "Omitido · la carpeta de origen contiene otras skills; cambia el nombre de la skill en el destino para importarla",
   "collectDialog.skipReason.selfCopy": "Omitido · ya está en el origen; no se puede copiar sobre sí mismo",
   "collectDialog.skipReason.sourceLink": "Omitido · se conservó el enlace seguido en el origen; no se puede reemplazar al importar",
   "collectDialog.failed": "Falló · {error}",

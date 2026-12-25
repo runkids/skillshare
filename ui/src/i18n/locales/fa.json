@@ -2393,7 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} دریافت‌شده · {skipped} ردشده · {failed} ناموفق",
   "collectDialog.pulled": "دریافت شد",
   "collectDialog.skipped": "رد شد · از قبل در منبع هست",
-  "collectDialog.skipReason.holdsSkills": "رد شد · پوشهٔ منبع اسکیل‌های دیگری دارد و هنگام جمع‌آوری جایگزین نمی‌شود",
+  "collectDialog.skipReason.holdsSkills": "رد شد · پوشهٔ منبع اسکیل‌های دیگری دارد؛ برای جمع‌آوری، نام اسکیل را در مقصد تغییر دهید",
   "collectDialog.skipReason.selfCopy": "رد شد · مورد از قبل در منبع است و نمی‌توان آن را روی خودش کپی کرد",
   "collectDialog.skipReason.sourceLink": "رد شد · پیوند دنبال‌شدهٔ منبع حفظ شد و هنگام جمع‌آوری جایگزین نمی‌شود",
   "collectDialog.failed": "ناموفق · {error}",

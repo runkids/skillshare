@@ -22,7 +22,7 @@ import (
 var ErrAlreadyExists = errors.New("already exists in source")
 
 // ErrHoldsSkills prevents collect from deleting other installed skills.
-var ErrHoldsSkills = errors.New("source folder holds other skills; collect cannot replace it")
+var ErrHoldsSkills = errors.New("source folder holds other skills; rename the skill in the target to collect it")
 
 // ErrFollowedLink prevents collect from replacing a user's source link.
 var ErrFollowedLink = errors.New("followed source link preserved; collect cannot replace it")
@@ -287,6 +287,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	ignore := skillignore.ReadMatcher(sourcePath)
+	previewed := map[string]string{} // what a dry run would have put in source by now
 	for _, skill := range skills {
 		dest := filepath.Join(sourcePath, skill.Name)
 		if disabledInSource(ignore, sourcePath, skill.Name) {
@@ -306,7 +307,11 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 				continue
 			}
 		}
-		drops, err := wouldDropSkills(dest, skill.Path)
+		inSource := dest
+		if path, ok := previewed[skill.Name]; ok {
+			inSource = path
+		}
+		drops, err := wouldDropSkills(inSource, skill.Path)
 		if err != nil && opts.Force {
 			result.Failed[skill.Name] = err
 			continue
@@ -320,11 +325,12 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			// Preview must match apply: an entry already in source is
 			// skipped without --force, not predicted as pulled.
 			if !opts.Force {
-				if _, err := os.Stat(dest); err == nil {
+				if _, err := os.Stat(inSource); err == nil {
 					result.Skipped = append(result.Skipped, skill.Name)
 					continue
 				}
 			}
+			previewed[skill.Name] = skill.Path
 			result.Pulled = append(result.Pulled, skill.Name)
 			continue
 		}

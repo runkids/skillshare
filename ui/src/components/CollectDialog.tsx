@@ -37,7 +37,7 @@ function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT
   switch (reason) {
     case 'already in source; collect cannot copy it onto itself':
       return t('collectDialog.skipReason.selfCopy');
-    case 'source folder holds other skills; collect cannot replace it':
+    case 'source folder holds other skills; rename the skill in the target to collect it':
       return t('collectDialog.skipReason.holdsSkills');
     case 'followed source link preserved; collect cannot replace it':
       return t('collectDialog.skipReason.sourceLink');

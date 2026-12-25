@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"skillshare/internal/resource"
@@ -384,6 +385,27 @@ func TestFindLocalAgents_TargetSymlinkToSource_ReturnsEmpty(t *testing.T) {
 	}
 	if len(agents) != 0 {
 		t.Fatalf("expected 0 local agents, got %d", len(agents))
+	}
+}
+
+func TestPullAgents_PreviewMatchesApplyForSameName(t *testing.T) {
+	first, second, source := t.TempDir(), t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(first, "tutor.md"), "first")
+	writeFile(t, filepath.Join(second, "tutor.md"), "second")
+	agents := []LocalAgentInfo{
+		{Name: "tutor.md", Path: filepath.Join(first, "tutor.md")},
+		{Name: "tutor.md", Path: filepath.Join(second, "tutor.md")},
+	}
+	preview, err := PullAgents(agents, source, PullOptions{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := PullAgents(agents, source, PullOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(preview.Pulled, applied.Pulled) || !slices.Equal(preview.Skipped, applied.Skipped) {
+		t.Errorf("preview %+v, applied %+v", preview, applied)
 	}
 }
 

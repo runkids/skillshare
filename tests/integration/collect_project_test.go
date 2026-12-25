@@ -195,7 +195,7 @@ func TestCollectProject_KeepsGroup(t *testing.T) {
 		if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
 			t.Fatal(err)
 		}
-		if len(out.Pulled) != 0 || len(out.Skipped) != 1 || out.Skipped[0] != "team" || out.Warnings["team"] != "source folder holds other skills; collect cannot replace it" {
+		if len(out.Pulled) != 0 || len(out.Skipped) != 1 || out.Skipped[0] != "team" || out.Warnings["team"] != "source folder holds other skills; rename the skill in the target to collect it" {
 			t.Errorf("%v: unexpected result: %+v", cmd, out)
 		}
 		list := sb.RunCLIInDir(root, "list", "-p", "--json")

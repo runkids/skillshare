@@ -1,6 +1,8 @@
 package sync
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -658,6 +660,50 @@ func TestPullSkills_KeepsChildren(t *testing.T) {
 				t.Errorf("expected replacement: %+v", result)
 			} else if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "new" {
 				t.Errorf("replacement: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPullSkills_ForceReplacesLinkToGroup(t *testing.T) {
+	source, group, local := t.TempDir(), t.TempDir(), t.TempDir()
+	child := filepath.Join(group, "alpha", "SKILL.md")
+	writeFile(t, child, "edited")
+	writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+	if err := os.Symlink(group, filepath.Join(source, "team")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true})
+	if err != nil || !slices.Equal(result.Pulled, []string{"team"}) {
+		t.Fatalf("expected the link to be replaced: %+v, %v", result, err)
+	}
+	if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+		t.Errorf("skill behind the link: %q, %v", got, err)
+	}
+}
+
+func TestPullSkills_PreviewMatchesApplyForSameName(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		t.Run(fmt.Sprintf("force=%v", force), func(t *testing.T) {
+			first, second, source := t.TempDir(), t.TempDir(), t.TempDir()
+			writeFile(t, filepath.Join(first, "SKILL.md"), "first")
+			writeFile(t, filepath.Join(first, "nested", "SKILL.md"), "nested")
+			writeFile(t, filepath.Join(second, "SKILL.md"), "second")
+			for _, skills := range [][]LocalSkillInfo{
+				{{Name: "team", Path: first}, {Name: "team", Path: second}},
+				{{Name: "other", Path: second}, {Name: "other", Path: first}},
+			} {
+				preview, err := PullSkills(skills, source, PullOptions{Force: force, DryRun: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				applied, err := PullSkills(skills, source, PullOptions{Force: force})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(preview.Pulled, applied.Pulled) || !slices.Equal(preview.Skipped, applied.Skipped) || !maps.Equal(preview.Warnings, applied.Warnings) {
+					t.Errorf("preview %+v, applied %+v", preview, applied)
+				}
 			}
 		})
 	}
