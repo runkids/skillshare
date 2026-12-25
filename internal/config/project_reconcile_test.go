@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 )
 
 func TestReconcileProjectSkills_AddsNewSkill(t *testing.T) {
@@ -748,5 +749,31 @@ func TestReconcileProjectSkills_KeepsDeclaredSkillsNotInstalledHere(t *testing.T
 
 	if len(cfg.Skills) != 2 || cfg.Skills[0].Name != "pending" {
 		t.Errorf("config skills = %+v, want pending kept and added appended", cfg.Skills)
+	}
+}
+
+// Another command can pin a skill while this one runs, such as a move of a copy
+// that is behind its pin. That pin is not this command's to change.
+func TestTrackProjectLock_KeepsAPinWrittenMeanwhile(t *testing.T) {
+	root, source := t.TempDir(), t.TempDir()
+	lockDir := projectdir.Resolve(root)
+	if err := os.MkdirAll(lockDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("grp/behind", &install.MetadataEntry{Source: "github.com/a/b/behind", Commit: "v1"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	done := TrackProjectLock(root, &ProjectConfig{}, source)
+	pin := install.LockEntry{Source: "github.com/a/b/behind", Commit: "v2"}
+	if err := (&install.Lock{Skills: map[string]install.LockEntry{"grp/behind": pin}}).Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := done(&ProjectConfig{Skills: []SkillEntry{{Name: "behind", Group: "grp", Source: pin.Source}}}); err != nil {
+		t.Fatal(err)
+	}
+	if lock, err := install.LoadLock(lockDir); err != nil || lock.Skills["grp/behind"] != pin {
+		t.Errorf("lock = %+v (%v), want %+v", lock, err, pin)
 	}
 }

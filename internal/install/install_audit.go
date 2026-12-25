@@ -18,7 +18,7 @@ func checkFollowedCheckoutClean(repoPath string, opts InstallOptions) error {
 	if !followed {
 		return nil
 	}
-	status, err := gitOutput(checkout, "status", "--porcelain")
+	status, err := gitOutput(checkout, "status", "--porcelain", "--untracked-files=normal")
 	if err != nil {
 		return fmt.Errorf("cannot check Git status of followed checkout %s; resolve the status error and commit or stash changes before updating: %w", checkout, err)
 	}

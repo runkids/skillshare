@@ -26,7 +26,7 @@ func TestPathOverlaps_NamesWhatAScannerLoadsFromAnotherFolder(t *testing.T) {
 		"omp":       {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, ".omp", "agent", "skills")}},
 	}
 
-	got := PathOverlaps(targets, "", "merge", []DiscoveredSkill{{FlatName: "alpha"}})
+	got := PathOverlaps(targets, "", "merge", "", []DiscoveredSkill{{FlatName: "alpha"}})
 	want := []PathOverlap{{Scanner: "omp", Targets: []string{"universal"}, Path: agents, Skills: []string{"orca"}, TurnOffSkills: true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PathOverlaps = %+v, want %+v", got, want)
@@ -35,14 +35,14 @@ func TestPathOverlaps_NamesWhatAScannerLoadsFromAnotherFolder(t *testing.T) {
 	// omp's symlink is the whole source, .skillignore'd skills included, which
 	// universal's merged folder lacks.
 	targets["omp"].Skills.Mode = "symlink"
-	if got := PathOverlaps(targets, "", "merge", []DiscoveredSkill{{FlatName: "alpha"}}); len(got) != 1 || got[0].TurnOffSkills {
+	if got := PathOverlaps(targets, "", "merge", "", []DiscoveredSkill{{FlatName: "alpha"}}); len(got) != 1 || got[0].TurnOffSkills {
 		t.Errorf("symlink omp: PathOverlaps = %+v, want one overlap without TurnOffSkills", got)
 	}
 	targets["omp"].Skills.Mode = ""
 
 	// With alpha kept out of universal, omp would lose it with its skill sync off.
 	targets["universal"].Skills.Exclude = []string{"alpha"}
-	if got := PathOverlaps(targets, "", "merge", []DiscoveredSkill{{FlatName: "alpha"}}); len(got) != 1 || got[0].TurnOffSkills {
+	if got := PathOverlaps(targets, "", "merge", "", []DiscoveredSkill{{FlatName: "alpha"}}); len(got) != 1 || got[0].TurnOffSkills {
 		t.Errorf("PathOverlaps = %+v, want one overlap without TurnOffSkills", got)
 	}
 }
@@ -55,7 +55,7 @@ func TestPathOverlaps_NamesTargetsSyncingOneFolder(t *testing.T) {
 	}
 
 	skills := []DiscoveredSkill{{FlatName: "alpha"}, {FlatName: "beta"}}
-	got := PathOverlaps(targets, "", "merge", skills)
+	got := PathOverlaps(targets, "", "merge", "", skills)
 	want := []PathOverlap{{Targets: []string{"personal", "work"}, Path: shared, Keep: "personal"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PathOverlaps = %+v, want %+v", got, want)
@@ -63,13 +63,13 @@ func TestPathOverlaps_NamesTargetsSyncingOneFolder(t *testing.T) {
 
 	// Only work syncs beta, so only it can stay.
 	skills[1].Targets = []string{"work"}
-	if got := PathOverlaps(targets, "", "merge", skills); len(got) != 1 || got[0].Keep != "work" {
+	if got := PathOverlaps(targets, "", "merge", "", skills); len(got) != 1 || got[0].Keep != "work" {
 		t.Errorf("PathOverlaps = %+v, want work kept", got)
 	}
 
 	// Each syncs a skill the other leaves out: neither can go.
 	skills[0].Targets = []string{"personal"}
-	if got := PathOverlaps(targets, "", "merge", skills); len(got) != 1 || got[0].Keep != "" {
+	if got := PathOverlaps(targets, "", "merge", "", skills); len(got) != 1 || got[0].Keep != "" {
 		t.Errorf("PathOverlaps = %+v, want none kept", got)
 	}
 }

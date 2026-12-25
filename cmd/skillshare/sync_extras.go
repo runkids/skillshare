@@ -451,8 +451,8 @@ func reportExtraTarget(extraName string, tr sync.ExtraTargetRun, jsonOutput bool
 
 	verb := syncVerb(tr.Mode)
 	synced := countPart{result.Synced, "files " + verb}
-	// A flatten conflict has its own warning below.
-	skipped := countPart{result.Skipped - result.Preserved - result.Shadowed, "files skipped (use --force to override)"}
+	// An explained skip has its own warning below.
+	skipped := countPart{result.Skipped - result.Preserved - result.Explained, "files skipped (use --force to override)"}
 	preserved := countPart{result.Preserved, "local preserved"}
 	mark := ui.MarkOK
 	if skipped.n > 0 {

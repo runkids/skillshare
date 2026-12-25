@@ -26,7 +26,7 @@ func acceptedKeyPath(sourceDir, path string) (string, string, bool) {
 // ApplyAcceptedFindings marks findings previously accepted via --force for the
 // resource at path so they no longer block. No-op when nothing was recorded.
 func ApplyAcceptedFindings(sourceDir, target string, res *audit.Result) int {
-	if res == nil {
+	if res == nil || len(res.Findings) == 0 {
 		return 0
 	}
 	dir, rel, ok := acceptedKeyPath(sourceDir, target)

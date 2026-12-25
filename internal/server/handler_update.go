@@ -117,8 +117,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectLock()()
-	defer s.followRepairedSources()()
+	defer s.trackProjectUpdate()()
 
 	var body updateRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
@@ -785,20 +784,26 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 	return skills, nil
 }
 
-// followRepairedSources returns a function for defer: the project config
-// follows the records the request rewrote because their source did not parse
-// (config.FollowRepairedSources). Defer it after trackProjectLock, which pins
-// by the config's source.
-func (s *Server) followRepairedSources() func() {
+// trackProjectUpdate returns a function to call after the update, holding s.mu:
+// the project config follows the records the update rewrote because their source
+// did not parse (config.FollowRepairedSources), then the lockfile pins of the
+// skills it changed move. Global mode has neither.
+func (s *Server) trackProjectUpdate() func() {
 	if !s.IsProjectMode() {
 		return func() {}
 	}
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	before := install.LoadMetadataOrNew(sourceDir)
+	trackLock := s.trackProjectLock()
 	return func() {
+		// Another request or a CLI command can have changed the config meanwhile.
+		if err := s.reloadConfig(); err != nil {
+			log.Printf("warning: failed to reload project config: %v", err)
+		}
 		if err := config.FollowRepairedSources(s.projectRoot, s.projectCfg, before, install.LoadMetadataOrNew(sourceDir), s.parseOpts()); err != nil {
 			log.Printf("warning: failed to update project config: %v", err)
 		}
+		trackLock()
 	}
 }
 
@@ -810,7 +815,7 @@ func (s *Server) trackProjectLock() func() {
 	}
 	done := config.TrackProjectLock(s.projectRoot, s.projectCfg, s.cfg.EffectiveSkillsSource())
 	return func() {
-		if err := done(); err != nil {
+		if err := done(s.projectCfg); err != nil {
 			log.Printf("warning: failed to update %s: %v", install.LockFileName, err)
 		}
 	}
