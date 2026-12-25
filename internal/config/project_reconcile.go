@@ -13,6 +13,20 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+// IgnoreProjectSkills adds a batch of installed skills, and the metadata file
+// that now records them, to the project .gitignore. An interrupted install
+// ends without the reconcile that would add the file.
+func IgnoreProjectSkills(dir, prefix string, names []string) error {
+	if dir == "" {
+		return nil
+	}
+	entries := make([]string, 0, len(names)+1)
+	for _, name := range names {
+		entries = append(entries, prefix+"/"+name+"/")
+	}
+	return install.UpdateGitIgnoreFiles(dir, append(entries, prefix+"/"+install.MetadataFileName))
+}
+
 // ReconcileProjectSkills scans the project source directory recursively for
 // remotely-installed skills (those with install metadata or tracked repos)
 // and ensures they are present in the MetadataStore.
@@ -354,12 +368,23 @@ func WriteProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 // TrackProjectLock snapshots the commit of every remote skill and returns a
 // function to call once the command is done. Skills whose commit changed in
 // between were moved by this command (update, forced reinstall), so their pins
-// follow; every other pin stays as it is.
-func TrackProjectLock(projectRoot string, cfg *ProjectConfig, sourcePath string) func() error {
-	before := projectSkillCommits(cfg, install.LoadMetadataOrNew(sourcePath), sourcePath)
-	return func() error {
+// follow; every other pin stays as it is, and so does one that another command
+// wrote in between. The returned function takes the config as it is by then: a
+// skill missing from it loses its pin.
+func TrackProjectLock(projectRoot string, cfg *ProjectConfig, sourcePath string) func(*ProjectConfig) error {
+	before := &lockSnapshot{commits: projectSkillCommits(cfg, install.LoadMetadataOrNew(sourcePath), sourcePath)}
+	if lock, err := install.LoadLock(projectdir.Resolve(projectRoot)); err == nil { // the write reports it
+		before.pins = lock.Skills
+	}
+	return func(cfg *ProjectConfig) error {
 		return writeProjectLock(projectRoot, cfg, install.LoadMetadataOrNew(sourcePath), sourcePath, before)
 	}
+}
+
+// lockSnapshot is what TrackProjectLock found when the command started.
+type lockSnapshot struct {
+	commits map[string]string // skill -> installed commit
+	pins    map[string]install.LockEntry
 }
 
 func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) map[string]string {
@@ -371,7 +396,7 @@ func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourc
 	return commits
 }
 
-func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before map[string]string) error {
+func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before *lockSnapshot) error {
 	dir := projectdir.Resolve(projectRoot)
 	old, err := install.LoadLock(dir)
 	if err != nil {
@@ -384,7 +409,7 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 		commit := now[name]
 		prev, pinned := old.Skills[name]
 		pinned = pinned && prev.Source == s.Source
-		moved := before != nil && before[name] != commit
+		moved := before != nil && before.commits[name] != commit && before.pins[name] == prev
 		// Keep the pin unless this command moved the skill. An unknown commit
 		// (not installed here, or a source without one) never replaces a pin.
 		if pinned && (!moved || commit == "") {

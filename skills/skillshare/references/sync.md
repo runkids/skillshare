@@ -36,7 +36,7 @@ Sync runs every target. A target whose sync fails, or whose own settings are inv
 
 - `merge` (default): per-skill symlinks, preserves local target skills.
 - `copy`: real-file copies with `.skillshare-manifest.json` tracking managed entries.
-- `symlink`: whole target directory symlinked to source.
+- `symlink`: whole target directory symlinked to source. Switching a target to it stops with `local edits would be lost` when target files differ from the source. Show the user the named files before running `sync --force`, which keeps the source's version; project skill targets have no backup.
 
 Tracked repositories with `skills/<known-agent>/<skill-path>/SKILL.md` use exact
 agent routing in merge/copy mode only when the same complete suffix occurs beneath
@@ -87,7 +87,7 @@ Sync non-skill resources (rules, commands, prompts) to arbitrary directories. Su
 ```bash
 skillshare sync extras            # Sync all configured extras
 skillshare sync extras --dry-run  # Preview
-skillshare sync extras --force    # Overwrite conflicts
+skillshare sync extras --force    # Overwrite conflicts; replaced files stay in `backup files`
 ```
 
 Config example:
@@ -128,7 +128,7 @@ skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
 
-A skill folder whose name is disabled in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`.
+A skill folder whose name is disabled in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. The same goes for agents disabled in the agents source's `.agentignore` or `.agentignore.local`.
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 

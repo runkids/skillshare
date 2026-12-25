@@ -46,6 +46,8 @@ skillshare restore claude --from 2026-01-14_21-22   # Specific backup
 ```
 
 For native agents, use `restore agents <target>` (and `-p` for project agents).
+`restore --all <target> -g` restores global skills + agents, skipping the one without a
+backup (it fails when neither has one); with `-p` it restores project agents only.
 MCP recovery is separate: `mcp restore <backup-id>` restores managed native entries
 without changing source definitions; see [mcp.md](mcp.md).
 

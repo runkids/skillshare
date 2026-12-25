@@ -194,6 +194,7 @@ skillshare collect -p agents --json
 - 默认会跳过已存在的 source agents
 - 使用 `--force` 覆盖已存在的 source agents
 - `--json` 跳过确认提示；source 中已存在的 agent 仍需 `--force` 才能覆盖
+- 在 `.agentignore` 或 `.agentignore.local` 中[已禁用](#agentignore)的 agents 不会被 collect，即使使用 `--force`
 - 设置了 agent [extension](#extensions) 的 target 保存的是转换后的文件，因此永远不会被 collect：使用 `--all` 会跳过它们，指定它们的名称则会报错
 
 ---

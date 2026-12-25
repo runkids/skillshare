@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
@@ -32,6 +33,45 @@ targets:
 	testutil.RunGit(t, sb.SourcePath, "fetch", "origin")
 	testutil.RunGit(t, sb.SourcePath, "checkout", "-B", "main", "--track", "origin/main")
 	return bare
+}
+
+// Regression for #1715: a shell profile starts several pulls at once. One that
+// lost git's lock put the files the winner had just updated back to their old
+// version, and later pulls refused the resulting local changes.
+func TestPull_WaitsForAnotherPullOfTheSameCheckout(t *testing.T) {
+	for _, args := range [][]string{{"pull"}, {"push", "--pull"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			target := sb.CreateTarget("claude")
+			bare := setupPushPullMachine(t, sb, target)
+			pushFromOtherMachine(t, sb, bare, map[string]string{"shared/SKILL.md": "# Shared v2\n"})
+			before := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD")
+
+			unlock, err := install.LockCheckout(sb.SourcePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan *testutil.Result, 1)
+			go func() { done <- sb.RunCLI(args...) }()
+			select {
+			case r := <-done:
+				t.Errorf("did not wait for the other pull (exit %d): %s", r.ExitCode, r.Output())
+				done <- r
+			case <-time.After(1500 * time.Millisecond):
+			}
+			if head := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD"); head != before {
+				t.Error("the checkout changed while another pull held it")
+			}
+			unlock()
+
+			result := <-done
+			result.AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, "shared", "SKILL.md")); got != "# Shared v2\n" {
+				t.Errorf("shared/SKILL.md = %q, want the pulled version", got)
+			}
+		})
+	}
 }
 
 // pushFromOtherMachine commits files to the remote from a separate clone.

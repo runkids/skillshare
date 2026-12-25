@@ -706,8 +706,9 @@ func disabledRepos(dir string) (root string, subs []string, err error) {
 	return root, subs, err
 }
 
-// PreviewStatus returns what GetStatus would after SettleDisabledRepos, without
-// changing the repo: the gitlinks are dropped from a copy of the index.
+// PreviewStatus returns what GetStatus of the source repo would after
+// SettleDisabledRepos, without changing the repo: the gitlinks are dropped from a
+// copy of the index. Pass SourcePathspec.
 func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
@@ -747,7 +748,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 	}
-	status, err := run(append([]string{"status", "--porcelain"}, pathspec...)...)
+	status, err := run(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	if err != nil {
 		return "", err
 	}
@@ -755,7 +756,12 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	gitignoreListed := false
 	for _, line := range strings.Split(status, "\n") {
 		path, untracked := strings.CutPrefix(line, "?? ")
-		if line == "" || untracked && slices.Contains(strings.Split(strings.Trim(path, `"`), "/"), ".git.disabled") {
+		parts := strings.Split(strings.Trim(path, `"`), "/")
+		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
+			continue
+		}
+		// pathspec was made while a disabled repo still hid its overrides.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local") {
 			continue
 		}
 		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")

@@ -134,19 +134,10 @@ Running `skillshare uninstall *` without quotes causes your shell to expand `*` 
 
 ## Group Removal
 
-When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and lists the contained skills before asking for confirmation:
+When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and shows its path and the number of skills it holds before asking for confirmation:
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -163,7 +154,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-When group removal is applied (including auto-detected directory groups), each removed member is also removed from the managed `skills:` list in config (`~/.config/skillshare/config.yaml` or `.skillshare/config.yaml` in project mode).
+A folder installed as one unit, such as a local folder of several skills (`skillshare install ./pack --into team`), counts as one item unless it contains a tracked repo. `--group team` lists and removes `team/pack` with everything in it, and `skillshare trash restore team/pack` brings it all back.
+
+When group removal is applied (including auto-detected directory groups), each removed member also loses its install record in `.metadata.json` and, in project mode, its entry in the `skills:` list of `.skillshare/config.yaml`.
 
 You can combine positional names with `--group`, and even use `-G` multiple times:
 

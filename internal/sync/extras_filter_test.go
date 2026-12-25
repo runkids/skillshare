@@ -115,3 +115,75 @@ func TestCollectExtraFiles_SkipsFilteredOutFiles(t *testing.T) {
 		t.Errorf("draft.md must stay out of the source, stat err = %v", err)
 	}
 }
+
+func TestRunExtraTargets_DotfileFilterPrunesMergeLinks(t *testing.T) {
+	files := map[string]string{"base": "a", "sub/.editorconfig": "b", "sub/editorconfig": "c", "other.md": "d"}
+	src, tgt := setupExtrasTest(t, files)
+	symlink(t, "base", filepath.Join(src, ".editorconfig"))
+	files[".editorconfig"] = "a"
+	opts := runTestOptions()
+	opts.ProjectRoot = filepath.Dir(src)
+	second := filepath.Join(opts.ProjectRoot, "second")
+	// Older project syncs linked directly to the resolved file.
+	old, err := filepath.Rel(second, filepath.Join(src, "base"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, old, filepath.Join(second, ".editorconfig"))
+	extra := filterTestExtra(tgt, config.ExtraTargetConfig{})
+	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: second})
+	RunExtraTargets(extra, src, opts)
+
+	for _, dir := range []string{tgt, second} {
+		link, err := os.Readlink(filepath.Join(dir, ".editorconfig"))
+		if err != nil || filepath.IsAbs(link) || filepath.Join(dir, link) != filepath.Join(src, ".editorconfig") {
+			t.Errorf("%s: expected relative link to source .editorconfig, got %q, error %v", dir, link, err)
+		}
+	}
+
+	local := filepath.Join(tgt, ".local")
+	writeFile(t, local, "keep")
+	symlink(t, local, filepath.Join(tgt, ".mine"))
+	symlink(t, filepath.Join(tgt, "missing"), filepath.Join(tgt, ".broken"))
+	symlink(t, filepath.Join(src, "other.md"), filepath.Join(tgt, ".alias"))
+	symlink(t, filepath.Join(src, ".editorconfig"), filepath.Join(tgt, "personal/.editorconfig"))
+	symlink(t, filepath.Join(src, "sub/.editorconfig"), filepath.Join(tgt, "mine/.editorconfig"))
+	extra.Targets[0].Exclude = []string{"*editorconfig"}
+	run := RunExtraTargets(extra, src, opts)
+	if r := run.Targets[0]; r.Err != nil || r.Result.Pruned != 3 {
+		t.Fatalf("expected three editorconfig links pruned, got %+v", r)
+	}
+	for name := range files {
+		if _, err := os.Readlink(filepath.Join(second, name)); err != nil {
+			t.Error(err)
+		}
+		if name != "other.md" && name != "base" {
+			if _, err := os.Lstat(filepath.Join(tgt, name)); !os.IsNotExist(err) {
+				t.Errorf("%s should have been pruned, got %v", name, err)
+			}
+		}
+	}
+
+	extra.Targets[0].Exclude = nil
+	RunExtraTargets(extra, src, opts)
+	if err := os.Remove(filepath.Join(src, ".editorconfig")); err != nil {
+		t.Fatal(err)
+	}
+	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != len(files) || len(errs) != 0 {
+		t.Fatalf("pruned %d, errors %v", n, errs)
+	}
+	for _, name := range []string{".local", ".mine", ".broken", ".alias", "personal/.editorconfig", "mine/.editorconfig"} {
+		if _, err := os.Lstat(filepath.Join(tgt, name)); err != nil {
+			t.Error(err)
+		}
+	}
+
+	// A flattened merge leaves the nested source link at the target root.
+	symlink(t, filepath.Join(src, "sub/.editorconfig"), filepath.Join(tgt, ".editorconfig"))
+	if n, errs := PruneExtraTarget(tgt, src, "merge"); n != 1 || len(errs) != 0 {
+		t.Fatalf("expected one flattened link pruned, got %d, errors %v", n, errs)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, ".editorconfig")); !os.IsNotExist(err) {
+		t.Errorf("flattened .editorconfig should have been pruned, got %v", err)
+	}
+}

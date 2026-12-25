@@ -32,6 +32,10 @@ const (
 type MetadataStore struct {
 	Version int                       `json:"version"`
 	Entries map[string]*MetadataEntry `json:"entries"`
+	// RegistryPending records that this file was first written while a legacy
+	// registry.yaml still held entries nobody had read, so
+	// LoadMetadataWithMigration merges them even though the file exists.
+	RegistryPending bool `json:"registry_pending,omitempty"`
 	// AuditAccepted maps a resource relPath to audit.AcceptKey values the user
 	// accepted via --force. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
@@ -83,6 +87,9 @@ func NewMetadataStore() *MetadataStore {
 
 // Get returns the entry for the given name, or nil if not found.
 func (s *MetadataStore) Get(name string) *MetadataEntry {
+	if s == nil {
+		return nil
+	}
 	return s.Entries[name]
 }
 
@@ -99,6 +106,9 @@ func (s *MetadataStore) Remove(name string) {
 
 // Has returns true if an entry exists for the given name.
 func (s *MetadataStore) Has(name string) bool {
+	if s == nil {
+		return false
+	}
 	_, ok := s.Entries[name]
 	return ok
 }
@@ -559,9 +569,41 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	if sourceDir == "" {
 		sourceDir = filepath.Dir(destPath)
 	}
+	return writeMetadataBatch(sourceDir, []metadataWrite{{destPath, meta}})
+}
+
+type metadataWrite struct {
+	destPath string
+	meta     *SkillMeta
+}
+
+func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	// Reload at flush time to retain audit acceptances and upstream baselines.
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, w := range writes {
+		applied, err := applyMetadata(store, sourceDir, w.destPath, w.meta)
+		if err != nil {
+			return err
+		}
+		changed = changed || applied
+	}
+	if changed {
+		return store.Save(sourceDir)
+	}
+	return nil
+}
+
+func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *SkillMeta) (bool, error) {
 	rel, err := filepath.Rel(sourceDir, destPath)
 	if err != nil {
-		return fmt.Errorf("relative path: %w", err)
+		return false, fmt.Errorf("relative path: %w", err)
 	}
 	rel = filepath.ToSlash(rel)
 	if meta.Kind == MetadataKindAgent {
@@ -572,11 +614,6 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	group := ""
 	if idx := strings.LastIndex(rel, "/"); idx >= 0 {
 		group = rel[:idx]
-	}
-
-	store, loadErr := LoadMetadata(sourceDir)
-	if loadErr != nil {
-		store = NewMetadataStore()
 	}
 
 	// Use full relative path as key to avoid collisions between grouped
@@ -606,10 +643,10 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		ContentHash: meta.ContentHash,
 	}
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
-		return nil
+		return false, nil
 	}
 	store.Set(rel, entry)
-	return store.Save(sourceDir)
+	return true, nil
 }
 
 // sameSubdirFiles reports whether entry reinstalled the files old recorded
@@ -636,12 +673,12 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		if os.IsNotExist(err) {
 			return NewMetadataStore(), nil
 		}
-		return nil, fmt.Errorf("failed to read metadata: %w", err)
+		return nil, fmt.Errorf("failed to read metadata %s: %w", path, err)
 	}
 
 	var store MetadataStore
 	if err := json.Unmarshal(data, &store); err != nil {
-		return nil, fmt.Errorf("failed to parse metadata: %w", err)
+		return nil, fmt.Errorf("failed to parse metadata %s: %w; fix the file or restore an earlier version of it", path, err)
 	}
 	if store.Entries == nil {
 		store.Entries = make(map[string]*MetadataEntry)
@@ -669,6 +706,9 @@ func LoadMetadata(dir string) (*MetadataStore, error) {
 	store, err := loadMetadataFile(dir)
 	if err != nil {
 		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(dir, MetadataFileName)); os.IsNotExist(err) {
+		store.RegistryPending = len(legacyRegistryDirs(dir)) > 0
 	}
 	if cleanupSidecars(store, dir) {
 		store.Save(dir) //nolint:errcheck
@@ -702,8 +742,19 @@ func LoadMetadataOrNew(dir string) *MetadataStore {
 	return store
 }
 
-// Save writes .metadata.json atomically (temp file → rename).
+// CheckMetadata returns why the .metadata.json in dir cannot be read, or nil.
+// Commands that go on to record something call it before they change anything.
+func CheckMetadata(dir string) error {
+	_, err := loadMetadataFile(dir)
+	return err
+}
+
+// Save writes .metadata.json atomically (temp file → rename). It refuses to
+// replace a file it cannot read: s would lack the records in there.
 func (s *MetadataStore) Save(dir string) error {
+	if err := CheckMetadata(dir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return fmt.Errorf("failed to create directory: %w", err)
 	}

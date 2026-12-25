@@ -56,6 +56,34 @@ targets:
 	logResult.AssertOutputNotContains(t, "TIME | CMD | STATUS | DUR")
 }
 
+// Regression for #1758: --clear ignored the filters next to it and emptied the
+// whole log. Values --status and --tail do not know were skipped as well.
+func TestLog_ClearRefusesFilters(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	log := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entries = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n" + `{"ts":"2026-01-01T00:00:01Z","cmd":"install","status":"ok"}` + "\n"
+	sb.WriteFile(log, entries)
+
+	for _, tt := range []struct{ args, want string }{
+		{"log --clear --cmd sync", "--clear"},
+		{"log --status error --clear", "--clear"},
+		{"log --clear --since 2d", "--clear"},
+		{"log --status errors", "unknown status"},
+		{"log --tail abc", "--tail"},
+		{"log --tail 0", "--tail"},
+	} {
+		r := sb.RunCLI(strings.Fields(tt.args)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, tt.want)
+		if got := sb.ReadFile(log); !strings.HasPrefix(got, entries) {
+			t.Fatalf("%s changed the log:\n%s", tt.args, got)
+		}
+	}
+	sb.RunCLI("log", "--status", "OK", "--tail", "1").AssertSuccess(t)
+}
+
 func TestLog_ClearRemovesEntries(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

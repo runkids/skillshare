@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # 默认 500
 ```
 
-即使最新的快照单独就超过了大小上限，它也始终会被保留——你永远不会失去恢复点。
+即使最新的快照已超过 30 天，或单独就超过了大小上限，它也始终会被保留——你永远不会失去恢复点。同一次 `sync` 的所有 target 备份都放在同一个快照里，因此在替换文件之前，这些限制不会先删掉其中一部分。
 
 这个策略在每次 `sync` 之后都会自动运行，因此 `--cleanup` 只在你想按需清理时才需要用到。
 
@@ -101,7 +101,7 @@ timestamp 就是 `--list` 显示的文件夹名称。整个快照都会被删除
 
 ### 文件历史 {#file-history}
 
-skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。
+skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。`sync extras --force` 替换的本地文件也会以同样方式保存。
 
 ```bash
 skillshare backup files                                   # 有已保存版本的文件
@@ -135,6 +135,7 @@ reason 说明 skillshare 当时要做什么：
 | `history` | `collect` | 把某个 target 的修改收进共享文件之前 |
 | `history` | `attach` | 共享文件第一次接上并替换它之前 |
 | `history` | `restore` | 还原某个较早版本之前 |
+| `history` | `pull` | `init` 用所连接 repo 中的文件替换它之前 |
 | `history` | `migrate` | 同步保存不含 0.23.0 已停用 MCP 设置的配置之前。参见[从 0.22 升级 Pi](/docs/reference/commands/mcp#pi-migration) |
 | `drift` | `overwrite` | 你直接编辑了该文件，然后选择了 **覆盖** |
 | `drift` | `mode` | 切换该位置的模式之前 |
@@ -199,6 +200,7 @@ reason 说明 skillshare 当时要做什么：
 
 - target 中的常规文件和目录会被备份
 - merge 模式 target 中的逐个 skill symlink 会被**跳过**——它们指向你的 source（唯一的真实来源），本身已经是安全的。`skillshare sync` 会重新创建它们
+- 其他链接（例如你自己指向工作目录中 skill 的链接，或本地 skill 内部的链接）会**以链接形式**保留。链接指向的文件不会被复制，`restore` 会重新创建这些链接
 
 这意味着：
 - 在 merge 模式下：只有本地（非 symlink）的 skills 会被备份。被同步的 skills 存放在 source 中
@@ -216,7 +218,7 @@ reason 说明 skillshare 当时要做什么：
 |-----------|-------|------------------|
 | source 中的 `.gitignore` | 仅限 Git | Git 追踪的内容。被忽略的文件仍然存在于磁盘上 |
 | `config.yaml` 中的 `ignore:` | `sync` | `sync` 复制到 target 的文件（主要是 copy 模式）。参见 [sync](/docs/reference/commands/sync) |
-| Backup | 快照 | 仅限本地 target 内容——symlink 以及因此对应的 source 内容会被排除 |
+| Backup | 快照 | 仅限本地 target 内容——不会跟随 symlink，因此 source 内容会被排除 |
 
 因为 symlink 的 skills 不会被跟随，存放在 source skill 内部的重量级产物（模型权重、`.venv`、浏览器 profile、媒体文件）**永远不会**被复制进快照，无论 `.gitignore` 或 `ignore:` 是否提到它们。
 

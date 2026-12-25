@@ -38,15 +38,11 @@ func (c serverInstallContext) Reconcile() error {
 	return nil
 }
 
-func (c serverInstallContext) PostInstallSkill(displayName string) error {
+func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
-	dir := c.s.gitignoreDir()
-	if dir == "" {
-		return nil
-	}
-	return install.UpdateGitIgnore(dir, c.s.projectGitignorePrefix()+"/"+displayName)
+	return config.IgnoreProjectSkills(c.s.gitignoreDir(), c.s.projectGitignorePrefix(), names)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	syncpkg "skillshare/internal/sync"
 )
@@ -477,5 +478,307 @@ func TestHandlePatchSkillSource_RefusesABundleSkill(t *testing.T) {
 	}
 	if got := install.LoadMetadataOrNew(src).Get("owned").Source; got != "https://github.com/old/repo/owned" {
 		t.Errorf("source = %q, the refused patch rewrote it", got)
+	}
+}
+
+func TestHandlePatchSkillSource_ProjectModeUpdatesConfigAndLockfile(t *testing.T) {
+	s, projectRoot := newProjectTargetServer(t, nil)
+	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	addSkill(t, skillsDir, "one")
+	addSkill(t, skillsDir, "two")
+
+	oldSrcOne := "file:///tmp/old-repo//skills/one"
+	newSrcOne := "file:///tmp/new-repo//skills/one"
+	otherSrcTwo := "file:///tmp/other-repo//skills/two"
+	commitOne := "1111111111111111111111111111111111111111"
+	commitTwo := "2222222222222222222222222222222222222222"
+	staleLocalCommitTwo := "3333333333333333333333333333333333333333"
+
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("one", &install.MetadataEntry{
+		Source:   oldSrcOne,
+		RepoURL:  "file:///tmp/old-repo",
+		Subdir:   "skills/one",
+		Commit:   commitOne,
+		TreeHash: "tree-one",
+	})
+	s.skillsStore.Set("two", &install.MetadataEntry{
+		Source:   otherSrcTwo,
+		RepoURL:  "file:///tmp/other-repo",
+		Subdir:   "skills/two",
+		Commit:   staleLocalCommitTwo,
+		TreeHash: "tree-two-local",
+	})
+	if err := s.skillsStore.Save(skillsDir); err != nil {
+		t.Fatalf("save metadata: %v", err)
+	}
+
+	s.projectCfg.Skills = []config.SkillEntry{
+		{Name: "one", Source: oldSrcOne},
+		{Name: "two", Source: otherSrcTwo},
+	}
+	if err := s.projectCfg.Save(projectRoot); err != nil {
+		t.Fatalf("save project config: %v", err)
+	}
+	lockDir := config.ProjectDir(projectRoot)
+	initialLock := &install.Lock{
+		Skills: map[string]install.LockEntry{
+			"one": {Source: oldSrcOne, Commit: commitOne, TreeHash: "tree-one"},
+			"two": {Source: otherSrcTwo, Commit: commitTwo, TreeHash: "tree-two-locked"},
+		},
+	}
+	if err := initialLock.Save(lockDir); err != nil {
+		t.Fatalf("save initial lock: %v", err)
+	}
+
+	raw, _ := json.Marshal(patchSourceRequest{Source: newSrcOne})
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/one/source", bytes.NewReader(raw))
+	req.SetPathValue("name", "one")
+	rr := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	// Verify metadata, config.yaml, and skills.lock.json all moved to newSrcOne,
+	// while unrelated skill "two" kept its original config source and lock pin.
+	loadedCfg, err := config.LoadProject(projectRoot)
+	if err != nil {
+		t.Fatalf("load project config: %v", err)
+	}
+	cfgByName := map[string]string{}
+	for _, sk := range loadedCfg.Skills {
+		cfgByName[sk.FullName()] = sk.Source
+	}
+	if cfgByName["one"] != newSrcOne {
+		t.Errorf("config.yaml source for one = %q, want %q", cfgByName["one"], newSrcOne)
+	}
+	if cfgByName["two"] != otherSrcTwo {
+		t.Errorf("config.yaml source for two = %q, want %q", cfgByName["two"], otherSrcTwo)
+	}
+
+	loadedLock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatalf("load lock: %v", err)
+	}
+	if got := loadedLock.Skills["one"]; got.Source != newSrcOne || got.Commit != commitOne || got.TreeHash != "tree-one" {
+		t.Errorf("lock entry for one = %+v, want source=%q commit=%q tree=tree-one", got, newSrcOne, commitOne)
+	}
+	if got := loadedLock.Skills["two"]; got.Source != otherSrcTwo || got.Commit != commitTwo || got.TreeHash != "tree-two-locked" {
+		t.Errorf("lock entry for two changed unexpectedly = %+v", got)
+	}
+}
+
+func TestHandlePatchSkillSource_ProjectModeUpdatesGroupedAndTrackedRepo(t *testing.T) {
+	s, projectRoot := newProjectTargetServer(t, nil)
+	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+
+	// 1) Grouped skill: frontend/one
+	groupedDir := filepath.Join(skillsDir, "frontend", "one")
+	if err := os.MkdirAll(groupedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(groupedDir, "SKILL.md"), []byte("---\nname: one\n---\n# one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2) Tracked repo: _team-repo containing skill-a
+	repoDir := filepath.Join(skillsDir, "_team-repo")
+	if err := os.MkdirAll(filepath.Join(repoDir, "skill-a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoDir, "skill-a", "SKILL.md"), []byte("---\nname: skill-a\n---\n# skill-a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	initGitRepo(t, repoDir)
+	cmd := exec.Command("git", "remote", "add", "origin", "https://github.com/old/team.git")
+	cmd.Dir = repoDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git remote add failed: %v\n%s", err, out)
+	}
+	headOut, err := exec.Command("git", "-C", repoDir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse HEAD: %v", err)
+	}
+	repoCommit := strings.TrimSpace(string(headOut))
+
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("frontend/one", &install.MetadataEntry{
+		Source:  "https://github.com/old/fe/skills/one",
+		RepoURL: "https://github.com/old/fe.git",
+		Group:   "frontend",
+		Commit:  "4444444444444444444444444444444444444444",
+	})
+	s.skillsStore.Set("_team-repo", &install.MetadataEntry{
+		Source:  "https://github.com/old/team",
+		RepoURL: "https://github.com/old/team.git",
+		Tracked: true,
+	})
+	s.skillsStore.Set("_team-repo/skill-a", &install.MetadataEntry{
+		Source:  "https://github.com/old/team/skill-a",
+		RepoURL: "https://github.com/old/team.git",
+		Tracked: true,
+	})
+	if err := s.skillsStore.Save(skillsDir); err != nil {
+		t.Fatal(err)
+	}
+
+	s.projectCfg.Skills = []config.SkillEntry{
+		{Name: "one", Group: "frontend", Source: "https://github.com/old/fe/skills/one"},
+		{Name: "_team-repo", Source: "https://github.com/old/team", Tracked: true},
+	}
+	if err := s.projectCfg.Save(projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	lockDir := config.ProjectDir(projectRoot)
+	if err := (&install.Lock{
+		Skills: map[string]install.LockEntry{
+			"frontend/one": {Source: "https://github.com/old/fe/skills/one", Commit: "4444444444444444444444444444444444444444"},
+			"_team-repo":   {Source: "https://github.com/old/team", Commit: repoCommit},
+		},
+	}).Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+
+	// Patch grouped skill
+	raw1, _ := json.Marshal(patchSourceRequest{Source: "https://github.com/new/fe/skills/one"})
+	req1 := httptest.NewRequest(http.MethodPatch, "/api/resources/frontend__one/source", bytes.NewReader(raw1))
+	req1.SetPathValue("name", "frontend__one")
+	rr1 := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr1, req1)
+	if rr1.Code != http.StatusOK {
+		t.Fatalf("grouped patch failed: %d %s", rr1.Code, rr1.Body.String())
+	}
+
+	// Patch tracked repo via child skill
+	raw2, _ := json.Marshal(patchSourceRequest{Source: "https://github.com/new/team/skill-a"})
+	req2 := httptest.NewRequest(http.MethodPatch, "/api/resources/_team-repo__skill-a/source", bytes.NewReader(raw2))
+	req2.SetPathValue("name", "_team-repo__skill-a")
+	rr2 := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr2, req2)
+	if rr2.Code != http.StatusOK {
+		t.Fatalf("tracked patch failed: %d %s", rr2.Code, rr2.Body.String())
+	}
+
+	loadedCfg, err := config.LoadProject(projectRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfgByName := map[string]string{}
+	for _, sk := range loadedCfg.Skills {
+		cfgByName[sk.FullName()] = sk.Source
+	}
+	if cfgByName["frontend/one"] != "https://github.com/new/fe/skills/one" {
+		t.Errorf("config frontend/one = %q, want new source", cfgByName["frontend/one"])
+	}
+	if cfgByName["_team-repo"] != "https://github.com/new/team" {
+		t.Errorf("config _team-repo = %q, want https://github.com/new/team", cfgByName["_team-repo"])
+	}
+
+	loadedLock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := loadedLock.Skills["frontend/one"]; got.Source != "https://github.com/new/fe/skills/one" || got.Commit != "4444444444444444444444444444444444444444" {
+		t.Errorf("lock frontend/one = %+v", got)
+	}
+	if got := loadedLock.Skills["_team-repo"]; got.Source != "https://github.com/new/team" || got.Commit != repoCommit {
+		t.Errorf("lock _team-repo = %+v", got)
+	}
+}
+
+func TestHandlePatchSkillSource_ProjectModeTeammateInstallSucceedsAfterRepoMove(t *testing.T) {
+	// Reproduce #1983 end-to-end: move a local git repo, patch the skill's Source URL
+	// via project dashboard, then verify a teammate can install from the updated
+	// config.yaml + skills.lock.json.
+	tmp := t.TempDir()
+	oldRepo := filepath.Join(tmp, "old-repo")
+	skillSrc := filepath.Join(oldRepo, "skills", "one")
+	if err := os.MkdirAll(skillSrc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillSrc, "SKILL.md"), []byte("---\nname: one\n---\n# One"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	initGitRepo(t, oldRepo)
+	headOut, err := exec.Command("git", "-C", oldRepo, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("rev-parse HEAD: %v", err)
+	}
+	commitSHA := strings.TrimSpace(string(headOut))
+
+	newRepo := filepath.Join(tmp, "new-repo")
+	if err := os.Rename(oldRepo, newRepo); err != nil {
+		t.Fatalf("rename repo: %v", err)
+	}
+
+	s, projectRoot := newProjectTargetServer(t, nil)
+	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	addSkill(t, skillsDir, "one")
+
+	oldURL := "file://" + oldRepo + "//skills/one"
+	newURL := "file://" + newRepo + "//skills/one"
+
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("one", &install.MetadataEntry{
+		Source:  oldURL,
+		RepoURL: "file://" + oldRepo,
+		Subdir:  "skills/one",
+		Commit:  commitSHA,
+	})
+	if err := s.skillsStore.Save(skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "one", Source: oldURL}}
+	if err := s.projectCfg.Save(projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	lockDir := config.ProjectDir(projectRoot)
+	if err := (&install.Lock{
+		Skills: map[string]install.LockEntry{
+			"one": {Source: oldURL, Commit: commitSHA},
+		},
+	}).Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, _ := json.Marshal(patchSourceRequest{Source: newURL})
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/one/source", bytes.NewReader(raw))
+	req.SetPathValue("name", "one")
+	rr := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("patch failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Simulate a teammate cloning only config.yaml and skills.lock.json (no installed skills).
+	teammateRoot := t.TempDir()
+	teammateCfg, err := config.LoadProject(projectRoot)
+	if err != nil {
+		t.Fatalf("load updated config: %v", err)
+	}
+	teammateLock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatalf("load updated lock: %v", err)
+	}
+	if got := teammateLock.CommitFor("one", newURL); got != commitSHA {
+		t.Fatalf("teammate lock CommitFor(one, %q) = %q, want %q", newURL, got, commitSHA)
+	}
+	teammateSkillsDir := filepath.Join(teammateRoot, ".skillshare", "skills")
+	if err := os.MkdirAll(teammateSkillsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	teammateServer := NewProject(&config.Config{Source: teammateSkillsDir, Mode: "merge"}, teammateCfg, teammateRoot, "127.0.0.1:0", "", "")
+	ctx := serverInstallContext{s: teammateServer}
+	res, err := install.InstallFromConfig(ctx, install.InstallOptions{Lock: teammateLock, SkipAudit: true})
+	if err != nil {
+		t.Fatalf("teammate InstallFromConfig failed: %v", err)
+	}
+	if len(res.Failures) > 0 {
+		t.Fatalf("teammate install had failures: %+v", res.Failures)
+	}
+	if _, err := os.Stat(filepath.Join(teammateSkillsDir, "one", "SKILL.md")); err != nil {
+		t.Fatalf("teammate skill 'one' not installed: %v", err)
 	}
 }
