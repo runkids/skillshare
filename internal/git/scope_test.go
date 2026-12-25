@@ -1178,3 +1178,29 @@ func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
 	}
 }
+
+// A disabled repo that is still a gitlink hides its override from the pathspec,
+// and the commit leaves it out.
+func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
+	dir := initTestRepo(t)
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, sub, "init")
+	gitExec(t, sub, "-c", "user.name=t", "-c", "user.email=t@t.com", "commit", "--allow-empty", "-m", "nested")
+	gitExec(t, dir, "add", "-A")
+	gitExec(t, dir, "commit", "-m", "gitlink")
+	if err := os.WriteFile(filepath.Join(sub, ".skillignore.local"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
+
+	if err != nil || strings.Contains(got, ".skillignore.local") {
+		t.Errorf("preview = %q, %v", got, err)
+	}
+}

@@ -112,8 +112,16 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 		targets []string
 	}
 	var collisions []collision
+	// A conflict can also join folders with different paths, through a link.
+	conflicts := make(map[string]config.SkillsFolderConflict) // by target name
+	for _, c := range config.SkillsFolderConflicts(cfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource()) {
+		collisions = append(collisions, collision{path: c.Path, targets: c.Targets})
+		for _, name := range c.Targets {
+			conflicts[name] = c
+		}
+	}
 	for p, names := range pathTargets {
-		if len(names) < 2 {
+		if _, ok := conflicts[names[0]]; ok || len(names) < 2 {
 			continue
 		}
 		sort.Strings(names)
@@ -128,11 +136,6 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 	sort.Slice(collisions, func(i, j int) bool {
 		return collisions[i].path < collisions[j].path
 	})
-
-	conflicts := make(map[string]config.SkillsFolderConflict)
-	for _, c := range config.SkillsFolderConflicts(cfg.Targets, cfg.Mode) {
-		conflicts[c.Path] = c
-	}
 
 	details := make([]string, 0, len(collisions))
 	suggestions := make([]string, 0, len(collisions))
@@ -150,7 +153,7 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 		}
 		detail := fmt.Sprintf("%s ← %s", c.path, strings.Join(c.targets, ", "))
 		suggestion := sharedTargetPathsSuggestion(c.path, c.targets, isProject)
-		if conflict, ok := conflicts[c.path]; ok {
+		if conflict, ok := conflicts[c.targets[0]]; ok {
 			if len(none) > 0 {
 				verb := "syncs"
 				if len(none) > 1 {
@@ -229,7 +232,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 	}
 	overlapsByScanner := make(map[string]*scannerOverlap)
 
-	for _, o := range sync.PathOverlaps(cfg.Targets, projectRoot, cfg.Mode, discovered) {
+	for _, o := range sync.PathOverlaps(cfg.Targets, projectRoot, cfg.Mode, cfg.EffectiveSkillsSource(), discovered) {
 		if o.Scanner == "" {
 			// Targets syncing the same folder: checkSharedTargetPaths covers it.
 			continue
