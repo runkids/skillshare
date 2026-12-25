@@ -119,7 +119,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	defer src.Close()
 	destRel := trackedName
 	if opts.Into != "" {
-		if err := src.MkdirAll(opts.Into, 0755); err != nil {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
 			return nil, fmt.Errorf("failed to create --into directory: %w", err)
 		}
 		destRel = filepath.Join(opts.Into, trackedName)
