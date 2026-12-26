@@ -162,6 +162,8 @@ type syncTargetEntry struct {
 	mode   string
 	// configErr fails the target without syncing it: its settings are invalid.
 	configErr error
+	// backupErr is why the target has no backup from before this sync.
+	backupErr error
 	// sourceIncomplete means a followed source link is unavailable: link and
 	// copy, but prune nothing.
 	sourceIncomplete bool
@@ -194,7 +196,7 @@ func collectSyncResult(entry syncTargetEntry, source string, skills []sync.Disco
 			progress.updateTarget(name, fmt.Sprintf("%d/%d %s", cur, total, skill))
 		}
 	}
-	run := sync.SyncSkillTarget(sync.SkillTarget{Name: name, Target: target, Mode: mode}, skills, opts)
+	run := sync.SyncSkillTarget(sync.SkillTarget{Name: name, Target: target, Mode: mode, BackupErr: entry.backupErr}, skills, opts)
 	if run.Err != nil {
 		r.errMsg = run.Err.Error()
 		return r

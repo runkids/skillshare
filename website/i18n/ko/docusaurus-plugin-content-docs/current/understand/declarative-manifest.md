@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-이미 존재하는 skill은 자동으로 건너뜁니다. project mode에서는 설치된 커밋이 lockfile과 다른 skill은 건너뛰는 대신 고정된 커밋으로 이동됩니다.
+이미 존재하는 skill은 자동으로 건너뜁니다. project mode에서는 설치된 커밋이 lockfile과 다른 skill은 건너뛰는 대신 고정된 커밋으로 이동됩니다. 직접 변경한 skill과 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 그대로 둡니다. [Lockfile](./project-skills.md#lockfile)을 참고하세요.
 
 ### 자동 조정(Reconciliation)
 

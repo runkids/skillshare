@@ -48,9 +48,9 @@ func cmdUninstallProject(args []string, root string) error {
 	gitignoreDir, gitignorePrefix := config.ProjectGitignoreTarget(root, sourceDir)
 
 	// Load centralized metadata store for display/reinstall hints.
-	skillsStore, _ := install.LoadMetadataWithMigration(sourceDir, "")
-	if skillsStore == nil {
-		skillsStore = install.NewMetadataStore()
+	skillsStore, err := install.LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		return fail(err)
 	}
 
 	// Backward compat: ensure operational dirs are gitignored for projects created before v0.17.3.

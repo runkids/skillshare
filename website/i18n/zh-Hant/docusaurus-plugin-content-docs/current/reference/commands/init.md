@@ -49,9 +49,9 @@ flowchart TD
 
 摘要裡的 **Change settings** 可以修改 source 路徑、sync mode，以及 git 要版控哪些東西。
 
-**Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。
+**Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本；已在 source 資料夾中的 skill 會先複製到 [trash](./trash.md)。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。
 
-第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。內容不同的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
+第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。本身是 Git 檢出或包含 Git 檢出的資料夾也會保留，因為 source 中沒有其歷史的副本。內容不同的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
 
 ### 沒有終端機時
 
@@ -67,7 +67,7 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 ✓ Sync     merge (--mode)
 ```
 
-搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。沒有終端機時的輸出不含顏色或控制碼。
+搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。已在 source 資料夾中的 skill 會在被 repo 版本取代之前複製到 trash，其他被取代的檔案（例如 agent）會儲存到[檔案歷史](./backup.md#file-history)。沒有終端機時的輸出不含顏色或控制碼。
 
 `init` 只會建立 skills source 目錄。旁邊的 `agents/` 目錄會由第一個新增 agent 的指令（例如 `skillshare install`）建立；若要手動撰寫 agent，請先建立該資料夾。使用 `--git-root agents` 時，init 會建立它以便 git 管理。檔案格式請見 [Agents](/docs/understand/agents)。
 
@@ -165,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--select <list>` | 以逗號分隔要新增的 targets（需搭配 `--discover`） |
 | `--config local` | 將 `config.yaml` 加入 gitignore，讓每位開發者自行管理自己的 targets（僅限 project mode）。見 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 |
 | `--visible` | 建立可見的 `skillshare/` 專案目錄，而非 `.skillshare/`（僅限 project mode）。見 [Project Skills](/docs/understand/project-skills#visible-project-directory)。 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 操作的目錄範圍（預設 `skills`，另有 `agents`、`extras`、`root`）。`root` 會把 skills、agents、extras 一起放進同一個 repo 版控，並自動忽略 `config.yaml`。綁定 remote 時預設為 `root`，否則為 `skills`；也可在摘要的 **Change settings** 修改。之後可重新執行 `skillshare init --git-root <scope>` 以非互動方式切換範圍 — 它會在新範圍初始化 repo 並保存設定，但不會搬移既有歷史。 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 操作的目錄範圍（預設 `skills`，另有 `agents`、`extras`、`root`）。`root` 會把 skills、agents、extras 一起放進同一個 repo 版控，並自動忽略 `config.yaml`。綁定 remote 時預設為 `root`，否則為 `skills`；也可在摘要的 **Change settings** 修改。之後可重新執行 `skillshare init --git-root <scope>` 以非互動方式切換範圍 — 它會保存設定，並在新範圍建立 repo（除非該目錄已位於某個 repo 之內），但不會搬移既有歷史。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用子目錄作為 source 路徑（例如 `skills`）；連接 repo 時會自動偵測 |
 | `--dry-run, -n` | 預覽而不實際變更 |
 

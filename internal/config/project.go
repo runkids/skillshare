@@ -551,8 +551,8 @@ func (c *ProjectConfig) SaveIn(projectDir string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write project config: %w", err)
+	if err := WriteFile(path, data); err != nil {
+		return fmt.Errorf("failed to save project config: %w", err)
 	}
 
 	return nil

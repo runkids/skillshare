@@ -133,6 +133,46 @@ func TestHandleBatchMove_FolderMovesWithEverythingBelowIt(t *testing.T) {
 	}
 }
 
+func TestHandleBatchMove_CollisionMode(t *testing.T) {
+	for _, tc := range []struct {
+		global, target string
+		collision      bool
+	}{
+		{"symlink", "", false},
+		{"merge", "", true},
+		{"copy", "", true},
+		{"symlink", "merge", true},
+		{"symlink", "copy", true},
+		{"merge", "symlink", false},
+	} {
+		t.Run(tc.global+"/"+tc.target, func(t *testing.T) {
+			s, src := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+			s.cfg.Mode = tc.global
+			target := s.cfg.Targets["claude"]
+			sc := target.SkillsConfig()
+			sc.Mode = tc.target
+			target.Skills = &sc
+			s.cfg.Targets["claude"] = target
+			if err := s.cfg.Save(); err != nil {
+				t.Fatal(err)
+			}
+			addSkill(t, src, "team__notes")
+			addSkill(t, src, "notes")
+
+			for _, dryRun := range []bool{true, false} {
+				_, resp := postMove(t, s, map[string]any{"names": []string{"notes"}, "dest": "team", "dryRun": dryRun})
+				if tc.collision {
+					if resp.Results[0].ErrorCode != "name_collision" {
+						t.Errorf("dryRun=%v: want name_collision, got %+v", dryRun, resp.Results)
+					}
+				} else if !resp.Results[0].Success {
+					t.Errorf("dryRun=%v: want successful move, got %+v", dryRun, resp.Results)
+				}
+			}
+		})
+	}
+}
+
 func TestHandleBatchMove_NameCollisionNeedsForce(t *testing.T) {
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
 	addSkill(t, src, "grp__demo")

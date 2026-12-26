@@ -22,6 +22,7 @@ type discoverOptions struct {
 	collectTracked   bool                   // collect tracked repo paths (for Lite mode)
 	collectContext   bool                   // compute DescChars/BodyChars during walk (for analyze)
 	includeIgnored   bool                   // include ignored skills in results with Disabled=true
+	includeStaging   bool                   // include skillshare's leftover staging folders (for audit)
 	fileIgnore       *skillignore.Matcher   // copy-sync file ignores; hidden-files skips what they match
 	pruneDir         func(path string) bool // skips a folder below the root it returns true for
 	walk             sourcewalk.Options
@@ -203,7 +204,8 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 		// Skip .git and nested target dotdirs (.claude, .cursor, ...) so a skill
 		// that ships its own target copies is not re-discovered as nested skills.
-		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) {
+		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) ||
+			(!opts.includeStaging && sourcewalk.SkipStagingDir(walkRoot, path, info)) {
 			return filepath.SkipDir
 		}
 		if opts.pruneDir != nil && info.IsDir() && path != walkRoot && opts.pruneDir(path) {
