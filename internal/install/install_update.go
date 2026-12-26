@@ -146,6 +146,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// For other cases (e.g., git with subdir), reinstall automatically
 	// --update implies willingness to reinstall when git pull is not possible
 
+	if err := opts.checkReplacement(destPath); err != nil {
+		return nil, err
+	}
 	if opts.DryRun {
 		result.Action = "would reinstall from source"
 		return result, nil
@@ -324,6 +327,9 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		return false, nil
 	}
 
+	if err := opts.checkReplacement(destPath); err != nil {
+		return true, err
+	}
 	if opts.DryRun {
 		result.Action = "would reinstall root skill"
 		return true, nil
@@ -369,7 +375,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		result.upstream = &upstreamListing{source: discovery.Source, paths: paths}
 	}
 	fullSource, fullSubdir := discoveredSkillSourceParts(discovery, rootSkill)
-	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, fullSource, fullSubdir, opts); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 

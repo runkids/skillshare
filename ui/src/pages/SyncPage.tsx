@@ -247,6 +247,8 @@ export default function SyncPage() {
   const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  const [extraWarnings, setExtraWarnings] = useState<string[]>([]);
+  const [hookWarnings, setHookWarnings] = useState<string[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
   const [written, setWritten] = useState(0);
   const [stopping, setStopping] = useState('');
@@ -403,11 +405,15 @@ export default function SyncPage() {
     setListingError('');
     setOutcome(null);
     setFailures([]);
+    setExtraWarnings([]);
+    setHookWarnings([]);
     setWritten(0);
     try {
       const {
         resources: result,
         failures: failed,
+        extraWarnings: extrasWarned = [],
+        hookWarnings: hooksWarned = [],
         listingError: listingFailed = '',
       } = await runSync({
         resources:
@@ -424,6 +430,8 @@ export default function SyncPage() {
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setExtraWarnings(extrasWarned);
+      setHookWarnings(hooksWarned);
       setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
@@ -451,8 +459,13 @@ export default function SyncPage() {
   const syncedTargets = new Set(
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
-  // Force shows where it matters: an edited copy, or a failure it would fix.
-  const showForce = edited > 0 || force || failures.some(forceFixes);
+  // Force shows where it matters: an edited copy, a failure it would fix, or
+  // extras files kept for an empty source folder, which the preview does not list.
+  const showForce =
+    edited > 0 ||
+    force ||
+    failures.some(forceFixes) ||
+    extraWarnings.some((w) => w.includes(', which is empty'));
   const lastFailed = !outcome && !!last && last.status !== 'ok';
   const lastFailedNames: string[] = Array.isArray(last?.args?.failed_targets)
     ? last.args.failed_targets
@@ -1007,7 +1020,7 @@ export default function SyncPage() {
       <div className="ss-calm contents">
         <SyncResult
           failures={failures}
-          warnings={otherWarnings(outcome)}
+          warnings={[...otherWarnings(outcome), ...extraWarnings, ...hookWarnings]}
           synced={syncedTargets}
           force={force}
           onForce={() => setForce(true)}

@@ -97,14 +97,6 @@
   },
   {
     "file": "cmd/skillshare/helpers.go",
-    "function": "copyDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "target",
-    "note": "Copy imported skills or source contents into an existing target"
-  },
-  {
-    "file": "cmd/skillshare/helpers.go",
     "function": "removeEmptyDir",
     "callee": "os.ReadDir",
     "root": "dir",
@@ -246,22 +238,6 @@
     "root": "agentsSource",
     "reason": "agents",
     "note": "Count agent source entries"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "copiesLeftWarning",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "target",
-    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "unlinkMergeMode",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Unlink managed merge target entries"
   },
   {
     "file": "cmd/skillshare/trash_tui.go",
@@ -841,6 +817,14 @@
   },
   {
     "file": "internal/sync/detach_target.go",
+    "function": "HasNonDotEntries",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder has non-dot entries before or after restoring a source link"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
     "function": "unlinkMergeSymlinks",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -849,11 +833,27 @@
   },
   {
     "file": "internal/sync/detach_target.go",
-    "function": "copySkillDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "skill-dir",
-    "note": "Copy a skill to target"
+    "function": "SourceUnavailable",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Check that the source can be read and is not empty before removing links to it"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "isEmptyFolder",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Tell a folder left empty by a missing drive from a skill to copy back"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "unavailableSourceFolders",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Find source links that lead nowhere and empty source folders before replacing a folder link with a copy"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",
@@ -942,6 +942,14 @@
     "root": "targetDir",
     "reason": "agents",
     "note": "Prune managed agent links"
+  },
+  {
+    "file": "internal/sync/agent_sync.go",
+    "function": "holdsOnlySyncedAgents",
+    "callee": "os.ReadDir",
+    "root": "targetDir",
+    "reason": "agents",
+    "note": "Check that a target folder holds only synced agents"
   },
   {
     "file": "internal/sync/analyze.go",
@@ -1208,6 +1216,14 @@
     "note": "Measure trash entry size"
   },
   {
+    "file": "internal/trash/trash.go",
+    "function": "latestTimestamp",
+    "callee": "os.ReadDir",
+    "root": "filepath.Dir(entryPath(trashBase, name, \"\"))",
+    "reason": "trash",
+    "note": "Find the newest trash entry of one name"
+  },
+  {
     "file": "internal/uidist/uidist.go",
     "function": "cleanOldVersions",
     "callee": "os.ReadDir",
@@ -1254,5 +1270,13 @@
     "root": "skillsDir",
     "reason": "clone",
     "note": "The skills/ folder of a plugin in the checkout"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "EmptyFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
   }
 ]

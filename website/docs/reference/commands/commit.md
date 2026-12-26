@@ -54,6 +54,8 @@ flowchart TD
 
 If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error that says how to fix it: set `git_root` back to the scope that has the repo or, where possible, start a fresh repo at the configured scope. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
 
+If you moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) out of this Git repository, `commit` stops before staging anything when committing would delete the source's files from the repository. This also applies to `--dry-run`. See [how to continue](/docs/troubleshooting/common-errors#source-moved-out-of-git).
+
 ## Prerequisites
 
 Your skills source directory must be a git repository:

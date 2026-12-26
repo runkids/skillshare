@@ -99,6 +99,21 @@ function formatAuditDetail(args: Record<string, any>): string {
   return parts.join(', ');
 }
 
+function formatAuditRulesDetail(args: Record<string, any>): string {
+  const parts: string[] = [];
+  const action = asString(args.action);
+  if (action) parts.push(action);
+  const pattern = asString(args.pattern);
+  if (pattern) parts.push(`pattern=${pattern}`);
+  const ids = asStringArray(args.ids);
+  if (ids.length > 0) parts.push(`ids=${summarizeNames(ids)}`);
+  const severity = asString(args.severity);
+  if (severity) parts.push(`severity=${severity.toUpperCase()}`);
+  const scope = asString(args.scope);
+  if (scope) parts.push(`scope=${scope}`);
+  return parts.join(', ');
+}
+
 function formatUpdateDetail(args: Record<string, any>): string {
   const parts: string[] = [];
   const mode = asString(args.mode);
@@ -147,9 +162,11 @@ export function formatLogDetail(entry: LogEntry): string {
         ? formatUpdateDetail(entry.args)
         : entry.cmd === 'audit'
           ? formatAuditDetail(entry.args)
-          : entry.cmd === 'project'
-            ? formatProjectDetail(entry.args)
-            : formatGenericDetail(entry.args)
+          : entry.cmd === 'audit-rules'
+            ? formatAuditRulesDetail(entry.args)
+            : entry.cmd === 'project'
+              ? formatProjectDetail(entry.args)
+              : formatGenericDetail(entry.args)
     : '';
   if (entry.msg && detail) return `${detail} — ${entry.msg}`;
   if (entry.msg) return entry.msg;

@@ -121,12 +121,24 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	var prunedNames []string
 	var missingRepoNames []string
 	var statusFailedEntries []batchBlockedEntry
+	var failedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
 	var folderGoneEntries []batchBlockedEntry
 	var conflictEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
+	var refused []batchBlockedEntry
+	recordRefusal := func(t updateTarget, err error) {
+		refused = append(refused, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+	}
+
+	recordFailure := func(name, kind string, err error) {
+		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
+		result.record(item)
+		failedEntries = append(failedEntries, batchBlockedEntry{name: item.Name, errMsg: item.Error})
+	}
 
 	// Group skills by RepoURL to optimize updates
 	type repoGroup struct {
@@ -206,10 +218,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				result.items = append(result.items, securityBlockedItem(t.name, "repo", err))
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &opErr) && opErr.Stage == update.StageFolders {
 				folderGoneEntries = append(folderGoneEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else if errors.As(err, &repoConflict) {
 				result.skipped++
 				conflictEntries = append(conflictEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -220,18 +232,17 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: offBranch.reason})
 			} else if errors.As(err, &statusErr) {
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
+			} else if errors.As(err, &dirtyRepo) {
+				dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: err.Error()})
 			} else {
-				if errors.As(err, &dirtyRepo) {
-					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				}
-				result.skipped++
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: updateTrackedRepoErrorMessage(t, err, uc.isProject())})
+				recordFailure(t.name, "repo", err)
 			}
 		} else if updated {
-			result.updated++
+			result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "updated"})
 		} else {
-			result.skipped++
+			result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "skipped"})
 		}
 		if auditResult != nil {
 			auditEntries = append(auditEntries, batchAuditEntryFromAuditResult(t.name, auditResult, uc.opts.skipAudit))
@@ -256,16 +267,17 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
 				progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
+				item := updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"}
 				if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
 					if uc.opts.merge {
 						mergeNames = append(mergeNames, t.name)
 					} else {
 						modifiedNames = append(modifiedNames, t.name)
-						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: modifiedSkillReason})
+						item.Error = modifiedSkillReason
 					}
 				}
 				progressBar.Increment()
-				result.skipped++
+				result.record(item)
 			}
 			continue
 		}
@@ -288,7 +300,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 					var conflict *install.MergeConflictError
 					switch {
 					case err == nil && !ok:
-						result.skipped++
+						result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 					case err == nil && res.Action == "up-to-date":
 						result.upToDate++
 					case err == nil:
@@ -344,10 +356,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			uc.noteNewUpstream(batchResult.NewUpstream)
 		}
 		if err != nil {
-			fetchFailedEntries = append(fetchFailedEntries, fetchFailedEntry(repoURL, err))
+			failure := fetchFailedEntry(repoURL, err)
+			// A second copy of a skill fetches the same repository again.
+			if !slices.Contains(fetchFailedEntries, failure) {
+				fetchFailedEntries = append(fetchFailedEntries, failure)
+			}
 			for _, t := range pathToTarget {
 				progressBar.UpdateTitle(fmt.Sprintf("Failed %s: %v", t.name, err))
-				result.skipped++
+				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: failure.errMsg})
 				progressBar.Increment()
 			}
 			continue
@@ -357,32 +373,35 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			t := pathToTarget[subdir]
 
 			if err := batchResult.Errors[subdir]; err != nil {
-				if isStaleError(err) {
+				var nested *install.NestedSkillError
+				if errors.As(err, &nested) {
+					recordRefusal(t, err)
+				} else if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 							prunedNames = append(prunedNames, t.name)
 							result.pruned++
 						} else {
-							result.skipped++
+							recordFailure(t.name, "skill", pruneErr)
 						}
 					} else {
 						staleNames = append(staleNames, t.name)
-						result.skipped++
+						result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 					}
 				} else if isSecurityError(err) {
 					result.securityFailed++
 					blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 					result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 				} else {
-					result.skipped++
+					recordFailure(t.name, "skill", err)
 				}
 			} else if res := batchResult.Results[subdir]; res != nil {
-				result.updated++
+				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
 				auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
 			} else if batchResult.Current[subdir] {
 				result.upToDate++
 			} else {
-				result.skipped++
+				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 			}
 		}
 
@@ -413,31 +432,34 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		}
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
-			if isStaleError(err) {
+			var nested *install.NestedSkillError
+			if errors.As(err, &nested) {
+				recordRefusal(t, err)
+			} else if isStaleError(err) {
 				if uc.opts.prune {
 					if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 						prunedNames = append(prunedNames, t.name)
 						result.pruned++
 					} else {
-						result.skipped++
+						recordFailure(t.name, "skill", pruneErr)
 					}
 				} else {
 					staleNames = append(staleNames, t.name)
-					result.skipped++
+					result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 				}
 			} else if isSecurityError(err) {
 				result.securityFailed++
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 			} else {
-				result.skipped++
+				recordFailure(t.name, "skill", err)
 			}
 		} else if installRes != nil && installRes.Action == "up-to-date" {
 			result.upToDate++
 		} else if updated {
-			result.updated++
+			result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "updated"})
 		} else {
-			result.skipped++
+			result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 		}
 		if installRes != nil {
 			auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, installRes))
@@ -461,7 +483,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range slices.Concat(statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries) {
+		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -484,6 +506,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			Pruned:         result.pruned,
 			Declined:       declined,
 			SecurityFailed: len(blocked),
+			Failed:         slices.ContainsFunc(result.items, func(item updateJSONItem) bool { return item.Status == "failed" }),
 			Duration:       time.Since(start),
 		})
 	} else {
@@ -536,11 +559,20 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	ui.Next(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
+	if len(refused) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be replaced", plural(len(refused), "skill")))
+	}
 	if upstreamErr != nil {
 		errs = append(errs, upstreamErr)
 	}
 	if result.securityFailed > 0 {
 		errs = append(errs, fmt.Errorf("%s blocked by security audit", plural(result.securityFailed, "update")))
+	}
+	if len(failedEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be updated", plural(len(failedEntries), "item")))
+	}
+	if len(fetchFailedEntries) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be fetched", plural(len(fetchFailedEntries), "repository")))
 	}
 	if len(statusFailedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) failed to check git status", len(statusFailedEntries)))
@@ -628,8 +660,11 @@ func pruneSkill(skillPath, name string, uc *updateContext) error {
 	if err := sourcefs.CheckMoveOut(uc.sourcePath, skillPath, uc.follow); err != nil {
 		return err
 	}
-	_, err := trash.MoveToTrash(skillPath, name, trashDir)
-	return err
+	if _, err := trash.MoveToTrash(skillPath, name, trashDir); err != nil {
+		return err
+	}
+	sourcefs.RemoveEmptyParents(uc.sourcePath, skillPath, uc.follow)
+	return nil
 }
 
 // pruneRegistry removes pruned skill entries from the metadata store.
@@ -651,7 +686,7 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 		// The config must not keep declaring a skill its source no longer has.
 		if cfg, cfgErr := config.LoadProject(uc.projectRoot); cfgErr != nil {
 			ui.Warning("Failed to update the project config after prune: %v", cfgErr)
-		} else if forgetErr := config.ForgetProjectSkills(uc.projectRoot, cfg, prunedNames); forgetErr != nil {
+		} else if forgetErr := config.ForgetProjectSkills(uc.projectRoot, cfg, prunedNames, nil); forgetErr != nil {
 			ui.Warning("Failed to update the project config after prune: %v", forgetErr)
 		}
 	}

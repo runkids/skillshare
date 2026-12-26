@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | 從 target 到 source 的逐檔 symlink |
-| `copy` | 逐檔複製 |
+| `copy` | 逐檔複製；source 中指向資料夾的連結會略過並顯示警告 |
 | `symlink` | 整個目錄的 symlink |
 | `import` | 僅限[單一檔案 extra](#single-file-extras)：在 target 檔案中加入一行 `@<source file>` |
 
@@ -344,7 +344,7 @@ skillshare extras remove app@rules --prune
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
-切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
+切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。例外是 target 資料夾本身或其上層資料夾是指向不存在位置的連結：`sync` 會保留該連結並回報錯誤，請移除連結，或還原它指向的資料夾。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
 
 ---
 
@@ -470,7 +470,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` 會把每個 `<agent>.md` 轉換成 `~/.codex/agents/<agent>.toml`，對應 frontmatter 的 `name`、`description`、`model`，並把 markdown 內文摺進 `developer_instructions`（其他 frontmatter 欄位則會被捨棄）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description`、`developer_instructions`，因此當解析出的 name、description 或 Markdown 內文為空白時，這個參考 transform 會回報清楚的錯誤。不需要另外複製一份 agents。
+`skillshare sync extras` 會把每個 `<agent>.md` 轉換成 `~/.codex/agents/<agent>.toml`，對應 frontmatter 的 `name`、`description`、`model`，並把 markdown 內文摺進 `developer_instructions`（其他 frontmatter 欄位則會被捨棄）。Claude 的模型名稱（`inherit`、`opus`、`sonnet`、`haiku`、`fable` 和 `claude-*`）不會寫入，Codex 會改用該 session 的模型。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description`、`developer_instructions`，因此當解析出的 name、description 或 Markdown 內文為空白時，這個參考 transform 會回報清楚的錯誤。不需要另外複製一份 agents。
 
 Agent targets 也可以直接使用 `extension`，不需要透過 extra。詳見 [使用 extension 轉換 agents](/docs/understand/agents#extensions)。
 

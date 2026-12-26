@@ -514,7 +514,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setStatuses((prev) => {
             const next = new Map(prev);
             const checkedAt = new Date().toISOString();
-            for (const item of items) next.set(checkKey(item), { status: 'error', checkedAt });
+            for (const item of items)
+              next.set(checkKey(item), { status: 'error', message: err.message, checkedAt });
             return next;
           });
           setChecking(false);
@@ -1444,6 +1445,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         </span>
                       ) : (
                         t('install.fromConfig.syncHint', { file: missing.file })
+                      )}
+                      {missing.warnings && (
+                        <span className="block whitespace-pre-line break-words">
+                          {missing.warnings}
+                        </span>
                       )}
                     </>
                   ) : (

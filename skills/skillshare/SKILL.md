@@ -116,8 +116,11 @@ remote dependencies with `install` without a source. For full flag details and a
 read [install.md](references/install.md) and [sync.md](references/sync.md).
 
 To use a local skills checkout in place, run `skillshare link <path> --enable`, then
-`sync`; `skillshare unlink <name>` moves only the link to trash and, in global mode,
-forgets its tracked-repository record and audit acceptances. A metadata warning means the link
+`sync`; `skillshare unlink <name>` moves only the link to trash and
+forgets the install records, audit acceptances and target overrides at or below that name.
+In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later
+`install -p` can install a declared skill again if its folder is missing, including into another folder linked
+under the same name. A metadata warning means the link
 is gone but its record may remain; resolve the metadata error before installing again. Its target stays untouched. Read
 [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) for how such links are followed.
 
@@ -138,8 +141,8 @@ Skillshare receives them unchanged. Disabling uses ignore rules; when a `✗` li
 "still disabled", another rule decides that state, so edit the file it names.
 Add `--json` to `disable` or `enable` for one JSON document with each argument's result.
 Uninstall of installed
-content uses trash. A global tracked declaration without a checkout is removed as
-metadata only, with no trash undo; see [install.md](references/install.md#uninstall)
+content uses trash. A skill or tracked repo with no folder here is removed as
+metadata only (in project mode also from `config.yaml`), with no trash undo; see [install.md](references/install.md#uninstall)
 for canonical names, occupied paths, and the limit after reconcile.
 
 ### Move skills into folders

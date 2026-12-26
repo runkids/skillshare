@@ -28,6 +28,7 @@ const target = (over: Partial<Target>): Target => ({
   include: [],
   exclude: [],
   expectedSkillCount: 0,
+  missingSkillCount: 0,
   skillsEnabled: true,
   ...over,
 });
@@ -38,12 +39,18 @@ const row = (
 ): SyncMatrixEntry => ({ skill, target: 'claude', status, reason: '', kind });
 
 describe('targetHealth', () => {
+  it('reports a replacement even when the physical count matches', () => {
+    const changed = target({ linkedCount: 1, expectedSkillCount: 1, missingSkillCount: 1 });
+    expect(targetHealth(changed)).toEqual({ state: 'pending', pending: 1 });
+  });
+
   it('counts skills and agents the next sync would add', () => {
     expect(
       targetHealth(
         target({
           linkedCount: 45,
           expectedSkillCount: 48,
+          missingSkillCount: 3,
           agentLinkedCount: 1,
           agentExpectedCount: 2,
         }),
@@ -59,7 +66,7 @@ describe('targetHealth', () => {
   });
 
   it('reads "has files" as a problem in no mode: nothing linked yet for merge, files to move for symlink', () => {
-    const states = [{}, { expectedSkillCount: 2 }, { mode: 'symlink' }].map(
+    const states = [{}, { expectedSkillCount: 2, missingSkillCount: 2 }, { mode: 'symlink' }].map(
       (over) => targetHealth(target({ status: 'has files', ...over })).state,
     );
     expect(states).toEqual(['synced', 'pending', 'migrate']);
@@ -72,6 +79,7 @@ describe('targetHealth', () => {
           skillsEnabled: false,
           status: 'not exist',
           expectedSkillCount: 9,
+          missingSkillCount: 9,
           agentExpectedCount: 1,
         }),
       ),

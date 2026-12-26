@@ -43,6 +43,7 @@ const target = (name: string, over: Partial<Target> = {}) =>
     include: [],
     exclude: [],
     expectedSkillCount: 3,
+    missingSkillCount: 0,
     skillsEnabled: true,
     ...over,
   }) as Target;

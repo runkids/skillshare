@@ -222,10 +222,13 @@ func cmdAudit(args []string) (err error) {
 		opts.Format = formatText
 	}
 	if opts.InitRules {
-		if mode == modeProject {
-			return initAuditRules(audit.ProjectAuditRulesPath(cwd))
-		}
-		return initAuditRules(audit.GlobalAuditRulesPath())
+		path := auditRulesPathForMode(mode, cwd)
+		err := initAuditRules(path)
+		writeAuditRulesLog(mode, cwd, start, map[string]any{
+			"action": "init",
+			"scope":  auditRulesScopeLabel(mode),
+		}, err)
+		return err
 	}
 
 	var (
@@ -488,6 +491,7 @@ func parseAuditArgs(args []string) (auditOptions, bool, error) {
 type auditSkillRef struct {
 	name string
 	path string
+	rel  string
 }
 
 func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]auditSkillRef, error) {
@@ -505,7 +509,7 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 			continue
 		}
 		seen[d.SourcePath] = true
-		skillPaths = append(skillPaths, auditSkillRef{d.FlatName, d.SourcePath})
+		skillPaths = append(skillPaths, auditSkillRef{d.FlatName, d.SourcePath, filepath.ToSlash(d.RelPath)})
 	}
 
 	entries, _ := sourcewalk.ReadDir(sourcePath, walk)
@@ -517,7 +521,7 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 		p := filepath.Join(sourcePath, e.Name())
 		if !seen[p] {
 			seen[p] = true
-			skillPaths = append(skillPaths, auditSkillRef{e.Name(), p})
+			skillPaths = append(skillPaths, auditSkillRef{e.Name(), p, e.Name()})
 		}
 	}
 
@@ -586,7 +590,7 @@ func collectInstalledAgentPaths(agentsSourcePath string) ([]auditSkillRef, error
 	var agentPaths []auditSkillRef
 	// Audit scans ALL agents including disabled ones — security risks don't respect .agentignore.
 	for _, d := range discovered {
-		agentPaths = append(agentPaths, auditSkillRef{name: d.FlatName, path: d.AbsPath})
+		agentPaths = append(agentPaths, auditSkillRef{name: d.FlatName, path: d.AbsPath, rel: filepath.ToSlash(d.RelPath)})
 	}
 	return agentPaths, nil
 }
@@ -757,6 +761,35 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	return results, summary, nil
 }
 
+type auditGroupFilter struct {
+	prefix string // normalized group path without trailing separators
+	exact  bool   // true when the caller typed a path separator (/ or \)
+}
+
+// normalizeAuditGroup parses a --group filter, stripping trailing path
+// separators while keeping leading and interior separators intact so invalid
+// paths do not match real folders.
+func normalizeAuditGroup(group string) auditGroupFilter {
+	hasSep := strings.ContainsAny(group, `/\`)
+	group = strings.ReplaceAll(group, `\`, "/")
+	group = strings.TrimRight(group, "/")
+	return auditGroupFilter{prefix: group, exact: hasSep}
+}
+
+func (f auditGroupFilter) matches(sp auditSkillRef) bool {
+	if f.prefix == "" {
+		return false
+	}
+	if strings.HasPrefix(sp.rel, f.prefix+"/") {
+		return true
+	}
+	// Preserve legacy flat-prefix matching when no path separator was typed.
+	if !f.exact {
+		return strings.HasPrefix(sp.name, f.prefix+utils.NestedSeparator)
+	}
+	return false
+}
+
 func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, mode, projectRoot, threshold string, kind resourceKindFilter, opts auditOptions, reg *audit.Registry) ([]*audit.Result, auditRunSummary, error) {
 	jsonOutput := opts.isStructured()
 	base := auditRunSummary{
@@ -779,6 +812,12 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	for _, n := range names {
 		nameSet[n] = true
 	}
+	normGroups := make([]auditGroupFilter, 0, len(groups))
+	for _, g := range groups {
+		if ng := normalizeAuditGroup(g); ng.prefix != "" {
+			normGroups = append(normGroups, ng)
+		}
+	}
 
 	// Filter skills by names and groups.
 	seen := make(map[string]bool)
@@ -797,9 +836,9 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 			continue
 		}
 
-		// Group match: flat name starts with group+"__".
-		for _, g := range groups {
-			if strings.HasPrefix(sp.name, g+"__") {
+		// Group match: source-relative path prefix (or legacy flat nested name).
+		for _, g := range normGroups {
+			if g.matches(sp) {
 				if !seen[sp.path] {
 					seen[sp.path] = true
 					matched = append(matched, sp)

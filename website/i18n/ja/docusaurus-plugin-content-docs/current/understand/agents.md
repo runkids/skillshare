@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます。
+孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます（[Source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）。
 
 ### extension を使った Agent の変換 {#extensions}
 
