@@ -402,26 +402,34 @@ func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, w
 	return targets, nil
 }
 
-// withoutCovered drops the targets that move with a whole folder also selected.
-// It compares real paths, so a skill reached through a link inside the folder
-// is not taken for one in it. A declaration stays: only its record is removed.
+// withoutCovered drops the targets that move with another selected folder. It
+// compares folders on disk, so other spellings match, and follows links, so a
+// skill reached through a link inside the folder is not taken for one in it.
+// A link or a declaration moves nothing below it, and a declaration stays: only
+// its record is removed.
 func withoutCovered(targets []*uninstallTarget) []*uninstallTarget {
-	sep := string(filepath.Separator)
-	var folders []*uninstallTarget
+	var folders []os.FileInfo
 	for _, t := range targets {
-		if t.wholeFolder {
-			folders = append(folders, t)
+		if info, err := os.Lstat(t.path); err == nil && !t.declaration && !utils.IsSymlinkOrJunction(t.path) {
+			folders = append(folders, info)
 		}
 	}
-	if len(folders) == 0 {
-		return targets
-	}
-	return slices.DeleteFunc(targets, func(t *uninstallTarget) bool {
-		path := utils.ResolveSymlink(t.path) + sep
-		return !t.declaration && slices.ContainsFunc(folders, func(folder *uninstallTarget) bool {
-			return t != folder && utils.PathHasPrefix(path, utils.ResolveSymlink(folder.path)+sep)
-		})
-	})
+	return slices.SortedStableFunc(slices.Values(slices.DeleteFunc(targets, func(t *uninstallTarget) bool {
+		if t.declaration {
+			return false
+		}
+		for dir := utils.ResolveSymlink(filepath.Dir(t.path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
+				return true
+			}
+		}
+		return false
+	})), deepestFirst)
+}
+
+// deepestFirst moves a skill inside a followed link before the link it goes through.
+func deepestFirst(a, b *uninstallTarget) int {
+	return strings.Count(b.path, string(filepath.Separator)) - strings.Count(a.path, string(filepath.Separator))
 }
 
 // resolveNestedSkillDir searches for a skill directory by basename within
@@ -718,9 +726,9 @@ func uninstallOpNames(args []string) []string {
 	return names
 }
 
-func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun bool, start time.Time, cmdErr error) {
+func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun, incomplete bool, start time.Time, cmdErr error) {
 	status := statusFromErr(cmdErr)
-	if succeeded > 0 && succeeded < len(names) {
+	if succeeded > 0 && incomplete {
 		status = "partial"
 	}
 	e := oplog.NewEntry("uninstall", status, time.Since(start))

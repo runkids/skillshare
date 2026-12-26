@@ -524,7 +524,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if opts.dryRun {
 		if opts.jsonOutput {
 			dryRunNames, records := uninstallNames(targets)
-			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, start, nil)
+			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, false, start, nil)
 			return jsonResult(dryRunNames, records, resolveWarnings, preflightSkipped, true, nil)
 		}
 		names := make([]string, len(targets))
@@ -659,11 +659,12 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
+	incomplete := len(failed) > 0 || preflightSkipped > 0 || len(resolveWarnings) > 0
 	opNames, removed := uninstallOpNames(rawArgs), len(succeeded)
-	if len(failed)+preflightSkipped+len(resolveWarnings) == 0 && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
+	if !incomplete && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
 		removed = max(removed, len(opNames)) // one folder can cover several names
 	}
-	logUninstallOp(mode.configPath, opNames, removed, records, false, start, finalErr)
+	logUninstallOp(mode.configPath, opNames, removed, records, false, incomplete, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)

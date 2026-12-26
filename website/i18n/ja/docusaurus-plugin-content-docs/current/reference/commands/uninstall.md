@@ -165,6 +165,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # 重複は自動的に排除される
 skillshare uninstall frontend/hooks -G frontend --force  # hooks は 1 回だけ削除される
+skillshare uninstall frontend frontend/hooks --force  # hooks を含む frontend を 1 回だけ削除
 ```
 
 ## プラグインバンドルの Skill

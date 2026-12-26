@@ -557,6 +557,16 @@ func TestRestore_RefusesFolderReplacedByInit(t *testing.T) {
 	}
 }
 
+func TestMoveToTrash_MissingSource(t *testing.T) {
+	base := t.TempDir()
+	if _, err := MoveToTrash(filepath.Join(base, "missing"), "missing", base); err == nil {
+		t.Fatal("expected missing source error")
+	}
+	if entries := List(base); len(entries) != 0 {
+		t.Fatalf("unexpected trash: %v", entries)
+	}
+}
+
 // Regression for #1984: names hold local time but were read as UTC, so west of
 // UTC an item looked hours older and was removed for good too early.
 func TestCleanup_ReadsNamesAsLocalTime(t *testing.T) {
