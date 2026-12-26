@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/testutil"
 )
 
 func TestCheckGitStatus_WarnsOnNestedGitRepos(t *testing.T) {
@@ -58,5 +59,22 @@ func TestCheckGitStatus_WarnsOnNestedGitRepos(t *testing.T) {
 	}
 	if len(result.checks[0].Suggestions) == 0 {
 		t.Errorf("expected remediation suggestion for nested git repo, got none")
+	}
+}
+
+// The hint is copied into a shell, so a folder name must not run there.
+func TestCheckGitStatus_QuotesNestedRepoInHint(t *testing.T) {
+	source := t.TempDir()
+	testutil.RunGit(t, source, "init")
+	vendor := filepath.Join(source, "a $(b)")
+	if err := os.MkdirAll(vendor, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, vendor, "init")
+
+	_, _, _, _, suggestions := gitSourceStatus(&config.Config{Source: source})
+
+	if want := "mv '" + filepath.Join(vendor, ".git") + "' "; len(suggestions) != 1 || !strings.Contains(suggestions[0], want) {
+		t.Fatalf("suggestions = %q, want %q", suggestions, want)
 	}
 }
