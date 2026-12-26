@@ -14,7 +14,7 @@ skillshare status --json   # JSON output (global and project)
 
 Project mode output includes: source path, targets with sync mode, remote skills list.
 
-**Sync drift detection:** Warns when targets have fewer linked skills than source (merge mode). Example: `⚠ claude: 3 skill(s) not synced (12/15 linked)`. Run `skillshare sync` to fix.
+**Sync drift detection:** Warns when a skill a target should have is not in place yet (merge and copy modes). Example: `! 3 skills not synced — run skillshare sync`. Run `skillshare sync` to fix.
 
 **Filter warnings:** `status` also reports an include filter that matches nothing and an exclude filter that removes everything the include selects, for skills and agents. In `--json` they appear as `filter_warnings` on each entry in `targets` and `agents.targets`. An include list with an exclude made only of `*` is invalid config that sync skips; status reports it as `invalid config, sync skips this target: ...`.
 

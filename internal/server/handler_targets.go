@@ -30,6 +30,7 @@ type targetItem struct {
 	LocalCount                  int      `json:"localCount"`
 	Include                     []string `json:"include"`
 	Exclude                     []string `json:"exclude"`
+	MissingSkillCount           int      `json:"missingSkillCount"`
 	ExpectedSkillCount          int      `json:"expectedSkillCount"`
 	SkippedSkillCount           int      `json:"skippedSkillCount,omitempty"`
 	NamingSkippedSkillCount     int      `json:"namingSkippedSkillCount,omitempty"`
@@ -153,6 +154,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				item.ExpectedSkillCount = len(resolution.Skills)
+				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore))
 				item.SkippedSkillCount = resolution.SkippedCount
 				item.NamingSkippedSkillCount = resolution.NamingSkippedCount
 				item.SelectionSkippedSkillCount = len(resolution.SelectionWarnings)

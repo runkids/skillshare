@@ -59,6 +59,7 @@ function target(name: string, status: string): Target {
     include: [],
     exclude: [],
     expectedSkillCount: 3,
+    missingSkillCount: 0,
   } as Target;
 }
 
@@ -104,6 +105,15 @@ describe('DashboardPage', () => {
     vi.mocked(hooksApi.list).mockResolvedValue({
       source: { entries: { lint: { bindings: {} }, fmt: { bindings: {} } } },
     } as unknown as HookInventory);
+  });
+
+  it('shows pending replacements even when the linked count matches', async () => {
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [{ ...target('codex', 'merged'), missingSkillCount: 1 }],
+      sourceSkillCount: 3,
+    } as Awaited<ReturnType<typeof api.listTargets>>);
+    renderPage();
+    expect((await screen.findAllByText('1 pending')).length).toBeGreaterThan(0);
   });
 
   describe('updating a tracked repo', () => {

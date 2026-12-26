@@ -322,7 +322,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target이 source보다 linked skill 수가 적음 (예: 새 skill 설치 후):
+Target에 있어야 할 skill이 아직 배치되지 않음 (예: 새 skill 설치 후):
 
 ```bash
 skillshare sync
