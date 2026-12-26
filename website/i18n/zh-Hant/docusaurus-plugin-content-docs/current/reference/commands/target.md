@@ -85,6 +85,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 skillshare target remove cursor           # 移除單一 target
 skillshare target remove --all            # 移除所有 targets
 skillshare target remove cursor --dry-run # 預覽
+skillshare target remove cursor --force   # source 資料夾已經永久消失
 ```
 
 **執行內容：**
@@ -94,6 +95,10 @@ skillshare target remove cursor --dry-run # 預覽
    - **Merge 模式：** 只移除指向 source 的 symlinks（依路徑前綴判斷），將每個 skill 以真實檔案複製回去。本機（非 symlink）的 skills 會被保留。
    - **Copy 模式：** 移除 `.skillshare-manifest.json`。受管理的複本與本機 skills 會保留為一般目錄。
 3. 從設定中移除該 target
+
+如果第 2 步無法複製某個 skill，連結和該 target 都會保留，指令會以錯誤結束。使用 `--all` 時，沒有失敗的 target 仍會被移除。
+
+如果 source 資料夾無法使用（例如所在的磁碟沒有連接），就無法複製回任何 skill。連結到它的 target 會保留連結和設定，指令會以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製任何 skill 的情況下移除連結和該 target。
 
 如果還有其他 target 寫入同一個 skills 資料夾（例如 `codex` 和 `universal` 都用 `~/.agents/skills`），會略過第 2 步：skills 仍為那個 target 保持連結，只有被移除的 target 從設定中拿掉。
 
@@ -317,6 +322,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | 移除所有 targets |
 | `--dry-run, -n` | 預覽而不做任何變更 |
+| `--force, -f` | 即使 source 資料夾無法使用也移除該 target；不會複製回任何 skill |
 
 ### target list
 

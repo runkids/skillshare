@@ -13,8 +13,6 @@ cmd/skillshare/extras_init.go	extrasInitGlobal	os.MkdirAll	sourceDir	extras
 cmd/skillshare/extras_init.go	extrasInitProject	os.MkdirAll	sourceDir	extras
 cmd/skillshare/extras_remove.go	cleanEmptyExtrasDir	os.Remove	dir	extras
 cmd/skillshare/extras_remove.go	cleanEmptyExtrasDirQuiet	os.Remove	dir	extras
-cmd/skillshare/helpers.go	copyDir	os.MkdirAll	dstPath	source-unmigrated
-cmd/skillshare/helpers.go	copyFile	os.OpenFile	dst	source-unmigrated
 cmd/skillshare/helpers.go	removeEmptyDir	os.Remove	dir	extras
 cmd/skillshare/init_apply.go	applyInitPlan	os.MkdirAll	dir	source-root
 cmd/skillshare/init_project.go	createProjectTargetDirs	os.MkdirAll	absPath	target
@@ -31,8 +29,6 @@ cmd/skillshare/new.go	cmdNew	os.WriteFile	gitkeep	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	skillFile	source-unmigrated
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	tsDir	backup
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	version.Dir	backup
-cmd/skillshare/target.go	unlinkMergeMode	os.Remove	skillPath	target
-cmd/skillshare/target.go	unlinkSymlinkMode	os.Remove	targetPath	target
 cmd/skillshare/target_project.go	targetAddProject	os.MkdirAll	absPath	target
 cmd/skillshare/ui.go	clearCurrentUIStateIfMatches	os.Remove	currentUIStateFile()	config
 cmd/skillshare/ui.go	openUILog	os.MkdirAll	dir	config
@@ -426,8 +422,12 @@ internal/sync/copy.go	copySkillToTarget	os.Rename	staged, dst	target
 internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
 internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
 internal/sync/detach_target.go	<package>	os.Remove	<ref>	target
-internal/sync/detach_target.go	copySkillDir	os.MkdirAll	dstPath	target
-internal/sync/detach_target.go	copySkillDir	os.OpenFile	dstPath	target
+internal/sync/detach_target.go	RestoreFolderLink	os.MkdirTemp	filepath.Dir(targetPath)	tmp
+internal/sync/detach_target.go	RestoreFolderLink	os.RemoveAll	stage	tmp
+internal/sync/detach_target.go	RestoreFolderLink	os.Rename	staged, targetPath	target
+internal/sync/detach_target.go	unlinkMergeSymlinks	os.MkdirTemp	targetPath	tmp
+internal/sync/detach_target.go	unlinkMergeSymlinks	os.RemoveAll	stage	tmp
+internal/sync/detach_target.go	unlinkMergeSymlinks	os.Rename	staged, skillPath	target
 internal/sync/extension.go	runExtensionFile	os.MkdirAll	filepath.Dir(tgtFile)	target
 internal/sync/extension.go	runExtensionFile	os.WriteFile	tgtFile	target
 internal/sync/extras.go	CollectExtraFiles	os.MkdirAll	filepath.Dir(destPath)	extras
@@ -560,7 +560,7 @@ internal/testutil/testutil.go	(*Sandbox).WriteProjectConfig	os.WriteFile	path	te
 internal/testutil/testutil.go	NewSandbox	os.MkdirAll	dir	test-helper
 internal/trash/trash.go	Delete	os.Remove	MetadataFile(entryPath)	trash
 internal/trash/trash.go	Delete	os.RemoveAll	entryPath	trash
-internal/trash/trash.go	MoveAgentToTrash	os.MkdirAll	trashDir	trash
+internal/trash/trash.go	MoveAgentToTrash	os.Mkdir	trashDir	trash
 internal/trash/trash.go	MoveAgentToTrash	os.Remove	agentFile	agents
 internal/trash/trash.go	MoveAgentToTrash	os.Remove	metaFile	agents
 internal/trash/trash.go	MoveAgentToTrash	os.Rename	agentFile, destFile	agents
@@ -574,12 +574,12 @@ internal/trash/trash.go	RestoreAgent	os.RemoveAll	entry.Path	trash
 internal/trash/trash.go	RestoreAgent	os.Rename	srcPath, destPath	agents
 internal/trash/trash.go	RestoreAgent	os.WriteFile	destPath	agents
 internal/trash/trash.go	cleanEmptyParents	os.Remove	dir	trash
-internal/trash/trash.go	copyDir	os.MkdirAll	dst	source-unmigrated
+internal/trash/trash.go	copyDir	os.Mkdir	dst	source-unmigrated
 internal/trash/trash.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/trash/trash.go	moveLink	os.Remove	dst	source-unmigrated
 internal/trash/trash.go	moveLink	os.Remove	src	source-checked
-internal/trash/trash.go	moveToTrash	os.MkdirAll	filepath.Dir(trashPath)	trash
 internal/trash/trash.go	moveToTrash	os.RemoveAll	srcPath	source-checked
+internal/trash/trash.go	nextTrashPath	os.MkdirAll	filepath.Dir(trashPath)	trash
 internal/trash/trash.go	recreateLink	os.Symlink	target, dst	source-unmigrated
 internal/trash/trash.go	restore	os.RemoveAll	entry.Path	trash
 internal/uidist/uidist.go	ClearCache	os.RemoveAll	dir	config
