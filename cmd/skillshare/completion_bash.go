@@ -249,7 +249,7 @@ _skillshare() {
                 case "${subcmd}" in
                     skills|agents)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "list restore delete empty ${trash_flags} ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "list restore delete empty --force -f --no-tui --help -h ${global_flags}" -- "${cur}"))
                             return
                         fi
                         ;;

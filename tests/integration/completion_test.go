@@ -65,6 +65,26 @@ func TestCompletion_ProjectLocalize_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_Trash_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {`trash_subcmds="skills agents `, `trash_flags="--all --force -f `},
+		"zsh":        {"'skills:Trashed skills (default)'", "'--force[Empty without asking]'"},
+		"fish":       {"__fish_skillshare_using_command trash' -a skills", "__fish_skillshare_using_command trash' -l force -s f"},
+		"powershell": {"@{ Name = 'skills'; Desc = 'Trashed skills (default)' }", "'trash' = '--all', '--force', '-f'"},
+		"nushell":    {`{ value: "skills", description: "Trashed skills (default)" }`, "--force(-f)              # Empty without asking"},
+	} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			for _, w := range want {
+				result.AssertOutputContains(t, w)
+			}
+		})
+	}
+}
+
 func TestCompletion_PluginUnimport_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

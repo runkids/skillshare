@@ -629,7 +629,7 @@ func RestoreAgent(entry *TrashEntry, destDir string) error {
 	// Only files are restored below, so its subfolders would be lost.
 	for _, e := range entries {
 		if e.IsDir() || e.Name() == "SKILL.md" {
-			return fmt.Errorf("'%s' is a skill from a source folder named agents, not an agent; copy it back by hand from %s", entry.Name, entry.Path)
+			return fmt.Errorf("'%s' is a skill, not an agent; copy it back by hand from %s", entry.Name, entry.Path)
 		}
 	}
 

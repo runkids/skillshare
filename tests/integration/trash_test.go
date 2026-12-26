@@ -391,6 +391,7 @@ func TestTrash_All_RefusesANamedKindToo(t *testing.T) {
 		{"trash", "agents", "empty", "--all", "--force"},
 		{"trash", "skills", "--all", "empty", "--force"},
 		{"trash", "agents", "--all", "delete", "notes"},
+		{"trash", "agents", "--all", "rm", "notes"},
 		{"trash", "agents", "--all", "restore", "notes"},
 	} {
 		result := sb.RunCLI(args...)

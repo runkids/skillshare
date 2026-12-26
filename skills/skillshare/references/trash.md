@@ -39,7 +39,7 @@ Use `-p` or `-g` to select scope explicitly when both configurations exist.
 ## Behavior
 
 - **7-day TTL**: Items auto-expire after 7 days
-- **Restore**: Copies skill/agent back to source directory with its install source (remote stays remote); run `skillshare sync` / `skillshare sync agents` afterward. Entries under `replaced-by-init/<tool>/` (tool folders `init` replaced with links) are refused: copy them back from the trash folder by hand
+- **Restore**: Copies skill/agent back to source directory with its install source (remote stays remote); run `skillshare sync` / `skillshare sync agents` afterward. Entries under `replaced-by-init/<tool>/` (tool folders `init` replaced with links) are refused: copy them back from the trash folder by hand. The same goes for a skill from a source folder named `agents`, which is trashed among the agents
 - **Empty**: Asks for confirmation (`y/yes`); `--force` skips it
 - **List output**: Shows name, size, and age (minutes/hours/days)
 

@@ -594,8 +594,12 @@ func TestRestoreAgent_RefusesASkill(t *testing.T) {
 			if err := os.WriteFile(kept, []byte("x"), 0644); err != nil {
 				t.Fatal(err)
 			}
-			if err := RestoreAgent(&TrashEntry{Name: "foo", Path: trashed}, t.TempDir()); err == nil {
+			dest := t.TempDir()
+			if err := RestoreAgent(&TrashEntry{Name: "group/foo", Path: trashed}, dest); err == nil {
 				t.Error("expected the skill to be refused")
+			}
+			if left, _ := os.ReadDir(dest); len(left) != 0 {
+				t.Errorf("a refused restore left %v in the agents source", left)
 			}
 			if _, err := os.Stat(kept); err != nil {
 				t.Errorf("the trashed file should still be there: %v", err)
