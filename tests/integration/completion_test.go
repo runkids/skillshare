@@ -755,7 +755,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "force", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -770,10 +770,10 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			tokens := strings.FieldsFunc(block, func(r rune) bool {
 				return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-')
 			})
-			for _, short := range []string{"n", "h", "g"} {
-				found := slices.Contains(tokens, "-"+short)
+			for _, short := range []string{"n", "f", "h", "g"} {
+				found := slices.Contains(tokens, "-"+short) || shell == "nushell" && strings.Contains(block, "(-"+short+")")
 				if shell == "fish" {
-					found = strings.Contains(block, "-s "+short+"\n")
+					found = strings.Contains(block, "-s "+short+"\n") || strings.Contains(block, "-s "+short+" ")
 				}
 				if !found {
 					t.Errorf("project completions missing short flag -%s", short)

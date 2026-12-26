@@ -371,8 +371,8 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
 		source := s.skillsSource()
-		if r.URL.Query().Get("force") != "true" && ssync.LinksToUnavailableSource(sc.Path, source) {
-			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+source, map[string]string{"path": source})
+		if missing := strings.Join(ssync.UnavailableSources(sc.Path, source), ", "); missing != "" && r.URL.Query().Get("force") != "true" {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+missing, map[string]string{"path": missing})
 			return
 		}
 		kept := ssync.ManagedCopies(sc.Path)

@@ -20,7 +20,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add` 需要一个已存在的文件夹和至少一个 Target。其他命令接受项目的有效名称（自定义名称或文件夹 basename）或其根路径。要明确选择根路径，请在相对路径前加上 `./` 或 `../`。如果一个不带前缀的参数同时匹配某个项目的名称和另一个项目的根路径，命令会报告这两个候选项，而不会替你选择其中一个。符号链接别名会保持为独立的注册项。
@@ -43,6 +43,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 为 `machine-local`，也保存到 `config.yaml`。remove：同时移除本机所覆盖项目在 `config.yaml` 中的副本 |
 | `--sync` | add, edit | 保存后同步该项目的 Skill、Agent 和 extras；不启用 force |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 预览，不写入也不提示确认 |
+| `--force`, `-f` | edit, remove | 即使 source 文件夹无法使用，也移除 merge 模式的 Skill 链接；不会复制回其中的 Skill |
 | `--yes` | remove, share | 跳过确认；非预览状态下以 JSON 输出移除时必须提供。share 只在 `config.yaml` 中已有该项目的不同设置时才会询问 |
 | `--json` | all | 结构化输出；同时也请检查进程退出码 |
 | `--global`, `-g` | all | 显式指定全局范围（也是本命令的默认值） |
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 移除会从项目所在的位置删除它。从 `config.yaml` 移除项目，会使所有使用该文件的机器都失去该项目，确认提示中也会说明这一点。如果本机覆盖了 `config.yaml` 中的项目，移除只会删除本机的副本：`config.yaml` 中的版本重新生效，JSON 结果会在 `remaining` 中报告。加上 `--shared` 则两者都移除。
 
 移除时会先分离 Skill，再删除项目。整个文件夹的链接会被删除；merge 模式的链接在 Source 内容仍存在时会变成本地副本；copy 模式的文件会保留，只删除其 manifest。仍被某个存续且启用的 Target 拥有的路径会被保留。
+
+在 merge 模式下，如果 source 文件夹，或用 [`link`](/docs/reference/commands/link) 加入的文件夹无法使用（例如所在的磁盘没有连接），就无法复制回其中的 Skill。此时移除不会做任何更改，并以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 Skill 的情况下移除链接和该项目。
 
 移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
 

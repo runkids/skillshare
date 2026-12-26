@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -206,5 +208,128 @@ func TestServiceEdit_SharedAnchorReportsAliases(t *testing.T) {
 	}
 	if !reflect.DeepEqual(loaded.Projects, result.Expanded.Projects) {
 		t.Fatal("persisted view disagrees with candidate")
+	}
+}
+
+// serviceGoneSource links a skill into both of the project's folders, then takes
+// the source away, as an unplugged drive does. It returns the two links.
+func serviceGoneSource(t *testing.T, cfg *config.Config) []string {
+	t.Helper()
+	skill := filepath.Join(cfg.Source, "alpha")
+	if err := os.MkdirAll(skill, 0755); err != nil {
+		t.Fatal(err)
+	}
+	var links []string
+	for _, manifest := range serviceTargetManifests(t, cfg) {
+		link := filepath.Join(filepath.Dir(manifest), "alpha")
+		if err := os.Symlink(skill, link); err != nil {
+			t.Fatal(err)
+		}
+		links = append(links, link)
+	}
+	if err := os.Rename(cfg.Source, cfg.Source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	return links
+}
+
+func TestService_SourceUnavailableKeepsLinks(t *testing.T) {
+	for _, action := range []string{"remove", "drop", "disable"} {
+		t.Run(action, func(t *testing.T) {
+			s, cfg, path, root, original := serviceFixture(t)
+			links := serviceGoneSource(t, cfg)
+			run := func(dryRun, force bool) (Result, error) {
+				next := cfg.Projects[root]
+				switch action {
+				case "remove":
+					return s.Remove(root, RemoveOptions{DryRun: dryRun, Force: force})
+				case "drop":
+					next.Targets = []string{"codex"}
+				case "disable":
+					next.Skills = nil
+				}
+				return s.Put(root, next, PutOptions{Detach: true, DryRun: dryRun, Force: force})
+			}
+
+			for _, dryRun := range []bool{true, false} {
+				if _, err := run(dryRun, false); !errors.Is(err, ssync.ErrSourceUnavailable) {
+					t.Fatalf("dryRun=%v: want ErrSourceUnavailable, got %v", dryRun, err)
+				}
+			}
+			for _, link := range links {
+				if _, err := os.Readlink(link); err != nil {
+					t.Errorf("a refused change removed a link: %v", err)
+				}
+			}
+			if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
+				t.Error("a refused change was saved")
+			}
+
+			result, err := run(false, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Warnings) == 0 || !strings.Contains(result.Warnings[0], "the skills there are not copied back") {
+				t.Errorf("force did not say that nothing was copied back: %q", result.Warnings)
+			}
+			left := 0
+			for _, link := range links {
+				if _, err := os.Lstat(link); err == nil {
+					left++
+				}
+			}
+			if want := map[string]int{"remove": 0, "drop": 1, "disable": 0}[action]; left != want {
+				t.Errorf("force left %d links, want %d", left, want)
+			}
+		})
+	}
+}
+
+// One folder that cannot be copied back stops the change before the other
+// folder, which has nothing to lose, is touched.
+func TestService_SourceUnavailableChangesNoOtherFolder(t *testing.T) {
+	s, cfg, _, root, _ := serviceFixture(t)
+	links := serviceGoneSource(t, cfg)
+	slices.Sort(links) // .agents (codex) before .claude; claude detaches first
+	if err := os.Remove(links[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Remove(root, RemoveOptions{}); !errors.Is(err, ssync.ErrSourceUnavailable) {
+		t.Fatalf("want ErrSourceUnavailable, got %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(filepath.Dir(links[1]), ssync.ManifestFile)); err != nil {
+		t.Errorf("a refused removal changed the other folder: %v", err)
+	}
+}
+
+// Nothing is lost here, so a missing source does not matter: a whole-folder link
+// is never copied back, and copies and manifests need no source.
+func TestService_SourceUnavailableWithoutSkillLinks(t *testing.T) {
+	for _, state := range []string{"folder link", "copies"} {
+		t.Run(state, func(t *testing.T) {
+			s, cfg, _, root, _ := serviceFixture(t)
+			for _, target := range cfg.Targets {
+				dir := target.SkillsConfig().Path
+				if state == "copies" {
+					if err := os.MkdirAll(filepath.Join(dir, "alpha"), 0755); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				if err := os.MkdirAll(filepath.Dir(dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(cfg.Source, dir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Remove(cfg.Source); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Remove(root, RemoveOptions{}); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

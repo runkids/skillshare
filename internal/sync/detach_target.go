@@ -111,8 +111,8 @@ func HasNonDotEntries(path string) bool {
 	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 }
 
-// ErrSourceUnavailable refuses a removal that could not copy any skill back.
-var ErrSourceUnavailable = errors.New("nothing was removed: the source folder is not available, so its skills cannot be copied back")
+// ErrSourceUnavailable refuses a removal that could not copy every skill back.
+var ErrSourceUnavailable = errors.New("nothing was removed: a source folder is not available, so its skills cannot be copied back")
 
 // SourceUnavailable reports that the source is missing or cannot be read, as
 // when the drive or network share it is on is not connected.
@@ -126,18 +126,72 @@ func SourceUnavailable(sourcePath string) bool {
 	return err != nil && err != io.EOF // io.EOF: an empty folder
 }
 
-// LinksToUnavailableSource reports that targetPath, or a link in it, leads into
-// a source that is not available: removing the target would only delete links.
-func LinksToUnavailableSource(targetPath, sourcePath string) bool {
-	if !SourceUnavailable(sourcePath) {
-		return false
-	}
+// UnavailableSources lists the source folders that are not available and that
+// targetPath, or a link in it, leads into: the source itself, or a folder linked
+// into it, as `skillshare link` does. Removing the target would delete those
+// links without leaving a copy.
+func UnavailableSources(targetPath, sourcePath string) []string {
 	report, err := DetachSkillsTarget(targetPath, DetachOptions{Source: sourcePath, DryRun: true})
-	return err == nil && slices.ContainsFunc(report.Removed, func(p string) bool { return filepath.Base(p) != ManifestFile })
+	if err != nil {
+		return nil
+	}
+	links := slices.DeleteFunc(report.Removed, func(p string) bool {
+		return filepath.Base(p) == ManifestFile || slices.Contains(report.CopiedBack, p)
+	})
+	if len(links) > 0 && SourceUnavailable(sourcePath) {
+		return []string{sourcePath}
+	}
+	if ClassifyTargetRoot(targetPath, sourcePath) == TargetRootSourceLink {
+		return brokenSourceLinks(sourcePath)
+	}
+	var found []string
+	for _, link := range links {
+		folder := linkedSourceFolder(link, sourcePath)
+		if folder != "" && !slices.Contains(found, folder) && SourceUnavailable(folder) {
+			found = append(found, folder)
+		}
+	}
+	return found
 }
 
-// RestoreFolderLink replaces a target's source link with an independent copy, or
-// only removes it when the source is unavailable; see LinksToUnavailableSource.
+// brokenSourceLinks lists the links directly under the source that lead nowhere.
+func brokenSourceLinks(sourcePath string) []string {
+	entries, _ := os.ReadDir(sourcePath)
+	var broken []string
+	for _, entry := range entries {
+		path := filepath.Join(sourcePath, entry.Name())
+		if _, err := os.Stat(path); err != nil && utils.IsSymlinkOrJunction(path) {
+			broken = append(broken, path)
+		}
+	}
+	return broken
+}
+
+// linkedSourceFolder returns the link directly under the source that link, a
+// target's skill link, leads through; "" when it leads through none.
+func linkedSourceFolder(link, sourcePath string) string {
+	dest, err := utils.ResolveLinkTarget(link)
+	if err != nil {
+		return ""
+	}
+	absSource, err := filepath.Abs(sourcePath)
+	if err != nil {
+		return ""
+	}
+	rel, err := filepath.Rel(absSource, dest)
+	if err != nil || rel == "." {
+		return ""
+	}
+	first, _, _ := strings.Cut(rel, string(filepath.Separator))
+	if folder := filepath.Join(sourcePath, first); utils.IsSymlinkOrJunction(folder) {
+		return folder
+	}
+	return ""
+}
+
+// RestoreFolderLink replaces a target's source link with an independent copy
+// without what is not available, or only removes it when that is the whole
+// source; see UnavailableSources.
 func RestoreFolderLink(targetPath, sourcePath string) error {
 	if SourceUnavailable(sourcePath) {
 		return removeTargetPath(targetPath)
@@ -148,7 +202,11 @@ func RestoreFolderLink(targetPath, sourcePath string) error {
 	}
 	defer os.RemoveAll(stage)
 	staged := filepath.Join(stage, "skills")
-	if err := copyDirectory(sourcePath, staged); err != nil {
+	var skip []string
+	for _, path := range brokenSourceLinks(sourcePath) {
+		skip = append(skip, filepath.Base(path))
+	}
+	if err := copyDirectoryWithState(sourcePath, staged, map[string]bool{}, &copyDirectoryOpts{Skip: skip}); err != nil {
 		return fmt.Errorf("failed to copy skills from %s to %s; the link is unchanged: %w", sourcePath, targetPath, err)
 	}
 	if err := removeTargetPath(targetPath); err != nil {

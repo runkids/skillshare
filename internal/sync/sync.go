@@ -442,7 +442,8 @@ func copyDirectory(src, dst string) error {
 
 // copyDirectoryOpts controls behavior of copyDirectoryWithState.
 type copyDirectoryOpts struct {
-	SkipGit bool // skip .git directories
+	SkipGit bool     // skip .git directories
+	Skip    []string // names directly under src to leave out
 	Ignore  *skillignore.Matcher
 
 	// relPrefix is the skill-root-relative path of src when the walk re-roots
@@ -508,6 +509,10 @@ func copyDirectoryWithState(src, dst string, active map[string]bool, opts *copyD
 		}
 		if relPrefix != "" {
 			ignoreRel = strings.TrimSuffix(relPrefix+"/"+ignoreRel, "/")
+		}
+
+		if opts != nil && slices.Contains(opts.Skip, ignoreRel) {
+			return nil // a link, so there is nothing below to skip
 		}
 
 		if info.IsDir() {

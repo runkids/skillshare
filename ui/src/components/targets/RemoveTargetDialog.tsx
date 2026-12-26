@@ -25,6 +25,7 @@ export default function RemoveTargetDialog({
   const [unavailable, setUnavailable] = useState(
     sharedWith.length === 0 && target.mode === 'symlink' && target.status === 'broken',
   );
+  const [missing, setMissing] = useState('');
   const title = t('targets.remove.title', { name: target.name });
   const remove = async () => {
     setBusy(true);
@@ -33,8 +34,10 @@ export default function RemoveTargetDialog({
       const result = await api.removeTarget(target.name, unavailable);
       onRemoved(result.warnings ?? []);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'source_unavailable') setUnavailable(true);
-      else setError((err as Error).message);
+      if (err instanceof ApiError && err.code === 'source_unavailable') {
+        setUnavailable(true);
+        setMissing((err.params?.path as string | undefined) ?? '');
+      } else setError((err as Error).message);
       setBusy(false);
     }
   };
@@ -74,6 +77,7 @@ export default function RemoveTargetDialog({
       />
       <div className="db !gap-2.5 text-[13.5px] leading-relaxed">
         <p>{effect}</p>
+        {missing && <code className="font-mono text-xs break-all">{missing}</code>}
         <p>{t('targets.remove.untouched')}</p>
         {error && (
           <div className="ss-note bad">

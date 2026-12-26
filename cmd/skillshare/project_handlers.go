@@ -175,7 +175,7 @@ func runProject(o projectOptions) error {
 			}
 			result.Result = projects.Result{Item: &item, Expanded: cfg, Registration: "kept", Detach: &projects.DetachReport{}}
 		} else {
-			result.Result, opErr = service.Put(root, entry, projects.PutOptions{Create: create, DryRun: o.dryRun, Detach: true, Storage: storage})
+			result.Result, opErr = service.Put(root, entry, projects.PutOptions{Create: create, DryRun: o.dryRun, Detach: true, Force: o.force, Storage: storage})
 		}
 		if release != nil {
 			release()
@@ -183,7 +183,7 @@ func runProject(o projectOptions) error {
 		if opErr != nil {
 			changed := result.Detach != nil && (len(result.Detach.Removed) > 0 || len(result.Detach.CopiedBack) > 0)
 			if !changed {
-				return opErr
+				return projectSourceHint(opErr)
 			}
 			if !o.dryRun {
 				logProject(cfg, "project", o.action, root, "partial", opErr, start, nil)
@@ -248,10 +248,10 @@ func runProject(o projectOptions) error {
 			return opErr
 		}
 	case "remove":
-		result.Result, opErr = service.Remove(root, projects.RemoveOptions{DryRun: o.dryRun, Shared: o.shared})
+		result.Result, opErr = service.Remove(root, projects.RemoveOptions{DryRun: o.dryRun, Shared: o.shared, Force: o.force})
 		changed := result.Detach != nil && (len(result.Detach.Removed) > 0 || len(result.Detach.CopiedBack) > 0)
 		if opErr != nil && !changed {
-			return opErr
+			return projectSourceHint(opErr)
 		}
 		if !o.dryRun && (opErr == nil || changed) {
 			status := "ok"
@@ -262,6 +262,14 @@ func runProject(o projectOptions) error {
 		}
 	}
 	return renderProjectResult(o, result, opErr, start)
+}
+
+// projectSourceHint adds what to do about links whose source is not available.
+func projectSourceHint(err error) error {
+	if errors.Is(err, ssync.ErrSourceUnavailable) {
+		return fmt.Errorf("%w. Make it available again, or use --force to remove the links anyway", err)
+	}
+	return err
 }
 
 func patchProject(entry config.ManagedProject, o projectOptions) (config.ManagedProject, error) {

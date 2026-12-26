@@ -459,6 +459,8 @@ _skillshare() {
                         '*--scan[Also add Git checkouts below this folder]:folder:_directories' \
                         '--machine-local[Save a new project on this machine only]' \
                         '--shared[Save in config.yaml, or also remove its copy]' \
+                        '--force[Edit, remove: also remove links whose source is not available]' \
+                        '-f[Edit, remove: also remove links whose source is not available]' \
                         '--sync[Sync after add or edit]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \

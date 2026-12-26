@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -326,5 +328,74 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 	}
 	if info, err := os.Lstat(filepath.Join(other, "alpha")); err != nil || !info.IsDir() {
 		t.Errorf("alpha should be a copy behind the link: %v", err)
+	}
+}
+
+func TestUnavailableSources(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+	writeDetachFile(t, filepath.Join(target, "mine", "SKILL.md"), "mine")
+	link := func(dest, path string) {
+		t.Helper()
+		if err := os.Symlink(dest, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link(filepath.Join(source, "alpha"), filepath.Join(target, "alpha"))
+	link(filepath.Join(source, "deleted"), filepath.Join(target, "deleted"))
+	link(filepath.Join(root, "elsewhere"), filepath.Join(target, "elsewhere"))
+	writeDetachFile(t, filepath.Join(root, "drive", "kept", "SKILL.md"), "kept")
+	link(filepath.Join(root, "drive"), filepath.Join(source, "_drive"))
+	link(filepath.Join(source, "_drive", "deleted"), filepath.Join(target, "_drive__deleted"))
+	if got := UnavailableSources(target, source); len(got) != 0 {
+		t.Errorf("a deleted skill or another tool's link counted: %v", got)
+	}
+
+	for _, drive := range []string{"_one", "_two"} {
+		link(filepath.Join(root, "unmounted", drive), filepath.Join(source, drive))
+		link(filepath.Join(source, drive, "a"), filepath.Join(target, drive+"__a"))
+		link(filepath.Join(source, drive, "b"), filepath.Join(target, drive+"__b"))
+	}
+	want := []string{filepath.Join(source, "_one"), filepath.Join(source, "_two")}
+	if got := UnavailableSources(target, source); !slices.Equal(got, want) {
+		t.Errorf("linked folders: got %v, want %v", got, want)
+	}
+
+	if err := os.Rename(source, source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	if got := UnavailableSources(target, source); !slices.Equal(got, []string{source}) {
+		t.Errorf("missing source: got %v", got)
+	}
+}
+
+// A linked folder that is there but cannot be read fails the copy, which removes
+// nothing; reporting it as missing would suggest a force that fails as well.
+func TestUnavailableSources_UnreadableLinkedFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs folder permissions")
+	}
+	root := t.TempDir()
+	source, target, linked := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "linked")
+	for _, dir := range []string{source, target, linked} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(target, "_linked")
+	if err := errors.Join(os.Symlink(linked, filepath.Join(source, "_linked")), os.Symlink(filepath.Join(source, "_linked"), link), os.Chmod(linked, 0)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(linked, 0755) })
+
+	if got := UnavailableSources(target, source); len(got) != 0 {
+		t.Errorf("an unreadable folder counted as missing: %v", got)
+	}
+	if _, err := DetachSkillsTarget(target, DetachOptions{Source: source}); err == nil {
+		t.Error("want the failed copy")
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Errorf("the link is gone: %v", err)
 	}
 }
