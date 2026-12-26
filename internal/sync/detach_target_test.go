@@ -422,6 +422,55 @@ func TestUnavailableSources_EmptyLinkedFolder(t *testing.T) {
 	}
 }
 
+// A drive can also be mounted on an ordinary folder in the source.
+func TestUnavailableSources_EmptyFolder(t *testing.T) {
+	for _, mode := range []string{"merge", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target, mount := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "source", "nas")
+			writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+			if err := os.Mkdir(mount, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "symlink" {
+				if err := os.Symlink(source, target); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := errors.Join(os.Mkdir(target, 0755), os.Symlink(filepath.Join(mount, "one"), filepath.Join(target, "nas__one"))); err != nil {
+				t.Fatal(err)
+			}
+			if got := UnavailableSources(target, source); !slices.Equal(got, []string{mount}) {
+				t.Errorf("got %v, want the empty folder", got)
+			}
+		})
+	}
+}
+
+func TestIsUnusedSource(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "app", ".skillshare", "skills")
+	global := filepath.Join(root, "skillshare", "skills")
+	for _, dir := range []string{project, global} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	projectConfig := filepath.Join(filepath.Dir(project), "config.yaml")
+	writeDetachFile(t, projectConfig, "targets:\n  - claude\n")
+	writeDetachFile(t, filepath.Join(filepath.Dir(global), "config.yaml"), "source: "+global+"\n")
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(filepath.Dir(global), "config.yaml"))
+	if !isUnusedSource(project + string(filepath.Separator)) {
+		t.Error("a new project's source counts as a missing drive")
+	}
+	if isUnusedSource(global) {
+		t.Error("an empty global source counts as unused")
+	}
+	writeDetachFile(t, projectConfig, "targets:\n  - claude\nskills:\n  - name: alpha\n    source: github.com/user/repo\n")
+	if isUnusedSource(project) {
+		t.Error("a project that lists skills has an unused source")
+	}
+}
+
 func TestUnavailableSources_UnreadableLinkedFolder(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs folder permissions")

@@ -796,3 +796,22 @@ func TestRun_SkillRecordKeptWhenFolderIsBack(t *testing.T) {
 		t.Fatalf("result: %+v, records: %v", out.Results[0], store.List())
 	}
 }
+
+// An empty folder in the source reads as a drive that is not connected, so
+// uninstall leaves none behind.
+func TestRun_RemovesFoldersItEmpties(t *testing.T) {
+	f := newFixture(t)
+	items := []Item{f.skill(t, "grp/deep/one"), f.skill(t, "other/two")}
+	f.skill(t, "other/kept")
+	for _, res := range Run(items, f.opts).Results {
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}
+	if exists(filepath.Join(f.source, "grp")) {
+		t.Error("grp is left behind empty")
+	}
+	if !exists(filepath.Join(f.source, "other", "kept", "SKILL.md")) || !exists(f.source) {
+		t.Error("removed more than the emptied folders")
+	}
+}

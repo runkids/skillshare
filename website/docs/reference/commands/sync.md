@@ -200,7 +200,7 @@ The `ignored_count` and `ignored_skills` fields show skills excluded by `.skilli
 
 When a run stops before syncing skills to any target, for example because the skills source folder is missing, the top-level `error` gives the reason. In a project, `sync --all --json` still syncs agents when that folder is missing, and lists them under `agents`.
 
-Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, or an entry that could not be pruned.
+Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, an entry that could not be pruned, or skills kept because [their source folder is empty](../targets/configuration.md#empty-source-folders).
 
 `sync agents --json` prints one row per agent target, in the same shape as a `details` entry, with `error` set when that target failed. A run that stops before syncing any target, for example because the agents source cannot be read, sets the top-level `error`. `sync --all --json` adds the same rows as `agents`:
 

@@ -103,7 +103,9 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
+      const emptyFolder = item.skill === '(empty source folder)';
+      const warning =
+        item.skill === '(target naming)' || item.skill === '(skill selection)' || emptyFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -117,6 +119,16 @@ export function resourceGroups(
           icon: 'kept',
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
+        });
+      else if (emptyFolder)
+        // Force removes the entries this row says are kept.
+        rows.push({
+          ...row,
+          name: d.target,
+          icon: force ? 'remove' : 'kept',
+          text: null,
+          detail: item.reason,
+          counts: force,
         });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });

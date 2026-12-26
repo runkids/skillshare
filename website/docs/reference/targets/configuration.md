@@ -243,6 +243,20 @@ While the drive is mounted, `_dev-skills` behaves like any other tracked-repo gr
 
 The mount path must stay the same between sessions. On macOS that is `/Volumes/<name>`, so keep the volume name fixed. On Windows, a drive letter that changes between plugs leaves the junction pointing at the wrong place; assign a fixed letter in Disk Management or use a mounted folder path instead.
 
+#### Empty source folders {#empty-source-folders}
+
+A drive can also be mounted on the source folder itself or on a folder inside it, such as `skills/nas/`. When it is not mounted, that folder is still there but empty. `sync` cannot tell this from skills you deleted by hand, so it keeps the target links and copies that lead into an empty source folder and prints a warning with the folder's name:
+
+```text
+! claude: kept 2 skills from ~/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- Everything else syncs as usual, and other orphans are still pruned. `diff` and the dashboard's Sync page show the same warning, and `doctor` lists the links as a warning.
+- Install metadata, and a project's `skills:` entries, also stay for skills whose folder is gone from an empty folder inside the source.
+- `skillshare uninstall`, `skillshare move` and `skillshare update --prune` remove the folders they empty, so the next `sync` prunes as usual. After you delete the last skill of a folder by hand, delete that folder too.
+- A folder that holds any file, even a hidden one, is not empty.
+- This covers skills. Agents and extras are still pruned when their source folder is empty.
+
 #### Writes through the link
 
 Writes to a skill behind the link land in the real checkout: editing content in the dashboard, `skillshare install --into _dev-skills`, and replacing a regular skill inside the linked directory all change `~/code/dev-skills`. `skillshare uninstall _dev-skills/<child>` moves that child from the real checkout to the trash. `skillshare unlink _dev-skills` removes the link entry only, never the real checkout; the trash lists the link and `restore` recreates it. `skillshare trash restore _dev-skills/<child>` puts the child back in the real checkout under the same policy, and a nested link below the checkout that leads elsewhere makes the restore fail while the trash entry is kept. Paths that would escape the checkout (`..`, or a nested link leading outside it) are still refused.

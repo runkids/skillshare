@@ -849,11 +849,11 @@
   },
   {
     "file": "internal/sync/detach_target.go",
-    "function": "unavailableSourceLinks",
+    "function": "unavailableSourceFolders",
     "callee": "os.ReadDir",
     "root": "sourcePath",
     "reason": "safety",
-    "note": "Find source links that lead nowhere or to an empty folder before replacing a folder link with a copy"
+    "note": "Find source links that lead nowhere and empty source folders before replacing a folder link with a copy"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",
@@ -1270,5 +1270,13 @@
     "root": "skillsDir",
     "reason": "clone",
     "note": "The skills/ folder of a plugin in the checkout"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "EmptyFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
   }
 ]

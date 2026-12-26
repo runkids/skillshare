@@ -808,11 +808,12 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	}
 
 	// Orphan managed copies
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for name := range manifest.Managed {
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] && !r.keepOrphans {
+		if !sourceSkills[name] && !r.keepOrphans && !empty.Keeps(name) {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -841,7 +842,16 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.localCount++
 		}
 	}
+	r.addEmptySources(empty)
 	r.synced = len(r.items) == 0
+}
+
+// addEmptySources says which orphans sync keeps because their source folder is
+// empty, after the counts: they are neither changes nor local skills.
+func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources) {
+	for _, warning := range empty.Warnings() {
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: "(empty source folder)", reason: warning})
+	}
 }
 
 func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkills map[string]bool, sourceMap map[string]string, legacyNames map[string]sync.ResolvedTargetSkill, ignorePatterns []string) {
@@ -899,6 +909,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 	}
 
 	// Skills only in target (local only)
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for skill := range targetSkills {
 		if _, keepLegacy := legacyNames[skill]; keepLegacy {
 			continue
@@ -912,12 +923,13 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			if !item.foreign {
 				r.localCount++
 			}
-		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) {
+		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
 			r.syncCount++
 		}
 	}
 
+	r.addEmptySources(empty)
 	r.synced = len(r.items) == 0
 }
 
