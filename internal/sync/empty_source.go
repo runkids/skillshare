@@ -118,9 +118,12 @@ func (e *EmptySources) folder(name string) (folder string, own bool) {
 		}
 		return utils.EmptyFolderAt(dest), own
 	}
-	// A copy made before the manifest recorded origins has only its name.
+	// A copy of an extra keeps its path; the name of a skill or agent copied
+	// before the manifest recorded origins stands for one.
 	origin := e.origins[name]
-	if origin == "" {
+	if e.noun == "file" {
+		origin = name
+	} else if origin == "" {
 		origin = strings.ReplaceAll(name, "__", "/")
 	}
 	return utils.EmptyFolderAt(filepath.Join(e.source, filepath.FromSlash(origin))), true

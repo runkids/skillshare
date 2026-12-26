@@ -292,14 +292,51 @@ func TestSyncExtra_DryRunLeavesOrphanLinks(t *testing.T) {
 	}
 }
 
+// Without file links a merge extra uses copies, which sync tracks and prunes.
+func TestSyncExtra_CopiesOfAnEmptySourceFolder(t *testing.T) {
+	t.Cleanup(SetFileLinksForTest(false))
+	source, target := t.TempDir(), t.TempDir()
+	for _, rel := range []string{"r.md", "a__b/n.md", "gone/n.md"} {
+		writeDetachFile(t, filepath.Join(source, filepath.FromSlash(rel)), rel)
+	}
+	run := func(force bool) *ExtraResult {
+		res, err := SyncExtraTarget(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{}, source, target, "merge", nil, ExtraSyncOptions{Force: force})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	run(false)
+	emptyFolder(t, filepath.Join(source, "a__b"))
+	if err := os.RemoveAll(filepath.Join(source, "gone")); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if res := run(false); len(res.Warnings) == 0 || !strings.Contains(strings.Join(res.Warnings, "\n"), "kept 1 file from "+filepath.Join(source, "a__b")+", which is empty") {
+			t.Errorf("warnings: %q", res.Warnings)
+		}
+	}
+	for rel, want := range map[string]bool{"r.md": true, "a__b/n.md": true, "gone/n.md": false} {
+		if _, err := os.Lstat(filepath.Join(target, filepath.FromSlash(rel))); (err == nil) != want {
+			t.Errorf("%s: %v, want in the target: %v", rel, err, want)
+		}
+	}
+	if res := run(true); res.Pruned != 1 {
+		t.Errorf("force pruned %d, want 1", res.Pruned)
+	}
+}
+
 func TestEmptyExtraSources_Keeps(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
-	if err := os.MkdirAll(filepath.Join(source, "nas"), 0755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{"nas", "a__b", "c"} {
+		if err := os.MkdirAll(filepath.Join(source, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeDetachFile(t, filepath.Join(source, "r.md"), "r")
 	empty := NewEmptyExtraSources(target, source)
-	for name, want := range map[string]bool{filepath.Join("nas", "n.md"): true, filepath.Join("gone", "n.md"): false, "x.md": false} {
+	for name, want := range map[string]bool{filepath.Join("nas", "n.md"): true, filepath.Join("gone", "n.md"): false, "x.md": false,
+		filepath.Join("a__b", "n.md"): true, "c__n.md": false} { // a copy has the path of its source
 		if got := empty.Keeps(name); got != want {
 			t.Errorf("%s: kept = %v, want %v", name, got, want)
 		}
