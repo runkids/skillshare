@@ -141,6 +141,16 @@ func gitSafetySweep(cfg *config.Config, dir string, dryRun bool) gitSweepResult 
 	return res
 }
 
+// disableNestedCommand is the command that disables a nested repo under dir,
+// ready to paste when there is only one.
+func disableNestedCommand(dir string, nested []string) string {
+	if len(nested) == 1 {
+		dotGit := filepath.Join(dir, nested[0], ".git")
+		return "mv " + shellArg(dotGit) + " " + shellArg(dotGit+".disabled")
+	}
+	return fmt.Sprintf("mv \"%s/<dir>/.git\" \"%s/<dir>/.git.disabled\"", dir, dir)
+}
+
 // printNotices reports the sweep outcome. Callers stop any active spinner first
 // so the warning box renders cleanly.
 func (r gitSweepResult) printNotices(dir string) {
@@ -165,7 +175,7 @@ func (r gitSweepResult) printNotices(dir string) {
 		lines = append(lines,
 			"",
 			"Their files will NOT be tracked. Disable each nested repo, then retry:",
-			fmt.Sprintf("  mv \"%s/<dir>/.git\" \"%s/<dir>/.git.disabled\"", dir, dir),
+			"  "+disableNestedCommand(dir, r.nested),
 			"(or use one-click disable on the web UI Git Sync page)",
 		)
 		ui.WarningBox("Nested git repositories found", lines...)

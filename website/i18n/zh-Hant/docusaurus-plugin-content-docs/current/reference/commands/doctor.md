@@ -125,7 +125,7 @@ Version
 | Source link | skills source 第一層的每個 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 關閉時（預設）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。開啟時：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目標不存在、指向 source 根目錄或其上層，或與 sync target 重疊） |
 | Leftovers | 只在有殘留時顯示：安裝、更新或 `collect` 中斷後，留在 skills source 的隱藏 `.skillshare-*` 資料夾。它們不會被列為 skill，`commit`、`push` 和 `pull` 也會略過。Doctor 不會刪除它們，而是建議執行 `skillshare uninstall <folder>` 移到垃圾桶；如果那是該 skill 僅存的一份，則建議把資料夾改回原名。在 `--json` 中，這項檢查是 `leftover_folders` |
 | Links | 系統可以建立 symlinks |
-| Git | [`git_root`](./commit.md#git-root-scope) 所選資料夾的 repository 狀態與 remote 設定。Repository 在其他資料夾，或子資料夾有自己的 `.git`（`commit` 與 `push` 會拒絕）時會警告 |
+| Git | [`git_root`](./commit.md#git-root-scope) 所選資料夾的 repository 狀態與 remote 設定。遇到 `commit` 與 `push` 會拒絕的情況時會警告：`git_root` 的值無效、repository 在其他資料夾，或有自己的 `.git` 的子資料夾既未被 ignore 也不是 submodule |
 
 Source link 檢查在 global 與 project mode 都會執行。source 根目錄依 discovery 的方式解析，只檢查第一層項目。沒有這類連結時不會增加輸出。每個連結在 `doctor --json` 中也會以 `undeclared_source_links` 檢查出現，status 為 `info`；被原則略過的連結則為 `warning`。
 

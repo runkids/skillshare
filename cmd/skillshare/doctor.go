@@ -981,13 +981,7 @@ func gitSourceStatus(cfg *config.Config) (status, row, message string, details, 
 	// Check for nested git repositories that block commit/push (same check as gitSafetySweep).
 	if nested, err := gitops.NestedRepos(gitRoot, skillsSource); err == nil && len(nested) > 0 {
 		shown := formatNestedRepoList(nested)
-		from := fmt.Sprintf("\"%s/<dir>/.git\"", gitRoot)
-		to := fmt.Sprintf("\"%s/<dir>/.git.disabled\"", gitRoot)
-		if len(nested) == 1 {
-			dotGit := filepath.Join(gitRoot, nested[0], ".git")
-			from, to = shellArg(dotGit), shellArg(dotGit+".disabled")
-		}
-		hint := fmt.Sprintf("Disable nested .git before commit/push: mv %s %s", from, to)
+		hint := "Disable nested .git before commit/push: " + disableNestedCommand(gitRoot, nested)
 		return checkWarning,
 			fmt.Sprintf("%s (%s) — blocks commit and push", plural(len(nested), "nested git repo"), shown),
 			fmt.Sprintf("Git: %s (%s) — commit and push will be refused", plural(len(nested), "nested git repo"), strings.Join(nested, ", ")),
