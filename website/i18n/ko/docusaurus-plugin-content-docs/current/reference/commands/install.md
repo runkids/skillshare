@@ -322,7 +322,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 정확히 하나의 skill이 설치될 때 설치된 이름을 재정의 |
 | `--into <dir>` | | 하위 디렉터리에 설치 (예: `--into frontend` 또는 `--into frontend/react`) |
-| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨 |
+| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨. 폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하지 않음 |
 | `--update` | `-u` | 존재하면 업데이트 (git pull 또는 재설치) |
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
@@ -461,11 +461,12 @@ destination 디렉터리가 존재하지만 **다른** repo에서 설치된 것�
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` 힌트에는 (해당하는 경우 `--into`를 포함해) 항상 올바른 플래그가 포함됩니다.
+`--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되며, 해당 항목의 audit findings도 수락합니다. 일부 skill만 교체하려면 `--all`이나 `--yes` 대신 `--skill`을 사용하세요. `--json`도 이름을 지정하지 않으면 모두 선택합니다. `--track`에서는 항상 저장소 전체가 교체됩니다.
+
+그 이름이 다른 skill을 묶는 폴더의 이름이면 `--force`는 안의 모든 skill과 함께 폴더를 삭제합니다. 다른 이름(`--name`)이나 다른 폴더(`--into`)에 설치하세요.
 
 ## 일반적인 시나리오
 

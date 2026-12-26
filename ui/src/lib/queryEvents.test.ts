@@ -74,6 +74,27 @@ const H: Label[] = ['hooks', 'hooksCatalog'];
 const P: Label[] = ['plugins', 'pluginPackages', 'pluginCheck'];
 const SM: Label[] = ['syncMatrix', 'syncMatrixClaude'];
 const TARGETS: Label[] = [...T, 'projects', 'config', 'overview', 'diff', 'syncMatrix'];
+const CONFIG_READS: Label[] = [
+  'bundles',
+  ...P,
+  'policy',
+  'version',
+  'config',
+  ...M,
+  'overview',
+  ...T,
+  'projects',
+  ...S,
+  ...X,
+  'extrasDiff',
+  'diff',
+  'syncMatrix',
+  'doctor',
+  'instructions',
+  'memory',
+  'memoryOverview',
+  'fileBackups',
+];
 
 const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = {
   skillsChanged: [...S, 'overview', 'diff', 'version', 'doctor'],
@@ -85,7 +106,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version', 'doctor', 'bundles'],
   trashChanged: ['trash', ...S, ...SM, 'version', 'doctor', 'bundles'],
   skillSyncChanged: [...S, ...SM, 'version'],
-  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor'],
+  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor', 'skillignore', 'agentignore'],
   skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],
   sourceLinked: [...S, 'overview', 'config', 'diff', 'syncMatrix', 'version'],
   sourceUnlinked: [
@@ -114,25 +135,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   targetFilesChanged: { args: ['claude'], stale: ['targetFiles', 'targetFile'] },
   targetFileRemoved: { args: ['claude'], stale: ['targetFiles'] },
 
-  configSaved: [
-    'bundles',
-    ...P,
-    'policy',
-    'version',
-    'config',
-    ...M,
-    'overview',
-    ...T,
-    ...S,
-    ...X,
-    'extrasDiff',
-    'diff',
-    'syncMatrix',
-    'doctor',
-    'instructions',
-    'memory',
-    'memoryOverview',
-  ],
+  configSaved: CONFIG_READS,
   updatePolicyChanged: ['version', 'doctor'],
   settingsSaved: ['policy', 'config', 'version', 'doctor'],
   skillignoreSaved: ['skillignore', 'diff', 'overview', ...S, 'doctor', 'version'],
@@ -143,14 +146,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', 'memory', 'memoryOverview'],
   projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
   instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', 'memory', 'memoryOverview'],
-  managedFilesChanged: [
-    'fileBackups',
-    'instructions',
-    'memory',
-    'memoryOverview',
-    ...S,
-    'skillFile',
-  ],
+  managedFilesChanged: [...CONFIG_READS, 'skillFile'],
   memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],
   memoryRefreshed: ['memory', 'memoryOverview'],
 
@@ -192,6 +188,8 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
     ...S,
     'overview',
     'config',
+    'skillignore',
+    'agentignore',
     ...T,
     'diff',
     'version',

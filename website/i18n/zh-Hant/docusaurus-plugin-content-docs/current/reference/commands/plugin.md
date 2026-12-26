@@ -132,7 +132,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 兩類中至少要選擇一類，且 include 中的名稱若不在 plugin 裡會出錯。用不同的選擇再次執行 `unpack`，會加入新項目，並移除不再選取的項目。
 
-`--target AGENT`（可重複或以逗號分隔）設定解開後的 MCP 伺服器寫入哪些 Agent；`--target none` 表示不寫入任何 Agent。未指定時，伺服器遵循 MCP 預設值。Skills 與 source 中的其他 skill 一樣，一律交付給所有目標。`--into DIR` 會把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不會與你既有的 skills 衝突。
+`--target AGENT`（可重複或以逗號分隔）設定解開後的 MCP 伺服器寫入哪些 Agent；`--target none` 表示不寫入任何 Agent。未指定時，伺服器遵循 MCP 預設值。Skills 與 source 中的其他 skill 一樣，一律交付給所有目標。`--into DIR` 會把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不會與你既有的 skills 衝突。如果 `DIR` 本身就是 skill 或 tracked repo，或位於其中，則會被拒絕，使用 `--force` 或 `--dry-run` 時也一樣。
 
 ### 擁有權與本機編輯 {#unpack-ownership}
 
@@ -158,7 +158,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | `plugin list`、`plugin inspect NAME` | 列在 **Unpacked plugins (bundles)** 下，並附上它加入的 skills 與伺服器；`--json` 有 `bundles` 鍵。若 plugin 同時以原生方式安裝在 `plugins:` 下，會加上標記，因為 Agent 可能載入重複內容 |
 | `plugin check [NAME]` | 回報 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增項目；不做任何變更。若有同名的原生 plugin，`NAME --target` 會檢查原生 plugin |
 | `plugin update NAME` 或 `--all` | 重新讀取 source、audit 並寫入變更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 會連同原生 plugin 一起更新已解開的 plugin。若有同名的原生 plugin，`NAME --target` 會更新原生 plugin |
-| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的伺服器與 `bundles:` 項目。你編輯過的 skill 或伺服器會保留（變成你的）；`--force` 會連它們一起移除。`--dry-run` 可預覽 |
+| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的伺服器與 `bundles:` 項目。你編輯過的 skill 或伺服器會保留（變成你的；來自 git 或封存檔 source 的 skill 仍可從那裡更新）；`--force` 會連它們一起移除。`--dry-run` 可預覽 |
 | `sync`、`sync plugins` | `sync plugins` 只處理原生 plugin。要交付已解開的 skills 與伺服器，請執行 `skillshare sync`（或 `sync --all`） |
 
 `skillshare update` 與 `skillshare check` 不會動已解開的 skills；在其中指定該 plugin 的名稱會失敗，並提示改用 `plugin update` 或 `plugin check`。dashboard 在 [Plugins 頁面](./ui.md)管理它們。

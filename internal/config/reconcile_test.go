@@ -779,6 +779,28 @@ func TestReconcileGlobalSkills_KeepsNestedRecordBelowInstalledParent(t *testing.
 // TestReconcileGlobalSkills_PrunesDeletedNestedRecord is the inverse: a nested
 // record whose directory is gone is still pruned, so the keep rule cannot pin
 // records of deleted skills for as long as their parent lives.
+func TestReconcileGlobalSkills_KeepsReleasedRecordWhileItsFolderExists(t *testing.T) {
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "skills")
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	for _, name := range []string{"notes", "unrecorded"} {
+		if err := os.MkdirAll(filepath.Join(sourceDir, "tools", name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := install.NewMetadataStore()
+	store.Set("tools/notes", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/gone", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/unrecorded", &install.MetadataEntry{Group: "tools", Type: "local"})
+
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Has("tools/notes") || store.Has("tools/gone") || store.Has("tools/unrecorded") {
+		t.Errorf("records = %v, want only tools/notes", store.List())
+	}
+}
+
 func TestReconcileGlobalSkills_PrunesDeletedNestedRecord(t *testing.T) {
 	cfg, store, nested := nestedRecordFixture(t)
 	if err := os.RemoveAll(nested); err != nil {

@@ -240,6 +240,9 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 	destPath := filepath.Join(sourceDir, opts.Into, skill.Name)
 	if !opts.Force {
 		if _, err := os.Stat(destPath); err == nil && !dirIsEmpty(destPath) {
+			if err := groupFolderConflict(destPath); err != nil {
+				return "", err
+			}
 			return "", fmt.Errorf("already exists at %s; use --force to overwrite", destPath)
 		}
 	}
