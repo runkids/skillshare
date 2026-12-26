@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -658,6 +659,20 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		r.errMsg = fmt.Sprintf("Target link does not lead to a directory: %s", sc.Path)
 		dp.add(len(resolution.Skills))
 		return r
+	case mode == "symlink":
+		// A folder left from another mode: sync moves the user's files into the
+		// source, then links the folder. The dry run stops where sync would.
+		dp.add(len(resolution.Skills))
+		reason := sync.FolderToLinkReason
+		if err := sync.CheckFolderSwitch(sc.Path, source, ignorePatterns); errors.Is(err, sync.ErrLocalEdits) {
+			reason = "local copy (sync --force to replace)"
+		} else if err != nil {
+			r.errMsg = fmt.Sprintf("Cannot switch to symlink mode: %v", err)
+			return r
+		}
+		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: reason, isSync: true})
+		r.syncCount++
+		return r
 	}
 
 	r.keepOrphans = sourceIncomplete
@@ -984,6 +999,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("modified", "modified", "Modified", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
+		case item.reason == sync.FolderToLinkReason:
+			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
@@ -1195,7 +1212,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 // diffNext collects which commands would resolve the differences shown.
 type diffNext struct {
 	skills, agents, extras bool // something to sync
-	force                  bool // local copies sync would only replace with --force
+	force, forceAgents     bool // local copies sync would only replace with --force
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1216,6 +1233,9 @@ func (n diffNext) pairs() []string {
 	}
 	if n.force {
 		pairs = append(pairs, "skillshare sync --force", "also replace local copies")
+	}
+	if n.forceAgents {
+		pairs = append(pairs, "skillshare sync agents --force", "also replace local agent copies")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)
@@ -1258,6 +1278,8 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 			switch {
 			case cat.kind == "warn":
 				// Selection diagnostics describe skipped files, not sync work.
+			case cat.kind == "override" && agent:
+				next.forceAgents = true
 			case cat.kind == "override":
 				next.force = true
 			case cat.kind == "kept":

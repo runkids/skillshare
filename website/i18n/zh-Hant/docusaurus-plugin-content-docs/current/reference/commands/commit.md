@@ -53,6 +53,8 @@ flowchart TD
 
 如果 `git_root` 已變更，但 git repo 仍位於另一個 scope 的目錄中，`commit` 會印出「Git root mismatch」錯誤，並說明解決方式：把 `git_root` 改回儲存庫所在的 scope，或在可行時，在設定的 scope 上開始一個全新的儲存庫。請參閱 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
 
+如果你把某個 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到這個 Git 儲存庫之外，而 commit 會從儲存庫中刪除它的檔案，`commit` 會在 stage 任何內容之前中止。`--dry-run` 同樣適用。請參閱[如何繼續](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
+
 ## Prerequisites
 
 你的 skills source 目錄必須是一個 git repository：

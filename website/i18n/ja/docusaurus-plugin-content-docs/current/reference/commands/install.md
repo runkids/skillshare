@@ -322,7 +322,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | インストールされる Skill がちょうど 1 つの場合、インストール名を上書き |
 | `--into <dir>` | | サブディレクトリへインストール（例: `--into frontend` または `--into frontend/react`） |
-| `--force` | `-f` | 既存の Skill を上書き。監査の検出結果によるブロック（スキャン失敗は除く）とクロスパス重複チェックを無視。新しいバージョンのインストールが失敗またはブロックされた場合、インストール済みの Skill はそのまま残る |
+| `--force` | `-f` | 既存の Skill を上書き。監査の検出結果によるブロック（スキャン失敗は除く）とクロスパス重複チェックを無視。新しいバージョンのインストールが失敗またはブロックされた場合、インストール済みの Skill はそのまま残る。別途インストールした Skill がフォルダ内にある Skill は置き換えない |
 | `--update` | `-u` | 存在する場合は更新（git pull または再インストール） |
 | `--branch <ref>` | `-b` | インストール元の git ブランチ、タグ、または commit SHA（デフォルト: リモートのデフォルトブランチ） |
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
@@ -461,11 +461,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` のヒントには、（該当する場合）`--into` を含む正しいフラグが常に表示されます。
+`--name` や `--into` などのオプションはそのままにして、同じコマンドに `--force` を付けて再実行してください。`--force` はコマンドが選択するすべてに適用され、その監査の検出結果も承認されます。一部の skill だけを置き換えるには、`--all` や `--yes` の代わりに `--skill` を使ってください。`--json` も、名前を指定しない限りすべてを選択します。`--track` では常にリポジトリ全体が置き換えられます。
+
+その名前が他の skill をまとめるフォルダのものである場合、`--force` はフォルダを中の skill ごと削除します。別の名前（`--name`）か別のフォルダ（`--into`）にインストールしてください。
 
 ## よくある使用例
 
@@ -499,9 +500,14 @@ skillshare install ~/my-skill --force
 # Skill 名で（保存済みのソースを使用）
 skillshare install pdf --update
 
+# パスで指定（フォルダー内の skill）
+skillshare install tools/docx --update
+
 # ソース URL で
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+`--update` では、インストール済み skill のパスが、同じ形の GitHub 短縮表記 `owner/repo` より優先されます。そのリポジトリからインストールするには、完全な URL を使うか、`--skill` または `--track` を指定してください。
 
 **サブディレクトリへインストール:**
 ```bash

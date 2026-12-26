@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"skillshare/internal/utils"
 )
@@ -92,6 +93,11 @@ func removeEntryByID(rules []yamlRule, id string) []yamlRule {
 	result := make([]yamlRule, 0, len(rules))
 	for _, r := range rules {
 		if r.ID == id {
+			// An entry without a regex only changes a rule that has one. For any
+			// other id what is left of it would make every scan fail.
+			if r.Regex == "" && !ruleToChange(rules, id) {
+				continue
+			}
 			r.Enabled = nil
 			if r.Severity == "" && r.Confidence == nil && r.Regex == "" && r.Pattern == "" && r.Message == "" && r.Exclude == "" && r.Files == nil {
 				continue
@@ -100,6 +106,15 @@ func removeEntryByID(rules []yamlRule, id string) []yamlRule {
 		result = append(result, r)
 	}
 	return result
+}
+
+// ruleToChange reports whether an entry for the id has a rule to change: a
+// built-in one, one in rules, or one in the global file, for a project file.
+func ruleToChange(rules []yamlRule, id string) bool {
+	global, _ := loadUserRules(GlobalAuditRulesPath()) // unreadable: scans name that error
+	return slices.ContainsFunc(slices.Concat(builtinYAML(), rules, global), func(r yamlRule) bool {
+		return r.ID == id && (r.Regex != "" || r.ID == ruleWhitespacePadding)
+	})
 }
 
 // upsertDisableByID adds an enabled:false entry, or updates existing.

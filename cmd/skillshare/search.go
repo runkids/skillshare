@@ -424,8 +424,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 
 	// Check if already exists
 	if _, err := os.Stat(destPath); err == nil {
-		ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
-		ui.Next("skillshare install "+result.Source+" -p --force", "replace it")
+		skipOccupiedDest(result, destPath, "-p")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
 	}
@@ -469,7 +468,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	}
 
 	// Reconcile project config with installed skills
-	if err := reconcileProjectInstalledSkills(runtime); err != nil {
+	if err := reconcileProjectInstalledSkills(runtime, result.Name); err != nil {
 		return err
 	}
 
@@ -500,8 +499,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 
 	// Check if already exists
 	if _, err := os.Stat(destPath); err == nil {
-		ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
-		ui.Next("skillshare install "+result.Source+" --force", "replace it")
+		skipOccupiedDest(result, destPath, "-g")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
 	}
@@ -678,4 +676,20 @@ func loadHubConfig(mode runMode, cwd string) config.HubConfig {
 		return config.HubConfig{}
 	}
 	return cfg.Hub
+}
+
+// skipOccupiedDest says why a result is skipped. A folder that is not a skill may
+// group others, so uninstalling it is not offered.
+func skipOccupiedDest(result search.SearchResult, destPath, modeFlag string) {
+	if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil {
+		ui.StepSkip("Install", result.Name+" "+ui.DimText("a folder with this name already exists"))
+		selected := ""
+		if result.Skill != "" {
+			selected = " -s " + result.Skill
+		}
+		ui.Next("skillshare install "+result.Source+selected+" --into <folder> "+modeFlag, "install it in another folder")
+		return
+	}
+	ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
+	ui.Next("skillshare uninstall "+result.Name+" "+modeFlag, "remove it first to install "+result.Source)
 }

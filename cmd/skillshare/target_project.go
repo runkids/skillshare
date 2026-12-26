@@ -164,24 +164,32 @@ func targetRemoveProject(args []string, root string) error {
 	}
 
 	width := ui.RowWidth(toRemove...)
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
 	var copiedFolders []string
 	var removed []string
 	failed := 0
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			path := target.SkillsConfig().Path
-			left := leavesSkillCopies(path, sourcePath)
-			done, err := unlinkTarget(target, sourcePath)
-			if err != nil {
-				ui.Row(ui.MarkFail, name, err.Error(), width)
-				failed++
-				continue
-			}
-			if done == unlinkedSourceGone {
-				ui.Row(ui.MarkOK, name, done, width)
-			}
-			if left {
-				copiedFolders = append(copiedFolders, path)
+			if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
+				ui.Row(ui.MarkNone, name, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
+			} else {
+				path := target.SkillsConfig().Path
+				left := leavesSkillCopies(path, sourcePath)
+				done, err := unlinkTarget(target, sourcePath)
+				if err != nil {
+					ui.Row(ui.MarkFail, name, err.Error(), width)
+					failed++
+					continue
+				}
+				if done == unlinkedSourceGone {
+					ui.Row(ui.MarkOK, name, done, width)
+				}
+				if left {
+					copiedFolders = append(copiedFolders, path)
+				}
 			}
 		}
 		delete(targets, name)
@@ -227,6 +235,10 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		sc := target.SkillsConfig()
 		if !sc.IsEnabled() {
 			ui.Row(ui.MarkNone, name, "would remove from config · skills off, folder left as is", width)
+			continue
+		}
+		if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
+			ui.Row(ui.MarkNone, name, fmt.Sprintf("would remove from config · skills kept, %s uses the same folder", keeper), width)
 			continue
 		}
 		if _, err := os.Lstat(sc.Path); err != nil {

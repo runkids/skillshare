@@ -198,7 +198,14 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
-			if !dryRun && attached && !isOurExtraCopy(f.Target) {
+			if !dryRun && !attached {
+				if err := recordExtraRestorePoint(f); err != nil {
+					return nil, err
+				}
+				if err := recordExtraWritten(f.Target); err != nil {
+					return nil, fmt.Errorf("failed to record copied file: %w", err)
+				}
+			} else if !dryRun && !isOurExtraCopy(f.Target) {
 				_ = recordExtraWritten(f.Target) // best effort: only saves a later drift backup
 			}
 			result.Synced = 1
@@ -711,7 +718,7 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 
@@ -808,11 +815,11 @@ func ReapplyExtraFile(f ExtraFile, projectRoot string) error {
 	return replaceDriftedTarget(f, projectRoot)
 }
 
-// replaceDriftedTarget links a modified target back to its source. The edited
-// file is kept as a drift backup, not a regular one: a later restore must put
-// back what was there before the target was attached, not the edit.
+// replaceDriftedTarget saves edits to attached files as drift so the original
+// restore point survives. Leave unattached files in place for SyncExtraFile
+// to record a restore point if it replaces them.
 func replaceDriftedTarget(f ExtraFile, projectRoot string) error {
-	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() {
+	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() && extraAttached(f.Target) {
 		if err := backupExtraDrift(f.Target, DriftReasonOverwrite); err != nil {
 			return err
 		}

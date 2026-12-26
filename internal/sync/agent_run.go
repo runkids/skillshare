@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
@@ -84,6 +85,9 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	if t.Path == "" {
 		return res
 	}
+	// The dashboard stores the path as typed. With a trailing slash it means what
+	// a link leads to, and a linked folder would look like the source itself.
+	t.Path = filepath.Clean(t.Path)
 	mode := t.Config.Mode
 	if mode == "" {
 		mode = "merge"

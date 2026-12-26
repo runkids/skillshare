@@ -83,7 +83,7 @@ type trashTUIModel struct {
 	agentDestDir   string             // agent restore destination
 	cfgPath        string
 	follow         *sourcewalk.Follow
-	reconcile      func() error // runs after skills are restored
+	reconcile      func(restored []string) error // runs after skills are restored
 	quitting       bool
 	termWidth      int
 	termHeight     int
@@ -538,7 +538,7 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 
 		switch action {
 		case "restore":
-			skills := false
+			var skills []string
 			for _, entry := range entries {
 				e := entry // copy for closure
 				var restoreErr error
@@ -554,11 +554,13 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 					errMsgs = append(errMsgs, fmt.Sprintf("%s: %s", entry.Name, restoreErr))
 					continue // don't stop — process remaining items
 				}
-				skills = skills || e.Kind != "agent"
+				if e.Kind != "agent" {
+					skills = append(skills, e.Name)
+				}
 				count++
 			}
-			if skills && reconcile != nil {
-				if err := reconcile(); err != nil {
+			if len(skills) > 0 && reconcile != nil {
+				if err := reconcile(skills); err != nil {
 					errMsgs = append(errMsgs, err.Error())
 				}
 			}
@@ -852,7 +854,7 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 // ---------------------------------------------------------------------------
 
 // runTrashTUI starts the bubbletea TUI for the trash viewer.
-func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func() error) error {
+func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func(restored []string) error) error {
 	model := newTrashTUIModel(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel)
 	model.kind = kind
 	model.follow = follow

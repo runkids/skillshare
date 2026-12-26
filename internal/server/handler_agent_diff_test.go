@@ -371,3 +371,33 @@ func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 		t.Errorf("extras: want one update, got %+v", items)
 	}
 }
+
+// A symlink mode target that still has a folder of its own is not in sync.
+func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
+	targetDir, sourceDir := t.TempDir(), t.TempDir()
+	ac := config.ResourceTargetConfig{Mode: "symlink"}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "link" {
+		t.Errorf("empty folder: items = %+v, want one link", items)
+	}
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "skip" {
+		t.Errorf("folder with a local file: items = %+v, want one skip", items)
+	}
+
+	// Once linked, the source's own files are not local copies.
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(sourceDir, "tutor.md")}}
+	if err := os.WriteFile(agents[0].AbsPath, []byte("# Tutor"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for source, want := range map[string]int{sourceDir: 0, t.TempDir(): 1} {
+		link := filepath.Join(t.TempDir(), "agents")
+		if err := os.Symlink(source, link); err != nil {
+			t.Skipf("cannot create a link: %v", err)
+		}
+		if items := computeAgentTargetDiff("claude", link, sourceDir, ac, agents); len(items) != want {
+			t.Errorf("link to %s: items = %+v, want %d", source, items, want)
+		}
+	}
+}

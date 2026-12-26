@@ -377,7 +377,7 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, name+": agents "+w)

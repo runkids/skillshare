@@ -167,7 +167,7 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 			err = uninstall.IgnoreRestoredRepos(resolved.dest, resolved.entry.Name)
 		}
 		if err == nil {
-			s.reconcileSkillsConfig(resolved.dest)
+			s.reconcileSkillsConfig(resolved.dest, resolved.entry.Name)
 		}
 	}
 	if err != nil {
