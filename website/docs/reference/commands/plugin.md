@@ -161,7 +161,7 @@ Skills and MCP servers are chosen separately. For each, give at most one of:
 
 At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
 
-`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have.
+`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have. A `DIR` that is, or sits inside, a skill or a tracked repo is refused, also with `--force` and `--dry-run`.
 
 ### Ownership and local edits {#unpack-ownership}
 

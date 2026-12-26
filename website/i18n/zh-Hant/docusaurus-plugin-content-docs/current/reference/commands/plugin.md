@@ -132,7 +132,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 兩類中至少要選擇一類，且 include 中的名稱若不在 plugin 裡會出錯。用不同的選擇再次執行 `unpack`，會加入新項目，並移除不再選取的項目。
 
-`--target AGENT`（可重複或以逗號分隔）設定解開後的 MCP 伺服器寫入哪些 Agent；`--target none` 表示不寫入任何 Agent。未指定時，伺服器遵循 MCP 預設值。Skills 與 source 中的其他 skill 一樣，一律交付給所有目標。`--into DIR` 會把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不會與你既有的 skills 衝突。
+`--target AGENT`（可重複或以逗號分隔）設定解開後的 MCP 伺服器寫入哪些 Agent；`--target none` 表示不寫入任何 Agent。未指定時，伺服器遵循 MCP 預設值。Skills 與 source 中的其他 skill 一樣，一律交付給所有目標。`--into DIR` 會把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不會與你既有的 skills 衝突。如果 `DIR` 本身就是 skill 或 tracked repo，或位於其中，則會被拒絕，使用 `--force` 或 `--dry-run` 時也一樣。
 
 ### 擁有權與本機編輯 {#unpack-ownership}
 

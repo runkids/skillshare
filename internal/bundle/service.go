@@ -19,6 +19,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
+	"skillshare/internal/skillmove"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/uninstall"
 )
@@ -282,6 +283,14 @@ func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult,
 	}
 	if err := validateBundle(b); err != nil {
 		return nil, err
+	}
+
+	if b.Skills != nil && b.Into != "" {
+		opts := skillmove.Options{SourceDir: s.SkillsSource, Install: true}
+		// Plugin namespaces also allow names such as my.plugin.
+		if _, refusal := skillmove.CheckDest(path.Clean(b.Into), opts); refusal != nil && refusal.Code != skillmove.CodeInvalidDest {
+			return nil, refusal
+		}
 	}
 
 	// Validate explicit include lists name real items in this plugin.
@@ -631,15 +640,6 @@ func (s *Service) planBundleSkills(
 	for _, rel := range slices.Sorted(maps.Keys(prevOwned)) {
 		if !selectedPaths[rel] {
 			toRemove = append(toRemove, rel)
-			// All selected skills share the same destination directory. Stage
-			// unchanged copies too if that directory will move to trash.
-			if strings.HasPrefix(b.Into+"/", rel+"/") && s.skillRemoval(store, rel, opts.force).Action == "remove" {
-				for i := range planned {
-					if planned[i].action == "up_to_date" {
-						planned[i].action = "install"
-					}
-				}
-			}
 		}
 	}
 	return planned, toRemove, modifiedItems, warnings, nil

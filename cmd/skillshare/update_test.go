@@ -511,6 +511,54 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 	}
 }
 
+func TestBatchUpdateReportsNestedSkill(t *testing.T) {
+	root := t.TempDir()
+	setupUpdatableSkill(t, root, "tools")
+	setupUpdatableSkill(t, root, "tools/notes")
+	upstream := filepath.Join(t.TempDir(), "tools")
+	writeTestFile(t, upstream, "SKILL.md", "# tools")
+	store, err := install.LoadMetadata(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set("tools", &install.MetadataEntry{Source: upstream, Type: "local"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"), meta: store.Get("tools")}
+	uc := &updateContext{sourcePath: root, opts: &updateOptions{}}
+	result, err := executeBatchUpdate(uc, []updateTarget{target})
+	if err == nil || result.skipped != 1 || len(result.items) != 1 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "tools/notes") {
+		t.Errorf("result = %+v, err = %v", result, err)
+	}
+}
+
+// Skills from one repository are updated together, through another path than local ones.
+func TestBatchUpdateReportsNestedSkill_SameRepo(t *testing.T) {
+	root, repo := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(repo, "tools"), "SKILL.md", "# new")
+	testutil.RunGit(t, repo, "init", "-q")
+	testutil.ConfigureGitUser(t, repo)
+	testutil.RunGit(t, repo, "add", ".")
+	testutil.RunGit(t, repo, "commit", "-qm", "add")
+	setupUpdatableSkill(t, root, "tools")
+	setupUpdatableSkill(t, root, "tools/notes")
+	store, err := install.LoadMetadata(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "file://" + filepath.ToSlash(repo)
+	store.Set("tools", &install.MetadataEntry{Source: url + "//tools", Type: "git-https", RepoURL: url, Subdir: "tools", Version: "old"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"), meta: store.Get("tools")}
+	result, err := executeBatchUpdate(&updateContext{sourcePath: root, opts: &updateOptions{}}, []updateTarget{target})
+	if err == nil || result.skipped != 1 || len(result.items) != 1 || !strings.Contains(result.items[0].Error, "tools/notes") {
+		t.Errorf("result = %+v, err = %v", result, err)
+	}
+}
+
 func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	root := t.TempDir()
 	testutil.SetIsolatedXDG(t, root)

@@ -141,8 +141,8 @@ func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 // For full-path keys it returns the key as-is; for legacy basename keys
 // it prepends the entry's Group.
 func KeyToRelPath(key string, entry *MetadataEntry) string {
-	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, entry.Group+"/") {
-		return entry.Group + "/" + key
+	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, path.Clean(entry.Group)+"/") {
+		return path.Join(entry.Group, key)
 	}
 	return key
 }

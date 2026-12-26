@@ -125,7 +125,7 @@ skill と MCP サーバーは別々に選びます。それぞれ、次のうち
 
 2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
 
-`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。
+`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。`DIR` が skill や tracked repo そのもの、またはその内側にある場合は、`--force` や `--dry-run` を付けても拒否されます。
 
 ### 所有権とローカルでの編集 {#unpack-ownership}
 

@@ -608,54 +608,6 @@ func TestPublishBundleSkills_KeepsEditMadeAfterPlanning(t *testing.T) {
 	}
 }
 
-func TestUnpack_ReleasePreservesDescendant(t *testing.T) {
-	svc, _ := newTestService(t)
-	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md"), "MY EDITS")
-	req.Into = "aws-cdk"
-	req.Skills.Include = StringList{"aws-investigation"}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e := store.GetExact("aws-cdk/aws-investigation"); e == nil || e.Bundle != "aws-core" {
-		t.Fatalf("lost descendant ownership: %+v", e)
-	}
-}
-
-func TestUnpack_RemovesParentBeforeInstallingChild(t *testing.T) {
-	svc, _ := newTestService(t)
-	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
-	if _, err := svc.Unpack(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
-	req.Into = "aws-cdk"
-	req.Skills.Include = StringList{"aws-investigation"}
-	for _, dryRun := range []bool{true, false} {
-		req.DryRun = dryRun
-		res, err := svc.Unpack(context.Background(), req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := itemAction(res.Items, "skill", "aws-cdk"); got != "remove" {
-			t.Errorf("dry-run %v: parent action = %q, want remove", req.DryRun, got)
-		}
-	}
-	parent := filepath.Join(svc.SkillsSource, "aws-cdk")
-	if _, err := os.Stat(filepath.Join(parent, "SKILL.md")); !os.IsNotExist(err) {
-		t.Errorf("parent skill still present: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(parent, "aws-investigation", "SKILL.md")); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // A released skill from a git source keeps its record, so check still reports the
 // edits and update still refuses to overwrite them without --force.
 func TestUnpack_ReleasedRemoteSkillKeepsItsSource(t *testing.T) {
