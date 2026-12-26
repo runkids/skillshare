@@ -39,21 +39,34 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 
 	root := cfg.EffectiveGitRoot()
 	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
-		configured := cfg.GitRoot
-		if configured == "" {
-			configured = "skills"
-		}
 		spinner.Fail("Git root mismatch")
 		ui.Note(fmt.Sprintf("git_root operates on: %s", root))
 		ui.Note(fmt.Sprintf("but the git repo lives at: %s (%s)", dir, scope))
 		ui.Note("To fix it:")
-		if !gitops.IsRepo(root) {
-			ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
+		for _, fix := range gitRootFixes(cfg, scope) {
+			ui.Note("  - " + fix)
 		}
-		ui.Note(fmt.Sprintf("  - set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}
 	return root, nil
+}
+
+// configuredGitRoot is the git_root scope in use, with the default spelled out.
+func configuredGitRoot(cfg *config.Config) string {
+	if cfg.GitRoot == "" {
+		return "skills"
+	}
+	return cfg.GitRoot
+}
+
+// gitRootFixes lists the ways out of a git_root that names a folder without a
+// repo while the repo lives at scope.
+func gitRootFixes(cfg *config.Config, scope string) []string {
+	var fixes []string
+	if !gitops.IsRepo(cfg.EffectiveGitRoot()) {
+		fixes = append(fixes, fmt.Sprintf("skillshare init --git-root %s   (start a fresh repo at the configured scope)", configuredGitRoot(cfg)))
+	}
+	return append(fixes, fmt.Sprintf("set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 }
 
 // gitSweepResult reports what the safety sweep changed or found.

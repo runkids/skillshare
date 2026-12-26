@@ -340,7 +340,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkTheme(result)
 
 	if !isProject {
-		checkGitStatus(cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource(), result)
+		checkGitStatus(cfg, result)
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
@@ -933,9 +933,9 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 
 // checkGitStatus checks if the configured git root is a git repo and its status.
 // Git can be slow on a large source, so a streamed doctor runs it in the background.
-func checkGitStatus(gitRoot, skillsSource string, result *doctorResult) {
+func checkGitStatus(cfg *config.Config, result *doctorResult) {
 	result.later("git_status", "Checking Git...", func() func(*doctorResult) {
-		status, row, message, details, suggestions := gitSourceStatus(gitRoot, skillsSource)
+		status, row, message, details, suggestions := gitSourceStatus(cfg)
 		return func(result *doctorResult) {
 			mark := ui.MarkOK
 			if status == checkWarning {
@@ -959,9 +959,15 @@ func formatNestedRepoList(nested []string) string {
 	return fmt.Sprintf("%s, +%d more", strings.Join(nested[:limit], ", "), len(nested)-limit)
 }
 
-// gitSourceStatus runs Git in gitRoot and returns the check status, the text row,
-// JSON message, details, and suggestions.
-func gitSourceStatus(gitRoot, skillsSource string) (status, row, message string, details, suggestions []string) {
+// gitSourceStatus runs Git in the configured git root and returns the check
+// status, the text row, JSON message, details, and suggestions.
+func gitSourceStatus(cfg *config.Config) (status, row, message string, details, suggestions []string) {
+	gitRoot, skillsSource := cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource()
+	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
+		row := fmt.Sprintf("git_root is %s, but the repository is at %s", configuredGitRoot(cfg), utils.FoldHomePath(dir))
+		return checkWarning, row, "Git: " + row, nil, gitRootFixes(cfg, scope)
+	}
+
 	cmd := gitenv.Command("rev-parse", "--is-inside-work-tree")
 	cmd.Dir = gitRoot
 	if err := cmd.Run(); err != nil {
@@ -971,11 +977,13 @@ func gitSourceStatus(gitRoot, skillsSource string) (status, row, message string,
 	// Check for nested git repositories that block commit/push (same check as gitSafetySweep).
 	if nested, err := gitops.NestedRepos(gitRoot, skillsSource); err == nil && len(nested) > 0 {
 		shown := formatNestedRepoList(nested)
-		target := "<dir>"
+		from := fmt.Sprintf("\"%s/<dir>/.git\"", gitRoot)
+		to := fmt.Sprintf("\"%s/<dir>/.git.disabled\"", gitRoot)
 		if len(nested) == 1 {
-			target = nested[0]
+			dotGit := filepath.Join(gitRoot, nested[0], ".git")
+			from, to = shellArg(dotGit), shellArg(dotGit+".disabled")
 		}
-		hint := fmt.Sprintf("Disable nested .git before commit/push: mv \"%s/%s/.git\" \"%s/%s/.git.disabled\"", gitRoot, target, gitRoot, target)
+		hint := fmt.Sprintf("Disable nested .git before commit/push: mv %s %s", from, to)
 		return checkWarning,
 			fmt.Sprintf("%s (%s) — blocks commit and push", plural(len(nested), "nested git repo"), shown),
 			fmt.Sprintf("Git: %s (%s) — commit and push will be refused", plural(len(nested), "nested git repo"), strings.Join(nested, ", ")),

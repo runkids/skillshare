@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/config"
 )
 
 func TestCheckGitStatus_WarnsOnNestedGitRepos(t *testing.T) {
@@ -36,7 +38,7 @@ func TestCheckGitStatus_WarnsOnNestedGitRepos(t *testing.T) {
 
 	result := &doctorResult{}
 	out := captureStdout(t, func() {
-		checkGitStatus(source, source, result)
+		checkGitStatus(&config.Config{Source: source}, result)
 	})
 
 	if result.warnings == 0 {
