@@ -659,6 +659,10 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	fi, statErr := os.Stat(targetPath)
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
+			cleanPath := filepath.Clean(targetPath)
+			if utils.IsSymlinkOrJunction(cleanPath) {
+				return false, brokenTargetLinkError(cleanPath)
+			}
 			if dryRun {
 				return true, nil
 			}
@@ -673,6 +677,19 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 		return false, fmt.Errorf("target path is not a directory: %s", targetPath)
 	}
 	return false, nil
+}
+
+// brokenTargetLinkError formats a clear error when a target folder is a symlink
+// or junction whose destination does not exist.
+func brokenTargetLinkError(cleanPath string) error {
+	shownPath := utils.FoldHomePath(cleanPath)
+	if dest, err := os.Readlink(cleanPath); err == nil {
+		return fmt.Errorf("target is a broken link: %s links to %s, which does not exist", shownPath, utils.FoldHomePath(dest))
+	}
+	if dest, err := utils.ResolveLinkTarget(cleanPath); err == nil {
+		return fmt.Errorf("target is a broken link: %s links to %s, which does not exist", shownPath, utils.FoldHomePath(dest))
+	}
+	return fmt.Errorf("target is a broken link: %s", shownPath)
 }
 
 // SyncTargetMerge performs merge mode sync - creates symlinks for each skill individually

@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -86,3 +87,52 @@ func TestSkillsFolderKeptBy_PlainFolderReachedByLink(t *testing.T) {
 		t.Errorf("got %q, want gemini", got)
 	}
 }
+
+func TestSyncTarget_BrokenTargetLinkReportsDestination(t *testing.T) {
+	tmp := t.TempDir()
+	source := filepath.Join(tmp, "source")
+	skillDir := filepath.Join(source, "my-skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("# Skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	gone := filepath.Join(tmp, "dotfiles", "gone")
+	targetLink := filepath.Join(tmp, "claude-skills")
+	if err := os.Symlink(gone, targetLink); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: targetLink}}
+	targetWithSlash := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: targetLink + string(filepath.Separator)}}
+
+	cases := []struct {
+		name string
+		fn   func() error
+	}{
+		{"merge", func() error { _, err := SyncTargetMerge("claude", target, source, false, false, ""); return err }},
+		{"merge dry-run", func() error { _, err := SyncTargetMerge("claude", target, source, true, false, ""); return err }},
+		{"merge trailing slash", func() error { _, err := SyncTargetMerge("claude", targetWithSlash, source, false, false, ""); return err }},
+		{"copy", func() error { _, err := SyncTargetCopy("claude", target, source, false, false); return err }},
+		{"copy dry-run", func() error { _, err := SyncTargetCopy("claude", target, source, true, false); return err }},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.fn()
+			if err == nil {
+				t.Fatal("expected error for broken target symlink, got nil")
+			}
+			msg := err.Error()
+			if strings.Contains(msg, "file exists") {
+				t.Errorf("unexpected mkdir file exists error: %s", msg)
+			}
+			if !strings.Contains(msg, "broken link") || !strings.Contains(msg, gone) || !strings.Contains(msg, "does not exist") {
+				t.Errorf("error should explain broken link and missing destination %q, got: %s", gone, msg)
+			}
+		})
+	}
+}
+
