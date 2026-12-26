@@ -44,7 +44,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--shared` | add, remove | add: save in `config.yaml` even when [`projects_storage`](#local-registrations) is `machine-local`. remove: also remove `config.yaml`'s copy of a project this machine overrides |
 | `--sync` | add, edit | Save, then sync this project's skills, agents and extras; force is off |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | Preview without writing or prompting |
-| `--force`, `-f` | edit, remove | Also remove merge-mode skill links when a source folder is not available; its skills are not copied back |
+| `--force`, `-f` | edit, remove | Also remove merge-mode skill links when a source folder is not available or empty; its skills are not copied back |
 | `--yes` | remove, share | Skip confirmation; required for removal with JSON unless previewing. share asks only when `config.yaml` has different settings for the project |
 | `--json` | all | Structured output; check the process exit code as well |
 | `--global`, `-g` | all | Explicit global scope (also the default for this command) |
@@ -112,7 +112,7 @@ Removal deletes the project where it is saved. Removing a project from `config.y
 
 Removal detaches skills before removing the project. A whole-folder link is removed; merge-mode links become local copies while their source content exists; copy-mode files remain and their manifest is removed. A path still owned by a surviving enabled target is retained.
 
-In merge mode, if the source folder, or a folder you added to it with [`link`](/docs/reference/commands/link), is not available, for example because its drive is not connected, its skills cannot be copied back. The removal then changes nothing and exits with an error. Make the source available again, or add `--force` to remove the links and the project without copying those skills back.
+In merge mode, if the source folder, or a folder you added to it with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. The removal then changes nothing and exits with an error. Make the source available again, or add `--force` to remove the links and the project without copying those skills back.
 
 Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
 

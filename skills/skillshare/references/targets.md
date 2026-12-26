@@ -335,7 +335,7 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
-whose links lead into a source folder that is not available (such as an unmounted drive, or one added with `link`) is also kept: ask
+whose links lead into a source folder that is not available or is empty (such as an unmounted drive, or one added with `link`) is also kept: ask
 the user before adding `--force`, which removes the links and the target without copying those skills back.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
@@ -346,7 +346,7 @@ Project add can be repeated with identical settings: it returns unchanged and
 still honors `--sync`. Different settings require `project edit`. Edits detach
 dropped skill paths, preserving paths owned by surviving enabled targets and
 all agent files. Partial failures report completed detach work and whether the
-registration was saved. Merge-mode links into a source folder that is not available
+registration was saved. Merge-mode links into a source folder that is not available or is empty
 (such as an unmounted drive) cannot be copied back, so `project remove` and an edit that
 drops them change nothing and fail: ask the user before adding `--force`, which removes
 the links without copying those skills back. CLI and dashboard project mutations share a config

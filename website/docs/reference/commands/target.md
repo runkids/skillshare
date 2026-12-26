@@ -99,7 +99,7 @@ skillshare target remove cursor --force   # The source folder is gone for good
 
 If a skill can't be copied in step 2, the links and the target stay, and the command exits with an error. `--all` still removes the targets without a failure.
 
-If the source folder, or a folder you added to it with [`link`](/docs/reference/commands/link), is not available, for example because its drive is not connected, its skills cannot be copied back. A target that links to it keeps its links and its settings, and the command exits with an error. Make the source available again, or add `--force` to remove the links and the target without copying those skills.
+If the source folder, or a folder you added to it with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. A target that links to it keeps its links and its settings, and the command exits with an error. Make the source available again, or add `--force` to remove the links and the target without copying those skills. In symlink mode, an empty source folder next to its `config.yaml`, where `init` creates it by default, only means that it has no skills yet, so the target is removed.
 
 If another target writes to the same skills folder, such as `codex` and `universal` in `~/.agents/skills`, step 2 is skipped: the skills stay linked for that target, and only the removed one leaves the config.
 
@@ -323,7 +323,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 |------|-------------|
 | `--all, -a` | Remove all targets |
 | `--dry-run, -n` | Preview without making changes |
-| `--force, -f` | Remove the target even when a source folder is not available; its skills are not copied back |
+| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
 
 ### target list
 

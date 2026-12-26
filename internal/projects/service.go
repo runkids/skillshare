@@ -252,7 +252,7 @@ func layerEntries(path string, cfg *config.Config, entries map[string]config.Man
 type SourceUnavailableError struct{ Sources, Folders []string }
 
 func (e *SourceUnavailableError) Error() string {
-	return fmt.Sprintf("%v (not available: %s; links in %s)", ssync.ErrSourceUnavailable, strings.Join(e.Sources, ", "), strings.Join(e.Folders, ", "))
+	return fmt.Sprintf("%v (not available or empty: %s; links in %s)", ssync.ErrSourceUnavailable, strings.Join(e.Sources, ", "), strings.Join(e.Folders, ", "))
 }
 
 func (e *SourceUnavailableError) Unwrap() error { return ssync.ErrSourceUnavailable }
@@ -312,7 +312,7 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 		if !force {
 			return report, warnings, &refusal
 		}
-		warnings = append(warnings, fmt.Sprintf("not available: %s; the skills there are not copied back to %s", strings.Join(refusal.Sources, ", "), strings.Join(refusal.Folders, ", ")))
+		warnings = append(warnings, fmt.Sprintf("not available or empty: %s; the skills there are not copied back to %s", strings.Join(refusal.Sources, ", "), strings.Join(refusal.Folders, ", ")))
 	}
 	for _, f := range leaving {
 		name, path := f.name, f.path
