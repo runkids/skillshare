@@ -1361,6 +1361,33 @@ func TestSyncAgentsTransform_ReplacesForeignLinkNotItsFile(t *testing.T) {
 	}
 }
 
+// On a disk that ignores case, the prune after a rename that only changes case
+// deleted the output just written.
+func TestSyncAgentsTransform_FollowsARenameThatOnlyChangesCase(t *testing.T) {
+	sourceDir, agents, spec := agentTransformFixture(t)
+	targetDir := t.TempDir()
+	agents[0].FlatName = "Tutor.md"
+	if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	agents[0].FlatName = "tutor.md"
+	target := filepath.Join(targetDir, "tutor.md")
+	if _, err := os.Lstat(target); os.IsNotExist(err) {
+		if err := os.Link(filepath.Join(targetDir, "Tutor.md"), target); err != nil {
+			t.Skipf("hard links unavailable: %v", err)
+		}
+	}
+
+	if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := PruneOrphanAgentCopies(targetDir, agents, spec.OutputExt, nil, false)
+
+	if err != nil || len(removed) > 0 {
+		t.Errorf("removed %v, %v; want the output kept", removed, err)
+	}
+}
+
 func TestPruneOrphanAgentCopies_PrunesTransformedOrphans(t *testing.T) {
 	sourceDir, agents, spec := agentTransformFixture(t)
 	spec.OutputExt = "toml"
@@ -1624,6 +1651,9 @@ func TestSyncAgents_FollowsARenameThatOnlyChangesCase(t *testing.T) {
 				}
 				if len(result.Updated) != 1 || len(removed) > 0 {
 					t.Errorf("dry run %t: result %+v, removed %v", dryRun, result, removed)
+				}
+				if m, _ := ReadManifest(targetDir); dryRun && m.Managed["Tutor.md"] == "" {
+					t.Errorf("the dry run changed the manifest: %v", m.Managed)
 				}
 			}
 			if got, _ := os.ReadFile(target); string(got) != "# New" {

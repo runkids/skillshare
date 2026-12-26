@@ -195,7 +195,7 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 				if linkResolvesToSource(absLink, absSource) && fileLinkUsable(targetPath) {
 					dest, _ := os.Readlink(targetPath)
 					// Older versions had a relative link name the file itself.
-					namesFile := relative && sourceDir != "" && !linkPointsIntoSource(targetPath, sourceDir)
+					namesFile := relative && !linkPointsIntoSource(targetPath, sourceDir)
 					if !namesFile && !linkNeedsReformat(dest, relative) {
 						result.Linked = append(result.Linked, agent.FlatName)
 						continue
