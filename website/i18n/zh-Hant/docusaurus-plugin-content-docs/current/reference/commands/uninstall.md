@@ -6,7 +6,7 @@ sidebar_position: 3
 
 從 source 目錄移除一個或多個 skills 或 tracked repositories。Skills 會先移到 trash，保留 7 天後才會自動清除。
 
-沒有 checkout 的 global 追蹤宣告可以只移除中繼資料；請參閱[追蹤儲存庫](#tracked-repositories)。
+在這台機器上沒有資料夾的 skill 或 tracked repo 只會移除中繼資料；請參閱[沒有資料夾的 skill](#skills-without-a-folder)與[追蹤儲存庫](#tracked-repositories)。
 
 ```bash
 skillshare uninstall my-skill              # 移除單一 skill
@@ -73,7 +73,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-在 global 模式下，選填的 `record_only` 陣列是 `removed` 中沒有 checkout、僅移除宣告的名稱子集。這些名稱沒有 trash 項目，無法透過 trash 復原；其他成功移除的項目會移入 trash。`dry_run: true` 時，兩個陣列皆表示預計操作，尚未移除任何內容。子集為空時會省略 `record_only`，包括 agent 與 project 模式的移除。 CLI uninstall 日誌也使用選填的 `record_only` 子集；JSON 預覽會在日誌中加入 `dry_run: true`。
+選填的 `record_only` 陣列是 `removed` 中沒有 checkout 或 skill 資料夾、僅移除紀錄的名稱子集。這些名稱沒有 trash 項目，無法透過 trash 復原；其他成功移除的項目會移入 trash。`dry_run: true` 時，兩個陣列皆表示預計操作，尚未移除任何內容。子集為空時會省略 `record_only`，包括 agent 的移除。 CLI uninstall 日誌也使用選填的 `record_only` 子集；JSON 預覽會在日誌中加入 `dry_run: true`。
 
 搭配 `--dry-run` 可預覽：
 
@@ -133,19 +133,10 @@ skillshare uninstall --all -n              # 預覽將被移除的內容
 
 ## 群組移除
 
-當你解除安裝一個包含子 skills 的目錄時，skillshare 會自動偵測它是一個**群組**，並在要求確認前列出所包含的 skills：
+當你解除安裝一個包含子 skills 的目錄時，skillshare 會自動偵測它是一個**群組**，並在要求確認前顯示其路徑和包含的 skill 數量：
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -162,7 +153,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-執行群組移除時（包括自動偵測到的目錄群組），每個被移除的成員也會從設定檔（`~/.config/skillshare/config.yaml`，或 project mode 下的 `.skillshare/config.yaml`）中受管理的 `skills:` 清單移除。
+以一個整體安裝的資料夾，例如包含多個 skills 的本機資料夾（`skillshare install ./pack --into team`），除非其中包含 tracked repo，否則會算作一個項目。`--group team` 會將 `team/pack` 列為一項，並連同其中所有內容一起移除；`skillshare trash restore team/pack` 可將其全部還原。
+
+執行群組移除時（包括自動偵測到的目錄群組），每個被移除的成員在 `.metadata.json` 中的安裝紀錄也會被移除；在 project mode 下，還會從 `.skillshare/config.yaml` 的 `skills:` 清單移除。
 
 你可以把定位參數的名稱與 `--group` 混用，甚至可以多次使用 `-G`：
 
@@ -186,11 +179,19 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 給出多個名稱、glob、`--group` 或 `--all` 時，bundle 的 skill 會帶警告被跳過（使用 `--json` 時列入 `failed`），其餘照常 uninstall。已用 `plugin remove` 移除 bundle 的 skill 是一般 skill，可以 uninstall。
 
+## 沒有資料夾的 skill {#skills-without-a-folder}
+
+skill 可能有紀錄卻沒有資料夾，例如 `skillshare install` 連不上其來源時。以完整的紀錄路徑（例如 `frontend/hooks`）執行 `skillshare uninstall <name>`，只會移除紀錄與其稽核接受項目。skill 檔案不會刪除，也不會移到 trash，因此無法用 `trash restore` 復原。該路徑底下另有紀錄的 skill（例如 `frontend/hooks/extra`）會保留。Glob、`--all` 和 `--group` 不會選取這些紀錄。
+
+在 project mode 下，同一個指令會移除 `.skillshare/config.yaml` 中的項目，以及 `.skillshare/skills.lock.json` 中的釘選；即使該 skill 或 tracked repo 從未在這台機器上安裝過也一樣。這兩個檔案是共用的，因此隊友之後也不會再安裝它。
+
+如果你手動把 skill 移到其他資料夾且沒有改過內容，`uninstall` 可以用舊名稱找到移動後的資料夾，並連同紀錄一起移到 trash。如果改過內容，則只移除紀錄，資料夾會保留。
+
 ## Tracked Repositories
 
 對於既有 checkout（包含指向 Git checkout 的連結）：
 
-- 會檢查未提交的變更（用 `--force` 可覆蓋）
+- 會檢查未提交的變更（用 `--force` 可覆蓋）；選擇儲存庫所在的資料夾或使用 `--all` 時也會檢查，有變更時整個資料夾都會保留
 - 當 skillshare 無法讀取該儲存庫的 git status 時，會以 `failed to check git status` 失敗；批次中的其他項目仍會被移除，`--force` 會略過此檢查
 - 自動從 `.gitignore` 移除該項目
 - 解除安裝時 `_` 前綴為選填
@@ -206,7 +207,7 @@ skillshare uninstall devops/_team-skills # 用 --into devops 安裝的 repo
 skillshare uninstall devops/team-skills  # 同一個 repo（除非此路徑已存在）
 ```
 
-- 在 global mode 中，可以明確指定名稱來移除沒有 checkout 的追蹤宣告（路徑不存在、一般資料夾或非 checkout 連結）。不會連線至來源，因此來源無法存取時也適用。只移除紀錄及其稽核接受紀錄，佔用路徑的內容和 `.gitignore` 不變，不檢查 Git，也不移到垃圾桶，無法透過 `trash restore` 復原。請使用含 `_` 的標準名稱或記錄的完整路徑，如 `skillshare uninstall devops/_team-skills -g`；簡寫可能選中既有 skill 或資料夾。glob、`--all` 和 `--group` 不會選中沒有 checkout 的宣告。
+- 在 global mode 中，可以明確指定名稱來移除沒有 checkout 的追蹤宣告（路徑不存在、一般資料夾或非 checkout 連結）。不會連線至來源，因此來源無法存取時也適用。只移除紀錄及其稽核接受紀錄，佔用路徑的內容和 `.gitignore` 不變，不檢查 Git，也不移到垃圾桶，無法透過 `trash restore` 復原。請使用含 `_` 的標準名稱或記錄的完整路徑，如 `skillshare uninstall devops/_team-skills -g`；簡寫可能選中既有 skill 或資料夾。glob、`--all` 和 `--group` 不會選中沒有 checkout 的宣告。project mode 請參閱[沒有資料夾的 skill](#skills-without-a-folder)。
 
 手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
@@ -340,12 +341,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent 支援
 
-使用 `--kind agent` 來解除安裝 agents 而非 skills：
+使用 `uninstall agents` 來解除安裝 agents 而非 skills：
 
 ```bash
-skillshare uninstall --kind agent tutor              # 移除一個 agent
-skillshare uninstall --kind agent tutor reviewer -f   # 移除多個 agents
-skillshare uninstall --kind agent --all               # 移除所有 agents
+skillshare uninstall agents tutor              # 移除一個 agent
+skillshare uninstall agents tutor reviewer -f  # 移除多個 agents
+skillshare uninstall agents --all              # 移除所有 agents
 ```
 
 Agent 解除安裝遵循與 skills 相同的 trash 保留行為（移到 trash，保留 7 天）。`--all` 會保留被 `.agentignore` 停用的 agents；要移除它們，請指定名稱或使用 `--group`。指定 agent 的路徑（`archive/reviewer`）或 flat name 時，一定會選中該 agent，即使它已停用；多個 agents 共用同一個 agent 名稱時，只寫名稱會優先選中已啟用的那個。背景說明見 [Agents](/docs/understand/agents)。

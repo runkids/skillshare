@@ -265,13 +265,13 @@ skillshare extras rules --remove-target ~/.cursor/rules --prune
 从配置中移除一个 extra。
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source 文件会保留。目录 extra 会保留已同步的 target。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
+Source 文件会保留。目录 extra 会把已同步的文件留在 target 中；`sync` 只处理配置中的 extra，之后也不会删除它们。加上 `--prune` 可随 extra 一起删除：指向 source 的链接、sync 创建的副本，或仍指向 source 的 `symlink` target。这些文件夹中你自己的文件会保留；与已同步文件同名、但被 sync 跳过或被你修改过的文件也会保留，命令会列出它们。如果某个 target 无法清理，则保留配置条目。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
 
-`--prune` 只适用于[项目的 extra](#project-extras)：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
+对于[项目的 extra](#project-extras)，`--prune` 作用于项目文件夹：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
 
 ### `extras collect`
 
@@ -336,7 +336,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge`（默认） | 从 target 到 source 的按文件 symlink |
-| `copy` | 按文件复制 |
+| `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 
@@ -344,7 +344,7 @@ skillshare extras remove app@rules --prune
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
-切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
+切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。例外是 target 文件夹本身或其上层文件夹是指向不存在位置的链接：`sync` 会保留该链接并报错，请删除链接，或恢复它指向的文件夹。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
 
 ---
 
@@ -470,7 +470,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
+`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。Claude 的模型名称（`inherit`、`opus`、`sonnet`、`haiku`、`fable` 和 `claude-*`）不会写入，Codex 会改用会话的模型。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
 
 agent target 也可以直接设置 `extension`，不需要 extra。参见[使用 extension 转换 agent](/docs/understand/agents#extensions)。
 

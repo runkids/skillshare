@@ -502,7 +502,10 @@ describe('UpdatePage', () => {
       installedRepos: 1,
       installedRepoSkills: 3,
       skipped: 0,
+      moved: 0,
+      warnings: null,
       failed: [],
+      failures: [],
     });
 
     const user = userEvent.setup();
@@ -512,6 +515,59 @@ describe('UpdatePage', () => {
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
     expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
+    expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
+  });
+
+  // An entry whose folder exists is not listed as missing, so the result names it (#1586).
+  it('says why a config entry was not installed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.missingConfigEntries)
+      .mockResolvedValueOnce({
+        entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
+        file: '.skillshare/config.yaml',
+      })
+      .mockResolvedValue({ entries: [], file: '.skillshare/config.yaml' });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: ['notes'],
+      failures: [{ name: 'notes', error: 'no install record for this folder' }],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    // Nothing is missing any more, but a retry still reports its result.
+    await waitFor(() => expect(api.missingConfigEntries).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(api.installFromConfig).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    vi.mocked(api.installFromConfig).mockRejectedValueOnce(new Error('server failed'));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('server failed')).toBeInTheDocument();
+  });
+
+  it('keeps the reason of a failed check on each row', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, _onDone, onError) => {
+      queueMicrotask(() => onError(new Error('invalid skills.lock.json')));
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+
+    const row = await findRow('agent-browser');
+    expect(await row.findByText('invalid skills.lock.json')).toBeInTheDocument();
   });
 
   it('lists skills deleted upstream and prunes them', async () => {

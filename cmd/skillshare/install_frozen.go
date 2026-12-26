@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -46,6 +47,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 
 	var checks []install.FrozenCheck
 	pins := map[string]install.LockEntry{}
+	tracked := map[string]bool{}
 	for _, skill := range ctx.ConfigSkills() {
 		if _, bare := skill.EffectiveParts(); bare == "" {
 			continue
@@ -56,18 +58,19 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			continue
 		}
 		pin, status := lock.Frozen(name, skill.Source)
-		pins[name] = pin
+		pins[name], tracked[name] = pin, skill.Tracked
 		checks = append(checks, install.FrozenCheck{Name: name, Status: status, Commit: pin.Commit})
 	}
 	if len(checks) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}
 
 	// A lock that cannot be relied on fails before anything is installed.
 	if frozenFailed(checks) > 0 {
-		summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
-		return summary, renderFrozen(checks, lockPath, start, nil, nil)
+		summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
+		return summary, renderFrozen(checks, lockPath, start, nil, nil, nil)
 	}
 
 	missing := map[string]bool{}
@@ -99,7 +102,14 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			continue
 		}
 		dest := filepath.Join(runtime.sourcePath, filepath.FromSlash(c.Name))
-		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, store.GetByPath(c.Name), opts.SourceFollow)
+		entry := store.GetExact(c.Name)
+		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, entry, opts.SourceFollow)
+		// install -p refuses such a folder, so do not suggest it.
+		if checks[i].Status == install.FrozenCommitDiffers && install.IsUnrecordedFolder(dest, entry, tracked[c.Name]) {
+			checks[i].Status = install.FrozenInstallFailed
+			reasons[c.Name] = install.ErrUnrecordedFolder.Error()
+			continue
+		}
 		// A git checkout is not covered by file hashes.
 		if checks[i].Status == install.FrozenMatch && install.IsGitRepo(dest) {
 			if dirty, err := git.IsDirty(dest); err != nil || dirty {
@@ -107,13 +117,16 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 			}
 		}
 	}
-	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
-	return summary, renderFrozen(checks, lockPath, start, missing, reasons)
+	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
+	return summary, renderFrozen(checks, lockPath, start, missing, reasons, func() []string { return warnUndeclaredSkills(runtime) })
 }
 
-func frozenFailedNames(checks []install.FrozenCheck) []string {
+func frozenFailedNames(checks []install.FrozenCheck, lockOnly bool) []string {
 	names := []string{}
 	for _, c := range checks {
+		if lockOnly && c.Status == install.FrozenInstallFailed && c.Commit == "" {
+			continue
+		}
 		if c.Status != install.FrozenMatch && c.Status != install.FrozenLocal {
 			names = append(names, c.Name)
 		}
@@ -121,18 +134,19 @@ func frozenFailedNames(checks []install.FrozenCheck) []string {
 	return names
 }
 
-func frozenFailed(checks []install.FrozenCheck) int { return len(frozenFailedNames(checks)) }
+func frozenFailed(checks []install.FrozenCheck) int { return len(frozenFailedNames(checks, false)) }
 
 // renderFrozen prints one row per skill and the closing line, and returns the
 // error that makes the exit code non-zero when any skill failed. installed
 // names the skills this run installed; reasons says why an install failed.
-func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time, installed map[string]bool, reasons map[string]string) error {
+func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time, installed map[string]bool, reasons map[string]string, undeclared func() []string) error {
 	labels := make([]string, len(checks))
 	for i, c := range checks {
 		labels[i] = c.Name
 	}
 	width := ui.RowWidth(labels...)
 	fmt.Println()
+	var localFailures []string
 	var notLocked, repin, behind, treeDiffers string
 	for _, c := range checks {
 		short := c.Commit
@@ -149,7 +163,13 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		case install.FrozenLocal:
 			ui.Row(ui.MarkNone, c.Name, "local source, not locked", width)
 		case install.FrozenInstallFailed:
-			ui.Row(ui.MarkFail, c.Name, "could not install at the locked commit", width)
+			// Only remote installs that passed pin validation have a commit.
+			if c.Commit == "" {
+				localFailures = append(localFailures, c.Name+": "+reasons[c.Name])
+				ui.Row(ui.MarkFail, c.Name, "could not install local source", width)
+			} else {
+				ui.Row(ui.MarkFail, c.Name, "could not install at the locked commit", width)
+			}
 			ui.Note(reasons[c.Name])
 		case install.FrozenNotLocked:
 			notLocked = c.Name
@@ -181,8 +201,19 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 	if failed == 0 {
 		ui.Done(ui.MarkOK, "Lock verified · "+plural(checked, "skill"), took)
 		ui.Note(lockPath + " unchanged")
-		ui.Next("skillshare sync", "link them into your targets")
+		ui.Next(append([]string{"skillshare sync", "link them into your targets"}, undeclared()...)...)
 		return nil
+	}
+	var msg string
+	if len(localFailures) > 0 {
+		msg = "Local install failed: " + strings.Join(localFailures, "; ")
+		ui.Done(ui.MarkFail, msg, took)
+		failed -= len(localFailures)
+		checked -= len(localFailures)
+		if failed == 0 {
+			return fmt.Errorf("frozen install failed: %s", msg)
+		}
+		msg += "; "
 	}
 	ui.Done(ui.MarkFail, fmt.Sprintf("Lock mismatch · %d of %s", failed, plural(checked, "skill")), took)
 	ui.Note(lockPath + " unchanged")
@@ -202,5 +233,6 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 		next = append(next, "skillshare check -p "+treeDiffers+" --diff", "see the local changes")
 	}
 	ui.Next(next...)
-	return fmt.Errorf("frozen install failed: %d of %s differ from %s", failed, plural(checked, "skill"), lockPath)
+	msg += fmt.Sprintf("%d of %s differ from %s", failed, plural(checked, "skill"), lockPath)
+	return fmt.Errorf("frozen install failed: %s", msg)
 }

@@ -88,13 +88,38 @@ jobs:
           pnpm format:check
           pnpm lint:typed
 
-  integration-test:
-    if: *not-release-duplicate
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+  macos-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.changes.outputs.skip }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        # Compare the PR merge commit to its base parent. Only skip on a clean
+        # negative match, so a failed comparison still runs macOS.
+        run: |
+          if ! git diff --quiet --no-renames HEAD^1 HEAD -- \
+              .github/workflows/test.yaml Makefile go.mod go.sum \
+              ':(icase)*darwin*' ':(icase)*macos*' '*_unix*.go'; then
+            exit 0
+          fi
+          # Include unchanged platform guards around edits to shared files.
+          git diff --no-renames -U999999 HEAD^1 HEAD -- '*.go' '*.yaml' '*.sh' > "$RUNNER_TEMP/mac.diff"
+          if grep -Ei 'darwin|macos|/Applications/|Library/Application Support' "$RUNNER_TEMP/mac.diff" > /dev/null; then
+            exit 0
+          elif [[ $? == 1 ]]; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  integration-test:
+    name: integration-test (ubuntu-latest)
+    if: *not-release-duplicate
+    runs-on: ubuntu-latest
+    steps: &integration-steps
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -109,9 +134,18 @@ jobs:
         run: make build
 
       - name: Integration Tests
-        run: go test -v -race ./tests/integration/...
+        run: go test -v -race -timeout 20m ./tests/integration/...
         env:
           SKILLSHARE_TEST_BINARY: ${{ github.workspace }}/bin/skillshare
+
+  integration-test-macos:
+    name: integration-test (macos-latest)
+    needs: macos-changes
+    if: >-
+      !cancelled() && needs.macos-changes.outputs.skip != 'true' &&
+      !(github.event_name == 'push' && !inputs.ref && startsWith(github.event.head_commit.message, 'chore(main): release '))
+    runs-on: macos-latest
+    steps: *integration-steps
 
   windows-test:
     # Releases publish windows_amd64 and windows_arm64 archives, and `_windows.go` files are compiled

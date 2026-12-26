@@ -19,7 +19,8 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// installs. Legacy installs of repo-root orchestrators (root SKILL.md plus
 	// child skills) used to be full repository clones; migrate those through the
 	// discovery installer so the root skill becomes SKILL.md-only.
-	pullInPlace := source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) && checkoutOnBranch(destPath, source.Branch)
+	wholeRepo := source.IsGit() && !source.HasSubdir()
+	pullInPlace := wholeRepo && IsGitRepo(destPath) && checkoutOnBranch(destPath, source.Branch)
 	if pullInPlace && opts.MergeBase != nil {
 		// A merge stages the new version and swaps it in like a reinstall, which
 		// would replace a followed checkout: the user's own clone.
@@ -28,14 +29,15 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		}
 		pullInPlace = false
 	}
-	if pullInPlace {
-		if hasDescendantSkillFile(destPath) {
-			migrated, err := updateRepoRootOrchestrator(source, destPath, result, opts)
-			if migrated || err != nil {
-				return result, err
-			}
+	// A config install copies such a repository whole, without its .git folder.
+	plainCopy := wholeRepo && opts.MergeBase == nil && !IsGitRepo(destPath)
+	if (pullInPlace || plainCopy) && hasDescendantSkillFile(destPath) {
+		migrated, err := updateRepoRootOrchestrator(source, destPath, result, opts)
+		if migrated || err != nil {
+			return result, err
 		}
-
+	}
+	if pullInPlace {
 		if opts.DryRun {
 			result.Action = "would update (git pull)"
 			return result, nil
@@ -144,6 +146,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// For other cases (e.g., git with subdir), reinstall automatically
 	// --update implies willingness to reinstall when git pull is not possible
 
+	if err := opts.checkReplacement(destPath); err != nil {
+		return nil, err
+	}
 	if opts.DryRun {
 		result.Action = "would reinstall from source"
 		return result, nil
@@ -157,6 +162,15 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	defer os.RemoveAll(tempDir)
 
 	tempDest := filepath.Join(tempDir, "skill")
+
+	entry := opts.MergeBase
+	if entry == nil && source.IsGit() {
+		entry = recordedEntry(destPath, opts.SourceDir)
+	}
+	recordedSubdir := ""
+	if entry != nil && repoURLsMatch(entry.RepoURL, source.CloneURL) {
+		recordedSubdir = entry.Subdir
+	}
 
 	// Install to temp location first.
 	// Force is NOT set: tempDest is fresh, so no overwrite needed.
@@ -176,6 +190,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		AuditAcceptRoot:  opts.SourceDir,
 		AuditAcceptPath:  destPath,
 		skillFileOnly:    isSkillFileOnlyLocalInstall(source, destPath, opts.SourceDir),
+		recordedSubdir:   recordedSubdir,
 		noBaseline:       true,
 	})
 	if err != nil {
@@ -188,10 +203,6 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
-	}
-	entry := opts.MergeBase
-	if entry == nil && source.IsGit() {
-		entry = recordedEntry(destPath, opts.SourceDir)
 	}
 	trimmed, err := keepInstalledShape(entry, source, tempDest)
 	if err != nil {
@@ -316,6 +327,9 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		return false, nil
 	}
 
+	if err := opts.checkReplacement(destPath); err != nil {
+		return true, err
+	}
 	if opts.DryRun {
 		result.Action = "would reinstall root skill"
 		return true, nil
@@ -361,7 +375,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		result.upstream = &upstreamListing{source: discovery.Source, paths: paths}
 	}
 	fullSource, fullSubdir := discoveredSkillSourceParts(discovery, rootSkill)
-	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, fullSource, fullSubdir, opts); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 

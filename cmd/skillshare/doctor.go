@@ -11,9 +11,11 @@ import (
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/listing"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -334,11 +336,12 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkAgentsSource(cfg, result)
 	checkSkillignore(result, stats)
 	checkUndeclaredSourceLinks(cfg.EffectiveSkillsSource(), walk, result)
+	checkLeftovers(cfg.EffectiveSkillsSource(), walk, isProject, result)
 	checkSymlinkSupport(result)
 	checkTheme(result)
 
 	if !isProject {
-		checkGitStatus(cfg.EffectiveSkillsSource(), result)
+		checkGitStatus(cfg, result)
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
@@ -348,6 +351,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	projectRoot := ""
 	if len(projectRoots) > 0 {
 		projectRoot = projectRoots[0]
+	}
+	if isProject && projectRoot != "" {
+		checkProjectLockfile(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -689,7 +695,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 		if !sc.IsEnabled() {
 			row(ui.MarkNone, "skills", ui.DimText(skillsOffSummary))
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -706,7 +712,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -716,7 +722,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -744,7 +750,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 
 		// Agent sub-check for this target
 		if agentsExist {
-			checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 		}
 	}
 
@@ -759,9 +765,22 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 	return cache
 }
 
+// brokenLinkBlockingSync reports the broken link that stops sync from using path.
+// Where sync writes path itself as a link, only a link above it is in the way.
+func brokenLinkBlockingSync(path string, linkItself bool) error {
+	if linkItself {
+		path = filepath.Dir(filepath.Clean(path))
+	}
+	return sync.BrokenTargetLinkError(path)
+}
+
 func checkTargetIssues(target config.TargetConfig, source, mode string) []string {
 	sc := target.SkillsConfig()
 	var targetIssues []string
+
+	if err := brokenLinkBlockingSync(sc.Path, mode == "symlink"); err != nil {
+		return []string{err.Error()}
+	}
 
 	info, err := os.Lstat(sc.Path)
 	if err != nil {
@@ -929,11 +948,11 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 	}
 }
 
-// checkGitStatus checks if source is a git repo and its status. Git can be slow
-// on a large source, so a streamed doctor runs it in the background.
-func checkGitStatus(source string, result *doctorResult) {
+// checkGitStatus checks if the configured git root is a git repo and its status.
+// Git can be slow on a large source, so a streamed doctor runs it in the background.
+func checkGitStatus(cfg *config.Config, result *doctorResult) {
 	result.later("git_status", "Checking Git...", func() func(*doctorResult) {
-		status, row, message := gitSourceStatus(source)
+		status, row, message, details, suggestions := gitSourceStatus(cfg)
 		return func(result *doctorResult) {
 			mark := ui.MarkOK
 			if status == checkWarning {
@@ -941,41 +960,71 @@ func checkGitStatus(source string, result *doctorResult) {
 				result.addWarning()
 			}
 			ui.Row(mark, "Git", row, doctorWidth)
-			result.addCheck("git_status", status, message, nil)
+			for _, s := range suggestions {
+				ui.Note(s)
+			}
+			result.addCheckWithSuggestions("git_status", status, message, details, suggestions)
 		}
 	})
 }
 
-// gitSourceStatus runs Git in source and returns the check status, the text row
-// and the JSON message.
-func gitSourceStatus(source string) (status, row, message string) {
+func formatNestedRepoList(nested []string) string {
+	const limit = 3
+	if len(nested) <= limit {
+		return strings.Join(nested, ", ")
+	}
+	return fmt.Sprintf("%s, +%d more", strings.Join(nested[:limit], ", "), len(nested)-limit)
+}
+
+// gitSourceStatus runs Git in the configured git root and returns the check
+// status, the text row, JSON message, details, and suggestions.
+func gitSourceStatus(cfg *config.Config) (status, row, message string, details, suggestions []string) {
+	gitRoot, skillsSource := cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource()
+	if !config.ValidGitRoot(cfg.GitRoot) {
+		row := fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot)
+		return checkWarning, row, "Git: " + row, nil, []string{validGitRootsHint()}
+	}
+	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
+		row := fmt.Sprintf("git_root is %s, but the repository is at %s", configuredGitRoot(cfg), utils.FoldHomePath(dir))
+		return checkWarning, row, "Git: " + row, nil, gitRootFixes(cfg, scope)
+	}
+
 	cmd := gitenv.Command("rev-parse", "--is-inside-work-tree")
-	cmd.Dir = source
+	cmd.Dir = gitRoot
 	if err := cmd.Run(); err != nil {
-		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)"
+		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)", nil, nil
+	}
+
+	// Check for nested git repositories that block commit/push (same check as gitSafetySweep).
+	if nested, err := gitops.NestedRepos(gitRoot, skillsSource); err == nil && len(nested) > 0 {
+		shown := formatNestedRepoList(nested)
+		hint := "Disable nested .git before commit/push: " + disableNestedCommand(gitRoot, nested)
+		return checkWarning,
+			fmt.Sprintf("%s (%s) — blocks commit and push", plural(len(nested), "nested git repo"), shown),
+			fmt.Sprintf("Git: %s (%s) — commit and push will be refused", plural(len(nested), "nested git repo"), strings.Join(nested, ", ")),
+			nested,
+			[]string{hint}
 	}
 
 	// Check for uncommitted changes
-	cmd = gitenv.Command("status", "--porcelain")
-	cmd.Dir = source
-	output, err := cmd.Output()
+	changes, err := getGitChanges(gitRoot, skillsSource)
 	if err != nil {
-		return checkWarning, "unable to check status", "Git: unable to check status"
+		return checkWarning, "unable to check status", "Git: unable to check status", nil, nil
 	}
 
-	if len(output) > 0 {
-		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines))
+	if changes != "" {
+		lines := strings.Split(changes, "\n")
+		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines)), nil, nil
 	}
 
 	// Check for remote
 	cmd = gitenv.Command("remote")
-	cmd.Dir = source
-	output, err = cmd.Output()
+	cmd.Dir = gitRoot
+	output, err := cmd.Output()
 	if err == nil && len(strings.TrimSpace(string(output))) == 0 {
-		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)"
+		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)", nil, nil
 	}
-	return checkPass, "initialized with remote", "Git: initialized with remote"
+	return checkPass, "initialized with remote", "Git: initialized with remote", nil, nil
 }
 
 // checkSkillsValidity checks if all skills have valid SKILL.md files
@@ -1061,6 +1110,16 @@ func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorR
 	}
 }
 
+// checkProjectLockfile reports an unreadable project skills.lock.json.
+// A missing lockfile is expected and stays silent.
+func checkProjectLockfile(projectRoot string, result *doctorResult) {
+	if _, err := install.LoadLock(projectdir.Resolve(projectRoot)); err != nil {
+		ui.Row(ui.MarkFail, "Lockfile", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("lockfile", checkError, err.Error(), nil)
+	}
+}
+
 // checkSkillIntegrity verifies installed skills haven't been tampered with by
 // comparing current file hashes against the stored .skillshare-meta.json hashes.
 func checkSkillIntegrity(result *doctorResult, discovered []sync.DiscoveredSkill, follow ...*sourcewalk.Follow) {
@@ -1086,8 +1145,8 @@ func checkSkillIntegrity(result *doctorResult, discovered []sync.DiscoveredSkill
 
 	for _, skill := range discovered {
 		entry := store.GetByPath(skill.RelPath)
-		if entry == nil {
-			continue // Local skill without meta — expected, skip silently
+		if entry == nil || entry.Source == "" {
+			continue // Local skill without a source to compare with — expected, skip silently
 		}
 		if entry.FileHashes == nil {
 			skippedNames = append(skippedNames, skill.RelPath)
@@ -1512,7 +1571,10 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 		var targetErrors, targetWarnings []string
 		for _, t := range extra.Targets {
 			targetPath := resolveDoctorExtraTarget(t.Path, isProject, projectRoot)
-			if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
+			if err := brokenLinkBlockingSync(targetPath, extra.File == "" && t.Mode == "symlink"); err != nil {
+				reachable++ // the error says more than "parent dir missing"
+				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
+			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
 				reachable++
 				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath)
 				targetErrors = append(targetErrors, errs...)

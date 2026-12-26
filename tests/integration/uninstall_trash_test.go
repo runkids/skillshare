@@ -79,6 +79,22 @@ targets: {}
 	}
 }
 
+// Issue 1464: the undo command that uninstall printed failed, because the same
+// uninstall had already expired the new entry by the date in its group's name.
+func TestUninstall_DatedGroupCanBeRestored(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	const name = "release_2020-10-15_08-30-00/notes"
+	dir := sb.CreateNestedSkill(name, map[string]string{"SKILL.md": "# Notes", "new.md": "my work"})
+
+	sb.RunCLI("uninstall", name, "--force").AssertSuccess(t)
+	sb.RunCLI("trash", "restore", name).AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(dir, "new.md")) {
+		t.Error("restore did not bring the file back")
+	}
+}
+
 func TestUninstall_WithMeta_PrintsReinstallHint(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

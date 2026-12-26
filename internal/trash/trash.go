@@ -20,6 +20,8 @@ import (
 
 const defaultMaxAge = 7 * 24 * time.Hour // 7 days
 
+const trashTimeLayout = "2006-01-02_15-04-05"
+
 const reservedAgentTrashDir = "agents"
 
 // ReplacedByInitDir is the skills trash subfolder, one folder per tool, for
@@ -60,6 +62,45 @@ func validateTrashName(name string) error {
 	return nil
 }
 
+// groupSuffix ends the trash folder of a group whose own name reads like a
+// trash entry ("release_2026-10-15_08-30-00"), so List walks into it instead of
+// taking the date in its name for the day it was trashed. Entries trashed
+// before the suffix existed keep their group's literal name, so it has to be
+// one that no group had.
+const groupSuffix = ".skillshare-group"
+
+// looksTrashed reports whether a group's name, without any suffixes, reads
+// like a trash entry.
+func looksTrashed(group string) bool {
+	for strings.HasSuffix(group, groupSuffix) {
+		group = strings.TrimSuffix(group, groupSuffix)
+	}
+	entry, _ := parseTrashName(group)
+	return entry != ""
+}
+
+// entryPath returns where the item called name is kept in trashBase.
+func entryPath(trashBase, name, timestamp string) string {
+	dir, base := path.Split(name)
+	groups := strings.Split(dir, "/")
+	for i, group := range groups {
+		// A name that already ends in the suffix gets another one, so that
+		// groupName always finds the name that went in.
+		if looksTrashed(group) {
+			groups[i] = group + groupSuffix
+		}
+	}
+	return filepath.Join(trashBase, filepath.FromSlash(strings.Join(groups, "/")), base+"_"+timestamp)
+}
+
+// groupName is the group a trash folder made by entryPath stands for.
+func groupName(folder string) string {
+	if looksTrashed(folder) {
+		return strings.TrimSuffix(folder, groupSuffix)
+	}
+	return folder
+}
+
 // trashLogicalName builds a slash-separated logical name for a trash entry.
 // It normalizes OS path separators to '/' so that List() returns names
 // compatible with validateTrashName() (which rejects backslashes).
@@ -71,8 +112,11 @@ func trashLogicalName(parentRel, name string) string {
 	// filepath.ToSlash converts the current OS path separator to slash.
 	// Do not translate literal backslashes on Unix; they are filename
 	// characters, not path separators, and should remain invalid input.
-	parentRel = filepath.ToSlash(parentRel)
-	return path.Join(parentRel, name)
+	groups := strings.Split(filepath.ToSlash(parentRel), "/")
+	for i, group := range groups {
+		groups[i] = groupName(group)
+	}
+	return path.Join(path.Join(groups...), name)
 }
 
 // ensureUnderBase asserts that candidate resolves to a path under base.
@@ -143,20 +187,52 @@ func ProjectAgentTrashDir(root string) string {
 	return filepath.Join(projectdir.Resolve(root), "trash", "agents")
 }
 
-// MoveAgentToTrash moves an agent file (and its metadata) to the trash directory.
-func MoveAgentToTrash(agentFile, metaFile, name, trashBase string) (string, error) {
+// latestTimestamp returns the newest timestamp among name's trash entries, or ""
+// if it has none. It reads only the folder that holds them: FindByName sizes
+// everything in the trash, too slow to repeat for each item of a bulk removal.
+func latestTimestamp(trashBase, name string) string {
+	entries, _ := os.ReadDir(filepath.Dir(entryPath(trashBase, name, "")))
+	latest := ""
+	for _, entry := range entries {
+		if base, ts := parseTrashName(entry.Name()); base == path.Base(name) && ts > latest {
+			latest = ts
+		}
+	}
+	return latest
+}
+
+func nextTrashPath(name, trashBase string) (string, error) {
 	if err := validateTrashName(name); err != nil {
 		return "", fmt.Errorf("invalid trash name: %w", err)
 	}
 
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashDir := filepath.Join(trashBase, name+"_"+timestamp)
-
-	if err := ensureUnderBase(trashBase, trashDir); err != nil {
+	// Compare the names' wall-clock seconds without a zone. Adding a second to a
+	// local time can repeat an earlier name when daylight saving time ends.
+	timestamp := time.Now().Format(trashTimeLayout)
+	if latest := latestTimestamp(trashBase, name); latest >= timestamp {
+		last, err := time.Parse(trashTimeLayout, latest)
+		if err != nil {
+			return "", fmt.Errorf("invalid trash timestamp: %w", err)
+		}
+		timestamp = last.Add(time.Second).Format(trashTimeLayout)
+	}
+	trashPath := entryPath(trashBase, name, timestamp)
+	if err := ensureUnderBase(trashBase, trashPath); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)
 	}
+	if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
+		return "", fmt.Errorf("failed to create trash directory: %w", err)
+	}
+	return trashPath, nil
+}
 
-	if err := os.MkdirAll(trashDir, 0755); err != nil {
+// MoveAgentToTrash moves an agent file (and its metadata) to the trash directory.
+func MoveAgentToTrash(agentFile, metaFile, name, trashBase string) (string, error) {
+	trashDir, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(trashDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create agent trash dir: %w", err)
 	}
 
@@ -208,20 +284,9 @@ func MoveToTrash(srcPath, name, trashBase string) (string, error) {
 }
 
 func moveToTrash(srcPath, name, trashBase string, rename func(string, string) error) (string, error) {
-	if err := validateTrashName(name); err != nil {
-		return "", fmt.Errorf("invalid trash name: %w", err)
-	}
-
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashName := name + "_" + timestamp
-	trashPath := filepath.Join(trashBase, trashName)
-
-	if err := ensureUnderBase(trashBase, trashPath); err != nil {
-		return "", fmt.Errorf("trash path unsafe: %w", err)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
-		return "", fmt.Errorf("failed to create trash directory: %w", err)
+	trashPath, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
 	}
 
 	if utils.IsSymlinkOrJunction(srcPath) {
@@ -245,6 +310,19 @@ func moveToTrash(srcPath, name, trashBase string, rename func(string, string) er
 		return trashPath, fmt.Errorf("copied to trash but failed to remove original: %w", err)
 	}
 
+	return trashPath, nil
+}
+
+// CopyToTrash is MoveToTrash for a directory that stays where it is, because
+// the caller is about to overwrite files in it.
+func CopyToTrash(srcPath, name, trashBase string) (string, error) {
+	trashPath, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
+	}
+	if err := copyDir(srcPath, trashPath); err != nil {
+		return "", fmt.Errorf("failed to copy to trash: %w", err)
+	}
 	return trashPath, nil
 }
 
@@ -275,7 +353,7 @@ func List(trashBase string) []TrashEntry {
 		parentRel, _ := filepath.Rel(trashBase, filepath.Dir(path))
 		fullName := trashLogicalName(parentRel, name)
 
-		date, parseErr := time.Parse("2006-01-02_15-04-05", ts)
+		date, parseErr := time.ParseInLocation(trashTimeLayout, ts, time.Local) // names hold local time
 		if parseErr != nil {
 			if info, serr := d.Info(); serr == nil {
 				date = info.ModTime()
@@ -593,7 +671,7 @@ func parseTrashName(dirName string) (string, string) {
 	ts := dirName[sep+1:]
 
 	// Validate timestamp format
-	if _, err := time.Parse("2006-01-02_15-04-05", ts); err != nil {
+	if _, err := time.Parse(trashTimeLayout, ts); err != nil {
 		return "", ""
 	}
 
@@ -617,7 +695,7 @@ func dirSize(path string) int64 {
 
 // copyDir copies a directory recursively.
 func copyDir(src, dst string) error {
-	if err := os.MkdirAll(dst, 0755); err != nil {
+	if err := os.Mkdir(dst, 0755); err != nil {
 		return err
 	}
 

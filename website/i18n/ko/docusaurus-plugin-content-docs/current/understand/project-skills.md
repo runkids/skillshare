@@ -205,7 +205,7 @@ skills:
 - `tracked: true`: `--track`으로 설치됨 (`.git/`이 보존된 git repo). 누군가 `skillshare install -p`를 실행하면, tracked skill은 전체 git 히스토리와 함께 clone되어 `skillshare update`가 올바르게 동작합니다.
 - `group`: 하위 디렉터리 경로 (install 중 `--into`에 해당).
 
-런타임 메타데이터(설치 타임스탬프, 파일 해시, 커밋 SHA)는 `.skillshare/skills/.metadata.json`에 별도로 저장됩니다 — 이 파일은 자동으로 관리되며 gitignore됩니다. 이 규칙이 생기기 전에 이미 커밋한 프로젝트라면 `git rm --cached .skillshare/skills/.metadata.json`를 한 번 실행해 추적을 중지하세요.
+런타임 메타데이터(설치 타임스탬프, 파일 해시, 커밋 SHA)는 `.skillshare/skills/.metadata.json`에 별도로 저장됩니다 — 이 파일은 자동으로 관리되며 gitignore됩니다. 이 규칙이 생기기 전에 이미 커밋한 프로젝트라면 `git rm --cached .skillshare/skills/.metadata.json`를 한 번 실행해 추적을 중지하세요. 그 변경을 pull한 팀원은 자신의 파일을 잃게 되므로 설치된 skill의 폴더를 삭제한 뒤 `skillshare install -p`를 실행해 다시 설치하고 기록을 만들어야 합니다.
 
 :::tip 이식 가능한 Skill Manifest
 `config.yaml`은 선언적 skill manifest입니다. 프로젝트에서는 git에 커밋하면 누구나 `skillshare install -p && skillshare sync`를 실행할 수 있습니다. global mode의 경우, global config는 git으로 공유할 필요가 없으므로 `.metadata.json`이 manifest 역할을 합니다.
@@ -243,11 +243,15 @@ skills:
 
 Tracked repo도 고정됩니다. 고정된 커밋으로 초기화되지만 브랜치는 그대로 유지되므로 `skillshare update`는 계속 pull할 수 있습니다. `config.yaml`의 skill `source`가 더 이상 일치하지 않게 되면 고정은 무시됩니다. Local-path source는 커밋이 없으므로 고정되지 않습니다.
 
-고정은 `update`나 강제 재설치로 skill을 직접 움직일 때만 이동합니다. 팀원의 고정이 내 로컬 복사본보다 최신이면 다른 명령은 그 고정을 건드리지 않으며, `skillshare install -p`를 실행하면 로컬 복사본이 해당 커밋으로 맞춰집니다. 커밋되지 않은 변경이 있는 Tracked repo는 `install -p`가 이동시키지 않습니다. 먼저 커밋하거나 변경을 버리세요.
+고정은 `update`나 강제 재설치로 skill을 직접 움직일 때만 이동합니다. 팀원의 고정이 내 로컬 복사본보다 최신이면 다른 명령은 그 고정을 건드리지 않으며, `skillshare install -p`를 실행하면 로컬 복사본이 해당 커밋으로 맞춰집니다. `install -p`는 직접 편집한 skill이나 직접 만든 커밋이 있는 Tracked repo를 이동시키지 않고 그 이유를 알려줍니다. `install -p --dry-run`은 fetch하지 않으므로, 직접 만든 커밋이 있는 repo에 대해서는 이동이 거부될 수 있다고 경고만 합니다. `skillshare install -p --force`를 실행하면 내 변경이 고정된 커밋으로 교체됩니다. Git 체크아웃(Tracked repo 또는 자체 `.git`이 있는 skill 폴더)에 커밋되지 않은 변경이 있으면 `--force`로도 이동하지 않습니다. 먼저 커밋하거나 변경을 버리세요. 설치 기록이 없는 같은 이름의 폴더(예: 직접 작성한 skill)도 그대로 두고 실패로 보고합니다. 둘 다 유지하려면 이름을 바꾸고, 교체하려면 `skillshare install -p --force`를 실행하세요. `--force`는 audit이 차단할 skill도 설치하지만, 폴더를 삭제하고 `skillshare install -p`를 실행하면 그대로 차단됩니다.
 
 이전 버전의 skillshare로 설치한 skill에는 기록된 커밋이 없습니다. 다음에 업데이트하거나 재설치할 때 고정됩니다.
 
 Lockfile은 `--branch <sha>`와 다릅니다: 그 flag는 skill을 영구적으로 고정하며, `update`는 동일한 리비전을 다시 설치합니다. Lockfile을 사용하면 skill은 계속 브랜치를 따라가며, 명시적으로 `update`를 실행해야만 이동합니다.
+
+### 팀원이 skill을 옮긴 경우 {#teammate-moves}
+
+팀원이 skill을 다른 폴더로 옮겼다면 `skillshare install -p`는 내 로컬에 설치된 복사본도 그 위치로 옮깁니다. 직접 편집한 내용과 승인한 audit 결과는 그대로 유지되며, 고정이 더 최신이 아니라면 아무것도 다운로드하지 않습니다. 같은 소스에서 설치되었고 `config.yaml`이 더 이상 그 경로에 나열하지 않는 복사본이 대상입니다. 여러 개이면 폴더 이름이 같은 것을 옮깁니다. 이름만으로 어느 것이 옮겨졌는지 알 수 없거나, Tracked repo·링크·압축을 푼 플러그인의 일부이거나, 폴더에 팀이 커밋한 파일 또는 그 자리에 여전히 선언된 skill이 있으면 복사본은 원래 위치에 남고 skill은 새 경로에 설치됩니다. `--frozen`은 복사본을 옮기지 않습니다. `install -p`는 `config.yaml`에 없는 설치된 skill을 제거 명령과 함께 나열하며, 다시 추가하지 않습니다.
 
 ---
 

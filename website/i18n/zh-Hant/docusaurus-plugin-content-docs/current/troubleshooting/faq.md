@@ -144,7 +144,7 @@ skillshare sync
 | **位置** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **觸發時機** | `sync`、`target remove` | `uninstall` |
 | **還原方式** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動清理** | 手動（`backup --cleanup`） | 7 天 |
+| **自動清理** | 每次 `sync` 之後（10 個快照、30 天、500 MB） | 7 天 |
 
 兩者是互補的關係 — backup 保護 Target 不受同步變更影響，trash 保護 Source Skill 不被意外刪除。
 
@@ -247,6 +247,8 @@ targets:
 2. **偵測模式** — 檢查是 symlink 還是 merge 模式
 3. **解除連結** — 移除所有由 skillshare 管理的 symlink，並把 Source 內容以真實檔案的形式複製回去。在 merge 模式下，只會移除指向 Source 目錄的 symlink；本地（非 symlink）的 Skill 會被保留。
 4. **更新設定** — 從 config.yaml 中移除該 Target
+
+如果某個 source 資料夾無法使用或是空的（例如所在的磁碟沒有連接），就無法複製回其中的 skill，因此除非加上 `--force`，該 Target 會被保留。`project remove` 也是如此。
 
 這就是為什麼 `skillshare target remove` 是安全的，而 `rm -rf ~/.claude/skills` 會刪除你的 Source 檔案。
 
@@ -373,7 +375,7 @@ ignore:
 
 ### 備份會保留多久？
 
-預設情況下，會無限期保留。可用以下方式清理：
+每次 `sync` 會保留最近 10 個快照，移除超過 30 天的快照，並將總大小限制在 500 MB。最新的快照一定會保留。若要調整限制，請參閱 [`backup` 指令](/docs/reference/commands/backup)；也可以立即清理：
 ```bash
 skillshare backup --cleanup
 ```

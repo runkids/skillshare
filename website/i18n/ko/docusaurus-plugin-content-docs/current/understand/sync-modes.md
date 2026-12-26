@@ -167,6 +167,8 @@ rm -rf ~/.claude/skills/my-skill  # ❌ Deletes from SOURCE
 skillshare target remove claude   # ✅ Safe way to unlink
 ```
 
+source와 target은 서로 다른 폴더여야 합니다. target이 source 폴더 자체이면 `sync`는 모든 mode에서 거부합니다. symlink mode에서는 target이 source를 포함하거나, source 안에 있거나, source가 링크하는 파일을 담고 있을 때도 거부합니다. [자주 발생하는 오류](../troubleshooting/common-errors.md)를 참고하세요.
+
 ---
 
 ## Mode 변경
@@ -190,6 +192,10 @@ skillshare sync
 copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집했거나 `.git` 폴더를 넣은 복사본이 해당됩니다. `prefixed` naming 때문에 copy mode가 `name:`을 다시 쓴 복사본도 편집된 것으로 간주됩니다. 같은 sync에서 `target_naming`도 바꾸면 복사본의 항목 이름이 달라지므로, 편집 여부와 관계없이 orphan으로 제거됩니다. 일반 `sync`의 백업에 남아 있습니다.
 
 symlink mode로 바꾸면 target 폴더 전체가 링크로 교체됩니다. skillshare가 만든 링크와 편집하지 않은 복사본은 제거되고, 직접 만든 파일은 source로 옮겨집니다. target의 파일이 source의 내용과 다르거나, 그 뒤에 옮기거나 제거한 skill의 편집된 복사본이 있거나, source 밖의 폴더를 가리키는 링크가 있으면, sync는 아무것도 바꾸지 않고 멈춘 뒤 그 이름을 알려 줍니다. 편집한 내용을 source에 복사하고 다시 sync하거나, `sync --force`로 source의 내용을 유지하세요. source에 대응하는 항목이 없는 링크는 직접 삭제해야 합니다. copy mode가 `prefixed` naming 때문에 다시 쓴 `name:`은 편집으로 보지 않습니다. 단, 복사본을 만든 뒤 source의 skill이 바뀐 경우는 예외입니다. 복사본 안의 `.git` 폴더는 직접 만든 파일로 보고 source로 옮깁니다. source의 같은 위치에 이미 `.git`이 있으면 sync가 멈춥니다.
+
+agents 폴더는 더 단순합니다. 그 안의 파일은 source로 옮겨지지 않습니다. 폴더가 비어 있거나 source를 가리키는 링크와 source에 아직 있는 agent의 편집하지 않은 복사본만 있으면 다음 sync에서 링크로 교체됩니다. 그 밖의 파일이 있는 폴더는 `sync agents --force`를 실행할 때까지 그대로 유지되며, `--force`는 그 안의 내용을 삭제합니다.
+
+symlink mode에서 다른 mode로 바꾸면, 다음 sync에서 source 폴더 전체를 가리키는 링크가 실제 폴더로 교체됩니다. skills, agents, extras 모두 같으며 `--force`가 필요 없습니다. 그 뒤 폴더에는 필터에 포함된 항목만 들어가고 source는 그대로입니다. source가 아닌 다른 곳을 가리키는 링크는 유지됩니다.
 
 ### Target별 재정의 (권장)
 

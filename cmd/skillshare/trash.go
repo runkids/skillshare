@@ -131,8 +131,8 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func() error { return reconcileRestoredSkills(mode, cwd) })
+		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
 	// Plain text path (unchanged) — list single kind
@@ -221,7 +221,13 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
-		if err := reconcileRestoredSkills(mode, cwd); err != nil {
+		if mode != modeProject {
+			if err := uninstall.IgnoreRestoredRepos(destDir, entry.Name); err != nil {
+				logTrashOp(cfgPath, "restore", 0, name, start, err)
+				return err
+			}
+		}
+		if err := reconcileRestoredSkills(mode, cwd, entry.Name); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -329,7 +335,7 @@ func resolveTrashBase(mode runMode, cwd string, kind resourceKindFilter) string 
 // reconcileRestoredSkills puts restored project skills back in the project
 // config, lockfile and .gitignore, which uninstall dropped. Global mode keeps
 // them only in the metadata that restore already put back.
-func reconcileRestoredSkills(mode runMode, cwd string) error {
+func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error {
 	if mode != modeProject {
 		return nil
 	}
@@ -342,7 +348,7 @@ func reconcileRestoredSkills(mode runMode, cwd string) error {
 	if err != nil {
 		return err
 	}
-	return config.ReconcileProjectSkills(cwd, cfg, store, source)
+	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
 }
 
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {

@@ -26,7 +26,7 @@ For skills you created yourself with `skillshare new`, a plain `mv` + `sync` wor
 
 ## Compared with `mv`
 
-A hand `mv` renames the directory and nothing else. The next `sync`, `install` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` and `uninstall` do not find the skill. `sync --dry-run` adopts nothing.
+A hand `mv` renames the directory and nothing else. The next `sync`, `install`, `uninstall` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` does not find the skill. `sync --dry-run` adopts nothing.
 
 What `mv` never does, and `move` does:
 
@@ -54,7 +54,7 @@ What moves along with a skill or folder:
 |------|----------------|
 | Install record | `.metadata.json` |
 | Audit acceptances | `.metadata.json` |
-| Literal `.skillignore` line (disabled skills) | `.skillignore` |
+| Literal `.skillignore` line of a skill or folder that moves (disabled skills) | `.skillignore` |
 | Commit pin (project mode) | `.skillshare/skills.lock.json` |
 | Skill group (project mode) | `.skillshare/config.yaml` |
 | Ignore entry (project mode) | `.skillshare/.gitignore` |
@@ -179,7 +179,7 @@ In project mode `move` also updates the files that describe the skill:
 - `.skillshare/config.yaml`: the skill's `group` is rewritten to the new folder
 - `.skillshare/.gitignore`: the ignore entry follows the skill
 
-Commit these files together, so teammates running `skillshare install -p` get the new layout. See [Project Skills](/docs/understand/project-skills#lockfile).
+Commit these files together, so teammates running `skillshare install -p` get the new layout. Their installed copy moves along with their edits, and nothing is downloaded unless you also updated the skill. What stays at its old path is listed in [Project Skills](/docs/understand/project-skills#teammate-moves).
 
 ## Dashboard / API
 

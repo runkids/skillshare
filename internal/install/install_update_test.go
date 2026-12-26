@@ -57,6 +57,23 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseSource failed: %v", err)
 	}
+	// Another skill installed inside the folder stops the migration, which would delete it.
+	const child = "OfficeCLI/mine"
+	writeTree(t, sourceDir, map[string]string{child + "/SKILL.md": "mine"})
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set(child, &MetadataEntry{Source: "mine", Type: "local"})
+	if err := store.Save(sourceDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err == nil || !strings.Contains(err.Error(), child) {
+		t.Fatalf("update = %v, want a refusal naming %s", err, child)
+	}
+	if err := os.RemoveAll(filepath.Join(sourceDir, child)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err != nil {
 		t.Fatalf("update failed: %v", err)
 	}
@@ -72,7 +89,7 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 		}
 	}
 
-	store, err := LoadMetadata(sourceDir)
+	store, err = LoadMetadata(sourceDir)
 	if err != nil {
 		t.Fatalf("LoadMetadata failed: %v", err)
 	}

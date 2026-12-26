@@ -464,7 +464,7 @@ func TestUpdateProject_NamedCheckoutUsesTrackedRule(t *testing.T) {
 	for name, want := range map[string]string{
 		"team":      "would run git pull",
 		"org/_team": "would run git pull",
-		"solo":      "would reinstall",
+		"solo":      "would update from",
 	} {
 		result := sb.RunCLIInDir(projectRoot, "update", name, "--dry-run", "-p")
 		result.AssertSuccess(t)

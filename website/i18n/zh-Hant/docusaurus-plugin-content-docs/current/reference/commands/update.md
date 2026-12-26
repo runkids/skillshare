@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+如果只追蹤儲存庫中的部分資料夾，而上游把它們全部重新命名或刪除，那麼無論是否使用 `--force`，更新都會被拒絕，並保留已安裝的版本。如果資料夾已移動，請用 `skillshare install <repo>//<folder> --track --force` 把已安裝的版本替換為新的資料夾。`update --all` 會列出這樣的儲存庫，更新其餘儲存庫，並以錯誤狀態結束。
+
 ### 對於一般 Skills
 
 從遠端來源安裝的 skill 會從該來源重新安裝。從本機路徑安裝的 skill（`skillshare install /path/to/skill`）會從該路徑重新複製，因此 `update` 會取得那裡的變更；[`check`](./check.md#local-path-installs) 會在該路徑有變更時提示。
@@ -117,6 +119,10 @@ skillshare update --all --json
 可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。自己的 commit 與 upstream 衝突的 tracked 儲存庫也是一個 `conflict` 項目，無論是否使用 `--force`。
 
 批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
+
+計入 `up_to_date` 或 `pruned` 的 skill 不會出現在 `items` 中。
+
+選用的 `warnings` 陣列列出選取技能時發現的問題，例如找不到指定的技能或來源連結失效。這些警告不會增加 `skipped` 計數，也不會讓原本成功的更新失敗。若指定的名稱或群組全都遭拒，則只輸出 `error`，並附上原因。
 
 `new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋或安裝失敗的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
 
@@ -185,6 +191,8 @@ skillshare update skill-a skill-b skill-c
 
 只有可更新的 skills（tracked 儲存庫或有 metadata 的 skills）會被處理。找不到的 skills 會有警告但不會導致失敗。不過，若任何 skill 被**安全性 audit 關卡封鎖**，批次指令會以非零狀態碼結束。
 
+如果某個 skill 或 tracked 儲存庫更新失敗，命令會列出原因，繼續更新其餘項目，最後以結束碼 1 結束。`--group` 與 `--all` 也是如此。
+
 ### Glob 模式
 
 Skill 名稱支援 glob 模式（`*`、`?`、`[...]`）用於批次操作：
@@ -238,9 +246,11 @@ skillshare update --all
 1. 所有 tracked 儲存庫（git pull）
 2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）
 
-`update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只 clone 一次。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在專案模式（`-p`）下依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill，或在全域模式下依名稱指定時，一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
+`update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只 clone 一次。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在同一個指令中依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill 時一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
 
 同一個 git checkout 一次只由一個 skillshare 程序更新。若另一個 `update` 或 dashboard 正在更新同一個 tracked repo 或透過 git 安裝的 skill，這次更新會等它完成。等待一分鐘後仍未完成，就以 `another skillshare process is still updating <path>` 放棄。
+
+`pull`、`push --pull` 和 dashboard 的 pull 對 skills 儲存庫使用同一把鎖，因此多個在啟動時執行 pull 的終端機會依序進行。
 
 ### 輸出範例
 
@@ -280,7 +290,7 @@ Next
 
 這適用於 global 與 project（`-p`）模式。若要從 metadata 重新建立 clones，執行不帶參數的 [install](/docs/reference/commands/install)（詳見 [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
-在 global 模式下，也可以執行 `skillshare uninstall <name> -g` 移除沒有 checkout 的多餘宣告；不會移入 trash，因此無法透過 trash 復原。project 模式僅提示 `skillshare install -p`，不支援只移除宣告。
+在 global 模式下，也可以執行 `skillshare uninstall <name> -g` 移除沒有 checkout 的多餘宣告；不會移入 trash，因此無法透過 trash 復原。在 project 模式下，`skillshare uninstall <name> -p` 也會將它從共用的 `config.yaml` 移除。
 
 ## 解包 plugin 的 Skills
 
@@ -465,7 +475,9 @@ skillshare update my-skill --force
 
 若想保留你的編輯並同時採用 upstream 的變更，請改用 `--merge`；見[合併 upstream 變更](#merging-upstream-changes)。
 
-在 dashboard 的 **Updates** 分頁中，該 skill 顯示為 **Modified locally**，並有 **View changes** 按鈕，可查看這些變更，並可選擇 **Merge** 或 **Force overwrite local edits**；也可在更新前勾選 **Force overwrite local edits**，或對被略過的列使用 **Merge** 或 **Force Retry**。從該 skill 自己的頁面更新時，會顯示這些變更，並在捨棄選項旁提供 **Merge**。`update <name> --dry-run` 會將該 skill 回報為將被略過。若一個 modified 的 skill 同時已在 upstream 被刪除，即使使用 `--prune`，在你加上 `--force` 之前也會保留它。
+在 dashboard 的 **Updates** 分頁中，該 skill 顯示為 **Modified locally**，並有 **View changes** 按鈕，可查看這些變更，並可選擇 **Merge** 或 **Force overwrite local edits**；也可在更新前勾選 **Force overwrite local edits**，或對被略過的列使用 **Merge** 或 **Force Retry**。從該 skill 自己的頁面更新時，會顯示這些變更，並在捨棄選項旁提供 **Merge**。無論指定名稱還是使用 `--all`，`update --dry-run` 都會將該 skill 回報為將被略過。它不會檢查 upstream，因此預覽無法得知其他 skill 是否已在 upstream 變更或刪除。若一個 modified 的 skill 同時已在 upstream 被刪除，即使使用 `--prune`，在你加上 `--force` 之前也會保留它。
+
+如果某個 skill 的資料夾內還有另一個單獨安裝的 skill，`update` 和 `install --force` 會拒絕取代它，因為取代資料夾會刪除裡面的 skill。若內層 skill 來自解開的 plugin，請用不同的 `--into` 重新解開該 plugin，再用 `skillshare move` 移走留下的已編輯副本。若內層資料夾是 tracked repo，請先 push 或複製其中的變更，將它解除安裝，再安裝到該 skill 之外。其他情況直接用 `skillshare move` 將內層 skill 移出。
 
 安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。
 

@@ -1,13 +1,5 @@
 [
   {
-    "file": "cmd/skillshare/backup.go",
-    "function": "previewBackup",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Preview installed target contents"
-  },
-  {
     "file": "cmd/skillshare/diff.go",
     "function": "collectCopyDiff",
     "callee": "os.ReadDir",
@@ -105,14 +97,6 @@
   },
   {
     "file": "cmd/skillshare/helpers.go",
-    "function": "copyDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "target",
-    "note": "Copy imported skills or source contents into an existing target"
-  },
-  {
-    "file": "cmd/skillshare/helpers.go",
     "function": "removeEmptyDir",
     "callee": "os.ReadDir",
     "root": "dir",
@@ -134,6 +118,14 @@
     "root": "path",
     "reason": "agents",
     "note": "Detect existing agent target content"
+  },
+  {
+    "file": "cmd/skillshare/init_apply.go",
+    "function": "holdsGit",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Look for a Git checkout in one tool's skill folder"
   },
   {
     "file": "cmd/skillshare/init_apply.go",
@@ -248,22 +240,6 @@
     "note": "Count agent source entries"
   },
   {
-    "file": "cmd/skillshare/target.go",
-    "function": "copiesLeftWarning",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "target",
-    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "unlinkMergeMode",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Unlink managed merge target entries"
-  },
-  {
     "file": "cmd/skillshare/trash_tui.go",
     "function": "(trashTUIModel).renderTrashDetailPanel",
     "callee": "os.ReadDir",
@@ -305,7 +281,7 @@
   },
   {
     "file": "internal/audit/audit_scan_skill.go",
-    "function": "scanSkillImpl",
+    "function": "scanSkillInRun",
     "callee": "filepath.Walk",
     "root": "skillPath",
     "reason": "skill-dir",
@@ -318,6 +294,14 @@
     "root": "skillPath",
     "reason": "skill-dir",
     "note": "Inspect one skill's content integrity; root remapping deferred"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "HasLocalContent",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath + string(filepath.Separator)",
+    "reason": "target",
+    "note": "Inspect target before creating snapshot"
   },
   {
     "file": "internal/backup/backup.go",
@@ -361,19 +345,11 @@
   },
   {
     "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "stagingPath",
+    "function": "sameTree",
+    "callee": "filepath.WalkDir",
+    "root": "root",
     "reason": "backup",
-    "note": "Inspect staged snapshot"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Inspect target before creating snapshot"
+    "note": "Compare two snapshots of one second"
   },
   {
     "file": "internal/backup/backup.go",
@@ -481,7 +457,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",
@@ -841,6 +817,14 @@
   },
   {
     "file": "internal/sync/detach_target.go",
+    "function": "HasNonDotEntries",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder has non-dot entries before or after restoring a source link"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
     "function": "unlinkMergeSymlinks",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -849,11 +833,27 @@
   },
   {
     "file": "internal/sync/detach_target.go",
-    "function": "copySkillDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "skill-dir",
-    "note": "Copy a skill to target"
+    "function": "SourceUnavailable",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Check that the source can be read and is not empty before removing links to it"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "isEmptyFolder",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Tell a folder left empty by a missing drive from a skill to copy back"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "unavailableSourceLinks",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Find source links that lead nowhere or to an empty folder before replacing a folder link with a copy"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",
@@ -944,6 +944,14 @@
     "note": "Prune managed agent links"
   },
   {
+    "file": "internal/sync/agent_sync.go",
+    "function": "holdsOnlySyncedAgents",
+    "callee": "os.ReadDir",
+    "root": "targetDir",
+    "reason": "agents",
+    "note": "Check that a target folder holds only synced agents"
+  },
+  {
     "file": "internal/sync/analyze.go",
     "function": "folderSkills",
     "callee": "os.ReadDir",
@@ -961,7 +969,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirMaxMtimeWithIgnore",
+    "function": "DirStampWithIgnore",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -982,6 +990,14 @@
     "root": "dir",
     "reason": "target",
     "note": "List target extension overlay directories"
+  },
+  {
+    "file": "internal/sync/extras_backup.go",
+    "function": "backupExtraFolder",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Save the files of a folder that force replaces"
   },
   {
     "file": "internal/sync/extras.go",
@@ -1070,6 +1086,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/source_folder.go",
+    "function": "checkSourceApart",
+    "callee": "filepath.WalkDir",
+    "root": "source",
+    "reason": "safety",
+    "note": "Find raw source links into a target folder before a link replaces it"
   },
   {
     "file": "internal/sync/skills_off.go",
@@ -1190,6 +1214,14 @@
     "root": "path",
     "reason": "trash",
     "note": "Measure trash entry size"
+  },
+  {
+    "file": "internal/trash/trash.go",
+    "function": "latestTimestamp",
+    "callee": "os.ReadDir",
+    "root": "filepath.Dir(entryPath(trashBase, name, \"\"))",
+    "reason": "trash",
+    "note": "Find the newest trash entry of one name"
   },
   {
     "file": "internal/uidist/uidist.go",

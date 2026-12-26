@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 会暂存 skills source 目录中的所有更改并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。
+`commit` 会暂存 skills source 目录中的所有更改（写入中断留下的残留文件夹除外）并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。
 
 ## 选项
 
@@ -51,7 +51,9 @@ flowchart TD
 | `extras` | Extras source（`~/.config/skillshare/extras/`） |
 | `root` | 配置根目录（`~/.config/skillshare/`）——在同一个仓库中对 skills + agents + extras 一并进行版本控制 |
 
-如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`commit` 会打印一条 "Git root mismatch" 错误，并给出精确的 `git init` / `mv` 命令来修复。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`commit` 会打印一条 "Git root mismatch" 错误，并说明解决方式：把 `git_root` 改回仓库所在的作用域，或在可行时，在配置的作用域建立全新仓库。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+
+如果你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了这个 Git 仓库之外，而提交会从仓库中删除它的文件，`commit` 会在暂存任何内容之前中止。`--dry-run` 同样适用。参见[如何继续](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
 
 ## 前提条件
 

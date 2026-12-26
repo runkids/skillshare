@@ -71,6 +71,40 @@ targets: {}
 	}
 }
 
+func TestInstall_Into_TrailingSlash(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+
+	localA := filepath.Join(sb.Root, "skill-a")
+	os.MkdirAll(localA, 0755)
+	os.WriteFile(filepath.Join(localA, "SKILL.md"), []byte("---\nname: skill-a\n---\n# Skill A"), 0644)
+
+	result := sb.RunCLI("install", localA, "--into", "fe/")
+	result.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "fe", "skill-a", "SKILL.md")) {
+		t.Error("skill should be installed to source/fe/skill-a/")
+	}
+
+	localB := filepath.Join(sb.Root, "skill-b")
+	os.MkdirAll(localB, 0755)
+	os.WriteFile(filepath.Join(localB, "SKILL.md"), []byte("---\nname: skill-b\n---\n# Skill B"), 0644)
+
+	result = sb.RunCLI("install", localB, "--into", "fe/ui/")
+	result.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "fe", "ui", "skill-b", "SKILL.md")) {
+		t.Error("skill should be installed to source/fe/ui/skill-b/")
+	}
+
+	// Root slash must still be rejected as absolute rather than stripped to empty.
+	result = sb.RunCLI("install", localA, "--into", "/")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "must be relative")
+}
+
 func TestInstall_Into_Validation(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -153,4 +187,58 @@ func containsSubstring(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestInstall_Into_ForceHint(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLIInDir(sb.Root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+	team := filepath.Join(sb.Root, ".skillshare", "skills", "team")
+	writeSkill(t, sb.Root, "notes", "notes", "incoming")
+	writeSkill(t, team, "notes", "notes", "sibling")
+	writeSkill(t, team, "drafts", "drafts", "old")
+	notes := filepath.Join(team, "notes", "SKILL.md")
+	sibling := sb.ReadFile(notes)
+	incoming := sb.ReadFile(filepath.Join(sb.Root, "notes", "SKILL.md"))
+	args := []string{"install", "./notes", "-p", "--name", "drafts", "--into", "team", "--json"}
+	result := sb.RunCLIInDir(sb.Root, args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "already exists. To overwrite, run the same install again with --force")
+	sb.RunCLIInDir(sb.Root, append(args, "--force")...).AssertSuccess(t)
+	if sb.ReadFile(filepath.Join(team, "drafts", "SKILL.md")) != incoming || sb.ReadFile(notes) != sibling {
+		t.Error("retry should replace only team/drafts")
+	}
+}
+
+func TestInstall_TrackAgentForce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\n")
+	repo := filepath.Join(sb.Home, "mixed")
+	writeSkill(t, repo, "notes", "notes", "incoming")
+	sb.WriteFile(filepath.Join(repo, "reviewer.md"), "# Reviewer")
+	initGitRepo(t, repo)
+	agent := filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_drafts", "reviewer.md")
+	sb.WriteFile(agent, "old")
+	writeSkill(t, sb.SourcePath, "_drafts", "drafts", "sibling")
+	skill := filepath.Join(sb.SourcePath, "_drafts", "SKILL.md")
+	sibling := sb.ReadFile(skill)
+	args := []string{"install", "file://" + repo, "--track", "--kind", "agent", "--name", "drafts"}
+	result := sb.RunCLI(args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "tracked repo '_drafts' already exists. To overwrite, run the same install again with --force")
+	result.AssertOutputNotContains(t, "-s <name>")
+	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
+	if sb.ReadFile(agent) != "# Reviewer" || sb.ReadFile(skill) != sibling {
+		t.Error("retry should replace only the tracked agent repo")
+	}
+
+	other := filepath.Join(sb.Home, "other")
+	sb.WriteFile(filepath.Join(other, "reviewer.md"), "# Other")
+	initGitRepo(t, other)
+	args[1] = "file://" + other
+	result = sb.RunCLI(args...)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "already exists (installed from")
+	result.AssertAnyOutputContains(t, "run the same install again with --force")
 }

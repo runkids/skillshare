@@ -54,6 +54,9 @@ export interface ChangeGroup {
   rows: ChangeRow[];
 }
 
+/** The server's reason (FolderLinkReason) for an agents or extras folder that left symlink mode and is still one link. */
+const FOLDER_LINK = 'still a link to the whole source folder';
+
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
@@ -117,13 +120,21 @@ export function resourceGroups(
         });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
+      else if (item.reason === FOLDER_LINK)
+        rows.push({
+          ...row,
+          name: target?.agentPath ?? item.skill,
+          icon: 'update',
+          text: 'sync.row.folderUnlink',
+          counts: true,
+        });
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force)
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({
@@ -226,7 +237,12 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
                   ? editedRow(force, i.reason === LINKED_ELSEWHERE)
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',
-                      text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
+                      text:
+                        i.reason === FOLDER_LINK
+                          ? 'sync.row.folderUnlink'
+                          : i.action === 'update'
+                            ? 'sync.row.extraUpdate'
+                            : 'sync.row.extraCreate',
                       counts: true,
                     }),
             },
@@ -720,11 +736,20 @@ export async function runSync(run: SyncRun) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
     else await mcpApi.configure({}, await recheck(), true);
   }
+  let hookWarnings: string[] | undefined;
   if (reviewedHooks) {
-    if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
-    else await hooksApi.configure({}, await recheckHooks(), true);
+    const revision = await recheckHooks();
+    const { plan } = run.project
+      ? await hooksApi.syncProject(run.project.path, revision)
+      : await hooksApi.configure({}, revision, true);
+    hookWarnings = plan?.warnings;
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return {
+    resources,
+    failures,
+    ...(hookWarnings && { hookWarnings }),
+    ...(listingError && { listingError }),
+  };
 }
 
 /** Each independent remedy needed for the skipped skills. */

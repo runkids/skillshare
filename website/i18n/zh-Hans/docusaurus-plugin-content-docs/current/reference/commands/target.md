@@ -85,6 +85,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # source 文件夹已彻底不存在
 ```
 
 **会发生什么：**
@@ -94,6 +95,10 @@ skillshare target remove cursor --dry-run # Preview
    - **Merge 模式：**只移除指向 source 的 symlinks（按路径前缀判断），将每个 skill 作为真实文件复制回去。本地（非 symlink）skills 会被保留。
    - **Copy 模式：**移除 `.skillshare-manifest.json`。受管理的副本和本地 skills 会作为普通目录保留。
 3. 从配置中移除该 target
+
+如果第 2 步无法复制某个 skill，链接和该 target 都会保留，命令以错误退出。使用 `--all` 时，没有失败的 target 仍会被移除。
+
+如果 source 文件夹，或用 [`link`](/docs/reference/commands/link) 加入的文件夹无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 skill。链接到它的 target 会保留链接和设置，命令以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 skill 的情况下移除链接和该 target。在 symlink 模式下，如果空的 source 文件夹与 `config.yaml` 位于同一目录（`init` 默认创建的位置），只表示还没有 skill，因此会照常移除该 target。
 
 如果还有其他 target 写入同一个 skills 文件夹（例如 `codex` 和 `universal` 都使用 `~/.agents/skills`），会跳过第 2 步：skills 仍为那个 target 保持链接，只有被移除的 target 从配置中删除。
 
@@ -320,6 +325,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | Remove all targets |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | 即使 source 文件夹无法使用或是空的也移除该 target；不会复制回其中的 skill |
 
 ### target list
 

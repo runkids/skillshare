@@ -113,15 +113,20 @@ func statusWithCounts(status fmt.Stringer, synced int, label string, local int) 
 
 // printTargetFilterChanges reports applied filter changes; nothing when
 // there are none.
-func printTargetFilterChanges(name string, changes []string) {
-	if len(changes) == 0 {
+func printTargetFilterChanges(name string, changes []string, warnings ...string) {
+	if len(changes) == 0 && len(warnings) == 0 {
 		return
 	}
 	width := ui.RowWidth(name)
 	for _, change := range changes {
 		ui.Row(ui.MarkOK, name, change, width)
 	}
-	ui.Next("skillshare sync", "apply the filter changes")
+	for _, warning := range warnings {
+		ui.Row(ui.MarkWarn, name, warning, width)
+	}
+	if len(changes) > 0 {
+		ui.Next("skillshare sync", "apply the filter changes")
+	}
 }
 
 func printTargetListPlain(items []targetTUIItem) {

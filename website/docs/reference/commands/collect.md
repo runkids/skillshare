@@ -27,7 +27,7 @@ Examples:
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**.
+A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. A skill folder whose name is [disabled](/docs/reference/commands/enable) in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. With `standard` or `prefixed` [target naming](/docs/understand/sync-modes#target-naming), a nested skill disabled by its path, such as `frontend/foo`, is not recognized from the target folder's name, so a local `foo` is still collected, as a separate skill. An agent disabled in the agents source's `.agentignore` or `.agentignore.local` is not collected either.
 
 ## What Happens
 
@@ -42,10 +42,6 @@ flowchart TD
 
 :::tip
 `.git/` directories are automatically excluded during collection. If you've git-cloned a skill repo directly into a target directory, only the skill content is copied — repository metadata stays behind.
-:::
-
-:::note
-The web dashboard's **Collect** page is currently skills-only. Use the CLI for `collect agents`.
 :::
 
 ## Options
@@ -108,7 +104,7 @@ Next
 
 A failed copy leaves the source as it was: nothing is added for a new item, and `--force` keeps the existing one. Fix the cause and run `collect` again.
 
-## Handling Conflicts
+## Handling Conflicts {#handling-conflicts}
 
 If an item already exists in source, collection skips it by default:
 
@@ -134,6 +130,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+Even with `--force`, `collect` skips a skill if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing the folder could delete them. To collect it anyway, rename its folder in the target, and the `name:` in its `SKILL.md` to match.
 
 ## Workflow
 

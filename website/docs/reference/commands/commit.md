@@ -32,7 +32,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` stages all changes in the skills source directory and creates a git commit. It does not require a remote and never runs `git push`.
+`commit` stages all changes in the skills source directory, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`.
 
 ## Options
 
@@ -52,7 +52,9 @@ flowchart TD
 | `extras` | Extras source (`~/.config/skillshare/extras/`) |
 | `root` | Config root (`~/.config/skillshare/`) — versions skills + agents + extras in one repo |
 
-If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error with the exact `git init` / `mv` commands to fix it. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
+If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error that says how to fix it: set `git_root` back to the scope that has the repo or, where possible, start a fresh repo at the configured scope. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
+
+If you moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) out of this Git repository, `commit` stops before staging anything when committing would delete the source's files from the repository. This also applies to `--dry-run`. See [how to continue](/docs/troubleshooting/common-errors#source-moved-out-of-git).
 
 ## Prerequisites
 

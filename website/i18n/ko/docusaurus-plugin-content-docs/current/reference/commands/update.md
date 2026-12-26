@@ -53,6 +53,8 @@ flowchart TD
     style RB fill:#ef4444,color:#fff
 ```
 
+저장소의 일부 폴더만 추적하는데 업스트림에서 그 폴더가 모두 이름이 바뀌거나 삭제되면, `--force` 여부와 관계없이 업데이트가 거부되고 설치된 버전이 유지됩니다. 폴더가 옮겨졌다면 `skillshare install <repo>//<folder> --track --force`로 설치된 버전을 새 폴더로 바꾸세요. `update --all`은 그런 저장소의 이름을 알리고 나머지를 업데이트한 뒤 오류로 끝납니다.
+
 ### 일반 Skill의 경우
 
 원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다.
@@ -117,6 +119,10 @@ skillshare update --all --json
 가능한 `status` 값: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, 그리고 `--discover`가 설치한 새 skill은 `installed`입니다. 항목이 실패하면 `error` 필드가 포함됩니다. 로컬 변경 때문에 건너뛴 원격 skill은 `"error": "local changes since install"`이 있는 `skipped` 항목입니다. `--merge`를 사용하면 upstream 변경 사항이 편집 내용에 병합된 skill은 `merged` 항목이 되며 업데이트된 것으로 집계됩니다. 병합하지 못한 skill은 `conflict` 항목이 되고, 그 `error`에 충돌한 파일이 표시되며 건너뜀으로 집계됩니다. 직접 만든 커밋이 upstream과 충돌한 tracked 저장소도 `--force` 여부와 관계없이 `conflict` 항목이 됩니다.
 
 배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
+
+`up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
+
+선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. 이러한 경고는 `skipped` 값을 늘리거나 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
@@ -185,6 +191,8 @@ skillshare update skill-a skill-b skill-c
 
 업데이트 가능한 skill(tracked 저장소 또는 metadata가 있는 skill)만 처리됩니다. 찾을 수 없는 skill은 경고만 표시되고 실패로 이어지지 않습니다. 다만 어떤 skill이든 **보안 audit gate에 의해 차단**되면 batch 명령은 0이 아닌 코드로 종료됩니다.
 
+skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유를 표시하고 나머지 업데이트를 계속한 후 종료 코드 1로 종료합니다. `--group`과 `--all`도 마찬가지입니다.
+
 ### Glob 패턴
 
 skill 이름은 batch 작업을 위해 glob 패턴(`*`, `?`, `[...]`)을 지원합니다:
@@ -238,9 +246,11 @@ skillshare update --all
 1. 모든 tracked 저장소(git pull)
 2. source metadata가 있는 모든 skill(upstream이 바뀌었을 때 재설치)
 
-`update --all`과 `update --group`은 원격 skill을 저장소별로 묶어 저장소마다 한 번만 clone합니다. upstream에서 폴더가 바뀌지 않은 skill은 그대로 두고 up to date로 집계합니다. 단, 폴더에 symlink가 있는 skill은 예외입니다. 폴더가 바뀌지 않아도 파일이 바뀔 수 있으므로 upstream commit이 바뀔 때마다 다시 설치합니다. `.agents/skills/<name>`처럼 폴더를 가리키는 링크로 설치한 skill은 링크가 가리키는 폴더로 비교합니다. 프로젝트 모드(`-p`)에서 여러 skill을 이름으로 지정해도 같습니다. 모든 skill을 다시 설치하려면 `--force`를 사용하세요. skill이 하나뿐이거나 글로벌 모드에서 이름으로 지정하면 항상 다시 설치합니다. 저장소 하위 폴더에서 같은 파일을 다시 설치하면 `.metadata.json`은 바뀌지 않으므로, Git으로 관리하는 skills source는 깨끗하게 유지됩니다. 설치 후 파일을 변경한 skill은 어떤 경우에도 `--merge` 또는 `--force`를 추가하기 전까지 건너뜁니다([충돌 처리](#충돌-처리) 참고). 저장소를 가져오지 못하면 해당 skill은 skipped로 집계되고, 저장소와 오류를 알려 주는 경고가 표시됩니다. URL에 포함된 인증 정보는 제거됩니다.
+`update --all`과 `update --group`은 원격 skill을 저장소별로 묶어 저장소마다 한 번만 clone합니다. upstream에서 폴더가 바뀌지 않은 skill은 그대로 두고 up to date로 집계합니다. 단, 폴더에 symlink가 있는 skill은 예외입니다. 폴더가 바뀌지 않아도 파일이 바뀔 수 있으므로 upstream commit이 바뀔 때마다 다시 설치합니다. `.agents/skills/<name>`처럼 폴더를 가리키는 링크로 설치한 skill은 링크가 가리키는 폴더로 비교합니다. 한 명령에서 여러 skill을 이름으로 지정해도 같습니다. 모든 skill을 다시 설치하려면 `--force`를 사용하세요. skill이 하나뿐이면 항상 다시 설치합니다. 저장소 하위 폴더에서 같은 파일을 다시 설치하면 `.metadata.json`은 바뀌지 않으므로, Git으로 관리하는 skills source는 깨끗하게 유지됩니다. 설치 후 파일을 변경한 skill은 어떤 경우에도 `--merge` 또는 `--force`를 추가하기 전까지 건너뜁니다([충돌 처리](#충돌-처리) 참고). 저장소를 가져오지 못하면 해당 skill은 skipped로 집계되고, 저장소와 오류를 알려 주는 경고가 표시됩니다. URL에 포함된 인증 정보는 제거됩니다.
 
 skillshare는 하나의 git checkout을 한 번에 한 프로세스만 업데이트합니다. 같은 tracked 저장소나 git으로 설치한 skill을 다른 `update`나 대시보드가 이미 업데이트하고 있으면 끝날 때까지 기다립니다. 1분이 지나도 끝나지 않으면 `another skillshare process is still updating <path>`와 함께 중단합니다.
+
+`pull`, `push --pull`, 대시보드의 pull도 Skill 저장소에 같은 잠금을 사용하므로, 시작할 때 pull하는 여러 터미널은 차례대로 실행됩니다.
 
 ### 출력 예시
 
@@ -280,7 +290,7 @@ Next
 
 이는 global mode와 project(`-p`) mode 모두에 적용됩니다. metadata로부터 클론을 다시 생성하려면 인수 없이 [install](/docs/reference/commands/install)을 실행하세요([Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) 참고).
 
-global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare install -p`를 안내하며 선언만 제거하는 기능은 지원하지 않습니다.
+global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare uninstall <name> -p`로 공유 `config.yaml`에서도 제거할 수 있습니다.
 
 ## 압축 해제한 플러그인의 Skill
 
@@ -465,7 +475,9 @@ skillshare update my-skill --force
 
 편집 내용을 유지하면서 upstream 변경 사항도 가져오려면 대신 `--merge`를 사용하세요. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요.
 
-대시보드의 **Updates** 탭에서는 해당 skill이 **Modified locally**로 표시되고, 변경 사항을 보여 주고 **Merge** 또는 **Force overwrite local edits**를 선택할 수 있는 **View changes** 버튼이 나타납니다. 업데이트하기 전에 **Force overwrite local edits**를 선택하거나, 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하세요. skill 자체 페이지에서 업데이트하면 변경 사항을 보여 주고, 버리기 옵션 옆에 **Merge**도 제공합니다. `update <name> --dry-run`은 이 skill을 건너뛸 대상으로 보고합니다. upstream에서도 삭제된 modified skill은 `--prune`을 사용해도 `--force`를 추가하기 전까지 유지됩니다.
+대시보드의 **Updates** 탭에서는 해당 skill이 **Modified locally**로 표시되고, 변경 사항을 보여 주고 **Merge** 또는 **Force overwrite local edits**를 선택할 수 있는 **View changes** 버튼이 나타납니다. 업데이트하기 전에 **Force overwrite local edits**를 선택하거나, 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하세요. skill 자체 페이지에서 업데이트하면 변경 사항을 보여 주고, 버리기 옵션 옆에 **Merge**도 제공합니다. `update --dry-run`은 이름을 지정하든 `--all`을 쓰든 이 skill을 건너뛸 대상으로 보고합니다. upstream은 확인하지 않으므로, 다른 skill이 upstream에서 변경되거나 삭제되었는지는 미리보기로 알 수 없습니다. upstream에서도 삭제된 modified skill은 `--prune`을 사용해도 `--force`를 추가하기 전까지 유지됩니다.
+
+폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하면 그 skill까지 삭제되므로, `update`와 `install --force`가 교체를 거부합니다. 안쪽 skill이 플러그인을 unpack한 것이면 다른 `--into`로 플러그인을 다시 unpack한 뒤 남아 있는 편집된 복사본을 `skillshare move`로 옮기세요. 안쪽 폴더가 tracked repo이면 변경 사항을 push하거나 복사해 둔 뒤 제거하고 skill 밖에 다시 설치하세요. 그 외에는 안쪽 skill을 `skillshare move`로 밖으로 옮기세요.
 
 설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요.
 

@@ -26,7 +26,7 @@ target 디렉터리에서 직접 리소스를 생성하거나 수정했고, 이�
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다.
+스킬 폴더에는 `SKILL.md`가 있어야 합니다. 타깃의 다른 폴더(임시 작업 디렉터리 등)는 collect되지 않습니다. 다른 도구가 설치한 것처럼 skillshare가 만들지 않은, source 밖 스킬로 향하는 링크는 해당 도구에 그대로 남으며 마찬가지로 collect되지 않습니다. `diff`와 대시보드는 이를 **From another tool**로 표시합니다. 폴더 이름이 source 루트의 `.skillignore` 또는 `.skillignore.local`에서 [비활성화](/docs/reference/commands/enable)된 스킬은 `--force`를 사용해도 collect되지 않습니다. [Target Naming](/docs/understand/sync-modes#target-naming)이 `standard` 또는 `prefixed`이면 `frontend/foo`처럼 경로로 비활성화된 중첩 스킬은 타깃의 폴더 이름으로 인식되지 않으므로, 로컬 `foo`는 별개의 스킬로 여전히 collect됩니다. agent source의 `.agentignore` 또는 `.agentignore.local`에서 비활성화된 agent도 마찬가지로 collect되지 않습니다.
 
 ## 동작 방식
 
@@ -41,10 +41,6 @@ flowchart TD
 
 :::tip
 `.git/` 디렉터리는 수집 과정에서 자동으로 제외됩니다. skill 저장소를 target 디렉터리에 직접 git clone한 경우, skill 내용만 복사되고 저장소 메타데이터는 그대로 남습니다.
-:::
-
-:::note
-웹 대시보드의 **Collect** 페이지는 현재 skill 전용입니다. `collect agents`를 사용하려면 CLI를 이용하세요.
 :::
 
 ## 옵션
@@ -107,7 +103,7 @@ target을 읽지 못했거나 항목 복사에 실패하면 `collect`는 `--json
 
 복사에 실패해도 source는 그대로 유지됩니다. 새 항목은 아무것도 추가되지 않으며, `--force`를 사용해도 기존 항목이 남습니다. 원인을 해결한 뒤 `collect`를 다시 실행하세요.
 
-## 충돌 처리
+## 충돌 처리 {#handling-conflicts}
 
 항목이 source에 이미 존재하는 경우, 수집은 기본적으로 이를 건너뜁니다.
 
@@ -133,6 +129,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+source 폴더가 그룹(자체 `SKILL.md` 없이 skill을 모아 둔 폴더)이거나, target 쪽 사본에는 없는 skill이 안에 들어 있는 skill이면, 폴더를 교체할 때 안에 있는 skill이 삭제될 수 있으므로 `collect`는 `--force`를 사용해도 해당 항목을 건너뜁니다. 그래도 수집하려면 target에서 폴더 이름을 바꾸고 `SKILL.md`의 `name:`도 같은 이름으로 맞추세요.
 
 ## 워크플로우
 

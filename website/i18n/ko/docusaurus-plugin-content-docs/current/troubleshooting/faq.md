@@ -144,7 +144,7 @@ Project mode의 경우, 휴지통은 프로젝트 디렉터리 내의 `.skillsha
 | **위치** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **트리거** | `sync`, `target remove` | `uninstall` |
 | **복원 방법** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **자동 정리** | 수동 (`backup --cleanup`) | 7일 |
+| **자동 정리** | 매 `sync` 이후 (스냅샷 10개, 30일, 500 MB) | 7일 |
 
 둘은 상호 보완적입니다 — backup은 sync로 인한 변경으로부터 Target을 보호하고, trash는 실수로 인한 삭제로부터 Source skill을 보호합니다.
 
@@ -247,6 +247,8 @@ targets:
 2. **Detect mode** — symlink 모드인지 merge 모드인지 확인
 3. **Unlink** — skillshare가 관리하는 모든 symlink를 제거하고, Source 내용을 실제 파일로 복사. merge 모드에서는 Source 디렉터리를 가리키는 symlink만 제거되며, 로컬(non-symlink) skill은 보존됨
 4. **Update config** — config.yaml에서 Target 제거
+
+드라이브가 연결되지 않은 경우처럼 source 폴더 중 하나를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없으므로, `--force`를 추가하기 전까지 Target은 그대로 유지됩니다. `project remove`도 마찬가지입니다.
 
 이것이 `rm -rf ~/.claude/skills`가 Source 파일을 삭제하는 것과 달리, `skillshare target remove`가 안전한 이유입니다.
 
@@ -373,7 +375,7 @@ ignore:
 
 ### How long are backups kept?
 
-기본적으로 무기한입니다. 다음으로 정리하세요.
+`sync`할 때마다 최근 스냅샷 10개를 유지하고, 30일이 지난 스냅샷을 제거하며, 총 크기를 500 MB로 제한합니다. 최신 스냅샷은 항상 유지됩니다. 제한을 바꾸려면 [`backup` 명령](/docs/reference/commands/backup)을 참조하세요. 지금 정리하려면 다음을 실행하세요.
 ```bash
 skillshare backup --cleanup
 ```

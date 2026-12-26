@@ -117,8 +117,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectLock()()
-	defer s.followRepairedSources()()
+	defer s.trackProjectUpdate()()
 
 	var body updateRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
@@ -307,16 +306,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
-	var target *install.AgentInfo
-	for i := range discovery.Agents {
-		candidate := discovery.Agents[i]
-		if candidate.Path == entry.Subdir ||
-			candidate.FileName == filepath.Base(localAgent.RelPath) ||
-			candidate.Name == filepath.Base(metaKey) {
-			target = &discovery.Agents[i]
-			break
-		}
-	}
+	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
 		return updateResultItem{
 			Name:    metaKey,
@@ -336,14 +326,13 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: locallyModifiedMessage}
 	}
 
-	destDir := agentsSource
 	opts := install.InstallOptions{
 		Kind:           "agent",
 		Force:          force,
 		Update:         true,
 		SkipAudit:      skipAudit,
 		AuditThreshold: s.updateAuditThreshold(),
-		SourceDir:      agentsSource,
+		ParseOptions:   s.parseOpts(),
 	}
 	if s.IsProjectMode() {
 		opts.AuditProjectRoot = s.projectRoot
@@ -351,7 +340,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 	if modified {
 		opts.MergeBase = entry
 	}
-	res, err := install.UpdateAgentFromDiscovery(discovery, *target, destDir, opts)
+	res, err := install.UpdateInstalledAgent(discovery, s.agentsStore, agentsSource, metaKey, opts)
 	if err != nil {
 		return updateFailure(metaKey, "agent", err)
 	}
@@ -795,20 +784,26 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 	return skills, nil
 }
 
-// followRepairedSources returns a function for defer: the project config
-// follows the records the request rewrote because their source did not parse
-// (config.FollowRepairedSources). Defer it after trackProjectLock, which pins
-// by the config's source.
-func (s *Server) followRepairedSources() func() {
+// trackProjectUpdate returns a function to call after the update, holding s.mu:
+// the project config follows the records the update rewrote because their source
+// did not parse (config.FollowRepairedSources), then the lockfile pins of the
+// skills it changed move. Global mode has neither.
+func (s *Server) trackProjectUpdate() func() {
 	if !s.IsProjectMode() {
 		return func() {}
 	}
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	before := install.LoadMetadataOrNew(sourceDir)
+	trackLock := s.trackProjectLock()
 	return func() {
+		// Another request or a CLI command can have changed the config meanwhile.
+		if err := s.reloadConfig(); err != nil {
+			log.Printf("warning: failed to reload project config: %v", err)
+		}
 		if err := config.FollowRepairedSources(s.projectRoot, s.projectCfg, before, install.LoadMetadataOrNew(sourceDir), s.parseOpts()); err != nil {
 			log.Printf("warning: failed to update project config: %v", err)
 		}
+		trackLock()
 	}
 }
 
@@ -820,7 +815,7 @@ func (s *Server) trackProjectLock() func() {
 	}
 	done := config.TrackProjectLock(s.projectRoot, s.projectCfg, s.cfg.EffectiveSkillsSource())
 	return func() {
-		if err := done(); err != nil {
+		if err := done(s.projectCfg); err != nil {
 			log.Printf("warning: failed to update %s: %v", install.LockFileName, err)
 		}
 	}

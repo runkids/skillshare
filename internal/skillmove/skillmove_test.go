@@ -789,6 +789,28 @@ func TestRun_SkillignoreFollowsNegationAndFolder(t *testing.T) {
 	}
 }
 
+// Issue 1430: a rule on a folder inside the one that moves stayed at the old
+// path, so its skills were enabled again.
+func TestRun_SkillignoreFollowsFolderBelowMovedOne(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "team/docs/notes")
+	f.skill(t, "team/other")
+	f.file(t, ".skillignore", "team/docs\n")
+
+	planned := f.plan(t, "archive", "team")
+	wantMoved(t, planned[0])
+	if len(planned[0].Warnings) != 0 {
+		t.Errorf("the rule follows the folder, yet warned: %v", planned[0].Warnings)
+	}
+	if out := Run(planned, f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	data, _ := os.ReadFile(f.path(".skillignore"))
+	if want := "archive/team/docs\n"; string(data) != want {
+		t.Errorf(".skillignore = %q, want %q", data, want)
+	}
+}
+
 // A record below an installed skill that has no SKILL.md of its own is no
 // discovered skill, yet its lock pin must follow the move.
 func TestRun_PinOfRecordWithoutSkillFollows(t *testing.T) {
@@ -859,6 +881,30 @@ func TestPlan_RefusedNameDoesNotBlockOthersAtItsPaths(t *testing.T) {
 
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantMoved(t, planned[1])
+}
+
+// Regression for #2038: the rule stayed at the old path when .skillignore was a
+// link, so the next sync delivered a disabled skill.
+func TestRun_SkillignoreFollowsThroughALink(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "fe/a")
+	dotfile := filepath.Join(t.TempDir(), "skillignore")
+	if err := os.WriteFile(dotfile, []byte("fe/a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfile, f.path(".skillignore")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if out := Run(f.plan(t, "other", "fe/a"), f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	if data, _ := os.ReadFile(dotfile); string(data) != "other/a\n" {
+		t.Errorf("linked .skillignore = %q, want the new path", data)
+	}
+	if info, err := os.Lstat(f.path(".skillignore")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf(".skillignore is no longer a link: %v", err)
+	}
 }
 
 // A .skillignore that cannot be read is reported after the rename, because a

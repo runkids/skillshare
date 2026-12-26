@@ -123,8 +123,10 @@ Version
 | Agents | Agents source ディレクトリが存在すること（設定されている場合） |
 | Skillignore | `.skillignore`（および `.skillignore.local`）の有効なパターンと、無視されている Skill 数 |
 | Source link | skills source 直下にあるシンボリックリンクまたは Windows ジャンクションごとに 1 行。[`follow_source_links`](../targets/configuration.md#follow_source_links) がオフ（デフォルト）の場合: info として `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。オンの場合: info として `followed as a directory (follow_source_links)`、または警告として `not followed: <reason>`（リンク先がない、source のルートまたはその親、sync target との重なり） |
+| Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
+| Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
 | Links | システムがシンボリックリンクを作成できること |
-| Git | リポジトリの状態と remote の設定 |
+| Git | [`git_root`](./commit.md#git-root-scope) が選ぶフォルダーのリポジトリの状態と remote の設定。`commit` と `push` が拒否する状態を警告します。`git_root` の値が無効な場合、リポジトリが別のフォルダーにある場合、ignore 対象でも submodule でもないサブフォルダーが独自の `.git` を持つ場合です |
 
 Source link の確認はグローバルモードとプロジェクトモードの両方で行われます。source のルートは discovery と同じ方法で解決され、直下のエントリだけを確認します。該当するリンクがなければ出力は追加されません。各リンクは `doctor --json` では `undeclared_source_links` チェックとしても現れ、status は `info`、ポリシーによってスキップされたリンクでは `warning` になります。
 
@@ -135,6 +137,7 @@ Source link の確認はグローバルモードとプロジェクトモード�
   - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前）は含みません
 - Agents: sync モード、リンク済み件数、drift の検出。Developer Mode がオフの Windows では `merge` が `copy` と表示され、最新の管理対象コピーはリンク済みとして数えられます。skillshare が所有していない、内容が同じローカルファイルは保持されます。copy fallback では agent の件数に `local preserved` として別に表示されます（例：`0/1 linked, 1 local preserved`）。
 - 壊れたシンボリックリンクがないこと
+- 壊れた Target リンク: skills、agents、extras のフォルダー自体またはその上位フォルダーが、存在しない場所を指すリンクである場合は、`sync` が使えないためエラーになり、リンクとその場所を示します。symlink モードでは、フォルダーより上位のリンクだけが対象です
 - 意図しないローカルの衝突を検出する Skill 重複チェック:
   - `merge` モード: スキップ（ローカルの Skill は想定内のため）
   - `copy` モード: マニフェストで管理されているコピーは無視され、ローカルで衝突しているコピーのみ警告
@@ -154,7 +157,7 @@ Doctor は、ランタイムのピッカーに到達する前に、Skill 重複�
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-解決方法: 重複している Target のいずれかを無効化するか、`skillshare target <name> --path <dir>` で別のパスを設定してください。
+解決方法: `skillshare target <name> --skills=false` で重複している Target のいずれかの skill をオフにするか、`config.yaml` のその Target に `skills.path` を設定して専用のフォルダを使わせてください。
 
 パスを共有する Target 同士で `include`、`exclude` のフィルター、`mode`、`target_naming` のいずれかが異なる場合（両方の Target が `symlink` モードの場合はフォルダ全体をリンクするため、フィルターと命名は影響しません）、同期のたびに一方の Target の設定どおりにフォルダが書き直され、もう一方の結果が打ち消されます。そのためフォルダが落ち着かず、`sync` には同じ保留中の変更が表示され続けます。Doctor はこのケースを示し、Target を削除する代わりに 1 つ（`universal` が含まれていればそれ）を残して残りの Skills 同期をオフにするよう提案します:
 
@@ -199,7 +202,7 @@ OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分の�
 
 JCode（`jcode`）も `~/.agents/skills`、project の `.agents/skills` と `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。
 
-`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
+`shared_target_paths` は設定済みのパスを比較します。リンクもたどり、設定の異なる target がリンク経由で同じフォルダーを使う場合も報告します。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
 
 グローバルモードでは、`cross_target_discovery` は[登録済みプロジェクト](./project.md)の各 Target も、そのツールがそのプロジェクト内で読むフォルダーと照らし合わせて確認します。たとえば `app@goose` は `app@claude` が書き込む `.claude/skills` を読みます。グローバルの `sync` とダッシュボードもこれらの重複を数えます。フォルダーを共有するツールは 1 つの Target になり、その Target はそれぞれのツールが読むものをすべて読みます。名前ごとに 1 つの Skill だけを保持するとみなされるのは、すべてのツールがそうする場合だけです。プロジェクトの Target は単独では削除できないため、提案は上で説明したとおり、そのツールをプロジェクトから外す方法を示します。
 

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,5 +149,142 @@ func TestSourceKeepsTheServeSection(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "  serve:\n    edit:\n      skills:\n        - pdf\n") {
 		t.Errorf("saving MCP servers dropped mcp.serve:\n%s", data)
+	}
+}
+
+// Regression for #1842: adding a server re-encoded all of them, which removed
+// every comment of the section and sorted it.
+func TestSourceSaveKeepsCommentsOfOtherServers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const text = `mcp:
+  servers:
+    # Staging only, ask before use
+    web:
+      url: https://example.com/web # read-only key
+    tools:
+      command: npx
+      # args: ["--debug"]
+      args:
+        - tools
+`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	save := func(edit func(map[string]Server)) string {
+		t.Helper()
+		source, err := LoadSource(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit(source.Servers)
+		source.serversChanged = true
+		if err := source.save(""); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if got, want := save(func(s map[string]Server) { s["docs"] = Server{URL: "https://example.com/docs"} }), text+"    docs:\n      url: https://example.com/docs\n"; got != want {
+		t.Errorf("added a server, got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := save(func(s map[string]Server) { delete(s, "docs") }); got != text {
+		t.Errorf("removed it again, got:\n%s\nwant:\n%s", got, text)
+	}
+}
+
+// Changing or removing the server that holds an anchor left the others with an
+// alias to nothing, and the saved file no longer parsed.
+func TestSourceSaveKeepsServersThatShareAnAnchor(t *testing.T) {
+	const servers = "servers:\n  base: &base\n    command: npx\n    args: [tools]\n  copy: *base\n"
+	for name, files := range map[string][2]string{
+		"inline":   {"mcp:\n  " + strings.ReplaceAll(strings.TrimSpace(servers), "\n", "\n  ") + "\n", ""},
+		"external": {"sources:\n  mcp: ./mcp.yaml\n", servers},
+	} {
+		for _, remove := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s remove=%t", name, remove), func(t *testing.T) {
+				dir := t.TempDir()
+				path := filepath.Join(dir, "config.yaml")
+				for file, text := range map[string]string{path: files[0], filepath.Join(dir, "mcp.yaml"): files[1]} {
+					if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				source, err := LoadSource(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if remove {
+					delete(source.Servers, "base")
+				} else {
+					source.Servers["base"] = Server{URL: "https://example.com/mcp"}
+				}
+				source.serversChanged = true
+				if err := source.save(""); err != nil {
+					t.Fatal(err)
+				}
+				saved, err := LoadSource(path)
+				if err != nil {
+					t.Fatalf("the saved file does not load: %v", err)
+				}
+				if got := saved.Servers["copy"]; got.Command != "npx" || len(got.Args) != 1 {
+					t.Errorf("the other server = %+v", got)
+				}
+			})
+		}
+	}
+}
+
+// A list or mapping on one line is written out in full, and its comment moved to
+// the next server. It was lost when that one was removed.
+func TestSourceSaveKeepsTheCommentOfAOneLineList(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const text = `mcp:
+  servers:
+    a:
+      command: npx
+      args: [x, y] # pinned, do not upgrade
+    b:
+      url: https://example.com/b
+      headers: {X-Team: core} # ask before use
+    c:
+      command: c
+`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, edit := range []func(map[string]Server){
+		func(s map[string]Server) { s["d"] = Server{Command: "d"} },
+		func(s map[string]Server) { delete(s, "c") },
+		func(s map[string]Server) { delete(s, "d") },
+	} {
+		source, err := LoadSource(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit(source.Servers)
+		source.serversChanged = true
+		if err := source.save(""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = `mcp:
+  servers:
+    a:
+      command: npx
+      args:
+        # pinned, do not upgrade
+        - x
+        - y
+    b:
+      url: https://example.com/b
+      headers:
+        # ask before use
+        X-Team: core
+`
+	if got, err := os.ReadFile(path); err != nil || string(got) != want {
+		t.Errorf("got (%v):\n%s\nwant:\n%s", err, got, want)
 	}
 }

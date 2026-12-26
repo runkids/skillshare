@@ -145,7 +145,7 @@ Run `skillshare doctor` to see current trash status (item count, size, age).
 | **Location** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **Triggered by** | `sync`, `target remove` | `uninstall` |
 | **Restore with** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **Auto-cleanup** | manual (`backup --cleanup`) | 7 days |
+| **Auto-cleanup** | after each `sync` (10 snapshots, 30 days, 500 MB) | 7 days |
 
 They are complementary — backup protects targets from sync changes, trash protects source skills from accidental deletion.
 
@@ -248,6 +248,8 @@ Yes, it's safe:
 2. **Detect mode** — Checks if symlink or merge mode
 3. **Unlink** — Removes all skillshare-managed symlinks, copies source content back as real files. In merge mode, only symlinks pointing to the source directory are removed; local (non-symlink) skills are preserved.
 4. **Update config** — Removes target from config.yaml
+
+If a source folder is not available or is empty, for example because its drive is not connected, its skills cannot be copied back, so the target is kept until you add `--force`. `project remove` works the same way.
 
 This is why `skillshare target remove` is safe, while `rm -rf ~/.claude/skills` would delete your source files.
 
@@ -374,7 +376,7 @@ Thousands of small skills work fine.
 
 ### How long are backups kept?
 
-By default, indefinitely. Clean up with:
+Each `sync` keeps the last 10 snapshots, removes those older than 30 days, and caps the total at 500 MB. The newest one is always kept. See [Cleanup Old Backups](/docs/reference/commands/backup#cleanup-old-backups) to change the limits, or clean up now with:
 ```bash
 skillshare backup --cleanup
 ```

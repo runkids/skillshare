@@ -2,9 +2,11 @@ package sync
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
+	"skillshare/internal/utils"
 )
 
 // AgentTarget is one target an agent sync run visits.
@@ -12,6 +14,8 @@ type AgentTarget struct {
 	Name   string
 	Path   string // resolved agents path; "" when the target has none
 	Config config.ResourceTargetConfig
+	// BackupErr is as in SkillTarget.
+	BackupErr error
 }
 
 // AgentRunOptions holds what differs between agent sync callers.
@@ -81,11 +85,18 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	if t.Path == "" {
 		return res
 	}
+	// The dashboard stores the path as typed. With a trailing slash it means what
+	// a link leads to, and a linked folder would look like the source itself.
+	t.Path = filepath.Clean(t.Path)
 	mode := t.Config.Mode
 	if mode == "" {
 		mode = "merge"
 	}
 	res.Mode = mode
+	if opts.Force && t.BackupErr != nil {
+		res.Err = errNoBackup(t.BackupErr)
+		return res
+	}
 
 	filtered, err := FilterAgents(agents, t.Config.Include, t.Config.Exclude)
 	if err != nil {
@@ -103,6 +114,10 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {
 		res.Err = err
+		return res
+	}
+
+	if res.SyncErr = checkSourceApart(t.Path, opts.Source, mode == "symlink"); res.SyncErr != nil {
 		return res
 	}
 
@@ -125,6 +140,12 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	}
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
+
+	// In a dry run a target that left symlink mode is still a link to the
+	// source, and nothing in it is an orphan. Pruning the source is never right.
+	if utils.SameDir(t.Path, opts.Source) {
+		return res
+	}
 
 	// Prune even when the source is empty so uninstall-all clears previously
 	// synced target entries, matching skills.

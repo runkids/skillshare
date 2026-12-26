@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
 	"skillshare/internal/ui"
+	"skillshare/internal/update"
 )
 
 // cmdUpdateAgents handles "skillshare update agents [name|--all]".
@@ -181,6 +182,11 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			},
 		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
+		// Agent batches have historically counted failed pulls and discards as skips.
+		var opErr *update.Error
+		if errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+			err = nil
+		}
 		var dirtyRepo *dirtyRepoError
 		if errors.As(err, &dirtyRepo) {
 			for _, m := range members {
@@ -260,35 +266,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			continue
 		}
 
-		// Build agent name → AgentInfo lookup
-		agentIndex := map[string]*install.AgentInfo{}
-		for i, a := range discovery.Agents {
-			agentIndex[a.Name] = &discovery.Agents[i]
-		}
-
 		for _, m := range members {
-			agentName := filepath.Base(m.Name)
-			target := agentIndex[agentName]
-			if target == nil {
-				if verbose {
-					ui.StepFail(m.Name, "not found in repository")
-				}
-				items = append(items, agentUpdateItem{
-					Name:    m.Name,
-					Source:  m.Source,
-					Status:  "failed",
-					Message: "not found in repository",
-					Error:   "not found in repository",
-				})
-				failed++
-				continue
-			}
-
-			destDir := agentsDir
-			if dir := filepath.Dir(m.Name); dir != "." {
-				destDir = filepath.Join(agentsDir, dir)
-			}
-
 			installOpts := install.InstallOptions{
 				Kind:             "agent",
 				Force:            opts.force,
@@ -297,13 +275,13 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				SkipAudit:        opts.skipAudit,
 				AuditThreshold:   opts.threshold,
 				AuditProjectRoot: projectRoot,
-				SourceDir:        agentsDir,
+				ParseOptions:     parseOpts,
 				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
 			if m.UpstreamChanged {
 				installOpts.MergeBase = store.GetByPath(m.Name)
 			}
-			res, err := install.UpdateAgentFromDiscovery(discovery, *target, destDir, installOpts)
+			res, err := install.UpdateInstalledAgent(discovery, store, agentsDir, m.Name, installOpts)
 			var conflict *install.MergeConflictError
 			switch {
 			case errors.As(err, &conflict):
@@ -319,11 +297,15 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				}
 				failed++
 			case err != nil:
+				message := "update failed"
+				if errors.Is(err, install.ErrAgentNotInRepository) {
+					message = err.Error()
+				}
 				items = append(items, agentUpdateItem{
 					Name:    m.Name,
 					Source:  m.Source,
 					Status:  "failed",
-					Message: "update failed",
+					Message: message,
 					Error:   err.Error(),
 				})
 				if verbose {
@@ -388,7 +370,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 }
 
 // reinstallAgent re-installs an agent from its recorded source using
-// discovery + InstallAgentFromDiscovery (single-file copy), not the
+// discovery + UpdateInstalledAgent (single-file copy), not the
 // directory-based skill installer.
 // Used as fallback for agents without RepoURL in the batch path.
 func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.MetadataStore, opts *updateAgentArgs, projectRoot string, parseOpts install.ParseOptions) error {
@@ -415,27 +397,6 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 	}
 	defer install.CleanupDiscovery(discovery)
 
-	// Find the specific agent by name
-	agentName := filepath.Base(r.Name)
-	var targetAgent *install.AgentInfo
-	for i, a := range discovery.Agents {
-		if a.Name == agentName {
-			targetAgent = &discovery.Agents[i]
-			break
-		}
-	}
-	if targetAgent == nil {
-		return fmt.Errorf("agent %q not found in repository", agentName)
-	}
-
-	// For grouped agents (r.Name contains "/", e.g. "tools/reviewer"),
-	// reconstruct the correct destination subdirectory so the file lands
-	// at agents/tools/reviewer.md rather than agents/reviewer.md.
-	destDir := agentsDir
-	if dir := filepath.Dir(r.Name); dir != "." {
-		destDir = filepath.Join(agentsDir, dir)
-	}
-
 	installOpts := install.InstallOptions{
 		Kind:             "agent",
 		Force:            opts.force,
@@ -444,10 +405,10 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		SkipAudit:        opts.skipAudit,
 		AuditThreshold:   opts.threshold,
 		AuditProjectRoot: projectRoot,
-		SourceDir:        agentsDir,
+		ParseOptions:     parseOpts,
 		AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 	}
-	_, installErr := install.UpdateAgentFromDiscovery(discovery, *targetAgent, destDir, installOpts)
+	_, installErr := install.UpdateInstalledAgent(discovery, store, agentsDir, r.Name, installOpts)
 	return installErr
 }
 
@@ -821,9 +782,19 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	}
 	mergeTrackedAgentResults(results, tracked)
 
-	var updatable, modified []check.AgentCheckResult
+	var updatable, modified, dirty []check.AgentCheckResult
+	seenDirtyRepos := map[string]bool{}
 	for _, r := range tracked {
 		switch {
+		case r.Status == "dirty":
+			key := r.RepoPath
+			if key == "" {
+				key = r.Name
+			}
+			if !seenDirtyRepos[key] {
+				seenDirtyRepos[key] = true
+				dirty = append(dirty, r)
+			}
 		case r.Status == "update_available":
 			updatable = append(updatable, r)
 		case r.UpstreamChanged && opts.merge:
@@ -836,13 +807,15 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	unchecked := reportUncheckedAgents(results, !opts.jsonOutput)
 	if !opts.jsonOutput {
 		printModifiedAgents(modified)
+		printDirtyAgentRepos(scope.agentsDir, dirty)
 	}
 
 	if len(updatable) == 0 {
 		if err := agentUpdateError(0, unchecked); err != nil || opts.jsonOutput {
 			return finish(items, err)
 		}
-		ui.Done(ui.MarkOK, "All "+scope.noun+" are up to date", time.Since(start))
+		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified), len(dirty))
+		ui.Done(mark, msg, time.Since(start))
 		return nil
 	}
 
@@ -895,6 +868,56 @@ func agentUpdateError(failed, unchecked int) error {
 		return nil
 	}
 	return errors.New(strings.Join(parts, "; "))
+}
+
+// agentUpdateNoChangesSummary returns the closing mark and message when no
+// agents can be updated, avoiding "up to date" if modified agents or dirty
+// tracked repositories were skipped.
+func agentUpdateNoChangesSummary(noun string, modifiedCount, dirtyCount int) (string, string) {
+	var parts []string
+	if modifiedCount > 0 {
+		parts = append(parts, plural(modifiedCount, "agent")+" skipped due to local changes")
+	}
+	if dirtyCount > 0 {
+		parts = append(parts, plural(dirtyCount, "tracked repo")+" skipped due to uncommitted changes")
+	}
+	if len(parts) > 0 {
+		return ui.MarkWarn, fmt.Sprintf("No %s updated (%s)", noun, strings.Join(parts, ", "))
+	}
+	return ui.MarkOK, "All " + noun + " are up to date"
+}
+
+func dirtyAgentRepoName(agentsDir string, r check.AgentCheckResult) string {
+	if r.RepoPath == "" {
+		return r.Name
+	}
+	if agentsDir != "" {
+		if rel, err := filepath.Rel(agentsDir, r.RepoPath); err == nil && rel != "" && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.Base(r.RepoPath)
+}
+
+// printDirtyAgentRepos lists tracked agent repositories skipped because of
+// uncommitted changes.
+func printDirtyAgentRepos(agentsDir string, dirty []check.AgentCheckResult) {
+	if len(dirty) == 0 {
+		return
+	}
+	ui.Section("Skipped repositories")
+	names := make([]string, len(dirty))
+	for i, r := range dirty {
+		names[i] = dirtyAgentRepoName(agentsDir, r)
+	}
+	width := ui.RowWidth(names...)
+	for i, r := range dirty {
+		reason := r.Message
+		if reason == "" {
+			reason = "tracked repo has uncommitted changes"
+		}
+		ui.Row(ui.MarkWarn, names[i], reason, width)
+	}
 }
 
 // printModifiedAgents lists agents with an upstream update that update

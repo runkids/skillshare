@@ -21,6 +21,25 @@ import (
 func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
 
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
+	}
+	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
+			action := "update"
+			switch reason {
+			case sync.FolderToLinkReason:
+				action = "link"
+			case sync.LocalAgentReason:
+				action = "skip"
+			}
+			return []diffItem{{Skill: "(entire directory)", Action: action, Reason: reason, Kind: kindAgent}}
+		}
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return items
+		}
+	}
+
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		filtered = agents // invalid include/exclude: sync reports it
@@ -126,7 +145,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			items = append(items, diffItem{
 				Skill:  flatName,
 				Action: "skip",
-				Reason: "local copy (sync --force to replace)",
+				Reason: sync.LocalAgentReason,
 				Kind:   kindAgent,
 			})
 		}
@@ -134,6 +153,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 
 	// Orphan/local detection
 	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
 			continue
@@ -152,7 +172,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			})
 		} else if pruned[name] {
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
-		} else {
+		} else if !disabled(name) {
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "local",
