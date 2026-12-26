@@ -187,6 +187,20 @@ func ProjectAgentTrashDir(root string) string {
 	return filepath.Join(projectdir.Resolve(root), "trash", "agents")
 }
 
+// latestTimestamp returns the newest timestamp among name's trash entries, or ""
+// if it has none. It reads only the folder that holds them: FindByName sizes
+// everything in the trash, too slow to repeat for each item of a bulk removal.
+func latestTimestamp(trashBase, name string) string {
+	entries, _ := os.ReadDir(filepath.Dir(entryPath(trashBase, name, "")))
+	latest := ""
+	for _, entry := range entries {
+		if base, ts := parseTrashName(entry.Name()); base == path.Base(name) && ts > latest {
+			latest = ts
+		}
+	}
+	return latest
+}
+
 func nextTrashPath(name, trashBase string) (string, error) {
 	if err := validateTrashName(name); err != nil {
 		return "", fmt.Errorf("invalid trash name: %w", err)
@@ -195,8 +209,8 @@ func nextTrashPath(name, trashBase string) (string, error) {
 	// Compare the names' wall-clock seconds without a zone. Adding a second to a
 	// local time can repeat an earlier name when daylight saving time ends.
 	timestamp := time.Now().Format(trashTimeLayout)
-	if latest := FindByName(trashBase, name); latest != nil && latest.Timestamp >= timestamp {
-		last, err := time.Parse(trashTimeLayout, latest.Timestamp)
+	if latest := latestTimestamp(trashBase, name); latest >= timestamp {
+		last, err := time.Parse(trashTimeLayout, latest)
 		if err != nil {
 			return "", fmt.Errorf("invalid trash timestamp: %w", err)
 		}

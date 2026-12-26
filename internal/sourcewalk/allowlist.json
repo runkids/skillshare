@@ -1216,6 +1216,14 @@
     "note": "Measure trash entry size"
   },
   {
+    "file": "internal/trash/trash.go",
+    "function": "latestTimestamp",
+    "callee": "os.ReadDir",
+    "root": "filepath.Dir(entryPath(trashBase, name, \"\"))",
+    "reason": "trash",
+    "note": "Find the newest trash entry of one name"
+  },
+  {
     "file": "internal/uidist/uidist.go",
     "function": "cleanOldVersions",
     "callee": "os.ReadDir",
