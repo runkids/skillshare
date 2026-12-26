@@ -1196,3 +1196,20 @@ func installTDDTwiceInProject(t *testing.T, sb *testutil.Sandbox) string {
 	}
 	return projectDir
 }
+
+func TestDoctor_ProjectReportsBrokenLockfile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(project, ".skillshare", install.LockFileName), "{\n<<<<<<< HEAD\n")
+
+	result := sb.RunCLIInDir(project, "doctor", "-p", "--json")
+
+	result.AssertFailure(t)
+	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
+		if c.Name == "lockfile" && c.Status == "error" && strings.Contains(c.Message, "invalid "+install.LockFileName) {
+			return
+		}
+	}
+	t.Fatalf("no lockfile error in:\n%s", result.Stdout)
+}
