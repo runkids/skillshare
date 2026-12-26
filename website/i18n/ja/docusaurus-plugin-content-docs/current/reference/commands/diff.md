@@ -42,7 +42,7 @@ Next
 
 エージェントのバリアントが曖昧な場合、診断付きの `(skill selection)` スキップ行が表示されます。`include`/`exclude` またはソース側のターゲット上書きで必要なバリアントを選択してください。この行は選択がスキップされた理由を示し、sync で適用できる変更ではありません。
 
-`(empty source folder)` のスキップ行は、中身が何もない Source フォルダーと、そのフォルダーの Skill のうち `sync` が Target に残す数を示します。たとえば、そのフォルダーのドライブが接続されていない場合です。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を参照してください。
+`(empty source folder)` のスキップ行は、中身が何もない Source フォルダーと、そのフォルダーの Skill または Agent のうち `sync` が Target に残す数を示します。たとえば、そのフォルダーのドライブが接続されていない場合です。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を参照してください。
 
 ## インタラクティブ TUI
 

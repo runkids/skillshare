@@ -42,7 +42,7 @@ Next
 
 不明確的代理變體會顯示為附有診斷訊息的 `(skill selection)` 略過行。請使用 `include`/`exclude` 或來源目錄中的目標覆寫選擇所需變體。這些行說明略過選擇的原因，並非 sync 可以套用的變更。
 
-`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。
+`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill 或 agent，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。
 
 ## 互動式 TUI
 

@@ -350,7 +350,7 @@ skillshare sync  # 孤立したシンボリックリンクを削除します
 
 たどる source リンクが利用できない間、`sync` は何も prune しません。そのため、本来 prune される壊れたリンクは `broken symlink kept while a source link is unavailable` としてエラーではなく警告で報告されます。リンクが戻ると `sync` が削除します。
 
-行に `kept N skills from <folder>, which is empty` と表示される場合は、それらの Skill の source フォルダーが空になっています。そのドライブを接続して `skillshare sync` を実行してください。意図的に Skill を削除した場合は、空のフォルダーも削除するか、`skillshare sync --force` を実行してください。
+行に `kept N skills from <folder>, which is empty` と表示される場合は、それらの Skill の source フォルダーが空になっています。そのドライブを接続して `skillshare sync` を実行してください。意図的に Skill を削除した場合は、空のフォルダーも削除するか、`skillshare sync --force` を実行してください。Agent や extras のファイルの場合は、代わりに `skillshare sync agents --force` または `skillshare sync extras --force` を実行してください。
 
 行に `broken link skillshare did not create, kept` と表示される場合、そのリンクは source の外を指していてマニフェストに記録がないため、他のツールかユーザー自身が作ったものです。`sync` はこれを残し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。不要なリンクであれば自分で削除してください。マニフェストに記録がある名前の壊れたリンクは、source のどの Skill もその名前を使わなくなると、`sync` が刈り取るため broken symlink として報告されます。
 

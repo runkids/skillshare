@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-orphan 정리도 동일하게 동작합니다 — source가 더 이상 없는 깨진 symlink나 복사된 파일이 자동으로 정리됩니다.
+orphan 정리도 동일하게 동작합니다 — source가 더 이상 없는 깨진 symlink나 복사된 파일이 자동으로 정리됩니다([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외).
 
 ### extension으로 Agent 변환하기 {#extensions}
 

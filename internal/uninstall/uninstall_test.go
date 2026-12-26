@@ -332,6 +332,9 @@ func TestAgents_MovesFilesAndPrunesMetadata(t *testing.T) {
 	if exists(file) {
 		t.Error("agent file should have left the source")
 	}
+	if exists(filepath.Dir(file)) {
+		t.Error("the folder it leaves empty should go too, or sync keeps the agent's links")
+	}
 	saved, err := install.LoadMetadata(source)
 	if err != nil {
 		t.Fatal(err)

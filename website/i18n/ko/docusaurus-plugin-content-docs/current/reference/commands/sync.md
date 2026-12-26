@@ -125,7 +125,7 @@ skillshare sync -f           # 축약형
 |------|-------|-------------|
 | `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) skill도 제거 |
+| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [빈 source 폴더](../targets/configuration.md#empty-source-folders)가 target에 남긴 항목도 제거. agent와 extras에는 `sync agents --force`, `sync extras --force` 또는 `--all`이 필요 |
 | `--json` | | JSON으로 출력 |
 | `--quiet` | `-q` | token summary와 budget warning을 표시하지 않음 |
 
@@ -695,7 +695,7 @@ flowchart TD
 
 1. source 디렉터리(`~/.config/skillshare/extras/<name>/`)를 순회합니다
 2. 각 target에 대해 구성된 mode에 따라 symlink를 만들거나 복사합니다
-3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다
+3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다([source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) 경우 제외)
 
 ### 출력 예시
 

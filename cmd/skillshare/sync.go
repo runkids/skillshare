@@ -1006,7 +1006,7 @@ func printSyncHelp() {
 			{"--all", "Sync skills, agents, extras, MCP and hooks"},
 			{"--plugins", "With --all, also sync plugins (runs each Agent's native installer)"},
 			{"-n, --dry-run", "Preview changes without applying"},
-			{"-f, --force", "Force sync (overwrite local changes, remove skills whose source folder is empty)"},
+			{"-f, --force", "Force sync (overwrite local changes, remove what an empty source folder left)"},
 			{"--json", "Output results as JSON"},
 			{"-q, --quiet", "Suppress token summary and budget warnings"},
 			{"-p, --project", "Use project-level config"},

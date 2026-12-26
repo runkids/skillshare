@@ -42,7 +42,7 @@ Next
 
 不明确的代理变体会显示为带有诊断信息的 `(skill selection)` 跳过行。请使用 `include`/`exclude` 或源目录中的目标覆盖来选择所需变体。这些行解释跳过选择的原因，不是 sync 可以应用的更改。
 
-`(empty source folder)` 跳过行会指出一个里面什么都没有的 Source 文件夹，以及其中有多少 Skill 被 `sync` 保留在 Target 中，例如因为该文件夹所在的硬盘没有连接。参见[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)。
+`(empty source folder)` 跳过行会指出一个里面什么都没有的 Source 文件夹，以及其中有多少 Skill 或 Agent 被 `sync` 保留在 Target 中，例如因为该文件夹所在的硬盘没有连接。参见[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)。
 
 ## 交互式 TUI
 

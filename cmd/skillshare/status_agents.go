@@ -97,7 +97,7 @@ func countLinkedAgents(ac config.ResourceTargetConfig, targetDir, sourceDir stri
 		}
 		return 0 // the next sync links the whole folder
 	}
-	linked, _ := countAgentLinksAndBroken(targetDir, agents)
+	linked, _ := countAgentLinksAndBroken(targetDir, agents, nil)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
 }
 

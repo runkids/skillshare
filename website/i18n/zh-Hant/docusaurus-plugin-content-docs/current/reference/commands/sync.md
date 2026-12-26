@@ -124,7 +124,7 @@ skillshare sync -f           # 簡寫
 |------|-------|-------------|
 | `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（plugins 僅在加 `--plugins` 時包含） |
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
-| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除 [source 資料夾是空的](../targets/configuration.md#empty-source-folders) Skill |
+| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除[空的 source 資料夾](../targets/configuration.md#empty-source-folders)留在 target 中的內容。agents 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 輸出 |
 | `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
 
@@ -692,7 +692,7 @@ flowchart TD
 
 1. 走訪 source 目錄（`~/.config/skillshare/extras/<name>/`）
 2. 為每個 target 依設定的 mode 建立 symlinks 或複製
-3. 移除 target 中已不存在於 source 的孤兒檔案
+3. 移除 target 中已不存在於 source 的孤兒檔案，除非其 [source 資料夾是空的](../targets/configuration.md#empty-source-folders)
 
 ### 輸出範例
 

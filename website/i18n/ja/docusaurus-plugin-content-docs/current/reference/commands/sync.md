@@ -124,7 +124,7 @@ skillshare sync -f           # 短縮形
 |------|-------|-------------|
 | `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[Source フォルダーが空](../targets/configuration.md#empty-source-folders)の Skill も削除 |
+| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)が Target に残したものも削除。Agent と extras には `sync agents --force`、`sync extras --force`、または `--all` が必要 |
 | `--json` | | JSON として出力 |
 | `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
 
@@ -692,7 +692,7 @@ flowchart TD
 
 1. source ディレクトリ（`~/.config/skillshare/extras/<name>/`）を walk する
 2. 各 target について、設定された mode に従ってシンボリックリンクまたはコピーを作成する
-3. source に存在しなくなった target 内の orphan ファイルを削除する
+3. source に存在しなくなった target 内の orphan ファイルを削除する（[source フォルダーが空](../targets/configuration.md#empty-source-folders)の場合を除く）
 
 ### 出力例
 
