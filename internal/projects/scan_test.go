@@ -134,3 +134,30 @@ func TestScanCheckoutsSkipsUnreadableFolders(t *testing.T) {
 		t.Fatalf("found %v, warnings %v", found, warnings)
 	}
 }
+
+// Regression for #1724: a submodule was added as a project, and sync wrote into
+// a repository that is usually someone else's.
+func TestScanCheckoutsSkipsSubmodules(t *testing.T) {
+	root := t.TempDir()
+	for name, gitDir := range map[string]string{
+		"submodule":          "../../.git/modules/vendor/lib",
+		"worktree":           filepath.Join(root, ".git", "worktrees", "fix"),
+		"separate":           "/srv/modules/separate", // git init --separate-git-dir
+		"submodule-worktree": filepath.Join(root, ".git", "modules", "lib", "worktrees", "fix"),
+	} {
+		dir := filepath.Join(root, "vendor", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, _, err := ScanCheckouts(root, []string{"vendor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"vendor/separate", "vendor/submodule-worktree", "vendor/worktree"}; !slices.Equal(found, want) {
+		t.Errorf("found %v, want %v", found, want)
+	}
+}

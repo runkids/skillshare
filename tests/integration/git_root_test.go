@@ -930,3 +930,69 @@ func TestGitRoot_FirstPull_RemoteTracksConfig_Refused(t *testing.T) {
 		t.Fatalf("local config.yaml was overwritten: got %q, want %q", string(cfgBytes), localConfig)
 	}
 }
+
+func TestGitRoot_Outside(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link bool
+	}{
+		{"moved", false},
+		{"link-default", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testGitRootOutside(t, tc.link)
+		})
+	}
+}
+
+func testGitRootOutside(t *testing.T, link bool) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	grWrite(t, filepath.Join(sb.Home, ".gitconfig"), "[user]\n name = Test\n email = test@example.com\n[init]\n defaultBranch = main\n")
+	remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	sb.RunCLI("init", "--remote", remote, "--git-root", "root", "--no-copy", "--all-targets", "--no-skill").AssertSuccess(t)
+	grMkdir(t, filepath.Join(skills, "demo"))
+	grWrite(t, filepath.Join(skills, "demo", "SKILL.md"), "---\nname: demo\ndescription: demo\n---\n# demo")
+	sb.RunCLI("push").AssertSuccess(t)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	testutil.ConfigureGitUser(t, base)
+	head := git("rev-parse", "HEAD")
+	outside := filepath.Join(t.TempDir(), "skills")
+	if err := os.Rename(skills, outside); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := os.ReadFile(sb.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link {
+		if err := os.Symlink(outside, skills); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		sb.WriteConfig(strings.Replace(string(cfg), skills, outside, 1))
+	}
+	for _, args := range [][]string{{"push", "--dry-run"}, {"push"}, {"commit", "-m", "oops"}} {
+		r := sb.RunCLI(args...)
+		if r.ExitCode == 0 || !strings.Contains(r.Stdout+r.Stderr, fmt.Sprintf(`git -C '%s' commit -a -m "Stop tracking moved sources"`, base)) {
+			t.Errorf("%v exit %d: %s", args, r.ExitCode, r.Stdout+r.Stderr)
+		}
+		if git("rev-parse", "HEAD") != head || testutil.RunGit(t, remote, "rev-parse", "main") != head || strings.TrimSpace(git("diff", "--cached", "--name-only")) != "" {
+			t.Fatal("HEAD, remote or index changed")
+		}
+	}
+	if link {
+		return
+	}
+	git("commit", "-a", "-m", "Stop tracking moved sources")
+	r := sb.RunCLI("push")
+	r.AssertSuccess(t)
+	for _, src := range []string{outside, filepath.Join(filepath.Dir(outside), "extras")} {
+		if !strings.Contains(r.Stdout+r.Stderr, src) {
+			t.Errorf("missing warning for %s", src)
+		}
+	}
+}
