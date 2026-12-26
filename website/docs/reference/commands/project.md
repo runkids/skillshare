@@ -78,7 +78,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan` takes a folder inside the root (`.` is the root itself) and searches it for checkouts: folders with a `.git` folder, or with the `.git` file of a linked worktree. A checkout is not searched further. Hidden folders below a scan folder, `node_modules`, and links are skipped, so name hidden folders such as `.worktrees` explicitly. A scan folder that does not exist yet, or a folder that cannot be read, is skipped with a warning.
+`--scan` takes a folder inside the root (`.` is the root itself) and searches it for checkouts: folders with a `.git` folder, or with the `.git` file of a linked worktree. A checkout is not searched further. Hidden folders below a scan folder, `node_modules`, submodules, and links are skipped, so name hidden folders such as `.worktrees` explicitly. A scan folder that does not exist yet, or a folder that cannot be read, is skipped with a warning.
 
 Each checkout becomes an ordinary project entry. No scan setting is saved, and `project edit`, `project remove`, and `--machine-local` work as usual. The scan runs only when you run the command, so run it again after a new clone or worktree. It only adds projects:
 
