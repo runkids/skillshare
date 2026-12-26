@@ -750,6 +750,8 @@ skillshare mcp check docs --live --timeout 30s --json
   マシン上で実行するため、`--live` は信頼できるサーバーにだけ使ってください。Skillshare は `server/discover` を
   送信します。MCP プロトコルエラーではない error を返すサーバーや、タイムアウトの 3 分の 1 以内に応答しない
   サーバーは MCP 2026-07-28 より古いものとみなされ、代わりに `initialize` ハンドシェイクが使われます。
+  何も応答せずに終了したサーバーは、もう一度だけ起動され、今度は最初のリクエストとして `initialize` を
+  受け取ります。古いサーバーの中には、別のリクエストが先に届くと停止するものがあるためです。
   その後 Skillshare は `tools/list` を呼び出してツール数を数え、サーバーを停止します。stdin を閉じ、次に
   サーバーのプロセスグループへ SIGTERM、さらに SIGKILL を送ります。Windows ではプロセスを終了させます。
 - **リモート (Streamable HTTP) サーバー。** Skillshare はサーバーの `headers` と `bearerToken` を付けて

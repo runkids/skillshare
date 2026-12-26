@@ -852,9 +852,11 @@ skillshare mcp check docs --live --timeout 30s --json
   启动，global server 在当前目录中启动。这会像 Agent 一样在你的机器上运行该 server 的代码，
   因此只对你信任的 server 使用 `--live`。Skillshare 会发送 `server/discover`。如果 server
   返回的 error 不是 MCP 协议错误，或者未在超时时间的三分之一内响应，就会被视为早于
-  MCP 2026-07-28 的版本，改用 `initialize` 握手。之后 Skillshare 调用 `tools/list` 统计
-  工具数量并停止该 server：先关闭 stdin，然后向该 server 的进程组依次发送 SIGTERM 和
-  SIGKILL。在 Windows 上则直接终止该进程。
+  MCP 2026-07-28 的版本，改用 `initialize` 握手。如果 server 没有任何响应就退出，
+  Skillshare 会再启动它一次，并把 `initialize` 作为第一个请求，因为有些较旧的 server
+  在先收到其他请求时会退出。之后 Skillshare 调用 `tools/list` 统计工具数量并停止该
+  server：先关闭 stdin，然后向该 server 的进程组依次发送 SIGTERM 和 SIGKILL。
+  在 Windows 上则直接终止该进程。
 - **远程（Streamable HTTP）server。** Skillshare 带上该 server 的 `headers` 和 `bearerToken`
   POST `server/discover`，并读取 JSON 或 SSE 响应。不带 MCP error 的 `400`、`404` 或 `405`
   会回退到 `initialize`。`401` 是一个 warning，“sign-in required”，并附带

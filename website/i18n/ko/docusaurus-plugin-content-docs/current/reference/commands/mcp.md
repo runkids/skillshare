@@ -877,9 +877,11 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
   컴퓨터에서 실행하므로, 신뢰하는 서버에만 `--live`를 사용하세요. Skillshare는
   `server/discover`를 보냅니다. MCP 프로토콜 error가 아닌 error로 응답하거나 제한 시간의
   3분의 1 안에 응답하지 않는 서버는 MCP 2026-07-28보다 오래된 것으로 간주되어 대신
-  `initialize` 핸드셰이크를 받습니다. 그런 다음 Skillshare는 `tools/list`를 호출해 도구 수를
-  세고 서버를 중지합니다: stdin을 닫은 뒤, 서버의 프로세스 그룹에 SIGTERM, 이어서 SIGKILL을
-  보냅니다. Windows에서는 프로세스를 종료합니다.
+  `initialize` 핸드셰이크를 받습니다. 아무 응답 없이 종료된 서버는 한 번 더 시작되며, 이번에는
+  첫 요청으로 `initialize`를 받습니다. 일부 오래된 서버는 다른 요청이 먼저 오면 종료되기
+  때문입니다. 그런 다음 Skillshare는 `tools/list`를 호출해 도구 수를 세고 서버를 중지합니다:
+  stdin을 닫은 뒤, 서버의 프로세스 그룹에 SIGTERM, 이어서 SIGKILL을 보냅니다. Windows에서는
+  프로세스를 종료합니다.
 - **원격 (Streamable HTTP) 서버.** Skillshare는 서버의 `headers`와 `bearerToken`을 사용해
   `server/discover`를 POST하며, JSON 또는 SSE 응답을 읽습니다. MCP error가 없는 `400`,
   `404`, `405`는 `initialize`로 대체됩니다. `401`은 warning ("sign-in required")이며,

@@ -73,6 +73,13 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			os.Exit(6)
 		}
 		switch {
+		case mode == "strict-slow" && msg.Method == "server/discover":
+			// A slow start: the probe has sent initialize too before this request is read.
+			scanner.Scan()
+			fallthrough
+		case mode == "strict" && msg.Method == "server/discover":
+			fmt.Fprintln(os.Stderr, "expect initialized request")
+			os.Exit(1)
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
@@ -248,6 +255,21 @@ func TestLiveStdioFallsBackWhenDiscoverIsUnanswered(t *testing.T) {
 	}
 	if live, f := liveOf(t, report); live == nil || live.ProtocolVersion != "2025-11-25" {
 		t.Fatalf("live = %+v, finding = %+v", live, f)
+	}
+}
+
+func TestLiveStdioRestartsServerThatExitsOnDiscover(t *testing.T) {
+	for mode, timeout := range map[string]time.Duration{"strict": 10 * time.Second, "strict-slow": 3 * time.Second} {
+		t.Run(mode, func(t *testing.T) {
+			report, err := checkService(t, liveConfig(mode, nil)).Check(liveCheck(timeout, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live == nil || live.ProtocolVersion != "2025-11-25" || live.Tools != 3 || f.Level != "info" || !report.Servers[0].OK {
+				t.Fatalf("live = %+v, finding = %+v", live, f)
+			}
+		})
 	}
 }
 

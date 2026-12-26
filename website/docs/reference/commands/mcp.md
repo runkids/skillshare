@@ -1000,9 +1000,11 @@ says why.
   `--live` only for servers you trust. Skillshare sends `server/discover`. A server that
   answers with an error that is not an MCP protocol error, or does not answer within a
   third of the timeout, is treated as older than MCP 2026-07-28 and gets the
-  `initialize` handshake instead. Skillshare then calls `tools/list` to count the tools
-  and stops the server: it closes stdin, then sends SIGTERM and then SIGKILL to the
-  server's process group. On Windows it terminates the process.
+  `initialize` handshake instead. A server that exits without answering anything is
+  started once more, this time with `initialize` as the first request, because some older
+  servers stop when another request comes first. Skillshare then calls `tools/list` to
+  count the tools and stops the server: it closes stdin, then sends SIGTERM and then
+  SIGKILL to the server's process group. On Windows it terminates the process.
 - **Remote (Streamable HTTP) servers.** Skillshare POSTs `server/discover` with the
   server's `headers` and `bearerToken`, and reads a JSON or an SSE response. A `400`,
   `404` or `405` without an MCP error falls back to `initialize`. A `401` is a warning,
