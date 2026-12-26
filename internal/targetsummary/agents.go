@@ -136,6 +136,9 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 	}
 	summary.ManagedCount = countManagedAgents(path, mode, ac.Extension, b.sourcePath, summary.ExpectedCount, expectedAgents)
 	summary.LocalCount = countLocalAgents(path, b.sourcePath)
+	if ac.Extension == "" { // an extension replaces what has its output's name
+		summary.LocalCount += countKeptAgentLinks(path, b.sourcePath, expectedAgents)
+	}
 
 	return summary, nil
 }
@@ -154,16 +157,21 @@ func countManagedAgents(targetPath, mode, extension, sourcePath string, expected
 		}
 		return 0
 	default:
-		return countHealthyAgentLinks(targetPath)
+		return countHealthyAgentLinks(targetPath, sourcePath, agents)
 	}
 }
 
-func countHealthyAgentLinks(dir string) int {
+// countHealthyAgentLinks leaves out links to files of the user's own.
+func countHealthyAgentLinks(dir, sourcePath string, agents []resource.DiscoveredResource) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0
 	}
 
+	byName := make(map[string]resource.DiscoveredResource, len(agents))
+	for _, a := range agents {
+		byName[a.FlatName] = a
+	}
 	linked := 0
 	for _, entry := range entries {
 		if entry.IsDir() {
@@ -175,12 +183,26 @@ func countHealthyAgentLinks(dir string) int {
 		if !utils.IsLinkMode(filepath.Join(dir, entry.Name()), entry.Type()) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(dir, entry.Name())); err == nil {
+		path := filepath.Join(dir, entry.Name())
+		if _, err := os.Stat(path); err == nil && !ssync.KeepsAgentLink(path, sourcePath, byName[entry.Name()]) {
 			linked++
 		}
 	}
 
 	return linked
+}
+
+// countKeptAgentLinks counts links of the user's own on the names of agents,
+// which sync reports as local.
+func countKeptAgentLinks(dir, sourcePath string, agents []resource.DiscoveredResource) int {
+	kept := 0
+	for _, a := range agents {
+		path := filepath.Join(dir, a.FlatName)
+		if utils.IsSymlinkOrJunction(path) && ssync.KeepsAgentLink(path, sourcePath, a) {
+			kept++
+		}
+	}
+	return kept
 }
 
 func countLocalAgents(targetPath, sourcePath string) int {

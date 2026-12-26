@@ -585,6 +585,8 @@ Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 targ
 
 孤兒清理、`.agentignore` 篩選，以及 per-target include/exclude filters，運作方式都與 skills 相同。
 
+如果你自己的檔案，或指向其他位置檔案的有效連結，已經用了某個 agent 的名稱，sync 在 merge 和 copy mode 下會保留它，並印出 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 會把它列為 `Local override`。設定了 [extension](/docs/understand/agents#extensions) 的 target 會覆寫與輸出同名的內容。
+
 ---
 
 ## Sync Plugins

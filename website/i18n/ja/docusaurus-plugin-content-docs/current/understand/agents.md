@@ -130,9 +130,11 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 
 | モード | 挙動 |
 |------|------|
-| **merge**（デフォルト） | ファイル単位の symlink。Target 内のローカルの agent ファイルは保持されます。Developer Mode がオフの Windows では agents が代わりにコピーされ、リンクと同じように更新・削除されます（[詳細](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
+| **merge**（デフォルト） | ファイル単位の symlink。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。Developer Mode がオフの Windows では agents が代わりにコピーされ、リンクと同じように更新・削除されます（[詳細](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
 | **symlink** | agents ディレクトリ全体を symlink します。 |
-| **copy** | Agent ファイルを実ファイルとしてコピーします。 |
+| **copy** | Agent ファイルを実ファイルとしてコピーします。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。 |
+
+自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`agents_source` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
 # Sync everything (skills + agents)

@@ -100,11 +100,14 @@ func TestComputeAgentTargetDiff_SymlinkPointsElsewhere(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
 	}
-	if items[0].Action != "update" {
-		t.Errorf("expected action 'update', got %q", items[0].Action)
+	if items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason {
+		t.Errorf("expected the link kept as another tool's, got %+v", items[0])
 	}
-	if items[0].Reason != "symlink points elsewhere" {
-		t.Errorf("expected reason 'symlink points elsewhere', got %q", items[0].Reason)
+
+	// Copy mode keeps it as well.
+	items = computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+	if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason {
+		t.Errorf("copy mode: expected the link kept as another tool's, got %+v", items)
 	}
 }
 
@@ -308,6 +311,22 @@ func TestComputeAgentTargetDiff_CopyContentChanged(t *testing.T) {
 	}
 }
 
+// Copy mode takes over a file with the agent's content and keeps one that differs.
+func TestComputeAgentTargetDiff_CopyKeepsTheUsersOwnFile(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "copy")
+	if err := sync.RemoveManifest(targetDir); err != nil {
+		t.Fatal(err)
+	}
+	ac := config.ResourceTargetConfig{Mode: "copy"}
+	if items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), ac, agents); len(items) != 0 {
+		t.Errorf("same content: items = %+v, want none", items)
+	}
+	os.WriteFile(filepath.Join(targetDir, agents[0].FlatName), []byte("# Mine"), 0644)
+	if items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), ac, agents); len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.LocalAgentReason {
+		t.Errorf("own file: items = %+v, want it kept", items)
+	}
+}
+
 func TestComputeAgentTargetDiff_CopyReplacesLink(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "merge")
 
@@ -436,6 +455,31 @@ func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
 		}
 		if items := computeAgentTargetDiff("claude", link, sourceDir, ac, agents); len(items) != want {
 			t.Errorf("link to %s: items = %+v, want %d", source, items, want)
+		} else if want == 1 && (items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason) {
+			t.Errorf("link to another folder: items = %+v, want it kept", items)
 		}
+	}
+}
+
+// A file that the disk also finds under the agent's name, as after a rename that
+// only changes case, is the agent's copy, not a file of the user's to collect.
+// Two hard links stand in for that where the disk tells case apart.
+func TestComputeAgentTargetDiff_RenameThatOnlyChangesCase(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	path := filepath.Join(src, "tutor.md")
+	os.WriteFile(path, []byte("# Tutor"), 0644)
+	old := []resource.DiscoveredResource{{FlatName: "Tutor.md", AbsPath: path}}
+	if _, err := sync.SyncAgents(old, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "tutor.md")); os.IsNotExist(err) {
+		if err := os.Link(filepath.Join(tgt, "Tutor.md"), filepath.Join(tgt, "tutor.md")); err != nil {
+			t.Skipf("hard links unavailable: %v", err)
+		}
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
+
+	if items := computeAgentTargetDiff("claude", tgt, src, config.ResourceTargetConfig{Mode: "copy"}, agents); len(items) != 0 {
+		t.Errorf("diff = %+v, want none", items)
 	}
 }

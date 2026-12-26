@@ -1026,7 +1026,7 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
-		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
+		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason, item.reason == sync.ForeignAgentLinkReason:
 			add("override", "override", "Local Override", item.name)
 		case strings.Contains(item.reason, "orphan"):
 			add("orphan", "orphan", "Orphan", item.name)
@@ -1265,7 +1265,7 @@ func (n diffNext) pairs() []string {
 		pairs = append(pairs, "skillshare sync --force", "also replace local copies")
 	}
 	if n.forceAgents {
-		pairs = append(pairs, "skillshare sync agents --force", "also replace local agent copies")
+		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)

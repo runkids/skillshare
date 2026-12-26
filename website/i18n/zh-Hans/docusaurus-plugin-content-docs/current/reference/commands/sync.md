@@ -625,6 +625,10 @@ Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的
 Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filters
 的工作方式与 skills 完全相同。
 
+如果你自己的文件，或指向其他位置文件的有效链接，已经占用了某个 agent 的名称，sync 在 merge 和 copy 模式下会保留它，并打印
+`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。
+设置了 [extension](/docs/understand/agents#extensions) 的 target 会覆盖与输出同名的内容。
+
 ---
 
 ## Sync Plugins
