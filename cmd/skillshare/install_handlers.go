@@ -1012,7 +1012,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, nil
+		return summary, allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)

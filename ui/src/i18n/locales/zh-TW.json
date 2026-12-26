@@ -501,6 +501,7 @@
   "doctor.check.git_status": "Git 狀態",
   "doctor.check.skills_validity": "Skill 檔案",
   "doctor.check.skill_integrity": "Skill 完整性",
+  "doctor.check.lockfile": "鎖定檔",
   "doctor.check.skill_targets_field": "目標參考",
   "doctor.check.targets": "目標",
   "doctor.check.sync_drift": "同步狀態",

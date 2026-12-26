@@ -188,6 +188,9 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
+		if err := allSkillsFailedError(total-len(result.Failures), result.Failures); err != nil {
+			return summary, err
+		}
 		// The skills that would move are not left over: do not advise to remove them.
 		for to, from := range opts.Moved {
 			runtime.skillsStore.MovePath(from, to)

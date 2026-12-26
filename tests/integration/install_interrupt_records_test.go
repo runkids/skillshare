@@ -127,6 +127,17 @@ func TestInstallGlobal_FromConfig_FailedSourceKeepsRecord(t *testing.T) {
 	}
 }
 
+// A preview ends like the install it stands for, in global mode too.
+func TestInstallGlobal_FromConfig_DryRunFailsWhenEverySourceIsGone(t *testing.T) {
+	sb, vendor := globalSkillsToReinstall(t)
+	if err := os.RemoveAll(vendor); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"install", "-g", "--dry-run"}, {"install", "-g"}} {
+		sb.RunCLI(args...).AssertFailure(t)
+	}
+}
+
 // projectSkillsToReinstall installs a, b and c in project mode, then deletes
 // their folders. It returns the project root and its config file.
 func projectSkillsToReinstall(t *testing.T) (sb *testutil.Sandbox, root, configFile string) {
