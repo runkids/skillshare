@@ -239,6 +239,7 @@
   "auditRules.builtin.hintOff": "Aus: Deine eigenen Regeln, die Prüfungen im Code und die Analysatoren prüfen deine Skills weiter",
   "auditRules.builtin.fromGlobal": "in der globalen audit-rules.yaml festgelegt",
   "auditRules.builtin.offNote": "Die integrierten Regeln sind aus, auch Regeln aus späteren Versionen. Deine eigenen Regeln aus audit-rules.yaml, die Prüfungen bundled-* und whitespace-padding und die Analysatoren laufen weiter; schränke die Analysatoren mit audit.enabled_analyzers in config.yaml ein.",
+  "auditRules.builtin.auditNote": "Die integrierten Regeln sind aus, daher ist dies kein vollständiges Audit.",
   "auditRules.builtin.ruleOff": "Mit allen integrierten Regeln aus",
   "auditRules.builtin.confirm.title": "Integrierte Regeln ausschalten",
   "auditRules.builtin.confirm.message.one": "Die {count} mitgelieferte Regel läuft nicht mehr, auch Regeln aus späteren Versionen nicht. Deine eigenen Regeln, die Prüfungen bundled-* und whitespace-padding und die Analysatoren prüfen weiter, aber es lassen sich Skills mit Risiken installieren und synchronisieren, die die integrierten Regeln erkennen würden. Deine Regelanpassungen bleiben gespeichert und gelten wieder, sobald du die integrierten Regeln einschaltest.",

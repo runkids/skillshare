@@ -239,6 +239,7 @@
   "auditRules.builtin.hintOff": "خاموش: قوانین خودتان، بررسی‌های درون کد و تحلیل‌گرها همچنان مهارت‌ها را بررسی می‌کنند",
   "auditRules.builtin.fromGlobal": "در audit-rules.yaml سراسری تنظیم شده است",
   "auditRules.builtin.offNote": "قوانین داخلی خاموش هستند، از جمله قوانینی که نسخه‌های بعدی اضافه می‌کنند. قوانین خودتان در audit-rules.yaml، بررسی‌های bundled-* و whitespace-padding و تحلیل‌گرها همچنان اجرا می‌شوند؛ تحلیل‌گرها را با audit.enabled_analyzers در config.yaml محدود کنید.",
+  "auditRules.builtin.auditNote": "قوانین داخلی خاموش هستند، بنابراین این یک ممیزی کامل نیست.",
   "auditRules.builtin.ruleOff": "همراه با همه قوانین داخلی خاموش است",
   "auditRules.builtin.confirm.title": "خاموش کردن قوانین داخلی",
   "auditRules.builtin.confirm.message.one": "همه {count} قانونِ همراه skillshare دیگر اجرا نمی‌شوند، از جمله قوانینی که نسخه‌های بعدی اضافه می‌کنند. قوانین خودتان، بررسی‌های bundled-* و whitespace-padding و تحلیل‌گرها بررسی را ادامه می‌دهند، اما مهارت‌هایی با خطرهایی که قوانین داخلی تشخیص می‌دادند نصب و همگام‌سازی می‌شوند. تغییرات شما روی قوانین ذخیره می‌ماند و با روشن کردن دوباره قوانین داخلی دوباره اعمال می‌شود.",

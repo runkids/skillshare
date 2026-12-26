@@ -239,6 +239,7 @@
   "auditRules.builtin.hintOff": "オフ: 独自のルール、コードによるチェック、アナライザーは引き続きスキルを検査します",
   "auditRules.builtin.fromGlobal": "グローバルの audit-rules.yaml で設定",
   "auditRules.builtin.offNote": "組み込みルールはオフです。今後のリリースで追加されるルールもオフのままです。audit-rules.yaml の独自ルール、bundled-* と whitespace-padding のチェック、アナライザーは引き続き動作します。アナライザーは config.yaml の audit.enabled_analyzers で制限できます。",
+  "auditRules.builtin.auditNote": "組み込みルールがオフのため、これは完全な監査ではありません。",
   "auditRules.builtin.ruleOff": "組み込みルールとともにオフ",
   "auditRules.builtin.confirm.title": "組み込みルールをオフにする",
   "auditRules.builtin.confirm.message.one": "skillshare 付属の {count} 個のルールがすべて実行されなくなります。今後のリリースで追加されるルールも同様です。独自のルール、bundled-* と whitespace-padding のチェック、アナライザーは検査を続けますが、組み込みルールなら検出できるリスクを持つスキルもインストール・同期されます。ルールの調整は保存されたままで、組み込みルールをオンに戻すと再び適用されます。",

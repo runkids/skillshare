@@ -288,7 +288,7 @@ export default function AuditPage() {
       {data?.summary.builtinRulesOff && (
         <div className="ss-note warn">
           <TriangleAlert size={16} />
-          <div className="flex-1">{t('auditRules.builtin.offNote')}</div>
+          <div className="flex-1">{t('auditRules.builtin.auditNote')}</div>
         </div>
       )}
 

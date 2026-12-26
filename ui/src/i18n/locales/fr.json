@@ -239,6 +239,7 @@
   "auditRules.builtin.hintOff": "Désactivées : vos propres règles, les contrôles intégrés au code et les analyseurs continuent d'analyser vos skills",
   "auditRules.builtin.fromGlobal": "défini dans le audit-rules.yaml global",
   "auditRules.builtin.offNote": "Les règles intégrées sont désactivées, y compris celles ajoutées par les versions ultérieures. Vos propres règles de audit-rules.yaml, les contrôles bundled-* et whitespace-padding et les analyseurs continuent de s'exécuter ; limitez les analyseurs avec audit.enabled_analyzers dans config.yaml.",
+  "auditRules.builtin.auditNote": "Les règles intégrées sont désactivées : cet audit n'est donc pas complet.",
   "auditRules.builtin.ruleOff": "Désactivée avec toutes les règles intégrées",
   "auditRules.builtin.confirm.title": "Désactiver les règles intégrées",
   "auditRules.builtin.confirm.message.one": "La {count} règle fournie avec skillshare cesse de s'exécuter, y compris celles ajoutées par les versions ultérieures. Vos propres règles, les contrôles bundled-* et whitespace-padding et les analyseurs continuent d'analyser, mais des skills présentant des risques que les règles intégrées détecteraient pourront être installés et synchronisés. Vos ajustements de règles restent enregistrés et s'appliquent de nouveau quand vous réactivez les règles intégrées.",

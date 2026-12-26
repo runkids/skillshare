@@ -226,6 +226,7 @@
   "auditRules.builtin.hintOff": "Off: your own rules, code-based checks and analyzers still scan your skills",
   "auditRules.builtin.fromGlobal": "set in the global audit-rules.yaml",
   "auditRules.builtin.offNote": "Built-in rules are off, including rules added by later releases. Your own rules in audit-rules.yaml, the bundled-* and whitespace-padding checks and the analyzers keep running; limit the analyzers with audit.enabled_analyzers in config.yaml.",
+  "auditRules.builtin.auditNote": "Built-in rules are off, so this is not a full audit.",
   "auditRules.builtin.ruleOff": "Off with all built-in rules",
   "auditRules.builtin.confirm.title": "Turn Off Built-in Rules",
   "auditRules.builtin.confirm.message.one": "The {count} rule that ships with skillshare stops running, including rules added by later releases. Your own rules, the bundled-* and whitespace-padding checks and the analyzers keep scanning, but skills with risks the built-in rules would catch can install and sync. Your rule overrides stay saved and apply again when you turn built-in rules back on.",

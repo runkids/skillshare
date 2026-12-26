@@ -239,6 +239,7 @@
   "auditRules.builtin.hintOff": "Desativadas: suas próprias regras, as verificações em código e os analisadores continuam verificando seus skills",
   "auditRules.builtin.fromGlobal": "definido no audit-rules.yaml global",
   "auditRules.builtin.offNote": "As regras embutidas estão desativadas, inclusive as adicionadas por versões futuras. Suas próprias regras do audit-rules.yaml, as verificações bundled-* e whitespace-padding e os analisadores continuam ativos; limite os analisadores com audit.enabled_analyzers no config.yaml.",
+  "auditRules.builtin.auditNote": "As regras embutidas estão desativadas, portanto esta auditoria não é completa.",
   "auditRules.builtin.ruleOff": "Desativada com todas as regras embutidas",
   "auditRules.builtin.confirm.title": "Desativar Regras Embutidas",
   "auditRules.builtin.confirm.message.one": "A {count} regra que vem com o skillshare deixa de ser executada, inclusive as adicionadas por versões futuras. Suas próprias regras, as verificações bundled-* e whitespace-padding e os analisadores continuam verificando, mas skills com riscos que as regras embutidas detectariam poderão ser instalados e sincronizados. Seus ajustes de regras continuam salvos e voltam a valer quando você reativar as regras embutidas.",

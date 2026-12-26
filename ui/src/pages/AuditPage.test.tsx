@@ -255,5 +255,7 @@ it('says when the built-in rules did not run', async () => {
     riskLabel: 'clean' as const,
   };
   renderAudit({ results: [], summary: { ...summary, builtinRulesOff: true } });
-  expect(await screen.findByText(/Built-in rules are off/)).toBeTruthy();
+  expect(
+    await screen.findByText(/Built-in rules are off, so this is not a full audit/),
+  ).toBeTruthy();
 });
