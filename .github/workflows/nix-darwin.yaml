@@ -20,9 +20,13 @@ on:
     paths: *nix-paths
   workflow_dispatch:
 
+# Pull requests and pushes to main queue as in test.yaml.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('nix-darwin-pr-{0}', github.event.pull_request.number) || format('nix-darwin-{0}', github.run_id) }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('nix-darwin-pr-{0}', github.event.pull_request.number)
+    || github.event_name == 'push' && 'nix-darwin-main'
+    || format('nix-darwin-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

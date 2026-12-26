@@ -19,9 +19,13 @@ on:
     paths-ignore: *docs-paths
   workflow_dispatch:
 
+# Pull requests and pushes to main queue as in test.yaml.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('nix-pr-{0}', github.event.pull_request.number) || format('nix-{0}', github.run_id) }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('nix-pr-{0}', github.event.pull_request.number)
+    || github.event_name == 'push' && 'nix-main'
+    || format('nix-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
