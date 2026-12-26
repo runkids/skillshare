@@ -377,6 +377,9 @@ func SyncTarget(target config.TargetConfig, opts SkillRunOptions) error {
 		return reformatLink(sc.Path, sourcePath, relative, sourcePath)
 
 	case StatusNotExist:
+		if err := BrokenTargetLinkError(sc.Path); err != nil {
+			return err
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would create symlink: %s -> %s\n", sc.Path, sourcePath)
 			return nil
@@ -659,7 +662,7 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	fi, statErr := os.Stat(targetPath)
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
-			if err := brokenTargetLinkError(targetPath); err != nil {
+			if err := BrokenTargetLinkError(targetPath); err != nil {
 				return false, err
 			}
 			if dryRun {
@@ -678,10 +681,10 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	return false, nil
 }
 
-// brokenTargetLinkError explains a target folder that cannot be made because it,
+// BrokenTargetLinkError explains a target folder that cannot be made because it,
 // or a folder above it, is a link to a place that does not exist. It returns nil
 // when no such link is in the way.
-func brokenTargetLinkError(path string) error {
+func BrokenTargetLinkError(path string) error {
 	link, dest, broken := utils.BrokenLink(path)
 	if !broken {
 		return nil
@@ -697,7 +700,7 @@ func brokenTargetLinkError(path string) error {
 func makeTargetDir(path string) error {
 	err := os.MkdirAll(path, 0755)
 	if err != nil {
-		if broken := brokenTargetLinkError(path); broken != nil {
+		if broken := BrokenTargetLinkError(path); broken != nil {
 			return broken
 		}
 	}

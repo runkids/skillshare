@@ -764,6 +764,11 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	sc := target.SkillsConfig()
 	var targetIssues []string
 
+	// A symlink-mode link is compared with the source below.
+	if link, _, broken := utils.BrokenLink(sc.Path); broken && (mode != "symlink" || link != filepath.Clean(sc.Path)) {
+		return []string{sync.BrokenTargetLinkError(sc.Path).Error()}
+	}
+
 	info, err := os.Lstat(sc.Path)
 	if err != nil {
 		if os.IsNotExist(err) {

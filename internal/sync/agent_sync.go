@@ -81,7 +81,7 @@ func SyncAgents(agents []resource.DiscoveredResource, sourceDir, targetDir, mode
 		}
 		return result, nil
 	}
-	if err := brokenTargetLinkError(targetDir); err != nil {
+	if err := BrokenTargetLinkError(targetDir); err != nil {
 		return nil, err
 	}
 
@@ -390,6 +390,9 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 
 	// With a trailing slash the path means what a link leads to, not the link.
 	targetDir = filepath.Clean(targetDir)
+	if err := BrokenTargetLinkError(filepath.Dir(targetDir)); err != nil {
+		return nil, err
+	}
 	info, err := os.Lstat(targetDir)
 	if err == nil {
 		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
@@ -639,7 +642,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		return nil, err
 	}
 	if !left {
-		if err := brokenTargetLinkError(targetDir); err != nil {
+		if err := BrokenTargetLinkError(targetDir); err != nil {
 			return nil, err
 		}
 	}

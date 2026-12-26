@@ -102,6 +102,9 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	if f.Mode != "copy" && HoldsSource(f.Target, f.Source) {
 		return nil, fmt.Errorf("target file %s is the same file as the source %s: %s", f.Target, f.Source, apartAdvice)
 	}
+	if err := BrokenTargetLinkError(filepath.Dir(f.Target)); err != nil {
+		return nil, err
+	}
 	switch f.Mode {
 	case "import":
 		return syncExtraImport(f, dryRun)

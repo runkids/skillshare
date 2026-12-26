@@ -29,6 +29,17 @@ func TestSkillsCell_ConflictBrokenLinkSaysMissing(t *testing.T) {
 		t.Errorf("broken target cell = %q, want broken link pointing to %q", brokenCell.text, gone)
 	}
 
+	// A broken link above the target leaves the target itself missing.
+	belowCell := skillsCell(targetStatusResult{statusStr: "not exist"}, filepath.Join(brokenLink, "skills"), "merge", 1)
+	if belowCell.text != brokenCell.text || belowCell.mark != brokenCell.mark {
+		t.Errorf("cell below the broken link = %+v, want %+v", belowCell, brokenCell)
+	}
+
+	missingCell := skillsCell(targetStatusResult{statusStr: "not exist"}, gone, "merge", 1)
+	if missingCell.text != "not synced yet" {
+		t.Errorf("missing target cell = %q, want not synced yet", missingCell.text)
+	}
+
 	liveCell := skillsCell(targetStatusResult{statusStr: "conflict"}, liveLink, "symlink", 1)
 	if strings.Contains(liveCell.text, "broken") || !strings.Contains(liveCell.text, "links to ") {
 		t.Errorf("live conflict cell = %q, want links to ...", liveCell.text)

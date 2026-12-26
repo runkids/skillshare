@@ -156,7 +156,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		return nil, err
 	}
 	if !left {
-		if err := brokenTargetLinkError(targetPath); err != nil {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
 			return nil, err
 		}
 	}
@@ -439,6 +439,9 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		}
 	}
 
+	if err := BrokenTargetLinkError(filepath.Dir(targetPath)); err != nil {
+		return nil, err
+	}
 	if dryRun {
 		result.Synced = 1
 		return result, nil
@@ -474,7 +477,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		return nil, err
 	}
 	if !left {
-		if err := brokenTargetLinkError(targetPath); err != nil {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
 			return nil, err
 		}
 	}

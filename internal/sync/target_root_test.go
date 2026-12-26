@@ -158,6 +158,10 @@ func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: file}}
 	spec := &ExtensionSpec{Name: "x"}
 	below := filepath.Join(link, "sub")
+	syncFile := func(mode string, dry bool) error {
+		_, err := SyncExtraFile(NewExtraFile(source, "a.md", link, "", mode), dry, "")
+		return err
+	}
 
 	for name, run := range map[string]func(dryRun bool) error{
 		"agents merge": func(dry bool) error { _, err := SyncAgents(agents, source, link, "merge", dry, false); return err },
@@ -179,11 +183,21 @@ func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
 			return err
 		},
 		"skills symlink mode, folder above": func(dry bool) error {
-			if dry {
-				return brokenTargetLinkError(below)
-			}
-			return CreateSymlink(filepath.Join(below, "skills"), source, "")
+			target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: below, Mode: "symlink"}}
+			return SyncTarget(target, SkillRunOptions{Source: source, DryRun: dry})
 		},
+		"agents symlink mode, folder above": func(dry bool) error {
+			_, err := SyncAgents(agents, source, below, "symlink", dry, false)
+			return err
+		},
+		"extras symlink mode, folder above": func(dry bool) error {
+			_, err := syncExtraDir(source, below, "symlink", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: dry})
+			return err
+		},
+		"extras file, copy":    func(dry bool) error { return syncFile("copy", dry) },
+		"extras file, link":    func(dry bool) error { return syncFile("merge", dry) },
+		"extras file, import":  func(dry bool) error { return syncFile("import", dry) },
+		"extras file, prepend": func(dry bool) error { return syncFile("prepend", dry) },
 	} {
 		for _, dry := range []bool{true, false} {
 			if err := run(dry); err == nil || !strings.Contains(err.Error(), link+" leads to "+gone+", which does not exist") {
