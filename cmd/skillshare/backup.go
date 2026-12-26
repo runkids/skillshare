@@ -775,7 +775,7 @@ func printBackupHelp() {
 			{"-g, --global", "Use global mode (default for skills)"},
 			{"-l, --list", "List all existing backups"},
 			{"-c, --cleanup", "Remove backups beyond retention limits and abandoned incomplete directories"},
-			{"--delete <ts>", "Delete one backup (timestamp from --list); with -p,\nfrom the project's .skillshare/backups/"},
+			{"--delete <ts>", "Delete one backup (timestamp from --list); with -p, or\n'backup agents' in a project, from .skillshare/backups/"},
 			{"-n, --dry-run", "Preview what would be backed up, cleaned up, or deleted"},
 			{"-t, --target <name>", "Specify target name (alternative to positional arg)"},
 		}},

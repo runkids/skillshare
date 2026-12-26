@@ -169,7 +169,7 @@ Versions  ~/.claude/CLAUDE.md
 | `--global, -g` | グローバルモードを使用（Skill のデフォルト） |
 | `--list, -l` | すべてのバックアップを一覧表示（`-p` ではプロジェクトのもの） |
 | `--cleanup, -c` | 古いスナップショットと放置された未完成ディレクトリを削除（`-p` ではプロジェクトのもの） |
-| `--delete <timestamp>` | 1 つのバックアップを削除。`-p` 指定時は `.skillshare/backups/` から削除 |
+| `--delete <timestamp>` | 1 つのバックアップを削除。`-p` 指定時、またはプロジェクト内での `backup agents` では `.skillshare/backups/` から削除 |
 | `--target, -t <name>` | 特定のバックアップを対象にする（位置引数の代替） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 
