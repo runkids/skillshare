@@ -588,58 +588,80 @@ func TestTargetRemove_NothingToCopyBack(t *testing.T) {
 // A source on a drive that is not connected cannot be copied back, so its links
 // are all the target has left: they go only with --force.
 func TestTargetRemove_SourceNotAvailable(t *testing.T) {
-	for _, scope := range []string{"-g", "-p"} {
-		for _, mode := range []string{"symlink", "merge"} {
-			t.Run(mode+" "+scope, func(t *testing.T) {
-				sb := testutil.NewSandbox(t)
-				defer sb.Cleanup()
+	for _, tt := range []struct{ mode, scope, left string }{
+		{"symlink", "-g", ""}, {"merge", "-g", ""}, {"symlink", "-p", ""}, {"merge", "-p", ""},
+		{"symlink", "-g", "a file"}, {"merge", "-g", "a file"},
+	} {
+		mode, scope := tt.mode, tt.scope
+		t.Run(mode+" "+scope+" "+tt.left, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
 
-				cwd, source, configPath := sb.Root, sb.SourcePath, sb.ConfigPath
-				skills := filepath.Join(sb.Home, "tool", "skills")
-				if scope == "-p" {
-					cwd = sb.SetupProjectDir("claude")
-					source = filepath.Join(cwd, ".skillshare", "skills")
-					configPath = filepath.Join(cwd, ".skillshare", "config.yaml")
-					skills = filepath.Join(cwd, ".claude", "skills")
-					sb.WriteFile(configPath, "targets:\n  - name: claude\n    skills:\n      mode: "+mode+"\n")
-				} else {
-					sb.WriteConfig("source: " + source + "\nmode: " + mode + "\ntargets:\n  claude:\n    path: " + skills + "\n")
-				}
-				sb.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), "---\nname: alpha\n---\n# Alpha")
-				run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(cwd, append(args, scope)...) }
-				run("sync").AssertSuccess(t)
-				if err := os.Rename(source, filepath.Join(sb.Root, "unmounted")); err != nil {
-					t.Fatal(err)
-				}
-				link := skills
-				if mode == "merge" {
-					link = filepath.Join(skills, "alpha")
-				}
-				linked := func() bool { _, err := os.Readlink(link); return err == nil }
-				before := sb.ReadFile(configPath)
+			cwd, source, configPath := sb.Root, sb.SourcePath, sb.ConfigPath
+			skills := filepath.Join(sb.Home, "tool", "skills")
+			if scope == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+				configPath = filepath.Join(cwd, ".skillshare", "config.yaml")
+				skills = filepath.Join(cwd, ".claude", "skills")
+				sb.WriteFile(configPath, "targets:\n  - name: claude\n    skills:\n      mode: "+mode+"\n")
+			} else {
+				sb.WriteConfig("source: " + source + "\nmode: " + mode + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+			}
+			sb.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), "---\nname: alpha\n---\n# Alpha")
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(cwd, append(args, scope)...) }
+			run("sync").AssertSuccess(t)
+			if err := os.Rename(source, filepath.Join(sb.Root, "unmounted")); err != nil {
+				t.Fatal(err)
+			}
+			if tt.left != "" {
+				sb.WriteFile(source, tt.left)
+			}
+			link := skills
+			if mode == "merge" {
+				link = filepath.Join(skills, "alpha")
+			}
+			linked := func() bool { _, err := os.Readlink(link); return err == nil }
+			before := sb.ReadFile(configPath)
 
-				preview := run("target", "remove", "claude", "--dry-run")
-				preview.AssertSuccess(t)
-				preview.AssertAnyOutputContains(t, "would not be removed")
-				refused := run("target", "remove", "claude")
-				refused.AssertFailure(t)
-				refused.AssertAnyOutputContains(t, "--force")
-				if !linked() || sb.ReadFile(configPath) != before {
-					t.Fatal("a refused removal changed the target")
-				}
+			preview := run("target", "remove", "claude", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "would not be removed")
+			refused := run("target", "remove", "claude")
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "--force")
+			if !linked() || sb.ReadFile(configPath) != before {
+				t.Fatal("a refused removal changed the target")
+			}
 
-				run("target", "remove", "claude", "--force", "--dry-run").AssertAnyOutputContains(t, "would remove its links")
-				if !linked() {
-					t.Fatal("dry run removed the link")
-				}
-				forced := run("target", "remove", "claude", "--force")
-				forced.AssertSuccess(t)
-				forced.AssertAnyOutputContains(t, "no skills were copied back")
-				if linked() || strings.Contains(sb.ReadFile(configPath), "claude") {
-					t.Error("--force left the link or the target")
-				}
-			})
-		}
+			run("target", "remove", "claude", "--force", "--dry-run").AssertAnyOutputContains(t, "would remove its links")
+			if !linked() {
+				t.Fatal("dry run removed the link")
+			}
+			forced := run("target", "remove", "claude", "--force")
+			forced.AssertSuccess(t)
+			forced.AssertAnyOutputContains(t, "no skills were copied back")
+			if linked() || strings.Contains(sb.ReadFile(configPath), "claude") {
+				t.Error("--force left the link or the target")
+			}
+		})
+	}
+}
+
+// Without a link into the source there is nothing to lose, manifest or not.
+func TestTargetRemove_SourceNotAvailableWithoutLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	skills := filepath.Join(sb.Home, "tool", "skills")
+	own := filepath.Join(skills, "mine", "SKILL.md")
+	sb.WriteFile(own, "# Mine")
+	sb.WriteFile(filepath.Join(skills, ".skillshare-manifest.json"), `{"managed":{}}`)
+	sb.WriteConfig("source: " + filepath.Join(sb.Root, "gone") + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+
+	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+	if got := sb.ReadFile(own); got != "# Mine" {
+		t.Errorf("own skill changed: %q", got)
 	}
 }
 

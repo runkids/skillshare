@@ -85,7 +85,14 @@ export default function RemoveTargetDialog({
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           {t('common.cancel')}
         </Button>
-        <Button variant="secondary" onClick={remove} loading={busy}>
+        <Button
+          variant={unavailable ? 'danger' : 'secondary'}
+          onClick={(e) => {
+            // The second click of a double click must not confirm what the first one brought up.
+            if (e.detail <= 1) void remove();
+          }}
+          loading={busy}
+        >
           {!busy && <Trash2 size={15} />}
           {t(unavailable ? 'targets.remove.anyway' : 'targets.remove.confirm')}
         </Button>

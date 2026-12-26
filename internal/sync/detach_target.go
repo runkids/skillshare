@@ -3,6 +3,7 @@ package sync
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,8 +117,13 @@ var ErrSourceUnavailable = errors.New("nothing was removed: the source folder is
 // SourceUnavailable reports that the source is missing or cannot be read, as
 // when the drive or network share it is on is not connected.
 func SourceUnavailable(sourcePath string) bool {
-	_, err := os.Stat(sourcePath)
-	return err != nil
+	dir, err := os.Open(sourcePath)
+	if err != nil {
+		return true
+	}
+	defer dir.Close()
+	_, err = dir.ReadDir(1)
+	return err != nil && err != io.EOF // io.EOF: an empty folder
 }
 
 // LinksToUnavailableSource reports that targetPath, or a link in it, leads into

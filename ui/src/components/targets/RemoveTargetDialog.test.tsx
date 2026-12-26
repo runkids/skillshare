@@ -23,7 +23,9 @@ const view = (target: Target) => {
 };
 
 describe('RemoveTargetDialog', () => {
-  beforeEach(() => vi.mocked(api.removeTarget).mockReset());
+  beforeEach(() => {
+    vi.mocked(api.removeTarget).mockReset();
+  });
 
   it('forces a removal only after saying the source is not available', async () => {
     vi.mocked(api.removeTarget)
@@ -38,6 +40,17 @@ describe('RemoveTargetDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove anyway' }));
     expect(api.removeTarget).toHaveBeenLastCalledWith('claude', true);
     await waitFor(() => expect(onRemoved).toHaveBeenCalled());
+  });
+
+  it('does not take a double click as the answer to the question it brings up', async () => {
+    vi.mocked(api.removeTarget).mockRejectedValue(
+      new ApiError(409, 'no source', { code: 'source_unavailable' }),
+    );
+    view(claude);
+    const user = userEvent.setup({ delay: 20 });
+    await user.dblClick(screen.getByRole('button', { name: 'Remove target' }));
+    await screen.findByRole('button', { name: 'Remove anyway' });
+    expect(api.removeTarget).toHaveBeenCalledTimes(1);
   });
 
   it('asks first when the folder link is already known to be broken', async () => {
