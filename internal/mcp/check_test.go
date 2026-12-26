@@ -360,3 +360,32 @@ func TestCheckPinWarningDoesNotFailServer(t *testing.T) {
 		t.Fatalf("an unpinned package is a warning only: %+v", report.Servers)
 	}
 }
+
+// Sync writes a ~/ command as is and Claude Code cannot start it, so finding the program
+// through the expanded path must not pass the check.
+func TestCheckHomeCommandIsReportedPerAgent(t *testing.T) {
+	work := filepath.ToSlash(t.TempDir())
+	root := filepath.ToSlash(t.TempDir())
+	s := checkService(t, "targets:\n  claude-work: {agent: claude, config_dir: '"+work+"'}\nmcp:\n  targets: [claude, cursor, claude-work]\n  servers:\n    home:\n      command: ~/bin/tool\n    full:\n      command: /opt/bin/tool\n  projects:\n    '"+root+"':\n      targets: [claude]\n      servers:\n        local:\n          command: ~/bin/tool\n")
+	report, err := s.Check(offlineCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := findings(t, report, "home")
+	for target, level := range map[string]string{"claude": "error", "claude-work": "error", "cursor": "warning"} {
+		if !hasFinding(home, level, "command", target) {
+			t.Errorf("%s: want a command %s: %+v", target, level, home)
+		}
+	}
+	if got := subjectOf(home, "command"); got != "" {
+		t.Errorf("subject = %q; the dashboard would say the command was not found", got)
+	}
+	if local := checkResult(t, report, root, "local"); local.OK || !hasFinding(local.Findings, "error", "command", "claude") {
+		t.Errorf("a project server's command must be reported: %+v", local)
+	}
+	for _, f := range findings(t, report, "full") {
+		if f.Check == "command" {
+			t.Errorf("a full path was reported: %+v", f)
+		}
+	}
+}
