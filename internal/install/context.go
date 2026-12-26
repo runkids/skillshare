@@ -74,6 +74,7 @@ type InstallContext interface {
 type ConfigInstallResult struct {
 	Installed int
 	Skipped   int
+	Moved     int // within Skipped: only the path changed
 	// Tracked repos counted within Installed/Skipped, so the summary can tell
 	// a whole repo apart from a single skill.
 	InstalledRepos      int

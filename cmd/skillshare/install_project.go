@@ -157,6 +157,9 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, nil
 	}
 
+	if opts.Moved, err = install.FollowTeamMoves(ctx, opts.DryRun); err != nil {
+		return summary, err
+	}
 	total := len(ctx.ConfigSkills())
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %d skill(s) from config...", total))
 
@@ -177,6 +180,9 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
+		for to, from := range opts.Moved { // not left over, once this runs for real
+			runtime.skillsStore.MovePath(from, to)
+		}
 		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}

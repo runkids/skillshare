@@ -839,11 +839,14 @@ func buildConfigInstallSummary(r install.ConfigInstallResult) string {
 	} else {
 		parts = append(parts, "Installed "+plural(plainInstalled, "skill"))
 	}
-	if r.Skipped > 0 {
-		skipped := fmt.Sprintf("%d skipped", r.Skipped)
+	if r.Moved > 0 {
+		parts = append(parts, fmt.Sprintf("%d moved", r.Moved))
+	}
+	if n := r.Skipped - r.Moved; n > 0 {
+		skipped := fmt.Sprintf("%d skipped", n)
 		if r.SkippedRepos > 0 {
 			kinds := []string{plural(r.SkippedRepos, "repo")}
-			if n := r.Skipped - r.SkippedRepos; n > 0 {
+			if n -= r.SkippedRepos; n > 0 {
 				kinds = append(kinds, plural(n, "skill"))
 			}
 			skipped += " (" + strings.Join(kinds, ", ") + ")"

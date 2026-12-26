@@ -179,7 +179,7 @@ In project mode `move` also updates the files that describe the skill:
 - `.skillshare/config.yaml`: the skill's `group` is rewritten to the new folder
 - `.skillshare/.gitignore`: the ignore entry follows the skill
 
-Commit these files together, so teammates running `skillshare install -p` get the new layout. Their old copy stays until they uninstall it: `install -p` names it and does not add it back to `config.yaml`. See [Project Skills](/docs/understand/project-skills#lockfile).
+Commit these files together, so teammates running `skillshare install -p` get the new layout. Their installed copy moves along with their edits, and nothing is downloaded. What stays at its old path is listed in [Project Skills](/docs/understand/project-skills#teammate-moves).
 
 ## Dashboard / API
 

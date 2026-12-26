@@ -502,6 +502,7 @@ describe('UpdatePage', () => {
       installedRepos: 1,
       installedRepoSkills: 3,
       skipped: 0,
+      moved: 0,
       failed: [],
       failures: [],
     });
@@ -514,6 +515,30 @@ describe('UpdatePage', () => {
 
     expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
+  });
+
+  // Nothing is installed when a teammate only moved the skills (#1735).
+  it('says how many config entries moved', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [{ name: 'web/notes', source: 'github.com/team/skills/notes', tracked: false }],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 0,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 1,
+      moved: 1,
+      failed: [],
+      failures: [],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+
+    expect(await screen.findByText('1 moved.')).toBeInTheDocument();
   });
 
   // An entry whose folder exists is not listed as missing, so the result names it (#1586).
@@ -530,6 +555,7 @@ describe('UpdatePage', () => {
       installedRepos: 0,
       installedRepoSkills: 0,
       skipped: 0,
+      moved: 0,
       failed: ['notes'],
       failures: [{ name: 'notes', error: 'no install record for this folder' }],
     });

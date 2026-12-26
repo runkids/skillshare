@@ -248,6 +248,10 @@ Skills installed with an earlier skillshare version have no recorded commit. The
 
 The lockfile is different from `--branch <sha>`: that flag pins a skill permanently, and `update` reinstalls the same revision. With the lockfile the skill keeps following its branch, and only an explicit `update` moves it.
 
+### When a teammate moves a skill {#teammate-moves}
+
+When a teammate moved a skill to another folder, `skillshare install -p` moves your installed copy there too, with your edits and accepted audit findings, and downloads nothing unless the pin is newer. It needs one installed copy from the same source that `config.yaml` no longer lists at its path. A copy stays where it is, and the skill is installed at its new path, when several copies or new paths fit, when it is a tracked repo, a link or part of an unpacked plugin, or when its folder holds files your team committed or a skill still declared there. `--frozen` never moves a copy. `install -p` lists the installed skills that `config.yaml` no longer has, with the command that removes them, and does not add them back.
+
 ---
 
 ## Custom Source Directories {#custom-source-directories}

@@ -247,6 +247,10 @@ Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍�
 
 Lockfile 與 `--branch <sha>` 不同：該旗標會把 skill 永久釘選，`update` 只會重新安裝同一個版本。使用 lockfile 時，skill 仍會持續跟隨它的分支，只有明確執行 `update` 才會移動它。
 
+### 隊友移動 skill 時 {#teammate-moves}
+
+如果隊友把某個 skill 移到其他資料夾，`skillshare install -p` 也會把你本機已安裝的副本移過去，保留你的編輯和已接受的 audit 結果；除非釘選的 commit 比較新，否則不會下載任何東西。前提是只有一份來源相同、且 `config.yaml` 已不在該路徑列出的副本。以下情況副本會留在原處，skill 則安裝到新路徑：有多份副本或多個新路徑符合；它是 Tracked repo、連結或已解開的 plugin 的一部分；資料夾裡有團隊 commit 的檔案，或仍宣告在那裡的 skill。`--frozen` 不會移動副本。`install -p` 會列出 `config.yaml` 已經沒有的已安裝 skill 和移除它們的指令，不會把它們加回去。
+
 ---
 
 ## 自訂 Source 目錄 {#custom-source-directories}

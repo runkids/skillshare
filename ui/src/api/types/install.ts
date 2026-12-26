@@ -106,6 +106,8 @@ export interface InstallFromConfigResult {
   installedRepos: number;
   installedRepoSkills: number;
   skipped: number;
+  /** Within `skipped`: already installed at another path, and moved to this one. */
+  moved: number;
   failed: string[];
   /** Why each entry in `failed` was not installed. */
   failures: { name: string; error: string }[];

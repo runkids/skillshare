@@ -78,7 +78,6 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectLock()()
 
 	opts := install.InstallOptions{
 		Quiet:          true,
@@ -98,7 +97,18 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		opts.Lock = lock
 	}
 
-	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	ctx := serverInstallContext{s}
+	if s.IsProjectMode() {
+		moved, err := install.FollowTeamMoves(ctx, false)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		opts.Moved = moved
+	}
+	defer s.trackProjectLock()()
+
+	result, err := install.InstallFromConfig(ctx, opts)
 	// The records change even when nothing was installed.
 	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
 		s.skillsStore = st
@@ -140,6 +150,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installedRepos":      result.InstalledRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
+		"moved":               result.Moved,
 		"failed":              result.FailedSkills,
 		"failures":            failures,
 	})

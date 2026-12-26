@@ -300,7 +300,20 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		displayName := skill.FullName()
 		sources[displayName] = skill.Source
-		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
+		at := displayName
+		from, followed := opts.Moved[displayName]
+		if followed {
+			action := "moved from " + from
+			if opts.DryRun { // still at its old path, with the store that says so
+				at, action = from, "would move from "+from
+			} else {
+				moved++
+			}
+			if !opts.Quiet {
+				ui.StepDone(displayName, action)
+			}
+		}
+		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
 		// Skip existing skills unless replacement is requested and the lockfile
@@ -308,14 +321,16 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		relock, fresh := false, false
 		if _, err := os.Stat(destPath); err == nil {
 			// Exact, so a nested skill never borrows the record of a root namesake.
-			entry := store.GetExact(displayName)
+			entry := store.GetExact(at)
 			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {
 					result.SkippedRepos++
 				}
-				if !opts.Quiet {
+				if followed {
+					result.Moved++
+				} else if !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
 				continue
@@ -361,6 +376,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			// Reconcile moves the record to the copy; installing would duplicate it.
 			result.Skipped++
 			result.SkippedSkills = append(result.SkippedSkills, displayName)
+			result.Moved++
 			if !opts.DryRun {
 				moved++
 			}

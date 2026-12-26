@@ -39,6 +39,7 @@ export function useInstallFromConfig() {
   const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
   const installedRepos = result?.installedRepos ?? 0;
   const installed = result?.installed ?? 0;
+  const moved = result?.moved ?? 0;
   const repos = entries.filter((e) => e.tracked).length;
   /** What a finished run did: "Installed 1 tracked repo (12 skills), 1 failed". */
   const summary = [
@@ -50,6 +51,7 @@ export function useInstallFromConfig() {
           installedRepos > 0 ? repoSkills : undefined,
         ),
       }),
+    moved > 0 && t('install.fromConfig.moved', { count: moved }),
     failed.size > 0 && t('install.fromConfig.failed', { count: failed.size }),
   ]
     .filter(Boolean)

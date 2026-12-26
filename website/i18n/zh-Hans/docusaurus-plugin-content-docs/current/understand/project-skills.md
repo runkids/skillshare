@@ -247,6 +247,10 @@ Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍�
 
 锁定文件不同于 `--branch <sha>`:该 flag 会永久固定一个 Skill,`update` 只会重新安装同一版本。使用锁定文件时,Skill 会继续跟随其分支,只有显式的 `update` 才会移动它。
 
+### 队友移动 Skill 时 {#teammate-moves}
+
+如果队友把某个 Skill 移动到其他文件夹,`skillshare install -p` 也会把你本机已安装的副本移动过去,保留你的编辑和已接受的 audit 结果;除非固定的 commit 更新,否则不会下载任何内容。前提是只有一份来自相同来源、且 `config.yaml` 已不在该路径列出的副本。以下情况副本会留在原处,Skill 则安装到新路径:有多份副本或多个新路径符合;它是 Tracked 仓库、链接或已解包插件的一部分;文件夹里有团队提交的文件,或仍声明在那里的 Skill。`--frozen` 不会移动副本。`install -p` 会列出 `config.yaml` 中已没有的已安装 Skill 和移除它们的命令,不会把它们加回去。
+
 ---
 
 ## 自定义 Source 目录 {#custom-source-directories}

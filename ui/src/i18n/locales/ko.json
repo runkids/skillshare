@@ -1546,6 +1546,7 @@
   "install.fromConfig.installAll": "모두 설치",
   "install.fromConfig.installing": "{file}에서 설치 중…",
   "install.fromConfig.installed": "{items} 설치됨",
+  "install.fromConfig.moved": "{count}개 이동",
   "install.fromConfig.failed": "{count}개 실패",
   "install.fromConfig.syncHint": "sync를 실행해 대상에 연결하세요.",
   "install.fromConfig.repos.one": "tracked 저장소 {count}개",

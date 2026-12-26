@@ -21,20 +21,21 @@ type InstallOptions struct {
 	Update           bool   // Update existing installation
 	Track            bool   // Install as tracked repository (preserves .git)
 	OnProgress       ProgressCallback
-	Skills           []string // Select specific skills from multi-skill repo (comma-separated)
-	AgentNames       []string // Select specific agents from repo (comma-separated)
-	Exclude          []string // Skills to exclude from installation (comma-separated)
-	All              bool     // Install all discovered skills without prompting
-	Yes              bool     // Auto-accept all prompts (equivalent to --all for multi-skill repos)
-	Into             string   // Install into subdirectory (e.g. "frontend" or "frontend/react")
-	SkipAudit        bool     // Skip security audit entirely
-	AuditVerbose     bool     // Print full audit findings in CLI output (default is compact summary)
-	AuditThreshold   string   // Block threshold: CRITICAL/HIGH/MEDIUM/LOW/INFO
-	AuditProjectRoot string   // Project root for project-mode audit rule resolution
-	Quiet            bool     // Suppress per-skill output in InstallFromConfig
-	Branch           string   // Git branch to clone from (empty = remote default)
-	SourceDir        string   // Skills root dir for centralized metadata (set by caller)
-	Lock             *Lock    // Pinned commits for InstallFromConfig (project mode); nil = follow the branch
+	Skills           []string          // Select specific skills from multi-skill repo (comma-separated)
+	AgentNames       []string          // Select specific agents from repo (comma-separated)
+	Exclude          []string          // Skills to exclude from installation (comma-separated)
+	All              bool              // Install all discovered skills without prompting
+	Yes              bool              // Auto-accept all prompts (equivalent to --all for multi-skill repos)
+	Into             string            // Install into subdirectory (e.g. "frontend" or "frontend/react")
+	SkipAudit        bool              // Skip security audit entirely
+	AuditVerbose     bool              // Print full audit findings in CLI output (default is compact summary)
+	AuditThreshold   string            // Block threshold: CRITICAL/HIGH/MEDIUM/LOW/INFO
+	AuditProjectRoot string            // Project root for project-mode audit rule resolution
+	Quiet            bool              // Suppress per-skill output in InstallFromConfig
+	Branch           string            // Git branch to clone from (empty = remote default)
+	SourceDir        string            // Skills root dir for centralized metadata (set by caller)
+	Lock             *Lock             // Pinned commits for InstallFromConfig (project mode); nil = follow the branch
+	Moved            map[string]string // What FollowTeamMoves moved before InstallFromConfig: new path -> old path
 
 	ParseOptions ParseOptions // Explicit credential host policy for existing checkouts
 
