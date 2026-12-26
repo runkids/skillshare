@@ -130,9 +130,11 @@ Agent sync 支援全部三種模式，與 skills 相同：
 
 | 模式 | 行為 |
 |------|------|
-| **merge**（預設） | 逐檔 symlink。Target 中的本機 agent 檔案會被保留。在沒有開啟開發人員模式的 Windows 上，agents 會改為複製，並像連結一樣持續更新與清理（[詳情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
+| **merge**（預設） | 逐檔 symlink。Target 中你自己的 agent 檔案，以及指向其他位置檔案的連結，都會被保留。在沒有開啟開發人員模式的 Windows 上，agents 會改為複製，並像連結一樣持續更新與清理（[詳情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
 | **symlink** | 整個 agents 目錄整包 symlink。 |
-| **copy** | Agent 檔案以真實檔案複製。 |
+| **copy** | Agent 檔案以真實檔案複製。Target 中你自己的 agent 檔案，以及指向其他位置檔案的連結，都會被保留。 |
+
+如果你自己的檔案，或指向 agents source 以外的連結，已經用了某個 agent 的名稱，sync 會保留它，並以 `kept local agents` 回報。執行 `skillshare sync agents --force` 可以取代它。在 symlink mode 下，指向另一個 agents 資料夾的連結同樣會保留，並以 `kept the agents folder as it is` 回報。所指檔案已不存在的連結會被取代。如果 agents source 移到新資料夾（例如改了 `agents_source`），而舊資料夾還留著，指向舊資料夾的連結也會視為你自己的，這時請執行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 則不同：轉換 agent 時，它會覆寫與輸出同名的內容。
 
 ```bash
 # Sync everything (skills + agents)

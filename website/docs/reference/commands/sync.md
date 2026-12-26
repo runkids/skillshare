@@ -604,6 +604,8 @@ Agent sync supports all three modes (merge, copy, symlink), matching the target'
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
+When your own file, or a live link to a file elsewhere, already has an agent's name, sync keeps it in merge and copy mode and prints `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` lists it as `Local override`. A target with an [extension](/docs/understand/agents#extensions) overwrites what has the name of its output.
+
 ---
 
 ## Sync Plugins

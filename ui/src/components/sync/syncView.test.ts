@@ -252,6 +252,35 @@ describe('resourceGroups', () => {
       text: 'sync.row.kept',
       counts: false,
     });
+    expect(row('skip', 'link from another tool (sync agents --force to replace)')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.linkedElsewhere',
+      counts: false,
+    });
+  });
+
+  it('says a kept link leads elsewhere, not that it was edited', () => {
+    const row = (force: boolean) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [
+              {
+                skill: 'tutor.md',
+                action: 'skip',
+                reason: 'link from another tool (sync agents --force to replace)',
+                kind: 'agent',
+              },
+            ],
+          },
+        ],
+        [target('claude')],
+        new Set(['agent']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ text: 'sync.row.linkedElsewhere', counts: false });
+    expect(row(true)).toMatchObject({ text: 'sync.row.forceRelink', counts: true });
   });
 
   it('treats a target with only local items as in sync', () => {

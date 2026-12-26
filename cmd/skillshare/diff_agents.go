@@ -277,6 +277,12 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			if sync.KeepsAgentLink(targetPath, sourceDir, agent) {
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: sync.ForeignAgentLinkReason, isSync: true})
+				r.synced = false
+				r.syncCount++
+				continue
+			}
 			if copies {
 				// Sync replaces the link with a full copy.
 				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: "content changed", isSync: true})

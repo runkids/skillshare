@@ -100,11 +100,14 @@ func TestComputeAgentTargetDiff_SymlinkPointsElsewhere(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
 	}
-	if items[0].Action != "update" {
-		t.Errorf("expected action 'update', got %q", items[0].Action)
+	if items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason {
+		t.Errorf("expected the link kept as another tool's, got %+v", items[0])
 	}
-	if items[0].Reason != "symlink points elsewhere" {
-		t.Errorf("expected reason 'symlink points elsewhere', got %q", items[0].Reason)
+
+	// Copy mode keeps it as well.
+	items = computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+	if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason {
+		t.Errorf("copy mode: expected the link kept as another tool's, got %+v", items)
 	}
 }
 
@@ -308,6 +311,22 @@ func TestComputeAgentTargetDiff_CopyContentChanged(t *testing.T) {
 	}
 }
 
+// Copy mode takes over a file with the agent's content and keeps one that differs.
+func TestComputeAgentTargetDiff_CopyKeepsTheUsersOwnFile(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "copy")
+	if err := sync.RemoveManifest(targetDir); err != nil {
+		t.Fatal(err)
+	}
+	ac := config.ResourceTargetConfig{Mode: "copy"}
+	if items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), ac, agents); len(items) != 0 {
+		t.Errorf("same content: items = %+v, want none", items)
+	}
+	os.WriteFile(filepath.Join(targetDir, agents[0].FlatName), []byte("# Mine"), 0644)
+	if items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), ac, agents); len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.LocalAgentReason {
+		t.Errorf("own file: items = %+v, want it kept", items)
+	}
+}
+
 func TestComputeAgentTargetDiff_CopyReplacesLink(t *testing.T) {
 	targetDir, agents := copiedAgentFixture(t, "merge")
 
@@ -436,6 +455,8 @@ func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
 		}
 		if items := computeAgentTargetDiff("claude", link, sourceDir, ac, agents); len(items) != want {
 			t.Errorf("link to %s: items = %+v, want %d", source, items, want)
+		} else if want == 1 && (items[0].Action != "skip" || items[0].Reason != sync.ForeignAgentLinkReason) {
+			t.Errorf("link to another folder: items = %+v, want it kept", items)
 		}
 	}
 }

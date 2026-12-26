@@ -52,6 +52,8 @@ const FolderToLinkReason = "still a folder of its own, not a link to the source"
 const (
 	FolderElsewhereReason = "symlink points elsewhere"
 	LocalAgentReason      = "local copy (sync agents --force to replace)"
+	// ForeignAgentLinkReason is ForeignLinkReason for agents.
+	ForeignAgentLinkReason = "link from another tool (sync agents --force to replace)"
 )
 
 // LeftSymlinkMode reports whether an agents or extras target of another mode is

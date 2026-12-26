@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
@@ -72,13 +73,66 @@ func loadCopyTracker(dir string) *copyTracker {
 	return &copyTracker{dir: dir, m: m}
 }
 
-// owns reports whether rel is a tracked copy the user has not edited.
-func (t *copyTracker) owns(rel string) bool {
-	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
-	if !ok {
+// tracks reports whether rel is recorded as a copy, edited since or not.
+func (t *copyTracker) tracks(rel string) bool {
+	_, ok := t.m.Managed[filepath.ToSlash(rel)]
+	return ok
+}
+
+// oneFile reports whether names a and b in dir differ only in case and the disk
+// takes both for one file.
+func oneFile(dir, a, b string) bool {
+	if !strings.EqualFold(a, b) {
 		return false
 	}
-	h, err := utils.FileHash(filepath.Join(t.dir, rel))
+	infoA, errA := os.Lstat(filepath.Join(dir, a))
+	infoB, errB := os.Lstat(filepath.Join(dir, b))
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
+// followCaseRename moves the record of a file to rel when the disk takes both
+// names for one file, as after a rename that only changes case. Otherwise the
+// file would look like the user's under its new name and a leftover under its old.
+func (t *copyTracker) followCaseRename(rel string) {
+	name := filepath.ToSlash(rel)
+	if _, ok := t.m.Managed[name]; ok {
+		return
+	}
+	for key := range t.m.Managed {
+		if oneFile(t.dir, filepath.FromSlash(key), rel) {
+			for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
+				if v, ok := m[key]; ok {
+					m[name] = v
+				}
+			}
+			t.forget(key)
+			return
+		}
+	}
+}
+
+// finish saves what an agent sync recorded, also when the sync failed: a copy
+// already made but not recorded would pass for the user's own from then on.
+func (t *copyTracker) finish(agents []resource.DiscoveredResource, dryRun bool, result **AgentSyncResult, err *error) {
+	if dryRun {
+		return
+	}
+	t.recordOrigins(agents, "")
+	if saveErr := t.save(); saveErr != nil {
+		*result = nil
+		*err = errors.Join(*err, fmt.Errorf("failed to update agent manifest: %w", saveErr))
+	}
+}
+
+// owns reports whether rel is a tracked copy the user has not edited. A link is
+// not a copy, even to a file with the same content.
+func (t *copyTracker) owns(rel string) bool {
+	path := filepath.Join(t.dir, rel)
+	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
+	if !ok || utils.IsSymlinkOrJunction(path) {
+		return false
+	}
+	h, err := utils.FileHash(path)
 	return err == nil && h == sum
 }
 
@@ -188,6 +242,9 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 func (t *copyTracker) pruneOrphans(expected map[string]bool, empty *EmptySources, dryRun bool) ([]string, error) {
 	var removed []string
 	var errs []error
+	for name := range expected { // sync did this too, but a dry run saved nothing
+		t.followCaseRename(name)
+	}
 	for key := range t.m.Managed {
 		rel := filepath.FromSlash(key)
 		if expected[rel] {
@@ -231,18 +288,25 @@ func (t *copyTracker) save() error {
 func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
 	mode = EffectiveMode(mode)
 	var copies *copyTracker
-	if mode == "merge" {
+	if mode == "merge" || mode == "copy" {
 		copies = loadCopyTracker(targetDir)
 	}
 	return func(agent resource.DiscoveredResource) string {
+		if copies != nil {
+			copies.followCaseRename(agent.FlatName)
+		}
+		same := func() bool { return contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) }
 		switch {
-		case mode == "copy": // copy mode overwrites any file that differs
+		case mode == "copy": // takes over a file that already matches
+			if !copies.tracks(agent.FlatName) && !same() {
+				return "skip"
+			}
 		case mode != "merge" || !copies.owns(agent.FlatName):
 			return "skip"
 		case canCreateFileLink():
 			return "relink"
 		}
-		if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+		if same() {
 			return ""
 		}
 		return "update"
