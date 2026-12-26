@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1482,6 +1483,32 @@ func TestExtrasSyncPreservedLocalMessage(t *testing.T) {
 	}
 }
 
+// Regression for #1627: a file that needs --force is mentioned next to the
+// ones that were synced. A flatten conflict is not one of them.
+func TestExtrasSync_SkippedNextToSynced(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	extras := filepath.Join(filepath.Dir(sb.SourcePath), "extras")
+	target := filepath.Join(sb.Home, "rules")
+	flat := filepath.Join(sb.Home, "flat")
+	sb.WriteFile(filepath.Join(extras, "rules", "a.md"), "shared")
+	sb.WriteFile(filepath.Join(extras, "rules", "b.md"), "shared")
+	sb.WriteFile(filepath.Join(target, "a.md"), "mine")
+	sb.WriteFile(filepath.Join(extras, "notes", "x", "c.md"), "x")
+	sb.WriteFile(filepath.Join(extras, "notes", "y", "c.md"), "y")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + target +
+		"\n  - name: notes\n    targets:\n      - path: " + flat + "\n        flatten: true\n")
+
+	r := sb.RunCLI("sync", "extras", "-g")
+
+	r.AssertSuccess(t)
+	r.AssertOutputContains(t, "1 files synced · 1 files skipped (use --force to override)")
+	r.AssertOutputContains(t, "flatten conflict")
+	if n := strings.Count(r.Stdout, "1 files skipped (use --force to override)"); n != 1 {
+		t.Errorf("%d rows ask for --force, want only the one of rules:\n%s", n, r.Stdout)
+	}
+}
+
 // sync extras --force does not replace a symlink-mode target folder that
 // holds the user's own files.
 func TestExtrasSymlinkForce_KeepsOwnFiles(t *testing.T) {
@@ -1584,5 +1611,124 @@ func TestGlobalRelativeTargetPathsFromSymlink(t *testing.T) {
 	}
 	if cfg := sb.ReadFile(sb.ConfigPath); !strings.Contains(cfg, filepath.Join(real, "conv")) {
 		t.Fatalf("expected target beside physical working directory:\n%s", cfg)
+	}
+}
+
+// Regression for #1624: sync never visits an extra that left the config, so
+// remove --prune takes its files out of the targets, and only those.
+func TestExtrasRemove_PruneClearsTargets(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%v", project), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root, scope, source := sb.Home, "-g", filepath.Join(filepath.Dir(sb.SourcePath), "extras", "rules")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			if project {
+				root = sb.SetupProjectDir("claude")
+				scope, source = "-p", filepath.Join(root, ".skillshare", "extras", "rules")
+			}
+			run := func(args ...string) *testutil.Result {
+				r := sb.RunCLIInDir(root, append(args, scope)...)
+				r.AssertSuccess(t)
+				return r
+			}
+			linked, copied := filepath.Join(root, "linked"), filepath.Join(root, "copied")
+			setup := func() {
+				run("extras", "init", "rules", "--target", linked)
+				run("extras", "rules", "--add-target", copied, "--mode", "copy")
+				sb.WriteFile(filepath.Join(source, "a.md"), "# A")
+				sb.WriteFile(filepath.Join(linked, "mine.md"), "# Mine")
+				sb.WriteFile(filepath.Join(copied, "mine.md"), "# Mine")
+				run("sync", "extras")
+			}
+			setup()
+
+			r := run("extras", "remove", "rules", "--force")
+			r.AssertOutputContains(t, "--prune removes them")
+			r.AssertOutputNotContains(t, "orphaned")
+			if !sb.FileExists(filepath.Join(copied, "a.md")) {
+				t.Fatal("remove without --prune cleared a target")
+			}
+
+			setup()
+			run("extras", "remove", "rules", "--force", "--prune").AssertOutputContains(t, "Pruned 2 files from 2 targets")
+			for _, dir := range []string{linked, copied} {
+				if _, err := os.Lstat(filepath.Join(dir, "a.md")); !os.IsNotExist(err) {
+					t.Errorf("%s still has the synced file: %v", dir, err)
+				}
+				if !sb.FileExists(filepath.Join(dir, "mine.md")) {
+					t.Errorf("%s lost a file of the user", dir)
+				}
+			}
+			if !sb.FileExists(filepath.Join(source, "a.md")) {
+				t.Error("the source file is gone")
+			}
+			run("extras", "list", "--json").AssertOutputNotContains(t, "rules")
+		})
+	}
+}
+
+// Sync skips a file of the user that has the name of a source file, and leaves
+// an edited copy alone. Pruning a copy target must not delete either.
+func TestExtrasPrune_KeepsFilesSyncWouldNotWrite(t *testing.T) {
+	for name, tc := range map[string]struct {
+		projectExtra bool
+		args         []string
+	}{
+		"remove":                         {args: []string{"extras", "remove", "rules", "--force", "--prune", "-g"}},
+		"remove-target":                  {args: []string{"extras", "rules", "--remove-target", "out", "--prune", "-g"}},
+		"remove of a project extra":      {projectExtra: true, args: []string{"extras", "remove", "app@rules", "--force", "--prune"}},
+		"remove-target, a project extra": {projectExtra: true, args: []string{"extras", "app@rules", "--remove-target", "out", "--prune"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			targets := "targets:\n          - path: out\n            mode: copy\n          - path: gen\n            extension: upper\n"
+			sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        "+targets)
+			defer sb.Cleanup()
+			out, args := filepath.Join(root, "out"), slices.Clone(tc.args)
+			if !tc.projectExtra {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n      - name: rules\n        " +
+					strings.NewReplacer("path: out", "path: "+out, "path: gen", "path: "+filepath.Join(root, "gen")).Replace(targets))
+				if i := slices.Index(args, "out"); i >= 0 {
+					args[i] = out
+				}
+			}
+			sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "extensions", "upper", "extension.yaml"), "run: [\"tr\", \"a-z\", \"A-Z\"]\n")
+			for _, file := range []string{"synced.md", "own.md", "edited.md", "reverted.md"} {
+				sb.WriteFile(filepath.Join(extras, "rules", file), "shared")
+			}
+			sb.WriteFile(filepath.Join(out, "own.md"), "mine")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(out, "edited.md"), "shared, edited")
+			sb.WriteFile(filepath.Join(root, "gen", "edited.md"), "SHARED, edited")
+			// The source text, which is not what the extension writes.
+			sb.WriteFile(filepath.Join(root, "gen", "reverted.md"), "shared")
+
+			r := sb.RunCLI(args...)
+
+			r.AssertSuccess(t)
+			r.AssertAnyOutputContains(t, "Left in place")
+			want := map[string]string{"own.md": "mine", "edited.md": "shared, edited"}
+			for file, content := range want {
+				r.AssertAnyOutputContains(t, filepath.Join("out", file))
+				if got := sb.ReadFile(filepath.Join(out, file)); got != content {
+					t.Errorf("%s = %q, want %q", file, got, content)
+				}
+			}
+			if sb.FileExists(filepath.Join(out, "synced.md")) {
+				t.Error("the copy sync made is still there")
+			}
+			if !slices.Contains(args, "remove") {
+				return // gen is another target
+			}
+			if got := sb.ReadFile(filepath.Join(root, "gen", "edited.md")); got != "SHARED, edited" {
+				t.Errorf("edited output = %q", got)
+			}
+			if got := sb.ReadFile(filepath.Join(root, "gen", "reverted.md")); got != "shared" {
+				t.Errorf("reverted output = %q", got)
+			}
+			if sb.FileExists(filepath.Join(root, "gen", "synced.md")) || sb.FileExists(filepath.Join(root, "gen", "own.md")) {
+				t.Error("an output sync made is still there")
+			}
+		})
 	}
 }

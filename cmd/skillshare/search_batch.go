@@ -311,23 +311,27 @@ func groupByRepo(selected []search.SearchResult, opts install.ParseOptions, reso
 	return groups, singles
 }
 
-// matchDiscoveredSkill finds a SkillInfo in the discovery result that matches
-// the given search result's expected subdir path.
+// matchDiscoveredSkill finds the skill a search result points at: the one at
+// its path or, when the repository moved it, the only one with its name.
+// Folders can hold different skills with the same name, so a name that several
+// share matches none of them.
 func matchDiscoveredSkill(discovery *install.DiscoveryResult, sr search.SearchResult, opts install.ParseOptions) (install.SkillInfo, bool) {
 	src, err := install.ParseSourceWithOptions(sr.Source, opts)
 	if err != nil {
 		return install.SkillInfo{}, false
 	}
 
+	var named []install.SkillInfo
 	for _, skill := range discovery.Skills {
-		// Exact path match (most reliable)
 		if skill.Path == src.Subdir {
 			return skill, true
 		}
-		// Fallback: base name match (for nested paths like "group/skill")
 		if filepath.Base(skill.Path) == sr.Name {
-			return skill, true
+			named = append(named, skill)
 		}
+	}
+	if len(named) == 1 {
+		return named[0], true
 	}
 	return install.SkillInfo{}, false
 }
