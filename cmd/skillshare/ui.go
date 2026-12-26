@@ -87,12 +87,15 @@ func cmdUI(args []string) error {
 	for i := 0; i < len(rest); i++ {
 		switch rest[i] {
 		case "--port":
-			if i+1 < len(rest) {
-				i++
-				port = rest[i]
-			} else {
-				return fmt.Errorf("--port requires a value")
+			value, next, err := requireUIFlagValue(rest, i, "--port")
+			if err != nil {
+				return err
 			}
+			if err := validateUIPort(value); err != nil {
+				return err
+			}
+			port = value
+			i = next
 		case "--host":
 			if i+1 < len(rest) {
 				i++
@@ -240,8 +243,8 @@ func requireUIFlagValue(args []string, index int, name string) (string, int, err
 }
 
 func validateUIPort(value string) error {
-	port, err := strconv.Atoi(value)
-	if err != nil || port <= 0 || port > 65535 {
+	port, err := strconv.ParseUint(value, 10, 16)
+	if err != nil || port == 0 {
 		return fmt.Errorf("--port must be a number between 1 and 65535")
 	}
 	return nil
