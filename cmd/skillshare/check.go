@@ -1085,7 +1085,7 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	case updates > 0:
 		ui.Done(ui.MarkWarn, "Updates available for "+plural(updates, "agent"), 0)
 	case attention > 0:
-		ui.Done(ui.MarkWarn, plural(attention, "agent")+" need attention", 0)
+		ui.Done(ui.MarkWarn, needVerb(attention, "agent")+" attention", 0)
 	case upToDate > 0:
 		ui.Done(ui.MarkOK, plural(upToDate, "agent")+" up to date", 0)
 	default:
