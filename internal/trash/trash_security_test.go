@@ -580,3 +580,26 @@ func TestValidateTrashNameRejectsBackslash(t *testing.T) {
 		t.Fatal("trash name with backslash should be rejected")
 	}
 }
+
+// A skill from a source folder named "agents" is trashed below trash/agents.
+// Restoring it as an agent copied its top-level files and deleted the rest.
+func TestRestoreAgent_RefusesASkill(t *testing.T) {
+	for _, file := range []string{"SKILL.md", filepath.Join("scripts", "run.sh")} {
+		t.Run(file, func(t *testing.T) {
+			trashed := filepath.Join(t.TempDir(), "foo_2026-01-01_10-00-00")
+			kept := filepath.Join(trashed, file)
+			if err := os.MkdirAll(filepath.Dir(kept), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(kept, []byte("x"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := RestoreAgent(&TrashEntry{Name: "foo", Path: trashed}, t.TempDir()); err == nil {
+				t.Error("expected the skill to be refused")
+			}
+			if _, err := os.Stat(kept); err != nil {
+				t.Errorf("the trashed file should still be there: %v", err)
+			}
+		})
+	}
+}

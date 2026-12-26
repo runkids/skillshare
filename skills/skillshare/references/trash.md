@@ -10,7 +10,7 @@ When moving a skill to trash across filesystems, nested file and directory links
 skillshare trash list                    # List trashed skills (alias: ls)
 skillshare trash restore <name>          # Restore to source
 skillshare trash delete <name>           # Permanently delete one (alias: rm)
-skillshare trash empty                   # Permanently delete all (confirmation required)
+skillshare trash empty                   # Permanently delete all (asks first; --force skips the question)
 ```
 
 ### Agent Trash
@@ -21,7 +21,10 @@ skillshare trash agents restore <name>   # Restore agent to source
 skillshare trash agents delete <name>    # Permanently delete one agent
 skillshare trash agents empty            # Empty agent trash
 skillshare trash --all list              # List both skills and agents
+skillshare trash --all empty             # Empty both
 ```
+
+`--all` also works with `restore` and `delete`: they find the name in either trash. When a skill and an agent share it, they change nothing and exit 1; use `trash skills` or `trash agents` then. Do not combine `--all` with `skills` or `agents` there; that is refused.
 
 ## Project Mode
 
@@ -37,7 +40,7 @@ Use `-p` or `-g` to select scope explicitly when both configurations exist.
 
 - **7-day TTL**: Items auto-expire after 7 days
 - **Restore**: Copies skill/agent back to source directory with its install source (remote stays remote); run `skillshare sync` / `skillshare sync agents` afterward. Entries under `replaced-by-init/<tool>/` (tool folders `init` replaced with links) are refused: copy them back from the trash folder by hand
-- **Empty**: Requires interactive confirmation (`y/yes`)
+- **Empty**: Asks for confirmation (`y/yes`); `--force` skips it
 - **List output**: Shows name, size, and age (minutes/hours/days)
 
 ## AI Usage
@@ -56,4 +59,4 @@ skillshare sync agents                  # Re-sync agents
 skillshare trash delete old-skill       # Remove specific item
 ```
 
-**Note:** `trash empty` requires interactive confirmation — not suitable for non-interactive AI use.
+**Note:** `trash empty` deletes for good. Without a terminal and without `--force` it deletes nothing, unless `y` arrives on stdin; use `--force` only when the user asked to empty the trash.

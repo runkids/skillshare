@@ -20,7 +20,7 @@ _skillshare() {
 
     # Subcommands
     local target_subcmds="add remove list"
-    local trash_subcmds="agents list restore delete empty"
+    local trash_subcmds="skills agents list restore delete empty"
     local hub_subcmds="add list remove default index help"
     local extras_subcmds="init list remove collect source memory"
     local backup_subcmds="files agents"
@@ -59,7 +59,7 @@ _skillshare() {
     local check_flags="--json --diff --exit-code --all --group -G --help -h"
     local new_flags="--pattern -P --dry-run -n --help -h"
     local search_flags="--json --list -l --hub --limit -n --help -h"
-    local trash_flags="--all --no-tui --help -h"
+    local trash_flags="--all --force -f --no-tui --help -h"
     local audit_flags="--min-severity --init-rules --json --format --quiet -q --yes -y --no-tui --respect-accepted --threshold -T --group -G --profile --dedupe --analyzer --help -h"
     local audit_rules_flags="--pattern --severity --disabled --format --no-tui --help -h"
     local hub_flags="--help -h"
@@ -247,7 +247,7 @@ _skillshare() {
                 ;;
             trash)
                 case "${subcmd}" in
-                    agents)
+                    skills|agents)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "list restore delete empty ${trash_flags} ${global_flags}" -- "${cur}"))
                             return

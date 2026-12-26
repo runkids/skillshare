@@ -48,7 +48,10 @@ skillshare trash agents list             # Agents only
 skillshare trash --all list              # Both skills and agents
 skillshare trash agents restore tutor    # Restore a trashed agent
 skillshare trash agents empty            # Empty agent trash only
+skillshare trash --all empty             # Empty both
 ```
+
+With `--all`, `restore` and `delete` find the name among skills and agents. When a skill and an agent in the trash share the name, they change nothing and exit 1: pick one with `trash skills` or `trash agents` instead of `--all`, for example `skillshare trash agents restore tutor`. `restore`, `delete` and `empty` also refuse `--all` together with `skills` or `agents`.
 
 ## Subcommands
 
@@ -145,6 +148,7 @@ These two safety mechanisms protect different things:
 |------|-------------|
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
+| `--force, -f` | `empty`: skip the confirmation |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `--project, -p` | Use project-level trash (`.skillshare/trash/`) |
 | `--global, -g` | Use global trash |

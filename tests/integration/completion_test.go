@@ -552,7 +552,7 @@ func TestCompletion_Fish_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras '"), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory '"), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory write --'"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external '"), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add --'"), "--command", "--file", "--dry-run")
 	if got := completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add '"); slices.Contains(got, "remove") {
@@ -586,7 +586,7 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras "), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory write --"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external "), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external add --"), "--command", "--file", "--dry-run")
 }

@@ -620,20 +620,24 @@ func RestoreAgent(entry *TrashEntry, destDir string) error {
 		return fmt.Errorf("restore path unsafe: %w", err)
 	}
 
-	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("failed to create agent destination: %w", err)
-	}
-
 	// Read files from the trashed directory
 	entries, err := os.ReadDir(entry.Path)
 	if err != nil {
 		return fmt.Errorf("failed to read trashed agent: %w", err)
 	}
+	// A skill from a source folder named "agents" lands among the trashed agents.
+	// Only files are restored below, so its subfolders would be lost.
+	for _, e := range entries {
+		if e.IsDir() || e.Name() == "SKILL.md" {
+			return fmt.Errorf("'%s' is a skill from a source folder named agents, not an agent; copy it back by hand from %s", entry.Name, entry.Path)
+		}
+	}
+
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		return fmt.Errorf("failed to create agent destination: %w", err)
+	}
 
 	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
 		srcPath := filepath.Join(entry.Path, e.Name())
 		destPath := filepath.Join(targetDir, e.Name())
 

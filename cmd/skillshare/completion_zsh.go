@@ -590,6 +590,7 @@ _skillshare() {
                 trash)
                     local -a trash_subcmds
                     trash_subcmds=(
+                        'skills:Trashed skills (default)'
                         'agents:Trashed agents'
                         'list:List trashed items'
                         'restore:Restore from trash'
@@ -599,6 +600,8 @@ _skillshare() {
                     _arguments -C \
                         '1:subcommand:->subcmd' \
                         '--all[Include skills + agents]' \
+                        '--force[Empty without asking]' \
+                        '-f[Empty without asking]' \
                         '--no-tui[Skip interactive TUI]' \
                         $global_flags \
                         '--help[Show help]' \

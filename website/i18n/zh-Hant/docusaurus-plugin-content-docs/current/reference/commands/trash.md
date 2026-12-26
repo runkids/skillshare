@@ -47,7 +47,10 @@ skillshare trash agents list             # Agents only
 skillshare trash --all list              # Both skills and agents
 skillshare trash agents restore tutor    # Restore a trashed agent
 skillshare trash agents empty            # Empty agent trash only
+skillshare trash --all empty             # Empty both
 ```
+
+使用 `--all` 時，`restore` 和 `delete` 會同時在 skills 和 agents 中尋找名稱。如果 trash 裡的 skill 和 agent 同名，指令不會做任何變更，並以 exit code 1 結束；這時請用 `trash skills` 或 `trash agents` 取代 `--all` 來指定其中一個，例如 `skillshare trash agents restore tutor`。`restore`、`delete` 和 `empty` 也不接受 `--all` 與 `skills` 或 `agents` 同時使用。
 
 ## 子指令
 
@@ -144,6 +147,7 @@ skillshare trash agents empty
 |------|-------------|
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
+| `--force, -f` | `empty`：略過確認 |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `--project, -p` | Use project-level trash (`.skillshare/trash/`) |
 | `--global, -g` | Use global trash |

@@ -47,7 +47,10 @@ skillshare trash agents list             # agent のみ
 skillshare trash --all list              # Skill と agent の両方
 skillshare trash agents restore tutor    # trash 内の agent を復元
 skillshare trash agents empty            # agent の trash のみを空にする
+skillshare trash --all empty             # 両方を空にする
 ```
+
+`--all` を付けると、`restore` と `delete` は Skill と agent の両方から名前を探します。trash 内の Skill と agent が同じ名前の場合は、何も変更せず終了コード 1 で終了します。その場合は `--all` の代わりに `trash skills` または `trash agents` でどちらかを指定してください（例：`skillshare trash agents restore tutor`）。`restore`、`delete`、`empty` では、`--all` と `skills` または `agents` を同時に指定できません。
 
 ## サブコマンド
 
@@ -144,6 +147,7 @@ skillshare trash agents empty
 |------|-------------|
 | `agents` | 位置引数キーワード — Skill の代わりに agent を対象にする |
 | `--all` | Skill と agent の両方を含める |
+| `--force, -f` | `empty`：確認を省略する |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |
 | `--project, -p` | project レベルの trash を使用（`.skillshare/trash/`） |
 | `--global, -g` | グローバルな trash を使用 |

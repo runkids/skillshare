@@ -233,6 +233,7 @@ def "nu-complete skillshare trash" [] {
         { value: "restore", description: "Restore from trash" }
         { value: "delete", description: "Delete permanently" }
         { value: "empty", description: "Clear all trash" }
+        { value: "skills", description: "Trashed skills (default)" }
         { value: "agents", description: "Trashed agents" }
     ]
 }
@@ -697,6 +698,7 @@ export extern "skillshare trash" [
     subcommand?: string@"nu-complete skillshare trash"
     name?: string            # Skill name
     --all                    # Include skills + agents
+    --force(-f)              # Empty without asking
     --no-tui                 # Skip interactive TUI
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
