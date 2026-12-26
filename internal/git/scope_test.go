@@ -1106,6 +1106,64 @@ func TestConfigGitignoreNeedsRepair_ExplicitEntryUnderBroaderRule(t *testing.T) 
 	}
 }
 
+func TestCheckMovedSources(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "$backup")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "init")
+	file := filepath.Join(dir, "extras", "rules", "a.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "add", ".")
+	moved := map[string]bool{"extras": true, "extras/rules": false}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("uncommitted addition: %v", err)
+	}
+	gitExec(t, dir, "restore", "--worktree", "extras/rules")
+	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, map[string]bool{"extras/rules/a.md": false}); err == nil {
+		t.Error("expected refusal for tracked file replaced by link")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, staged := range []bool{false, true} {
+		if staged {
+			gitExec(t, dir, "add", "-u")
+		}
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "add /extras/rules to .gitignore") || !strings.Contains(err.Error(), "git -C "+shellQuoteLink(dir)+" rm -r --cached -- 'extras/rules'\n") {
+			t.Fatalf("staged=%v: %v", staged, err)
+		}
+		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec(t, dir, "restore", "--source=HEAD", "--worktree", "extras/rules")
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("restored file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/extras/rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Fatal("expected refusal for ignored restored file")
+	}
+}
+
 func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	repo, remote := rootScopeRepoTrackingRemote(t)
 	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})

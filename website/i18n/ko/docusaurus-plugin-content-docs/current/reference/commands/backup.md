@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 대시보드 편집기에서 저장하는 `config.yaml`, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions

@@ -190,7 +190,8 @@ func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	dtos := make([]SkillEntryDTO, 0, len(names))
 	for _, name := range names {
 		entry := store.Get(name)
-		if entry == nil || entry.Bundle != "" {
+		// A skill released from a local plugin has no source to install from.
+		if entry == nil || entry.Bundle != "" || entry.Source == "" {
 			continue
 		}
 		group, bareName := splitTrackedRelPath(filepath.ToSlash(KeyToRelPath(name, entry)))

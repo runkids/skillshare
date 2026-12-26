@@ -47,7 +47,7 @@ func seedFileHistory(t *testing.T, path, content, reason, next string) {
 
 // assertKeptVersion checks that the file history of path holds one version,
 // with the content want.
-func assertKeptVersion(t *testing.T, path, want string) {
+func assertKeptVersion(t *testing.T, path, want string) syncpkg.FileBackupVersion {
 	t.Helper()
 	versions, err := syncpkg.FileBackupVersions(path)
 	if err != nil || len(versions) != 1 {
@@ -57,6 +57,7 @@ func assertKeptVersion(t *testing.T, path, want string) {
 	if err != nil || string(got) != want {
 		t.Fatalf("kept version of %s = %q, %v; want %q", path, got, err, want)
 	}
+	return versions[0]
 }
 
 func TestFileBackupsAPI_ListVersionsRestore(t *testing.T) {
