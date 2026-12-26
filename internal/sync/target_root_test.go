@@ -9,6 +9,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/utils"
 )
 
 // Restore writes where another tool's link leads, even before that directory
@@ -133,7 +134,7 @@ func TestSyncTarget_BrokenTargetLinkReportsDestination(t *testing.T) {
 			if strings.Contains(msg, "file exists") {
 				t.Errorf("unexpected mkdir file exists error: %s", msg)
 			}
-			if !strings.Contains(msg, "broken link") || !strings.Contains(msg, gone) || !strings.Contains(msg, "does not exist") {
+			if !strings.Contains(msg, "broken link") || !strings.Contains(msg, utils.FoldHomePath(gone)) || !strings.Contains(msg, "does not exist") {
 				t.Errorf("error should explain broken link and missing destination %q, got: %s", gone, msg)
 			}
 		})
@@ -206,7 +207,7 @@ func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
 		},
 	} {
 		for _, dry := range []bool{true, false} {
-			if err := run(dry); err == nil || !strings.Contains(err.Error(), link+" leads to "+gone+", which does not exist") {
+			if err := run(dry); err == nil || !strings.Contains(err.Error(), utils.FoldHomePath(link)+" leads to "+utils.FoldHomePath(gone)+", which does not exist") {
 				t.Errorf("%s (dry run %v): got %v", name, dry, err)
 			}
 		}

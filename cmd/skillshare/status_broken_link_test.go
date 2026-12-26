@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/utils"
 )
 
 func TestSkillsCell_ConflictBrokenLinkSaysMissing(t *testing.T) {
@@ -25,7 +27,7 @@ func TestSkillsCell_ConflictBrokenLinkSaysMissing(t *testing.T) {
 	}
 
 	brokenCell := skillsCell(targetStatusResult{statusStr: "conflict"}, brokenLink, "merge", 1)
-	if !strings.Contains(brokenCell.text, "broken link") || !strings.Contains(brokenCell.text, gone) {
+	if !strings.Contains(brokenCell.text, "broken link") || !strings.Contains(brokenCell.text, utils.FoldHomePath(gone)) {
 		t.Errorf("broken target cell = %q, want broken link pointing to %q", brokenCell.text, gone)
 	}
 

@@ -659,7 +659,8 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	// This handles fresh CLI installs (e.g., ~/.claude/ exists but skills/ doesn't)
 	// and built-in targets like universal (~/.agents/skills) where the entire
 	// path tree may not exist yet.
-	fi, statErr := os.Stat(targetPath)
+	// Clean: Windows does not say "not exist" for a broken link with a trailing separator.
+	fi, statErr := os.Stat(filepath.Clean(targetPath))
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
 			if err := BrokenTargetLinkError(targetPath); err != nil {
