@@ -80,6 +80,11 @@ Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_
 
 Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
 
+## WorkBuddy
+
+`workbuddy` syncs skills to `~/.workbuddy/skills` globally and `.workbuddy/skills`
+in projects. It does not sync WorkBuddy MCP settings.
+
 ## CUGA Agent
 
 `cuga` is a project target only: `.cuga/skills`. CUGA reads it only with
