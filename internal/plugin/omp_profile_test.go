@@ -36,6 +36,9 @@ func ompProfileService(t *testing.T) (*Service, string, *[][]string) {
 		case "plugin marketplace list":
 			return []byte("No marketplaces configured\n"), nil
 		default:
+			if strings.Contains(command, "--help") {
+				return []byte("--json --scope upgrade"), nil
+			}
 			return nil, fmt.Errorf("unexpected omp command %q", command)
 		}
 	}
@@ -120,6 +123,31 @@ func TestOMPProfileAccountStoreIdentityTracksRoots(t *testing.T) {
 	after := s.storeIdentity("omp-work")
 	if before == after || !strings.Contains(after, filepath.Join(xdg, "omp", "profiles", "work", "plugins", "cache", "plugins")) {
 		t.Fatalf("store identity did not follow profile root: before=%s after=%s", before, after)
+	}
+}
+
+func TestOMPNamedProfileMarketplaceIdentityIsPerProfile(t *testing.T) {
+	s, _, _ := ompProfileService(t)
+	source := fixture(t)
+	add := func(profile string) string {
+		t.Helper()
+		t.Setenv("OMP_PROFILE", profile)
+		p, err := s.Preview(context.Background(), Request{Action: "add", Source: source, Targets: []string{"omp"}})
+		if err != nil || len(p.Changes) != 1 || p.Blocked || p.Changes[0].Action != "install" {
+			t.Fatalf("profile %q preview: %+v %v", profile, p, err)
+		}
+		return p.Changes[0].ID
+	}
+	work := add("work")
+	personal := add("personal")
+	if work == personal {
+		t.Fatalf("profiles shared marketplace identity %s", work)
+	}
+	if again := add("personal"); again != personal {
+		t.Fatalf("personal profile identity changed: %s != %s", again, personal)
+	}
+	if def := add(""); def == work || def == personal {
+		t.Fatalf("default profile shared a named profile identity: %s", def)
 	}
 }
 
