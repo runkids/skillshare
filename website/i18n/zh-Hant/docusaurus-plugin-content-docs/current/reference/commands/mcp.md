@@ -826,7 +826,7 @@ skillshare mcp check docs --live --timeout 30s --json
   servers 使用 `--live`。Skillshare 會送出 `server/discover`。若 server 回應的 error 不是 MCP protocol
   error，或未在逾時時間的三分之一內回應，就會被視為早於 MCP 2026-07-28 的版本，改用 `initialize`
   handshake。若 server 沒有任何回應就結束，Skillshare 會再啟動它一次，並以 `initialize` 作為第一個
-  request，因為有些較舊的 server 在先收到其他 request 時會結束。若第二次啟動未能及時回應，則回報第一次的結束。接著 Skillshare 會呼叫 `tools/list`
+  request，因為有些較舊的 server 在先收到其他 request 時會結束。若第二次啟動未能及時回應或不支援 `initialize`，則回報第一次的結束。接著 Skillshare 會呼叫 `tools/list`
   計算工具數量，然後停止該 server：先關閉 stdin，再對 server 的 process group 送出 SIGTERM，然後是
   SIGKILL。在 Windows 上則會終止該 process。
 - **遠端（Streamable HTTP）servers。** Skillshare 會帶著該 server 的 `headers` 與 `bearerToken` 以 POST

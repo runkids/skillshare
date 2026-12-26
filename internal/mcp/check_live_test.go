@@ -92,6 +92,11 @@ func TestMCPLiveHelperServer(t *testing.T) {
 		case mode == "strict" && msg.Method == "server/discover":
 			fmt.Fprintln(os.Stderr, "expect initialized request")
 			os.Exit(1)
+		case mode == "modern-crash" && msg.Method == "server/discover":
+			fmt.Fprintln(os.Stderr, "boom")
+			os.Exit(3)
+		case mode == "modern-crash" && msg.Method == "initialize":
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]any{"code": -32601, "message": "Method not found"}})
 		case mode == "crash-on-tools" && msg.Method == "tools/list":
 			os.Exit(3)
 		case mode == "pinned" && msg.Method == "tools/list":
@@ -287,16 +292,20 @@ func TestLiveStdioRestartsServerThatExitsOnDiscover(t *testing.T) {
 	}
 }
 
-// A crash says more than the second start running out of time.
-func TestLiveStdioKeepsTheFirstExitWhenTheRestartTimesOut(t *testing.T) {
-	starts := filepath.Join(t.TempDir(), "starts")
-	report, err := checkService(t, liveConfig("crash-then-hang", map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(3*time.Second, tokenEnv))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, f := liveOf(t, report)
-	if seen, _ := os.ReadFile(starts); len(seen) != 2 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") || !strings.Contains(f.Message, "boom") {
-		t.Fatalf("starts = %q, finding = %+v", seen, f)
+// A crash says more than a second start that runs out of time, or that has no initialize.
+func TestLiveStdioKeepsTheFirstExitWhenTheRestartSaysLess(t *testing.T) {
+	for _, mode := range []string{"crash-then-hang", "modern-crash"} {
+		t.Run(mode, func(t *testing.T) {
+			starts := filepath.Join(t.TempDir(), "starts")
+			report, err := checkService(t, liveConfig(mode, map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(3*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, f := liveOf(t, report)
+			if seen, _ := os.ReadFile(starts); len(seen) != 2 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") || !strings.Contains(f.Message, "boom") {
+				t.Fatalf("starts = %q, finding = %+v", seen, f)
+			}
+		})
 	}
 }
 

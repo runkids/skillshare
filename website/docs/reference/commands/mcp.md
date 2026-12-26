@@ -1003,7 +1003,7 @@ says why.
   `initialize` handshake instead. A server that exits without answering anything is
   started once more, this time with `initialize` as the first request, because some older
   servers stop when another request comes first. If that second start does not answer in
-  time, the check reports the first exit. Skillshare then calls `tools/list` to
+  time or does not know `initialize`, the check reports the first exit. Skillshare then calls `tools/list` to
   count the tools and stops the server: it closes stdin, then sends SIGTERM and then
   SIGKILL to the server's process group. On Windows it terminates the process.
 - **Remote (Streamable HTTP) servers.** Skillshare POSTs `server/discover` with the

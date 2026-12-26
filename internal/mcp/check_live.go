@@ -324,6 +324,9 @@ type rpcError struct {
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
+// methodNotFound is the JSON-RPC code for a method the server does not have.
+const methodNotFound = -32601
+
 func (e *rpcError) Error() string { return fmt.Sprintf("JSON-RPC error %d: %s", e.Code, e.Message) }
 
 // modern reports a code from the range the MCP specification reserves, which only a
@@ -523,8 +526,11 @@ func (p *liveProbe) stdio(ctx context.Context) (*CheckLive, error) {
 	}
 	live, retryErr := p.stdioOnce(ctx, true)
 	var timeout *liveTimeoutError
-	if errors.As(retryErr, &timeout) {
-		return nil, err // the first exit says more than a second start that ran out of time
+	var rpc *rpcError
+	if errors.As(retryErr, &timeout) || errors.As(retryErr, &rpc) && rpc.Code == methodNotFound {
+		// The first exit says more than a second start that ran out of time, or
+		// than a modern server that has no initialize.
+		return nil, err
 	}
 	return live, retryErr
 }
