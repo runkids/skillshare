@@ -50,6 +50,8 @@ Tracked repos
   Add -v for sources and install dates
 ```
 
+`Tracked repos`는 각 저장소를 마지막으로 fetch한 내용과 비교하므로 `list`는 오프라인에서도 동작합니다. `clean`은 커밋되지 않은 변경이 없다는 뜻이고, `N commits behind`는 이미 fetch한 커밋의 수입니다. 원격에 확인하려면 [`skillshare check`](./check.md)를 실행하세요.
+
 ## Interactive TUI
 
 TTY에서 `skillshare list`는 skill과 agent를 두 탭으로 나눈 대화형 화면을 엽니다. 왼쪽은 목록, 오른쪽은 선택한 항목의 상세 정보입니다. 여기서 skill을 업데이트, 제거, audit하고, 켜고 끄며(즉시 `.skillignore`에 기록), 파일을 읽을 수 있습니다. 자주 쓰는 키는 화면 아래쪽에 표시되며, `?`를 누르면 모든 키를 볼 수 있습니다.

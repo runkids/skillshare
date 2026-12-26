@@ -51,6 +51,8 @@ Tracked repos
   Add -v for sources and install dates
 ```
 
+`Tracked repos` compares each repository with the last fetch, so `list` works offline: `clean` means no uncommitted changes, and `N commits behind` counts the commits already fetched. Run [`skillshare check`](./check.md) to ask the remote.
+
 ## Interactive TUI
 
 On a TTY, `skillshare list` opens an interactive view with skills and agents in two tabs: the list on the left, and details for the selected item on the right. From there you can update, uninstall or audit a skill, turn it on or off (written to `.skillignore` right away), and read its files. The common keys are at the bottom of the screen; press `?` for all of them.

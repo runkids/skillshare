@@ -2,52 +2,38 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"skillshare/internal/sync"
+	"skillshare/internal/testutil"
 )
-
-func runGitInDir(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(),
-		"GIT_AUTHOR_NAME=test",
-		"GIT_AUTHOR_EMAIL=test@example.com",
-		"GIT_COMMITTER_NAME=test",
-		"GIT_COMMITTER_EMAIL=test@example.com",
-	)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v in %s failed: %v\n%s", args, dir, err, out)
-	}
-}
 
 func TestDisplayTrackedRepos_ShowsCleanAndBehindWithoutNetwork(t *testing.T) {
 	tmp := t.TempDir()
 	remote := filepath.Join(tmp, "remote.git")
-	runGitInDir(t, tmp, "init", "--bare", "-b", "main", remote)
+	testutil.RunGit(t, tmp, "init", "--bare", "-b", "main", remote)
 
 	seed := filepath.Join(tmp, "seed")
-	runGitInDir(t, tmp, "clone", remote, seed)
+	testutil.RunGit(t, tmp, "clone", remote, seed)
+	testutil.ConfigureGitUser(t, seed)
 	if err := os.MkdirAll(filepath.Join(seed, "my-skill"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(seed, "my-skill", "SKILL.md"), []byte("# v1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGitInDir(t, seed, "add", "-A")
-	runGitInDir(t, seed, "commit", "-m", "v1")
-	runGitInDir(t, seed, "push", "origin", "main")
+	testutil.RunGit(t, seed, "add", "-A")
+	testutil.RunGit(t, seed, "commit", "-m", "v1")
+	testutil.RunGit(t, seed, "push", "origin", "main")
 
 	source := filepath.Join(tmp, "source")
 	repoPath := filepath.Join(source, "_team")
 	if err := os.MkdirAll(source, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runGitInDir(t, source, "clone", remote, repoPath)
+	testutil.RunGit(t, source, "clone", remote, repoPath)
 
 	discovered, err := sync.DiscoverSourceSkills(source)
 	if err != nil {
@@ -67,10 +53,10 @@ func TestDisplayTrackedRepos_ShowsCleanAndBehindWithoutNetwork(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(seed, "my-skill", "SKILL.md"), []byte("# v2\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGitInDir(t, seed, "add", "-A")
-	runGitInDir(t, seed, "commit", "-m", "v2")
-	runGitInDir(t, seed, "push", "origin", "main")
-	runGitInDir(t, repoPath, "fetch", "origin")
+	testutil.RunGit(t, seed, "add", "-A")
+	testutil.RunGit(t, seed, "commit", "-m", "v2")
+	testutil.RunGit(t, seed, "push", "origin", "main")
+	testutil.RunGit(t, repoPath, "fetch", "origin")
 
 	behindOut := captureStdout(t, func() { displayTrackedRepos([]string{"_team"}, discovered, source) })
 	if strings.Contains(behindOut, "up to date") || strings.Contains(behindOut, "clean") {

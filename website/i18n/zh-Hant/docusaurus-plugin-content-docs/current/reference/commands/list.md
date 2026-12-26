@@ -50,6 +50,8 @@ Tracked repos
   Add -v for sources and install dates
 ```
 
+`Tracked repos` 會把各 repository 與上次 fetch 的內容比較，因此 `list` 可離線使用：`clean` 表示沒有未 commit 的變更，`N commits behind` 是已 fetch 的 commit 數量。要向 remote 查詢，請執行 [`skillshare check`](./check.md)。
+
 ## 互動式 TUI
 
 在 TTY 中，`skillshare list` 會開啟互動式畫面，skills 與 agents 各在一個分頁：左側是清單，右側是選取項目的詳細資訊。在這裡可以更新、解除安裝或檢查（audit）skill，開關 skill（立即寫入 `.skillignore`），以及閱讀它的檔案。常用按鍵列在畫面底部，按 `?` 可看全部按鍵。

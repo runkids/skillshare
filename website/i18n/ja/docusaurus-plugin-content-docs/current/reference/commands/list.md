@@ -50,6 +50,8 @@ Tracked repos
   Add -v for sources and install dates
 ```
 
+`Tracked repos` は各リポジトリを最後に fetch した内容と比べるため、`list` はオフラインでも動作します。`clean` はコミットされていない変更がないこと、`N commits behind` は fetch 済みのコミットの数を表します。リモートに問い合わせるには [`skillshare check`](./check.md) を実行してください。
+
 ## インタラクティブ TUI
 
 TTY 上では、`skillshare list` は Skill と Agent を 2 つのタブに分けたインタラクティブな画面を開きます。左側がリスト、右側が選択した項目の詳細です。ここから Skill の更新、アンインストール、audit、有効/無効の切り替え（即座に `.skillignore` に書き込み）、ファイルの閲覧ができます。よく使うキーは画面下部に表示され、`?` ですべてのキーを確認できます。
