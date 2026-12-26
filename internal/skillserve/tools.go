@@ -17,11 +17,14 @@ import (
 // A client that declares the extension sees no tools and loads skills natively.
 
 // listLimit caps one list_skills answer so a large catalog does not flood the
-// model's context; the query narrows it.
+// model's context; the query narrows it and limit/offset page through matches.
 const listLimit = 200
 
 type listToolInput struct {
-	Query string `json:"query,omitempty" jsonschema:"Only skills whose name or description contains this text, ignoring case"`
+	Query  string `json:"query,omitempty" jsonschema:"Only skills whose name or description contains this text, ignoring case"`
+	Group  string `json:"group,omitempty" jsonschema:"Only skills in this group/namespace, or with this skill:// URI prefix"`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Maximum skills to return (default 200)"`
+	Offset int    `json:"offset,omitempty" jsonschema:"Number of matching skills to skip (default 0)"`
 }
 
 type readToolInput struct {
@@ -35,7 +38,7 @@ var readOnly = &mcp.ToolAnnotations{ReadOnlyHint: true}
 func (s *service) addTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_skills",
-		Description: "List the available skills: name, when to use it, and its URI. Read a skill with read_skill before following it.",
+		Description: "List the available skills: name, when to use it, and its URI. Filter with query or group; limit/offset page results and the total count is always included. Read a skill with read_skill before following it.",
 		Annotations: readOnly,
 	}, s.listTool)
 	mcp.AddTool(srv, &mcp.Tool{
@@ -71,30 +74,95 @@ func textResult(text string) *mcp.CallToolResult {
 }
 
 func (s *service) listTool(_ context.Context, _ *mcp.CallToolRequest, in listToolInput) (*mcp.CallToolResult, any, error) {
+	if in.Limit < 0 || in.Offset < 0 {
+		return nil, nil, fmt.Errorf("limit and offset must not be negative")
+	}
 	c, err := s.catalog()
 	if err != nil {
 		return nil, nil, err
 	}
-	query := strings.ToLower(in.Query)
-	var b strings.Builder
-	n := 0
+	query := strings.ToLower(strings.TrimSpace(in.Query))
+	group := normalizeGroup(in.Group)
+	type match struct {
+		skill *Skill
+		rank  int
+	}
+	var matches []match
 	for _, skill := range c.Skills {
-		name, _ := skill.Frontmatter["name"].(string)
-		desc, _ := skill.Frontmatter["description"].(string)
-		if query != "" && !strings.Contains(strings.ToLower(name+"\n"+desc), query) {
+		if group != "" && !inGroup(skill.src.RelPath, group) {
 			continue
 		}
-		if n++; n <= listLimit {
-			fmt.Fprintf(&b, "- %s: %s\n  %s\n", name, strings.Join(strings.Fields(desc), " "), skill.URI)
+		name, _ := skill.Frontmatter["name"].(string)
+		desc, _ := skill.Frontmatter["description"].(string)
+		rank := 0
+		if query != "" {
+			nameLower := strings.ToLower(name)
+			switch {
+			case nameLower == query:
+				rank = 0
+			case strings.HasPrefix(nameLower, query):
+				rank = 1
+			case strings.Contains(nameLower, query):
+				rank = 2
+			case strings.Contains(strings.ToLower(desc), query):
+				rank = 3
+			default:
+				continue
+			}
 		}
+		// Rank non-underscore groups ahead of third-party _-prefixed collections.
+		rank = rank*2 + boolInt(strings.HasPrefix(skill.src.RelPath, "_"))
+		matches = append(matches, match{skill: skill, rank: rank})
 	}
-	switch {
-	case n == 0:
-		return textResult("No skills match."), nil, nil
-	case n > listLimit:
-		fmt.Fprintf(&b, "\n%d more skills match; pass a query to narrow the list.\n", n-listLimit)
+	slices.SortStableFunc(matches, func(a, b match) int { return a.rank - b.rank })
+	total := len(matches)
+	if total == 0 {
+		return textResult("No skills match (0 total)."), nil, nil
+	}
+	if in.Offset >= total {
+		return textResult(fmt.Sprintf("No skills at offset %d (total %d).", in.Offset, total)), nil, nil
+	}
+	limit := in.Limit
+	if limit == 0 {
+		limit = listLimit
+	}
+	end := in.Offset + limit
+	if end > total {
+		end = total
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Showing %d-%d of %d total skills.\n", in.Offset+1, end, total)
+	for _, m := range matches[in.Offset:end] {
+		name, _ := m.skill.Frontmatter["name"].(string)
+		desc, _ := m.skill.Frontmatter["description"].(string)
+		fmt.Fprintf(&b, "- %s: %s\n  %s\n", name, strings.Join(strings.Fields(desc), " "), m.skill.URI)
+	}
+	if end < total {
+		fmt.Fprintf(&b, "\n%d more skills match; pass offset=%d for the next page or raise limit.\n", total-end, end)
 	}
 	return textResult(b.String()), nil, nil
+}
+
+func normalizeGroup(group string) string {
+	group = strings.TrimSpace(group)
+	group = strings.TrimPrefix(group, "skill://")
+	group = strings.TrimSuffix(group, "/*")
+	group = strings.TrimSuffix(group, "/")
+	if group == "*" {
+		return ""
+	}
+	return group
+}
+
+func inGroup(path, group string) bool {
+	return path == group || strings.HasPrefix(path, group+"/")
+}
+
+func boolInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
 }
 
 func (s *service) readTool(_ context.Context, _ *mcp.CallToolRequest, in readToolInput) (*mcp.CallToolResult, any, error) {

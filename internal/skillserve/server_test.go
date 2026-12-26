@@ -236,3 +236,76 @@ func TestServer_HidesToolsFromClientsWithTheExtension(t *testing.T) {
 		t.Errorf("tools = %d, want none: the client loads skills natively", len(res.Tools))
 	}
 }
+
+func TestServer_ListSkillsGroupFilterAndPagination(t *testing.T) {
+	src := t.TempDir()
+	for _, path := range []string{
+		"vstack/write-like-me",
+		"vstack/other",
+		"_hookdeck/skill",
+		"solo",
+	} {
+		name := filepath.Base(path)
+		writeFile(t, filepath.Join(src, path, "SKILL.md"), skillMD(name))
+	}
+	cs := connect(t, src)
+
+	for _, group := range []string{"vstack", "skill://vstack/*"} {
+		list, _ := callTool(t, cs, "list_skills", map[string]any{"group": group})
+		if !strings.Contains(list, "skill://vstack/write-like-me/SKILL.md") ||
+			!strings.Contains(list, "skill://vstack/other/SKILL.md") ||
+			strings.Contains(list, "skill://_hookdeck/") || strings.Contains(list, "skill://solo/") {
+			t.Errorf("list_skills group=%q:\n%s", group, list)
+		}
+		if !strings.Contains(list, "of 2 total skills") {
+			t.Errorf("list_skills group=%q missing total count:\n%s", group, list)
+		}
+	}
+
+	first, _ := callTool(t, cs, "list_skills", map[string]any{"limit": 2})
+	if !strings.Contains(first, "Showing 1-2 of 4 total skills") ||
+		!strings.Contains(first, "skill://solo/SKILL.md") || !strings.Contains(first, "skill://vstack/other/SKILL.md") ||
+		strings.Contains(first, "skill://vstack/write-like-me/SKILL.md") {
+		t.Errorf("first page:\n%s", first)
+	}
+	second, _ := callTool(t, cs, "list_skills", map[string]any{"limit": 2, "offset": 2})
+	if !strings.Contains(second, "Showing 3-4 of 4 total skills") ||
+		!strings.Contains(second, "skill://vstack/write-like-me/SKILL.md") ||
+		strings.Contains(second, "skill://solo/SKILL.md") || strings.Contains(second, "more skills match") {
+		t.Errorf("second page:\n%s", second)
+	}
+}
+
+func TestServer_ListSkillsRanksUserSkillsAndExactNames(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "_dzhng/tool/SKILL.md"), skillMD("tool"))
+	writeFile(t, filepath.Join(src, "_hookdeck/helper/SKILL.md"), skillMD("helper"))
+	writeFile(t, filepath.Join(src, "vstack/write-like-me/SKILL.md"), skillMD("write-like-me"))
+	writeFile(t, filepath.Join(src, "local/SKILL.md"), skillMD("local"))
+	cs := connect(t, src)
+
+	list, _ := callTool(t, cs, "list_skills", map[string]any{})
+	userIdx := strings.Index(list, "skill://vstack/write-like-me/SKILL.md")
+	localIdx := strings.Index(list, "skill://local/SKILL.md")
+	thirdIdx := strings.Index(list, "skill://_dzhng/tool/SKILL.md")
+	if userIdx < 0 || localIdx < 0 || thirdIdx < 0 || userIdx > thirdIdx || localIdx > thirdIdx {
+		t.Errorf("non-underscore skills should precede third-party groups:\n%s", list)
+	}
+
+	src2 := t.TempDir()
+	desc := func(name, description string) string {
+		return "---\nname: " + name + "\ndescription: " + description + "\n---\n# " + name + "\n"
+	}
+	writeFile(t, filepath.Join(src2, "adesc/SKILL.md"), desc("adesc", "Use when target appears in the description"))
+	writeFile(t, filepath.Join(src2, "target-extra/SKILL.md"), desc("target-extra", "Unrelated"))
+	writeFile(t, filepath.Join(src2, "target/SKILL.md"), desc("target", "Unrelated"))
+	cs2 := connect(t, src2)
+
+	hits, _ := callTool(t, cs2, "list_skills", map[string]any{"query": "target"})
+	exactIdx := strings.Index(hits, "skill://target/SKILL.md")
+	prefixIdx := strings.Index(hits, "skill://target-extra/SKILL.md")
+	descIdx := strings.Index(hits, "skill://adesc/SKILL.md")
+	if exactIdx < 0 || prefixIdx < 0 || descIdx < 0 || exactIdx > prefixIdx || prefixIdx > descIdx {
+		t.Errorf("query should rank exact name, then prefix, then description:\n%s", hits)
+	}
+}
