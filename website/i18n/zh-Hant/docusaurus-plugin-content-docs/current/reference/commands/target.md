@@ -98,7 +98,7 @@ skillshare target remove cursor --force   # source 資料夾已經永久消失
 
 如果第 2 步無法複製某個 skill，連結和該 target 都會保留，指令會以錯誤結束。使用 `--all` 時，沒有失敗的 target 仍會被移除。
 
-如果 source 資料夾，或用 [`link`](/docs/reference/commands/link) 加入的資料夾無法使用（例如所在的磁碟沒有連接），就無法複製回其中的 skill。連結到它的 target 會保留連結和設定，指令會以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製這些 skill 的情況下移除連結和該 target。
+如果 source 資料夾，或用 [`link`](/docs/reference/commands/link) 加入的資料夾無法使用或是空的（例如所在的磁碟沒有連接），就無法複製回其中的 skill。連結到它的 target 會保留連結和設定，指令會以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製這些 skill 的情況下移除連結和該 target。在 symlink 模式下，如果空的 source 資料夾和 `config.yaml` 在同一個資料夾（`init` 預設建立的位置），只表示還沒有 skill，因此會照常移除該 target。
 
 如果還有其他 target 寫入同一個 skills 資料夾（例如 `codex` 和 `universal` 都用 `~/.agents/skills`），會略過第 2 步：skills 仍為那個 target 保持連結，只有被移除的 target 從設定中拿掉。
 
@@ -322,7 +322,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | 移除所有 targets |
 | `--dry-run, -n` | 預覽而不做任何變更 |
-| `--force, -f` | 即使 source 資料夾無法使用也移除該 target；不會複製回其中的 skill |
+| `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill |
 
 ### target list
 

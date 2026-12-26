@@ -372,6 +372,56 @@ func TestUnavailableSources(t *testing.T) {
 
 // A linked folder that is there but cannot be read fails the copy, which removes
 // nothing; reporting it as missing would suggest a force that fails as well.
+// The mount point of a drive that is not connected can stay behind as an empty
+// folder. Without the drive's skills it counts as missing, and is not copied.
+func TestUnavailableSources_EmptyLinkedFolder(t *testing.T) {
+	for _, mode := range []string{"merge", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target, drive := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "drive")
+			linked := filepath.Join(source, "_drive")
+			writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+			writeDetachFile(t, filepath.Join(root, "notes.md"), "notes")
+			links := map[string]string{linked: drive, filepath.Join(source, "notes.md"): filepath.Join(root, "notes.md"), target: source}
+			if mode == "merge" {
+				delete(links, target)
+				if err := os.Mkdir(target, 0755); err != nil {
+					t.Fatal(err)
+				}
+				links[filepath.Join(target, "alpha")] = filepath.Join(source, "alpha")
+				links[filepath.Join(target, "_drive")] = linked
+			}
+			if err := os.Mkdir(drive, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for path, dest := range links {
+				if err := os.Symlink(dest, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if got := UnavailableSources(target, source); !slices.Equal(got, []string{linked}) {
+				t.Errorf("got %v, want the empty folder", got)
+			}
+			var err error
+			if mode == "symlink" {
+				err = RestoreFolderLink(target, source)
+			} else {
+				_, err = DetachSkillsTarget(target, DetachOptions{Source: source})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(filepath.Join(target, "_drive")); !os.IsNotExist(err) {
+				t.Errorf("the empty folder was copied: %v", err)
+			}
+			if got, _ := os.ReadFile(filepath.Join(target, "alpha", "SKILL.md")); string(got) != "alpha" {
+				t.Errorf("alpha was not copied back: %q", got)
+			}
+		})
+	}
+}
+
 func TestUnavailableSources_UnreadableLinkedFolder(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs folder permissions")

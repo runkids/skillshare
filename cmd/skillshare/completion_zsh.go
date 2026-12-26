@@ -459,8 +459,8 @@ _skillshare() {
                         '*--scan[Also add Git checkouts below this folder]:folder:_directories' \
                         '--machine-local[Save a new project on this machine only]' \
                         '--shared[Save in config.yaml, or also remove its copy]' \
-                        '--force[Edit, remove: also remove links whose source is not available]' \
-                        '-f[Edit, remove: also remove links whose source is not available]' \
+                        '--force[Edit, remove: also remove links whose source is not available or empty]' \
+                        '-f[Edit, remove: also remove links whose source is not available or empty]' \
                         '--sync[Sync after add or edit]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
@@ -503,8 +503,8 @@ _skillshare() {
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \
                         '-a[With remove: remove all targets]' \
-                        '--force[With remove: remove even when the source folder is not available]' \
-                        '-f[With remove: remove even when the source folder is not available]' \
+                        '--force[With remove: remove even when the source folder is not available or empty]' \
+                        '-f[With remove: remove even when the source folder is not available or empty]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         $global_flags \

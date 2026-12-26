@@ -43,7 +43,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations) が `machine-local` でも `config.yaml` に保存します。remove: このマシンが上書きしている project の `config.yaml` 側のコピーも削除します |
 | `--sync` | add, edit | 保存してから、この project の Skill、Agent、extras を sync します。force はオフです |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 書き込みや確認なしでプレビューします |
-| `--force`, `-f` | edit, remove | source フォルダーを利用できない場合でも、merge モードの Skill リンクを削除します（その Skill はコピーし直されません） |
+| `--force`, `-f` | edit, remove | source フォルダーを利用できない、または空の場合でも、merge モードの Skill リンクを削除します（その Skill はコピーし直されません） |
 | `--yes` | remove, share | 確認をスキップします。プレビュー以外で JSON 出力と一緒に削除するときは必須です。share は、`config.yaml` に同じ project の異なる設定があるときだけ確認します |
 | `--json` | all | 構造化出力。プロセスの終了コードも確認してください |
 | `--global`, `-g` | all | global スコープを明示します（このコマンドのデフォルトでもあります） |
@@ -111,7 +111,7 @@ skillshare project remove shop-web --yes --json
 
 削除では、project を外す前に Skill を切り離します。フォルダー全体のリンクは削除され、merge モードのリンクは Source の内容が存在する限りローカルコピーになり、copy モードのファイルは残してマニフェストだけを削除します。存続している有効な Target がまだ所有するパスは残されます。
 
-merge モードでは、ドライブが接続されていないなどの理由で source フォルダー、または [`link`](/docs/reference/commands/link) で追加したフォルダーを利用できない場合、その Skill をコピーし直すことはできません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと project を削除してください。
+merge モードでは、ドライブが接続されていないなどの理由で source フォルダー、または [`link`](/docs/reference/commands/link) で追加したフォルダーを利用できない、または空の場合、その Skill をコピーし直すことはできません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと project を削除してください。
 
 削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
 
