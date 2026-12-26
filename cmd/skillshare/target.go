@@ -393,7 +393,9 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error)
 		return "unlinked and restored", nil
 	case unlinkSkillLinks:
 		// Remove manifest if present (merge/copy mode)
-		sync.RemoveManifest(sc.Path) //nolint:errcheck
+		if err := sync.RemoveManifest(sc.Path); err != nil {
+			return "", fmt.Errorf("failed to remove target manifest: %w", err)
+		}
 		if err := unlinkMergeMode(sc.Path, sourcePath); err != nil {
 			return "", err
 		}
@@ -478,6 +480,7 @@ func targetRemove(args []string) error {
 	}
 	var warnings []string
 	removed := 0
+	failed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		// Another target writing the same folder (codex and universal) still owns its links.
@@ -491,6 +494,7 @@ func targetRemove(args []string) error {
 			switch {
 			case err != nil:
 				ui.Row(ui.MarkFail, targetName, err.Error(), width)
+				failed++
 				continue
 			case done != "":
 				ui.Row(ui.MarkOK, targetName, done, width)
@@ -515,8 +519,10 @@ func targetRemove(args []string) error {
 		removed++
 	}
 
-	if err := cfg.Save(); err != nil {
-		return err
+	if removed > 0 {
+		if err := cfg.Save(); err != nil {
+			return err
+		}
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
@@ -524,6 +530,9 @@ func targetRemove(args []string) error {
 	if removed > 0 {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
+	}
+	if failed > 0 {
+		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
 	}
 	return nil
 }
@@ -623,7 +632,9 @@ func unlinkMergeMode(targetPath, sourcePath string) error {
 		}
 
 		// Remove symlink and copy the skill back if source still exists
-		os.Remove(skillPath)
+		if err := os.Remove(skillPath); err != nil {
+			return fmt.Errorf("failed to remove symlink %s: %w", entry.Name(), err)
+		}
 		if _, statErr := os.Stat(absLink); statErr == nil {
 			if err := copyDir(absLink, skillPath); err != nil {
 				return fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
@@ -718,11 +729,12 @@ func targetInfo(name string, args []string) error {
 	// Apply filter updates if any
 	if filterOpts.hasUpdates() {
 		start := time.Now()
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := target.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -750,6 +762,7 @@ func targetInfo(name string, args []string) error {
 			ac := target.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -769,7 +782,7 @@ func targetInfo(name string, args []string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{
