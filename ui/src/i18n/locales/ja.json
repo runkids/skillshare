@@ -516,6 +516,7 @@
   "doctor.check.tracked_repos": "追跡リポジトリ",
   "doctor.check.git_status": "Git ステータス",
   "doctor.check.skill_integrity": "スキル整合性",
+  "doctor.check.lockfile": "ロックファイル",
   "doctor.check.skill_targets_field": "ターゲット参照",
   "doctor.check.skill_version": "スキルバージョン",
   "doctor.check.skillignore": "Skillignore",

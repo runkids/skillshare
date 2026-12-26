@@ -503,6 +503,7 @@
   "doctor.check.tracked_repos": "Repositórios Rastreados",
   "doctor.check.git_status": "Status do Git",
   "doctor.check.skill_integrity": "Integridade das Skills",
+  "doctor.check.lockfile": "Lockfile",
   "doctor.check.skill_targets_field": "Referências de Destino",
   "doctor.check.skill_version": "Versão da Skill",
   "doctor.check.skillignore": "Skillignore",

@@ -618,6 +618,7 @@
   "doctor.check.git_status": "Git Status",
   "doctor.check.skills_validity": "Skill Files",
   "doctor.check.skill_integrity": "Skill Integrity",
+  "doctor.check.lockfile": "Lockfile",
   "doctor.check.skill_targets_field": "Target References",
   "doctor.check.targets": "Targets",
   "doctor.check.sync_drift": "Sync Status",

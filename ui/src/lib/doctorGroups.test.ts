@@ -45,6 +45,10 @@ it('shows a running check under every filter and info under pass', () => {
   expect(matchesDoctorFilter('warning', 'error')).toBe(false);
 });
 
+it('files a broken project lockfile under skills', () => {
+  expect(doctorCategory('lockfile')).toBe('skills');
+});
+
 it('files a check the dashboard does not know under other, and agent targets under targets', () => {
   expect([doctorCategory('agent_target_claude'), doctorCategory('new_check')]).toEqual([
     'targets',

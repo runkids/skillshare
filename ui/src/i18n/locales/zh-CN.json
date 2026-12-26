@@ -516,6 +516,7 @@
   "doctor.check.tracked_repos": "跟踪的仓库",
   "doctor.check.git_status": "Git 状态",
   "doctor.check.skill_integrity": "Skill 完整性",
+  "doctor.check.lockfile": "锁定文件",
   "doctor.check.skill_targets_field": "目标引用",
   "doctor.check.skill_version": "Skill 版本",
   "doctor.check.skillignore": "Skillignore",

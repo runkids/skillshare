@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/check"
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -128,6 +129,16 @@ func checkTrackedRepo(sourceDir, name string, parseOpts install.ParseOptions) re
 	return repoCheckResult{Name: out.Name, Status: out.Status, Behind: out.Behind, Message: out.Message}
 }
 
+// checkInstallRecords reports install records or a project lockfile that cannot
+// be read, as the check command does before it checks anything.
+func checkInstallRecords(sourceDir, projectRoot string) error {
+	if err := install.CheckMetadata(sourceDir); err != nil || projectRoot == "" {
+		return err
+	}
+	_, err := install.LoadLock(projectdir.Resolve(projectRoot))
+	return err
+}
+
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
@@ -137,7 +148,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	parseOpts := s.parseOpts()
 	s.mu.RUnlock()
 
-	if err := install.CheckMetadata(sourceDir); err != nil {
+	if err := checkInstallRecords(sourceDir, projectRoot); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
