@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -11,8 +12,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/projects"
 	"skillshare/internal/testutil"
 )
 
@@ -679,4 +683,148 @@ func TestInstallProject_KeepsTheSkillsOfAnOldRegistry(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInstallProject_ConcurrentRecords(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "project")
+	names := []string{"alpha", "beta"}
+	start := make(chan struct{})
+	results := make(chan *testutil.Result, 2)
+	for _, name := range names {
+		writeSkill(t, root, name, name, "Notes")
+	}
+	sb.RunCLIInDir(root, "init", "-p", "--targets", "claude").AssertSuccess(t)
+	for _, name := range names {
+		go func() {
+			<-start
+			results <- sb.RunCLIInDir(root, "install", "./"+name, "-p", "--json")
+		}()
+	}
+	close(start)
+	a, b := <-results, <-results
+	a.AssertSuccess(t)
+	b.AssertSuccess(t)
+	dir := filepath.Join(root, ".skillshare")
+	records := map[string]string{
+		"metadata": sb.ReadFile(filepath.Join(dir, "skills", install.MetadataFileName)),
+		"config":   sb.ReadFile(filepath.Join(dir, "config.yaml")),
+	}
+	for _, cmd := range []string{"list", "check"} {
+		result := sb.RunCLIInDir(root, cmd, "-p", "--json")
+		result.AssertSuccess(t)
+		records[cmd] = result.Stdout
+	}
+	ignore := sb.ReadFile(filepath.Join(dir, ".gitignore"))
+	for _, name := range names {
+		for view, content := range records {
+			if !strings.Contains(content, "./"+name) {
+				t.Errorf("%s missing source ./%s: %s", view, name, content)
+			}
+		}
+		if !strings.Contains(ignore, "skills/"+name+"/") {
+			t.Errorf("missing %s in %s", name, ignore)
+		}
+	}
+}
+
+func TestInstallProject_WaitsForConfigLock(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		dryRun bool
+	}{
+		{"install", false},
+		{"dry run regenerates ignored config", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			writeSkill(t, root, "alpha", "alpha", "Notes")
+			args := []string{"install", "./alpha", "-p", "--json"}
+			blockedPath := filepath.Join(root, ".skillshare", "skills", "alpha")
+			path := config.ProjectConfigPath(root)
+			if tc.dryRun {
+				args = append(args, "--dry-run")
+				blockedPath = path
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			release, err := projects.LockConfig(context.Background(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			done := make(chan *testutil.Result, 1)
+			go func() { done <- sb.RunCLIInDir(root, args...) }()
+			select {
+			case result := <-done:
+				t.Fatalf("install exited while locked: %+v", result)
+			case <-time.After(150 * time.Millisecond):
+			}
+			if sb.FileExists(blockedPath) {
+				t.Errorf("created %s while locked", blockedPath)
+			}
+			release()
+			(<-done).AssertSuccess(t)
+		})
+	}
+}
+
+// A preview that writes nothing answers at once and leaves no lock behind.
+func TestInstallProject_PreviewDoesNotTakeTheLock(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		init bool
+		want string
+	}{
+		{"project", true, "nothing was written"},
+		{"folder without a project", false, "project not initialized"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			state := filepath.Join(sb.Root, "state")
+			t.Setenv("XDG_STATE_HOME", state)
+			root := filepath.Join(sb.Root, "folder")
+			if tc.init {
+				root = sb.SetupProjectDir("claude")
+			}
+			writeSkill(t, root, "alpha", "alpha", "Notes")
+
+			result := sb.RunCLIInDir(root, "install", "./alpha", "-p", "--dry-run")
+
+			result.AssertAnyOutputContains(t, tc.want)
+			if sb.FileExists(filepath.Join(state, "skillshare", "projects")) {
+				t.Error("the preview took the lock")
+			}
+		})
+	}
+}
+
+// A CI user often has no home folder it can write, where the lock would live.
+func TestInstallProject_WorksWithoutAPlaceForTheLock(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeSkill(t, root, "alpha", "alpha", "Notes")
+	blocked := filepath.Join(sb.Root, "blocked")
+	sb.WriteFile(blocked, "")
+	t.Setenv("XDG_STATE_HOME", blocked)
+
+	installed := sb.RunCLIInDir(root, "install", "./alpha", "-p", "--json")
+	installed.AssertSuccess(t)
+	var out struct{ Skills, Warnings []string }
+	if err := json.Unmarshal([]byte(installed.Stdout), &out); err != nil || len(out.Skills) != 1 ||
+		len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "not protected from another install") {
+		t.Errorf("--json = %s, %v, want alpha and a warning", installed.Stdout, err)
+	}
+	frozen := sb.RunCLIInDir(root, "install", "-p", "--frozen")
+	frozen.AssertSuccess(t)
+	frozen.AssertAnyOutputContains(t, "not protected from another install")
 }
