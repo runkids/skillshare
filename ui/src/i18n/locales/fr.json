@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "Délier",
   "sourceLinks.unlinkTitle": "Délier {name} ?",
   "sourceLinks.unlinked": "{name} délié",
-  "sourceLinks.metadataWarning": "Le lien a été supprimé, mais son enregistrement de dépôt suivi peut subsister. Consultez le journal des opérations avant de réinstaller.",
+  "sourceLinks.metadataWarning": "Le lien a été supprimé, mais ses enregistrements d’installation peuvent subsister. Consultez le journal des opérations avant de réinstaller.",
   "sourceLinks.title": "Lier un dossier",
   "sourceLinks.description": "Liez un dossier de cet ordinateur à la source des skills.",
   "sourceLinks.path": "Chemin du dossier",

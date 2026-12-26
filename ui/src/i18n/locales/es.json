@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "Desenlazar",
   "sourceLinks.unlinkTitle": "¿Desenlazar {name}?",
   "sourceLinks.unlinked": "{name} desenlazado",
-  "sourceLinks.metadataWarning": "Se eliminó el enlace, pero puede que el registro del repositorio seguido permanezca. Revisa el registro de operaciones antes de volver a instalar.",
+  "sourceLinks.metadataWarning": "Se eliminó el enlace, pero puede que sus registros de instalación permanezcan. Revisa el registro de operaciones antes de volver a instalar.",
   "sourceLinks.title": "Enlazar carpeta",
   "sourceLinks.description": "Enlaza una carpeta de este equipo con la fuente de skills.",
   "sourceLinks.path": "Ruta de la carpeta",
