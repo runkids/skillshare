@@ -124,6 +124,30 @@ func TestMoveToTrashSameSecond(t *testing.T) {
 	})
 }
 
+// List skips the skills trash's reserved agents folder, which a skill group
+// can also be named.
+func TestMoveToTrashSameSecondInAgentsGroup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		src := filepath.Join(root, "notes")
+		for _, version := range []string{"first", "second"} {
+			if err := os.Mkdir(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(version), 0644); err != nil {
+				t.Fatal(err)
+			}
+			path, err := MoveToTrash(src, "agents/notes", filepath.Join(root, "trash"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(path, "SKILL.md")); err != nil || string(data) != version {
+				t.Fatalf("trashed %s = %q, err = %v", version, data, err)
+			}
+		}
+	})
+}
+
 func TestCopyToTrashSameSecond(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		base := filepath.Join(t.TempDir(), "trash")
