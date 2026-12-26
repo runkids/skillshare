@@ -128,6 +128,8 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	name = res.Name
+	args["name"] = name
 	var warning string
 	if res.Store != nil {
 		s.skillsStore = res.Store

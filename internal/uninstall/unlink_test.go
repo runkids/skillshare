@@ -46,20 +46,20 @@ func TestUnlink_MetadataAndReload(t *testing.T) {
 // Records are kept under the name on disk, which may spell an accent in
 // another Unicode form than the name given.
 func TestUnlink_ForgetsRecordsUnderTheStoredName(t *testing.T) {
-	const composed, decomposed = "caf\u00e9", "cafe\u0301"
+	const composed, decomposed = "_caf\u00e9", "_cafe\u0301"
 	f := newFixture(t)
 	if _, err := sourcelink.Create(f.source, nil, t.TempDir(), decomposed); err != nil {
 		t.Fatal(err)
 	}
-	f.opts.Store.Set(decomposed+"/notes", &install.MetadataEntry{Source: "vendor"})
+	f.opts.Store.Set(decomposed, &install.MetadataEntry{Source: "vendor", Tracked: true})
 	if err := f.opts.Store.Save(f.source); err != nil {
 		t.Fatal(err)
 	}
 	result, err := Unlink(f.source, f.opts.TrashDir, composed)
-	if err != nil || result.Name != decomposed || result.Store.Has(decomposed+"/notes") {
+	if err != nil || result.Name != decomposed || result.Store.Has(decomposed) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
-	if trash.FindByName(f.opts.TrashDir, result.Name) == nil {
-		t.Fatal("the reported name does not find the trashed link")
+	if trash.FindByName(f.opts.TrashDir, composed) == nil {
+		t.Fatal("the name as typed does not find the trashed link")
 	}
 }

@@ -226,6 +226,7 @@ func cmdUnlink(args []string) error {
 		return fmt.Errorf("cannot unlink %s: %w", name, err)
 	}
 	name = res.Name
+	opArgs["name"] = name
 	status := "ok"
 	if res.MetadataErr != nil {
 		status = "partial"

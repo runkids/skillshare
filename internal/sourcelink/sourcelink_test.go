@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"skillshare/internal/trash"
 	"skillshare/internal/utils"
@@ -142,18 +143,24 @@ func TestRemoveRefusesInvalidTarget(t *testing.T) {
 // the same rule on any.
 func TestFindEntry(t *testing.T) {
 	const composed, decomposed = "caf\u00e9", "cafe\u0301"
-	for _, tc := range []struct{ name, stored, asked, want string }{
-		{"exact", "box", "box", "box"},
-		{"wrong case", "box", "BOX", ""},
-		{"other Unicode form", decomposed, composed, decomposed},
-		{"other Unicode form, wrong case", decomposed, "CAF\u00c9", ""},
+	for _, tc := range []struct {
+		name        string
+		stored      []string
+		asked, want string
+	}{
+		{"exact", []string{"box"}, "box", "box"},
+		{"wrong case", []string{"box"}, "BOX", ""},
+		{"other Unicode form", []string{decomposed}, composed, decomposed},
+		{"other Unicode form, wrong case", []string{decomposed}, "CAF\u00c9", ""},
+		{"both Unicode forms", []string{decomposed, composed}, decomposed, decomposed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if err := os.Mkdir(filepath.Join(dir, tc.stored), 0o755); err != nil {
-				t.Fatal(err)
+			// Built in memory: macOS cannot hold both forms in one folder.
+			folder := fstest.MapFS{}
+			for _, name := range tc.stored {
+				folder[name] = &fstest.MapFile{Mode: os.ModeDir | 0o755}
 			}
-			entries, err := os.ReadDir(dir)
+			entries, err := folder.ReadDir(".")
 			if err != nil {
 				t.Fatal(err)
 			}

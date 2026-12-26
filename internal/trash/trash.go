@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"skillshare/internal/config"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcefs"
@@ -469,11 +471,18 @@ func TotalSize(trashBase string) int64 {
 
 // FindByName returns the most recent trashed item matching the given skill name.
 // Returns nil if not found.
+// A name in another Unicode form matches when no entry has the exact one: unlink
+// takes either form and trashes the link under the form on disk.
 func FindByName(trashBase, name string) *TrashEntry {
 	items := List(trashBase)
 	for i := range items {
 		if items[i].Name == name {
 			return &items[i] // List is sorted newest-first
+		}
+	}
+	for i := range items {
+		if norm.NFC.String(items[i].Name) == norm.NFC.String(name) {
+			return &items[i]
 		}
 	}
 	return nil
