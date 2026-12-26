@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Folders, Plug, RefreshCw, Webhook } from 'lucide-react';
 import { hooksApi, type HookInventory } from '../api/hooks';
-import { api, type ProjectList, type ProjectResource } from '../api/client';
+import { api, ApiError, type ProjectList, type ProjectResource } from '../api/client';
 import { mcpApi, mcpTargets } from '../api/mcp';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -146,6 +146,7 @@ function ProjectEditor({
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [sourceUnavailable, setSourceUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -221,6 +222,7 @@ function ProjectEditor({
         project,
         { mcp: Boolean(mcpEntry), hooks: Boolean(hooksEntry) },
         alsoShared,
+        sourceUnavailable,
       );
       refresh();
       if (sharedStays) {
@@ -233,7 +235,8 @@ function ProjectEditor({
       toast(t('projects.removed', { name: project.name }), 'success');
       void navigate('/projects');
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (e instanceof ApiError && e.code === 'source_unavailable') setSourceUnavailable(true);
+      else toast((e as Error).message, 'error');
       setBusy(false);
     }
   };
@@ -310,7 +313,13 @@ function ProjectEditor({
                 {t('analyze.open')}
               </Link>
             )}
-            <Button variant="ghost" onClick={() => setRemoving(true)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSourceUnavailable(false);
+                setRemoving(true);
+              }}
+            >
               {t('projects.remove')}
             </Button>
             {!OTHER_TABS.includes(tab) && (
@@ -463,6 +472,7 @@ function ProjectEditor({
           project={project}
           keeps={{ mcp: Boolean(mcpEntry), hooks: Boolean(hooksEntry) }}
           loading={busy}
+          unavailable={sourceUnavailable}
           onCancel={() => setRemoving(false)}
           onConfirm={(alsoShared) => void remove(alsoShared)}
         />

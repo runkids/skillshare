@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "Hapus deklarasi MCP dan hook bersama proyek ini dari config.yaml. File Anda sendiri tetap disimpan.",
   "projects.removed": "{name} dihapus.",
   "projects.removeLocalMessage": "Hapus proyek ini dari mesin ini. Tautan skill dilepas, dan file serta agent Anda tetap ada.",
+  "projects.removeSourceUnavailable": "skillshare tidak dapat mengakses sumber skill Anda, jadi skill tidak bisa disalin kembali ke proyek ini. Jika sumbernya ada di drive atau folder jaringan, sambungkan lalu coba lagi. “{action}” menghapus tautan, dan {name} tidak lagi memiliki skill ini.",
   "projects.removeKeeps.mcp": "Pengaturan MCP-nya tetap di config.yaml, jadi Proyek masih menampilkannya. Hapus lagi untuk menghapusnya.",
   "projects.removeKeeps.hooks": "Pengaturan hook-nya tetap di config.yaml, jadi Proyek masih menampilkannya. Hapus lagi untuk menghapusnya.",
   "projects.removeKeeps.both": "Pengaturan MCP dan hook-nya tetap di config.yaml, jadi Proyek masih menampilkannya. Hapus lagi untuk menghapusnya.",

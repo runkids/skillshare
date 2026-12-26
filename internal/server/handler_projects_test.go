@@ -775,3 +775,34 @@ func TestConvertProject_NamesTheFolderAnotherTargetKeeps(t *testing.T) {
 		t.Errorf("%d %s", rr.Code, rr.Body)
 	}
 }
+
+func TestRemoveProject_SourceNotAvailable(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	root := filepath.Join(filepath.Dir(src), "app")
+	addProject(t, s, root)
+	link := filepath.Join(root, ".claude", "skills", "alpha")
+	if err := os.MkdirAll(filepath.Dir(link), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(src, "alpha"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(src, src+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := projectRequest(t, s, http.MethodDelete, "/api/projects?root="+root, "")
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), `"source_unavailable"`) {
+		t.Fatalf("want 409 source_unavailable, got %d %s", rr.Code, rr.Body)
+	}
+	if _, ok := s.cfg.Projects[root]; !ok {
+		t.Fatal("a refused removal dropped the project")
+	}
+	if rr := projectRequest(t, s, http.MethodDelete, "/api/projects?force=true&root="+root, ""); rr.Code != http.StatusOK {
+		t.Fatalf("with force: %d %s", rr.Code, rr.Body)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left the link: %v", err)
+	}
+}

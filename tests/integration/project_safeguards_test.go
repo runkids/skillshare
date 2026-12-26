@@ -574,3 +574,61 @@ func TestProject_RemovePromptDoesNotHoldLock(t *testing.T) {
 		})
 	}
 }
+
+func TestProject_SourceNotAvailable(t *testing.T) {
+	for _, change := range [][]string{
+		{"remove", "app", "--yes"},
+		{"edit", "app", "--target", "cursor"},
+		{"edit", "app", "--no-skills"},
+	} {
+		t.Run(strings.Join(change, " "), func(t *testing.T) {
+			sb, root := projectFixture(t)
+			sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+			sb.RunCLI("project", "add", root, "--target", "claude,cursor", "--sync").AssertSuccess(t)
+			if err := os.Rename(sb.SourcePath, sb.SourcePath+"-unmounted"); err != nil {
+				t.Fatal(err)
+			}
+			before, config := projectTree(t, root), sb.ReadFile(sb.ConfigPath)
+			args := append([]string{"project"}, change...)
+
+			for _, extra := range [][]string{{"--dry-run"}, nil, {"--json"}} {
+				result := sb.RunCLI(append(args, extra...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "use --force to remove the links anyway")
+			}
+			if got := projectTree(t, root); !reflect.DeepEqual(got, before) {
+				t.Errorf("a refused change touched the project: %v", got)
+			}
+			if got := sb.ReadFile(sb.ConfigPath); got != config {
+				t.Errorf("a refused change was saved:\n%s", got)
+			}
+
+			result := sb.RunCLI(append(args, "--force")...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "no skills are copied back")
+			if _, err := os.Lstat(filepath.Join(root, ".claude", "skills", "alpha")); !os.IsNotExist(err) {
+				t.Errorf("--force left the link: %v", err)
+			}
+		})
+	}
+}
+
+func TestProject_RefusedRemovalDoesNotAsk(t *testing.T) {
+	sb, root := projectFixture(t)
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.RunCLI("project", "add", root, "--target", "claude", "--sync").AssertSuccess(t)
+	if err := os.Rename(sb.SourcePath, sb.SourcePath+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIWithInput("y\n", "project", "remove", "app")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "use --force to remove the links anyway")
+	result.AssertOutputNotContains(t, "Remove project")
+}
+
+func TestProject_ForceOnlyForEditAndRemove(t *testing.T) {
+	sb, root := projectFixture(t)
+	result := sb.RunCLI("project", "add", root, "--target", "claude", "--force")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "--force requires project edit or remove")
+}

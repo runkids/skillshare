@@ -82,6 +82,7 @@ export extern "skillshare project" [
     --scan: path
     --machine-local
     --shared
+    --force(-f)
     --sync
     --dry-run(-n)
     --yes

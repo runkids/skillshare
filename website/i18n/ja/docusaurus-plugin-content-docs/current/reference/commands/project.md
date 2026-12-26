@@ -20,7 +20,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add` には既存のフォルダーと 1 つ以上の Target が必要です。その他のコマンドは、有効な project 名（カスタム名またはフォルダーのベース名）か、そのルートパスを受け付けます。ルートを明示的に指定するには、相対パスの先頭に `./` または `../` を付けてください。プレフィックスのないトークンが、ある project の名前と別の project のルートの両方に一致する場合、コマンドはどちらかを選ばず両方の候補を報告します。シンボリックリンクのエイリアスは別の登録として扱われます。
@@ -43,6 +43,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations) が `machine-local` でも `config.yaml` に保存します。remove: このマシンが上書きしている project の `config.yaml` 側のコピーも削除します |
 | `--sync` | add, edit | 保存してから、この project の Skill、Agent、extras を sync します。force はオフです |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 書き込みや確認なしでプレビューします |
+| `--force`, `-f` | edit, remove | source フォルダーを利用できない場合でも、merge モードの Skill リンクを削除します（Skill はコピーし直されません） |
 | `--yes` | remove, share | 確認をスキップします。プレビュー以外で JSON 出力と一緒に削除するときは必須です。share は、`config.yaml` に同じ project の異なる設定があるときだけ確認します |
 | `--json` | all | 構造化出力。プロセスの終了コードも確認してください |
 | `--global`, `-g` | all | global スコープを明示します（このコマンドのデフォルトでもあります） |
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 削除は project が保存されている場所から行われます。`config.yaml` から project を削除すると、その設定ファイルを使うすべてのマシンから削除され、確認メッセージにもその旨が表示されます。このマシンが `config.yaml` の project を上書きしている場合、削除はこのマシンのコピーだけを消します。`config.yaml` 側のバージョンが再び適用され、JSON の結果は `remaining` に報告します。`--shared` を付けると両方を削除します。
 
 削除では、project を外す前に Skill を切り離します。フォルダー全体のリンクは削除され、merge モードのリンクは Source の内容が存在する限りローカルコピーになり、copy モードのファイルは残してマニフェストだけを削除します。存続している有効な Target がまだ所有するパスは残されます。
+
+merge モードでは、ドライブが接続されていないなどの理由で source フォルダーを利用できない場合、コピーし直せるものがありません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、Skill をコピーせずにリンクと project を削除してください。
 
 削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
 

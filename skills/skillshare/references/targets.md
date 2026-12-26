@@ -346,7 +346,10 @@ Project add can be repeated with identical settings: it returns unchanged and
 still honors `--sync`. Different settings require `project edit`. Edits detach
 dropped skill paths, preserving paths owned by surviving enabled targets and
 all agent files. Partial failures report completed detach work and whether the
-registration was saved. CLI and dashboard project mutations share a config
+registration was saved. Merge-mode links into a source folder that is not available
+(such as an unmounted drive) cannot be copied back, so `project remove` and an edit that
+drops them change nothing and fail: ask the user before adding `--force`, which removes
+the links without copying any skill back. CLI and dashboard project mutations share a config
 lock and reload after acquisition; other config writers remain outside it.
 
 ## Where projects are saved

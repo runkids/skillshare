@@ -10,6 +10,8 @@ interface Props {
   /** The project also has entries under mcp.projects or hooks.projects. */
   keeps: { mcp: boolean; hooks: boolean };
   loading: boolean;
+  /** The server refused: the skills source is not available, so nothing can be copied back. */
+  unavailable?: boolean;
   onCancel: () => void;
   /** `alsoShared`: config.yaml's copy goes too. */
   onConfirm: (alsoShared: boolean) => void;
@@ -20,6 +22,7 @@ export default function RemoveProjectDialog({
   project,
   keeps,
   loading,
+  unavailable = false,
   onCancel,
   onConfirm,
 }: Props) {
@@ -66,6 +69,16 @@ export default function RemoveProjectDialog({
   const message = (
     <>
       {body}
+      {unavailable && (
+        <div className="ss-note warn mt-3">
+          <span className="flex-1">
+            {t('projects.removeSourceUnavailable', {
+              name: project.name,
+              action: t('targets.remove.anyway'),
+            })}
+          </span>
+        </div>
+      )}
       {left && <p className="mt-2 text-[12.5px] text-ink-3">{t(`projects.removeKeeps.${left}`)}</p>}
     </>
   );
@@ -76,9 +89,12 @@ export default function RemoveProjectDialog({
       variant="danger"
       title={t('projects.removeTitle', { name: project.name })}
       message={message}
-      confirmText={t('projects.remove')}
+      confirmText={t(unavailable ? 'targets.remove.anyway' : 'projects.remove')}
       onCancel={onCancel}
-      onConfirm={() => onConfirm(alsoShared)}
+      onConfirm={(e) => {
+        // The second click of a double click must not confirm what the first one brought up.
+        if (e.detail <= 1) onConfirm(alsoShared);
+      }}
     />
   );
 }

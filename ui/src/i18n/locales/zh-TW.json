@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "從 config.yaml 中移除此專案的共用 MCP 和掛鉤宣告。保留你自己的檔案。",
   "projects.removed": "已移除 {name}。",
   "projects.removeLocalMessage": "從這台機器移除此專案。技能連結會解除，你自己的檔案與 agents 會保留。",
+  "projects.removeSourceUnavailable": "skillshare 無法存取 Skills 來源，因此無法把 Skills 複製回此專案。如果來源位於外接磁碟或網路共用，請連接後再試一次。「{action}」會刪除連結，{name} 將不再擁有這些 Skills。",
   "projects.removeKeeps.mcp": "它的 MCP 設定會留在 config.yaml，專案列表仍會顯示它。要刪掉這些設定，再移除它一次。",
   "projects.removeKeeps.hooks": "它的 hooks 設定會留在 config.yaml，專案列表仍會顯示它。要刪掉這些設定，再移除它一次。",
   "projects.removeKeeps.both": "它的 MCP 和 hooks 設定會留在 config.yaml，專案列表仍會顯示它。要刪掉這些設定，再移除它一次。",

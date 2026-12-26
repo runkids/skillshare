@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "このプロジェクトの共有 MCP とフックの宣言を config.yaml から削除します。独自のファイルは保持されます。",
   "projects.removed": "{name} を削除しました。",
   "projects.removeLocalMessage": "このマシンからこのプロジェクトを削除します。スキルのリンクは解除され、自分のファイルと agents は残ります。",
+  "projects.removeSourceUnavailable": "スキルのソースにアクセスできないため、このプロジェクトにスキルをコピーし直せません。ソースがドライブやネットワーク共有にある場合は、接続してからもう一度お試しください。「{action}」はリンクを削除するので、{name} ではこれらのスキルが使えなくなります。",
   "projects.removeKeeps.mcp": "MCP の設定は config.yaml に残るため、プロジェクト一覧には表示されたままです。設定も消すには、もう一度削除してください。",
   "projects.removeKeeps.hooks": "hooks の設定は config.yaml に残るため、プロジェクト一覧には表示されたままです。設定も消すには、もう一度削除してください。",
   "projects.removeKeeps.both": "MCP と hooks の設定は config.yaml に残るため、プロジェクト一覧には表示されたままです。設定も消すには、もう一度削除してください。",

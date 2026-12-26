@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { api, type ProjectList } from '../api/client';
+import { api, ApiError, type ProjectList } from '../api/client';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
 import ProjectDetailPage from './ProjectDetailPage';
@@ -156,5 +156,33 @@ describe('Project detail page', () => {
         expect.objectContaining({ skills: null, agents: null }),
       ),
     );
+  });
+
+  it('forces a removal only after the server refused it for a missing source', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listProjects).mockResolvedValue(list('shared', ['claude']));
+    vi.mocked(api.removeProject)
+      .mockReset()
+      .mockRejectedValueOnce(new ApiError(409, 'no source', { code: 'source_unavailable' }))
+      .mockResolvedValue({ success: true, root: '/work/app', origin: 'shared', originPath: '' });
+    render(
+      <MemoryRouter initialEntries={['/projects/%2Fwork%2Fapp']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <Routes>
+                <Route path="/projects/:root" element={<ProjectDetailPage />} />
+              </Routes>
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Remove project' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Remove project' }));
+    expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, false);
+    await user.click(await dialog.findByRole('button', { name: 'Remove anyway' }));
+    expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, true);
   });
 });

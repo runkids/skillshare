@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "Die gemeinsamen MCP- und Hook-Deklarationen dieses Projekts aus config.yaml entfernen. Eigene Dateien bleiben erhalten.",
   "projects.removed": "{name} entfernt.",
   "projects.removeLocalMessage": "Entfernt dieses Projekt von diesem Rechner. Skill-Verknüpfungen werden gelöst, eigene Dateien und Agents bleiben.",
+  "projects.removeSourceUnavailable": "skillshare kann deine Skills-Quelle nicht erreichen und deshalb keine Skills in dieses Projekt zurückkopieren. Liegt die Quelle auf einem Laufwerk oder einer Netzwerkfreigabe, verbinde es und versuche es erneut. „{action}“ löscht die Verknüpfungen; {name} hat diese Skills dann nicht mehr.",
   "projects.removeKeeps.mcp": "Seine MCP-Einstellungen bleiben in config.yaml, daher steht es weiter unter Projekte. Entferne es erneut, um sie zu löschen.",
   "projects.removeKeeps.hooks": "Seine Hook-Einstellungen bleiben in config.yaml, daher steht es weiter unter Projekte. Entferne es erneut, um sie zu löschen.",
   "projects.removeKeeps.both": "Seine MCP- und Hook-Einstellungen bleiben in config.yaml, daher steht es weiter unter Projekte. Entferne es erneut, um sie zu löschen.",

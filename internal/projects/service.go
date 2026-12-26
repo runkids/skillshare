@@ -33,6 +33,7 @@ type PutOptions struct {
 	Create  bool
 	DryRun  bool
 	Detach  bool
+	Force   bool // also remove links into a source that is not available
 	Storage string
 	// Before runs once the candidate has validated and before anything is
 	// detached or written, with the config as it is and as it would become. An
@@ -43,7 +44,8 @@ type PutOptions struct {
 // RemoveOptions requests a detach and candidate preview when DryRun is set.
 // Removing a project this machine overrides drops only the local copy, so the
 // config.yaml declaration applies again, unless Shared removes it as well.
-type RemoveOptions struct{ DryRun, Shared bool }
+// Force also removes links into a source that is not available.
+type RemoveOptions struct{ DryRun, Shared, Force bool }
 type DetachReport = ssync.DetachReport
 
 // Result retains prepared state and any completed work, including on failure.
@@ -201,7 +203,7 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 		}
 	}
 	if opts.Detach {
-		report, warnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
+		report, warnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun, opts.Force)
 		result.Detach = &report
 		result.Warnings = append(result.Warnings, warnings...)
 		if err != nil {
@@ -248,11 +250,13 @@ func layerEntries(path string, cfg *config.Config, entries map[string]config.Man
 // detachDeparting compares paths, rather than target names, so renamed and
 // shared destinations stay owned. Effective candidates include alias changes.
 // Its warnings name the targets that stay and read a folder where copies of
-// synced skills are left.
-func (s *Service) detachDeparting(before, after *config.Config, affected []string, dryRun bool) (DetachReport, []string, error) {
+// synced skills are left. Skill links into a source that is not available have
+// no content to copy back, so without force they stop it before any change.
+func (s *Service) detachDeparting(before, after *config.Config, affected []string, dryRun, force bool) (DetachReport, []string, error) {
 	report := DetachReport{}
 	var warnings []string
 	survivors := enabledSkillTargets(after)
+	source := before.EffectiveSkillsSource()
 	seen := []string{}
 	departing := map[string]string{}
 	for _, root := range affected {
@@ -266,6 +270,9 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 			departing[config.ProjectTargetName(project.ProjectName(root), group.Target())] = group.SkillsPath
 		}
 	}
+	type folder struct{ name, path string }
+	var leaving []folder
+	var unavailable []string
 	for _, name := range slices.Sorted(maps.Keys(departing)) {
 		path := filepath.Clean(config.ExpandPath(departing[name]))
 		if slices.ContainsFunc(seen, func(p string) bool { return utils.PathsEqual(p, path) }) {
@@ -276,12 +283,26 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 		// including a target with the same name after an edit.
 		probe := maps.Clone(survivors)
 		probe["@departing"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: path}}
-		if ssync.SkillsFolderKeptBy(probe, "@departing", nil, before.EffectiveSkillsSource()) != "" {
+		if ssync.SkillsFolderKeptBy(probe, "@departing", nil, source) != "" {
 			report.Retained = append(report.Retained, path)
 			continue
 		}
+		leaving = append(leaving, folder{name, path})
+		// A whole-folder link is never copied back, so its source does not matter.
+		if ssync.ClassifyTargetRoot(path, source) != ssync.TargetRootSourceLink && ssync.LinksToUnavailableSource(path, source) {
+			unavailable = append(unavailable, path)
+		}
+	}
+	if len(unavailable) > 0 {
+		if !force {
+			return report, warnings, fmt.Errorf("%w (source %s, links in %s)", ssync.ErrSourceUnavailable, source, strings.Join(unavailable, ", "))
+		}
+		warnings = append(warnings, fmt.Sprintf("the source folder %s is not available, so no skills are copied back to %s", source, strings.Join(unavailable, ", ")))
+	}
+	for _, f := range leaving {
+		name, path := f.name, f.path
 		kept := ssync.ManagedCopies(path)
-		detached, err := s.DetachSkillsTarget(path, ssync.DetachOptions{Source: before.EffectiveSkillsSource(), DryRun: dryRun})
+		detached, err := s.DetachSkillsTarget(path, ssync.DetachOptions{Source: source, DryRun: dryRun})
 		report.Removed = append(report.Removed, detached.Removed...)
 		report.CopiedBack = append(report.CopiedBack, detached.CopiedBack...)
 		report.Retained = append(report.Retained, detached.Retained...)
@@ -429,7 +450,7 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
-	report, detachWarnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
+	report, detachWarnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun, opts.Force)
 	result.Detach = &report
 	if err != nil {
 		return result, err

@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "config.yaml에서 이 프로젝트의 공유 MCP 및 훅 선언을 제거합니다. 직접 만든 파일은 유지됩니다.",
   "projects.removed": "{name}을(를) 제거했습니다.",
   "projects.removeLocalMessage": "이 기기에서 프로젝트를 제거합니다. 스킬 링크는 해제되고, 내 파일과 agents는 남습니다.",
+  "projects.removeSourceUnavailable": "skill 소스에 접근할 수 없어 이 프로젝트에 skill을 다시 복사할 수 없습니다. 소스가 드라이브나 네트워크 공유에 있다면 연결한 뒤 다시 시도하세요. ‘{action}’를 선택하면 링크가 삭제되고 {name}에서는 이 skill을 더 이상 쓸 수 없습니다.",
   "projects.removeKeeps.mcp": "MCP 설정은 config.yaml에 남으므로 프로젝트 목록에 계속 표시됩니다. 설정까지 지우려면 한 번 더 제거하세요.",
   "projects.removeKeeps.hooks": "hooks 설정은 config.yaml에 남으므로 프로젝트 목록에 계속 표시됩니다. 설정까지 지우려면 한 번 더 제거하세요.",
   "projects.removeKeeps.both": "MCP와 hooks 설정은 config.yaml에 남으므로 프로젝트 목록에 계속 표시됩니다. 설정까지 지우려면 한 번 더 제거하세요.",

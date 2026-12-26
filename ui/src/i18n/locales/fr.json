@@ -3585,6 +3585,7 @@
   "projects.removeSharedMessage": "Supprime les déclarations MCP et hooks partagées de ce projet dans config.yaml. Vos propres fichiers sont conservés.",
   "projects.removed": "{name} retiré.",
   "projects.removeLocalMessage": "Retire ce projet de cette machine. Les liens de skills sont détachés, vos fichiers et agents restent.",
+  "projects.removeSourceUnavailable": "skillshare n’a pas accès à la source de vos skills et ne peut donc pas les recopier dans ce projet. Si la source se trouve sur un disque ou un partage réseau, connectez-le et réessayez. « {action} » supprime les liens et laisse {name} sans ces skills.",
   "projects.removeKeeps.mcp": "Ses réglages MCP restent dans config.yaml, donc Projets l'affiche toujours. Retirez-le à nouveau pour les supprimer.",
   "projects.removeKeeps.hooks": "Ses réglages hooks restent dans config.yaml, donc Projets l'affiche toujours. Retirez-le à nouveau pour les supprimer.",
   "projects.removeKeeps.both": "Ses réglages MCP et hooks restent dans config.yaml, donc Projets l'affiche toujours. Retirez-le à nouveau pour les supprimer.",

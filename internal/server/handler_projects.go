@@ -272,7 +272,11 @@ func (s *Server) handleRemoveProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shared := r.URL.Query().Get("shared") == "true"
-	result, err := s.projectService().Remove(root, projects.RemoveOptions{Shared: shared})
+	result, err := s.projectService().Remove(root, projects.RemoveOptions{Shared: shared, Force: r.URL.Query().Get("force") == "true"})
+	if errors.Is(err, ssync.ErrSourceUnavailable) {
+		writeCodedError(w, http.StatusConflict, "source_unavailable", err.Error(), map[string]string{"path": s.cfg.EffectiveSkillsSource()})
+		return
+	}
 	if err != nil {
 		s.writeProjectFailure(w, http.StatusInternalServerError, result, err, start, "remove", root)
 		return
