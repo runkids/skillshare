@@ -63,7 +63,7 @@ const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 const CONTENT_CHANGED = 'content changed';
 
 /** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason) for a link of the user's own that sync keeps. */
-const FOREIGN_LINK = 'link from another tool';
+const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
 
 /** Something sync replaces only with force; a link that leads elsewhere says so. */
 const editedRow = (force: boolean, elsewhere = false) =>
@@ -148,7 +148,7 @@ export function resourceGroups(
           ...row,
           name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
           ...(part === 'agent' && item.action === 'skip'
-            ? editedRow(force, item.reason?.startsWith(FOREIGN_LINK))
+            ? editedRow(force, FOREIGN_LINK.test(item.reason ?? ''))
             : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
@@ -186,7 +186,7 @@ export function resourceGroups(
           counts: true,
         });
       else if (item.action === 'skip')
-        rows.push({ ...row, ...editedRow(force, item.reason?.startsWith(FOREIGN_LINK)) });
+        rows.push({ ...row, ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')) });
     }
     if (rows.length)
       groups.push({

@@ -252,7 +252,7 @@ describe('resourceGroups', () => {
       text: 'sync.row.kept',
       counts: false,
     });
-    expect(row('skip', 'link from another tool (sync agents --force to replace)')).toMatchObject({
+    expect(row('skip', 'link that leads elsewhere (sync agents --force to replace)')).toMatchObject({
       name: '/home/claude/agents',
       text: 'sync.row.linkedElsewhere',
       counts: false,
@@ -269,7 +269,7 @@ describe('resourceGroups', () => {
               {
                 skill: 'tutor.md',
                 action: 'skip',
-                reason: 'link from another tool (sync agents --force to replace)',
+                reason: 'link that leads elsewhere (sync agents --force to replace)',
                 kind: 'agent',
               },
             ],

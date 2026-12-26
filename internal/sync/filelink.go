@@ -79,10 +79,12 @@ func (t *copyTracker) tracks(rel string) bool {
 	return ok
 }
 
+func differOnlyInCase(a, b string) bool { return a != b && strings.EqualFold(a, b) }
+
 // oneFile reports whether names a and b in dir differ only in case and the disk
 // takes both for one file.
 func oneFile(dir, a, b string) bool {
-	if !strings.EqualFold(a, b) {
+	if !differOnlyInCase(a, b) {
 		return false
 	}
 	infoA, errA := os.Lstat(filepath.Join(dir, a))
@@ -95,30 +97,47 @@ func oneFile(dir, a, b string) bool {
 // both names for one file.
 func AgentNameOf(targetDir, name string, agents []resource.DiscoveredResource) string {
 	for _, a := range agents {
-		if a.FlatName != name && oneFile(targetDir, name, a.FlatName) {
+		if a.FlatName == name {
+			return name
+		}
+	}
+	for _, a := range agents {
+		if oneFile(targetDir, name, a.FlatName) {
 			return a.FlatName
 		}
 	}
 	return name
 }
 
-// followCaseRename moves the record of a file to rel when the disk takes both
-// names for one file, as after a rename that only changes case. Otherwise the
-// file would look like the user's under its new name and a leftover under its old.
-func (t *copyTracker) followCaseRename(rel string) {
-	name := filepath.ToSlash(rel)
-	if _, ok := t.m.Managed[name]; ok {
-		return
+// followCaseRenames gives the copy of an agent whose name only changed case its
+// new name, in the record and, unless readOnly, on the disk. Where the disk takes
+// both names for one file, the copy would otherwise look like the user's under
+// the new name and like a leftover under the old.
+func (t *copyTracker) followCaseRenames(agents []resource.DiscoveredResource, outputExt string, readOnly bool) {
+	expected := make(map[string]bool, len(agents))
+	for _, a := range agents {
+		expected[ApplyOutputExt(a.FlatName, outputExt)] = true
 	}
-	for key := range t.m.Managed {
-		if oneFile(t.dir, filepath.FromSlash(key), rel) {
+	for name := range expected {
+		if _, ok := t.m.Managed[name]; ok {
+			continue
+		}
+		for key := range t.m.Managed {
+			if expected[key] || !oneFile(t.dir, key, name) {
+				continue
+			}
+			if !readOnly {
+				if err := os.Rename(filepath.Join(t.dir, key), filepath.Join(t.dir, name)); err != nil {
+					break // the sync reports a folder it cannot write to
+				}
+			}
 			for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
 				if v, ok := m[key]; ok {
 					m[name] = v
 				}
 			}
 			t.forget(key)
-			return
+			break
 		}
 	}
 }
@@ -254,9 +273,6 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 func (t *copyTracker) pruneOrphans(expected map[string]bool, empty *EmptySources, dryRun bool) ([]string, error) {
 	var removed []string
 	var errs []error
-	for name := range expected { // sync did this too, but a dry run saved nothing
-		t.followCaseRename(name)
-	}
 	for key := range t.m.Managed {
 		rel := filepath.FromSlash(key)
 		if expected[rel] {
@@ -297,16 +313,14 @@ func (t *copyTracker) save() error {
 // copy made while file links were unavailable with a link; "skip" keeps it as a
 // local file unless sync is forced. The manifest is read once, here, so ask one
 // func about all agents of a target.
-func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
+func AgentCopyActions(mode, targetDir string, agents []resource.DiscoveredResource) func(agent resource.DiscoveredResource) string {
 	mode = EffectiveMode(mode)
 	var copies *copyTracker
 	if mode == "merge" || mode == "copy" {
 		copies = loadCopyTracker(targetDir)
+		copies.followCaseRenames(agents, "", true)
 	}
 	return func(agent resource.DiscoveredResource) string {
-		if copies != nil {
-			copies.followCaseRename(agent.FlatName)
-		}
 		same := func() bool { return contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) }
 		switch {
 		case mode == "copy": // takes over a file that already matches

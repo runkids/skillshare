@@ -166,6 +166,7 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 	// Copies made while file links were unavailable are relinked.
 	copies := loadCopyTracker(targetDir)
 	defer copies.finish(nil, dryRun, &synced, &err)
+	copies.followCaseRenames(agents, "", dryRun)
 	// The link names the agent in the source, also when that is itself a link, so
 	// it is still skillshare's once the agent leads to another file.
 	link := func(write func(string, string, bool, ...string) error, agent resource.DiscoveredResource) error {
@@ -173,7 +174,6 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 	}
 
 	for _, agent := range agents {
-		copies.followCaseRename(agent.FlatName)
 		targetPath := filepath.Join(targetDir, agent.FlatName)
 		// The source is a link to this very file, so it is up to date, and it
 		// is the user's: an ownership record would let a later prune delete it.
@@ -192,11 +192,15 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 				}
 				absSource, _ := filepath.Abs(agent.AbsPath)
 
-				if linkResolvesToSource(absLink, absSource) && fileLinkUsable(targetPath) {
+				// A link that names the file the source also links to can be the user's,
+				// so it is left as it is.
+				inSource := linkPointsIntoSource(targetPath, sourceDir)
+				// After a rename that only changes case, a new link takes the new name.
+				renamed := inSource && differOnlyInCase(filepath.Base(absLink), filepath.Base(absSource))
+
+				if linkResolvesToSource(absLink, absSource) && fileLinkUsable(targetPath) && !renamed {
 					dest, _ := os.Readlink(targetPath)
-					// Older versions had a relative link name the file itself.
-					namesFile := relative && !linkPointsIntoSource(targetPath, sourceDir)
-					if !namesFile && !linkNeedsReformat(dest, relative) {
+					if !inSource || !linkNeedsReformat(dest, relative) {
 						result.Linked = append(result.Linked, agent.FlatName)
 						continue
 					}
@@ -262,10 +266,10 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 	}
 	copies := loadCopyTracker(targetDir)
 	defer copies.finish(agents, dryRun, &synced, &err)
+	copies.followCaseRenames(agents, "", dryRun)
 
 	for _, agent := range agents {
 		name := agent.FlatName
-		copies.followCaseRename(name)
 		targetPath := filepath.Join(targetDir, name)
 		// The source is a link to this very file, so it is up to date, and it
 		// is the user's: an ownership record would let a later prune delete it.
@@ -338,9 +342,9 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 // of ownership. Status equality does not authorize overwriting or pruning.
 func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
 	copies := loadCopyTracker(targetDir)
+	copies.followCaseRenames(agents, "", true)
 	n := 0
 	for _, a := range agents {
-		copies.followCaseRename(a.FlatName)
 		if canCreateFileLink() {
 			if _, tracked := copies.m.Managed[a.FlatName]; !tracked {
 				continue
@@ -593,9 +597,9 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 	// Copies are tracked so prune removes only what skillshare wrote.
 	copies := loadCopyTracker(targetDir)
 	defer copies.finish(agents, dryRun, &synced, &err)
+	copies.followCaseRenames(agents, "", dryRun)
 
 	for _, agent := range agents {
-		copies.followCaseRename(agent.FlatName)
 		targetPath := filepath.Join(targetDir, agent.FlatName)
 		// The source is a link to this very file, so it is up to date, and it
 		// is the user's: an ownership record would let a later prune delete it.
@@ -696,10 +700,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 	}
 	// Outputs are tracked so prune removes only what skillshare wrote.
 	copies := loadCopyTracker(targetDir)
+	copies.followCaseRenames(agents, spec.OutputExt, dryRun)
 
 	for _, agent := range agents {
 		name := ApplyOutputExt(agent.FlatName, spec.OutputExt)
-		copies.followCaseRename(name)
 		if !left && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
 			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
 			continue
@@ -795,6 +799,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 
 	// Copies stand in for links when file links are unavailable.
 	copies := loadCopyTracker(targetDir)
+	copies.followCaseRenames(agents, "", dryRun)
 	var errs []error
 	removed, err = copies.pruneOrphans(expected, empty, dryRun)
 	if err != nil {
@@ -850,6 +855,7 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 	}
 
 	copies := loadCopyTracker(targetDir)
+	copies.followCaseRenames(agents, outputExt, dryRun)
 	// A copy made before tracking under the pre-transform name is still
 	// identical to its agent; adopt it so the renamed output replaces it.
 	for _, a := range agents {

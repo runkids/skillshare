@@ -257,7 +257,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
-	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir, agents)
 
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
