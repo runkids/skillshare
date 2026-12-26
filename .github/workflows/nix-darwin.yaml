@@ -24,7 +24,7 @@ on:
 concurrency:
   group: >-
     ${{ github.event_name == 'pull_request' && format('nix-darwin-pr-{0}', github.event.pull_request.number)
-    || github.event_name == 'push' && 'nix-darwin-main'
+    || github.event_name == 'push' && github.run_attempt == 1 && 'nix-darwin-main'
     || format('nix-darwin-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

@@ -24,12 +24,12 @@ on:
         default: ""
 
 # A newer push to a pull request supersedes its running tests. Pushes to main share one group: the
-# running tests finish, and only the newest waiting commit runs next. Other events, and the tests of
-# a release (inputs.ref), keep their own run.
+# running tests finish, and only the newest waiting commit runs next. Other events, re-runs (which
+# could replace that newest commit), and the tests of a release (inputs.ref) keep their own run.
 concurrency:
   group: >-
     ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number)
-    || github.event_name == 'push' && !inputs.ref && 'test-main'
+    || github.event_name == 'push' && github.run_attempt == 1 && !inputs.ref && 'test-main'
     || format('test-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -92,6 +92,10 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm format:check
           pnpm lint:typed
+      # The offline sandbox image also builds it, but most pull requests skip that job.
+      - name: Build dashboard
+        working-directory: ui
+        run: pnpm build
 
   # Decides which slow jobs a pull request can leave to main.
   pr-changes:
