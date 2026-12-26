@@ -420,6 +420,8 @@ skillshare install <source> --update
 skillshare install <source> --force
 ```
 
+`--update` が使えるのは、インストール済みの Skill が同じ source から来ている場合だけです。自分で作成した Skill を残すには、`--name` で別の名前を付けてインストールしてください。
+
 ### `git failed (exit 128): repository not found or authentication required`
 
 **原因:** リポジトリの URL が間違っている、リポジトリが存在しない、または認証情報が不足している。
