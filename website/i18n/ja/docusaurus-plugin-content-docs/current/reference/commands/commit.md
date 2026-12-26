@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。
+`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。マージに未解決のコンフリクトがある間、`commit` は停止して該当ファイルを表示します。先に `git add` と `git commit` でマージを完了してください。
 
 ## オプション
 
