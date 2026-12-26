@@ -346,7 +346,7 @@ func TestLegacyNames_FirstSkillClaimsASharedLegacyCopy(t *testing.T) {
 	if err := WriteManifest(target, manifest); err != nil {
 		t.Fatal(err)
 	}
-	if got := resolution.SyncedSkillCount("copy", target); got != 1 {
+	if got := resolution.SyncedSkillCount("copy", target, nil); got != 1 {
 		t.Fatalf("shared legacy copy counted %d times, want once", got)
 	}
 	legacy := resolution.LegacyNames("copy", target, manifest)
@@ -400,7 +400,73 @@ func TestSyncedSkillCount_PrefixedToFlat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := resolution.SyncedSkillCount("copy", target); got != 1 {
+	if got := resolution.SyncedSkillCount("copy", target, nil); got != 1 {
 		t.Fatalf("synced count = %d, want 1", got)
+	}
+}
+
+func TestSyncedSkillCount_IgnoresLeftoverEntries(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	notes := createTempSkill(t, source, "notes", "notes")
+	diary := createTempSkill(t, source, "diary", "diary")
+	if err := os.Symlink(notes.SourcePath, filepath.Join(target, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(target, &Manifest{Managed: map[string]string{"notes": manifestSymlink}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{Include: []string{"diary"}}, []DiscoveredSkill{notes, diary})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resolution.SyncedSkillCount(mode, target, nil); got != 0 {
+			t.Errorf("%s: a leftover entry counted as the missing skill: %d", mode, got)
+		}
+	}
+}
+
+// Standard naming keeps the entry name when a skill moves, so its copy is still
+// recorded under the old path.
+func TestSyncedSkillCount_MovedSkillCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	moved := createTempSkill(t, source, "red/dev", "dev")
+	if err := os.Mkdir(filepath.Join(target, "dev"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	checksum, err := DirChecksumWithIgnore(moved.SourcePath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for recorded, want := range map[string]int{checksum: 1, "another skill": 0} {
+		manifest := &Manifest{Managed: map[string]string{"dev": recorded}, Naming: map[string]string{"dev": "standard"}, Origins: map[string]string{"dev": "dev"}}
+		if err := WriteManifest(target, manifest); err != nil {
+			t.Fatal(err)
+		}
+		if got := resolution.SyncedSkillCount("copy", target, nil); got != want {
+			t.Errorf("checksum %q: synced count = %d, want %d", recorded, got, want)
+		}
+	}
+}
+
+func TestLegacyNames_SkillFileNameNeedsPrefixedRecord(t *testing.T) {
+	target := t.TempDir()
+	skill := createTempSkill(t, t.TempDir(), "notes", "diary")
+	if err := os.Mkdir(filepath.Join(target, "diary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{}, []DiscoveredSkill{skill})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for recorded, want := range map[string]int{"prefixed": 1, "flat": 0, "": 0} {
+		manifest := &Manifest{Managed: map[string]string{"diary": "sum"}, Naming: map[string]string{"diary": recorded, "other": "flat"}}
+		if got := len(resolution.LegacyNames("copy", target, manifest)); got != want {
+			t.Errorf("recorded naming %q: %d legacy names, want %d", recorded, got, want)
+		}
 	}
 }

@@ -11,9 +11,10 @@ import (
 func TestFindLegacyTargetEntry_InPlaceSkipsSkillRead(t *testing.T) {
 	target := t.TempDir()
 	skill := createTempSkill(t, t.TempDir(), "notes", "notes")
-	if err := os.Symlink(skill.SourcePath, filepath.Join(target, "notes")); err != nil {
+	if err := os.Mkdir(filepath.Join(target, "notes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	manifest := &Manifest{Managed: map[string]string{"notes": "sum"}, Naming: map[string]string{"notes": "flat"}}
 	fd, err := unix.InotifyInit1(unix.IN_NONBLOCK)
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +24,7 @@ func TestFindLegacyTargetEntry_InPlaceSkipsSkillRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolved := ResolvedTargetSkill{Skill: skill, TargetName: "notes"}
-	if legacy, err := findLegacyTargetEntry("merge", target, resolved, nil, nil); err != nil || legacy.name != "" {
+	if legacy, err := findLegacyTargetEntry("copy", target, resolved, nil, manifest); err != nil || legacy.name != "" {
 		t.Fatalf("unexpected legacy entry %v, err %v", legacy, err)
 	}
 	if n, err := unix.Read(fd, make([]byte, 4096)); n > 0 {

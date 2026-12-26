@@ -231,8 +231,8 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 				return fmt.Errorf("target %s has invalid include/exclude config: %w", entry.Name, err)
 			}
 			expected = len(resolution.Skills)
-			res.syncedCount = resolution.SyncedSkillCount(mode, sc.Path)
-			notSynced = max(notSynced, expected-res.syncedCount)
+			synced := resolution.SyncedSkillCount(mode, sc.Path, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
+			notSynced = max(notSynced, res.countInPlace(synced, expected))
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, entry.Name+": include/exclude ignored in symlink mode")
 		}

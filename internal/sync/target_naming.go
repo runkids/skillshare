@@ -316,20 +316,34 @@ func RenameReason(old string) string {
 type namedTarget struct{ naming, name string }
 
 // targetNameCandidates returns the entry name a skill gets under each target
-// naming, in the order a manifest without naming records is checked. The
-// standard name must match the folder. Prefixed naming also accepts a
-// different name from SKILL.md.
+// naming, in the order a manifest without naming records is checked.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
+	candidates := folderNameCandidates(skill)
+	if c := skillFileCandidate(skill); c.name != "" {
+		candidates = append(candidates, c)
+	}
+	return candidates
+}
+
+// folderNameCandidates are the candidates that come from the folder name, so
+// no SKILL.md has to be read. Standard naming requires name: to match it.
+func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
 	base := filepath.Base(filepath.Clean(skill.SourcePath))
-	candidates := []namedTarget{
+	return []namedTarget{
 		{"flat", skill.FlatName},
 		{"standard", base},
 		{"prefixed", PrefixedTargetName(skill, base)},
 	}
-	if name, err := utils.ParseSkillName(skill.SourcePath); err == nil && name != base && skillpkg.ValidateName(name, name) == "" {
-		candidates = append(candidates, namedTarget{"prefixed", PrefixedTargetName(skill, name)})
+}
+
+// skillFileCandidate is the prefixed name of a skill whose name: differs from
+// its folder, which only prefixed naming accepts, or a zero value.
+func skillFileCandidate(skill DiscoveredSkill) namedTarget {
+	name, err := utils.ParseSkillName(skill.SourcePath)
+	if err != nil || name == filepath.Base(filepath.Clean(skill.SourcePath)) || skillpkg.ValidateName(name, name) != "" {
+		return namedTarget{}
 	}
-	return candidates
+	return namedTarget{"prefixed", PrefixedTargetName(skill, name)}
 }
 
 // PrefixedTargetName returns "<repo>-<name>" for a skill inside a tracked repo,

@@ -64,7 +64,15 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 	if managedAtTargetName(mode, targetPath, skill, manifest) {
 		return namedTarget{}, nil
 	}
-	for _, c := range targetNameCandidates(skill.Skill) {
+	candidates := folderNameCandidates(skill.Skill)
+	// Prefixed naming is copy mode only and has always recorded itself, so other
+	// entries cannot match and their SKILL.md is not read.
+	if mode == "copy" && manifest != nil && len(manifest.Naming) > 0 {
+		if c := skillFileCandidate(skill.Skill); c.name != "" && manifest.Naming[c.name] == c.naming {
+			candidates = append(candidates, c)
+		}
+	}
+	for _, c := range candidates {
 		if c.name == "" || c.name == skill.TargetName || taken[c.name] {
 			continue
 		}

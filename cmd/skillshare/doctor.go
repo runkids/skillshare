@@ -298,6 +298,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		Source:            rt.sourcePath,
 		AgentsSource:      rt.agentsSourcePath,
 		FollowSourceLinks: rt.config.FollowSourceLinks,
+		Ignore:            rt.config.Ignore,
 		Targets:           rt.targets,
 		Mode:              "merge",
 		Audit:             rt.config.Audit,
@@ -917,7 +918,7 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 			continue
 		}
 		expected := len(resolution.Skills)
-		synced := resolution.SyncedSkillCount(cached.mode, sc.Path)
+		synced := resolution.SyncedSkillCount(cached.mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 		if drift := expected - synced; drift > 0 {
 			detail := fmt.Sprintf("%d/%d %s", synced, expected, verb)
 			ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(" · "+detail), width)
