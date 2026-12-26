@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "已经在这个文件夹。",
   "move.error.name_collision": "另一个 skill 在目标里会得到相同的名称。",
   "move.error.bundle_skill": "这个 skill 来自拆开的 plugin，要跟着它一起移动。请改为把 plugin 拆到别的文件夹。",
+  "move.error.project_busy": "另一个 skillshare 命令正在更改这个项目。等它完成后再试一次。",
   "bundle.manage.more": "{name} 插件操作",
   "bundle.manage.check": "检查更新",
   "bundle.manage.updateTo": "更新到 {version}",

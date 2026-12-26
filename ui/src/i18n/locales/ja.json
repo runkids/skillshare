@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "すでにこのフォルダにあります。",
   "move.error.name_collision": "別の skill がターゲットで同じ名前になります。",
   "move.error.bundle_skill": "この skill は展開した plugin のもので、plugin と一緒に移動します。代わりに plugin を別のフォルダーに展開してください。",
+  "move.error.project_busy": "別の skillshare コマンドがこのプロジェクトを変更中です。完了してからもう一度お試しください。",
   "bundle.manage.more": "{name} プラグインの操作",
   "bundle.manage.check": "更新を確認",
   "bundle.manage.updateTo": "{version} に更新",

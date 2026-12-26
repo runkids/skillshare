@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "Ya está en esta carpeta.",
   "move.error.name_collision": "Otro skill tendría el mismo nombre en un destino.",
   "move.error.bundle_skill": "Este skill viene de un plugin desempaquetado y se mueve con él. Desempaqueta el plugin en otra carpeta.",
+  "move.error.project_busy": "Otro comando de skillshare está cambiando este proyecto. Inténtalo de nuevo cuando termine.",
   "bundle.manage.more": "Acciones del plugin {name}",
   "bundle.manage.check": "Buscar actualizaciones",
   "bundle.manage.updateTo": "Actualizar a {version}",

@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "Sudah ada di folder ini.",
   "move.error.name_collision": "Skill lain akan memiliki nama yang sama di sebuah target.",
   "move.error.bundle_skill": "Skill ini berasal dari plugin yang dibongkar dan dipindahkan bersamanya. Bongkar plugin ke folder lain sebagai gantinya.",
+  "move.error.project_busy": "Perintah skillshare lain sedang mengubah proyek ini. Coba lagi setelah selesai.",
   "bundle.manage.more": "Aksi plugin {name}",
   "bundle.manage.check": "Periksa pembaruan",
   "bundle.manage.updateTo": "Perbarui ke {version}",

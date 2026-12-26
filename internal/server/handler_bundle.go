@@ -197,6 +197,12 @@ func (s *Server) handleBundleRemove(w http.ResponseWriter, r *http.Request) {
 		writeBundleOutcome(w, result, err)
 		return
 	}
+	release, err := s.lockProject(r.Context())
+	if err != nil {
+		writeLockError(w, err)
+		return
+	}
+	defer release()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	start := time.Now()

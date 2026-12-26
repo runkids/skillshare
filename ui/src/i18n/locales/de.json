@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "Bereits in diesem Ordner.",
   "move.error.name_collision": "Ein anderer Skill würde in einem Ziel denselben Namen bekommen.",
   "move.error.bundle_skill": "Dieser Skill stammt aus einem entpackten Plugin und wird mit ihm verschoben. Entpacke das Plugin stattdessen in einen anderen Ordner.",
+  "move.error.project_busy": "Ein anderer skillshare-Befehl ändert gerade dieses Projekt. Versuche es erneut, wenn er fertig ist.",
   "bundle.manage.more": "Aktionen für Plugin {name}",
   "bundle.manage.check": "Nach Updates suchen",
   "bundle.manage.updateTo": "Auf {version} aktualisieren",

@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "이미 이 폴더에 있습니다.",
   "move.error.name_collision": "다른 skill이 타깃에서 같은 이름을 갖게 됩니다.",
   "move.error.bundle_skill": "이 skill은 풀어 놓은 plugin에서 왔고 plugin과 함께 옮겨집니다. 대신 plugin을 다른 폴더에 풀어 주세요.",
+  "move.error.project_busy": "다른 skillshare 명령이 이 프로젝트를 변경하고 있습니다. 끝난 뒤 다시 시도하세요.",
   "bundle.manage.more": "{name} 플러그인 작업",
   "bundle.manage.check": "업데이트 확인",
   "bundle.manage.updateTo": "{version}(으)로 업데이트",

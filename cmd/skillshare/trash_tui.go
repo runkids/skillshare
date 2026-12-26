@@ -538,6 +538,15 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 
 		switch action {
 		case "restore":
+			if !global {
+				// The screen has no place for the notices of lockProject.
+				release, _, err := lockProjectPath(cfgPath, nil)
+				if err != nil {
+					errMsgs = append(errMsgs, err.Error())
+					break
+				}
+				defer release()
+			}
 			var skills []string
 			for _, entry := range entries {
 				e := entry // copy for closure
