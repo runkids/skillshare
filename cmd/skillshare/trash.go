@@ -83,35 +83,36 @@ func cmdTrash(args []string) error {
 }
 
 func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) error {
-	// TUI path: merge skill + agent trash when kind includes both
-	if shouldLaunchTUI(noTUI, nil) {
-		var items []trash.TrashEntry
+	var items []trash.TrashEntry
 
-		if kind.IncludesSkills() {
-			skillBase := resolveTrashBase(mode, cwd, kindSkills)
-			for _, e := range trash.List(skillBase) {
-				e.Kind = "skill"
-				items = append(items, e)
-			}
+	if kind.IncludesSkills() {
+		skillBase := resolveTrashBase(mode, cwd, kindSkills)
+		for _, e := range trash.List(skillBase) {
+			e.Kind = "skill"
+			items = append(items, e)
 		}
-		if kind.IncludesAgents() {
-			agentBase := resolveTrashBase(mode, cwd, kindAgents)
-			for _, e := range trash.List(agentBase) {
-				e.Kind = "agent"
-				items = append(items, e)
-			}
+	}
+	if kind.IncludesAgents() {
+		agentBase := resolveTrashBase(mode, cwd, kindAgents)
+		for _, e := range trash.List(agentBase) {
+			e.Kind = "agent"
+			items = append(items, e)
 		}
+	}
 
-		if len(items) == 0 {
-			ui.Done(ui.MarkNone, "Trash is empty", 0)
-			return nil
-		}
+	if len(items) == 0 {
+		ui.Done(ui.MarkNone, "Trash is empty", 0)
+		return nil
+	}
 
+	if kind == kindAll {
 		// Sort merged list by date (newest first)
 		sort.Slice(items, func(i, j int) bool {
 			return items[i].Date.After(items[j].Date)
 		})
+	}
 
+	if shouldLaunchTUI(noTUI, nil) {
 		modeLabel := "global"
 		if mode == modeProject {
 			modeLabel = "project"
@@ -135,18 +136,11 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
-	// Plain text path (unchanged) — list single kind
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	items := trash.List(trashBase)
-
-	if len(items) == 0 {
-		ui.Done(ui.MarkNone, "Trash is empty", 0)
-		return nil
-	}
-
+	var totalSize int64
 	names := make([]string, len(items))
 	for i, item := range items {
 		names[i] = item.Name
+		totalSize += item.Size
 	}
 	width := ui.RowWidth(names...)
 	fmt.Println(theme.Primary().Bold(true).Render("Trash"))
@@ -155,10 +149,12 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if item.LinkTarget != "" {
 			value = "link → " + utils.FoldHomePath(item.LinkTarget) + ui.DimText(" · "+timeAgo(item.Date))
 		}
+		if kind == kindAll && item.Kind == "agent" {
+			value = "agent · " + value
+		}
 		ui.Row(ui.MarkNone, item.Name, value, width)
 	}
 
-	totalSize := trash.TotalSize(trashBase)
 	fmt.Println()
 	ui.Done(ui.MarkNone, fmt.Sprintf("%s, %s", plural(len(items), "item"), formatBytes(totalSize)), 0)
 	ui.Note("Each item is removed for good 7 days after it was trashed")
