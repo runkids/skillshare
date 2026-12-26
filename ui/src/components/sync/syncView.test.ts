@@ -252,11 +252,13 @@ describe('resourceGroups', () => {
       text: 'sync.row.kept',
       counts: false,
     });
-    expect(row('skip', 'link that leads elsewhere (sync agents --force to replace)')).toMatchObject({
-      name: '/home/claude/agents',
-      text: 'sync.row.linkedElsewhere',
-      counts: false,
-    });
+    expect(row('skip', 'link that leads elsewhere (sync agents --force to replace)')).toMatchObject(
+      {
+        name: '/home/claude/agents',
+        text: 'sync.row.linkedElsewhere',
+        counts: false,
+      },
+    );
   });
 
   it('says a kept link leads elsewhere, not that it was edited', () => {
