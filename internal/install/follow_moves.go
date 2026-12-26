@@ -145,7 +145,8 @@ func (m *teamMoves) candidates() (missing, left []string) {
 	return missing, left
 }
 
-// onDisk reports whether something is at name, or would be after a dry run.
+// onDisk reports whether something is at name, or would be after a dry run. A file
+// where a folder above name must be counts too.
 func (m *teamMoves) onDisk(name string) bool {
 	if _, ok := m.moved[name]; ok {
 		return true
@@ -155,8 +156,16 @@ func (m *teamMoves) onDisk(name string) bool {
 			return false
 		}
 	}
-	_, err := m.root.Lstat(filepath.FromSlash(name))
-	return !os.IsNotExist(err)
+	if _, err := m.root.Lstat(filepath.FromSlash(name)); !os.IsNotExist(err) {
+		return true
+	}
+	// Windows reports a path below a file as missing as well.
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if info, err := m.root.Lstat(filepath.FromSlash(dir)); err == nil {
+			return info.Mode().IsRegular()
+		}
+	}
+	return false
 }
 
 func (m *teamMoves) sameSource(installed, declared string) bool {
