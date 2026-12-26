@@ -33,12 +33,12 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
-
-	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+	block, _ := f.checkLinkedBlock()
+	if f.Mode == "import" || block {
 		// Only the import line or block goes, unless nothing else is left in the file.
 		data, _ := os.ReadFile(f.Target)
 		stripped, _ := f.removeImport(string(data))
-		if isContentBlockMode(f.Mode) {
+		if block {
 			stripped, _ = f.removeContentBlock(string(data))
 		}
 		if strings.TrimSpace(stripped) != "" || record == "" {

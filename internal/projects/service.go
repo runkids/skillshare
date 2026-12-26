@@ -412,7 +412,7 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 			report.Retained = append(report.Retained, filepath.Join(target.Path, rel))
 		}
 	}
-	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
+	pruned, retained, errs := ssync.ClearExtraTarget(extra, extra.Source, target.Path, target.As, mode, managed, func(p string) string { return p })
 	switch {
 	case retained:
 		report.Retained = append(report.Retained, target.Path)

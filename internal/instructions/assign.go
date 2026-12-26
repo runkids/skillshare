@@ -54,8 +54,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 		if j == -1 {
 			continue
 		}
-		tc := extras[i].Targets[j]
-		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+		f := ExtraFile(extras[i], j, r)
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			errs = append(errs, err.Error())
 			continue
@@ -82,7 +81,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 			return extras, err
 		}
 		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
-		result, err := syncpkg.SyncExtraFile(f, false, "")
+		result, err := syncpkg.SyncExtraFile(f.WithSiblings(extras[i], r.TargetDir), false, "")
 		if err != nil {
 			return extras, fmt.Errorf("attach %s to %s: %w", name, t.Name, err)
 		}
@@ -172,7 +171,7 @@ func Find(extras []config.ExtraConfig, name, file string, r Resolver) (int, int)
 // ExtraFile returns the sync view of an extra's j-th target.
 func ExtraFile(extra config.ExtraConfig, j int, r Resolver) syncpkg.ExtraFile {
 	tc := extra.Targets[j]
-	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode).WithSiblings(extra, r.TargetDir)
 }
 
 func indexOf(extras []config.ExtraConfig, name string) int {

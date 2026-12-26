@@ -182,3 +182,48 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 		t.Fatalf("mode not saved:\n%s", data)
 	}
 }
+
+func TestExtrasDoSync_BackupWarning(t *testing.T) {
+	for _, scenario := range []string{"success", "later failure"} {
+		t.Run(scenario, func(t *testing.T) {
+			src, dir := t.TempDir(), t.TempDir()
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
+			extra := config.ExtraConfig{Name: "rules", File: "AGENTS.md", Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+			if err := os.WriteFile(filepath.Join(src, extra.File), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			m := extrasListTUIModel{cfg: &config.Config{Extras: []config.ExtraConfig{extra}}, sourceFunc: func(config.ExtraConfig) string { return src }}
+			if _, err := m.doSync(extra.Name, ""); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, extra.File)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := []byte(strings.Replace(string(data), "\nrule\n", "\nedit\n", 1))
+			if err := os.WriteFile(path, edited, 0644); err != nil {
+				t.Fatal(err)
+			}
+			extra.Targets[0].Mode = "import"
+			var failingDir string
+			if scenario == "later failure" {
+				failingDir = t.TempDir()
+				if err := os.Mkdir(filepath.Join(failingDir, extra.File), 0755); err != nil {
+					t.Fatal(err)
+				}
+				m.cfg.Extras[0].Targets = append(extra.Targets, config.ExtraTargetConfig{Path: failingDir, Mode: "import"})
+			}
+			msg, err := m.doSync(extra.Name, "")
+			if scenario == "later failure" {
+				if err == nil || !strings.Contains(err.Error(), "backed up "+path) || !strings.Contains(err.Error(), failingDir) || strings.Contains(err.Error(), "✓ Synced") {
+					t.Fatalf("sync message = %q, err = %v", msg, err)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(msg, "backed up "+path) {
+				t.Fatalf("sync message = %q, err = %v", msg, err)
+			}
+		})
+	}
+}

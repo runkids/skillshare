@@ -107,7 +107,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
 	return tr
 }
@@ -121,5 +121,6 @@ func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 	if spec != nil {
 		return nil, fmt.Errorf("extensions are not supported for single-file extras")
 	}
-	return SyncExtraFile(NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode), opts.DryRun, opts.ProjectRoot)
+	f := NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode)
+	return SyncExtraFile(f.WithSiblings(extra, opts.ResolvePath), opts.DryRun, opts.ProjectRoot)
 }

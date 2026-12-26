@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/instructions"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -1229,8 +1230,7 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}
 
 	if extra := extras[idx]; extra.File != "" {
-		t := extra.Targets[tIdx]
-		f := syncpkg.NewExtraFile(s.extrasSourceDir(extra), extra.File, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, t.Mode)
+		f := instructions.ExtraFile(extra, tIdx, s.instructionsResolver())
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to restore target: "+err.Error())
 			return

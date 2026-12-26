@@ -259,13 +259,13 @@ func TestClearExtraTarget_KeepsTheSourceItself(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "notes.md")
 	writeSourceFile(t, file)
-	ClearExtraTarget("", dir, dir, "", "copy", map[string]bool{"notes.md": true})
+	ClearExtraTarget(config.ExtraConfig{}, dir, dir, "", "copy", map[string]bool{"notes.md": true}, nil)
 
 	source := filepath.Join(t.TempDir(), "source")
 	symlinkOrSkip(t, file, filepath.Join(source, "notes.md"))
-	ClearExtraTarget("", source, dir, "", "copy", map[string]bool{"notes.md": true})
+	ClearExtraTarget(config.ExtraConfig{}, source, dir, "", "copy", map[string]bool{"notes.md": true}, nil)
 	for _, mode := range []string{"copy", "merge"} {
-		ClearExtraTarget("notes.md", source, dir, "", mode, nil)
+		ClearExtraTarget(config.ExtraConfig{File: "notes.md"}, source, dir, "", mode, nil, nil)
 	}
 	if _, err := os.ReadFile(file); err != nil {
 		t.Errorf("the source file is gone: %v", err)

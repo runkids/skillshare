@@ -142,7 +142,7 @@ func pruneExtraTargets(extra config.ExtraConfig, sourceDir, extensionsDir string
 	}
 	total := 0
 	for _, target := range extra.Targets {
-		pruned, kept, err := clearExtraTarget("", target, sourceDir, canonicalExtraTargetPath(mode, cwd, target.Path), extensionsDir)
+		pruned, kept, err := clearExtraTarget(extra, target, sourceDir, extensionsDir, func(p string) string { return canonicalExtraTargetPath(mode, cwd, p) })
 		if err != nil {
 			return err
 		}

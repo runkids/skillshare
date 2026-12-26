@@ -214,9 +214,15 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 ### `the managed block of <source> in <target> was edited by hand`
 
-**Cause:** The text between the block's markers no longer matches what skillshare wrote. Sync does not overwrite it.
+**Cause:** The text between the block's markers no longer matches what skillshare wrote. In `prepend` and `append` modes, sync stops instead of overwriting the edit. If the target is a symlink, sync also stops after a switch to another mode, because a backup would save only the link.
 
-**Solution:** On the dashboard's **AGENTS.md** tab, use **Collect block into** to keep the edit in the shared file, or **Rewrite block from** to drop it (it is kept as a drift backup). For other single-file extras, copy the edit back to the source file, or delete the block from the target, then sync again.
+**Solution:** Copy the edit into the source file to keep it. Then remove the block, including both markers, from the target and sync again. This works in every mode.
+
+For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Collect block into** keeps the edit in the shared file, and **Rewrite block from** drops it. If you already switched the mode with the CLI or in the config, switch it back the same way first:
+
+```bash
+skillshare extras <name> --mode append --target <path>   # or prepend
+```
 
 ### `<target> has a damaged managed block`
 

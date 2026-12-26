@@ -684,8 +684,8 @@ between `<!-- skillshare:extra src="<source file>" sha256=… -->` and
 `<!-- /skillshare:extra -->`, and the rest of the file is never changed. When the
 source changes, the next sync replaces the block in place. The hash records what
 skillshare wrote: a block edited by hand is not synced, and `extras list` shows the
-target as `modified` until the edit is copied back to the source or the block is
-removed. Several shared files can share one target this way, each in its own block.
+target as `modified` until the block is removed. To keep the edit, copy it to the
+source first. Several shared files can share one target this way, each in its own block.
 
 Rules:
 
@@ -699,13 +699,20 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
-  until the edit is copied back to the source or the block is removed.
+- In `prepend` and `append` modes, sync stops at a hand-edited block until the block is
+  removed. To keep the edit, copy it to the source first.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
   file without the block as its restore point. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
+- If the target is a symlink, switching out of `prepend` or `append` also removes the
+  block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
+  that another target of the same extra still keeps there.
+- Switching between `prepend` and `append` stops if the block was edited by hand.
+  When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block
