@@ -1546,6 +1546,7 @@
   "install.fromConfig.installAll": "すべてインストール",
   "install.fromConfig.installing": "{file} からインストール中…",
   "install.fromConfig.installed": "{items} をインストールしました",
+  "install.fromConfig.moved": "{count} 件移動",
   "install.fromConfig.failed": "{count} 件失敗",
   "install.fromConfig.syncHint": "sync を実行してターゲットにリンクしてください。",
   "install.fromConfig.repos.one": "{count} 件の tracked リポジトリ",

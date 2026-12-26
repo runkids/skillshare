@@ -70,7 +70,7 @@ func recordedPaths(store *install.MetadataStore) []string {
 // --frozen`, which must leave config.yaml and the lockfile exactly as
 // committed: a copy the config no longer declares is not declared again.
 func ReconcileProjectSkillsFrozen(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, nil, nil, nil, store, sourcePath, false)
+	return reconcileProjectFull(projectRoot, projectCfg, store, nil, nil, store, sourcePath, false)
 }
 
 // ReconcileProjectMove is ReconcileProjectSkills after a command moved skills:
