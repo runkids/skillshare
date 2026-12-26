@@ -963,6 +963,10 @@ func formatNestedRepoList(nested []string) string {
 // status, the text row, JSON message, details, and suggestions.
 func gitSourceStatus(cfg *config.Config) (status, row, message string, details, suggestions []string) {
 	gitRoot, skillsSource := cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource()
+	if !config.ValidGitRoot(cfg.GitRoot) {
+		row := fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot)
+		return checkWarning, row, "Git: " + row, nil, []string{validGitRootsHint()}
+	}
 	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
 		row := fmt.Sprintf("git_root is %s, but the repository is at %s", configuredGitRoot(cfg), utils.FoldHomePath(dir))
 		return checkWarning, row, "Git: " + row, nil, gitRootFixes(cfg, scope)

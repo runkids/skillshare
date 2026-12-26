@@ -33,7 +33,7 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 	if !config.ValidGitRoot(cfg.GitRoot) {
 		spinner.Fail("Invalid git_root")
 		ui.Note(fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot))
-		ui.Note(fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", ")))
+		ui.Note(validGitRootsHint())
 		return "", fmt.Errorf("invalid git_root %q", cfg.GitRoot)
 	}
 
@@ -49,6 +49,11 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}
 	return root, nil
+}
+
+// validGitRootsHint lists the scopes git_root accepts.
+func validGitRootsHint() string {
+	return fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", "))
 }
 
 // configuredGitRoot is the git_root scope in use, with the default spelled out.

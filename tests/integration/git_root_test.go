@@ -1016,6 +1016,22 @@ func TestGitRoot_DoctorReportsMismatch(t *testing.T) {
 	}
 }
 
+func TestGitRoot_DoctorReportsInvalidScope(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	skills := filepath.Join(filepath.Dir(sb.ConfigPath), "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("git_root: bogus\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	if check.Status != "warning" || !strings.Contains(check.Message, `git_root "bogus" is not a valid scope`) || len(check.Suggestions) != 1 {
+		t.Fatalf("check = %+v, want the invalid scope and the valid values", check)
+	}
+}
+
 // With git_root: root, push covers the agents folder, so doctor looks there too.
 func TestGitRoot_DoctorFindsNestedRepoOutsideSkills(t *testing.T) {
 	requireWorkingGit(t)
