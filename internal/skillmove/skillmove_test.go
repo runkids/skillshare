@@ -393,6 +393,45 @@ func TestPlan_Refusals(t *testing.T) {
 	}
 }
 
+// Every name in a conflict is refused, however many there are and whatever
+// their order, and an unrelated name still moves (#1443).
+func TestPlan_BatchConflictsRefuseEveryName(t *testing.T) {
+	tests := []struct {
+		name  string
+		names []string
+		want  map[string]Code // refusals; a name not listed moves
+	}{
+		{"three share a destination", []string{"a/x", "b/x", "c/x", "free"},
+			map[string]Code{"a/x": CodeDuplicateDest, "b/x": CodeDuplicateDest, "c/x": CodeDuplicateDest}},
+		{"five share a destination", []string{"a/x", "b/x", "free", "c/x", "d/x", "e/x"},
+			map[string]Code{"a/x": CodeDuplicateDest, "b/x": CodeDuplicateDest, "c/x": CodeDuplicateDest, "d/x": CodeDuplicateDest, "e/x": CodeDuplicateDest}},
+		{"a folder and two skills in it", []string{"team", "team/one", "team/two", "free"},
+			map[string]Code{"team": CodeOverlappingSources, "team/one": CodeOverlappingSources, "team/two": CodeOverlappingSources}},
+		{"the folder last", []string{"team/one", "free", "team/two", "team"},
+			map[string]Code{"team": CodeOverlappingSources, "team/one": CodeOverlappingSources, "team/two": CodeOverlappingSources}},
+		{"one name in both conflicts", []string{"a", "a/x", "b/x", "free"},
+			map[string]Code{"a": CodeOverlappingSources, "a/x": CodeOverlappingSources, "b/x": CodeDuplicateDest}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			for _, rel := range []string{"a/x", "b/x", "c/x", "d/x", "e/x", "team/one", "team/two", "free"} {
+				f.skill(t, rel)
+			}
+			for _, p := range f.plan(t, "archive", tt.names...) {
+				if code, refused := tt.want[p.Name]; refused {
+					wantRefusal(t, p, code)
+					if !strings.Contains(p.Err.Msg, p.From) {
+						t.Errorf("%s: message %q does not name it", p.Name, p.Err.Msg)
+					}
+				} else if p.Err != nil {
+					t.Errorf("%s: refused with %v, want it to move", p.Name, p.Err)
+				}
+			}
+		})
+	}
+}
+
 func TestPlan_LinkedFolderRefusals(t *testing.T) {
 	t.Run("skill below a followed link", func(t *testing.T) {
 		f := newFixture(t)
@@ -750,6 +789,28 @@ func TestRun_SkillignoreFollowsNegationAndFolder(t *testing.T) {
 	}
 }
 
+// Issue 1430: a rule on a folder inside the one that moves stayed at the old
+// path, so its skills were enabled again.
+func TestRun_SkillignoreFollowsFolderBelowMovedOne(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "team/docs/notes")
+	f.skill(t, "team/other")
+	f.file(t, ".skillignore", "team/docs\n")
+
+	planned := f.plan(t, "archive", "team")
+	wantMoved(t, planned[0])
+	if len(planned[0].Warnings) != 0 {
+		t.Errorf("the rule follows the folder, yet warned: %v", planned[0].Warnings)
+	}
+	if out := Run(planned, f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	data, _ := os.ReadFile(f.path(".skillignore"))
+	if want := "archive/team/docs\n"; string(data) != want {
+		t.Errorf(".skillignore = %q, want %q", data, want)
+	}
+}
+
 // A record below an installed skill that has no SKILL.md of its own is no
 // discovered skill, yet its lock pin must follow the move.
 func TestRun_PinOfRecordWithoutSkillFollows(t *testing.T) {
@@ -822,6 +883,30 @@ func TestPlan_RefusedNameDoesNotBlockOthersAtItsPaths(t *testing.T) {
 	wantMoved(t, planned[1])
 }
 
+// Regression for #2038: the rule stayed at the old path when .skillignore was a
+// link, so the next sync delivered a disabled skill.
+func TestRun_SkillignoreFollowsThroughALink(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "fe/a")
+	dotfile := filepath.Join(t.TempDir(), "skillignore")
+	if err := os.WriteFile(dotfile, []byte("fe/a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfile, f.path(".skillignore")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if out := Run(f.plan(t, "other", "fe/a"), f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	if data, _ := os.ReadFile(dotfile); string(data) != "other/a\n" {
+		t.Errorf("linked .skillignore = %q, want the new path", data)
+	}
+	if info, err := os.Lstat(f.path(".skillignore")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf(".skillignore is no longer a link: %v", err)
+	}
+}
+
 // A .skillignore that cannot be read is reported after the rename, because a
 // literal line in it stays keyed to the old path.
 func TestRun_UnreadableSkillignoreIsReported(t *testing.T) {
@@ -853,4 +938,21 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
+}
+
+// An empty folder in the source reads as a drive that is not connected, so a
+// move leaves none behind.
+func TestRun_RemovesTheFolderItEmpties(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "grp/deep/demo")
+	f.skill(t, "other/a")
+	f.skill(t, "other/b")
+	for _, item := range Run(f.plan(t, "dest", "grp/deep/demo", "other/a"), f.opts).Items {
+		if item.Err != nil {
+			t.Fatal(item.Err)
+		}
+	}
+	if f.exists("grp") || !f.exists("other/b") || !f.exists("dest/demo") {
+		t.Errorf("grp left: %v, other/b: %v, dest/demo: %v", f.exists("grp"), f.exists("other/b"), f.exists("dest/demo"))
+	}
 }

@@ -186,9 +186,9 @@ func (s *Service) ToolCosts() (*ToolCostReport, error) {
 			off[groupKey{c.Root, c.Target}] = append(off[groupKey{c.Root, c.Target}], c.Name)
 			continue
 		}
-		// A shared server is declared, and counted, once in the global list.
+		// A shared server, or a global one a project overrides, is counted once in the global list.
 		project := c.Root
-		if c.Root != "" && slices.Contains(source.Projects[c.Root].Use, c.Name) {
+		if source.declaredGlobally(c.Root, c.Name) {
 			project = ""
 		}
 		g := group(c.Root, c.Target)

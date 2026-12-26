@@ -2,9 +2,11 @@ package sync
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
+	"skillshare/internal/utils"
 )
 
 // AgentTarget is one target an agent sync run visits.
@@ -12,6 +14,8 @@ type AgentTarget struct {
 	Name   string
 	Path   string // resolved agents path; "" when the target has none
 	Config config.ResourceTargetConfig
+	// BackupErr is as in SkillTarget.
+	BackupErr error
 }
 
 // AgentRunOptions holds what differs between agent sync callers.
@@ -52,13 +56,14 @@ func PrunesAgentLink(mode, path, sourceDir string) bool {
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from
 // targetDir as copies it made of agents no longer synced there: copy mode's
-// copies, and merge's where file links were unavailable. Edited copies stay.
+// copies, and merge's where file links were unavailable. Edited copies stay. It
+// includes the copies that sync keeps for an empty source folder.
 func PrunedAgentCopies(mode, targetDir string, agents []resource.DiscoveredResource) map[string]bool {
 	if m := EffectiveMode(mode); m != "copy" && m != "merge" {
 		return nil
 	}
 	// A dry run removes nothing, so it has no removal error to report.
-	removed, _ := PruneOrphanAgentCopies(targetDir, agents, "", true)
+	removed, _ := PruneOrphanAgentCopies(targetDir, agents, "", nil, true)
 	set := make(map[string]bool, len(removed))
 	for _, name := range removed {
 		set[name] = true
@@ -81,11 +86,18 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	if t.Path == "" {
 		return res
 	}
+	// The dashboard stores the path as typed. With a trailing slash it means what
+	// a link leads to, and a linked folder would look like the source itself.
+	t.Path = filepath.Clean(t.Path)
 	mode := t.Config.Mode
 	if mode == "" {
 		mode = "merge"
 	}
 	res.Mode = mode
+	if opts.Force && t.BackupErr != nil {
+		res.Err = errNoBackup(t.BackupErr)
+		return res
+	}
 
 	filtered, err := FilterAgents(agents, t.Config.Include, t.Config.Exclude)
 	if err != nil {
@@ -103,6 +115,10 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {
 		res.Err = err
+		return res
+	}
+
+	if res.SyncErr = checkSourceApart(t.Path, opts.Source, mode == "symlink"); res.SyncErr != nil {
 		return res
 	}
 
@@ -126,13 +142,27 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
 
-	// Prune even when the source is empty so uninstall-all clears previously
-	// synced target entries, matching skills.
+	// In a dry run a target that left symlink mode is still a link to the
+	// source, and nothing in it is an orphan. Pruning the source is never right.
+	if utils.SameDir(t.Path, opts.Source) {
+		return res
+	}
+
+	// Prune without any agents too, so uninstall-all clears previously synced
+	// target entries, matching skills. Its metadata stays in the source, so the
+	// source is not an empty folder then.
+	var empty *EmptySources
+	if !opts.Force {
+		empty = NewEmptyAgentSources(t.Path, opts.Source)
+	}
 	switch mode {
 	case "copy":
-		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, opts.DryRun)
+		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, empty, opts.DryRun)
 	case "merge":
-		res.Pruned, res.PruneErr = PruneOrphanAgentLinks(t.Path, opts.Source, filtered, opts.DryRun)
+		res.Pruned, res.PruneErr = PruneOrphanAgentLinks(t.Path, opts.Source, filtered, empty, opts.DryRun)
+	}
+	for _, w := range empty.Warnings() {
+		res.Warnings = append(res.Warnings, t.Name+": "+w)
 	}
 	if res.PruneErr != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: agents prune failed: %v", t.Name, res.PruneErr))

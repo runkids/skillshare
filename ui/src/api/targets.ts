@@ -19,9 +19,10 @@ export const targetsApi = {
     ),
   listProjects: () => http.get<ProjectList>('/projects'),
   saveProject: (project: ProjectInput) => http.put<ProjectMutation>('/projects', project),
-  removeProject: (root: string, shared = false) =>
+  /** force also removes links into a source that is not available, which leaves no skills behind. */
+  removeProject: (root: string, shared = false, force = false) =>
     http.delete<ProjectMutation>(
-      `/projects?root=${encodeURIComponent(root)}${shared ? '&shared=true' : ''}`,
+      `/projects?root=${encodeURIComponent(root)}${shared ? '&shared=true' : ''}${force ? '&force=true' : ''}`,
     ),
   /** Adds root and each Git checkout below the scan folders; a dry run writes nothing. */
   scanProjects: (input: ProjectScanInput) => http.post<ProjectScan>('/projects/scan', input),
@@ -56,8 +57,11 @@ export const targetsApi = {
       ...(cli && { cli }),
       ...(dataDir && { dataDir }),
     }),
-  removeTarget: (name: string) =>
-    http.delete<{ success: boolean; warnings?: string[] }>(`/targets/${encodeURIComponent(name)}`),
+  /** force also removes links into a source that is not available, which leaves no skills behind. */
+  removeTarget: (name: string, force = false) =>
+    http.delete<{ success: boolean; warnings?: string[] }>(
+      `/targets/${encodeURIComponent(name)}${force ? '?force=true' : ''}`,
+    ),
   /** skills_enabled false also removes the links skillshare made in the skills folder; detach says what went and what stayed. */
   updateTarget: (
     name: string,

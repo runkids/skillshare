@@ -545,7 +545,9 @@ and credentials. Pi's `/mcp` writes the same entry. Pi before 1.0.1 reports it a
 On a machine whose global Pi config lacks the server, Pi reports at start that there is no
 server to override, and loads the rest. The switch needs nothing from the global server,
 so it works in project mode too. An entry that earlier releases wrote with the global
-server's `command` or `url` is rewritten as the override on the next sync.
+server's `command` or `url` is rewritten as the override on the next sync. Under
+`mcp.projects`, a root can also change Pi's `exposure` of a global server through the same
+kind of entry; see [Change Pi's exposure of a global server in one project](#override-a-global-server).
 
 ### OpenCode and Kilo Code
 
@@ -759,8 +761,45 @@ mcp:
 
 The server as the root loads it must meet every rule above, so an override cannot name an
 account in `targets` or set an exposure Pi does not have. An override names a server the
-root lists under `use`. Turning the server off for that root, removing it, or setting it
+root lists under `use`, or a global server for Pi's exposure only, as
+[below](#override-a-global-server). Turning the server off for that root, removing it, or setting it
 back to global removes the override in the same save.
+
+#### Change Pi's exposure of a global server in one project {#override-a-global-server}
+
+A server that loads in every project takes an override too, but only for Pi's
+`exposure` and `toolExposure`:
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # every project
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # project02 only
+```
+
+Sync writes `"internal-docs": {"exposure": "direct"}` to `~/work/project02/.pi/mcp.json`.
+Since Pi 1.0.1 an entry without `command`, `url` or `type` changes only those fields of the
+global server, which keeps its connection and credentials. When the server has a
+[tool policy](#tool-policy), the entry also carries `toolExposure`, so the allowed tools
+follow the project's exposure. Other Agents replace a global entry with the project one,
+so they get nothing, and `targets`, `tools`, `options` and other `piOptions` are refused.
+
+Nothing is written when Pi does not load the server, or the root's targets leave Pi out;
+the sync plan says so. A root cannot both override a global server and turn it off or
+define its own server of that name. Turning the server off in that root, removing the
+server, or making it a shared server removes the override in the same save. Turning the
+server off for that project in Pi's `/mcp` makes sync report a conflict until you replace
+the entry, and the next sync puts back an exposure changed there; to turn the server off
+there, turn it off in Skillshare, which removes the override.
 
 `skillshare mcp list` adds a `shared` row per shared server, with the projects that use
 it or `not used by any project`. `mcp list --json` has a top-level `shared` array:
@@ -818,6 +857,10 @@ project has an **MCP** tab.
   replaces the root's override and keeps the settings the dialog does not show, such as
   other `piOptions` or `options`. Tools are locked when the shared server sets Pi's
   `toolExposure`, because Pi refuses a tool policy next to it.
+- A global server that Pi loads in the project gets the same pencil button on the
+  project's **MCP** tab, for an [override of Pi's exposure](#override-a-global-server).
+  Its dialog offers only **Pi tool exposure**. On the MCP page, the server's row counts these
+  overrides and lists each project with what it changes, linked to that project's **MCP** tab.
 - A server that is off shows the logos of the Agents it is off in. A server that is on shows
   the Agents it loads in, and none when a project server of the same name replaces it. When one of the
   project's Agents has no per-project switch, the row says that the server still loads
@@ -957,9 +1000,12 @@ says why.
   `--live` only for servers you trust. Skillshare sends `server/discover`. A server that
   answers with an error that is not an MCP protocol error, or does not answer within a
   third of the timeout, is treated as older than MCP 2026-07-28 and gets the
-  `initialize` handshake instead. Skillshare then calls `tools/list` to count the tools
-  and stops the server: it closes stdin, then sends SIGTERM and then SIGKILL to the
-  server's process group. On Windows it terminates the process.
+  `initialize` handshake instead. A server that exits without answering anything is
+  started once more, this time with `initialize` as the first request, because some older
+  servers stop when another request comes first. If that second start does not answer in
+  time or does not know `initialize`, the check reports the first exit. Skillshare then calls `tools/list` to
+  count the tools and stops the server: it closes stdin, then sends SIGTERM and then
+  SIGKILL to the server's process group. On Windows it terminates the process.
 - **Remote (Streamable HTTP) servers.** Skillshare POSTs `server/discover` with the
   server's `headers` and `bearerToken`, and reads a JSON or an SSE response. A `400`,
   `404` or `405` without an MCP error falls back to `initialize`. A `401` is a warning,
@@ -1420,7 +1466,8 @@ A `deny` list that removes every tool `allow` keeps is an error. `tools` cannot 
 on a `disabled` entry. The two flags work with `mcp add`, `mcp edit` and
 `mcp import`; lists are separated by commas, and an empty value clears that part.
 How Pi offers the tools is not part of the policy: it is Pi's `exposure`, set in
-[`piOptions`](#pi-options).
+[`piOptions`](#pi-options). The dashboard's MCP list tags a server whose exposure is not
+the default, such as `Pi: direct`.
 
 ### What each Agent receives {#tool-policy-agents}
 
@@ -1594,7 +1641,8 @@ import skips it. A `disabled` entry writes the same override, so one that is exa
 `{"enabled": false}` is no conflict. Once sync has written the switch, Pi settings you add
 to it in Pi, such as `exposure`, are kept as on any Pi entry sync manages; turning the
 server back on in Pi is a conflict. If the project defines a server with the same name, or
-an override sync did not write differs from the `disabled` entry, sync reports a conflict
+an override sync did not write differs from the `disabled` entry or from an
+[exposure override](#override-a-global-server), sync reports a conflict
 until you replace the entry or remove the override in Pi.
 
 ### Other Pi settings {#pi-options}

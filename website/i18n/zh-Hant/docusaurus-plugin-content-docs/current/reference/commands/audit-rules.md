@@ -31,6 +31,8 @@ skillshare audit rules init                     # 建立起始 audit-rules.yaml
 skillshare audit rules init -p                  # 建立 project 層級的 rules 檔案
 ```
 
+不存在的規則或模式會被拒絕。沒有自身規則的檢查（例如 `tier-interpreter`）的嚴重等級是固定的，但可以關閉。要關閉所有 `content-*` 發現項目，請停用 `content-integrity`；`dataflow-taint-*` 發現項目則停用 `dataflow-taint`。`low-analyzability` 無法關閉。
+
 ## Pattern 層級規則
 
 你可以在 `audit-rules.yaml` 中停用或覆寫整個 pattern 群組：
@@ -54,7 +56,7 @@ Pattern 層級的項目使用 `pattern` 而不使用 `id`。合併順序：patte
 
 ## 關閉內建規則 {#builtin-rules}
 
-如果只想用你自己的規則掃描，可以關閉所有內建規則：
+如果你維護自己的規則集，可以關閉內建規則：
 
 ```bash
 skillshare audit rules builtin off          # 全域；關閉前先確認
@@ -75,12 +77,13 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- skillshare 內附的所有規則都會停止執行，包括 `bundled-*` 檢查和之後版本新增的規則。你自己的規則會繼續執行，用你自己的 `regex` 取代的內建 ID 也會繼續執行。
+- 所有內建 regex 規則都會停止執行，包括之後版本新增的規則。你自己的規則會繼續執行，用你自己的 `regex` 取代的內建 ID 也會繼續執行。
+- `bundled-*` 設定檢查和 `whitespace-padding` 會繼續執行，因為它們是程式碼中的檢查，無法用 `regex` 取代。如果不需要，可依 ID 設定 `enabled: false` 關閉。
 - 對內建規則的覆寫（`severity`、`confidence`、`files`、`enabled`）會保留在檔案中，`builtin on` 之後再次生效。關閉期間，`audit rules enable <id>` 會儲存該項目，但規則仍維持關閉。
-- 由設定了 `builtin` 的最內層檔案決定，因此專案檔案會覆寫全域檔案。如果全域檔案關閉了規則，在專案中執行 `builtin on` 會在專案檔案寫入 `builtin: true`。選擇與全域檔案相同的值時，會改為移除專案中的該鍵。
+- 由設定了 `builtin` 的最內層檔案決定，因此專案檔案會覆寫全域檔案。如果全域檔案關閉了規則，在專案中執行 `builtin on` 會在專案檔案寫入 `builtin: true`。專案檔案一律會記錄你的選擇，即使與全域檔案相同，這樣團隊成員都會得到相同的結果。在全域檔案中，`builtin on` 會移除該鍵，因為預設就是開啟。
 - 分析器不經規則產生的發現仍會回報：結構、dataflow、tier、cross-skill、檔頭、analyzability、integrity 與 metadata 發現。用 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) 選擇分析器，或停用它們的 ID。
 - `audit rules reset` 會刪除該檔案及其 `builtin` 鍵。
-- 與其他 `audit rules` 修改相同，`builtin on` 與 `builtin off` 會重寫檔案，因此檔案中的註解會遺失。
+- 內建規則關閉期間，`audit` 會在掃描前和 Markdown 報告中說明，在 JSON 中輸出 `summary.builtinRulesOff`，在 SARIF 中輸出 run 屬性 `skillshareBuiltinRulesOff`。儀表板的 Audit 頁面也會顯示提示。
 
 `audit rules builtin --format json` 輸出狀態，`audit rules --format json` 也在 `builtin` 下包含相同內容：
 
@@ -88,7 +91,7 @@ rules:
 |-------|-------------|
 | `enabled` | 內建規則關閉期間為 `false` |
 | `source` | `default`、`global` 或 `project`：做出決定的檔案 |
-| `count` | 內建規則的數量 |
+| `count` | 開關關閉的內建規則數量 |
 
 被開關關閉的每條規則都帶有 `"builtinOff": true`。使用 `--format json` 關閉規則時需要 `--yes`。沒有終端機時，`off` 會從標準輸入讀取回答，沒有回答則取消且不做任何變更。在儀表板中，Audit Rules 頁面上的 **內建規則** 開關會執行相同操作，並在關閉前確認。
 
@@ -216,9 +219,10 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
 #
-# builtin: false turns off every rule skillshare ships, including rules added
-# by later releases; only the rules below run. Remove it or set builtin: true
-# to turn them back on with the overrides below. Analyzers are configured with
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
 # audit.enabled_analyzers in config.yaml.
 # builtin: false
 

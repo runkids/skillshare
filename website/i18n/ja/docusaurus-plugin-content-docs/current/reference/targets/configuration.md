@@ -191,7 +191,7 @@ skillshare sync
 `.git` ファイルを持つ Git worktree と submodule もチェックアウトです。`update --all` はそれらをスキップし、ダッシュボードは更新を拒否します。
 
 :::warning update は実際のチェックアウトを変更します
-`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみローカルの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
+`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみ未コミットの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
 :::
 
 #### 安全ガード {#safety-guards}
@@ -243,6 +243,22 @@ skillshare sync
 - 再登録は不要です。ドライブをマウントして `skillshare sync` を再実行してください。
 
 マウントパスはセッション間で同じでなければなりません。macOS では `/Volumes/<name>` なので、ボリューム名を固定してください。Windows では、接続のたびにドライブレターが変わるとジャンクションが誤った場所を指したままになります。ディスクの管理で固定のドライブレターを割り当てるか、代わりにマウントされたフォルダーのパスを使用してください。
+
+#### 空の Source フォルダー {#empty-source-folders}
+
+ドライブは、Source フォルダーそのものや、`skills/nas/` のようなその中のフォルダーにマウントすることもできます。マウントされていないとき、そのフォルダーは残っていますが中身は空です。`sync` にはこれと、手動で削除した Skill、Agent、extras のファイルとの区別がつかないため、空の Source フォルダーを指す Target のリンクとコピーは残し、そのフォルダー名を示す警告を出力します。
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。Skill と Agent については、`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示されます。`doctor` はそれらのリンクを警告として一覧表示します（コピーは対象外です。extras では Target フォルダー直下のリンクだけが対象です）。
+- Source 内の空のフォルダーにあった Skill については、インストールメタデータと project の `skills:` エントリも保持されます。
+- `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。`skillshare uninstall agents` と、memory のノートの削除や移動でも、空になったフォルダーは削除されます。最後の memory ノートを削除した後は、`sync extras --force` を実行してください。フォルダー内の最後のファイルを手動で削除した場合は、そのフォルダーも削除してください。
+- `sync --force` の対象は Skill だけです。Agent には `sync agents --force`、extras には `sync extras --force`、すべてには `sync --all --force` を使ってください。いずれも、Target 側で編集したファイルや、Source のものと同じ名前で Target に追加したファイルを置き換えます。
+- Source フォルダー全体をリンクする symlink モードでは、Source 直下に空のフォルダーが1つでもあると、`target remove` は実行を拒否します。使わなくなったフォルダーを削除するか、`--force` を付けてください。`--force` は残りの Skill をコピーし直します。
+- ファイルが1つでもあるフォルダーは、隠しファイルであっても空ではありません。
+- `copy` モードの extra はもともと prune されないため、変わりません。ファイルリンクを使えないためにコピーされる flatten の extra は、Source フォルダー全体が空の場合にだけファイルを残します。
 
 #### リンク経由の書き込み {#writes-through-the-link}
 
@@ -444,15 +460,15 @@ targets:
 
 | Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
 |-------|---------------|--------------------------|------------|
-| `claude` | コンテキストウィンドウの 1%（文字数で数える）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
-| `codex` | コンテキストウィンドウの 2%（200K で 4,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
+| `claude` | コンテキストウィンドウの 1%（1M で 30,000 文字、200K で 6,000 文字）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `codex` | コンテキストウィンドウの 2%（272K で 5,440 トークン、500K で 10,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
 | `universal` | Codex の上限（Codex は `~/.agents/skills` を自分のフォルダーとして読む） | `codex` と同じくトークン数 | Codex の `skills.max_context_tokens` |
 | `copilot` | 同じフォルダーを読む VS Code で 15,000 文字（Copilot CLI には文書化された上限なし）、`disable-model-invocation: true` の skill は一覧に載らない | 文字数、比較のみ | なし |
 | `qwen` | 8,000 文字 | 文字数、比較のみ | なし |
 | `antigravity` | 20,000 トークン、MCP ツール、サブエージェント、ワークフローと共有（数えた MCP ツールを加算） | トークン数、比較のみ | なし |
 
 - ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。環境変数を設定したシェルとダッシュボードのように、`sync` を環境変数ありとなしの両方で実行すると、キーは両方のディレクトリに書き込まれ、`listing_budget` を削除するまで両方がその値に従います。キーが削除されたディレクトリには書き込みません。
-- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。skillshare は Claude Code の文字数の予算を推定トークン数で比較し、`description` だけをデフォルトの上限で数えるため、ASCII 以外のテキストは Claude Code より多く数えられることがあります。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。ウィンドウに対する割合は、Claude Code では 1M、Codex では 272K で比較します。Claude Code について、skillshare は `description` だけをデフォルトの上限で数えます。
 - グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
 - `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
 - 各書き込みの前に、`sync` は置き換える値を `listing/backups/`（ファイルごとに最新 20 件）に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。
@@ -1147,19 +1163,30 @@ git_root: skills
 skillshare init --git-root <scope>   # グローバルモード。cwd がプロジェクトの場合は -g を追加
 ```
 
-これは新しいスコープディレクトリに git リポジトリを初期化し（すでにある場合はそれを再利用し）、
-`git_root` を Config に永続化し、`--remote` を要求したりプロンプトを表示したりしません。ただし、
-既存のリポジトリを**移動しません** — スコープの切り替えは「別のディレクトリのバージョン管理を
-開始する」ことであり、「履歴を再配置する」ことではありません。
+このコマンドは新しいスコープディレクトリに git リポジトリを作成し（すでにある場合は再利用し）、`git_root` を Config に永続化し、
+`--remote` を要求したりプロンプトを表示したりしません。既存のリポジトリは移動しません — スコープの切り替えは
+「別のディレクトリのバージョン管理を開始する」ことであり、「履歴を再配置する」ことではありません。
 
-- **新しい履歴** — `skillshare init --git-root <scope>` は新しいスコープディレクトリに空の
-  リポジトリを初期化します。
-- **履歴を保持** — 先に `mv <old-scope>/.git <new-scope>/.git` を実行してから、
-  `skillshare init --git-root <scope>` を実行してスコープを記録します。
+- **新しい履歴** — 上記のコマンドを実行します。既存のリポジトリが `root` にある場合の `skills` のように、
+  スコープディレクトリがすでに別のリポジトリの内側にある場合、このコマンドはそこにリポジトリを作成しません。
+  その場合は、先に `git init` を実行してください。
 
-`config.yaml` 内の `git_root` を直接編集することもできます。`git_root` がリポジトリのないディレクトリを
-指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は解決に必要な
-正確な `skillshare init` / `mv` コマンドを含む「Git root mismatch」エラーを表示します。
+  ```bash
+  git init "<scope-dir>"
+  # Git に user.name と user.email がない場合のみ。ないと commit が失敗する
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **履歴を保持** — `git_root` をリポジトリのあるスコープのままにするか、そのスコープに戻します。
+  `.git` を別のスコープのディレクトリに移動しないでください。リポジトリ内のファイルパスは
+  スコープのディレクトリからの相対パスなので、移動すると次の `push` でリモートのファイルが削除または移動されます。
+
+`config.yaml` 内の `git_root` を直接編集することもできます。変更方法にかかわらず、`git_root` がリポジトリのないディレクトリを
+指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は「Git root mismatch」
+エラーを表示します。このエラーは、既存のリポジトリを使い続けるための `git_root` の値を常に提示し、
+`skillshare init --git-root <scope>` で新しいリポジトリを作成できる場合はそのコマンドも提示します。
 
 :::note グローバルモードのみ
 `git_root` はグローバルモードにのみ適用されます。プロジェクトモードは `.skillshare/` ディレクトリを

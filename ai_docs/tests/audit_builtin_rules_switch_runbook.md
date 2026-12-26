@@ -10,7 +10,9 @@ keeps custom rules and overrides, and lets a project override the global choice.
 - Declining the warning writes nothing; confirming writes `builtin: false`.
 - While off, only custom rules report, and the JSON state names the deciding file.
 - Turning back on keeps custom rules and per-rule overrides.
-- A project file turns the rules back on for that project only.
+- A project file turns the rules back on for that project only, and records the
+  choice also when the global file agrees.
+- A scan says that the built-in rules are off.
 
 ## Environment
 
@@ -62,6 +64,7 @@ jq -n --slurpfile s "$fixture/state-off.json" --slurpfile f "$fixture/off.json" 
 Expected:
 - exit_code: 0
 - jq: .state.enabled == false and .state.source == "global"
+- jq: .off.summary.builtinRulesOff == true and .on.summary.builtinRulesOff == null
 - jq: [.off.results[].findings[]?.ruleId] == ["custom-todo"]
 - jq: [.on.results[].findings[]?.ruleId] | index("destructive-commands-2") != null
 - jq: [.on.results[].findings[]?.ruleId] | index("custom-todo") != null
@@ -82,6 +85,8 @@ ss audit rules builtin on -p > /dev/null
 grep -q 'builtin: true' .skillshare/audit-rules.yaml
 ss audit rules builtin -p --format json > "$fixture/project.json"
 ss audit rules builtin -g --format json > "$fixture/global.json"
+ss audit rules builtin off --yes -p > /dev/null
+grep -q 'builtin: false' .skillshare/audit-rules.yaml
 jq -n --slurpfile i "$fixture/inherited.json" --slurpfile p "$fixture/project.json" \
   --slurpfile g "$fixture/global.json" '{inherited:$i[0], project:$p[0], global:$g[0]}'
 ```

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -77,6 +78,7 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := map[string][]Installed{"claude": {}, "codex": {}}
+	markets := []map[string]string{}
 	failCodex := true
 	mutations := 0
 	runner := func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
@@ -93,15 +95,21 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 			}
 			return json.Marshal(installed[bin])
 		}
+		if strings.HasPrefix(joined, "plugin list --marketplace ") {
+			return codexListOf(installed[bin], args[3])
+		}
 		if joined == "plugin marketplace list --json" {
 			if bin == "codex" {
-				return []byte(`{"marketplaces":[]}`), nil
+				return json.Marshal(map[string]any{"marketplaces": markets})
 			}
 			return []byte(`[]`), nil
 		}
 		mutations++
 		if bin == "codex" && failCodex {
 			return nil, fmt.Errorf("offline")
+		}
+		if bin == "codex" && args[1] == "marketplace" && args[2] == "add" {
+			markets = append(markets, map[string]string{"name": filepath.Base(args[3]), "root": args[3]})
 		}
 		if len(args) > 2 && (args[1] == "install" || args[1] == "add") {
 			installed[bin] = append(installed[bin], Installed{ID: args[2], PluginID: args[2], Installed: true, Enabled: true, Scope: "user"})
@@ -182,7 +190,7 @@ func TestSyncSelectionDoesNotToggleNativeEnabledState(t *testing.T) {
 		if strings.Contains(joined, "--help") {
 			return []byte("--json"), nil
 		}
-		if joined == "plugin list --json" {
+		if joined == "plugin list --marketplace market --json" {
 			if installed {
 				return []byte(`{"installed":[{"pluginId":"demo@market","installed":true,"enabled":false}],"available":[]}`), nil
 			}
@@ -652,6 +660,8 @@ func TestRecordedSourceDoesNotBlockAnotherDistribution(t *testing.T) {
 // fakeAgents installs plugins like Claude and Codex: installing or updating puts the
 // marketplace's current version in place, and Codex's add always enables the plugin.
 type fakeAgents struct {
+	// mu serves one command at a time: an inventory asks every Agent at once.
+	mu        sync.Mutex
 	version   string
 	installed map[string][]Installed
 	// markets maps each Agent to the root of every marketplace registered with it.
@@ -664,6 +674,21 @@ type fakeAgents struct {
 	// marketInfo adds fields to a marketplace's entry in the native list, such as
 	// where it was added from.
 	marketInfo map[string]map[string]map[string]any
+	// catalogReads counts Codex lists that read its remote catalog; failScoped fails the
+	// lists of one marketplace.
+	catalogReads int
+	failScoped   error
+}
+
+// codexListOf answers `codex plugin list --marketplace market --json`.
+func codexListOf(installed []Installed, market string) ([]byte, error) {
+	items := []Installed{}
+	for _, i := range installed {
+		if marketOf(i.ID) == market || marketOf(i.PluginID) == market {
+			items = append(items, i)
+		}
+	}
+	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
 }
 
 func (f *fakeAgents) market(bin string) map[string]string {
@@ -685,6 +710,8 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 	}
 	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
 	s.Run = func(_ context.Context, dir string, _ []string, bin string, args ...string) ([]byte, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		command := strings.Join(args, " ")
 		switch {
 		case command == "--version":
@@ -695,7 +722,13 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 		case strings.Contains(command, "--help"):
 			return []byte("--json --scope upgrade"), nil
 		case command == "plugin list --json" && bin == "codex":
-			return json.Marshal(map[string]any{"installed": f.installed[bin], "available": []any{}})
+			f.catalogReads++
+			return json.Marshal(map[string]any{"installed": append([]Installed{}, f.installed[bin]...), "available": []any{}})
+		case strings.HasPrefix(command, "plugin list --marketplace ") && bin == "codex":
+			if f.failScoped != nil {
+				return nil, f.failScoped
+			}
+			return codexListOf(f.installed[bin], args[3])
 		case command == "plugin list --json" && bin == "omp":
 			// omp plugin list --json: npm/link plugins, then marketplace summaries per scope.
 			npm, market := []map[string]any{}, []map[string]any{}
@@ -798,6 +831,103 @@ func TestCodexUpdateAddsThePluginAgain(t *testing.T) {
 	applyPluginRequest(t, s, Request{Action: "update", Name: "demo", Targets: []string{"codex"}})
 	if len(agents.commands) != 1 || !strings.HasPrefix(agents.commands[0], "codex plugin add demo@") {
 		t.Fatalf("commands: %q", agents.commands)
+	}
+}
+
+func applyPluginOutcome(t *testing.T, s *Service, r Request) Outcome {
+	t.Helper()
+	p, err := s.Preview(context.Background(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.Apply(context.Background(), r, p.Revision)
+	if err != nil || result == nil || len(result.Results) != 1 {
+		t.Fatalf("apply: %+v %v", result, err)
+	}
+	return result.Results[0]
+}
+
+func TestCodexHookReviewOutcomeCoversInstallAndUpdate(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	writeFile(t, source, ".codex-plugin/plugin.json", `{"name":"demo","version":"1.0.0","skills":"./skills"}`)
+	writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh","statusMessage":"Loading plugin context"}]}]}}`)
+	writeFile(t, source, "hooks/session_start.sh", "#!/bin/sh\nprintf 'initial hook\\n'\n")
+
+	const wantKey = "plugins.outcome.codexHookReview"
+	wantMessage := "This Codex plugin declares hooks. Review them in /hooks. If an open session still reports the old error, resume it."
+	install := applyPluginOutcome(t, s, Request{Action: "add", Source: source, Targets: []string{"codex"}})
+	if install.Status != "installed" || !install.Guidance || install.MessageKey != wantKey || install.Message != wantMessage {
+		t.Fatalf("install outcome: %+v", install)
+	}
+	var encoded struct {
+		Results []struct {
+			MessageKey string `json:"messageKey"`
+		} `json:"results"`
+	}
+	raw, err := json.Marshal(&Result{Results: []Outcome{install}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &encoded); err != nil || len(encoded.Results) != 1 || encoded.Results[0].MessageKey != wantKey {
+		t.Fatalf("JSON outcome: %s %v", raw, err)
+	}
+
+	writeFile(t, source, "hooks/session_start.sh", "#!/bin/sh\nprintf 'updated hook\\n'\n")
+	update := applyPluginOutcome(t, s, Request{Action: "update", All: true})
+	if update.Status != "installed" || !update.Guidance || update.MessageKey != wantKey || update.Message != wantMessage {
+		t.Fatalf("update outcome: %+v", update)
+	}
+}
+
+func TestCodexHookReviewOutcomeCoversSupportedDeclarations(t *testing.T) {
+	for _, test := range []struct {
+		name, target, manifest, compatibility string
+		hooks                                 bool
+		portable                              bool
+		wantKey                               string
+	}{
+		{name: "codex without hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`},
+		{name: "codex default hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit empty hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":[]}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit null hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":null}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable OpenAI hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{"hooks":"./hooks/hooks.json"}}}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable compatibility hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable inline overrides compatibility", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{}}}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, portable: true},
+		{name: "portable default hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "claude with hooks", target: "claude", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			agents := &fakeAgents{version: "1.0.0"}
+			s := agents.service(t)
+			source := fixture(t)
+			if test.portable {
+				if err := os.Remove(filepath.Join(source, ".codex-plugin", "plugin.json")); err != nil {
+					t.Fatal(err)
+				}
+				if test.compatibility != "" {
+					writeFile(t, source, ".codex-plugin/plugin.json", test.compatibility)
+				}
+			}
+			manifest := ".codex-plugin/plugin.json"
+			if test.target == "claude" {
+				manifest = ".claude-plugin/plugin.json"
+			}
+			if test.portable {
+				manifest = "plugin.json"
+			}
+			writeFile(t, source, manifest, test.manifest)
+			if test.hooks {
+				writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh"}]}]}}`)
+			}
+			r := Request{Action: "add", Source: source, Targets: []string{test.target}}
+			outcome := applyPluginOutcome(t, s, r)
+			if outcome.MessageKey != test.wantKey {
+				t.Fatalf("message key = %q, want %q; outcome: %+v", outcome.MessageKey, test.wantKey, outcome)
+			}
+		})
 	}
 }
 

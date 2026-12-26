@@ -70,10 +70,62 @@ func TestGitRoot_MismatchGuidance(t *testing.T) {
 	testutil.ConfigureGitUser(t, skills)
 
 	result := sb.RunCLI("commit", "-m", "x")
-	out := result.Stdout + result.Stderr
-	if !strings.Contains(out, "Git root mismatch") {
-		t.Errorf("expected mismatch guidance, got:\nstdout: %s\nstderr: %s", result.Stdout, result.Stderr)
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root root")
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "mv ") {
+		t.Errorf("mismatch guidance must not suggest moving .git between scopes, got:\n%s", out)
 	}
+}
+
+func TestGitRoot_MismatchInsideRootRepo(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("sources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, base, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "git_root: root")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") || strings.Contains(out, "init --git-root") {
+		t.Errorf("must not suggest initialization inside the existing repo, got:\n%s", out)
+	}
+}
+
+func TestGitRoot_MismatchFreshAgentsRepo(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	agents := filepath.Join(base, "agents")
+	grMkdir(t, skills)
+	grMkdir(t, agents)
+	sb.WriteConfig("git_root: agents\nsources:\n  skills: " + skills + "\n  agents: " + agents + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "git_root: skills")
+	result.AssertAnyOutputContains(t, "skillshare init --git-root agents")
+	if out := result.Stdout + result.Stderr; strings.Contains(out, "git init") {
+		t.Errorf("manual git init bypasses identity setup, got:\n%s", out)
+	}
+
+	sb.RunCLI("init", "--git-root", "agents").AssertSuccess(t)
+	grWrite(t, filepath.Join(agents, "rev.md"), "# reviewer\n")
+	sb.RunCLI("commit", "-m", "add agent").AssertSuccess(t)
+	testutil.RunGit(t, agents, "cat-file", "-e", "HEAD:rev.md")
 }
 
 // init --git-root root sets up the repo at BaseDir with config.yaml ignored.
@@ -561,6 +613,91 @@ func TestGitRoot_NestedRepoBlocksCommit(t *testing.T) {
 	}
 }
 
+// Issue 1514: with the skills scope, which init uses without a remote, a skill
+// cloned by hand was pushed as an empty folder and reported as success.
+func TestGitRoot_NestedRepoBlocksPushInSkillsScope(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", remote)
+	helper := filepath.Join(sb.SourcePath, "helper")
+	grMkdir(t, helper)
+	grWrite(t, filepath.Join(helper, "SKILL.md"), "# helper\n")
+	testutil.RunGit(t, helper, "init")
+	testutil.ConfigureGitUser(t, helper)
+	testutil.RunGit(t, helper, "add", "-A")
+	testutil.RunGit(t, helper, "commit", "-m", "helper")
+
+	for _, args := range [][]string{{"push", "-m", "x"}, {"push", "-m", "x", "--dry-run"}, {"commit", "-m", "x"}} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "Nested git repositories")
+	}
+	if refs := testutil.RunGit(t, remote, "for-each-ref"); refs != "" {
+		t.Errorf("the refused push reached the remote: %s", refs)
+	}
+}
+
+// Someone who already committed or only staged the empty folder and then disables
+// the repo as the command says must get its files into the next push, without
+// .git.disabled.
+func TestGitRoot_PushUploadsManuallyDisabledRepo(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", remote)
+	for _, name := range []string{"committed", "staged", "fresh"} {
+		dir := filepath.Join(sb.SourcePath, name)
+		grMkdir(t, dir)
+		grWrite(t, filepath.Join(dir, "SKILL.md"), "# "+name+"\n")
+		testutil.RunGit(t, dir, "init")
+		testutil.ConfigureGitUser(t, dir)
+		testutil.RunGit(t, dir, "add", "-A")
+		testutil.RunGit(t, dir, "commit", "-m", name)
+	}
+	testutil.RunGit(t, sb.SourcePath, "add", "committed")
+	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "empty folder")
+	testutil.RunGit(t, sb.SourcePath, "add", "staged")
+	for _, name := range []string{"committed", "staged", "fresh"} {
+		dir := filepath.Join(sb.SourcePath, name)
+		if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(dir, ".git.disabled")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	before := testutil.RunGit(t, sb.SourcePath, "status", "--porcelain")
+	for _, cmd := range []string{"push", "commit"} {
+		preview := sb.RunCLI(cmd, "--dry-run")
+		preview.AssertSuccess(t)
+		preview.AssertOutputContains(t, "+ committed/")
+		preview.AssertOutputContains(t, "+ staged/")
+		preview.AssertOutputContains(t, "+ fresh/")
+		preview.AssertOutputNotContains(t, ".git.disabled")
+	}
+	if after := testutil.RunGit(t, sb.SourcePath, "status", "--porcelain"); after != before {
+		t.Errorf("a dry run changed the repo: %s", after)
+	}
+
+	sb.RunCLI("push", "-m", "x").AssertSuccess(t)
+	files := testutil.RunGit(t, sb.SourcePath, "ls-tree", "-r", "--name-only", "HEAD")
+	if !strings.Contains(files, "committed/SKILL.md") || !strings.Contains(files, "staged/SKILL.md") || !strings.Contains(files, "fresh/SKILL.md") || strings.Contains(files, ".git.disabled") {
+		t.Errorf("committed files:\n%s", files)
+	}
+	if ahead := testutil.RunGit(t, sb.SourcePath, "rev-list", "--count", "HEAD", "--not", "--remotes"); ahead != "0" {
+		t.Errorf("%s commits were not pushed", ahead)
+	}
+}
+
 // A root-scope dry-run must be strictly read-only: it must not run
 // `git rm --cached config.yaml`. Regression test for the sweep mutating the
 // repo before the dry-run check.
@@ -792,4 +929,136 @@ func TestGitRoot_FirstPull_RemoteTracksConfig_Refused(t *testing.T) {
 	if string(cfgBytes) != localConfig {
 		t.Fatalf("local config.yaml was overwritten: got %q, want %q", string(cfgBytes), localConfig)
 	}
+}
+
+func TestGitRoot_Outside(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link bool
+	}{
+		{"moved", false},
+		{"link-default", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testGitRootOutside(t, tc.link)
+		})
+	}
+}
+
+func testGitRootOutside(t *testing.T, link bool) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	grWrite(t, filepath.Join(sb.Home, ".gitconfig"), "[user]\n name = Test\n email = test@example.com\n[init]\n defaultBranch = main\n")
+	remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	sb.RunCLI("init", "--remote", remote, "--git-root", "root", "--no-copy", "--all-targets", "--no-skill").AssertSuccess(t)
+	grMkdir(t, filepath.Join(skills, "demo"))
+	grWrite(t, filepath.Join(skills, "demo", "SKILL.md"), "---\nname: demo\ndescription: demo\n---\n# demo")
+	sb.RunCLI("push").AssertSuccess(t)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	testutil.ConfigureGitUser(t, base)
+	head := git("rev-parse", "HEAD")
+	outside := filepath.Join(t.TempDir(), "skills")
+	if err := os.Rename(skills, outside); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := os.ReadFile(sb.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link {
+		if err := os.Symlink(outside, skills); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		sb.WriteConfig(strings.Replace(string(cfg), skills, outside, 1))
+	}
+	for _, args := range [][]string{{"push", "--dry-run"}, {"push"}, {"commit", "-m", "oops"}} {
+		r := sb.RunCLI(args...)
+		if r.ExitCode == 0 || !strings.Contains(r.Stdout+r.Stderr, fmt.Sprintf(`git -C '%s' commit -a -m "Stop tracking moved sources"`, base)) {
+			t.Errorf("%v exit %d: %s", args, r.ExitCode, r.Stdout+r.Stderr)
+		}
+		if git("rev-parse", "HEAD") != head || testutil.RunGit(t, remote, "rev-parse", "main") != head || strings.TrimSpace(git("diff", "--cached", "--name-only")) != "" {
+			t.Fatal("HEAD, remote or index changed")
+		}
+	}
+	if link {
+		return
+	}
+	git("commit", "-a", "-m", "Stop tracking moved sources")
+	r := sb.RunCLI("push")
+	r.AssertSuccess(t)
+	for _, src := range []string{outside, filepath.Join(filepath.Dir(outside), "extras")} {
+		if !strings.Contains(r.Stdout+r.Stderr, src) {
+			t.Errorf("missing warning for %s", src)
+		}
+	}
+}
+
+// doctor explains a git_root that names a folder without a repo the way push does.
+func TestGitRoot_DoctorReportsMismatch(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	skills := filepath.Join(filepath.Dir(sb.ConfigPath), "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("git_root: root\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	want := []string{"skillshare init --git-root root", "git_root: skills"}
+	if check.Status != "warning" || !strings.Contains(check.Message, "git_root is root, but the repository is at") || len(check.Suggestions) != 2 ||
+		!strings.Contains(check.Suggestions[0], want[0]) || !strings.Contains(check.Suggestions[1], want[1]) {
+		t.Fatalf("check = %+v, want the repository's place and suggestions %q", check, want)
+	}
+}
+
+func TestGitRoot_DoctorReportsInvalidScope(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	skills := filepath.Join(filepath.Dir(sb.ConfigPath), "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("git_root: bogus\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	if check.Status != "warning" || !strings.Contains(check.Message, `git_root "bogus" is not a valid scope`) || len(check.Suggestions) != 1 {
+		t.Fatalf("check = %+v, want the invalid scope and the valid values", check)
+	}
+}
+
+// With git_root: root, push covers the agents folder, so doctor looks there too.
+func TestGitRoot_DoctorFindsNestedRepoOutsideSkills(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	base := filepath.Dir(sb.ConfigPath)
+	skills, vendor := filepath.Join(base, "skills"), filepath.Join(base, "agents", "vendor")
+	grMkdir(t, skills)
+	grMkdir(t, vendor)
+	sb.WriteConfig("git_root: root\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, base, "init")
+	testutil.RunGit(t, vendor, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	if want := filepath.Join("agents", "vendor"); check.Status != "warning" || len(check.Details) != 1 || check.Details[0] != want {
+		t.Fatalf("check = %+v, want nested repo %s", check, want)
+	}
+}
+
+func gitStatusCheck(t *testing.T, stdout string) doctorJSONCheck {
+	t.Helper()
+	for _, c := range parseDoctorJSON(t, stdout).Checks {
+		if c.Name == "git_status" {
+			return c
+		}
+	}
+	t.Fatalf("no git_status check in:\n%s", stdout)
+	return doctorJSONCheck{}
 }

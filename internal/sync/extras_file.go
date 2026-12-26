@@ -99,6 +99,12 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	if !f.sourceExists() {
 		return nil, fmt.Errorf("extras source file does not exist: %s", f.Source)
 	}
+	if f.Mode != "copy" && HoldsSource(f.Target, f.Source) {
+		return nil, fmt.Errorf("target file %s is the same file as the source %s: %s", f.Target, f.Source, apartAdvice)
+	}
+	if err := BrokenTargetLinkError(filepath.Dir(f.Target)); err != nil {
+		return nil, err
+	}
 	switch f.Mode {
 	case "import":
 		return syncExtraImport(f, dryRun)
@@ -195,7 +201,14 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
-			if !dryRun && attached && !isOurExtraCopy(f.Target) {
+			if !dryRun && !attached {
+				if err := recordExtraRestorePoint(f); err != nil {
+					return nil, err
+				}
+				if err := recordExtraWritten(f.Target); err != nil {
+					return nil, fmt.Errorf("failed to record copied file: %w", err)
+				}
+			} else if !dryRun && !isOurExtraCopy(f.Target) {
 				_ = recordExtraWritten(f.Target) // best effort: only saves a later drift backup
 			}
 			result.Synced = 1
@@ -251,7 +264,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		result.Synced = 1
 		return result, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if copyMode {
@@ -458,7 +471,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	if info, statErr := os.Stat(f.Target); statErr == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if err := os.WriteFile(f.Target, []byte(updated), perm); err != nil {
@@ -667,6 +680,9 @@ func ExtraFileStatus(f ExtraFile) string {
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
 func RestoreExtraTarget(f ExtraFile) (bool, error) {
+	if HoldsSource(f.Target, f.Source) {
+		return false, nil // the source itself; there is nothing of sync's to take back
+	}
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
 	}
@@ -705,7 +721,7 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 
@@ -802,11 +818,11 @@ func ReapplyExtraFile(f ExtraFile, projectRoot string) error {
 	return replaceDriftedTarget(f, projectRoot)
 }
 
-// replaceDriftedTarget links a modified target back to its source. The edited
-// file is kept as a drift backup, not a regular one: a later restore must put
-// back what was there before the target was attached, not the edit.
+// replaceDriftedTarget saves edits to attached files as drift so the original
+// restore point survives. Leave unattached files in place for SyncExtraFile
+// to record a restore point if it replaces them.
 func replaceDriftedTarget(f ExtraFile, projectRoot string) error {
-	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() {
+	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() && extraAttached(f.Target) {
 		if err := backupExtraDrift(f.Target, DriftReasonOverwrite); err != nil {
 			return err
 		}

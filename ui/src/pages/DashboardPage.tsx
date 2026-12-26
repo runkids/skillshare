@@ -69,7 +69,7 @@ interface Health {
 
 function useTargetHealth() {
   const t = useT();
-  return (tgt: Target, sourceSkillCount: number): Health => {
+  return (tgt: Target): Health => {
     // Skills off: nothing is synced into the folder, so there is nothing to count or fall behind.
     if (tgt.skillsEnabled === false)
       return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: '', pending: 0 };
@@ -95,9 +95,7 @@ function useTargetHealth() {
       tgt.status === 'has files' ||
       (tgt.mode === 'merge' && tgt.status === 'merged') ||
       (tgt.mode === 'copy' && tgt.status === 'copied');
-    const pending = counted
-      ? Math.max(0, (tgt.expectedSkillCount ?? sourceSkillCount) - tgt.linkedCount)
-      : 0;
+    const pending = counted ? tgt.missingSkillCount : 0;
     const linked =
       tgt.linkedCount > 0
         ? t(tgt.mode === 'copy' ? 'dashboard.targets.managed' : 'dashboard.targets.linked', {
@@ -154,7 +152,7 @@ export default function DashboardPage() {
   if (!data) return null;
 
   const targets = targetsData?.targets ?? [];
-  const healths = targets.map((tgt) => health(tgt, targetsData?.sourceSkillCount ?? 0));
+  const healths = targets.map(health);
   const synced = healths.filter((h) => h.kind === 'ok').length;
   const pending = healths.reduce((max, h) => Math.max(max, h.pending), 0);
   const lastSyncTs = lastSync?.entries[0]?.ts;
@@ -212,7 +210,7 @@ export default function DashboardPage() {
     .join(' ');
 
   return (
-    <div className="ss-wrap animate-page-in">
+    <div className="ss-wrap @container animate-page-in">
       <PageHeader
         className="!mb-0"
         title={t('dashboard.title')}
@@ -238,7 +236,7 @@ export default function DashboardPage() {
       )}
 
       <div data-tour="stats-grid" className="flex flex-col gap-7">
-        <div className="ss-counts ss-only-clean !grid-cols-6">
+        <div className="ss-counts fold ss-only-clean grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
           {counts.map(({ kind, icon: Icon, value, label, to }) => (
             <Link key={kind} to={to}>
               <span className={`ss-cat ${kind}`}>
@@ -268,24 +266,27 @@ export default function DashboardPage() {
               <Link
                 key={tgt.name}
                 to={`/targets/${encodeURIComponent(tgt.name)}`}
-                className="ss-r link"
+                className="ss-r link flex-wrap gap-y-1 @3xl:flex-nowrap"
               >
                 <AgentTile target={tgt.name} />
                 <span className="flex flex-col min-w-0 flex-1 gap-px">
                   <span className="font-semibold">{tgt.name}</span>
                   <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
                 </span>
-                <span className="w-[100px]">
-                  {tgt.skillsEnabled === false ? (
-                    <span className="ss-tag !text-ink-3 whitespace-nowrap">
-                      {t('targets.skillsOff')}
-                    </span>
-                  ) : (
-                    <span className="ss-tag">{tgt.mode}</span>
-                  )}
-                </span>
-                <span className="w-[190px] text-[13px] text-ink-2 truncate">
-                  {healths[i].detail}
+                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
+                  <span className="@3xl:w-[100px]">
+                    {tgt.skillsEnabled === false ? (
+                      <span className="ss-tag !text-ink-3 whitespace-nowrap">
+                        {t('targets.skillsOff')}
+                      </span>
+                    ) : (
+                      <span className="ss-tag">{tgt.mode}</span>
+                    )}
+                  </span>
+                  <span className="w-[190px] text-[13px] text-ink-2 truncate">
+                    {healths[i].detail}
+                  </span>
                 </span>
                 <span className="w-[96px]">
                   <span className={`ss-st ${healths[i].kind}`}>{healths[i].label}</span>
@@ -302,12 +303,12 @@ export default function DashboardPage() {
         <MemoryOverview />
       )}
 
-      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-10">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <NeedsAttention targets={targets} healths={healths} />
         <RecentLog />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-10">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
         <Versions data={data} />
       </div>

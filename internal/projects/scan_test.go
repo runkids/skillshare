@@ -83,6 +83,18 @@ func TestPlanScanNamesClashingCheckoutsFromTheirPath(t *testing.T) {
 	}
 }
 
+// A shared config saved on Windows must not get ~\work\team\api.
+func TestPlanScanKeysUnderTildeUseSlashes(t *testing.T) {
+	home := t.TempDir()
+	_, adds, err := planScan(&config.Config{}, "~/work", config.ManagedProject{Targets: []string{"codex"}}, []string{"team/api"}, "", home, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := adds["~/work/team/api"]; !ok {
+		t.Fatalf("adds %v, want key ~/work/team/api", adds)
+	}
+}
+
 func TestPlanScanSkipsCheckoutWithItsOwnSkillshare(t *testing.T) {
 	root := t.TempDir()
 	// A clone of a shared skills repository: config.yaml is gitignored.
@@ -120,5 +132,32 @@ func TestScanCheckoutsSkipsUnreadableFolders(t *testing.T) {
 	}
 	if !slices.Equal(found, []string{"app"}) || len(warnings) != 2 || warnings[0].Folder != "private" || warnings[1].Folder != "private/secret" {
 		t.Fatalf("found %v, warnings %v", found, warnings)
+	}
+}
+
+// Regression for #1724: a submodule was added as a project, and sync wrote into
+// a repository that is usually someone else's.
+func TestScanCheckoutsSkipsSubmodules(t *testing.T) {
+	root := t.TempDir()
+	for name, gitDir := range map[string]string{
+		"submodule":          "../../.git/modules/vendor/lib",
+		"worktree":           filepath.Join(root, ".git", "worktrees", "fix"),
+		"separate":           "/srv/modules/separate", // git init --separate-git-dir
+		"submodule-worktree": filepath.Join(root, ".git", "modules", "lib", "worktrees", "fix"),
+	} {
+		dir := filepath.Join(root, "vendor", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, _, err := ScanCheckouts(root, []string{"vendor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"vendor/separate", "vendor/submodule-worktree", "vendor/worktree"}; !slices.Equal(found, want) {
+		t.Errorf("found %v, want %v", found, want)
 	}
 }

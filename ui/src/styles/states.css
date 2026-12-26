@@ -198,6 +198,9 @@
   :root:not([data-theme='playful']) .ss-counts > a:last-child {
     border-radius: 0 var(--r-box) var(--r-box) 0;
   }
+  :root:not([data-theme='playful']) .ss-counts.fold > a {
+    border-radius: 0;
+  }
   @media (hover: hover) and (pointer: fine) {
     :root[data-theme='playful'] .ss-counts > a:hover {
       transform: translate(-1px, -1px);

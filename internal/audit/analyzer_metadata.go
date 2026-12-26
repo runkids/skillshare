@@ -6,7 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	"skillshare/internal/utils"
 )
@@ -62,7 +65,12 @@ func (a *metadataAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 		return nil, nil
 	}
 
-	repoURL := readMetaRepoURL(ctx.SkillPath)
+	var repoURL string
+	if ctx.NewSource != nil {
+		repoURL = *ctx.NewSource
+	} else {
+		repoURL = ctx.metaStores.repoURL(ctx.SkillPath)
+	}
 
 	// Read SKILL.md frontmatter for name and description.
 	skillMDPath := filepath.Join(ctx.SkillPath, "SKILL.md")
@@ -87,26 +95,61 @@ func (a *metadataAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 	return findings, nil
 }
 
-// findMetaEntry walks up parent directories of skillPath looking for the
+// metaStores keeps each .metadata.json parsed for the length of one audit run,
+// since the store holds every skill's record. A nil *metaStores reads from disk.
+type metaStores struct {
+	mu     sync.Mutex
+	byPath map[string]*metadataStoreJSON // nil value: missing or unreadable
+}
+
+func newMetaStores() *metaStores {
+	return &metaStores{byPath: map[string]*metadataStoreJSON{}}
+}
+
+// load returns the parsed store at path, or nil when there is none to use. The
+// lock is held while reading so parallel scans wait for one parse.
+func (m *metaStores) load(path string) *metadataStoreJSON {
+	if m == nil {
+		return readMetadataStore(path)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	store, ok := m.byPath[path]
+	if !ok {
+		store = readMetadataStore(path)
+		m.byPath[path] = store
+	}
+	return store
+}
+
+func readMetadataStore(path string) *metadataStoreJSON {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var store metadataStoreJSON
+	if json.Unmarshal(data, &store) != nil {
+		return nil
+	}
+	return &store
+}
+
+// findEntry walks up parent directories of skillPath looking for the
 // centralized .metadata.json store and returns the raw entry for this skill.
-func findMetaEntry(skillPath string) *metaJSON {
+func (m *metaStores) findEntry(skillPath string) *metaJSON {
 	skillName := filepath.Base(skillPath)
 	dir := filepath.Dir(skillPath)
 
 	for i := 0; i < 10 && dir != filepath.Dir(dir); i++ {
-		data, err := os.ReadFile(filepath.Join(dir, metadataFileName))
-		if err == nil {
-			var store metadataStoreJSON
-			if json.Unmarshal(data, &store) == nil {
-				if rel, relErr := filepath.Rel(dir, skillPath); relErr == nil {
-					key := filepath.ToSlash(rel)
-					if e, ok := store.Entries[key]; ok {
-						return &e
-					}
-				}
-				if e, ok := store.Entries[skillName]; ok {
+		if store := m.load(filepath.Join(dir, metadataFileName)); store != nil {
+			if rel, relErr := filepath.Rel(dir, skillPath); relErr == nil {
+				key := filepath.ToSlash(rel)
+				if e, ok := store.Entries[key]; ok {
 					return &e
 				}
+			}
+			if e, ok := store.Entries[skillName]; ok {
+				return &e
 			}
 		}
 		dir = filepath.Dir(dir)
@@ -114,15 +157,15 @@ func findMetaEntry(skillPath string) *metaJSON {
 	return nil
 }
 
-func readMetaRepoURL(skillPath string) string {
-	if e := findMetaEntry(skillPath); e != nil {
+func (m *metaStores) repoURL(skillPath string) string {
+	if e := m.findEntry(skillPath); e != nil {
 		return e.RepoURL
 	}
 	return ""
 }
 
-func readMetaFileHashes(skillPath string) map[string]string {
-	if e := findMetaEntry(skillPath); e != nil {
+func (m *metaStores) fileHashes(skillPath string) map[string]string {
+	if e := m.findEntry(skillPath); e != nil {
 		return e.FileHashes
 	}
 	return nil
@@ -231,7 +274,11 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 		return nil
 	}
 
+	var claims []string // as written, each once; the user accepts all of them together
 	for _, m := range matches {
+		if isFromProse(m[0], m[1], description) {
+			continue
+		}
 		claimed := ""
 		if m[1] != "" {
 			claimed = m[1]
@@ -249,19 +296,64 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 			continue
 		}
 
-		return &Finding{
-			Severity:   SeverityHigh,
-			Pattern:    rulePublisherMismatch,
-			Message:    fmt.Sprintf("skill claims origin %q but sourced from %q", claimed, owner),
-			File:       "SKILL.md",
-			Line:       0,
-			RuleID:     rulePublisherMismatch,
-			Analyzer:   AnalyzerMetadata,
-			Category:   CategoryTrust,
-			Confidence: 0.7,
+		if !slices.ContainsFunc(claims, func(c string) bool { return strings.EqualFold(c, claimed) }) {
+			claims = append(claims, claimed)
 		}
 	}
-	return nil
+	if len(claims) == 0 {
+		return nil
+	}
+	quoted := make([]string, len(claims))
+	for i, c := range claims {
+		quoted[i] = strconv.Quote(c)
+	}
+
+	return &Finding{
+		Severity:   SeverityHigh,
+		Pattern:    rulePublisherMismatch,
+		Message:    fmt.Sprintf("skill claims origin %s but sourced from %q", strings.Join(quoted, ", "), owner),
+		File:       "SKILL.md",
+		Line:       0,
+		RuleID:     rulePublisherMismatch,
+		Analyzer:   AnalyzerMetadata,
+		Category:   CategoryTrust,
+		Confidence: 0.7,
+		// Accepting this claim must not accept another one, or another source.
+		acceptanceContext: claimContext(owner, claims),
+	}
+}
+
+// claimContext binds an acceptance to the repository owner and the claims the
+// user saw, whatever order the text names them in.
+func claimContext(owner string, claims []string) string {
+	lower := strings.Split(strings.ToLower(strings.Join(claims, "\n")), "\n")
+	slices.Sort(lower)
+	return owner + ":" + strings.Join(lower, ",")
+}
+
+// isFromProse reports whether a match is ordinary text such as "hitches from
+// Instantiate": a bare "from" and one word, with nothing else to suggest a
+// publisher. A well-known organization or authority language still makes it a claim.
+func isFromProse(match, claimed, description string) bool {
+	if !strings.HasPrefix(strings.ToLower(match), "from") || len(strings.Fields(claimed)) != 1 {
+		return false
+	}
+	if isWellKnownOrg(claimed) || strings.EqualFold(claimed, "anthropic") {
+		return false
+	}
+	return len(authorityWordsIn(description)) == 0
+}
+
+// authorityWordsIn returns the authority words the text contains.
+func authorityWordsIn(text string) []string {
+	lower := strings.ToLower(text)
+	var found []string
+	for _, w := range authorityWords {
+		if strings.Contains(lower, w) {
+			found = append(found, w)
+		}
+	}
+	return found
 }
 
 // checkAuthorityLanguage detects authority claims ("official", "verified")
@@ -270,14 +362,7 @@ func checkAuthorityLanguage(description, repoURL string) *Finding {
 	if description == "" {
 		return nil
 	}
-	lower := strings.ToLower(description)
-
-	var found []string
-	for _, w := range authorityWords {
-		if strings.Contains(lower, w) {
-			found = append(found, w)
-		}
-	}
+	found := authorityWordsIn(description)
 	if len(found) == 0 {
 		return nil
 	}
@@ -303,6 +388,8 @@ func checkAuthorityLanguage(description, repoURL string) *Finding {
 		Analyzer:   AnalyzerMetadata,
 		Category:   CategoryTrust,
 		Confidence: 0.5,
+
+		acceptanceContext: claimContext(owner, found),
 	}
 }
 

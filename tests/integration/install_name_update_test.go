@@ -1,8 +1,9 @@
-//go:build integration
+//go:build !online
 
 package integration
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -43,9 +44,10 @@ func TestInstall_ContainerDirectoryName_SourceUpdateCollision(t *testing.T) {
 			}
 			sb.RunCLIInDir(cwd, append(args, "--update", "--exclude", "pdf")...).AssertSuccess(t)
 			result := sb.RunCLIInDir(cwd, append(args, "--update")...)
-			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "collision") {
-				t.Fatalf("expected update collision error, got %d: %s%s", result.ExitCode, result.Stdout, result.Stderr)
+			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "already exists") {
+				t.Fatalf("expected an already exists error, got %d: %s%s", result.ExitCode, result.Stdout, result.Stderr)
 			}
+			sb.RunCLIInDir(cwd, append(args, "--update", "--force")...).AssertAnyOutputContains(t, "collision")
 			if got := sb.ReadFile(filepath.Join(destRoot, "pdf", "SKILL.md")); got != original {
 				t.Fatalf("collision overwrote the installed skill: %q", got)
 			}
@@ -157,5 +159,115 @@ func TestInstall_ContainerDirectoryName_SourceUpdate(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// --name and --into can point an update at a skill that did not come from its source.
+func TestInstall_UpdateRefusesAnotherSkillsFolder(t *testing.T) {
+	const mine = "---\nname: mine\n---\n# Mine"
+	for _, tt := range []struct {
+		name string
+		file string // what is in the way, below the skills source
+		args []string
+		want string
+	}{
+		{"hand-made skill", "docx/SKILL.md", []string{"SOURCE", "--name", "docx"}, "already exists"},
+		{"folder of skills", "docx/notes/SKILL.md", []string{"SOURCE", "--name", "docx"}, "holds other skills"},
+		{"with --into", "office/docx/SKILL.md", []string{"SOURCE", "--name", "docx", "--into", "office"}, "already exists"},
+		{"dry run", "docx/SKILL.md", []string{"SOURCE", "--name", "docx", "--dry-run"}, "already exists"},
+		{"installed name with --name", "docx/SKILL.md", []string{"installed", "--name", "docx"}, "already exists"},
+		{"installed name with --into", "office/installed/SKILL.md", []string{"installed", "--into", "office"}, "already exists"},
+	} {
+		for _, mode := range []string{"-g", "-p"} {
+			t.Run(tt.name+" "+mode, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+				cwd, skills := sb.Root, sb.SourcePath
+				if mode == "-p" {
+					cwd = sb.SetupProjectDir("claude")
+					skills = filepath.Join(cwd, ".skillshare", "skills")
+				}
+				source := filepath.Join(sb.Root, "tools")
+				sb.WriteFile(filepath.Join(source, "SKILL.md"), "---\nname: tools\n---\n# Upstream")
+				sb.RunCLIInDir(cwd, "install", source, "--name", "installed", mode).AssertSuccess(t)
+				kept := filepath.Join(skills, tt.file)
+				sb.WriteFile(kept, mine)
+
+				args := []string{"install", "--update", mode}
+				for _, arg := range tt.args {
+					args = append(args, strings.ReplaceAll(arg, "SOURCE", source))
+				}
+				result := sb.RunCLIInDir(cwd, args...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, tt.want)
+				if got := sb.ReadFile(kept); got != mine {
+					t.Errorf("%s was replaced: %q", tt.file, got)
+				}
+			})
+		}
+	}
+}
+
+func TestInstall_UpdateWithNameFindsTheSameLocalSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	source := filepath.Join(sb.Root, "tools", "SKILL.md")
+	if err := os.Symlink(sb.Root, filepath.Join(sb.Root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(source, "# First")
+	sb.RunCLIInDir(sb.Root, "install", "./link/tools", "--name", "docx", "-g").AssertSuccess(t)
+	sb.WriteFile(source, "# Second")
+	sb.RunCLIInDir(sb.Root, "install", "./tools", "--name", "docx", "--update", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(sb.SourcePath, "docx", "SKILL.md")); got != "# Second" {
+		t.Errorf("skill was not updated: %q", got)
+	}
+}
+
+func TestInstall_UpdateWithNameReplacesWhatItMay(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		file  string
+		flags []string
+	}{
+		{"empty folder", ".DS_Store", nil},
+		{"hand-made skill with --force", "SKILL.md", []string{"--force"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			source := filepath.Join(sb.Root, "tools")
+			sb.WriteFile(filepath.Join(source, "SKILL.md"), "# Upstream")
+			sb.WriteFile(filepath.Join(sb.SourcePath, "docx", tt.file), "# Mine")
+			args := append([]string{"install", source, "--name", "docx", "--update", "-g"}, tt.flags...)
+			sb.RunCLI(args...).AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, "docx", "SKILL.md")); got != "# Upstream" {
+				t.Errorf("skill was not installed: %q", got)
+			}
+		})
+	}
+}
+
+// --force does not replace a link, so the refusal must not suggest it.
+func TestInstall_UpdateWithNameRefusesALink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	source := filepath.Join(sb.Root, "tools")
+	sb.WriteFile(filepath.Join(source, "SKILL.md"), "# Upstream")
+	own := filepath.Join(sb.Root, "own", "SKILL.md")
+	sb.WriteFile(own, "# Mine")
+	if err := os.Symlink(filepath.Dir(own), filepath.Join(sb.SourcePath, "docx")); err != nil {
+		t.Fatal(err)
+	}
+
+	result := sb.RunCLI("install", source, "--name", "docx", "--update", "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "is a link; edit its target directly")
+	if got := sb.ReadFile(own); got != "# Mine" {
+		t.Errorf("linked skill changed: %q", got)
 	}
 }

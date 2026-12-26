@@ -183,11 +183,11 @@ skillshare uninstall _team-skills
 2. 将目录移到回收站（保留 7 天）
 3. 下一次 `sync` 会从 Target 中移除对应的符号链接
 
-在 global mode 中，可以按名称明确移除没有 checkout 的追踪声明（路径不存在、普通文件夹或非 checkout 链接）。不会连接源，因此源不可访问时也适用。只移除记录及其审计接受记录，占用路径的内容和 `.gitignore` 不变，不检查 Git，也不移到回收站，无法通过 `trash restore` 撤销。请使用带 `_` 的规范名称或记录的完整路径，如 `skillshare uninstall devops/_team-skills -g`；简写可能选中现有 Skill 或文件夹。glob、`--all` 和 `--group` 不会选中没有 checkout 的声明。
+在 global mode 中，可以按名称明确移除没有 checkout 的追踪声明（路径不存在、普通文件夹或非 checkout 链接）。不会连接源，因此源不可访问时也适用。只移除记录及其审计接受记录，占用路径的内容和 `.gitignore` 不变，不检查 Git，也不移到回收站，无法通过 `trash restore` 撤销。请使用带 `_` 的规范名称或记录的完整路径，如 `skillshare uninstall devops/_team-skills -g`；简写可能选中现有 Skill 或文件夹。glob、`--all` 和 `--group` 不会选中没有 checkout 的声明。project mode 请参见[没有文件夹的 Skill](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问且目标路径空闲时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径的普通文件夹或被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
-在 global mode 中，`unlink` 也会移除为该链接名称保留的追踪仓库记录及其审计接受记录；链接目标不受影响。
+`unlink` 也会移除该链接名称及其下的安装记录、审计接受记录和 target 覆盖设置；链接目标不受影响。在 project mode 中，`config.yaml` 条目和 `skills.lock.json` 中的固定记录会保留，因此如果已声明 skill 的文件夹不存在，之后执行 `install -p` 可能会重新安装它，包括装进以同一名称链接的另一个文件夹。
 
 ---
 
@@ -213,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# 强制更新（丢弃本地变更）
+# 强制更新（丢弃未提交的变更）
 skillshare update team-skills -p --force
 
 # 卸载

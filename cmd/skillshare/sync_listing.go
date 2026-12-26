@@ -65,6 +65,14 @@ func listingAmount(n int, unit string) string {
 	return "~" + formatTokenComma(n) + " tokens"
 }
 
+// listingWindowText is a context window in tokens, such as 200K or 1M.
+func listingWindowText(n int) string {
+	if n >= 1_000_000 {
+		return listing.FormatValue(float64(n)/1_000_000) + "M"
+	}
+	return fmt.Sprintf("%dK", n/1000)
+}
+
 func listingLimitText(w listing.Warning) string {
 	limit := listingAmount(w.Limit, w.Unit)
 	if w.Reader != "" {
@@ -73,7 +81,7 @@ func listingLimitText(w listing.Warning) string {
 	if w.Fraction > 0 {
 		// Rounded, so a budget such as 0.07 prints as 7%, not 7.000000000000001%.
 		pct := math.Round(w.Fraction*1e6) / 1e4
-		limit += fmt.Sprintf(" (%s%% of a %dK window)", listing.FormatValue(pct), w.Window/1000)
+		limit += fmt.Sprintf(" (%s%% of a %s window)", listing.FormatValue(pct), listingWindowText(w.Window))
 	}
 	switch w.LimitSource {
 	case listing.LimitBudget:

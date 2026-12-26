@@ -145,6 +145,19 @@ export function mergeMetadata(base, ours, theirs) {
     if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
     else merged.source_baselines.push(mine);
   }
+  // Accepted audit findings and target choices merge per key like entries; changed on both
+  // sides, findings are united and the remote choice stands. An empty list is a value.
+  const lists = (field, both) => {
+    const bl = b[field] ?? {}, ol = o[field] ?? {}, tl = th[field] ?? {}, out = {};
+    for (const [key, remote] of Object.entries(tl)) if (key in ol || !same(remote, bl[key])) out[key] = remote;
+    for (const [key, mine] of Object.entries(ol)) {
+      if (same(mine, bl[key])) continue;
+      out[key] = !(key in tl) || same(tl[key], bl[key]) ? mine : both(mine, tl[key]);
+    }
+    if (Object.keys(out).length) merged[field] = out; else delete merged[field];
+  };
+  lists("audit_accepted", (mine, remote) => [...new Set([...mine, ...remote])].sort());
+  lists("target_overrides", (_mine, remote) => remote);
   return JSON.stringify(merged, null, 2) + "\n";
 }
 
@@ -673,6 +686,28 @@ export function sourceGroups(items) {
     else rows.push(list[0]);
   }
   return { groups: groups.sort(byLabel), rows: rows.sort(byLabel) };
+}
+
+// Page only visible item rows. Source headers keep their full counts and don't consume slots.
+const PAGE_SIZE = 150;
+export function inSyncPage(items, bySource, query, expanded, requested = 0) {
+  const { groups, rows } = bySource ? sourceGroups(items) : { groups: [], rows: items };
+  let total = 0;
+  const sources = groups.map((group) => {
+    const start = total, open = Boolean(query) || expanded.has(group.key);
+    if (open) total += group.items.length;
+    return { group, open, start };
+  });
+  const singlesStart = total;
+  total += rows.length;
+  const page = Math.max(0, Math.min(requested, Math.ceil(total / PAGE_SIZE) - 1));
+  const start = page * PAGE_SIZE, end = Math.min(start + PAGE_SIZE, total);
+  const slice = (list, offset) => list.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+  return {
+    page, start, end, total, rows: slice(rows, singlesStart),
+    sources: sources.filter((s) => !s.open || (s.start < end && s.start + s.group.items.length > start))
+      .map((s) => ({ group: s.group, firstPage: Math.floor(s.start / PAGE_SIZE), rows: s.open ? slice(s.group.items, s.start) : [] })),
+  };
 }
 
 export function counts(items) {

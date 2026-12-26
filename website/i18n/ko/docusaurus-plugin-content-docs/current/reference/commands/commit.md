@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit`은 skills source 디렉터리의 모든 변경 사항을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다.
+`commit`은 skills source 디렉터리의 모든 변경 사항(쓰기가 중단되어 남은 폴더 제외)을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다.
 
 ## 옵션
 
@@ -51,7 +51,9 @@ flowchart TD
 | `extras` | Extras source (`~/.config/skillshare/extras/`) |
 | `root` | Config root (`~/.config/skillshare/`) — skills + agents + extras를 하나의 repo에서 버전 관리 |
 
-`git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `commit`은 이를 해결하기 위한 정확한 `git init` / `mv` 명령과 함께 "Git root mismatch" 오류를 출력합니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+`git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `commit`은 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. `git_root`를 repo가 있는 scope로 되돌리거나, 가능한 경우 설정된 scope에서 새 repo를 시작하면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+
+Source(skills, agents, extras 또는 `sources.mcp`가 가리키는 `mcp.yaml`)를 이 Git repo 밖으로 옮긴 경우, 커밋하면 그 파일이 repo에서 삭제될 때 `commit`는 아무것도 stage하지 않고 중단됩니다. `--dry-run`에도 적용됩니다. [해결 방법](/docs/troubleshooting/common-errors#source-moved-out-of-git)을 참고하세요.
 
 ## 사전 준비 사항
 

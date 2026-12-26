@@ -6,7 +6,7 @@ sidebar_position: 4
 
 名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
 
-hook ダイアログは左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。
+hook ダイアログは左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。`matcher` の絞り込み条件をコピー先に引き継げない場合は、対象のイベントが表示され、その条件を除いてコピーできます。Claude Code の `Interrupt` はツール名ではなく中断の発生元（`user`、`session`、`system`）で絞り込みます。Codex の `Interrupt` では絞り込み条件は使われません。
 
 hook の行メニューから、各ターゲットのネイティブ設定やコード、スクリプトファイルと出力先を確認できます。この読み取り専用プレビューには、その hook の内容だけを表示します。共有ファイルの他の設定は保持されます。無効な hook も確認できますが、公開されません。
 
@@ -229,7 +229,7 @@ target が削除された、ホームが移動した、またはアカウント�
 
 ### Codex の信頼 {#codex-trust}
 
-Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。
+Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。hook の削除や並べ替えなどで、ほかの hook の位置が変わる場合、Skillshare は再び信頼が必要だと警告します。
 
 ```bash
 skillshare hooks sync --trust -g
@@ -310,7 +310,7 @@ plan は実際の `add`、`update`、`remove`、`unchanged` を維持し、実�
 
 global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Entry 形式の `entries` に対応づけます。**Projects → Hooks** で管理できます。そこで **ここでの hook の管理をやめる** を選ぶとルートが `hooks.projects` から外れ、次の同期で Skillshare がその下に書いた hook が削除されます。独自の `.skillshare/config.yaml` があるプロジェクトは project scope で管理します。プロジェクト同期はそのルートだけを適用します。
 
-無関係な設定と所有していない hooks は保持します。内容の一致だけでは所有を判断しません。所有出力が外部編集されると、無効化、削除、復元も競合になります。明示的な置換は指定した entry のみが対象で、ほかの entry に競合が残る間は同期がブロックされます。複数の hook が競合する場合は、すべての名前を指定します：`skillshare hooks sync NAME1 NAME2 --replace`。dashboard の同期プレビューでは、競合している行の **Take over native hooks** でその hook を、**Take over the conflicting native hooks** で引き継げる競合をすべて追加でき、1 回の同期でまとめて引き継ぎます。共有ファイルでは、plan の各行に entry が追加（`+`）、更新（`~`）、削除（`−`）する event を表示し、JSON plan の `events` にも含まれます。JSON plan の `commands` は各 event の背後にある command で、entry が書き込むもの、ファイルから外れる entry の場合は取り除くものです。`update` は entry がそのファイルに登録を残すこと、`remove` はファイルから完全に外れることを意味します。編集はファイルの書式（コンパクトまたはインデント）を保ち、Skillshare が追加した `hooks` キーは最後の hook が外れると削除します。Skillshare が作成したファイルは、ほかに何も残っていなければ、作成して空になったフォルダーとともに削除し、プレビューではファイルの削除として表示します。以前からあったファイルやフォルダー、あなたが追加した内容は残ります。
+無関係な設定と所有していない hooks は保持します。内容の一致だけでは所有を判断しません。所有出力が外部編集されると、無効化、削除、復元も競合になります。あなたが追加した command を含むグループは `--replace` を付けても競合のままです。置換するとその command が消えるため、別のグループに移してください。`--replace` は、matcher が同じか元の位置にある hook のうち command が一致するものを、変更された hook とみなします。一致する command がなければ hook を追加し直し、ほかの hook はあなたのものかもしれないため残します。編集されたコピーは自分で削除してください。明示的な置換は指定した entry のみが対象で、ほかの entry に競合が残る間は同期がブロックされます。複数の hook が競合する場合は、すべての名前を指定します：`skillshare hooks sync NAME1 NAME2 --replace`。dashboard の同期プレビューでは、競合している行の **Take over native hooks** でその hook を、**Take over the conflicting native hooks** で引き継げる競合をすべて追加でき、1 回の同期でまとめて引き継ぎます。共有ファイルでは、plan の各行に entry が追加（`+`）、更新（`~`）、削除（`−`）する event を表示し、JSON plan の `events` にも含まれます。JSON plan の `commands` は各 event の背後にある command で、entry が書き込むもの、ファイルから外れる entry の場合は取り除くものです。`update` は entry がそのファイルに登録を残すこと、`remove` はファイルから完全に外れることを意味します。編集はファイルの書式（コンパクトまたはインデント）を保ち、Skillshare が追加した `hooks` キーは最後の hook が外れると削除します。Skillshare が作成したファイルは、ほかに何も残っていなければ、作成して空になったフォルダーとともに削除し、プレビューではファイルの削除として表示します。以前からあったファイルやフォルダー、あなたが追加した内容は残ります。
 
 バックアップは後から加わった無関係な変更を保持してネイティブ出力を復元し、ソース定義は変更しません。**Settings → Backups → Hooks** または `hooks restore` でプレビューして復元します。
 

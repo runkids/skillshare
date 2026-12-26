@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
 )
@@ -59,6 +61,23 @@ func TestComputeAgentTargetDiff_LocalFile(t *testing.T) {
 	}
 }
 
+func TestComputeAgentTargetDiff_DisabledAgentIsNotLocal(t *testing.T) {
+	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	for path, content := range map[string]string{
+		filepath.Join(sourceDir, "tutor.md"):     "# Tutor",
+		filepath.Join(sourceDir, ".agentignore"): "tutor.md\n",
+		filepath.Join(targetDir, "tutor.md"):     "# Local tutor",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, nil); len(items) != 0 {
+		t.Errorf("collect leaves a disabled agent alone, but the diff listed %+v", items)
+	}
+}
+
 func TestComputeAgentTargetDiff_SymlinkPointsElsewhere(t *testing.T) {
 	sourceDir := t.TempDir()
 	otherDir := t.TempDir()
@@ -107,6 +126,40 @@ func TestComputeAgentTargetDiff_InSync(t *testing.T) {
 	}
 }
 
+func TestComputeAgentTargetDiff_InSyncThroughTargetAlias(t *testing.T) {
+	// The project itself is opened through a symlink too, so the link's real
+	// destination and the source path are spelled differently.
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.Symlink(t.TempDir(), root); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	sourceDir := filepath.Join(root, ".skillshare", "agents")
+	physical := filepath.Join(root, "storage", "nested", "claude")
+	for _, dir := range []string{sourceDir, physical} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(physical, filepath.Join(root, ".claude")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	srcFile := filepath.Join(sourceDir, "reviewer.md")
+	if err := os.WriteFile(srcFile, []byte("# Reviewer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	targetDir := filepath.Join(root, ".claude", "agents")
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, sourceDir, targetDir, "merge", false, false, root); err != nil {
+		t.Fatal(err)
+	}
+
+	items := computeAgentTargetDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+
+	if len(items) != 0 {
+		t.Fatalf("synced link reported by diff: %+v", items)
+	}
+}
+
 func extensionTargetFixture(t *testing.T) (targetDir string, agents []resource.DiscoveredResource) {
 	t.Helper()
 	srcDir, targetDir := t.TempDir(), t.TempDir()
@@ -141,10 +194,46 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 	}
 }
 
+// uninstalledAgentsSource is an agents source after its last agent was
+// uninstalled: the metadata stays, so it is not an empty folder.
+func uninstalledAgentsSource(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := install.NewMetadataStore().Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// Sync keeps the entries of an empty agents source, so the diff lists no prune
+// and no local file for them.
+func TestComputeAgentTargetDiff_EmptySourceKeepsEveryKindOfEntry(t *testing.T) {
+	output, _ := extensionTargetFixture(t)
+	copied, _ := copiedAgentFixture(t, "copy")
+	linked, source := t.TempDir(), t.TempDir()
+	if err := os.Symlink(filepath.Join(source, "gone.md"), filepath.Join(linked, "gone.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, tt := range map[string]struct {
+		target string
+		ac     config.ResourceTargetConfig
+	}{
+		"output":               {output, config.ResourceTargetConfig{Extension: "x"}},
+		"output, no extension": {output, config.ResourceTargetConfig{Mode: "copy"}},
+		"copy":                 {copied, config.ResourceTargetConfig{Mode: "copy"}},
+		"link":                 {linked, config.ResourceTargetConfig{}},
+	} {
+		items := computeAgentTargetDiff("claude", tt.target, source, tt.ac, nil)
+		if len(items) != 1 || items[0].Action != "skip" || items[0].Kind != kindAgent || !strings.Contains(items[0].Reason, "kept 1 agent from "+source) {
+			t.Errorf("%s: %+v", name, items)
+		}
+	}
+}
+
 func TestComputeAgentTargetDiff_ExtensionOrphanOutput(t *testing.T) {
 	targetDir, _ := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, nil)
+	items := computeAgentTargetDiff("codex", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{Extension: "x"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "reviewer.toml" {
 		t.Fatalf("expected prune of reviewer.toml, got %+v", items)
@@ -256,7 +345,7 @@ func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
 func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	targetDir, _ := copiedAgentFixture(t, "copy")
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
@@ -268,7 +357,7 @@ func TestComputeAgentTargetDiff_FallbackCopyOfRemovedAgentIsPruned(t *testing.T)
 	targetDir, _ := copiedAgentFixture(t, "merge")
 	restore()
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected merge sync's prune of the removed agent's copy, got %+v", items)
@@ -301,5 +390,52 @@ func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 	pruned := slices.ContainsFunc(items, func(i diffItem) bool { return i.Skill == "reviewer.toml" && i.Action == "prune" })
 	if !pruned {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", items)
+	}
+}
+
+func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
+	source, target := t.TempDir(), filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(filepath.Join(source, "a.md"), []byte("# A"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if items := computeAgentTargetDiff("claude", target, source, config.ResourceTargetConfig{Mode: "copy"}, nil); len(items) != 1 || items[0].Action != "update" {
+		t.Errorf("agents: want one update, got %+v", items)
+	}
+	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, nil); len(items) != 1 || items[0].File != "target" {
+		t.Errorf("extras: want one update, got %+v", items)
+	}
+}
+
+// A symlink mode target that still has a folder of its own is not in sync.
+func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
+	targetDir, sourceDir := t.TempDir(), t.TempDir()
+	ac := config.ResourceTargetConfig{Mode: "symlink"}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "link" {
+		t.Errorf("empty folder: items = %+v, want one link", items)
+	}
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if items := computeAgentTargetDiff("claude", targetDir, sourceDir, ac, nil); len(items) != 1 || items[0].Action != "skip" {
+		t.Errorf("folder with a local file: items = %+v, want one skip", items)
+	}
+
+	// Once linked, the source's own files are not local copies.
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(sourceDir, "tutor.md")}}
+	if err := os.WriteFile(agents[0].AbsPath, []byte("# Tutor"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for source, want := range map[string]int{sourceDir: 0, t.TempDir(): 1} {
+		link := filepath.Join(t.TempDir(), "agents")
+		if err := os.Symlink(source, link); err != nil {
+			t.Skipf("cannot create a link: %v", err)
+		}
+		if items := computeAgentTargetDiff("claude", link, sourceDir, ac, agents); len(items) != want {
+			t.Errorf("link to %s: items = %+v, want %d", source, items, want)
+		}
 	}
 }

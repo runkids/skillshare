@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { api, type AuditFinding, type AuditResult } from '../api/client';
+import RelatedLocations from '../components/audit/RelatedLocations';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -284,6 +285,13 @@ export default function AuditPage() {
         </div>
       )}
 
+      {data?.summary.builtinRulesOff && (
+        <div className="ss-note warn">
+          <TriangleAlert size={16} />
+          <div className="flex-1">{t('auditRules.builtin.offNote')}</div>
+        </div>
+      )}
+
       {data && (
         <>
           <div className="flex items-stretch gap-6">
@@ -476,6 +484,12 @@ export default function AuditPage() {
   );
 }
 
+/** A changed-file finding is turned off with the whole integrity check, and low analyzability not at all. */
+const canIgnore = (f: AuditFinding) => {
+  const rule = f.ruleId || f.pattern;
+  return !!rule && !rule.startsWith('content-') && rule !== 'low-analyzability';
+};
+
 /** One resource with its findings. LOW and INFO stay collapsed unless the reader asks for them. */
 function ResultGroup({
   result,
@@ -533,8 +547,9 @@ function ResultGroup({
           {f.file}:{f.line}
           {(f.ruleId || f.pattern) && ` · ${t('audit.rule', { rule: f.ruleId || f.pattern })}`}
         </span>
+        {!!f.relatedLocations?.length && <RelatedLocations locations={f.relatedLocations} />}
       </div>
-      {(f.ruleId || f.pattern) && (
+      {canIgnore(f) && (
         <Button variant="ghost" size="sm" onClick={() => onIgnore(f)}>
           {t('audit.ignore.button')}
         </Button>

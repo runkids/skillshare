@@ -246,13 +246,15 @@ skillshare install -p    # Install all remote skills from project config
 skillshare sync
 ```
 
-Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin.
+Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. Even then, a skill you edited, a repo with commits of your own, and a folder without an install record, such as a skill you wrote, are only replaced with `--force`; see [Lockfile](/docs/understand/project-skills#lockfile). In a project, a skill that a teammate moved in the config [moves on your machine too](/docs/understand/project-skills#teammate-moves) instead of being installed again. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin. Skills that moved are listed in `moved`, and each is also in `skills`, `skipped` or `failed`; `warnings` says when a move changed whether a skill is enabled.
+
+A skill that could not be installed, for example because its source was unreachable, stays in the project config or the global records, so running `skillshare install` again retries it. Installing or moving another skill does not take it off that list. In global mode, a skill you decline at the audit prompt loses its record; leaving the prompt with Esc or Ctrl-C keeps it. To stop installing a skill whose source is gone, run [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 
 :::tip push/pull vs install from config
 `push`/`pull` syncs actual skill **files** via git. `install` from config re-downloads from **source URLs**. They're complementary — see [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) for when to use which.
 :::
 
-When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
+When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected. In a project, `--dry-run` does not fetch: when a tracked repository, or a skill with its own `.git`, has local commits, it only warns that the move to the locked commit may be refused.
 
 ### Frozen install for CI {#frozen-install}
 
@@ -261,9 +263,10 @@ With `-p`, `--frozen` turns the no-argument install into a check against `.skill
 - has no lock entry, or its entry was made for another source;
 - has an entry without a full commit SHA, so it cannot be verified;
 - is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has the name of a folder without an install record, such as a skill you wrote. Rename the folder, or replace it with `skillshare install -p --force`;
 - has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
 
-A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such. If one cannot be installed, the command also exits 1 and reports it separately from lock mismatches.
 
 ```bash
 skillshare install -p --frozen
@@ -272,7 +275,7 @@ skillshare check -p --exit-code
 
 The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
 
-With `--json`, `failed` also lists the mismatched skills, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+With `--json`, `failed` also lists skills that mismatch or fail to install, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
 
 ## Project Mode
 
@@ -311,6 +314,8 @@ This guard applies to both the CLI and the Web UI ([`skillshare ui`](./ui.md)).
 
 Installing a skill again from another source or branch (after an uninstall, or over the existing copy with `--force`) replaces its entry in `.skillshare/config.yaml` and its pin in `skills.lock.json`, so teammates install from the new source. Other entries are never rewritten from this machine's install records.
 
+Only one `install -p` changes a project at a time, as long as every run uses the same state directory (`XDG_STATE_HOME`) and, on macOS, spells the project path with the same upper and lower case. When another is already installing into the same project, the second waits up to a minute for it to finish, then stops without installing anything, with `another skillshare process is still installing into this project; retry when it finishes`. An install waiting at a selection or setup prompt also holds the project, so answer or cancel the prompt to let the other one continue. `--dry-run` waits only when `.skillshare/config.yaml` is missing and ignored by Git (`init -p --config local`), because it then writes a new one. When the state directory cannot be used (not writable, as for a CI user without a home folder, or not an absolute path), the install goes on without waiting and prints a warning (`warnings` with `--json`): run one install at a time there.
+
 **Tracked repos in project mode** work the same as global — the repo is cloned with `.git` preserved and added to `.skillshare/.gitignore` (which also ignores `.skillshare/logs/`, `.skillshare/trash/`, `.skillshare/backups/`, and the `.metadata.json` files by default). The `tracked: true` flag is auto-recorded in `.skillshare/config.yaml`:
 
 ```bash
@@ -326,7 +331,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 |------|-------|-------------|
 | `--name <name>` | | Override installed name when exactly one skill is installed |
 | `--into <dir>` | | Install into subdirectory (e.g. `--into frontend` or `--into frontend/react`) |
-| `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check. If the new version fails to install or is blocked, the installed skill is kept |
+| `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check. If the new version fails to install or is blocked, the installed skill is kept. A skill whose folder contains another separately installed skill is refused |
 | `--update` | `-u` | Update if exists (git pull or reinstall) |
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
@@ -404,7 +409,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch exits 1 and its skills are listed in `failed`, even when others match.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -437,6 +442,8 @@ skillshare install anthropics/skills/skills/pdf
 
 Use `--update` to refresh, or `--force` to overwrite.
 
+For a skill, `--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it.
+
 Only the same skill of that repo is skipped. If another skill of the same repo would take the folder, for example through `--name`, the install fails as a conflict, as described [below](#conflict-with-different-repo).
 
 `--update` on a tracked repo checked out off its recorded branch refuses to pull, as [`update`](./update.md#handling-conflicts) does.
@@ -465,11 +472,12 @@ If the destination directory exists but was installed from a **different** repo,
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-The `--force` hint always includes the correct flags (including `--into` if applicable).
+Run your own command again with `--force` added, and keep its other options, such as `--name` and `--into`. `--force` applies to everything the command selects, and accepts their audit findings, so to replace only some skills, use `--skill` in place of `--all` or `--yes`. `--json` also selects everything unless you name them. With `--track`, it always replaces the whole repo.
+
+If the name belongs to a folder that groups other skills, `--force` deletes that folder with every skill in it, so install under another name (`--name`) or into another folder (`--into`) instead.
 
 ## Common Scenarios
 
@@ -503,9 +511,14 @@ skillshare install ~/my-skill --force
 # By skill name (uses stored source)
 skillshare install pdf --update
 
+# By its path, when it is in a folder
+skillshare install tools/docx --update
+
 # By source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+With `--update`, the path of an installed skill wins over the GitHub shorthand `owner/repo` that looks the same. To install from that repository, use its full URL, or name what you want with `--skill` or `--track`.
 
 **Install into a subdirectory:**
 ```bash
@@ -877,6 +890,8 @@ skillshare install github.com/user/repo --kind agent -p
 The `-a <name>` flag is the agent equivalent of `-s <name>` for skills. Agents are installed into `~/.config/skillshare/agents/` (global) or `.skillshare/agents/` (project). See [Agents](/docs/understand/agents) for the full concepts.
 
 A path to one agent file installs only that agent and records the same source as `-a`, so later updates read the file's directory. It cannot be combined with `--track`.
+
+A local folder without `--track` is installed as one skill, so `--kind agent` and `-a` are refused there and nothing is installed. To install the agents of a local git repository, commit them and give the repository's root folder with `--track --kind agent`.
 
 ### Scoping skills vs agents in a mixed repo
 

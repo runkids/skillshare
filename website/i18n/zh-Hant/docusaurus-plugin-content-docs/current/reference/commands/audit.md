@@ -72,7 +72,7 @@ tracked repo 中的 skill 也會比對為整個 repo 記錄的接受紀錄。例
 
 audit 引擎會依據 100 多條內建規則（regex 模式、表格驅動的憑證偵測、結構檢查、內容完整性驗證，以及供應鏈信任分析），掃描 skill 目錄中每一個文字型檔案，並分成 5 個嚴重程度等級：**CRITICAL**、**HIGH**、**MEDIUM**、**LOW**、**INFO**。
 
-Markdown 範例仍會接受掃描。解析出的 fenced code block 內，具有參數形式的 SDK `system:` / `System:` 值以及物件屬性形式的小寫 `root:` 值（`prompt-injection-1`）會回報為 HIGH。在非 Markdown 原始碼檔案中，`prompt-injection-1` 只比對 `ROOT:` 這類大寫標籤。「Do not tell the user they need to adopt an eval framework」這類一般揭露限制，在所有檔案類型中都使用 HIGH 規則 `prompt-injection-5`。明確隱瞞指令仍由 `prompt-injection-4` 列為 CRITICAL。在 `.py` 檔案中，只有註解的行與 docstring 中的內建 CRITICAL credential-access 匹配會回報為 HIGH（見[憑證存取](../../understand/audit-engine.md#credential-access)）。HIGH 在預設 CRITICAL 門檻下警告，在 `strict` 下封鎖；限制與規則覆寫相容性請見 [Prompt Injection](../../understand/audit-engine.md#prompt-injection)。
+Markdown 範例仍會接受掃描。解析出的 fenced code block 內，具有參數形式的 SDK `system:` / `System:` 值以及物件屬性或 struct 欄位形式的小寫 `root:` 值（`prompt-injection-1`）會回報為 HIGH。在非 Markdown 原始碼檔案中，`prompt-injection-1` 只比對 `ROOT:` 這類大寫標籤。「Do not tell the user they need to adopt an eval framework」這類一般揭露限制，在所有檔案類型中都使用 HIGH 規則 `prompt-injection-5`。明確隱瞞指令仍由 `prompt-injection-4` 列為 CRITICAL。在 `.py` 檔案中，只有註解的行與 docstring 中的內建 CRITICAL credential-access 匹配會回報為 HIGH（見[憑證存取](../../understand/audit-engine.md#credential-access)）。HIGH 在預設 CRITICAL 門檻下警告，在 `strict` 下封鎖；限制與規則覆寫相容性請見 [Prompt Injection](../../understand/audit-engine.md#prompt-injection)。
 
 完整的偵測目錄、威脅類別深度解析、風險評分演算法、命令安全分級，以及跨 skill 互動分析，參見 [Audit Engine](/docs/understand/audit-engine)。
 
@@ -341,6 +341,8 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 | `0` | 沒有掃描錯誤，也沒有發現項目達到或超過目前啟用門檻 |
 | `1` | 有一個以上的發現項目達到或超過目前啟用門檻，且沒有掃描錯誤 |
 | `2` | 稽核執行、用法或設定錯誤，包括掃描失敗 |
+
+掃描失敗時，每種報告都會列出未掃描的對象和原因：Markdown 在 **Not Scanned** 下，JSON 在 `summary.scanFailures` 中，SARIF 則是一筆 `executionSuccessful: false` 的 invocation。除非其他發現決定了風險，否則風險為 `unknown`，而不是 `clean`。
 
 使用 `--respect-accepted` 時，先前用 `--force` 接受的發現不計入 `1`。拒絕大型掃描確認會以 `0` 結束，不執行掃描。從 `list` 啟動的稽核使用相同的結束碼。
 

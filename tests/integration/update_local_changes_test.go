@@ -80,7 +80,9 @@ func TestUpdate_LocallyModifiedSkillCountedOnceOnFetchFailure(t *testing.T) {
 	if err := os.RemoveAll(remote); err != nil {
 		t.Fatal(err)
 	}
-	if got := runUpdateAllJSON(t, sb); got.Skipped != 2 {
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
+	result.AssertExitCode(t, 1)
+	if got := parseMergeJSON(t, result.Stdout); got.Skipped != 2 {
 		t.Fatalf("update --all: got %+v, want 2 skipped", got)
 	}
 }
@@ -98,6 +100,52 @@ func TestUpdateAll_SingleModifiedSkillIsSkipped(t *testing.T) {
 	}
 	if got := runUpdateAllJSON(t, sb); got.Skipped != 1 {
 		t.Fatalf("update --all: got %+v, want 1 skipped", got)
+	}
+}
+
+// Several skills named at once, or matched by a glob, are protected like the
+// ones --all finds: edits stay until --merge or --force.
+func TestUpdate_SeveralNamedSkillsKeepLocalEdits(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		args                   []string
+		wantEdit, wantUpstream bool
+		wantPreview            string
+		wantOutput             string
+	}{
+		{"names", []string{"alpha", "beta"}, true, false, "alpha · would skip", "local changes since install"},
+		{"glob", []string{"*a"}, true, false, "alpha · would skip", "local changes since install"},
+		{"merge", []string{"alpha", "beta", "--merge"}, true, true, "alpha · would merge", "Updated 2"},
+		{"force", []string{"alpha", "beta", "--force"}, false, true, "alpha · would reinstall", "Updated 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			_, work := setupGroupedSkills(t, sb, "alpha", "beta")
+			alpha := filepath.Join(sb.SourcePath, "alpha", "SKILL.md")
+			sb.WriteFile(alpha, "my edit\n"+sb.ReadFile(alpha))
+			for _, name := range []string{"alpha", "beta"} {
+				file := filepath.Join(work, "skills", name, "SKILL.md")
+				sb.WriteFile(file, sb.ReadFile(file)+"\n\nupstream line\n")
+			}
+			gitAddCommit(t, work, "v2")
+			gitPush(t, work)
+
+			args := append([]string{"update", "--skip-audit"}, tc.args...)
+			sb.RunCLI(append(args, "--dry-run")...).AssertOutputContains(t, tc.wantPreview)
+			result := sb.RunCLI(args...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, tc.wantOutput)
+
+			got := sb.ReadFile(alpha)
+			if strings.Contains(got, "my edit") != tc.wantEdit || strings.Contains(got, "upstream line") != tc.wantUpstream {
+				t.Errorf("alpha = %q, want edit %v and upstream %v", got, tc.wantEdit, tc.wantUpstream)
+			}
+			if beta := sb.ReadFile(filepath.Join(sb.SourcePath, "beta", "SKILL.md")); !strings.Contains(beta, "upstream line") {
+				t.Errorf("beta was not updated: %q", beta)
+			}
+		})
 	}
 }
 
@@ -166,5 +214,47 @@ func TestCheckDiff_RejectsUnsupportedCombinations(t *testing.T) {
 		result := sb.RunCLI(args...)
 		result.AssertFailure(t)
 		result.AssertAnyOutputContains(t, want)
+	}
+}
+
+// Regression for #1626: a dry run of --all shows the skills it would skip for
+// local edits, as one of a single skill does, and says upstream is not checked.
+func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha", "beta")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "alpha", "SKILL.md"), "# my edit\n")
+
+	for _, tt := range []struct{ flag, alpha, beta string }{
+		{"", "would skip — local changes since install", "would update if changed upstream"},
+		{"--merge", "would merge upstream changes", "would update if changed upstream"},
+		{"--force", "would reinstall", "would reinstall"},
+	} {
+		args := []string{"update", "--all", "--dry-run"}
+		if tt.flag != "" {
+			args = append(args, tt.flag)
+		}
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertOutputContains(t, "Upstream was not checked")
+		for name, want := range map[string]string{"alpha": tt.alpha, "beta": tt.beta} {
+			row := ""
+			for _, line := range strings.Split(r.Stdout, "\n") {
+				if strings.Contains(line, name) {
+					row = line
+				}
+			}
+			if !strings.Contains(row, want) {
+				t.Errorf("%s: %s = %q, want %q", strings.Join(args, " "), name, row, want)
+			}
+		}
+	}
+
+	r := sb.RunCLI("update", "--all", "--dry-run", "--json")
+	r.AssertSuccess(t)
+	r.AssertOutputContains(t, "local changes since install")
+	if out := parseMergeJSON(t, r.Stdout); out.Skipped != len(out.Items) || out.item(t, "alpha").Status != "skipped" || out.item(t, "beta").Status != "skipped" {
+		t.Errorf("dry run = %+v, want one skipped item per skill", out)
 	}
 }

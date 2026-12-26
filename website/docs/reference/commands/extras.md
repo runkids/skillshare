@@ -335,13 +335,13 @@ and records it as the extra's `source`. The extras named `agents` and `memory` c
 Remove an extra from configuration.
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source files are kept. Directory extras leave synced targets in place. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
 
-`--prune` applies to an [extra of a project](#project-extras) only: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
+For an [extra of a project](#project-extras), `--prune` works on the project folder: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
 ### `extras collect`
 
@@ -406,7 +406,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | Per-file symlinks from target to source |
-| `copy` | Per-file copies |
+| `copy` | Per-file copies; a link to a folder in the source is skipped with a warning |
 | `symlink` | Entire directory symlink |
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
@@ -415,7 +415,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 
@@ -545,7 +545,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` converts each `<agent>.md` into `~/.codex/agents/<agent>.toml`, mapping frontmatter `name`, `description`, and `model` and folding the markdown body into `developer_instructions` (other frontmatter keys are dropped). The [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) requires `name`, `description`, and `developer_instructions`, so the reference transform reports a clear error when the resolved name, description, or Markdown body is blank. No separate copy of the agents is needed.
+`skillshare sync extras` converts each `<agent>.md` into `~/.codex/agents/<agent>.toml`, mapping frontmatter `name`, `description`, and `model` and folding the markdown body into `developer_instructions` (other frontmatter keys are dropped). Claude model names (`inherit`, `opus`, `sonnet`, `haiku`, `fable`, and `claude-*`) are omitted so Codex falls back to the session's model. The [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) requires `name`, `description`, and `developer_instructions`, so the reference transform reports a clear error when the resolved name, description, or Markdown body is blank. No separate copy of the agents is needed.
 
 Agent targets can also take `extension` directly, without an extra. See [Converting agents with an extension](/docs/understand/agents#extensions).
 

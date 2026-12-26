@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 文件的 Git worktree 和 submodule 也是 checkout：`update --all` 会跳过它们，dashboard 会拒绝更新它们。
 
 :::warning update 会修改真实的 checkout
-`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其本地修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
+`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其未提交的修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
 :::
 
 #### 安全防护 {#safety-guards}
@@ -241,6 +241,22 @@ skillshare sync
 - 无需重新注册任何内容：挂载硬盘后再执行一次 `skillshare sync` 即可。
 
 挂载路径在各次会话之间必须保持不变。在 macOS 上是 `/Volumes/<name>`，因此请固定卷名。在 Windows 上，每次插拔后变化的盘符会让 junction 指向错误的位置；请在磁盘管理中分配固定盘符，或改用挂载文件夹路径。
+
+#### 空的 Source 文件夹 {#empty-source-folders}
+
+硬盘也可以挂载在 Source 文件夹本身或其中的某个文件夹上，例如 `skills/nas/`。未挂载时，该文件夹仍然存在，但是空的。`sync` 无法区分这种情况和你手动删除了 Skill、Agent 或 extras 文件，所以会保留指向空 Source 文件夹的 Target 链接和副本，并打印一条带有该文件夹名称的警告：
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 其他内容照常同步，其他孤立项仍会被清理。对于 Skill 和 Agent，`diff` 和 dashboard 的 Sync 页面也会列出该文件夹。`doctor` 会把这些链接列为警告（不包括副本；对于 extras，只包括直接位于 Target 文件夹中的链接）。
+- 原本在 Source 内某个空文件夹里的 Skill，其安装元数据和项目的 `skills:` 条目也会保留。
+- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 会移除因它们而变空的文件夹，因此下一次 `sync` 会照常清理。链接的文件夹或真正的挂载点变空后无法移除，此时请按 `uninstall` 输出的提示使用 `sync --force`。`skillshare uninstall agents`，以及删除或移动 memory 笔记，也会移除因此变空的文件夹。删除最后一条 memory 笔记后，请运行 `sync extras --force`。如果你手动删除了某个文件夹里的最后一个文件，请把该文件夹也删除。
+- `sync --force` 只处理 Skill。Agent 请使用 `sync agents --force`，extras 请使用 `sync extras --force`，全部处理请使用 `sync --all --force`。它们也都会替换在 Target 中修改过的文件，以及在 Target 中添加、与 Source 中项目同名的文件。
+- symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
+- 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
+- `copy` 模式的 extra 本来就不会被清理，因此没有变化。因无法使用文件链接而改为复制的 flatten extra，只有在整个 Source 文件夹为空时才会保留文件。
 
 #### 经由链接的写入 {#writes-through-the-link}
 
@@ -437,15 +453,15 @@ targets:
 
 | Agent | 默认上限 | `listing_budget` 的单位 | 写入位置 |
 |-------|---------------|--------------------------|------------|
-| `claude` | 上下文窗口的 1%（按字符计），每个 skill 的 `description` 和 `when_to_use` 合计在 1,536 个字符处截断（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
-| `codex` | 上下文窗口的 2%（200K 时为 4,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
+| `claude` | 上下文窗口的 1%（1M 时为 30,000 个字符，200K 时为 6,000 个字符），每个 skill 的 `description` 和 `when_to_use` 合计在 1,536 个字符处截断（`skillListingMaxDescChars`），`disable-model-invocation: true` 的 skill 不列出 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | 上下文窗口的 2%（272K 时为 5,440 token，500K 时为 10,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
 | `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 当作自己的文件夹读取） | 与 `codex` 相同的 token 数 | Codex 的 `skills.max_context_tokens` |
 | `copilot` | 读取同一文件夹的 VS Code 中为 15,000 个字符（Copilot CLI 没有文档化的上限），`disable-model-invocation: true` 的 skill 不列出 | 字符数，仅比较 | 不写入 |
 | `qwen` | 8,000 个字符 | 字符数，仅比较 | 不写入 |
 | `antigravity` | 20,000 token，与 MCP 工具、子代理和工作流共享（加上已统计的 MCP 工具） | token 数，仅比较 | 不写入 |
 
 - 该文件位于 Agent 的配置目录中：`~/.claude` 和 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目录。[另一个账号](#agent-config-dir)的 target 会写入它自己的 `config_dir`；当环境变量指向某个账号的目录时，普通 target 仍使用默认目录。如果 `sync` 既在设置了该变量的环境中运行，也在未设置的环境中运行（例如设置了它的 shell 和仪表盘），键会写入两个目录，并且两处都跟随 `listing_budget` 的值，直到将其移除；键已被删除的目录不会再写入。
-- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 target 的 `listing_budget` 遇到在 skillshare 之外设置的值时以该值为准，因为 `sync` 不会覆盖它。`listing_budget` 无效，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 也保留自己的值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。skillshare 以估算 token 数比较 Claude Code 的字符预算，并只按默认上限计算 `description`，因此非 ASCII 文本的计数可能高于 Claude Code。
+- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 target 的 `listing_budget` 遇到在 skillshare 之外设置的值时以该值为准，因为 `sync` 不会覆盖它。`listing_budget` 无效，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 也保留自己的值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。窗口比例对 Claude Code 按 1M 比较，对 Codex 按 272K 比较。对于 Claude Code，skillshare 只按默认上限计算 `description`。
 - 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
 - `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
 - 每次写入前，`sync` 会把被替换的值保存在 `listing/backups/`（每个文件保留最新 20 个）中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。
@@ -1092,12 +1108,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode；如果你的 cwd 是一个项目，加上 -g
 ```
 
-这会在新的 scope 目录下初始化一个 git 仓库（如果那里已经有一个则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。不过它**不会**移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
+这条命令会在新 scope 目录下创建 git 仓库（如果那里已有仓库则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。它不会移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
 
-- **全新历史** —— `skillshare init --git-root <scope>` 会在新 scope 处初始化一个空仓库。
-- **保留历史** —— 先执行 `mv <old-scope>/.git <new-scope>/.git`，然后运行 `skillshare init --git-root <scope>` 以记录该 scope。
+- **全新历史** —— 运行上面的命令。如果该 scope 目录已经位于另一个仓库之内（例如现有仓库在 `root` 时的 `skills`），这条命令不会在其中创建仓库。请先运行 `git init`：
 
-你也可以直接在 `config.yaml` 中编辑 `git_root`。如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，其中包含用于解决问题的确切 `skillshare init` / `mv` 命令。
+  ```bash
+  git init "<scope-dir>"
+  # 仅当 Git 没有 user.name 和 user.email 时才需要；缺少它们，commit 会失败
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留历史** —— 让 `git_root` 保持为（或改回）仓库所在的 scope。不要把 `.git` 移到另一个 scope 的目录：仓库中的文件路径是相对于 scope 目录的，移动后下一次 `push` 会在 remote 上删除或移动文件。
+
+你也可以直接在 `config.yaml` 中编辑 `git_root`。无论以何种方式修改，如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误。它始终会给出可继续使用既有仓库的 `git_root` 值，并在 `skillshare init --git-root <scope>` 能够创建新仓库时给出该命令。
 
 :::note 仅限 Global mode
 `git_root` 仅适用于 Global mode。Project mode 使用 `.skillshare/` 目录，不支持此字段。

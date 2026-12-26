@@ -375,6 +375,18 @@ func (s *Service) captureLegacy(d *document) {
 	}
 }
 
+// legacyHosts answers adoptLegacy, reading each Agent once. hosts holds the ones already read.
+func (s *Service) legacyHosts(ctx context.Context, d *document, hosts map[string]Host) func(string) Host {
+	return func(target string) Host {
+		h, ok := hosts[target]
+		if !ok {
+			h = s.boundHost(ctx, target, d.boundIDs(target)...)
+			hosts[target] = h
+		}
+		return h
+	}
+}
+
 // Legacy candidates become receipts only after the same scoped native, snapshot
 // and private-registration proofs, independently of today's shared declarations.
 // Names optionally limit a read-only projection to its requested packages.
@@ -397,7 +409,7 @@ func (s *Service) adoptLegacy(d *document, host func(string) Host, names ...stri
 				return
 			}
 			if marketplaceAgent(s.agentOf(target)) {
-				_, market, _ := strings.Cut(b.ID, "@")
+				market := marketOf(b.ID)
 				if filepath.Clean(h.Marketplaces[market]) != s.snapshotPath(b, target) {
 					return
 				}
@@ -482,7 +494,7 @@ func (s *Service) sourceChange(ctx context.Context, name, target string, decl de
 
 // sourceChangeReplacing is sourceChange for a target whose current binding is being removed.
 func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string, decl declaration, all bool, cleanup *ompRemoval, replacing string) (Change, error) {
-	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
+	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing, reconciling: true}, cleanup)
 	if err != nil {
 		return sourceChangeFailure(name, target, all, err)
 	}

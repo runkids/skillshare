@@ -283,18 +283,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
-	}
-
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+	return finishUpdateInfo(repoPath, info), nil
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
@@ -469,9 +458,11 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 	return changes, nil
 }
 
-// IsDirty checks if repo has uncommitted changes
-func IsDirty(repoPath string) (bool, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// IsDirty checks if repo has uncommitted changes. For the source repo, pass
+// SourcePathspec.
+func IsDirty(repoPath string, pathspec ...string) (bool, error) {
+	// The user's status.showUntrackedFiles=no must not hide new files.
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -484,9 +475,10 @@ func IsDirty(repoPath string) (bool, error) {
 	return strings.TrimSpace(string(out)) != "", nil
 }
 
-// GetDirtyFiles returns list of modified files
-func GetDirtyFiles(repoPath string) ([]string, error) {
-	cmd := gitenv.Command("-c", "color.status=false", "status", "--short")
+// GetDirtyFiles returns list of modified files. For the source repo, pass
+// SourcePathspec.
+func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -501,6 +493,105 @@ func GetDirtyFiles(repoPath string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+// LocalChange is one path that git status reports.
+type LocalChange struct {
+	Code       string // porcelain status code, such as " M" or "??"
+	Path       string
+	AtUpstream bool // the path already is what upstream has; see AdoptUpstream
+}
+
+// Staged reports whether the index holds part of the change.
+func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?' }
+
+// LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
+func LocalChanges(repoPath string) ([]LocalChange, error) {
+	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var changes []LocalChange
+	for _, entry := range strings.Split(string(out), "\x00") {
+		if len(entry) > 3 {
+			changes = append(changes, LocalChange{Code: entry[:2], Path: entry[3:]})
+		}
+	}
+	return changes, nil
+}
+
+// ErrUnpushed is a checkout with commits that upstream does not have.
+var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
+
+// AdoptUpstream fetches in a candidate checkout, moves its branch and index to
+// the upstream commit, and lists in differing the files, local changes included,
+// that are not the files of that commit. ErrUnpushed means they all are, but the
+// branch had commits of its own. It drops what is staged, so it must never run
+// in a checkout the user works in.
+func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = candidatePath
+		out, err := cmd.Output()
+		if err != nil {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+				err = errors.New(strings.TrimSpace(string(exitErr.Stderr)))
+			}
+			return "", fmt.Errorf("git %s: %w", args[0], err)
+		}
+		return strings.TrimSpace(string(out)), nil
+	}
+	progress := "--quiet"
+	if onProgress != nil {
+		progress = "--progress"
+	}
+	if err := runGitWithProgress(candidatePath, []string{"fetch", progress}, extraEnv, onProgress); err != nil {
+		return nil, nil, err
+	}
+	info = &UpdateInfo{}
+	if info.BeforeHash, err = GetCurrentFullHash(candidatePath); err != nil {
+		return nil, nil, err
+	}
+	if info.AfterHash, err = run("rev-parse", "--verify", "@{upstream}^{commit}"); err != nil {
+		return nil, nil, err
+	}
+	own, err := run("rev-list", "--max-count=1", info.AfterHash+"..HEAD")
+	if err != nil {
+		return nil, nil, err
+	}
+	// As PublishInPlace does, so Git applies the sparse-checkout rules once for
+	// both: a path outside them is no difference.
+	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
+		return nil, nil, err
+	}
+	changes, err := LocalChanges(candidatePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range changes {
+		differing = append(differing, c.Path)
+	}
+	switch {
+	case len(differing) > 0:
+		return nil, differing, nil
+	case own != "":
+		return nil, nil, ErrUnpushed
+	}
+	return finishUpdateInfo(candidatePath, info), nil, nil
+}
+
+// finishUpdateInfo fills in what changed between the two commits of info.
+func finishUpdateInfo(repoPath string, info *UpdateInfo) *UpdateInfo {
+	if info.BeforeHash == info.AfterHash {
+		info.UpToDate = true
+		return info
+	}
+	info.Commits, _ = GetCommitsBetween(repoPath, info.BeforeHash, info.AfterHash)
+	info.Stats, _ = GetDiffStats(repoPath, info.BeforeHash, info.AfterHash)
+	return info
 }
 
 // Restore discards all local changes
@@ -536,12 +627,12 @@ func HasRemote(dir string) bool {
 	return strings.TrimSpace(string(out)) != ""
 }
 
-// StageAll stages all changes (git add -A)
+// StageAll stages all changes (git add -A) but leftover staging folders.
 func StageAll(dir, skills, operation string, warn func(string)) error {
 	for _, warning := range SourceLinkWarnings(dir, skills, operation) {
 		warn(warning)
 	}
-	cmd := gitenv.Command("add", "-A")
+	cmd := gitenv.Command(append([]string{"add", "-A"}, SourcePathspec(dir, skills)...)...)
 	cmd.Dir = dir
 	return cmd.Run()
 }
@@ -709,6 +800,15 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	if RemoteTracksConfig(dir, remote) && HasLocalRootConfig(dir) {
 		return nil, fmt.Errorf("%w at %s: remote tracks machine-specific config.yaml", ErrRemoteTracksConfig, remote)
 	}
+	// No status shows these. A reset replaces them without asking, and a merge does
+	// so with the ones .gitignore names.
+	for _, path := range listOverrides(dir, "--others") {
+		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
+		}
+	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
 		merge.Dir = dir
@@ -743,9 +843,11 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output
-func GetStatus(dir string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// GetStatus returns git status --porcelain output with every untracked file on
+// a line of its own, whatever the user's status.showUntrackedFiles says. For the
+// source repo, pass SourcePathspec.
+func GetStatus(dir string, pathspec ...string) (string, error) {
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -1078,18 +1180,21 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
+	return finishUpdateInfo(repoPath, info), nil
+}
+
+// ForcePullKeepingCommits discards what is not committed, then merges upstream
+// into the branch as PullWithProgress does. Moving to upstream and back first
+// clears untracked files that would block the merge.
+func ForcePullKeepingCommits(repoPath string, extraEnv []string, onProgress func(string)) (*UpdateInfo, error) {
+	info, err := ForcePullWithProgress(repoPath, extraEnv, onProgress)
+	if err != nil {
+		return nil, err
 	}
-
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+	if err := ResetHard(repoPath, info.BeforeHash); err != nil {
+		return nil, err
+	}
+	return PullWithProgress(repoPath, extraEnv, onProgress)
 }
 
 // ForcePullWithEnv fetches and resets to origin with additional env vars.

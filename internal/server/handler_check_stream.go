@@ -30,18 +30,24 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Snapshot config under RLock, then release before slow I/O.
+	// Snapshot config under RLock, then release before the check.
 	s.mu.RLock()
 	sourceDir := s.skillsSource()
 	agentsDir := s.agentsSource()
 	projectRoot := s.projectRoot
 	walk := s.skillsWalk()
 	parseOpts := s.parseOpts()
+	// An update writes these files under the lock.
+	recordsErr := checkInstallRecords(sourceDir, projectRoot)
 	s.mu.RUnlock()
 
 	// Immediate feedback before the potentially slow discovery walk.
 	safeSend("discovering", map[string]string{"phase": "scanning source directory"})
 
+	if recordsErr != nil {
+		safeSend("error", map[string]string{"error": recordsErr.Error()})
+		return
+	}
 	only := checkNames(r)
 	repos, linked := dashboardRepos(sourceDir, walk)
 	if only != nil {

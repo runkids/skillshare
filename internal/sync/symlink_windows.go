@@ -47,7 +47,8 @@ func createLink(linkPath, sourcePath string, relative bool, sourceRoot ...string
 		src := linkSourcePath(absSource, sourceRoot)
 		rel, relErr := filepath.Rel(linkDir, src)
 		if relErr == nil {
-			if symlinkErr := os.Symlink(rel, linkPath); symlinkErr == nil {
+			// Go determines the link type by resolving rel from the new link's parent.
+			if symlinkErr := os.Symlink(rel, filepath.Join(linkDir, filepath.Base(absTarget))); symlinkErr == nil {
 				return nil
 			}
 		}

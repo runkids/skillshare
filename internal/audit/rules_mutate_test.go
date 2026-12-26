@@ -674,3 +674,68 @@ func TestEnablingPreservesConfidenceAtEachScope(t *testing.T) {
 		})
 	}
 }
+
+// Regression for #1842: disabling one rule removed every comment of the file.
+func TestRulesFileKeepsComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit-rules.yaml")
+	read := func() string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	check := func(err error, want string) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(); got != want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, want)
+		}
+	}
+
+	if err := InitRulesFile(path); err != nil {
+		t.Fatal(err)
+	}
+	template := read()
+	check(ToggleRule(path, "insecure-http-0", false), strings.Replace(template, "\nrules:\n", "\nrules:\n  - id: insecure-http-0\n    enabled: false\n", 1))
+	check(ToggleRule(path, "insecure-http-0", true), template)
+
+	const text = `# Reviewed by the security team
+rules:
+    # Relaxed for the docs folder
+    - id: insecure-http-0 # see the ticket
+      severity: "LOW" # was HIGH
+
+    # Our own rule
+    - id: flag-todo
+      severity: MEDIUM
+      pattern: todo-comment
+      message: "TODO found"
+      regex: '(?i)\bTODO\b'
+    # end of the list
+`
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	relaxed := strings.Replace(text, `"LOW"`, "MEDIUM", 1)
+	check(SetSeverity(path, "insecure-http-0", "medium"), relaxed)
+	off := strings.Replace(relaxed, "# was HIGH\n", "# was HIGH\n      enabled: false\n", 1)
+	check(ToggleRule(path, "insecure-http-0", false), off)
+	check(TogglePattern(path, "todo-comment", false), strings.Replace(off, "TODO\\b'\n", "TODO\\b'\n    - pattern: todo-comment\n      enabled: false\n", 1))
+	check(TogglePattern(path, "todo-comment", true), off)
+	check(ToggleRule(path, "insecure-http-0", true), relaxed)
+
+	// A layout that is not edited in place still gets the change.
+	if err := os.WriteFile(path, []byte("rules: [{id: a, enabled: false}]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ToggleRule(path, "b", false); err != nil {
+		t.Fatal(err)
+	}
+	if rules, err := loadUserRules(path); err != nil || len(rules) != 2 || rules[1].ID != "b" {
+		t.Errorf("rules = %+v, %v", rules, err)
+	}
+}

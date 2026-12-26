@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Última versión**: v0.38.6 — `skillshare install` toma skills de archivos comprimidos por HTTPS: una URL que termina en `.zip`, `.tar`, `.tar.gz` o `.tgz` pasa por la selección de skills y la auditoría de seguridad habituales, y `check` y `update` comparan los archivos instalados con una descarga nueva. Una URL con query, como un enlace de descarga firmado, se instala como copia no gestionada y nunca se guarda, porque puede llevar un token. Una cuenta de Muse con `data_dir` ahora es un destino de plugins, y `mcp check --live` lee todas las páginas de la lista de herramientas de un servidor. [Referencia de install →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
+> **Última versión**: v0.38.9 — Esta versión se centra en proteger tus archivos. Si falla una copia de seguridad, `sync --force` no cambia ese destino, y guarda las reglas o los comandos antes de reemplazarlos. `update --force` conserva tus commits locales. Los comandos ahora rechazan las opciones que no conocen, así que un `--dryrun` mal escrito ya no se ejecuta de verdad. El panel muestra qué proyectos sobrescriben un servidor MCP global. [Todas las versiones →](https://github.com/runkids/skillshare/releases)
 
 ## Por qué skillshare
 

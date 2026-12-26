@@ -601,9 +601,10 @@ func DefaultRulesTemplate() string {
 # Optional: files (relative path.Match globs, e.g. ["*.py"]),
 # exclude (suppress match when line also matches), enabled (false to disable).
 #
-# builtin: false turns off every rule skillshare ships, including rules added
-# by later releases; only the rules below run. Remove it or set builtin: true
-# to turn them back on with the overrides below. Analyzers are configured with
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
 # audit.enabled_analyzers in config.yaml.
 # builtin: false
 

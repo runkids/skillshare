@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 84 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 86 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **84 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **86 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -40,6 +40,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
   <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
@@ -97,6 +98,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -135,6 +137,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
 <tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -144,7 +147,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -193,6 +196,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -258,9 +262,17 @@ GitLab Duo's user-level skills are experimental and require `glab duo cli --enab
 
 Run skillshare with the same native home overrides as the tool. An explicit skills path in your skillshare configuration remains unchanged; tool-specific configuration and alternative shared roots such as `DSH_AGENTS_HOME` require an explicit target path.
 
+## Crow
+
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+
 ## CUGA
 
 CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.toml`, and only while `[skills] root` keeps its default `cuga`. Syncing files alone does not enable discovery. See [CUGA's configuration guide](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills).
+
+## ForgeCode
+
+ForgeCode keeps its files in `~/.forge`, but uses `~/forge` instead when that folder already exists. skillshare follows the same rule for skills and `AGENTS.md`. skillshare does not follow `FORGE_CONFIG`, which ForgeCode checks first and uses as its folder; if you set it, give the `forgecode` target an explicit skills path, and give a shared `AGENTS.md` extra an explicit path too if you use one.
 
 ## JCode
 
@@ -309,6 +321,7 @@ Some targets have alternative names for backward compatibility or convenience:
 | `agents` | `universal` | Legacy name |
 | `claude-code` | `claude` | Legacy name |
 | `claw-code` | `claw` | Full product name |
+| `crow-cli` | `crow` | Full product name |
 | `aider-desk` | `aiderdesk` | Hyphenated variant |
 | `codearts-agent` | `codearts` | With agent suffix |
 | `code-studio` | `codestudio` | Hyphenated variant |

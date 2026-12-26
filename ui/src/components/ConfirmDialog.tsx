@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import Button from './Button';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
-  onConfirm: () => void;
+  onConfirm: (e: MouseEvent) => void;
   onCancel: () => void;
   title: string;
   message: ReactNode;

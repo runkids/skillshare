@@ -26,7 +26,7 @@ skillshare trash --all list              # trash 内の Skill と agent を一�
 
 ## インタラクティブ TUI
 
-TTY 上では、`trash list` はゴミ箱内の項目をインタラクティブなリスト（新しい順）で開きます。1 つ以上を選択して復元または完全削除でき、ゴミ箱全体を空にすることもできます。いずれも実行前に確認します。項目を開くとファイルが表示され、復元前に内容を確認できます。キーは画面下部に表示されます。`--all` を使う場合や種類を指定しない場合は、Skill と Agent がまとめて表示されます。
+TTY 上では、`trash list` はゴミ箱内の項目をインタラクティブなリスト（新しい順）で開きます。1 つ以上を選択して復元または完全削除でき、ゴミ箱全体を空にすることもできます。いずれも実行前に確認します。項目を開くとファイルが表示され、復元前に内容を確認できます。キーは画面下部に表示されます。`--all` を使うと、Skill と Agent がまとめて表示されます。それ以外は 1 種類だけが表示され、既定は Skill、`agents` キーワードを付けると Agent です。
 
 一部の項目が失敗しても（たとえば、復元する Skill と同じ名前がすでにソースにある場合）、残りの項目は処理され、結果に失敗した項目が表示されます。
 
@@ -47,7 +47,10 @@ skillshare trash agents list             # agent のみ
 skillshare trash --all list              # Skill と agent の両方
 skillshare trash agents restore tutor    # trash 内の agent を復元
 skillshare trash agents empty            # agent の trash のみを空にする
+skillshare trash --all empty             # 両方を空にする
 ```
+
+`--all` を付けると、`restore` と `delete` は Skill と agent の両方から名前を探します。trash 内の Skill と agent が同じ名前の場合は、何も変更せず終了コード 1 で終了します。その場合は `--all` の代わりに `trash skills` または `trash agents` でどちらかを指定してください（例：`skillshare trash agents restore tutor`）。`restore`、`delete`、`empty` では、`--all` と `skills` または `agents` を同時に指定できません。
 
 ## サブコマンド
 
@@ -91,6 +94,8 @@ Next
 agent の場合、復元時のヒントには代わりに `skillshare sync agents` が提案されます。
 
 `replaced-by-init/<tool>/` 以下のフォルダは例外です。[`init`](./init.md) がツール側のフォルダをリンクに置き換えたときに移したもので、source には同じ Skill がすでにあるため、`restore` では復元できません。必要な場合は trash のフォルダから手動でコピーしてください。
+
+ソース内の `agents` という名前のフォルダーに置いた Skill は、agent の trash に入ります。これも `restore` では復元できないため、trash フォルダーから手動でコピーして戻してください。
 
 復元では、インストール時に記録された情報も元に戻ります。GitHub などのリモートからインストールした skill、tracked repo、agent はソースを保持したままなので、`update` と `check` も引き続き使えます。古いバージョンで trash に移動された項目は local として復元されます。
 
@@ -136,7 +141,7 @@ skillshare trash agents empty
 | **保存場所** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`（Skill）、`.../trash/agents/`（agent） |
 | **トリガー** | `sync`, `target remove` | `uninstall` |
 | **復元方法** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動クリーンアップ** | 手動（`backup --cleanup`） | 7 日 |
+| **自動クリーンアップ** | 毎回の `sync` の後（10 個のスナップショット、30 日、500 MB） | 7 日 |
 
 ## オプション
 
@@ -144,6 +149,7 @@ skillshare trash agents empty
 |------|-------------|
 | `agents` | 位置引数キーワード — Skill の代わりに agent を対象にする |
 | `--all` | Skill と agent の両方を含める |
+| `--force, -f` | `empty`：確認を省略する |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |
 | `--project, -p` | project レベルの trash を使用（`.skillshare/trash/`） |
 | `--global, -g` | グローバルな trash を使用 |

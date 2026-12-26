@@ -6,7 +6,7 @@ sidebar_position: 4
 
 管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步；「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
-hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以直接複製過來。
+hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以複製過來。如果 `matcher` 篩選條件無法沿用到接收目標，對話框會列出受影響的事件，並提供不帶這些條件的複製選項。Claude Code 的 `Interrupt` 會依中斷來源（`user`、`session` 或 `system`）篩選，而不是依工具名稱。Codex 的 `Interrupt` 不使用篩選條件。
 
 從 hook 每列的選單可檢視各目標的原生設定或程式碼，包括腳本檔案與目的地路徑。這個唯讀預覽只顯示該 hook 的內容，共用檔案會保留其他設定。停用的 hook 仍可檢視，但不會發布。
 
@@ -227,7 +227,7 @@ command 腳本寫入 `<config_dir>/hooks/skillshare/NAME/`。帳號僅用於 glo
 
 ### Codex 信任 {#codex-trust}
 
-Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。
+Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。移除或重新排列 hook 等變更使其他 hook 的位置改變時，Skillshare 會提醒你需要重新信任。
 
 ```bash
 skillshare hooks sync --trust -g
@@ -302,7 +302,7 @@ plan 保留實際的 `add`、`update`、`remove` 或 `unchanged` 動作，並透
 
 global 設定的 `hooks.projects` 將絕對專案路徑對應到相同 Entry 格式的 `entries`，可在「專案 → Hooks」管理；在那裡按 **停止管理這裡的 hook** 會把該路徑從 `hooks.projects` 移除，下次同步時會刪掉 Skillshare 寫在其下的 hook。已有 `.skillshare/config.yaml` 的專案須使用 project scope；單一專案同步只處理該專案。
 
-同步保留無關設定與非 Skillshare 管理的 hooks。內容相同不代表擁有權。自有輸出若被外部修改，停用、移除與還原也會回報衝突。明確取代僅作用於指定的 entry，只要還有其他 entry 衝突，同步就會被擋下。多個 hook 衝突時請一次列出全部名稱：`skillshare hooks sync NAME1 NAME2 --replace`。在 dashboard 的同步預覽中，衝突列的 **Take over native hooks** 會加入該 hook，**Take over the conflicting native hooks** 會加入所有可接管的衝突，一次同步就一併接管。預覽會列出完整動作與路徑。共用檔案的每一列 plan 會列出該 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也有相同資訊。JSON plan 的 `commands` 列出每個 event 背後的 command：entry 寫入的 command，若 entry 離開該檔案，則是它移除的 command。`update` 表示該 entry 在檔案中仍有註冊，`remove` 表示完全離開該檔案。編輯會保留檔案原本的格式（精簡或縮排）；Skillshare 新增的 `hooks` key 在最後一個 hook 移除時一併移除。Skillshare 建立的檔案若已沒有其他內容就會刪除，連同它建立且已清空的資料夾；預覽會把這顯示為刪除檔案。原本就存在的檔案與資料夾，以及你加入的任何內容都會保留。
+同步保留無關設定與非 Skillshare 管理的 hooks。內容相同不代表擁有權。自有輸出若被外部修改，停用、移除與還原也會回報衝突。若某個群組還包含你加入的 command，即使使用 `--replace` 仍是衝突，因為取代會刪除該 command；請把它移到獨立的群組。`--replace` 透過 command 辨識被修改的 hook，且其 matcher 相同或仍在原位置。若沒有相符的 command，則重新加入該 hook，並保留其他 hook，因為它們可能是你自己的；編輯過的副本請自行移除。明確取代僅作用於指定的 entry，只要還有其他 entry 衝突，同步就會被擋下。多個 hook 衝突時請一次列出全部名稱：`skillshare hooks sync NAME1 NAME2 --replace`。在 dashboard 的同步預覽中，衝突列的 **Take over native hooks** 會加入該 hook，**Take over the conflicting native hooks** 會加入所有可接管的衝突，一次同步就一併接管。預覽會列出完整動作與路徑。共用檔案的每一列 plan 會列出該 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也有相同資訊。JSON plan 的 `commands` 列出每個 event 背後的 command：entry 寫入的 command，若 entry 離開該檔案，則是它移除的 command。`update` 表示該 entry 在檔案中仍有註冊，`remove` 表示完全離開該檔案。編輯會保留檔案原本的格式（精簡或縮排）；Skillshare 新增的 `hooks` key 在最後一個 hook 移除時一併移除。Skillshare 建立的檔案若已沒有其他內容就會刪除，連同它建立且已清空的資料夾；預覽會把這顯示為刪除檔案。原本就存在的檔案與資料夾，以及你加入的任何內容都會保留。
 
 備份還原原生輸出並保留之後新增的無關內容，不改寫來源定義。使用「設定 → 備份 → Hooks」或 `hooks restore` 先預覽再還原。
 

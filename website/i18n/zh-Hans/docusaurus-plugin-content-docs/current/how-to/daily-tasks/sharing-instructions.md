@@ -50,16 +50,18 @@ skillshare 知道以下指示文件：
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| crow | `~/.agents/AGENTS.md`（与 universal 是同一个文件） | `AGENTS.md` | 否 |
 | cursor | 无：User Rules 存在 Cursor 的设置里 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | 否 |
+| forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，则为 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，以及 `~/.grok/rules/` | `AGENTS.md`，以及 `.grok/rules/` | 否 |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | 是 |
+| jazz | `~/.agents/AGENTS.md`（与 universal 是同一个文件） | `AGENTS.md` | 否 |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | 否 |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | 否 |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
@@ -189,7 +191,7 @@ flowchart LR
 
 - antigravity 与 gemini 读取同一个 `~/.gemini/GEMINI.md`。当两者都是 target 时，antigravity
   的行会跟随 gemini，不能单独修改。
-- cline 和 warp 与 universal 读取同一个 `~/.agents/AGENTS.md`。当 universal 也是 target 时，
+- cline、crow、jazz 和 warp 与 universal 读取同一个 `~/.agents/AGENTS.md`。当 universal 也是 target 时，
   它们的行会跟随 universal。
 - cursor 不会出现在列表中：它的 User Rules 存在 Cursor 的设置里，而不是文件中。
 

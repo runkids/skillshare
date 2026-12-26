@@ -239,13 +239,15 @@ skillshare install -p    # project config의 모든 remote skill 설치
 skillshare sync
 ```
 
-`tracked: true`인 skill은 전체 git 히스토리와 함께 clone되므로(--track과 동일), `skillshare update`가 정상적으로 동작합니다. 프로젝트의 고정 커밋이 바뀐 경우를 제외하고 디스크에 이미 존재하는 skill은 건너뜁니다. 이는 tracked repo 디렉터리가 gitignore되어 로컬에 없는 fresh clone 이후 실행하는 복구 명령입니다. `--json`을 사용하면 프로젝트 잠금 파일이 다른 커밋을 가리켜도 기존 복사본을 건너뜁니다. 해당 고정 커밋으로 맞추려면 `--force`를 추가하세요.
+`tracked: true`인 skill은 전체 git 히스토리와 함께 clone되므로(--track과 동일), `skillshare update`가 정상적으로 동작합니다. 프로젝트의 고정 커밋이 바뀐 경우를 제외하고 디스크에 이미 존재하는 skill은 건너뜁니다. 그 경우에도 직접 편집한 skill, 직접 만든 커밋이 있는 저장소, 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 `--force`를 사용할 때만 교체됩니다. [Lockfile](/docs/understand/project-skills#lockfile)을 참고하세요. 프로젝트에서 팀원이 config에서 옮긴 skill은 다시 설치되지 않고 [내 로컬 복사본도 함께 옮겨집니다](/docs/understand/project-skills#teammate-moves). 이는 tracked repo 디렉터리가 gitignore되어 로컬에 없는 fresh clone 이후 실행하는 복구 명령입니다. `--json`을 사용하면 프로젝트 잠금 파일이 다른 커밋을 가리켜도 기존 복사본을 건너뜁니다. 해당 고정 커밋으로 맞추려면 `--force`를 추가하세요. 옮겨진 skill은 `moved`에 나열되며 `skills`, `skipped`, `failed` 중 하나에도 포함됩니다. 이동으로 skill의 활성화 여부가 바뀌면 `warnings`에 표시됩니다.
+
+소스에 연결할 수 없는 등의 이유로 설치하지 못한 skill은 project 설정이나 global 기록에 남으므로, `skillshare install`을 다시 실행하면 재시도합니다. 이후 다른 skill을 설치하거나 이동해도 여기에서 제거되지 않습니다. global mode에서는 감사 확인에서 거부한 skill의 기록이 제거되며, Esc나 Ctrl-C로 확인을 닫으면 유지됩니다. 소스가 사라진 skill을 더 이상 설치하지 않으려면 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)를 실행하세요.
 
 :::tip push/pull vs config에서 설치
 `push`/`pull`은 git을 통해 실제 skill **파일**을 동기화합니다. `install`은 config에서 실행 시 **source URL**로부터 다시 다운로드합니다. 이 둘은 상호 보완적입니다 — 어떤 상황에 어느 것을 써야 하는지는 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)를 참고하세요.
 :::
 
-인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
+인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다. 프로젝트에서 `--dry-run`은 fetch하지 않습니다. tracked 저장소나 자체 `.git`이 있는 skill에 로컬 커밋이 있으면 잠긴 커밋으로의 이동이 거부될 수 있다고 경고만 합니다.
 
 ### CI용 frozen 설치 {#frozen-install}
 
@@ -254,9 +256,10 @@ skillshare sync
 - 잠금 항목이 없거나, 항목이 다른 source로 만들어졌습니다.
 - 항목에 전체 커밋 SHA가 없어 검증할 수 없습니다.
 - 다른 커밋으로 설치되어 있습니다. `--frozen`은 설치된 복사본을 옮기지 않으므로 `skillshare install -p`로 잠긴 커밋에 맞추세요.
+- 설치 기록이 없는 폴더(예: 직접 작성한 skill)와 이름이 같습니다. 폴더 이름을 바꾸거나 `skillshare install -p --force`로 교체하세요.
 - 로컬 변경이 있습니다. 잠긴 `tree_hash` 또는 설치된 내용과 다른 파일이 있거나, tracked 저장소 checkout에 커밋되지 않은 변경이 있습니다.
 
-신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다.
+신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다. 설치할 수 없으면 역시 종료 코드 1로 실패하고, 잠금 불일치와 별도로 보고됩니다.
 
 ```bash
 skillshare install -p --frozen
@@ -265,7 +268,7 @@ skillshare check -p --exit-code
 
 첫 번째 명령은 잠금과 config가 어긋나면 작업을 실패시킵니다. 두 번째 명령은 upstream에 잠금에 아직 없는 커밋이 있으면 실패시킵니다. `--frozen`은 source 인자, `--dry-run`, `--force`와 함께 쓸 수 없고, 프로젝트에 `.skillshare/config.yaml`이 없으면 만들지 않고 실패합니다. project 모드에서만 동작합니다(`-p`를 쓰거나 프로젝트 안에서 실행하세요. 글로벌 모드에는 잠금 파일이 없습니다). 자동으로 켜지지 않습니다.
 
-`--json`을 쓰면 불일치한 skill이 `failed`에도 담기고 `frozen` 배열에 skill마다 `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
+`--json`을 쓰면 불일치하거나 설치에 실패한 skill이 `failed`에도 담기고 `frozen` 배열에 skill마다 `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
 
 ## Project 모드
 
@@ -304,6 +307,8 @@ skillshare install ./my-skill -p
 
 다른 source나 브랜치에서 같은 skill을 다시 설치하면(제거한 뒤, 또는 `--force`로 기존 복사본 위에) `.skillshare/config.yaml`의 항목과 `skills.lock.json`의 pin이 교체되어 팀원도 새 source에서 설치합니다. 그 밖의 항목은 이 머신의 설치 기록으로 다시 쓰이지 않습니다.
 
+모든 실행이 같은 상태 디렉터리(`XDG_STATE_HOME`)를 사용하고 macOS에서 프로젝트 경로의 대소문자 표기도 같다면, 한 번에 하나의 `install -p`만 프로젝트를 변경합니다. 다른 install이 이미 같은 프로젝트에 설치 중이면 두 번째 install은 끝날 때까지 최대 1분간 기다린 뒤, 그래도 끝나지 않으면 아무것도 설치하지 않고 `another skillshare process is still installing into this project; retry when it finishes` 메시지와 함께 중단됩니다. 선택 또는 설정 프롬프트에서 대기 중인 install도 프로젝트를 점유하므로, 다른 install이 계속 진행되게 하려면 프롬프트에 답하거나 취소하세요. `--dry-run`은 `.skillshare/config.yaml`이 없고 Git에서 무시될 때(`init -p --config local`)만 기다립니다. 이때는 새 파일을 쓰기 때문입니다. 상태 디렉터리를 사용할 수 없으면(홈 디렉터리가 없는 CI 사용자처럼 쓸 수 없거나 절대 경로가 아닌 경우) install은 기다리지 않고 진행하며 경고를 표시합니다(`--json`에서는 `warnings`). 그런 환경에서는 install을 한 번에 하나씩 실행하세요.
+
 **project 모드의 tracked repo**는 global과 동일하게 동작합니다 — repo는 `.git`이 보존된 채 clone되고 `.skillshare/.gitignore`에 추가됩니다(기본적으로 `.skillshare/logs/`, `.skillshare/trash/`, `.skillshare/backups/`, `.metadata.json` 파일도 함께 무시됩니다). `tracked: true` 플래그는 `.skillshare/config.yaml`에 자동으로 기록됩니다.
 
 ```bash
@@ -319,7 +324,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 정확히 하나의 skill이 설치될 때 설치된 이름을 재정의 |
 | `--into <dir>` | | 하위 디렉터리에 설치 (예: `--into frontend` 또는 `--into frontend/react`) |
-| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨 |
+| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨. 폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하지 않음 |
 | `--update` | `-u` | 존재하면 업데이트 (git pull 또는 재설치) |
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
@@ -397,7 +402,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
+tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하거나 설치에 실패하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
 
 ```json
 {
@@ -430,6 +435,8 @@ skillshare install anthropics/skills/skills/pdf
 
 새로고침하려면 `--update`를, 덮어쓰려면 `--force`를 사용하세요.
 
+skill의 경우 `--update`는 해당 source에서 설치한 항목만 새로고침합니다. `--name` 등으로 지정한 폴더에 직접 만든 skill이나 다른 source의 skill이 있으면 설치가 실패합니다. 덮어쓰려면 `--force`를 추가하세요.
+
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.
 
 tracked repo가 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 상태에서 `--update`를 사용하면, [`update`](./update.md#충돌-처리)와 마찬가지로 pull을 거부합니다.
@@ -458,11 +465,12 @@ destination 디렉터리가 존재하지만 **다른** repo에서 설치된 것�
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` 힌트에는 (해당하는 경우 `--into`를 포함해) 항상 올바른 플래그가 포함됩니다.
+`--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되며, 해당 항목의 audit findings도 수락합니다. 일부 skill만 교체하려면 `--all`이나 `--yes` 대신 `--skill`을 사용하세요. `--json`도 이름을 지정하지 않으면 모두 선택합니다. `--track`에서는 항상 저장소 전체가 교체됩니다.
+
+그 이름이 다른 skill을 묶는 폴더의 이름이면 `--force`는 안의 모든 skill과 함께 폴더를 삭제합니다. 다른 이름(`--name`)이나 다른 폴더(`--into`)에 설치하세요.
 
 ## 일반적인 시나리오
 
@@ -496,9 +504,14 @@ skillshare install ~/my-skill --force
 # skill 이름으로 (저장된 source 사용)
 skillshare install pdf --update
 
+# 경로로 지정 (폴더 안의 skill)
+skillshare install tools/docx --update
+
 # source URL로
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+`--update`를 사용하면 설치된 skill의 경로가 같은 모양의 GitHub 축약형 `owner/repo`보다 우선합니다. 그 저장소에서 설치하려면 전체 URL을 쓰거나 `--skill` 또는 `--track`을 지정하세요.
 
 **하위 디렉터리에 설치:**
 ```bash
@@ -868,6 +881,8 @@ skillshare install github.com/user/repo --kind agent -p
 `-a <name>` 플래그는 skill의 `-s <name>`에 해당하는 agent용 플래그입니다. Agent는 `~/.config/skillshare/agents/`(global) 또는 `.skillshare/agents/`(project)에 설치됩니다. 전체 개념은 [Agents](/docs/understand/agents)를 참고하세요.
 
 agent 파일 하나를 가리키는 경로는 그 agent만 설치하고 `-a`와 같은 source를 기록하므로, 이후 업데이트는 파일이 있는 디렉터리를 읽습니다. `--track`과 함께 쓸 수 없습니다.
+
+`--track` 없이 지정한 로컬 폴더는 skill 하나로 설치됩니다. 따라서 `--kind agent`와 `-a`는 거부되며 아무것도 설치되지 않습니다. 로컬 git 저장소의 agent를 설치하려면 agent를 commit한 뒤 저장소의 루트 폴더를 `--track --kind agent`와 함께 지정하세요.
 
 ### 혼합 Repo에서 Skill과 Agent 범위 지정
 

@@ -176,61 +176,85 @@ func TestSetBuiltinRulesFor_TurningBackOnRestoresOverrides(t *testing.T) {
 	}
 }
 
-func TestSetBuiltinRulesFor_RecordsOnlyADifference(t *testing.T) {
+func TestSetBuiltinRulesFor_ProjectAlwaysRecordsTheChoice(t *testing.T) {
 	globalPath := writeTestRules(t, "")
 	projectRoot := t.TempDir()
-	projectPath := ProjectAuditRulesPath(projectRoot)
-	builtinKey := func(path string) *bool {
-		t.Helper()
-		f, err := loadUserRulesFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if f == nil {
-			return nil
-		}
-		return f.Builtin
-	}
 
+	// On is the default, so the global file has nothing to record.
 	if _, err := SetBuiltinRulesFor("", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(globalPath); !os.IsNotExist(err) {
-		t.Error("matching the default must not create a file")
+		t.Error("matching the default must not create a global file")
 	}
 
-	// A project that turns the rules off while the global file already did
-	// records nothing, so it follows the global choice later on.
-	if _, err := SetBuiltinRulesFor("", false); err != nil {
-		t.Fatal(err)
+	// The project file is shared: a teammate with another global setting must
+	// get the same result, so the choice is recorded when the global one agrees.
+	for _, enabled := range []bool{true, false} {
+		if _, err := SetBuiltinRulesFor("", enabled); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := SetBuiltinRulesFor(projectRoot, enabled); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := SetBuiltinRulesFor("", !enabled); err != nil {
+			t.Fatal(err)
+		}
+		state, err := BuiltinRulesFor(projectRoot)
+		if err != nil || state.Enabled != enabled || state.Source != BuiltinSourceProject {
+			t.Errorf("project set to %v, global to %v: state = %+v, %v", enabled, !enabled, state, err)
+		}
 	}
-	state, err := SetBuiltinRulesFor(projectRoot, false)
-	if err != nil || state.Enabled || state.Source != BuiltinSourceGlobal {
-		t.Fatalf("state = %+v, %v", state, err)
-	}
-	if _, err := os.Stat(projectPath); !os.IsNotExist(err) {
-		t.Error("matching the global choice must not create a project file")
-	}
+}
 
-	state, err = SetBuiltinRulesFor(projectRoot, true)
-	if err != nil || !state.Enabled || state.Source != BuiltinSourceProject {
-		t.Fatalf("state = %+v, %v", state, err)
+func TestSetBuiltinRulesFor_KeepsTheRestOfTheFile(t *testing.T) {
+	const rules = `# team rules
+rules:
+  # why this one is off
+  - id: shell-chain-0
+    enabled: false # noisy
+`
+	tests := []struct {
+		name, before string
+		enabled      bool
+		want         string
+	}{
+		{"add", rules, false, strings.Replace(rules, "rules:\n", "builtin: false\nrules:\n", 1)},
+		{"remove", "builtin: false\n" + rules, true, rules},
+		{"change", "builtin: true # ours\n" + rules, false, "builtin: false # ours\n" + rules},
+		{"after the rules", rules + "builtin: true\n", false, rules + "builtin: false\n"},
+		{"only comments", "# team policy\n", false, "# team policy\nbuiltin: false\n"},
+		{"empty value", "builtin:\n" + rules, false, ""},
+		{"template", DefaultRulesTemplate(), false, strings.Replace(DefaultRulesTemplate(), "\nrules:\n", "\nbuiltin: false\nrules:\n", 1)},
 	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeTestRules(t, tc.before)
+			state, err := SetBuiltinRulesFor("", tc.enabled)
+			if err != nil || state.Enabled != tc.enabled {
+				t.Fatalf("state = %+v, %v", state, err)
+			}
+			if data, _ := os.ReadFile(path); tc.want != "" && string(data) != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", data, tc.want)
+			}
+			if saved, err := BuiltinRulesFor(""); err != nil || saved.Enabled != tc.enabled {
+				t.Errorf("saved state = %+v, %v", saved, err)
+			}
+		})
+	}
+}
 
-	// Once the global file turns them back on, the project key is redundant
-	// and setting the same value again removes it.
-	if _, err := SetBuiltinRulesFor("", true); err != nil {
-		t.Fatal(err)
-	}
-	if key := builtinKey(projectPath); key == nil || !*key {
-		t.Fatalf("project key = %v, want true before it is normalized", key)
-	}
-	state, err = SetBuiltinRulesFor(projectRoot, true)
-	if err != nil || !state.Enabled || state.Source != BuiltinSourceDefault {
-		t.Fatalf("state = %+v, %v", state, err)
-	}
-	if key := builtinKey(projectPath); key != nil {
-		t.Errorf("project key = %v, want none", *key)
+func TestToggleRule_KeepsCommentsOfAFileWithoutRules(t *testing.T) {
+	const added = "rules:\n  - id: shell-chain-0\n    enabled: false\n"
+	for _, before := range []string{"# team policy\nbuiltin: false\n", "# team policy\nbuiltin: false\nrules: []\n"} {
+		path := writeTestRules(t, before)
+		if err := ToggleRule(path, "shell-chain-0", false); err != nil {
+			t.Fatal(err)
+		}
+		want := "# team policy\nbuiltin: false\n" + added
+		if data, _ := os.ReadFile(path); string(data) != want {
+			t.Errorf("got:\n%s\nwant:\n%s", data, want)
+		}
 	}
 }
 

@@ -324,11 +324,22 @@ func logCheckOp(cfgPath string, repos, skills, updatesAvailable, errors int, sco
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
 
+// checkFailure returns err, as JSON when --json asks for it.
+func checkFailure(opts *checkOptions, err error) error {
+	if opts.json {
+		return writeJSONError(err)
+	}
+	return err
+}
+
 // runCheck checks every tracked repo and updatable skill in sourceDir, and
 // every agent in agentsDir when it is set (--all).
 func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extraTargetNames []string, walk sourcewalk.Options) error {
 	start := time.Now()
 	jsonOutput, parseOpts := opts.json, opts.parseOpts
+	if err := install.CheckMetadata(sourceDir); err != nil {
+		return checkFailure(opts, err)
+	}
 	if agentsDir != "" && !jsonOutput {
 		ui.Section("Skills")
 	}
@@ -472,7 +483,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
 		case "dirty":
-			rows = append(rows, checkRow{ui.MarkWarn, r.Name, "uncommitted changes"})
+			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
 			rows = append(rows, checkRow{ui.MarkFail, r.Name, r.Message})
@@ -646,11 +657,18 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		resolveSpinner = ui.StartSpinner("Resolving skills...")
 	}
 
-	checkStore, _ := install.LoadMetadata(sourceDir)
+	checkStore, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		if resolveSpinner != nil {
+			resolveSpinner.Stop()
+		}
+		return checkFailure(opts, err)
+	}
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
+	items := newUpdatableItems(sourceDir, walks...)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -682,7 +700,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
-		match, err := resolveByBasename(sourceDir, name, walks...)
+		match, err := items.byBasename(name)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
@@ -895,6 +913,14 @@ type singleCheckResult struct {
 	next, why  string
 }
 
+// dirtyRepoText is the row of a tracked repo with uncommitted changes.
+func dirtyRepoText(r checkRepoResult) string {
+	if r.Behind > 0 {
+		return "uncommitted changes · " + plural(r.Behind, "commit") + " behind"
+	}
+	return "uncommitted changes"
+}
+
 // singleCheckStatus derives the row for a single-target check.
 func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
 	// Repo results
@@ -905,7 +931,10 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 		case "behind":
 			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + r.Name, "pull them"}
 		case "dirty":
-			return singleCheckResult{mark: ui.MarkWarn, text: "uncommitted changes"}
+			if r.Behind > 0 {
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + r.Name, "works if the changes already match upstream; lists them if not"}
+			}
+			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: r.Message}
 		default:

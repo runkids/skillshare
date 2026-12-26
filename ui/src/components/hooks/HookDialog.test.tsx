@@ -43,7 +43,12 @@ const catalog = {
     events: [
       { name: 'PostToolUse', description: 'After a tool succeeds', matcher: true },
       { name: 'Stop', description: 'When the main agent finishes', matcher: false },
+      { name: 'Interrupt', description: 'When an interrupt ends the turn', matcher: true },
     ],
+  },
+  codex: {
+    timeoutUnit: 'seconds' as const,
+    events: [{ name: 'Interrupt', description: 'When you interrupt a turn', matcher: false }],
   },
 };
 
@@ -133,6 +138,71 @@ describe('hook dialog', () => {
       'Fix the JSON before switching to fields. Line 4:',
     );
     expect(screen.getByLabelText('Claude Native JSON')).toHaveValue(broken);
+  });
+
+  it.each([
+    { from: 'PostToolUse', matcher: 'Bash', to: 'Interrupt' },
+    { from: 'Interrupt', matcher: 'system', to: 'PostToolUse' },
+  ])('does not save the old $from matcher when switching to $to', async ({ from, matcher, to }) => {
+    const user = userEvent.setup();
+    const hooks = [{ type: 'command', command: 'echo done' }];
+    vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
+    wrap(
+      <HookDialog
+        initial={{
+          name: 'notify',
+          entry: { bindings: { claude: { events: { [from]: [{ matcher, hooks }] } } } },
+        }}
+        existingNames={['notify']}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Event 1' }));
+    await user.click(await screen.findByRole('option', { name: new RegExp(`^${to}`) }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(hooksApi.save).toHaveBeenCalledWith({
+        name: 'notify',
+        entry: { bindings: { claude: { events: { [to]: [{ hooks }] } } } },
+      }),
+    );
+  });
+
+  it('makes copying an Interrupt hook without its filter an explicit choice', async () => {
+    const user = userEvent.setup();
+    const hooks = [{ type: 'command', command: 'echo done' }];
+    const claude = { events: { Interrupt: [{ matcher: 'system', hooks }] } };
+    let resolveCatalog!: (value: typeof catalog) => void;
+    vi.mocked(hooksApi.catalog).mockReturnValue(
+      new Promise((resolve) => {
+        resolveCatalog = resolve;
+      }),
+    );
+    vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
+    wrap(
+      <HookDialog
+        initial={{ name: 'notify', entry: { bindings: { claude } } }}
+        existingNames={['notify']}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    await tickTarget(user, 'Codex');
+    const start = screen.getByRole('button', { name: 'Start from scratch' });
+    expect(screen.queryByRole('button', { name: /^Copy/ })).not.toBeInTheDocument();
+    start.focus();
+    resolveCatalog(catalog);
+    const copy = await screen.findByRole('button', { name: 'Copy without listed filters' });
+    expect(start).toHaveFocus();
+    await user.click(copy);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(hooksApi.save).toHaveBeenCalledWith({
+        name: 'notify',
+        entry: { bindings: { claude, codex: { events: { Interrupt: [{ hooks }] } } } },
+      }),
+    );
   });
 });
 

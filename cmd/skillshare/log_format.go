@@ -31,6 +31,8 @@ func formatLogDetailPairs(e oplog.Entry) []logDetailPair {
 		return formatUpdateLogPairs(e.Args)
 	case "audit":
 		return formatAuditLogPairs(e.Args)
+	case "audit-rules":
+		return formatAuditRulesLogPairs(e.Args)
 	case "check":
 		return formatCheckLogPairs(e.Args)
 	case "diff":
@@ -222,6 +224,60 @@ func formatAuditLogPairs(args map[string]any) []logDetailPair {
 	}
 
 	return pairs
+}
+
+// audit-rules logs the action, affected rule IDs or pattern, severity, and scope.
+func formatAuditRulesLogPairs(args map[string]any) []logDetailPair {
+	var pairs []logDetailPair
+
+	if action, ok := logArgString(args, "action"); ok && action != "" {
+		pairs = append(pairs, logDetailPair{key: "action", value: action})
+	}
+	if state, ok := logArgString(args, "state"); ok && state != "" {
+		pairs = append(pairs, logDetailPair{key: "state", value: state})
+	}
+	if pattern, ok := logArgString(args, "pattern"); ok && pattern != "" {
+		pairs = append(pairs, logDetailPair{key: "pattern", value: pattern})
+	}
+	if ids, ok := logArgStringSlice(args, "ids"); ok && len(ids) > 0 {
+		pairs = append(pairs, logDetailPair{key: "ids", isList: true, listValues: ids})
+	}
+	if severity, ok := logArgString(args, "severity"); ok && severity != "" {
+		pairs = append(pairs, logDetailPair{key: "severity", value: strings.ToUpper(severity)})
+	}
+	if scope, ok := logArgString(args, "scope"); ok && scope != "" {
+		pairs = append(pairs, logDetailPair{key: "scope", value: scope})
+	}
+
+	return pairs
+}
+
+func formatAuditRulesLogDetail(args map[string]any) string {
+	parts := make([]string, 0, 5)
+
+	if action, ok := logArgString(args, "action"); ok && action != "" {
+		parts = append(parts, action)
+	}
+	if state, ok := logArgString(args, "state"); ok && state != "" {
+		parts = append(parts, "state="+state)
+	}
+	if pattern, ok := logArgString(args, "pattern"); ok && pattern != "" {
+		parts = append(parts, "pattern="+pattern)
+	}
+	if ids, ok := logArgStringSlice(args, "ids"); ok && len(ids) > 0 {
+		parts = append(parts, "ids="+strings.Join(ids, ", "))
+	}
+	if severity, ok := logArgString(args, "severity"); ok && severity != "" {
+		parts = append(parts, "severity="+strings.ToUpper(severity))
+	}
+	if scope, ok := logArgString(args, "scope"); ok && scope != "" {
+		parts = append(parts, "scope="+scope)
+	}
+
+	if len(parts) == 0 {
+		return formatGenericLogDetail(args)
+	}
+	return strings.Join(parts, ", ")
 }
 
 func formatCheckLogPairs(args map[string]any) []logDetailPair {
@@ -546,6 +602,8 @@ func formatLogDetail(e oplog.Entry, truncate bool) string {
 			detail = formatUpdateLogDetail(e.Args)
 		case "audit":
 			detail = formatAuditLogDetail(e.Args)
+		case "audit-rules":
+			detail = formatAuditRulesLogDetail(e.Args)
 		case "check":
 			detail = formatCheckLogDetail(e.Args)
 		case "diff":

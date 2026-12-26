@@ -6,7 +6,7 @@ sidebar_position: 3
 
 source 디렉터리에서 하나 이상의 skill 또는 tracked repository를 제거합니다. skill은 trash로 이동되어 자동 정리 전까지 7일간 보관됩니다.
 
-checkout이 없는 global tracked 선언은 메타데이터만 제거할 수 있습니다. 아래 Tracked Repositories를 참고하세요.
+이 컴퓨터에 폴더가 없는 skill이나 tracked repo는 메타데이터만 제거됩니다. [폴더가 없는 skill](#skills-without-a-folder)과 아래 Tracked Repositories를 참고하세요.
 
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
@@ -44,6 +44,8 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+이 작업으로 비게 된 source 안의 폴더도 제거됩니다. source 폴더 자체는 항상 유지됩니다.
+
 ## 옵션
 
 | Flag | Description |
@@ -73,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-global mode에서 선택적 `record_only` 배열은 checkout 없이 선언만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. agent 및 project 제거를 포함해 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
+선택적 `record_only` 배열은 checkout이나 skill 폴더 없이 기록만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. agent 제거를 포함해 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
 
 `--dry-run`과 조합하여 미리보기할 수 있습니다.
 
@@ -133,19 +135,10 @@ skillshare uninstall --all -n              # Preview what would be removed
 
 ## Group Removal
 
-하위 skill이 포함된 디렉터리를 제거하면 skillshare는 자동으로 이를 **그룹**으로 감지하고 확인을 요청하기 전에 포함된 skill을 나열합니다.
+하위 skill이 포함된 디렉터리를 제거하면 skillshare는 자동으로 이를 **그룹**으로 감지하고 확인을 요청하기 전에 경로와 포함된 skill 수를 표시합니다.
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -162,7 +155,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-그룹 제거가 적용되면(자동 감지된 디렉터리 그룹 포함) 제거된 각 구성원도 config의 관리되는 `skills:` 목록(`~/.config/skillshare/config.yaml` 또는 project mode의 `.skillshare/config.yaml`)에서 제거됩니다.
+여러 skill이 든 로컬 폴더(`skillshare install ./pack --into team`)처럼 하나의 단위로 설치한 폴더는 tracked repo가 들어 있지 않으면 항목 하나로 취급합니다. `--group team`은 `team/pack`을 하나로 표시하고 그 안의 모든 내용과 함께 제거하며, `skillshare trash restore team/pack`으로 전부 복원할 수 있습니다.
+
+그룹 제거가 적용되면(자동 감지된 디렉터리 그룹 포함) 제거된 각 구성원의 설치 기록도 `.metadata.json`에서 제거되며, project mode에서는 `.skillshare/config.yaml`의 `skills:` 목록에서도 해당 항목이 제거됩니다.
 
 위치 인수(이름)와 `--group`을 조합할 수 있으며, `-G`를 여러 번 사용할 수도 있습니다.
 
@@ -186,11 +181,19 @@ skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninst
 
 여러 이름, glob, `--group`, `--all`을 지정하면 번들의 skill은 경고와 함께 건너뛰고(`--json`에서는 `failed`에 담깁니다) 나머지를 uninstall합니다. `plugin remove`로 번들을 제거한 skill은 일반 skill이므로 uninstall할 수 있습니다.
 
+## 폴더가 없는 skill {#skills-without-a-folder}
+
+`skillshare install`이 소스에 연결하지 못한 경우처럼 기록은 있지만 폴더가 없는 skill이 있을 수 있습니다. `frontend/hooks`처럼 기록된 전체 경로로 `skillshare uninstall <name>`을 실행하면 기록과 감사 승인만 제거됩니다. skill 파일은 삭제되지 않고 trash로 이동하는 항목도 없으므로 `trash restore`로 되돌릴 수 없습니다. `frontend/hooks/extra`처럼 그 경로 아래에 기록된 skill은 유지됩니다. Glob, `--all`, `--group`은 이러한 기록을 선택하지 않습니다.
+
+project mode에서는 같은 명령이 `.skillshare/config.yaml`의 항목과 `.skillshare/skills.lock.json`의 고정을 제거합니다. 해당 skill이나 tracked repo를 이 컴퓨터에 설치한 적이 없어도 마찬가지입니다. 두 파일은 공유되므로 팀원에게도 더 이상 설치되지 않습니다.
+
+skill을 직접 다른 폴더로 옮기고 내용을 수정하지 않았다면, `uninstall`은 이전 이름으로 옮겨진 폴더를 찾아 기록과 함께 trash로 이동합니다. 내용을 수정했다면 기록만 제거되고 폴더는 남습니다.
+
 ## Tracked Repositories
 
 기존 checkout(Git checkout을 가리키는 링크 포함)의 경우:
 
-- 커밋되지 않은 변경 사항을 확인합니다(재정의하려면 `--force` 사용)
+- 커밋되지 않은 변경 사항을 확인합니다(재정의하려면 `--force` 사용). repo를 담은 폴더를 선택하거나 `--all`을 사용할 때도 확인하며, 변경 사항이 있으면 그 폴더 전체를 남겨 둡니다
 - skillshare가 repo의 git status를 읽을 수 없으면 `failed to check git status`로 실패합니다. 배치의 다른 항목은 계속 제거되며, `--force`를 사용하면 이 확인을 건너뜁니다
 - `.gitignore`에서 항목을 자동으로 제거합니다
 - uninstall 시 `_` 접두사는 선택 사항입니다
@@ -206,7 +209,7 @@ skillshare uninstall devops/_team-skills # --into devops로 설치한 repo
 skillshare uninstall devops/team-skills  # 같은 repo (이 경로가 이미 있으면 제외)
 ```
 
-- Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다.
+- Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다. project mode는 [폴더가 없는 skill](#skills-without-a-folder)을 참고하세요.
 
 checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
 
@@ -340,12 +343,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent Support
 
-skill 대신 agent를 제거하려면 `--kind agent`를 사용하세요.
+skill 대신 agent를 제거하려면 `uninstall agents`를 사용하세요.
 
 ```bash
-skillshare uninstall --kind agent tutor              # Remove an agent
-skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
-skillshare uninstall --kind agent --all               # Remove all agents
+skillshare uninstall agents tutor              # Remove an agent
+skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall은 skill과 동일한 trash-and-retain 동작을 따릅니다(trash로 이동, 7일간 보관). `--all`은 `.agentignore`로 비활성화된 agent를 그대로 둡니다. 제거하려면 이름을 지정하거나 `--group`을 사용하세요. agent의 경로(`archive/reviewer`)나 flat name을 지정하면 비활성화된 agent라도 해당 agent가 선택됩니다. 여러 agent가 같은 agent 이름을 쓰는 경우 이름만 지정하면 활성화된 agent가 먼저 선택됩니다. 배경 지식은 [Agents](/docs/understand/agents)를 참조하세요.

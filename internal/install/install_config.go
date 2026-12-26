@@ -1,10 +1,13 @@
 package install
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcefs"
@@ -14,20 +17,41 @@ import (
 	"skillshare/internal/validate"
 )
 
+// Why an installed copy stays where it is although the lockfile moved on.
+var (
+	errLocalChanges = errors.New("local changes since install, not moved to the locked commit; use --force to replace them")
+	errOwnCommits   = errors.New("local commits, not moved to the locked commit; use --force to replace them")
+)
+
+// ErrUnrecordedFolder is why a folder stays where it is although the lockfile
+// pins a skill of that name: nothing says skillshare installed it.
+var ErrUnrecordedFolder = errors.New("no install record for this folder, so it may be your own and was left alone; rename it to keep it, or replace it with 'skillshare install -p --force'")
+
 // configSkillEntry pairs a SkillEntryDTO with its parsed Source.
 type configSkillEntry struct {
 	dto    SkillEntryDTO
 	source *Source
 	relock bool // already installed, but at another commit than the lockfile's
+	fresh  bool // takes the place of a folder that is not a copy of the skill
 }
 
 // optsFor stages a relock like an update, so a blocked audit keeps the
-// installed copy.
+// installed copy. A fresh install has nothing to update from.
 func (e configSkillEntry) optsFor(opts InstallOptions) InstallOptions {
-	if e.relock {
-		opts.Force, opts.Update = true, true
+	if e.relock || e.fresh {
+		opts.Force, opts.Update = true, e.relock
 	}
 	return opts
+}
+
+// IsUnrecordedFolder reports whether destPath holds something that no install
+// record accounts for, so it can be hand-written (#1586). A tracked checkout
+// needs no record to say which commit it is at.
+func IsUnrecordedFolder(destPath string, entry *MetadataEntry, tracked bool) bool {
+	if _, err := os.Stat(destPath); err != nil || entry != nil {
+		return false
+	}
+	return !(tracked && IsGitRepo(destPath)) && !dirIsEmpty(destPath)
 }
 
 // configSkillGroup holds config skills sharing the same CloneURL.
@@ -95,6 +119,60 @@ func repoSourceForConfigGroup(src *Source) Source {
 	return repoSource
 }
 
+// discoverConfigGroup fetches a group of skills from one repository with a
+// single sparse clone naming every folder of the group, as the single-skill
+// path does for one folder. Cloning the whole repository instead made two
+// skills of a large repo far slower than installing each alone (#1386).
+// Any sparse failure (unsupported git, missing folder, links or submodules
+// reaching outside the fetched folders) falls back to the whole-repo clone,
+// so grouping never installs less than it did before.
+func discoverConfigGroup(group configSkillGroup, onProgress ProgressCallback) (*DiscoveryResult, error) {
+	repoSource := repoSourceForConfigGroup(group.skills[0].source)
+	if !gitSupportsSparseCheckout() {
+		return DiscoverFromGitWithProgress(&repoSource, onProgress)
+	}
+	subdirs := make([]string, 0, len(group.skills))
+	for _, e := range group.skills {
+		subdirs = append(subdirs, e.source.Subdir)
+	}
+	tempDir, err := os.MkdirTemp("", "skillshare-discover-*")
+	if err != nil {
+		return DiscoverFromGitWithProgress(&repoSource, onProgress)
+	}
+	repoPath := filepath.Join(tempDir, "repo")
+	src := group.skills[0].source
+	sparseErr := sparseCloneSubdirs(src.CloneURL, subdirs, repoPath, src.ref(), src.authEnv(), onProgress)
+	if sparseErr == nil {
+		for _, subdir := range subdirs {
+			if sparseErr = sparseLinksFetched(repoPath, subdir, src.authEnv()); sparseErr != nil {
+				break
+			}
+			if sparseErr = submoduleError(repoPath, subdir, src.authEnv()); sparseErr != nil {
+				break
+			}
+			if info, statErr := os.Stat(filepath.Join(repoPath, filepath.FromSlash(subdir))); statErr != nil || !info.IsDir() {
+				sparseErr = fmt.Errorf("subdirectory %s missing after sparse checkout", subdir)
+				break
+			}
+		}
+	}
+	if sparseErr != nil {
+		cleanupTempRepo(tempDir)
+		return DiscoverFromGitWithProgress(&repoSource, onProgress)
+	}
+	repoSource.recordCommit(repoPath)
+	skills := discoverSkillsIn(repoPath, repoPath, true)
+	applySkillInstallNames(skills, repoPath, repoSource.Name)
+	commitHash, _ := getGitCommit(repoPath)
+	return &DiscoveryResult{
+		RepoPath:   tempDir,
+		Skills:     skills,
+		Source:     &repoSource,
+		CommitHash: commitHash,
+		Warnings:   SubmoduleWarnings(repoPath, src.authEnv()),
+	}, nil
+}
+
 // matchDiscoveredSkillBySubdir finds a SkillInfo in the discovery result that
 // matches the given subdir path.
 func matchDiscoveredSkillBySubdir(discovery *DiscoveryResult, subdir string) (SkillInfo, bool) {
@@ -114,7 +192,8 @@ func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	dtos := make([]SkillEntryDTO, 0, len(names))
 	for _, name := range names {
 		entry := store.Get(name)
-		if entry == nil || entry.Bundle != "" {
+		// A skill released from a local plugin has no source to install from.
+		if entry == nil || entry.Bundle != "" || entry.Source == "" {
 			continue
 		}
 		group, bareName := splitTrackedRelPath(filepath.ToSlash(KeyToRelPath(name, entry)))
@@ -145,10 +224,14 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 	return missing
 }
 
+// maxPendingRecords bounds how many copied skills can wait for their records. A
+// process that is killed leaves those unrecorded, and a rerun skips them.
+const maxPendingRecords = 50
+
 // InstallFromConfig iterates over the remote skills listed in the config
 // (via ctx.ConfigSkills) and installs each one that is not already present.
-// It handles both tracked repos and plain skills, delegates per-skill hooks
-// to ctx.PostInstallSkill, and calls ctx.Reconcile when at least one skill
+// It handles both tracked repos and plain skills, delegates batch hooks
+// to ctx.PostInstallSkills, and calls ctx.Reconcile when at least one skill
 // was installed or found moved, so the moved skill's record follows it.
 //
 // The caller is responsible for UI chrome (logo, spinner, next-steps).
@@ -173,12 +256,36 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	opts.ParseOptions = parseOpts
 
 	// ── Classify skills: tracked / plain (groupable vs singles) ──
-	var tracked []SkillEntryDTO
-	var plain []configSkillEntry
+	var tracked, plain []configSkillEntry
+
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Mark those before anything is installed, so that a
+	// process killed at any point leaves the rest listed.
+	skills := ctx.ConfigSkills()
+	handled := make(map[string]bool, len(skills)) // whether the user declined the skill
+	for _, skill := range skills {
+		handled[skill.FullName()] = false
+	}
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
 
 	store := LoadMetadataOrNew(sourcePath)
-	moved := 0
+	sources := map[string]string{}
+	declined := false // the answer to the last audit question
+	refused := false  // the user declined some skill
 	fail := func(name string, err error) {
+		if declined {
+			handled[name], refused = true, true
+		}
+		declined = false
+		// Git repeats the URL in its errors, with any token it holds.
+		_, redact := RedactRepoURL(sources[name])
+		if text := redact.Replace(err.Error()); text != err.Error() {
+			err = errors.New(text)
+		}
 		if !opts.Quiet {
 			ui.StepFail(name, err.Error())
 		}
@@ -186,39 +293,91 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.Failures = append(result.Failures, SkillFailure{Name: name, Err: err})
 	}
 
-	for _, skill := range ctx.ConfigSkills() {
+	for _, skill := range skills {
 		_, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
 		}
 
 		displayName := skill.FullName()
-		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
+		sources[displayName] = skill.Source
+		at := displayName
+		from, followed := opts.Moved[displayName]
+		if followed {
+			action := "moved from " + from
+			if opts.DryRun { // still at its old path, with the store that says so
+				at, action = from, "would move from "+from
+			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
+			if !opts.Quiet {
+				ui.StepDone(displayName, action)
+			}
+		}
+		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
 		// Skip existing skills unless replacement is requested and the lockfile
 		// moved on (a teammate updated). Output format never grants that intent.
-		relock := false
-		if _, err := os.Stat(destPath); err == nil {
-			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, store.GetByPath(displayName)) == locked {
+		relock, fresh := false, false
+		// A dry run leaves the folder that would move away.
+		vacated := opts.DryRun && !followed && slices.Contains(slices.Collect(maps.Values(opts.Moved)), displayName)
+		if _, err := os.Stat(destPath); err == nil && !vacated {
+			// Exact, so a nested skill never borrows the record of a root namesake.
+			entry := store.GetExact(at)
+			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {
 					result.SkippedRepos++
 				}
-				if !opts.Quiet {
+				if !followed && !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
 				continue
 			}
+			fresh = IsUnrecordedFolder(destPath, entry, skill.Tracked)
+			if fresh && !opts.Force {
+				fail(displayName, ErrUnrecordedFolder)
+				continue
+			}
+			// relockGitRepo checks a Git checkout, and tells edits from commits.
+			if !fresh && !opts.Force && !IsGitRepo(destPath) && entry.LocallyModified(destPath, opts.SourceFollow) {
+				fail(displayName, errLocalChanges)
+				continue
+			}
 			if opts.DryRun {
+				if !fresh && IsGitRepo(destPath) {
+					installed := ""
+					if entry != nil {
+						installed = entry.Commit
+					}
+					ownCommits, err := checkRelockGitRepo(destPath, locked, installed, opts)
+					if err != nil {
+						fail(displayName, err)
+						continue
+					}
+					if ownCommits {
+						if !opts.Quiet {
+							ui.StepSkip(displayName, "has local commits, so moving to locked commit "+shortHash(locked)+" may be refused; --force replaces them")
+						}
+						continue
+					}
+				}
 				if !opts.Quiet {
-					ui.StepDone(displayName, "would move to locked commit "+shortHash(locked))
+					action := "would move to locked commit "
+					if fresh {
+						action = "would replace this folder with locked commit "
+					}
+					ui.StepDone(displayName, action+shortHash(locked))
 				}
 				continue
 			}
-			if IsGitRepo(destPath) {
-				if err := relockGitRepo(destPath, locked, opts); err != nil {
+			if !fresh && IsGitRepo(destPath) {
+				installed := ""
+				if entry != nil {
+					installed = entry.Commit
+				}
+				if err := relockGitRepo(destPath, locked, installed, opts); err != nil {
 					fail(displayName, err)
 					continue
 				}
@@ -229,14 +388,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				result.Installed++
 				continue
 			}
-			relock = true
+			relock = !fresh
 		} else if to := movedCopyOf(store, sourcePath, skill, opts.SourceFollow, locked); to != "" {
 			// Reconcile moves the record to the copy; installing would duplicate it.
 			result.Skipped++
 			result.SkippedSkills = append(result.SkippedSkills, displayName)
-			if !opts.DryRun {
-				moved++
-			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
 			if !opts.Quiet {
 				ui.StepDone(displayName, "moved to "+to+", record follows")
 			}
@@ -254,16 +411,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Locked = locked != ""
 
 		if skill.Tracked {
-			tracked = append(tracked, skill)
+			tracked = append(tracked, configSkillEntry{dto: skill, fresh: fresh})
 		} else {
-			plain = append(plain, configSkillEntry{dto: skill, source: source, relock: relock})
+			plain = append(plain, configSkillEntry{dto: skill, source: source, relock: relock, fresh: fresh})
 		}
 	}
 
 	groups, singles := groupConfigSkillsByRepo(plain)
 
 	// ── Phase 1: tracked repos (unchanged — each does its own clone+discover) ──
-	for _, skill := range tracked {
+	for _, e := range tracked {
+		skill := e.dto
 		groupDir, bareName := skill.EffectiveParts()
 		displayName := skill.FullName()
 
@@ -276,7 +434,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Branch = skill.Branch
 		source.Commit = opts.Lock.CommitFor(displayName, skill.Source)
 
-		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, opts)
+		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, e.optsFor(opts))
 		if installed.err != nil {
 			fail(displayName, installed.err)
 			continue
@@ -293,10 +451,56 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
+	// Catch signals from the first pending record on. Finish the current
+	// copy before saving so a retry won't skip a partially copied skill.
+	var stop configStop
+	defer stop.unhold()
+	opts.beforeMetadataBatch = stop.hold
+	var writes []metadataWrite
+	opts.metadataQueue = &writes
+	start := len(result.InstalledSkills)
+	flush := func() {
+		if err := writeMetadataBatch(sourcePath, writes); err != nil {
+			stop.saveErr = err
+		}
+		writes = nil
+		if names := result.InstalledSkills[start:]; len(names) > 0 {
+			if err := ctx.PostInstallSkills(names); err != nil {
+				ui.Warning("post-install hook failed: %v", err)
+			}
+			start = len(result.InstalledSkills)
+		}
+		stop.unhold()
+	}
+	flushFull := func() {
+		if len(writes) < maxPendingRecords {
+			return
+		}
+		flush()
+		if stop.err() == nil {
+			stop.hold() // the next copy starts right away
+		}
+	}
+
+	if confirm := opts.AuditConfirm; confirm != nil {
+		opts.AuditConfirm = func(gate *AuditGateResult) (bool, error) {
+			flush()
+			if stop.halt() {
+				return false, stop.err()
+			}
+			ok, err := confirm(gate)
+			declined = !ok && err == nil && !gate.Unanswered
+			return ok, err
+		}
+	}
+
 	// ── Phase 2: grouped plain skills (clone once per repo) ──
 	for _, group := range groups {
-		repoSource := repoSourceForConfigGroup(group.skills[0].source)
-		discovery, cloneErr := DiscoverFromGitWithProgress(&repoSource, opts.OnProgress)
+		flush()
+		if stop.halt() {
+			break
+		}
+		discovery, cloneErr := discoverConfigGroup(group, opts.OnProgress)
 
 		if cloneErr != nil {
 			// Clone failed — mark all skills in group as failed.
@@ -308,6 +512,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		var fallback []configSkillEntry
 		for _, e := range group.skills {
+			if stop.halt() {
+				break
+			}
 			groupDir, bareName := e.dto.EffectiveParts()
 			displayName := e.dto.FullName()
 			destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
@@ -344,27 +551,31 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 
-			if err := ctx.PostInstallSkill(displayName); err != nil {
-				ui.Warning("post-install hook failed for %s: %v", displayName, err)
-			}
 			if !opts.Quiet {
 				ui.StepDone(displayName, "installed")
 			}
 			result.InstalledSkills = append(result.InstalledSkills, displayName)
 			result.Installed++
+			flushFull()
 		}
 
 		CleanupDiscovery(discovery)
 		singles = append(singles, fallback...)
 	}
 
-	// ── Phase 3: singles (unchanged per-skill flow) ──
+	// ── Phase 3: singles ──
 	for _, e := range singles {
 		groupDir, bareName := e.dto.EffectiveParts()
 		displayName := e.dto.FullName()
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 
-		if err := installPlainFromConfig(ctx, e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
+		if e.source.Type != SourceTypeLocalPath {
+			flush()
+		}
+		if stop.halt() {
+			break
+		}
+		if err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts)); err != nil {
 			fail(displayName, err)
 			continue
 		}
@@ -373,15 +584,33 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 		result.InstalledSkills = append(result.InstalledSkills, displayName)
 		result.Installed++
+		flushFull()
+	}
+
+	flush()
+	if stop.saveErr != nil {
+		return result, stop.err()
+	}
+
+	if !opts.DryRun { // the user may have declined some
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
 	}
 
 	// ── Phase 4: Reconcile config after installs and moves ──
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun {
+	// After an interrupt, leave it to the run that finishes. A declined skill goes
+	// from the records even when nothing was installed.
+	changed := result.Installed > 0 || len(result.MovedSkills) > 0 || refused && ctx.Mode() == "global"
+	if changed && !opts.DryRun && !stop.halted {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}
 	}
 
+	if stop.halted {
+		return result, stop.err()
+	}
 	return result, nil
 }
 
@@ -485,7 +714,6 @@ func installTrackedFromConfig(
 // installPlainFromConfig installs a single non-tracked skill from config.
 // It returns why the install failed; the caller reports it.
 func installPlainFromConfig(
-	ctx InstallContext,
 	source *Source,
 	sourcePath string,
 	destPath string,
@@ -515,10 +743,6 @@ func installPlainFromConfig(
 			ui.StepDone(displayName, result.Action)
 		}
 		return nil
-	}
-
-	if err := ctx.PostInstallSkill(displayName); err != nil {
-		ui.Warning("post-install hook failed for %s: %v", displayName, err)
 	}
 
 	if !opts.Quiet {

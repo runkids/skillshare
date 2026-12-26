@@ -38,7 +38,7 @@ flowchart TD
 
 ## Git Root Scope
 
-`pull`은 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `pull`은 이를 해결하기 위한 정확한 `git init` / `mv` 명령과 함께 "Git root mismatch" 오류를 출력합니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+`pull`은 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `pull`은 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. `git_root`를 repo가 있는 scope로 되돌리거나, 가능한 경우 설정된 scope에서 새 repo를 시작하면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 pull 이후, `pull`은 해당 scope가 담고 있는 대상을 동기화합니다. `skills`는 `sync`를, `agents`는 `sync agents`를, `extras`는 `sync extras`를, `root`는 세 가지 모두를 실행합니다.
 
@@ -86,7 +86,7 @@ git stash pop
 
 이 머신에 remote에 없는 커밋이 있고 remote에도 이 머신에 없는 커밋이 있으면, `pull`은 두 히스토리를 병합 커밋으로 합친 뒤 sync합니다. 병합 결과를 공유하려면 이후에 push하세요.
 
-두 머신 모두 Skill을 설치하거나 업데이트할 때마다 `.metadata.json`을 다시 쓰기 때문에 이 파일에서 충돌이 자주 발생합니다. `pull`은 이런 충돌을 스스로 해결합니다. 각 Skill의 항목을 따로 병합하며, 두 머신이 같은 항목을 변경한 경우 `installed_at`이 더 늦은 쪽이 적용됩니다.
+두 머신 모두 Skill을 설치하거나 업데이트할 때마다 `.metadata.json`을 다시 쓰기 때문에 이 파일에서 충돌이 자주 발생합니다. `pull`은 이런 충돌을 스스로 해결합니다. 각 Skill의 항목을 따로 병합하며, 두 머신이 같은 항목을 변경한 경우 `installed_at`이 더 늦은 쪽이 적용됩니다. 어느 머신에서든 수락한 감사 결과와 타겟 선택도 유지됩니다. 두 머신이 같은 Skill의 타겟을 변경한 경우 원격의 선택이 적용됩니다.
 
 그 외의 파일에서 충돌이 발생하면 pull이 중단되고, 병합이 되돌려지며, 해당 파일이 표시됩니다:
 
@@ -106,6 +106,8 @@ git add . && git commit --no-edit
 skillshare push
 skillshare sync
 ```
+
+직접 병합할 때는 `.metadata.json`의 충돌도 해결해야 하므로, 충돌한 경우 이 파일도 함께 표시됩니다. 충돌 표시를 남긴 채 커밋한 경우처럼 파일을 읽을 수 없는 동안에는 `install`, `update`, `check`, `uninstall`이 기록을 덮어쓰지 않고 멈추며 파일 이름을 알려 줍니다.
 
 ## 기존 Skill이 있는 상태에서의 첫 Pull
 

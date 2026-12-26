@@ -9,6 +9,7 @@ import {
   type MCPServer,
 } from '../../api/mcp';
 import Button from '../Button';
+import IconButton from '../IconButton';
 import ConfirmDialog from '../ConfirmDialog';
 import Reveal from '../Reveal';
 import { RailLayout, RailRow, RailSection } from '../StatusRail';
@@ -37,6 +38,8 @@ import { problemsByServer, useMCPCheck } from './useMCPCheck';
 import {
   buildMatrix,
   describeError,
+  globalOverrideReachesPi,
+  overrideParts,
   projectFileTargets,
   projectOf,
   sharedUsers,
@@ -468,6 +471,11 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
                 const iconsLabel = t(off ? 'mcp.projects.offIn' : 'mcp.projects.onIn', {
                   targets: icons.map(targetLabel).join(', '),
                 });
+                // Only Pi takes a project's change to a global server: its exposure.
+                const parts = entry
+                  ? []
+                  : overrideParts(t, data.source.projects?.[root]?.overrides?.[n], server);
+                const piHere = globalOverrideReachesPi(data.source, n, root);
                 return (
                   <ProjectServerRow
                     key={n}
@@ -476,6 +484,9 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
                     tags={
                       <>
                         {off && <span className="ss-tag warn">{t('mcp.projects.offBadge')}</span>}
+                        {parts.length > 0 && (
+                          <span className="ss-tag inf">{t('mcp.override.done')}</span>
+                        )}
                         {changes.some((c) => c.name === n && writes(c)) && (
                           <span className="ss-tag warn">{t('plugins.pending')}</span>
                         )}
@@ -486,8 +497,27 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
                     checked={!off}
                     disabled={busy || (!off && to.length === 0) || Boolean(entry && !off)}
                     onToggle={() => void toggleGlobal(n, off)}
+                    action={
+                      !entry &&
+                      (piHere || parts.length > 0) && (
+                        <IconButton
+                          icon={<Pencil size={14} />}
+                          label={t(parts.length > 0 ? 'mcp.override.edit' : 'mcp.override.add')}
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setOverriding(n)}
+                        />
+                      )
+                    }
                   >
                     {reason && <span className="text-ink-3">{reason}</span>}
+                    {parts.length > 0 && (
+                      <span className="text-ink-3">
+                        {t('mcp.override.summary', {
+                          parts: parts.join(t('mcp.tools.partSeparator')),
+                        })}
+                      </span>
+                    )}
                     {stillOn.length > 0 && (
                       <span className="text-warn">
                         {t('mcp.projects.stillOn', {

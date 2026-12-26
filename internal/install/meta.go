@@ -162,10 +162,7 @@ func NewMetaFromSource(source *Source) *SkillMeta {
 		Branch:      source.Branch,
 		Commit:      source.Commit,
 		Locked:      source.Locked,
-	}
-
-	if source.IsGit() {
-		meta.RepoURL = source.CloneURL
+		RepoURL:     source.recordedRepoURL(),
 	}
 
 	if source.HasSubdir() {

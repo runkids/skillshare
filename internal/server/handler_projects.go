@@ -1,11 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -161,6 +164,8 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 	if body.Create {
 		action = "add"
 	}
+	// The saved key can be spelled differently from the one sent.
+	root = result.Item.Root
 	s.writeOpsLog("project", "ok", start, map[string]any{"action": action, "root": root, "scope": "ui"}, "")
 	writeJSON(w, map[string]any{"success": true, "root": root, "origin": result.Item.Origin, "originPath": result.Item.OriginPath})
 }
@@ -267,7 +272,11 @@ func (s *Server) handleRemoveProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shared := r.URL.Query().Get("shared") == "true"
-	result, err := s.projectService().Remove(root, projects.RemoveOptions{Shared: shared})
+	result, err := s.projectService().Remove(root, projects.RemoveOptions{Shared: shared, Force: r.URL.Query().Get("force") == "true"})
+	if refusal := (*projects.SourceUnavailableError)(nil); errors.As(err, &refusal) {
+		writeCodedError(w, http.StatusConflict, "source_unavailable", err.Error(), map[string]string{"path": strings.Join(refusal.Sources, ", ")})
+		return
+	}
 	if err != nil {
 		s.writeProjectFailure(w, http.StatusInternalServerError, result, err, start, "remove", root)
 		return
@@ -318,6 +327,10 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		if err := s.convertKeepsItems(found, candidate.Save.Expanded); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 		if err := candidate.Save.Write(); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -329,6 +342,206 @@ func (s *Server) handleConvertProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeError(w, http.StatusNotFound, "no targets to convert for "+body.Root)
+}
+
+// convertedFolder is what the targets that write into one folder put there.
+type convertedFolder struct {
+	targets []string
+	link    bool              // symlink mode: the folder is the source itself
+	items   map[string]string // path in the source -> the name exclude takes
+}
+
+// convertKeepsItems refuses a conversion after which the next sync would give a
+// folder other skills or agents. A converted target has another name, and their
+// targets: go by name, so a sync could remove the project's own ones or put a
+// private one into its repository. A project also writes one agents folder for the
+// tools that share a skills folder, and none outside the project.
+func (s *Server) convertKeepsItems(found config.ConvertibleProject, expanded *config.Config) error {
+	skills, err := ssync.DiscoverSourceSkills(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	if err != nil {
+		return fmt.Errorf("cannot check which skills the project would get: %w", err)
+	}
+	variants := map[string]bool{} // chosen by the tool, not by targets:
+	for _, skill := range skills {
+		variants[skill.RelPath] = skill.UsesVariantRouting()
+	}
+	agents, builtinAgents := discoverActiveAgents(s.agentsSource()), s.builtinAgentTargets()
+
+	skillsPath := func(_ string, target config.TargetConfig) string {
+		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Path != "" {
+			return filepath.Clean(sc.Path)
+		}
+		return ""
+	}
+	addSkills := func(f *convertedFolder, cfg *config.Config, name string, target config.TargetConfig) error {
+		sc := target.SkillsConfig()
+		if ssync.EffectiveMode(cmp.Or(sc.Mode, cfg.Mode)) == "symlink" {
+			f.link = true
+			return nil
+		}
+		resolution, err := ssync.ResolveTargetSkillsForTarget(name, sc, skills)
+		if err != nil {
+			return err
+		}
+		for _, r := range resolution.Skills {
+			f.items[r.Skill.RelPath] = r.Skill.FlatName
+		}
+		return nil
+	}
+	agentsPath := func(name string, target config.TargetConfig) string {
+		if ac := target.AgentsConfig(); !ac.IsEnabled() {
+			return ""
+		}
+		if path := resolveAgentPath(target, builtinAgents, name, false); path != "" {
+			return filepath.Clean(path)
+		}
+		return ""
+	}
+	addAgents := func(f *convertedFolder, _ *config.Config, name string, target config.TargetConfig) error {
+		ac := target.AgentsConfig()
+		if ssync.EffectiveMode(ac.Mode) == "symlink" {
+			f.link = true
+			return nil
+		}
+		selected, err := ssync.FilterAgents(agents, ac.Include, ac.Exclude)
+		if err != nil {
+			return err
+		}
+		for _, agent := range ssync.FilterAgentsByTarget(selected, name) {
+			f.items[agent.RelPath] = strings.TrimSuffix(agent.FlatName, ".md")
+		}
+		return nil
+	}
+
+	var problems []string
+	for _, kind := range []struct {
+		name, exclude string
+		path          func(string, config.TargetConfig) string
+		add           func(*convertedFolder, *config.Config, string, config.TargetConfig) error
+	}{{"skills", "exclude", skillsPath, addSkills}, {"agents", "agents exclude", agentsPath, addAgents}} {
+		// The folders the converted targets write now, and the project's would.
+		touched, holders := map[string]bool{}, []string{}
+		for _, name := range found.Targets {
+			if path := kind.path(name, s.cfg.Targets[name]); path != "" {
+				touched[path] = true
+				holders = append(holders, name)
+			}
+		}
+		for name, target := range expanded.Targets {
+			if _, kept := s.cfg.Targets[name]; !kept {
+				touched[kind.path(name, target)] = true
+			}
+		}
+		delete(touched, "")
+		// Any other target that writes there counts on both sides.
+		folders := func(cfg *config.Config) (map[string]*convertedFolder, error) {
+			out := map[string]*convertedFolder{}
+			for _, name := range slices.Sorted(maps.Keys(cfg.Targets)) {
+				path := kind.path(name, cfg.Targets[name])
+				if !touched[path] {
+					continue
+				}
+				if out[path] == nil {
+					out[path] = &convertedFolder{items: map[string]string{}}
+				}
+				out[path].targets = append(out[path].targets, name)
+				if err := kind.add(out[path], cfg, name, cfg.Targets[name]); err != nil {
+					return nil, err
+				}
+			}
+			return out, nil
+		}
+		before, err := folders(s.cfg)
+		if err != nil {
+			return err
+		}
+		after, err := folders(expanded)
+		if err != nil {
+			return err
+		}
+		had := map[string]bool{}
+		for _, f := range before {
+			for item := range f.items {
+				had[item] = true
+			}
+		}
+		for _, path := range slices.Sorted(maps.Keys(touched)) {
+			was, is := before[path], after[path]
+			switch {
+			case was == nil:
+				if is != nil && (is.link || len(is.items) > 0) {
+					problems = append(problems, fmt.Sprintf("%s would start to get %s: a project gives them to all its tools, so these targets cannot be converted together", path, kind.name))
+				}
+				continue
+			case is == nil:
+				if was.link || len(was.items) > 0 {
+					problems = append(problems, fmt.Sprintf("%s would no longer get %s: a project does not write that folder, so %s cannot be converted while it does", path, kind.name, strings.Join(was.targets, ", ")))
+				}
+				continue
+			case was.link && is.link:
+				continue
+			}
+			var lost, replaced, gained, shared []string
+			for _, item := range slices.Sorted(maps.Keys(was.items)) {
+				if _, ok := is.items[item]; ok {
+					continue
+				}
+				if variants[item] {
+					replaced = append(replaced, item)
+				} else {
+					lost = append(lost, item)
+				}
+			}
+			for _, item := range slices.Sorted(maps.Keys(is.items)) {
+				if _, ok := was.items[item]; ok {
+					continue
+				}
+				if had[item] {
+					shared = append(shared, item)
+				} else {
+					gained = append(gained, ssync.LiteralPattern(is.items[item]))
+				}
+			}
+			var converted []string
+			for _, name := range was.targets {
+				if slices.Contains(found.Targets, name) {
+					converted = append(converted, name)
+				}
+			}
+			old, renamed := strings.Join(converted, ", "), ""
+			if old == "" { // the project joins a folder only another target writes
+				old = strings.Join(was.targets, ", ")
+			}
+			for _, name := range is.targets {
+				if _, kept := s.cfg.Targets[name]; !kept {
+					renamed = name
+				}
+			}
+			if renamed == "" {
+				if gone := append(lost, replaced...); len(gone) > 0 {
+					problems = append(problems, fmt.Sprintf("%s would no longer get %s: a project does not write that folder, so %s cannot be converted while it does", path, strings.Join(gone, ", "), old))
+				}
+				continue
+			}
+			if len(lost) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would lose %s: add %q to the targets of each", old, strings.Join(lost, ", "), renamed))
+			}
+			if len(replaced) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would lose %s, the variant for another tool than %s reads: this target cannot be converted", old, strings.Join(replaced, ", "), renamed))
+			}
+			if len(gained) > 0 {
+				// Targets whose filters differ cannot be converted together.
+				problems = append(problems, fmt.Sprintf("%s would also get %s: first add them to the %s of %s", old, strings.Join(gained, ", "), kind.exclude, strings.Join(holders, ", ")))
+			}
+			if len(shared) > 0 {
+				problems = append(problems, fmt.Sprintf("%s would also get %s, which another target of this project already gets: a project has one exclude for all its tools, so these targets cannot be converted while the targets of each allow both", old, strings.Join(shared, ", ")))
+			}
+		}
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("not converted, because the next sync would change what a folder gets. %s", strings.Join(problems, "; "))
+	}
+	return nil
 }
 
 func lookupProjectRoot(entries map[string]config.ManagedProject, root string) (string, error) {

@@ -189,7 +189,7 @@ skillshare sync
 `.git` 파일이 있는 Git worktree와 submodule도 체크아웃입니다. `update --all`은 이들을 건너뛰며 대시보드는 업데이트를 거부합니다.
 
 :::warning update는 실제 checkout을 변경합니다
-`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 로컬 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
+`skillshare update _dev-skills`는 격리된 후보를 준비하고 audit한 뒤 승인된 revision을 `~/code/dev-skills`에 게시합니다. 거부하면 실제 checkout은 변경되지 않습니다. `skillshare update _dev-skills --force`는 후보를 게시할 때만 커밋하지 않은 변경 사항을 버립니다. `skillshare update --all`은 `--force`를 지정해도 따라간 링크를 경고와 함께 건너뛰므로, 이름을 지정해 update하세요. `skillshare install <url> --track --update`는 여전히 커밋하지 않은 변경이 있는 연결된 체크아웃을 거부합니다. 먼저 커밋하거나 stash하세요. 대시보드는 강제 재시도를 포함해 연결된 Git 체크아웃을 업데이트하지 않습니다. 사용자가 직접 관리합니다.
 :::
 
 #### 안전 장치 {#safety-guards}
@@ -241,6 +241,22 @@ skillshare sync
 - 다시 등록할 것은 없습니다. 드라이브를 마운트하고 `skillshare sync`를 다시 실행하세요.
 
 마운트 경로는 세션 간에 동일하게 유지되어야 합니다. macOS에서는 `/Volumes/<name>`이므로 볼륨 이름을 고정하세요. Windows에서는 연결할 때마다 드라이브 문자가 바뀌면 junction이 잘못된 위치를 가리키게 되므로, 디스크 관리에서 고정 문자를 할당하거나 마운트된 폴더 경로를 대신 사용하세요.
+
+#### 빈 source 폴더 {#empty-source-folders}
+
+드라이브는 source 폴더 자체나 `skills/nas/`처럼 그 안의 폴더에 마운트할 수도 있습니다. 마운트되어 있지 않으면 그 폴더는 그대로 있지만 비어 있습니다. `sync`는 이를 직접 손으로 삭제한 skill, agent, extras 파일과 구분할 수 없으므로, 빈 source 폴더를 가리키는 target 링크와 복사본을 유지하고 해당 폴더 이름을 담은 경고를 출력합니다:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. skill과 agent의 경우 `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시됩니다. `doctor`는 해당 링크를 경고로 나열합니다(복사본은 제외하며, extras는 target 폴더 바로 아래의 링크만 해당).
+- source 안의 빈 폴더에 있던 skill의 경우, install 메타데이터와 프로젝트의 `skills:` 항목도 유지됩니다.
+- `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. `skillshare uninstall agents`와 memory 노트의 삭제 및 이동도 비게 된 폴더를 제거합니다. 마지막 memory 노트를 삭제한 뒤에는 `sync extras --force`를 실행하세요. 폴더의 마지막 파일을 직접 삭제했다면 그 폴더도 삭제하세요.
+- `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
+- source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
+- 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
+- `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.
 
 #### 링크를 통한 쓰기 {#writes-through-the-link}
 
@@ -442,15 +458,15 @@ targets:
 
 | Agent | 기본 한도 | `listing_budget` 단위 | 기록 위치 |
 |-------|---------------|--------------------------|------------|
-| `claude` | 컨텍스트 윈도우의 1%(문자 수로 셈), 각 skill의 `description`과 `when_to_use`는 합쳐서 1,536자에서 잘림(`skillListingMaxDescChars`), `disable-model-invocation: true`인 skill은 목록에 없음 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
-| `codex` | 컨텍스트 윈도우의 2%(200K에서 4,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
+| `claude` | 컨텍스트 윈도우의 1%(1M에서 30,000자, 200K에서 6,000자), 각 skill의 `description`과 `when_to_use`는 합쳐서 1,536자에서 잘림(`skillListingMaxDescChars`), `disable-model-invocation: true`인 skill은 목록에 없음 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
+| `codex` | 컨텍스트 윈도우의 2%(272K에서 5,440 token, 500K에서 10,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
 | `universal` | Codex의 한도 (Codex는 `~/.agents/skills`를 자신의 폴더로 읽음) | `codex`와 같은 token 수 | Codex의 `skills.max_context_tokens` |
 | `copilot` | 같은 폴더를 읽는 VS Code에서 15,000자 (Copilot CLI는 문서화된 한도 없음), `disable-model-invocation: true`인 skill은 목록에 없음 | 문자 수, 비교만 함 | 없음 |
 | `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
 | `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
 
 - 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다. 환경 변수를 설정한 셸과 대시보드처럼 `sync`를 환경 변수가 있을 때와 없을 때 모두 실행하면, 키는 두 디렉터리에 모두 쓰이고, `listing_budget`을 제거할 때까지 양쪽 모두 그 값을 따릅니다. 키가 삭제된 디렉터리에는 다시 쓰지 않습니다.
-- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. skillshare는 Claude Code의 문자 수 예산을 추정 token 수로 비교하고 `description`만 기본 상한으로 세므로, ASCII가 아닌 텍스트는 Claude Code보다 많게 셀 수 있습니다.
+- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. 윈도우에 대한 비율은 Claude Code는 1M, Codex는 272K를 기준으로 비교합니다. Claude Code의 경우 skillshare는 `description`만 기본 상한으로 셉니다.
 - CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
 - `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
 - 각 쓰기 전에 `sync`는 바꾸는 값을 `listing/backups/`(파일마다 최신 20개)에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다.
@@ -1097,12 +1113,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode; cwd가 project라면 -g 추가
 ```
 
-이 명령은 새 scope 디렉터리에 git repo를 초기화하고 (이미 있다면 재사용), config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. 다만 기존 repo를 **이동시키지는 않습니다** — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
+이 명령은 새 scope 디렉터리에 git repo를 만들고(이미 있다면 재사용), config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. 기존 repo를 이동시키지 않습니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
 
-- **Fresh history** — `skillshare init --git-root <scope>`는 새 scope에 빈 repo를 초기화합니다.
-- **Keep history** — 먼저 `mv <old-scope>/.git <new-scope>/.git`을 실행한 뒤, `skillshare init --git-root <scope>`로 scope를 기록하세요.
+- **Fresh history** — 위의 명령을 실행하세요. 기존 repo가 `root`에 있을 때의 `skills`처럼 scope 디렉터리가 이미 다른 repo 안에 있다면, 이 명령은 그곳에 repo를 만들지 않습니다. 이 경우 먼저 `git init`을 실행하세요.
 
-`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 문제를 해결할 정확한 `skillshare init` / `mv` 명령을 포함한 "Git root mismatch" 오류를 출력합니다.
+  ```bash
+  git init "<scope-dir>"
+  # Git에 user.name과 user.email이 없는 경우에만 실행. 없으면 commit이 실패함
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **Keep history** — `git_root`를 repo가 있는 scope로 그대로 두거나 되돌리세요. `.git`을 다른 scope의 디렉터리로 옮기지 마세요. repo 안의 파일 경로는 scope 디렉터리를 기준으로 하므로, 옮기면 다음 `push`가 remote의 파일을 삭제하거나 이동시킵니다.
+
+`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. 어떤 방법으로 변경했든 `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 "Git root mismatch" 오류를 출력합니다. 이 오류는 기존 repo를 계속 사용하기 위한 `git_root` 값을 항상 제시하고, `skillshare init --git-root <scope>`로 새 repo를 만들 수 있는 경우에는 그 명령도 제시합니다.
 
 :::note Global mode only
 `git_root`는 global mode에만 적용됩니다. Project mode는 `.skillshare/` 디렉터리를 사용하며 이 필드를 지원하지 않습니다.

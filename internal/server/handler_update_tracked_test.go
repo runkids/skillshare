@@ -162,6 +162,19 @@ func TestUpdateTrackedRepo_DirtySkippedUnlessForced(t *testing.T) {
 	}
 }
 
+func TestUpdateTrackedRepo_DirtyCountsChangesAlreadyUpstream(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.push(t, trackedCleanSkill+"More help.\n")
+	for rel, content := range map[string]string{"child/SKILL.md": trackedCleanSkill + "More help.\n", "notes.md": "mine\n"} {
+		if err := os.WriteFile(filepath.Join(f.repo, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.s.updateSingle("_team", false, false); got.repoSkip != "dirty" || !strings.HasSuffix(got.Message, "; 1 of 2 already match upstream") {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	f := newTrackedUpdateFixture(t)
 	if err := os.RemoveAll(f.remote); err != nil {
@@ -171,6 +184,25 @@ func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	got := f.s.updateSingle("_team", false, false)
 	if got.Action != "error" || !got.IsRepo || !strings.HasSuffix(got.Message, " (try force update)") {
 		t.Fatalf("got %+v, want pull error with force hint", got)
+	}
+}
+
+// --force keeps the checkout's own commits, so it cannot settle their conflict
+// and the message must not offer Force Retry.
+func TestUpdateTrackedRepo_CommitConflictDoesNotSuggestForce(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.push(t, trackedCleanSkill+"Upstream line.\n")
+	testutil.ConfigureGitUser(t, f.repo)
+	if err := os.WriteFile(filepath.Join(f.repo, "child", "SKILL.md"), []byte(trackedCleanSkill+"My line.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "commit", "-am", "own")
+
+	for _, force := range []bool{false, true} {
+		got := f.s.updateSingle("_team", force, false)
+		if got.Action != "error" || !strings.Contains(got.Message, "conflict with upstream in child/SKILL.md") || strings.Contains(got.Message, "force") {
+			t.Fatalf("force %v: got %+v", force, got)
+		}
 	}
 }
 
@@ -406,5 +438,27 @@ func TestUpdateAgent_TrackedRepoByFolder(t *testing.T) {
 	s.handleUpdateStream(rr, httptest.NewRequest(http.MethodGet, "/api/update/stream?kind=agent&names=team%2F_team", nil))
 	if got := updateResults(t, rr, true); len(got) != 1 || got[0] != want {
 		t.Fatalf("stream update = %+v, want %+v", got, want)
+	}
+}
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	s, src := newTestServer(t)
+	writeSizedSkill(t, src, "notes", 10)
+	writeSizedSkill(t, src, "tools/notes", 10)
+	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
+	names, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk())
+	if err != nil || len(names) != 1 || names[0] != "notes" {
+		t.Errorf("updatable skills = %v, err = %v", names, err)
+	}
+	got := s.updateSingleByKind("tools/notes", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "not found as tracked repo or updatable skill") {
+		t.Errorf("expected unowned skill to be rejected, got %+v", got)
+	}
+	if got := s.switchSkillBranch("tools/notes", "dev", true, true); got.Action != "error" || !strings.Contains(got.Message, "only a skill installed") {
+		t.Errorf("branch switch borrowed top-level metadata: %+v", got)
+	}
+	batch := s.newSkillBatch([]string{"tools/notes"}, true, true, false, s.skillsWalk().Follow)
+	if got := batch.update("tools/notes"); got.Action != "error" || got.Message != "no metadata found" {
+		t.Errorf("stream update borrowed top-level metadata: %+v", got)
 	}
 }

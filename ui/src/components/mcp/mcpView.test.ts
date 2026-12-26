@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MCPPlan } from '../../api/mcp';
+import type { MCPPlan, MCPServer } from '../../api/mcp';
 import {
   buildMatrix,
   canFollowDefaults,
@@ -10,6 +10,9 @@ import {
   describeError,
   describeMessage,
   canImportConflict,
+  globalOverrideReachesPi,
+  globalOverrides,
+  inPageScope,
   groupByFile,
   isResolvable,
   joinCommand,
@@ -582,6 +585,95 @@ describe('parsePiOptions', () => {
   });
 });
 
+describe('globalOverrideReachesPi', () => {
+  const source = (servers: Record<string, MCPServer>, projectTargets?: string[]) => ({
+    targets: ['pi-work', 'claude'],
+    servers,
+    projects: { '/work/api': { targets: projectTargets } },
+    accounts: { 'pi-work': { agent: 'pi' } },
+  });
+
+  it('counts an account of Pi as Pi, as sync does', () => {
+    expect(
+      globalOverrideReachesPi(source({ docs: { url: 'https://d' } }), 'docs', '/work/api'),
+    ).toBe(true);
+  });
+
+  it('needs Pi among the project targets too', () => {
+    expect(
+      globalOverrideReachesPi(
+        source({ docs: { url: 'https://d' } }, ['claude']),
+        'docs',
+        '/work/api',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('globalOverrides', () => {
+  const exposure = { piOptions: { exposure: 'direct' } };
+
+  it('lists the projects that override a global server, but not a shared one', () => {
+    expect(
+      globalOverrides({
+        servers: { docs: { url: 'https://d' }, wiki: { url: 'https://w', global: false } },
+        projects: {
+          '/work/web': { overrides: { docs: exposure } },
+          '/work/api': { overrides: { docs: exposure } },
+          '/work/wiki': { use: ['wiki'], overrides: { wiki: exposure } },
+        },
+      }),
+    ).toEqual({ docs: ['/work/api', '/work/web'] });
+  });
+});
+
+describe('inPageScope', () => {
+  const change = (name: string, root?: string, target = 'pi', switchOnly = false) => ({
+    name,
+    target,
+    action: 'remove',
+    path: `${root ?? '~'}/.pi/mcp.json`,
+    root,
+    switch: switchOnly,
+  });
+  const inScope = inPageScope(
+    {
+      servers: { docs: { url: 'https://d' }, wiki: { url: 'https://w', global: false } },
+      projects: {
+        '/work/web': { overrides: { docs: { piOptions: { exposure: 'direct' } } } },
+        '/work/api': { servers: { docs: { command: 'docs-mcp' } } },
+        '/work/old': {},
+        '/work/wiki': { use: ['wiki'] },
+      },
+    },
+    { wiki: ['/work/wiki'] },
+  );
+
+  it("counts the change to a project's Pi override of a global server as that server's", () => {
+    expect(inScope(change('docs', '/work/web'))).toBe(true);
+  });
+
+  it('counts the removal a cleared override leaves for the next sync', () => {
+    expect(inScope(change('docs', '/work/old'))).toBe(true);
+  });
+
+  it("leaves a project's own server of that name to the project's tab", () => {
+    expect(inScope(change('docs', '/work/api'))).toBe(false);
+  });
+
+  it("leaves a project's switch to its tab", () => {
+    expect(inScope(change('docs', '/work/old', 'pi', true))).toBe(false);
+  });
+
+  it("leaves another Agent's change in that project to its tab", () => {
+    expect(inScope(change('docs', '/work/web', 'claude'))).toBe(false);
+  });
+
+  it('counts a shared server in the projects that use it', () => {
+    expect(inScope(change('wiki', '/work/wiki', 'claude'))).toBe(true);
+  });
+});
+
 describe('mcpNotice', () => {
   const t = (key: string, params?: Record<string, string>) =>
     `[${key}${params ? ' ' + JSON.stringify(params) : ''}]`;
@@ -611,6 +703,12 @@ describe('mcpNotice', () => {
         "Pi's built-in MCP does not read idleTimeout, lifecycle; the next sync removes them: docs",
       ),
     ).toBe('[mcp.notice.adapterOptions {"fields":"idleTimeout, lifecycle","names":"docs"}]');
+    expect(
+      mcpNotice(
+        t,
+        "mcp.projects: /work/api overrides Pi's exposure of docs, but Pi does not load it there; nothing is written for it",
+      ),
+    ).toBe('[mcp.notice.overrideNoPi {"project":"/work/api","name":"docs"}]');
     expect(mcpNotice(t, 'tool policy not applied for opencode: allow (lists)')).toBe(
       '[mcp.notice.toolPolicy {"agent":"OpenCode","parts":"[mcp.tools.gap.allow]","names":"lists"}]',
     );

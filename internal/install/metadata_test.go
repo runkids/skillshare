@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,6 +81,15 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 	got := s.Get("nonexistent")
 	if got != nil {
 		t.Errorf("Get nonexistent = %v, want nil", got)
+	}
+}
+
+func TestMetadataStore_GetByPath_RejectsUnrelatedRootEntry(t *testing.T) {
+	s := NewMetadataStore()
+	s.Set("guide", &MetadataEntry{Source: "vendor/guide"})
+
+	if got := s.GetByPath("team/guide"); got != nil {
+		t.Errorf("GetByPath(team/guide) borrowed the root entry: %v", got)
 	}
 }
 
@@ -428,8 +438,7 @@ func TestMetadataStore_RefreshHashes_NoOp(t *testing.T) {
 	}
 }
 
-// The repair looks up the repo's own key only: the basename fallback of
-// GetByPath would hand it a different top-level item's entry.
+// Repair must not convert an untracked root install into a tracked repo.
 func TestRefreshTrackedRepoMetadata_LeavesBasenameSiblingAlone(t *testing.T) {
 	src := t.TempDir()
 	repo := filepath.Join(src, "org", "_team")
@@ -710,5 +719,117 @@ func TestWriteMetaToStore_SameFiles(t *testing.T) {
 				t.Fatalf("version = %q, want %q", got, tc.wantVersion)
 			}
 		})
+	}
+}
+
+func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("frontend/skill-a", &MetadataEntry{Source: "github.com/org/repo", Group: "frontend"})
+	store.SetTargetOverride("frontend/skill-a", []string{"claude"})
+	store.SetTargetOverride("frontend/skill-b", []string{})
+	store.SetTargetOverride("frontend-other/skill-c", []string{"cursor"})
+
+	store.MovePath("frontend", "archive/frontend")
+
+	gotA, okA := store.TargetOverrides["archive/frontend/skill-a"]
+	if !okA || len(gotA) != 1 || gotA[0] != "claude" {
+		t.Fatalf("archive/frontend/skill-a override = %v (ok=%v), want [claude]", gotA, okA)
+	}
+	gotB, okB := store.TargetOverrides["archive/frontend/skill-b"]
+	if !okB || gotB == nil || len(gotB) != 0 {
+		t.Fatalf("archive/frontend/skill-b override = %#v (ok=%v), want non-nil empty slice", gotB, okB)
+	}
+	if _, stale := store.TargetOverrides["frontend/skill-a"]; stale {
+		t.Fatal("old override frontend/skill-a was not removed")
+	}
+	if gotC := store.TargetOverrides["frontend-other/skill-c"]; len(gotC) != 1 || gotC[0] != "cursor" {
+		t.Fatalf("unrelated override modified: %v", gotC)
+	}
+
+	// Self-move must be a no-op rather than deleting AuditAccepted/TargetOverrides.
+	self := NewMetadataStore()
+	self.AuditAccepted = map[string][]string{"a/sub": {"rule-1"}}
+	self.SetTargetOverride("a/sub", []string{"claude"})
+	self.MovePath("a/sub", "a/sub")
+	if len(self.AuditAccepted["a/sub"]) != 1 || len(self.TargetOverrides["a/sub"]) != 1 {
+		t.Fatalf("self-move dropped records: audit=%v overrides=%v", self.AuditAccepted, self.TargetOverrides)
+	}
+
+	// Overlapping prefix move must preserve nested entries deterministically.
+	for range 50 {
+		ov := NewMetadataStore()
+		ov.AuditAccepted = map[string][]string{
+			"a/sub":     {"r1"},
+			"a/sub/sub": {"r2"},
+		}
+		ov.SetTargetOverride("a/sub", []string{"t1"})
+		ov.SetTargetOverride("a/sub/sub", []string{"t2"})
+		ov.MovePath("a/sub", "a")
+		if got := ov.AuditAccepted["a"]; len(got) != 1 || got[0] != "r1" {
+			t.Fatalf("overlap audit[a] = %v, want [r1]", got)
+		}
+		if got := ov.AuditAccepted["a/sub"]; len(got) != 1 || got[0] != "r2" {
+			t.Fatalf("overlap audit[a/sub] = %v, want [r2]", got)
+		}
+		if got := ov.TargetOverrides["a"]; len(got) != 1 || got[0] != "t1" {
+			t.Fatalf("overlap override[a] = %v, want [t1]", got)
+		}
+		if got := ov.TargetOverrides["a/sub"]; len(got) != 1 || got[0] != "t2" {
+			t.Fatalf("overlap override[a/sub] = %v, want [t2]", got)
+		}
+	}
+}
+
+// An earlier version left the plugin's source on a skill it let go, so update overwrote the edits.
+func TestLoadMetadata_FinishesOlderReleases(t *testing.T) {
+	dir := t.TempDir()
+	hashes := map[string]string{"SKILL.md": "sha256:0"}
+	store := NewMetadataStore()
+	store.Set("tools/notes", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", Group: "tools", Into: "tools", FileHashes: hashes})
+	store.Set("owned", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/owned", Bundle: "pack", FileHashes: hashes})
+	store.Set("subdir", &MetadataEntry{Source: "./pack/one", Type: "local-subdir", Subdir: "one", FileHashes: hashes})
+	store.Set("remote", &MetadataEntry{Source: "o/r/x", Type: "github", RepoURL: "https://github.com/o/r", Subdir: "x", FileHashes: hashes})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadMetadata(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := loaded.Get("tools/notes"); e == nil || !reflect.DeepEqual(*e, MetadataEntry{Group: "tools", Into: "tools"}) {
+		t.Errorf("released skill = %+v, want only its place", e)
+	}
+	for _, name := range []string{"owned", "subdir", "remote"} {
+		if e := loaded.Get(name); e == nil || e.Source == "" || len(e.FileHashes) == 0 {
+			t.Errorf("%s lost its source: %+v", name, e)
+		}
+	}
+}
+
+// Every writer goes through Save, so none can replace records it could not read.
+func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MetadataFileName)
+	const broken = "<<<<<<< HEAD\n{}"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err := NewMetadataStore().Save(dir)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Save error = %v, want one naming %s", err, path)
+	}
+	if got, _ := os.ReadFile(path); string(got) != broken {
+		t.Errorf("Save replaced the file with %q", got)
+	}
+}
+
+// Older versions stored a grouped skill under its name alone.
+func TestMetadataStore_ForgetSkillWithoutFolder_LegacyKey(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("kid", &MetadataEntry{Source: "a", Group: "web"})
+	store.AuditAccepted = map[string][]string{"web/kid": {"x"}, "web/other": {"y"}}
+
+	if !store.ForgetSkillWithoutFolder(t.TempDir(), "web/kid") || len(store.Entries) != 0 || len(store.AuditAccepted) != 1 {
+		t.Errorf("entries = %v, accepted = %v; want none and only web/other", store.List(), store.AuditAccepted)
 	}
 }

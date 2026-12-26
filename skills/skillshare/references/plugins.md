@@ -47,6 +47,10 @@ link. For a Herdr mod, pass its package folder (containing `mods/`) or the GitHu
 A local source takes no `--source-ref`; run `git -C CLONE pull --ff-only` before checking for
 updates. Do not check out a release tag unless the user asked for that version.
 
+For a Claude marketplace `git-subdir` entry, verify the repository, folder and ref in discovery. Only the same GitHub repository is supported. Add from the marketplace; `check` and `update` follow the saved folder and ref. Stop if preview shows an ID change: Claude settings do not transfer automatically.
+
+After installing or updating a Codex plugin that declares hooks, remind the user to review them in `/hooks`. Resume an open session if it still reports the old error.
+
 ## Inspect before changing
 
 ```bash
@@ -122,7 +126,8 @@ skillshare sync --all
 Select each kind with one of `--skills`/`--mcp` (include list; new upstream items are not
 added), `--exclude-skills`/`--exclude-mcp`, `--all-skills`/`--all-mcp` (later additions
 arrive on update) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
-(`none` for no Agent); `--into DIR` namespaces the skills; `--name` and `--plugin` name
+(`none` for no Agent); `--into DIR` namespaces the skills (a `DIR` that is, or sits inside, a skill or a
+tracked repo is refused, also with `--force` and `--dry-run`); `--name` and `--plugin` name
 the record and pick one plugin from a multi-plugin source. The record lives under
 `bundles:` in config.yaml; ownership is kept per skill and per server.
 
@@ -132,7 +137,8 @@ wrote them (`--force` overwrites; the edited skill goes to the trash) and stops 
 server's command, args or URL changes until `--yes`. A skill audit finding at or above
 the threshold blocks the whole run: `--accept-audit` records it as accepted,
 `--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
-trashes the skills and removes the servers; edited ones are kept. `plugin sync` does not
+trashes the skills and removes the servers; edited ones are kept. If a native plugin shares
+the name, `check` and `update` with `--target` act on it instead. `plugin sync` does not
 cover unpacked plugins, and `skillshare update`/`check` skip them.
 
 ## Sync selection
@@ -299,6 +305,10 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<version>`). The machine-local env var
   `SKILLSHARE_CODEX_CLI` overrides the search; prefer it over a path in a shared config.
   The missing-CLI error lists every place searched.
+- `codex timed out or was cancelled`: `codex plugin list` downloads Codex's whole catalog when its cache is over three
+  hours old. `plugin list`, `plugin inspect`, the dashboard's Plugins page, and any operation on a plugin from
+  `openai-curated-remote` need it; other operations do not. Run `codex plugin list --json` once until it finishes
+  (with `CODEX_HOME` set to the folder of a Codex account), then retry.
 - OpenCode without `cli:`: `opencode` on PATH, then the `opencode-cli` that OpenCode Desktop
   bundles (stable, then Beta and Dev; macOS app `Contents/Resources`, Windows
   `%LOCALAPPDATA%\Programs\ai.opencode.desktop*\resources`, Linux `/opt/OpenCode*/resources`, plus

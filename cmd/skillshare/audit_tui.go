@@ -740,6 +740,9 @@ func (m auditTUIModel) renderSummaryNote() string {
 	if s.PolicyProfile != "" {
 		parts = append(parts, theme.Dim().Render("policy ")+tuiColorizeProfile(s.PolicyProfile))
 	}
+	if s.BuiltinRulesOff {
+		parts = append(parts, theme.Warning().Render("built-in rules off"))
+	}
 	return strings.Join(parts, dot)
 }
 
@@ -888,6 +891,10 @@ func (m auditTUIModel) renderDetailContent(item auditItem) string {
 			}
 			if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
 				b.WriteString(theme.Dim().Render("    " + note))
+				b.WriteString("\n")
+			}
+			for _, rel := range f.RelatedLocations {
+				b.WriteString(theme.Dim().Render(fmt.Sprintf("    related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet)))
 				b.WriteString("\n")
 			}
 

@@ -30,8 +30,9 @@ type auditFindingResponse struct {
 	Confidence  float64 `json:"confidence,omitempty"`
 	Fingerprint string  `json:"fingerprint,omitempty"`
 
-	SeverityContext string `json:"severityContext,omitempty"`
-	Acknowledged    bool   `json:"acknowledged,omitempty"` // accepted earlier with --force; does not block
+	SeverityContext  string                  `json:"severityContext,omitempty"`
+	RelatedLocations []audit.RelatedLocation `json:"relatedLocations,omitempty"`
+	Acknowledged     bool                    `json:"acknowledged,omitempty"` // accepted earlier with --force; does not block
 }
 
 type auditResultResponse struct {
@@ -74,6 +75,7 @@ type auditSummary struct {
 	ByCategory       map[string]int `json:"byCategory,omitempty"`
 	PolicyProfile    string         `json:"policyProfile,omitempty"`
 	PolicyDedupe     string         `json:"policyDedupe,omitempty"`
+	BuiltinRulesOff  bool           `json:"builtinRulesOff,omitempty"` // audit-rules.yaml turns the built-in rules off
 }
 
 type skillEntry struct {
@@ -116,7 +118,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 		return nil, err
 	}
 
-	discovered, err := sync.DiscoverSourceSkills(source, walk)
+	discovered, err := sync.DiscoverSourceSkillsForAudit(source, walk)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []skillEntry{}, nil
@@ -243,11 +245,15 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 	summary.ScanErrors = scanErrors
 	summary.RiskScore = maxRisk
 	summary.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSeverity)
+	if scanErrors > 0 && summary.RiskLabel == "clean" {
+		summary.RiskLabel = "unknown"
+	}
 	if len(results) > 0 {
 		summary.AvgAnalyzability = sumAnalyzability / float64(len(results))
 	}
 	summary.PolicyProfile = string(policy.Profile)
 	summary.PolicyDedupe = string(policy.DedupeMode)
+	summary.BuiltinRulesOff = builtinRulesOff(projectRoot)
 	if len(catCounts) > 0 {
 		summary.ByCategory = catCounts
 	}
@@ -536,6 +542,7 @@ func (s *Server) handleAuditSkill(w http.ResponseWriter, r *http.Request) {
 			ByCategory:       byCat,
 			PolicyProfile:    string(policy.Profile),
 			PolicyDedupe:     string(policy.DedupeMode),
+			BuiltinRulesOff:  builtinRulesOff(projectRoot),
 		},
 	})
 }
@@ -771,8 +778,14 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// builtinRulesState reports whether the built-in rules run, in project mode
-// when projectRoot is set.
+// builtinRulesOff reports whether audit-rules.yaml turns the built-in rules
+// off, in project mode when projectRoot is set. An unreadable file makes the
+// scan itself fail.
+func builtinRulesOff(projectRoot string) bool {
+	state, err := audit.BuiltinRulesFor(projectRoot)
+	return err == nil && !state.Enabled
+}
+
 // handleSetBuiltinRules turns every built-in rule off or back on in the
 // audit-rules.yaml of the current mode. The dashboard asks before turning
 // them off; this endpoint does not.
@@ -795,19 +808,16 @@ func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	before, err := audit.BuiltinRulesFor(s.projectRoot)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
-		return
-	}
 	state, err := audit.SetBuiltinRulesFor(s.projectRoot, *req.Enabled)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
 		return
 	}
-	if state.Enabled != before.Enabled {
-		s.writeOpsLog("audit-builtin", "ok", start, map[string]any{"builtin": state.Enabled, "scope": "ui"}, "")
+	args := map[string]any{"action": "builtin", "state": "off", "scope": "ui"}
+	if *req.Enabled {
+		args["state"] = "on"
 	}
+	s.writeOpsLog("audit-rules", "ok", start, args, "")
 	writeJSON(w, map[string]any{"success": true, "builtin": state})
 }
 
@@ -830,6 +840,36 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 
 	path := s.auditRulesPath()
 	var err error
+
+	var rules []audit.CompiledRule
+	if s.IsProjectMode() {
+		rules, err = audit.ListRulesWithProject(s.projectRoot)
+	} else {
+		rules, err = audit.ListRules()
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
+	// The audit page sends the pattern of a finding, which for a built-in check
+	// is the name of that check.
+	if req.Severity == "" && req.Pattern != "" && audit.IsSingleCheck(rules, req.Pattern) {
+		req.ID, req.Pattern = req.Pattern, ""
+	}
+	switch {
+	case req.Pattern != "":
+		if err = audit.CheckRulePattern(rules, req.Pattern); req.Severity == "" && req.Enabled && audit.HasPatternEntry(path, req.Pattern) {
+			err = nil
+		}
+	case req.ID != "" && req.Severity != "":
+		err = audit.CheckRuleSeverityIDs(rules, []string{req.ID})
+	case req.ID != "":
+		err = audit.CheckRuleIDs(rules, []string{req.ID}, req.Enabled)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	// Severity override takes precedence when provided
 	if req.Severity != "" {
@@ -885,19 +925,20 @@ func toAuditResponse(result *audit.Result) auditResultResponse {
 	findings := make([]auditFindingResponse, 0, len(result.Findings))
 	for _, f := range result.Findings {
 		findings = append(findings, auditFindingResponse{
-			Severity:        f.Severity,
-			Pattern:         f.Pattern,
-			Message:         f.Message,
-			File:            f.File,
-			Line:            f.Line,
-			Snippet:         f.Snippet,
-			RuleID:          f.RuleID,
-			Analyzer:        f.Analyzer,
-			Category:        f.Category,
-			Confidence:      f.Confidence,
-			Fingerprint:     f.Fingerprint,
-			SeverityContext: f.SeverityContext,
-			Acknowledged:    f.Acknowledged,
+			Severity:         f.Severity,
+			Pattern:          f.Pattern,
+			Message:          f.Message,
+			File:             f.File,
+			Line:             f.Line,
+			Snippet:          f.Snippet,
+			RuleID:           f.RuleID,
+			Analyzer:         f.Analyzer,
+			Category:         f.Category,
+			Confidence:       f.Confidence,
+			Fingerprint:      f.Fingerprint,
+			SeverityContext:  f.SeverityContext,
+			RelatedLocations: f.RelatedLocations,
+			Acknowledged:     f.Acknowledged,
 		})
 	}
 	return auditResultResponse{

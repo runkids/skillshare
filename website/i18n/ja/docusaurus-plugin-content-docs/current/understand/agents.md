@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます。
+孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます（[Source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）。
 
 ### extension を使った Agent の変換 {#extensions}
 
@@ -164,7 +164,7 @@ targets:
 - `extension` は `copy` モードを暗黙的に指定します。`extension` と併せて `mode: merge` または `mode: symlink` を設定するとエラーになります。
 - Extension は extras で使われるものと同じです。裸の名前は `~/.config/skillshare/extensions/`（Project モードでは `.skillshare/extensions/`）配下で解決され、パスはそのまま使われます。スクリプトの契約については [Extension transforms](/docs/reference/commands/extras#extension-transforms) を参照してください。
 - extension がファイル拡張子を変更する場合、孤立ファイルの掃除は新しい名前に追従します。そのため、Target が `tutor.toml` を取得すると、残っていた `tutor.md` のコピーは削除されます。
-- 失敗した agent は報告され、書き込まれません。他の agent は引き続き sync されます。
+- 失敗した agent は報告され、書き込まれません。他の agent は引き続き sync されます。`.skillshare-manifest.json` に記録された以前の変換結果と、merge mode で作られた agents source へのリンクは削除されます。自分で作成または編集したファイルや、記録を残さないバージョンの変換結果など、それ以外のファイルは残ります。
 
 Web ダッシュボードでは、Target の **Agents** タブからこれを設定します。
 
@@ -193,7 +193,8 @@ skillshare collect -p agents --json
 
 - 既存の Source agent はデフォルトでスキップされます
 - 既存の Source agent を上書きするには `--force` を使用します
-- `--json` は `--force` を暗黙的に有効にし、確認プロンプトをスキップします
+- `--json` は確認プロンプトをスキップします。既存の Source agent を上書きするには引き続き `--force` が必要です
+- `.agentignore` または `.agentignore.local` で[無効化](#agentignore)されている agent は、`--force` を付けても collect されません
 - agent [extension](#extensions) を持つ Target には変換済みのファイルが格納されているため、collect の対象には決してなりません。`--all` はそれらをスキップし、個別に指定するとエラーになります
 
 ---
@@ -251,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI コマンド
 
-ほとんどのコマンドは、agent に範囲を絞るための `agents` 位置引数または `--kind agent` フラグを受け付けます。
+agent に範囲を絞るには、ほとんどのコマンドで `agents` 位置引数を、`install`、`enable`、`disable` では `--kind agent` を使います。
 
 | コマンド | 例 | 動作内容 |
 |---------|---------|--------------|

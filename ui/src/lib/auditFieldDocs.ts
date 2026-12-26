@@ -3,7 +3,7 @@ import type { FieldDoc } from './fieldDocs';
 export const auditFieldDocs: Record<string, FieldDoc> = {
   builtin: {
     description:
-      'Set to false to turn off every rule skillshare ships, including rules added by later releases, so only the rules in this file run. Remove it or set true to turn them back on with your overrides. A project file overrides the global one. Analyzers are set with audit.enabled_analyzers in config.yaml.',
+      'Set to false to turn off the regex rules skillshare ships, including rules added by later releases. The rules in this file, the bundled-* and whitespace-padding checks and the analyzers keep running. Remove it or set true to turn them back on with your overrides. A project file overrides the global one. Analyzers are set with audit.enabled_analyzers in config.yaml.',
     type: 'boolean',
     allowedValues: ['true', 'false'],
     example: 'builtin: false',

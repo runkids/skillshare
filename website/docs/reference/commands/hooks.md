@@ -15,7 +15,10 @@ origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 The hook dialog lists its sections on the left, each with what it holds now:
 **Name and description**, **Targets**, then one per ticked target for what it
 runs. While a command target is empty and another ticked target has commands,
-it offers to copy them.
+it offers to copy them. If a `matcher` filter cannot carry over to the receiving
+target, the dialog names the affected events and offers to copy without those filters.
+Claude Code's `Interrupt` filter matches the source (`user`, `session`, or
+`system`), not a tool name. Codex does not use a filter for `Interrupt`.
 
 Use a hook row's menu to view the native configuration or code for each target,
 including script files and destination paths. This read-only preview shows that
@@ -413,7 +416,9 @@ sync never changes trust or executes a hook unless you pass `--trust`.
 Codex runs a user-level hook only after it is trusted, and keeps that trust in
 the same home's `config.toml` as `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`.
 The key is the hook's position, so a hook Skillshare adds or moves starts
-untrusted, and `codex exec` skips it.
+untrusted, and `codex exec` skips it. When a change moves other hooks, for
+example because you removed or reordered one before them, Skillshare warns that
+they need trust again.
 
 ```bash
 skillshare hooks sync --trust -g
@@ -562,7 +567,12 @@ project Entry with a binding for each Agent.
 
 Sync preserves unrelated settings and unowned hooks. Matching content alone
 does not establish ownership. Modified owned outputs are conflicts, including
-on disable, remove and restore. Use the preview to inspect exact actions; an
+on disable, remove and restore. A group that also holds a command you added is a
+conflict even with `--replace`, since replacing the group would delete that
+command: move it into a group of its own. `--replace` recognizes a changed hook
+by its command, with the same matcher or in its old place. When no command
+matches, it adds the hook again and leaves the others, since one of them may be
+yours: remove an edited copy yourself. Use the preview to inspect exact actions; an
 explicit replacement applies only to the named entries, and the sync stays
 blocked while any other entry conflicts. When several hooks conflict, name them
 all: `skillshare hooks sync NAME1 NAME2 --replace`. In the dashboard's sync

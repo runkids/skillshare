@@ -2,19 +2,28 @@ package git
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"skillshare/internal/gitenv"
+	"skillshare/internal/gitexclude"
 )
 
 // DiscardChanges restores tracked files and the index to HEAD, and removes
 // untracked files. Ignored files and nested repositories are kept. At root
-// scope, the machine-specific config.yaml is also kept, even if tracked.
-func DiscardChanges(dir string, preserveConfig bool) error {
+// scope, the machine-specific config.yaml is also kept, even if tracked. So are
+// the leftover staging folders in skills and new personal overrides, which no
+// change list shows.
+func DiscardChanges(dir, skills string, preserveConfig bool) error {
 	paths := []string{"."}
 	cleanArgs := []string{"clean", "-fd"}
 	if preserveConfig {
 		paths = append(paths, ":(top,exclude)config.yaml")
 		cleanArgs = append(cleanArgs, "-e", "/config.yaml")
+	}
+	// Not a pathspec: clean deletes a wholly untracked folder without looking
+	// for an excluded path inside it.
+	for _, path := range unlisted(dir, skills) {
+		cleanArgs = append(cleanArgs, "-e", gitexclude.Pattern("", filepath.ToSlash(path)))
 	}
 	changed := false
 	// Check both diffs: staged and unstaged edits can cancel each other out.

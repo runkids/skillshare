@@ -18,7 +18,7 @@ func checkFollowedCheckoutClean(repoPath string, opts InstallOptions) error {
 	if !followed {
 		return nil
 	}
-	status, err := gitOutput(checkout, "status", "--porcelain")
+	status, err := gitOutput(checkout, "status", "--porcelain", "--untracked-files=normal")
 	if err != nil {
 		return fmt.Errorf("cannot check Git status of followed checkout %s; resolve the status error and commit or stash changes before updating: %w", checkout, err)
 	}
@@ -134,12 +134,11 @@ func scanFailedError(path string, scanErr error, cleanup func() error) error {
 	return fmt.Errorf("%w: %w\n\nFix the cause or use --skip-audit to bypass scanning", ErrAuditScanFailed, scanErr)
 }
 
-func auditInstalledSkill(destPath string, result *InstallResult, opts InstallOptions) error {
+// auditInstalledSkill audits a skill whose metadata is not written yet, so the
+// source it comes from is passed in for the publisher checks (#1330).
+func auditInstalledSkill(destPath string, source *Source, result *InstallResult, opts InstallOptions) error {
 	scan := func() (*audit.Result, error) {
-		if opts.AuditProjectRoot != "" {
-			return audit.ScanSkillForProject(destPath, opts.AuditProjectRoot, opts.SourceFollow)
-		}
-		return audit.ScanSkillWithFollow(destPath, opts.SourceFollow)
+		return audit.ScanSkillFrom(destPath, source.recordedRepoURL(), opts.AuditProjectRoot, opts.SourceFollow)
 	}
 	cleanup := func() error { return removeAll(destPath) }
 	return auditInstalledResource(destPath, result, opts, scan, cleanup)
@@ -297,6 +296,7 @@ type AuditGateResult struct {
 	Threshold       string // normalized
 	AcceptedSkipped int    // findings an earlier override accepted
 	Overridden      bool   // blocking findings were let through
+	Unanswered      bool   // set by AuditConfirm when the user left the question with esc or ctrl+c
 }
 
 // AuditGateError reports a blocked update. It wraps audit.ErrBlocked.
@@ -475,6 +475,9 @@ func auditTrackedRepoUpdate(candidate *GitUpdateCandidate, result *TrackedRepoRe
 	// Checked before the audit, whose block offers --force and --skip-audit,
 	// neither of which lets such a link through.
 	if revision != beforeHash {
+		if err := candidate.HoldsTrackedFolders(revision); err != nil {
+			return err
+		}
 		if err := candidate.LinksWithin(); err != nil {
 			return err
 		}

@@ -83,7 +83,7 @@ skillshare sync -p       # 显式指定 project mode
 
 **Project sync** 默认使用 merge 模式（逐个 skill symlink），但可以通过
 `skillshare target <name> --mode copy -p` 把每个 Target 单独设置为 copy 或
-symlink 模式。不会创建 Backup（project Target 可以从 Source 重新生成）。
+symlink 模式。Project 的 skill Target 可以从 Source 重新生成，所以不会备份；agent Target 会备份到 `.skillshare/backups/`。
 
 当 sync 接手手动移动的已声明 skill 时，只会更新该 skill 的 project 声明、ignore rule 和现有 lock pin。只有过期的安装记录而没有移动时，`config.yaml`、`.gitignore` 和 `skills.lock.json` 不会改变；source 中其他 remote installs 也不会加入 project 的 `skills:` 列表。
 
@@ -137,7 +137,7 @@ skillshare sync -f           # 简写形式
 |------|-------|-------------|
 | `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（plugins 仅在加 `--plugins` 时包含） |
 | `--dry-run` | `-n` | 预览变更但不写入 |
-| `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式） |
+| `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式），并移除[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)留在 Target 中的内容。Agent 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 格式输出 |
 | `--quiet` | `-q` | 不显示 token 汇总和预算警告 |
 
@@ -191,12 +191,14 @@ skillshare sync --json
 
 `ignored_count` 和 `ignored_skills` 字段显示因 `.skillignore`
 （若存在 `.skillignore.local` 则一并计入）而被排除的 skills。这些会在发现阶段被过滤掉，
-永远不会到达任何 Target。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
+只会到达 symlink 模式的 Target，且仍计入其 `context_cost`。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。
+`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`。普通 sync 仍会继续；使用 `--force` 时，无法备份的 Target 不会被改动，并报告为失败。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
 
-每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器，或无法 prune 的条目。
+如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
+
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
 
@@ -222,7 +224,7 @@ skillshare sync --json
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]
@@ -553,6 +555,8 @@ Backup 会在 `sync` 和 `target remove` 之前**自动**创建。
 参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)
 和 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
 
+如果 Backup 失败，普通的 `sync` 会保留本地文件，因此只显示警告并继续。`sync --force` 会替换本地文件，因此不会改动无法备份的 target，而是将其报告为失败，并继续同步其他 target。
+
 ### 手动 Backup
 
 ```bash
@@ -658,7 +662,7 @@ skillshare sync --all             # 同步 skills + agents + extras + MCP + hook
 | Flag | 简写 | 说明 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 预览变更但不写入 |
-| `--force` | `-f` | 覆盖 target 上冲突的文件 |
+| `--force` | `-f` | 覆盖 target 上冲突的文件。被替换的文件会保留在[文件历史](/docs/reference/commands/backup#file-history)中 |
 
 extras sync 发生错误时，`--json` 会以非零状态退出。无论是否使用 `--json`，只要有 extras target 失败，`sync --all` 也会以非零状态退出。source 目录不存在的 extra 会被跳过并显示提示，而不会被创建。对单文件 extra，`--dry-run` 也会指出哪些修改将在替换前备份。
 
@@ -732,7 +736,7 @@ flowchart TD
 
 1. 遍历 source 目录（`~/.config/skillshare/extras/<name>/`）
 2. 对每个 target，按配置的模式创建 symlink 或复制
-3. 移除 target 中在 source 内已不存在的 orphan 文件
+3. 移除 target 中在 source 内已不存在的 orphan 文件，除非其 [Source 文件夹是空的](../targets/configuration.md#empty-source-folders)
 
 ### 示例输出
 
@@ -789,12 +793,12 @@ context_budget:
 
 ### Skill 列表上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：估算的 token 数，Copilot 和 Qwen Code 则是字符数。Claude Code 的文档把其上限写作字符预算（窗口未知时为 8,000 个字符）；skillshare 按每个 token 约 4 个字符的估算 token 数比较它，因此中文、日文等非 ASCII 文本的计数可能高于 Claude Code。以上下文窗口比例给出的上限按 200K 窗口比较：警告会注明 Claude Code 的 1%，Codex 的 2% 则按该窗口下得到的 4,000 个 token、以 Codex 自身设置的单位比较。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
+Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：Claude Code、Copilot 和 Qwen Code 是字符数，其他则是估算的 token 数。以上下文窗口比例给出的上限，按该 Agent 当前模型的窗口比较。Claude Code 是 1M，其 1% 为 30,000 个字符。200K 会话（较旧的模型，或设置了 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）只有 6,000 个字符，因此 Claude Code 可能在 `sync` 没有警告的情况下隐藏描述。Codex 的 2% 按 5,440 个 token 比较，即其当前模型中最小的 272K 窗口的比例。Claude Code 自带的 skill 会占用其中约 7,000 个字符，而 skillshare 只计算自己同步的 skill，因此在略低于上限时，Claude Code 就可能已经缩短描述。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
-   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
-                lists every skill by name and drops the descriptions of the least-used skills
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
    Skills from other sources, such as plugins, count toward the same limit.
    Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```

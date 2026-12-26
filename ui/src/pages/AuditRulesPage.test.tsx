@@ -64,6 +64,17 @@ it('turns built-in rules off only after the warning is confirmed', async () => {
   expect(set).toHaveBeenCalledWith(false);
 });
 
+it('keeps saved overrides safe from the group buttons while built-in rules are off', async () => {
+  const user = userEvent.setup();
+  renderPage({ enabled: false, source: 'global', count: 182 });
+
+  await user.click(await screen.findByRole('button', { name: /prompt.injection/i }));
+  expect(
+    await screen.findByRole<HTMLButtonElement>('button', { name: 'Enable All' }),
+  ).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Disable All' })).toHaveProperty('disabled', true);
+});
+
 it('turns built-in rules back on without asking', async () => {
   const user = userEvent.setup();
   const set = renderPage({ enabled: false, source: 'global', count: 182 });

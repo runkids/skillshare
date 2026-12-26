@@ -55,7 +55,8 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   an unresolved host, an unpinned package or image (`pin`) or an unsynced entry is only a warning. In global mode it also checks
   servers under `mcp.projects`; `--json` marks each with its `project` root.
 - `mcp check --live [--timeout 10s]` also starts each local server (your environment plus
-  its `env`) and POSTs to each remote one, skipping servers with a static error. A 401 is a
+  its `env`) and POSTs to each remote one, skipping servers with a static error. A local server that exits before it answers
+  anything is started a second time. A 401 is a
   warning with the resource metadata URL; it never signs in. Use it only for trusted
   servers. `--json` adds `live: {protocolVersion, serverInfo, tools, toolNames, toolTokens}`; the
   info line shows `~N tokens`, an estimate of every tool's name, description and schema, saved
@@ -531,6 +532,12 @@ mcp:
     `targets` and `tools` replace the server's, `piOptions` and `options` merge key by key.
     `command`, `args`, `url`, `headers` and `env` cannot be overridden. Dropping the server from
     that root's `use`, removing it, or making it global drops the override.
+  - An override of a global server (one not marked `global: false`) takes only
+    `piOptions.exposure` and `piOptions.toolExposure`. Sync writes them, with the
+    `toolExposure` a tool policy needs, as Pi's project override in that root's `.pi/mcp.json`;
+    nothing goes to other Agents, or when Pi does not load the server there. A root cannot also
+    turn that server off or define its own of that name. Turning it off there, removing it, or
+    making it shared drops the override. The project's **MCP** tab has a pencil for it.
   - No command edits `use` or `overrides`, and existing per-project copies are not converted. Edit
     `config.yaml`, or use the dashboard: **Loads in** in the server dialog or
     **Projects** in a shared server's expanded row on the **MCP** page, and

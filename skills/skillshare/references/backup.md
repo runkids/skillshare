@@ -18,13 +18,13 @@ skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (ti
 
 **Location:** `~/.local/share/skillshare/backups/<timestamp>/` (XDG data dir, not config). Project agent backups: `.skillshare/backups/`.
 
-**Scope:** Local target content only. Merge-mode symlinks are skipped — they point into the source, which is already the source of truth, and `sync` recreates them. A target holding only symlinks produces no backup. Retention (10 snapshots / 30 days / 500 MB, newest always kept) runs automatically after every `sync`. Change the count and size in the global config with `backup.max_count` and `backup.max_size_mb` (`0` = no limit).
+**Scope:** Local target content only. Merge-mode symlinks are skipped — they point into the source, which is already the source of truth, and `sync` recreates them. A target holding only symlinks, skillshare's own `.skillshare-manifest.json` and OS files like `.DS_Store` produces no backup. Retention (10 snapshots / 30 days / 500 MB, newest always kept) runs automatically after every `sync`. Change the count and size in the global config with `backup.max_count` and `backup.max_size_mb` (`0` = no limit).
 
 Cleanup also removes incomplete `.snapshot-*` directories left by interrupted backups, including when there are no completed snapshots. `--list` and its size total exclude them; `backup --cleanup --dry-run` previews their removal. Cleanup skips the backup directory while a backup is being written; retry after it finishes.
 
 ## backup files
 
-Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
+Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, `config.yaml` saved in the dashboard's editor, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
 
 ```bash
 skillshare backup files [list] [-p|-g]                        # Files with saved versions
@@ -46,6 +46,8 @@ skillshare restore claude --from 2026-01-14_21-22   # Specific backup
 ```
 
 For native agents, use `restore agents <target>` (and `-p` for project agents).
+`restore --all <target> -g` restores global skills + agents, skipping the one without a
+backup (it fails when neither has one); with `-p` it restores project agents only.
 MCP recovery is separate: `mcp restore <backup-id>` restores managed native entries
 without changing source definitions; see [mcp.md](mcp.md).
 

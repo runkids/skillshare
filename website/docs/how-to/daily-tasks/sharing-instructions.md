@@ -60,16 +60,18 @@ skillshare knows these instruction files:
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| crow | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | cursor | None: user rules live in Cursor's settings | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | No |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | No |
+| forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` if `~/forge` exists) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, plus `~/.grok/rules/` | `AGENTS.md`, plus `.grok/rules/` | No |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | Yes |
+| jazz | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | No |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | No |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
@@ -220,7 +222,7 @@ Some targets are special:
 
 - antigravity reads the same `~/.gemini/GEMINI.md` as gemini. When both are
   targets, antigravity's row follows gemini and can't be changed on its own.
-- cline and warp read the same `~/.agents/AGENTS.md` as universal. When universal
+- cline, crow, jazz and warp read the same `~/.agents/AGENTS.md` as universal. When universal
   is a target too, their rows follow universal.
 - cursor isn't listed: its user rules live in Cursor's settings, not in a file.
 

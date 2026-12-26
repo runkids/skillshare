@@ -14,6 +14,12 @@ export interface AuditFinding {
   fingerprint?: string;
   /** Why severity is below the rule's own; 'python-inert' lowers CRITICAL to HIGH. */
   severityContext?: string;
+  relatedLocations?: {
+    file: string;
+    line: number;
+    kind: 'membership-check' | 'comparison' | 'reference';
+    snippet: string;
+  }[];
   /** Accepted earlier with --force; no longer blocks. */
   acknowledged?: boolean;
 }
@@ -49,9 +55,12 @@ export interface AuditSummary {
   accepted?: number;
   threshold: string;
   riskScore: number;
-  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical';
+  /** unknown: something could not be scanned and nothing else set the risk. */
+  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical' | 'unknown';
   byCategory?: Record<string, number>;
   scanErrors?: number;
+  /** The built-in rules did not run, so this is not a full audit. */
+  builtinRulesOff?: boolean;
 }
 
 export interface AuditAllResponse {
@@ -103,7 +112,7 @@ export interface PatternGroup {
 export interface BuiltinRulesState {
   enabled: boolean;
   source: 'default' | 'global' | 'project';
-  /** Number of rules skillshare ships. */
+  /** Number of built-in rules the switch turns off. */
   count: number;
 }
 

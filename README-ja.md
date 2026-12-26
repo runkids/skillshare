@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.6 — `skillshare install` で HTTPS 上のアーカイブから skills をインストールできるようになりました。`.zip`、`.tar`、`.tar.gz`、`.tgz` で終わる URL は通常の skill 選択とセキュリティ監査を通り、`check` と `update` はインストール済みのファイルを新しくダウンロードしたものと比較します。署名付きダウンロードリンクのようにクエリを含む URL はトークンを含むことがあるため、管理されないコピーとしてインストールされ、保存されません。`data_dir` を持つ Muse アカウントが plugin のターゲットになり、`mcp check --live` はサーバーのツール一覧をすべてのページまで読みます。 [install リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/install#https-zip-archives) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.9 — 今回は主にファイルを守るための修正です。バックアップに失敗した場合、`sync --force` はそのターゲットを変更しません。置き換えるルールやコマンドも先に保存します。`update --force` はローカルのコミットを残します。各コマンドは未知のオプションを拒否するため、`--dryrun` と打ち間違えても実際に実行されることはありません。ダッシュボードには、グローバル MCP サーバーの設定を上書きしているプロジェクトが表示されます。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

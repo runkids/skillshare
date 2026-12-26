@@ -497,6 +497,25 @@ func TestResolveSubdir(t *testing.T) {
 	})
 }
 
+func TestWrapGitErrorLocalizedProgress(t *testing.T) {
+	stderr := "remote: Enumerating objects: 10, done.\n" +
+		"remote: Counting objects:  10% (1/10)\rremote: Counting objects: 100% (10/10), done.\n" +
+		"remote: Total 10 (delta 2), reused 0 (delta 0)\n" +
+		"接收物件中:  50% (5/10), 10 MiB | 2 MiB/秒\n處理 delta 中: 100% (2/2), 完成.\n" +
+		"git-lfs filter-process: git-lfs: command not found\n致命錯誤: bg-pattern.mp4：smudge 過濾器 lfs 失敗"
+	got := WrapGitError(stderr, errors.New("exit status 128"), false).Error()
+	for _, noise := range []string{"remote:", "接收物件中", "處理 delta 中"} {
+		if strings.Contains(got, noise) {
+			t.Errorf("progress %q in error: %s", noise, got)
+		}
+	}
+	for _, want := range []string{"git-lfs: command not found", "bg-pattern.mp4", "install Git LFS"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in error: %s", want, got)
+		}
+	}
+}
+
 func TestWrapGitError(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -714,22 +733,32 @@ func TestExtractGitFatal(t *testing.T) {
 }
 
 func TestGitCommand_SetsEnv(t *testing.T) {
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LANG", "de_DE.UTF-8")
+
 	ctx := context.Background()
 	cmd := gitCommand(ctx, "version")
 
-	want := map[string]bool{
-		"GIT_TERMINAL_PROMPT=0": false,
-		"GIT_ASKPASS=":          false,
-		"SSH_ASKPASS=":          false,
+	want := map[string]string{
+		"LC_ALL":              "C",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_ASKPASS":         "",
+		"SSH_ASKPASS":         "",
 	}
+	got := make(map[string]string, len(want))
 	for _, env := range cmd.Env {
-		if _, ok := want[env]; ok {
-			want[env] = true
+		k, v, ok := strings.Cut(env, "=")
+		if !ok {
+			continue
+		}
+		if _, tracked := want[k]; tracked {
+			got[k] = v
 		}
 	}
-	for k, found := range want {
-		if !found {
-			t.Errorf("gitCommand() missing env %q", k)
+	for k, wantVal := range want {
+		gotVal, found := got[k]
+		if !found || gotVal != wantVal {
+			t.Errorf("gitCommand() env %s = %q (found=%v), want %q", k, gotVal, found, wantVal)
 		}
 	}
 }

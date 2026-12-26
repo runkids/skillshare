@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -101,4 +102,109 @@ func TestCollectProject_NoLocalSkills(t *testing.T) {
 
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "No local skills")
+}
+
+// Regression (#1487): dotfiles-style source link — source and target are one
+// directory under two spellings. Preview must not offer the source's own
+// skills, and --force apply must leave the originals byte-identical.
+func TestCollectProject_SourceSymlinkSelfCollect(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+
+	realSkills := filepath.Join(projectRoot, "real-skills")
+	skillDir := filepath.Join(realSkills, "keep-skill")
+	os.MkdirAll(skillDir, 0755)
+	original := []byte("# Keep Skill\noriginal content\n")
+	os.WriteFile(filepath.Join(skillDir, "SKILL.md"), original, 0644)
+
+	sourcePath := filepath.Join(projectRoot, ".skillshare", "skills")
+	os.RemoveAll(sourcePath)
+	if err := os.Symlink(realSkills, sourcePath); err != nil {
+		t.Fatal(err)
+	}
+	targetDir := filepath.Join(projectRoot, ".claude", "skills")
+	os.RemoveAll(targetDir)
+	os.MkdirAll(filepath.Join(projectRoot, ".claude"), 0755)
+	if err := os.Symlink(realSkills, targetDir); err != nil {
+		t.Fatal(err)
+	}
+
+	preview := sb.RunCLIInDir(projectRoot, "collect", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "No local skills")
+
+	apply := sb.RunCLIInDir(projectRoot, "collect", "-p", "--force")
+	apply.AssertSuccess(t)
+
+	got, err := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatalf("original skill must survive collect --force: %v", err)
+	}
+	if string(got) != string(original) {
+		t.Errorf("original changed: %q", got)
+	}
+}
+
+// Preview/apply consistency: an entry already in source is skipped in
+// dry-run preview (not predicted as pulled), matching apply without --force.
+func TestCollectProject_PreviewSkipsAlreadyInSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+	sourcePath := filepath.Join(projectRoot, ".skillshare", "skills")
+	existingDir := filepath.Join(sourcePath, "dup-skill")
+	os.MkdirAll(existingDir, 0755)
+	os.WriteFile(filepath.Join(existingDir, "SKILL.md"), []byte("# Source"), 0644)
+
+	targetSkillDir := filepath.Join(projectRoot, ".claude", "skills", "dup-skill")
+	os.MkdirAll(targetSkillDir, 0755)
+	os.WriteFile(filepath.Join(targetSkillDir, "SKILL.md"), []byte("# Local"), 0644)
+
+	preview := sb.RunCLIInDir(projectRoot, "collect", "-p", "--dry-run", "--json")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, `"skipped"`)
+	preview.AssertOutputContains(t, "dup-skill")
+	// Pulled must be empty/null in preview, dup-skill only under skipped.
+	preview.AssertOutputNotContains(t, "\"pulled\": [\n    \"dup-skill\"")
+}
+
+func TestCollectProject_KeepsGroup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	group := filepath.Join(root, ".skillshare", "skills", "team")
+	children := []string{"alpha", "beta"}
+	for _, name := range children {
+		sb.WriteFile(filepath.Join(root, name, "SKILL.md"), "# "+name)
+		install := sb.RunCLIInDir(root, "install", "./"+name, "--into", "team", "-p")
+		install.AssertSuccess(t)
+		sb.WriteFile(filepath.Join(group, name, "SKILL.md"), "edited "+name)
+	}
+	sb.WriteFile(filepath.Join(root, ".claude", "skills", "team", "SKILL.md"), "# Team")
+	args := []string{"collect", "claude", "-p", "--force", "--json"}
+	for _, cmd := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLIInDir(root, cmd...)
+		result.AssertSuccess(t)
+		var out struct {
+			Pulled, Skipped []string
+			Warnings        map[string]string
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Pulled) != 0 || len(out.Skipped) != 1 || out.Skipped[0] != "team" || out.Warnings["team"] != "source folder holds other skills; rename the skill in the target to collect it" {
+			t.Errorf("%v: unexpected result: %+v", cmd, out)
+		}
+		list := sb.RunCLIInDir(root, "list", "-p", "--json")
+		list.AssertSuccess(t)
+		for _, name := range children {
+			list.AssertOutputContains(t, "team/"+name)
+			if got := sb.ReadFile(filepath.Join(group, name, "SKILL.md")); got != "edited "+name {
+				t.Errorf("%s changed: %q", name, got)
+			}
+		}
+	}
 }

@@ -13,10 +13,10 @@ import Card from '../Card';
 import IconButton from '../IconButton';
 import { InfoTip } from '../mcp/ProjectSectionHead';
 import Tooltip from '../Tooltip';
-import { kTokens, listingAmount } from '../context/contextCost';
+import { listingAmount } from '../context/contextCost';
 import { useToast } from '../Toast';
 import { NAMES, TargetLinks } from './FilterSection';
-import { budgetHint, cardUsage, meterWidths, type BudgetHint } from './listingCard';
+import { budgetHint, cardUsage, meterWidths, windowSize, type BudgetHint } from './listingCard';
 import { checkBudget } from './listingBudget';
 
 /** A target's tile and bold name, in place of its link in a sentence. */
@@ -48,8 +48,8 @@ export default function SkillListingLimit({
   // Only an Agent whose setting a sync writes (Claude Code, Codex) takes a limit from here.
   const editable = !readOnly && !!l.settingFile;
   const analyze = useQuery({
-    queryKey: queryKeys.analyze,
-    queryFn: () => api.analyze(),
+    queryKey: queryKeys.analyzeCachedUsage,
+    queryFn: () => api.analyze({ cachedUsage: true }),
     staleTime: staleTimes.analyze,
   });
   const usage = cardUsage(analyze.data?.targets, target.name, l, target.skillsReadFrom);
@@ -116,7 +116,7 @@ export default function SkillListingLimit({
             max: l.unit === 'fraction' ? (l.max ?? 1) : formatNumber(l.max ?? 0, locale),
             ...('percent' in hint && {
               percent: formatNumber(hint.percent, locale),
-              window: kTokens(l.window ?? 0),
+              window: windowSize(l.window ?? 0),
             }),
           },
     );

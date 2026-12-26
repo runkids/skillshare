@@ -384,6 +384,30 @@ func TestDetectDir_GooseAndOpenHands(t *testing.T) {
 	}
 }
 
+func TestCrowSharesUniversalPaths(t *testing.T) {
+	if got, want := DetectDir("crow"), normalizeTargetPath("~/.agents/crow"); got != want {
+		t.Errorf("DetectDir(crow) = %q, want %q", got, want)
+	}
+	if got := CanonicalTargetName("crow-cli"); got != "crow" {
+		t.Errorf("CanonicalTargetName(crow-cli) = %q, want crow", got)
+	}
+	if got, ok := LookupGlobalTarget("crow"); !ok || got.Path != DefaultTargets()["universal"].Path {
+		t.Errorf("crow global skills = %q, want universal path", got.Path)
+	}
+	for _, name := range []string{"crow", "crow-cli"} {
+		if got, ok := LookupProjectTarget(name); !ok || filepath.ToSlash(got.Path) != ".agents/skills" {
+			t.Errorf("%s project skills = %q, want .agents/skills", name, got.Path)
+		}
+		for _, project := range []bool{false, true} {
+			got, ok := LookupInstructions(name, project)
+			want, _ := LookupInstructions("universal", project)
+			if !ok || got.Path != want.Path {
+				t.Errorf("%s instructions (project=%t) = %q, want %q", name, project, got.Path, want.Path)
+			}
+		}
+	}
+}
+
 // Zencoder documents ~/.agents/skills as primary and ~/.zencoder/skills as
 // deprecated but still read, so it follows the shared directory like codex.
 func TestDefaultTargets_ZencoderSharesUniversalPath(t *testing.T) {
@@ -718,5 +742,51 @@ func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
 	}
 	if ToolReadsSkills("omp", normalizeTargetPath("~/.claude/skills"), "") {
 		t.Error("omp should not read ~/.claude/skills by default")
+	}
+}
+
+func TestForgeCodeHome(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".forge"},
+		{"current", []string{".forge"}, ".forge"},
+		{"legacy", []string{"forge"}, "forge"},
+		{"both", []string{".forge", "forge"}, "forge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target, _ := LookupGlobalTarget("forgecode")
+			if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+				t.Errorf("skills = %q, want %q", target.Path, want)
+			}
+			instructions, _ := LookupInstructions("forgecode", false)
+			if want := filepath.Join(home, tc.want, "AGENTS.md"); instructions.Path != want {
+				t.Errorf("instructions = %q, want %q", instructions.Path, want)
+			}
+		})
+	}
+}
+
+func TestForgeCodeExplicitHome(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	for _, dir := range []string{".forge", "forge"} {
+		if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("FORGE_CONFIG", filepath.Join(home, ".forge"))
+	if moved := movedDefault("forgecode", "~/.forge/skills", true, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
+		t.Errorf("explicit ~/.forge/skills moved to %q", moved)
 	}
 }

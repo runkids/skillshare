@@ -32,6 +32,8 @@ skillshare audit rules init                     # Create starter audit-rules.yam
 skillshare audit rules init -p                  # Create project-level rules file
 ```
 
+A rule or pattern that does not exist is refused. Checks without a rule of their own, such as `tier-interpreter`, have a fixed severity, but you can turn them off. To turn off every `content-*` finding, disable `content-integrity`; for `dataflow-taint-*` findings, disable `dataflow-taint`. `low-analyzability` cannot be turned off.
+
 ## Pattern-Level Rules
 
 You can disable or override entire pattern groups in `audit-rules.yaml`:
@@ -55,7 +57,7 @@ Pattern-level entries use `pattern` without `id`. Merge order: pattern-level rul
 
 ## Turning Off Built-in Rules {#builtin-rules}
 
-To scan with your own rules only, turn off every built-in rule:
+If you maintain your own rule set, turn off the built-in rules:
 
 ```bash
 skillshare audit rules builtin off          # Global; asks before turning them off
@@ -79,10 +81,10 @@ rules:
 - Every built-in regex rule stops running, including rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
 - The `bundled-*` configuration checks and `whitespace-padding` keep running, because they are checks in code that no `regex` can replace. Turn them off by ID with `enabled: false` if you do not want them.
 - Overrides of built-in rules (`severity`, `confidence`, `files`, `enabled`) stay in the file and apply again after `builtin on`. While the rules are off, `audit rules enable <id>` saves the entry, but the rule stays off.
-- The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. Choosing what the global file already says removes the project's key instead.
+- The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. A project file always records the choice, also when the global file says the same, so every teammate gets the same result. In the global file, `builtin on` removes the key, because on is the default.
 - Findings that analyzers produce without a rule keep coming: structural, dataflow, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
 - `audit rules reset` deletes the file and its `builtin` key.
-- Like the other `audit rules` changes, `builtin on` and `builtin off` rewrite the file, so comments in it are lost.
+- While the built-in rules are off, `audit` says so before the scan, in its Markdown report, as `summary.builtinRulesOff` in JSON and as the run property `skillshareBuiltinRulesOff` in SARIF. The dashboard's Audit page shows a note.
 
 `audit rules builtin --format json` prints the state, and `audit rules --format json` includes it under `builtin`:
 
@@ -218,9 +220,10 @@ The generated file looks like this:
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
 #
-# builtin: false turns off every rule skillshare ships, including rules added
-# by later releases; only the rules below run. Remove it or set builtin: true
-# to turn them back on with the overrides below. Analyzers are configured with
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
 # audit.enabled_analyzers in config.yaml.
 # builtin: false
 

@@ -75,7 +75,7 @@ func TestSyncAgents_MergeWithoutFileLinksKeepsLocalAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	PruneOrphanAgentLinks(tgt, src, agents, false)
+	PruneOrphanAgentLinks(tgt, src, agents, nil, false)
 
 	if readFile(t, filepath.Join(tgt, "tutor.md")) != "mine" || readFile(t, filepath.Join(tgt, "local.md")) != "local" || len(res.Skipped) != 1 {
 		t.Errorf("local agents changed; result = %+v", res)
@@ -87,7 +87,7 @@ func TestPruneOrphanAgentLinks_RemovesTrackedCopies(t *testing.T) {
 	src, tgt, agents := agentFixture(t)
 	SyncAgents(agents, src, tgt, "merge", false, false)
 
-	removed, _ := PruneOrphanAgentLinks(tgt, src, nil, false)
+	removed, _ := PruneOrphanAgentLinks(tgt, src, nil, nil, false)
 
 	if _, err := os.Stat(filepath.Join(tgt, "tutor.md")); len(removed) != 1 || !os.IsNotExist(err) {
 		t.Errorf("removed = %v, want the orphaned copy pruned", removed)
@@ -302,7 +302,7 @@ func TestSyncAgents_MergeWithoutFileLinksPreservesIdenticalLocalFile(t *testing.
 	if _, err := SyncAgents(agents, src, tgt, "merge", false, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PruneOrphanAgentLinks(tgt, src, nil, false); err != nil {
+	if _, err := PruneOrphanAgentLinks(tgt, src, nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(p); err != nil {
@@ -342,7 +342,7 @@ func TestCopyTracker_PruneOrphansContinuesAfterRemoveFailure(t *testing.T) {
 	os.Chmod(locked, 0555)
 	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
-	removed, err := tracker.pruneOrphans(nil, false)
+	removed, err := tracker.pruneOrphans(nil, nil, false)
 	if err == nil {
 		t.Error("expected an error for the locked copy")
 	}
@@ -361,7 +361,7 @@ func TestCopyTracker_PruneOrphansPreservesOwnershipOnRemoveFailure(t *testing.T)
 		t.Fatal("expected readable proc file")
 	}
 	tracker.changed = false
-	removed, err := tracker.pruneOrphans(nil, false)
+	removed, err := tracker.pruneOrphans(nil, nil, false)
 	if err == nil || !strings.Contains(err.Error(), "failed to remove orphaned copy version") {
 		t.Fatalf("expected removal error, got %v", err)
 	}
@@ -382,7 +382,7 @@ func TestCopyFallbackMissingManifestIsSyncedButUnowned(t *testing.T) {
 	if n := SyncedAgentCopies(tgt, agents); n != 1 {
 		t.Errorf("synced=%d", n)
 	}
-	PruneOrphanAgentLinks(tgt, src, nil, false)
+	PruneOrphanAgentLinks(tgt, src, nil, nil, false)
 	if got := readFile(t, filepath.Join(tgt, "tutor.md")); got != "v1" {
 		t.Fatal(got)
 	}
@@ -393,7 +393,7 @@ func TestCopyFallbackMissingManifestIsSyncedButUnowned(t *testing.T) {
 	if err != nil || extra.Synced != 0 || extra.Skipped != 1 || extra.Preserved != 1 {
 		t.Errorf("result=%+v err=%v", extra, err)
 	}
-	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, ""); status != "synced" {
+	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, nil); status != "synced" {
 		t.Errorf("status=%q", status)
 	}
 	os.Remove(filepath.Join(src, "a.md"))
@@ -459,5 +459,31 @@ func TestSyncAgents_MergeWithoutFileLinksForceTakesOverIdenticalFile(t *testing.
 	}
 	if got := readFile(t, filepath.Join(tgt, "tutor.md")); got != "v2" || len(after.Skipped) != 0 {
 		t.Errorf("after takeover the file is %q and sync reported %+v; want it updated to v2", got, after)
+	}
+}
+
+// Reading the manifest for each agent made a diff quadratic (#1437), so one
+// read must serve every agent of a target.
+func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	var agents []resource.DiscoveredResource
+	for _, name := range []string{"a.md", "b.md", "edited.md"} {
+		mustWrite(t, filepath.Join(src, name), name)
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(src, name)})
+	}
+	if _, err := SyncAgents(agents, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(tgt, "edited.md"), "my own")
+
+	defer SetFileLinksForTest(true)()
+	action := AgentCopyActions("merge", tgt)
+	if err := RemoveManifest(tgt); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"relink", "relink", "skip"} {
+		if got := action(agents[i]); got != want {
+			t.Errorf("%s = %q, want %q", agents[i].FlatName, got, want)
+		}
 	}
 }

@@ -108,7 +108,11 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		for _, c := range d.Candidates {
 			if c.Problem == "" {
 				candidates = append(candidates, c)
-				items = append(items, checklistItemData{label: c.Name, desc: c.Description + " · " + strings.Join(c.Components, ", ")})
+				desc := c.Description + " · " + strings.Join(c.Components, ", ")
+				if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
+					desc = folder.String()
+				}
+				items = append(items, checklistItemData{label: c.Name, desc: desc})
 			}
 		}
 		if len(candidates) == 0 {
@@ -217,12 +221,12 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		r.Name = choices[idx[0]].name
 	default:
 		if r.Name == "" && !r.All && r.Action != "sync" && r.Action != "check" {
-			inventory, err := s.Inventory(ctx)
+			packages, err := s.BoundPackages(ctx)
 			if err != nil {
 				return err
 			}
 			names := []string{}
-			for name := range inventory.Packages {
+			for name := range packages {
 				names = append(names, name)
 			}
 			slices.Sort(names)
@@ -250,13 +254,13 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 				return err
 			}
 		}
-		inventory, err := s.Inventory(ctx)
+		packages, err := s.BoundPackages(ctx)
 		if err != nil {
 			return err
 		}
 		targets := []string{}
 		items := []checklistItemData{}
-		for _, definition := range inventory.TargetDefinitions {
+		for _, definition := range s.TargetDefinitions() {
 			target := definition.Target
 			action := r.Action
 			if action == "unimport" {
@@ -265,7 +269,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			if !slices.Contains(definition.Operations, action) {
 				continue
 			}
-			if b, ok := inventory.Packages[r.Name].Bindings[target]; ok {
+			if b, ok := packages[r.Name].Bindings[target]; ok {
 				if r.Action == "unimport" && !slices.Contains(importedTargets, target) {
 					continue
 				}

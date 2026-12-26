@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.6 — `skillshare install` artık HTTPS üzerinden arşivlerden skill kurabiliyor: `.zip`, `.tar`, `.tar.gz` veya `.tgz` ile biten bir URL olağan skill seçiminden ve güvenlik denetiminden geçer; `check` ve `update` kurulu dosyaları yeni bir indirmeyle karşılaştırır. İmzalı bir indirme bağlantısı gibi sorgu içeren bir URL token taşıyabileceği için yönetilmeyen bir kopya olarak kurulur ve asla kaydedilmez. `data_dir` tanımlı bir Muse hesabı artık bir plugin hedefidir ve `mcp check --live` bir sunucunun araç listesinin tüm sayfalarını okur. [Install başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.9 — Bu sürüm öncelikle dosyalarınızı korur. Yedekleme başarısız olursa `sync --force` o hedefi değiştirmez; değiştireceği kuralları veya komutları önce kaydeder. `update --force` yerel commit'lerinizi korur. Komutlar artık bilmedikleri seçenekleri reddeder; yanlış yazılan `--dryrun` gerçek bir çalıştırmaya dönüşmez. Panel, genel bir MCP sunucusunu geçersiz kılan projeleri listeler. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

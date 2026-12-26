@@ -332,6 +332,8 @@ export default function AuditRulesPage() {
         <div className="ss-list">
           {groups.map(([pattern, groupRules]) => {
             const expanded = open.has(pattern);
+            // A group toggle would drop the overrides saved for when built-in rules are back on.
+            const builtinOff = rules.some((r) => r.pattern === pattern && r.builtinOff);
             return (
               <Fragment key={pattern}>
                 <div className="ss-gh !min-h-[46px]">
@@ -361,6 +363,7 @@ export default function AuditRulesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={builtinOff}
                         onClick={() => toggle.mutate({ pattern, enabled: true })}
                       >
                         {t('auditRules.pattern.enableAll')}
@@ -368,6 +371,7 @@ export default function AuditRulesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={builtinOff}
                         onClick={() => toggle.mutate({ pattern, enabled: false })}
                       >
                         {t('auditRules.pattern.disableAll')}

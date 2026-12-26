@@ -108,7 +108,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**注意：** 還原之後，target 中會是實際的檔案（而非 symlink）。請執行 `skillshare sync` 以重新建立 symlink。
+**注意：** 還原會帶回你的本機檔案和你自己建立的連結。指向已同步 skills 的連結不在備份裡，請執行 `skillshare sync` 重新建立。
 
 ---
 
@@ -179,7 +179,7 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 
 ### 取回檔案的較早版本
 
-skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
+skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置、在 dashboard 編輯器中儲存的 `config.yaml`，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
 
 ```bash
 skillshare backup files                               # 有保存版本的檔案

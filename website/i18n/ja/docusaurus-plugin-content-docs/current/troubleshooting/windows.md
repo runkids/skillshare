@@ -52,6 +52,8 @@ irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 C:\Users\YourName\AppData\Roaming\skillshare\
 ```
 
+macOS や Linux と共有する config では、パスに `/` を使う必要があります。Windows で skillshare が config を保存すると、`projects:` と `mcp.projects` にある `~` で始まるプロジェクトフォルダーと、プロジェクト config の相対パスは `/` で書き込まれ、`\` になっていたものも修正されます。`C:\work` のような絶対パスは入力したまま残ります。ダッシュボードの YAML エディターは、入力した内容をそのまま保存します。
+
 ### Target ディレクトリはどこにありますか？
 
 ```
@@ -175,7 +177,7 @@ PowerShell プロファイル（`$PROFILE`）に追加してください。
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

@@ -221,7 +221,7 @@ func knownBundledEvent(name string) bool {
 
 // Keep this supported-schema table local: importing hooks creates a test cycle
 // through config -> install -> audit. New/unknown events remain coverage gaps.
-const bundledEvents = "|SessionStart||Setup||UserPromptSubmit||UserPromptExpansion||PreToolUse||PermissionRequest||PermissionDenied||PostToolUse||PostToolUseFailure||PostToolBatch||Notification||MessageDisplay||SubagentStart||SubagentStop||TaskCreated||TaskCompleted||Stop||StopFailure||TeammateIdle||InstructionsLoaded||ConfigChange||CwdChanged||DirectoryAdded||FileChanged||WorktreeCreate||WorktreeRemove||PreCompact||PostCompact||PreModelSwitch||PostModelSwitch||Elicitation||ElicitationResult||SessionEnd|"
+const bundledEvents = "|SessionStart||Setup||UserPromptSubmit||UserPromptExpansion||PreToolUse||PermissionRequest||PermissionDenied||PostToolUse||PostToolUseFailure||PostToolBatch||Notification||MessageDisplay||SubagentStart||SubagentStop||TaskCreated||TaskCompleted||Stop||StopFailure||Interrupt||TeammateIdle||InstructionsLoaded||ConfigChange||CwdChanged||DirectoryAdded||FileChanged||WorktreeCreate||WorktreeRemove||PreCompact||PostCompact||PreModelSwitch||PostModelSwitch||Elicitation||ElicitationResult||SessionEnd|"
 
 func hasField(obj map[string]any, key string) bool { _, ok := obj[key]; return ok }
 

@@ -45,6 +45,9 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 			}
 			return &candidate, fmt.Errorf("Updated source no longer provides a compatible native plugin")
 		}
+		if folder := candidate.TargetInfo[agent].GitSubdir; folder != nil {
+			return &candidate, folder.changedSource(name)
+		}
 		return &candidate, nil
 	}
 	return nil, fmt.Errorf("plugin %s no longer exists in source", name)
@@ -212,7 +215,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		if h, ok := hosts[target]; ok {
 			return h
 		}
-		h := s.sharedHost(ctx, target)
+		// The plugins of a check share one read, so it covers every package. Any other request
+		// looks up only the packages it names.
+		var names []string
+		if s.reads.hosts == nil {
+			names = slices.Clone(r.Names)
+			if r.Name != "" {
+				names = append(names, r.Name)
+			}
+		}
+		ids := d.boundIDs(target, names...)
+		if r.Action == "import" && r.From == target {
+			ids = append(ids, r.Plugin)
+		}
+		h := s.sharedHost(ctx, target, ids)
 		hosts[target] = h
 		return h
 	}
@@ -233,7 +249,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	}
 	// ownMarket reports whether the marketplace Skillshare registered for b is still in place.
 	ownMarket := func(target string, b Binding) bool {
-		_, market, _ := strings.Cut(b.ID, "@")
+		market := marketOf(b.ID)
 		return marketplaceAgent(s.agentOf(target)) && b.Source != "" && slices.Contains(host(target).ManagedMarketplaces, market)
 	}
 	// mayOwnMarket also covers an Agent whose marketplace list could not be read, so a removal
@@ -364,13 +380,22 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			if name == "" {
 				name = c.Name
 			}
+			folder := c.TargetInfo["claude"].GitSubdir
+			catalog := discovered
+			// Keep the catalog when other Agents have their own distributions.
+			if folder != nil && c.Problem == "" && len(addTargets) == 0 && len(c.Targets) == 1 {
+				catalog, c, err = s.subdirPackage(ctx, *folder, c.Name)
+				if err != nil {
+					return nil, err
+				}
+			}
 			pack, exists := d.packages[name]
 			// The recorded source is where Agents are bound from later. It does not stop one Agent
 			// from using another distribution under the same name.
-			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef)
+			otherSource := pack.Source != "" && (pack.Source != catalog.Source || pack.Plugin != c.Name || pack.SourceRef != catalog.SourceRef)
 			if len(addTargets) == 0 {
 				// Only record the package; Agents are bound later from the same source.
-				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
+				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: catalog.Source, SourceRef: catalog.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
 				if slices.Contains(c.Targets, "codex") {
 					change.Logo = c.TargetInfo["codex"].Logo
 				}
@@ -391,6 +416,17 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 			for _, target := range slices.Compact(slices.Sorted(slices.Values(addTargets))) {
 				agent := s.agentOf(target)
+				discovered, c := catalog, c
+				fromFolder := agent == "claude" && folder != nil && c.Problem == ""
+				if fromFolder {
+					if r.reconciling {
+						return nil, folder.changedSource(c.Name)
+					}
+					discovered, c, err = s.subdirPackage(ctx, *folder, c.Name)
+					if err != nil {
+						return nil, err
+					}
+				}
 				// Name the plugin so native marketplace lists show what Skillshare added.
 				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
@@ -448,6 +484,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					} else {
 						change.Action = "blocked"
 						change.Message = "Package already has a different binding for this target; choose another name or remove it first."
+						if fromFolder && old.ID != b.ID {
+							change = claudeIDChange(change, old.ID)
+						}
 					}
 				}
 				if len(r.Plugins) != 0 && otherSource {
@@ -464,6 +503,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					if agent == "herdr-app" {
 						change.Message = "A Herdr mod or launcher named " + change.ID + " already exists and is not managed by Skillshare; move it aside before adding"
 						change.MessageKey, change.MessageArgs = "plugins.note.herdrIdentityInUse", map[string]string{"id": change.ID}
+					}
+				}
+				if fromFolder {
+					if len(catalog.Candidates[idx].Targets) > 1 {
+						change.catalog = &declaration{Source: catalog.Source, SourceRef: catalog.SourceRef, Plugin: c.Name, Entry: r.Entry}
+					}
+					if change.Message == "" {
+						change.Message = folder.String()
 					}
 				}
 				appendChange(change)
@@ -524,7 +571,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			if !nativeShareAgent(s.agentOf(r.From)) {
 				return nil, fmt.Errorf("--share is only supported for Claude and Codex plugins")
 			}
-			_, market, _ := strings.Cut(installed.ID, "@")
+			market := marketOf(installed.ID)
 			var err error
 			if share, err = s.sharedMarketplace(ctx, r.From, market); err != nil {
 				return nil, err
@@ -1049,7 +1096,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// An import receipt is not a reviewed reinstall source. Report a missing
 	// marketplace before directing the user to repair it in the native client.
 	if c.Binding.Source == "" && marketplaceAgent(agent) && (c.Action == "install" || c.Action == "update") && h.Marketplaces != nil {
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		if _, ok := h.Marketplaces[market]; !ok && c.Binding.Native != "" && c.Action == "install" {
 			// A declared native ID adds its marketplace first, when it names one.
 			if c.nativeMarket == "" {
@@ -1061,9 +1108,14 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	}
 	// Claude reads a skill folder that has a plugin manifest as <name>@skills-dir, and loads
 	// only one plugin per name.
-	if c.Action == "install" && agent == "claude" && c.Message == "" {
+	if c.Action == "install" && agent == "claude" && c.MessageKey == "" {
 		name, _, _ := strings.Cut(c.ID, "@")
+		// Check after native adoption, including later installs from a recorded folder or sync.
+		folder := strings.HasPrefix(c.Binding.Source, "https://github.com/") && strings.Contains(c.Binding.Source, "/tree/HEAD/")
 		for _, item := range h.Installed {
+			if folder && item.ID != c.ID && item.ID != name+"@skills-dir" && strings.HasPrefix(item.ID, name+"@") {
+				return claudeIDChange(c, item.ID)
+			}
 			if item.ID == name+"@skills-dir" {
 				c.Message = fmt.Sprintf("Claude's skills folder also has a %s plugin; Claude will load this plugin and skip that copy until one of them is renamed or removed.", name)
 				c.MessageKey, c.MessageArgs = "plugins.note.skillsDirClash", map[string]string{"name": name}
@@ -1131,7 +1183,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if c.Action == "update" && agent == "codex" && c.Binding.Source == "" {
 		// An imported plugin comes from a Codex marketplace, which Codex upgrades together
 		// with every plugin installed from it, as it also does when it starts.
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		help, err := s.run(ctx, c.Target, "plugin", "marketplace", "--help")
 		if err != nil || !strings.Contains(string(help), "upgrade") {
 			skip("plugins.skip.codexNoUpgrade", "Installed Codex cannot upgrade marketplaces; update the plugin in Codex.", nil)
@@ -1249,6 +1301,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()
+		c.MessageKey, c.MessageArgs = ErrorKey(candidateErr)
 		return c, nil
 	}
 

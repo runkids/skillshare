@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	gosync "sync"
+	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
@@ -213,36 +214,54 @@ func noMatchMessage(resourceLabel string, opts listOptions) string {
 	}
 }
 
+// compareInstalledAt orders entries by install timestamp, keeping entries with
+// no install date last. It compares full timestamps when both entries have them
+// and falls back to the formatted date string otherwise (e.g. direct struct literals).
+func compareInstalledAt(a, b skillEntry) int {
+	aEmpty := a.InstalledAt == "" && a.installedAtTime.IsZero()
+	bEmpty := b.InstalledAt == "" && b.installedAtTime.IsZero()
+	if aEmpty && bEmpty {
+		return 0
+	}
+	if aEmpty {
+		return 1
+	}
+	if bEmpty {
+		return -1
+	}
+	if !a.installedAtTime.IsZero() && !b.installedAtTime.IsZero() {
+		if a.installedAtTime.Before(b.installedAtTime) {
+			return -1
+		}
+		if a.installedAtTime.After(b.installedAtTime) {
+			return 1
+		}
+		return 0
+	}
+	if a.InstalledAt < b.InstalledAt {
+		return -1
+	}
+	if a.InstalledAt > b.InstalledAt {
+		return 1
+	}
+	return 0
+}
+
 // sortSkillEntries sorts skills by the given criteria.
 func sortSkillEntries(skills []skillEntry, sortBy string) {
 	switch sortBy {
 	case "newest":
 		sort.SliceStable(skills, func(i, j int) bool {
-			a, b := skills[i].InstalledAt, skills[j].InstalledAt
-			if a == "" && b == "" {
-				return false
+			aEmpty := skills[i].InstalledAt == "" && skills[i].installedAtTime.IsZero()
+			bEmpty := skills[j].InstalledAt == "" && skills[j].installedAtTime.IsZero()
+			if aEmpty || bEmpty {
+				return compareInstalledAt(skills[i], skills[j]) < 0
 			}
-			if a == "" {
-				return false // empty dates go last
-			}
-			if b == "" {
-				return true
-			}
-			return a > b // descending
+			return compareInstalledAt(skills[i], skills[j]) > 0 // descending
 		})
 	case "oldest":
 		sort.SliceStable(skills, func(i, j int) bool {
-			a, b := skills[i].InstalledAt, skills[j].InstalledAt
-			if a == "" && b == "" {
-				return false
-			}
-			if a == "" {
-				return false // empty dates go last
-			}
-			if b == "" {
-				return true
-			}
-			return a < b // ascending
+			return compareInstalledAt(skills[i], skills[j]) < 0 // ascending
 		})
 	default: // "name" or empty — group by top-level bucket, then by RelPath
 		sort.SliceStable(skills, func(i, j int) bool {
@@ -293,6 +312,7 @@ func buildSkillEntries(discovered []sync.DiscoveredSkill) []skillEntry {
 			skills[i].Type = entry.Type
 			if !entry.InstalledAt.IsZero() {
 				skills[i].InstalledAt = entry.InstalledAt.Format("2006-01-02")
+				skills[i].installedAtTime = entry.InstalledAt
 			}
 			skills[i].Branch = entry.Branch
 		}
@@ -309,10 +329,9 @@ func buildSkillEntries(discovered []sync.DiscoveredSkill) []skillEntry {
 			}
 			sourceDir := strings.TrimSuffix(d.SourcePath, d.RelPath)
 			repoPath := filepath.Join(sourceDir, skills[i].RepoName)
-			if branch, err := git.GetCurrentBranch(repoPath); err == nil {
-				repoBranchCache[skills[i].RepoName] = branch
-				skills[i].Branch = branch
-			}
+			branch, _ := git.GetCurrentBranch(repoPath) // "" is cached too: a repo Git cannot read fails for every skill
+			repoBranchCache[skills[i].RepoName] = branch
+			skills[i].Branch = branch
 		}
 	}
 
@@ -333,6 +352,7 @@ func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
 
 	store := install.LoadMetadataOrNew(agentsSource)
 
+	repoURLs := make(map[string]string) // origin of each tracked repo, read once
 	entries := make([]skillEntry, len(discovered))
 	for i, d := range discovered {
 		entries[i] = skillEntry{
@@ -355,10 +375,15 @@ func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
 			entries[i].Type = entry.Type
 			if !entry.InstalledAt.IsZero() {
 				entries[i].InstalledAt = entry.InstalledAt.Format("2006-01-02")
+				entries[i].installedAtTime = entry.InstalledAt
 			}
 		} else if d.RepoRelPath != "" {
-			repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
-			if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
+			repoURL, seen := repoURLs[d.RepoRelPath]
+			if !seen {
+				repoURL, _ = git.GetRemoteURL(filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath)))
+				repoURLs[d.RepoRelPath] = repoURL
+			}
+			if repoURL != "" {
 				entries[i].Source = repoURL
 				entries[i].Type = "git"
 			}
@@ -519,8 +544,9 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 	// Parallel git status checks
 	const maxDirtyWorkers = 8
 	type repoStatus struct {
-		dirty bool
-		err   error
+		dirty  bool
+		behind int
+		err    error
 	}
 	results := make([]repoStatus, len(trackedRepos))
 	sem := make(chan struct{}, maxDirtyWorkers)
@@ -534,7 +560,11 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 			defer func() { <-sem }()
 			repoPath := filepath.Join(sourcePath, name)
 			dirty, err := git.IsDirty(repoPath)
-			results[idx] = repoStatus{dirty: dirty, err: err}
+			behind := 0
+			if err == nil {
+				behind = git.BehindCount(repoPath)
+			}
+			results[idx] = repoStatus{dirty: dirty, behind: behind, err: err}
 		}(i, repoName)
 	}
 	wg.Wait()
@@ -544,13 +574,19 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 	for i, repoName := range trackedRepos {
 		c := counts[repoName]
 		skills := ui.DimText(" · " + sourceSkillCountText(c.Skills, c.Variants))
-		if err := results[i].err; err != nil {
+		st := results[i]
+		switch {
+		case st.err != nil:
 			ui.Row(ui.MarkWarn, repoName, "git status unknown"+skills, width)
-			ui.Note((&gitStatusError{err: err}).Error())
-		} else if results[i].dirty {
+			ui.Note((&gitStatusError{err: st.err}).Error())
+		case st.dirty && st.behind > 0:
+			ui.Row(ui.MarkWarn, repoName, "has changes · "+plural(st.behind, "commit")+" behind"+skills, width)
+		case st.dirty:
 			ui.Row(ui.MarkWarn, repoName, "has changes"+skills, width)
-		} else {
-			ui.Row(ui.MarkOK, repoName, "up to date"+skills, width)
+		case st.behind > 0:
+			ui.Row(ui.MarkWarn, repoName, plural(st.behind, "commit")+" behind"+skills, width)
+		default:
+			ui.Row(ui.MarkOK, repoName, "clean"+skills, width)
 		}
 	}
 }
@@ -769,9 +805,10 @@ func printSkillList(l skillList) {
 	}
 	tracked, remote := 0, 0
 	for _, e := range l.entries {
-		if e.RepoName != "" {
+		switch skillTypeCategory(e) {
+		case "tracked":
 			tracked++
-		} else if e.Source != "" {
+		case "remote":
 			remote++
 		}
 	}
@@ -807,16 +844,17 @@ func printListEmpty(label string, kind resourceKindFilter, project bool) {
 }
 
 type skillEntry struct {
-	Name        string
-	Kind        string // "skill" or "agent"
-	Source      string
-	Type        string
-	InstalledAt string
-	IsNested    bool
-	RepoName    string
-	RelPath     string
-	Disabled    bool
-	Branch      string
+	Name            string
+	Kind            string // "skill" or "agent"
+	Source          string
+	Type            string
+	InstalledAt     string
+	installedAtTime time.Time
+	IsNested        bool
+	RepoName        string
+	RelPath         string
+	Disabled        bool
+	Branch          string
 }
 
 // skillJSON is the JSON representation for --json output.

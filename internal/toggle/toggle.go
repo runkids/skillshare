@@ -9,6 +9,7 @@ package toggle
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -54,14 +55,27 @@ type Set struct {
 	src       Source
 	agents    []resource.DiscoveredResource
 	byRelPath map[string]Item
-	byFlat    map[string]Item   // skills
-	byBase    map[string][]Item // by folder (skills) or file (agents) name, in discovery order
+	byFlat    map[string]Item     // skills
+	byBase    map[string][]Item   // by folder (skills) or file (agents) name, in discovery order
+	byPart    map[string][]string // relPaths by each name in them
+}
+
+func (s *Set) add(it Item) {
+	s.byRelPath[it.RelPath] = it
+	parts := strings.Split(it.RelPath, "/")
+	base := parts[len(parts)-1]
+	s.byBase[base] = append(s.byBase[base], it)
+	for i, part := range parts {
+		if !slices.Contains(parts[:i], part) {
+			s.byPart[part] = append(s.byPart[part], it.RelPath)
+		}
+	}
 }
 
 // Discover lists every skill (or agent) in src with the discovery sync and the
 // dashboard use, including agents inside folders .agentignore ignores.
 func (src Source) Discover() (*Set, error) {
-	s := &Set{src: src, byRelPath: map[string]Item{}, byBase: map[string][]Item{}}
+	s := &Set{src: src, byRelPath: map[string]Item{}, byBase: map[string][]Item{}, byPart: map[string][]string{}}
 	if src.Agent {
 		found, err := resource.AgentKind{}.DiscoverAll(src.Root)
 		if err != nil {
@@ -69,10 +83,7 @@ func (src Source) Discover() (*Set, error) {
 		}
 		s.agents = found
 		for _, d := range found {
-			it := Item{RelPath: d.RelPath, Disabled: d.Disabled}
-			s.byRelPath[d.RelPath] = it
-			base := path.Base(d.RelPath)
-			s.byBase[base] = append(s.byBase[base], it)
+			s.add(Item{RelPath: d.RelPath, Disabled: d.Disabled})
 		}
 		return s, nil
 	}
@@ -83,10 +94,8 @@ func (src Source) Discover() (*Set, error) {
 	s.byFlat = map[string]Item{}
 	for _, d := range found {
 		it := Item{RelPath: d.RelPath, Disabled: d.Disabled, Repo: d.RepoRelPath}
-		s.byRelPath[d.RelPath] = it
+		s.add(it)
 		s.byFlat[d.FlatName] = it
-		base := path.Base(d.RelPath)
-		s.byBase[base] = append(s.byBase[base], it)
 	}
 	return s, nil
 }
@@ -134,17 +143,20 @@ func (s *Set) MatchingPaths(rule string) []string {
 }
 
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
-// for arg, and the items arg names. A glob names no item and is written as
-// typed. A name is written as typed when that line matches the items it names;
+// for arg, and the items arg names. A glob or a folder names no item and is
+// written as typed; enable also removes the "/" form of a folder. A name is written as typed when that line matches the items it names;
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
 // Enable also removes each item's relPath line, which the TUI and dashboard
-// write, in both forms: `move` keeps the "/" of a line it renames, so a
-// top-level item disabled as "/tdd" and then moved is disabled as "/new/tdd".
+// write, in both forms: `move` keeps the "/" of a line it renames, and adds
+// one to a path that it moves to the top level.
 func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
+		if enable && !strings.HasPrefix(arg, "/") && !strings.ContainsAny(arg, "*?[!") {
+			return []string{arg, "/" + arg}, nil
+		}
 		return []string{arg}, nil
 	}
 	line := arg
@@ -189,9 +201,15 @@ func (s *Set) ItemLines(relPaths []string, enable bool) []string {
 		return lines
 	}
 	lines := slices.Clone(relPaths)
+	selected := make(map[string]bool, len(relPaths))
+	for _, relPath := range relPaths {
+		selected[relPath] = true
+	}
+	named := maps.Clone(selected) // names already in lines
 	for _, relPath := range relPaths {
 		lines = append(lines, "/"+relPath)
-		if base := path.Base(relPath); !slices.Contains(lines, base) && !s.nameMatchesOthers(base, relPaths) {
+		if base := path.Base(relPath); !named[base] && !s.nameMatchesOthers(base, selected) {
+			named[base] = true
 			lines = append(lines, base)
 		}
 	}
@@ -203,7 +221,7 @@ func (s *Set) ItemLines(relPaths []string, enable bool) []string {
 // also a folder in another item's path, such as one skill installed both at the
 // top level and into a group, gets a leading "/".
 func (s *Set) line(relPath string) string {
-	if !strings.Contains(relPath, "/") && s.nameMatchesOthers(relPath, []string{relPath}) {
+	if !strings.Contains(relPath, "/") && s.nameMatchesOthers(relPath, map[string]bool{relPath: true}) {
 		return "/" + relPath
 	}
 	return relPath
@@ -211,18 +229,22 @@ func (s *Set) line(relPath string) string {
 
 // nameMatchesOthers reports whether a line of name matches the path of an
 // item not in relPaths.
-func (s *Set) nameMatchesOthers(name string, relPaths []string) bool {
-	for rel := range s.byRelPath {
-		if !slices.Contains(relPaths, rel) && slices.Contains(strings.Split(rel, "/"), name) {
-			return true
-		}
-	}
-	return false
+func (s *Set) nameMatchesOthers(name string, relPaths map[string]bool) bool {
+	return slices.ContainsFunc(s.byPart[name], func(rel string) bool { return !relPaths[rel] })
 }
 
 // lineNames reports whether line, as a plain name, path or anchored path, names it.
 func lineNames(it Item, line string) bool {
-	return it.RelPath == line || "/"+it.RelPath == line || path.Base(it.RelPath) == line
+	return slices.Contains(namingLines(it.RelPath), line)
+}
+
+// namingLines returns every line that names the item at relPath, each once.
+func namingLines(relPath string) []string {
+	lines := []string{relPath, "/" + relPath}
+	if base := path.Base(relPath); base != relPath {
+		lines = append(lines, base)
+	}
+	return lines
 }
 
 // Outcome is what a toggle did for one item.
@@ -243,28 +265,22 @@ type Result struct {
 // A line it added that disables none of the items it names, because a "!" rule
 // keeps them enabled, is removed again.
 func (src Source) Apply(enable bool, lines, relPaths []string) (Result, error) {
-	changed := map[string]bool{}
-	for _, line := range lines {
-		var ok bool
-		var err error
-		if enable {
-			ok, err = skillignore.RemovePattern(src.IgnorePath(), line)
-		} else {
-			ok, err = skillignore.AddPattern(src.IgnorePath(), line)
-		}
-		if err != nil {
-			return Result{Changed: changed}, fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
-		}
-		if ok {
-			changed[line] = true
-		}
+	write := skillignore.AddPatterns
+	if enable {
+		write = skillignore.RemovePatterns
 	}
+	changed := map[string]bool{}
+	written, err := write(src.IgnorePath(), lines)
+	if err != nil {
+		return Result{Changed: changed}, fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
+	}
+	maps.Copy(changed, written)
 	after, err := src.Discover()
 	if err != nil {
 		return Result{Changed: changed}, err
 	}
-	return after.result(enable, lines, relPaths, changed, func(line string) error {
-		if _, err := skillignore.RemovePattern(src.IgnorePath(), line); err != nil {
+	return after.result(enable, lines, relPaths, changed, func(lines []string) error {
+		if _, err := skillignore.RemovePatterns(src.IgnorePath(), lines); err != nil {
 			return fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
 		}
 		return nil
@@ -277,12 +293,13 @@ func (src Source) Apply(enable bool, lines, relPaths []string) (Result, error) {
 func (src Source) Preview(set *Set, enable bool, lines, relPaths []string) Result {
 	data, _ := os.ReadFile(src.IgnorePath())
 	content := strings.Split(string(data), "\n")
-	has := func(line string) bool {
-		return slices.ContainsFunc(content, func(l string) bool { return strings.TrimRight(l, " \t\r") == line })
+	present := make(map[string]bool, len(content))
+	for _, l := range content {
+		present[strings.TrimRight(l, " \t\r")] = true
 	}
 	changed := map[string]bool{}
 	for _, line := range lines {
-		if changed[line] || has(line) != enable {
+		if changed[line] || present[line] != enable {
 			continue
 		}
 		changed[line] = true
@@ -330,49 +347,53 @@ func (src Source) ignored(m *skillignore.Matcher, it Item) bool {
 // result finishes Apply and Preview once s holds each item's state after the
 // lines changed. A line disable added that disables none of the items it names
 // is taken back, through undo when it was written.
-func (s *Set) result(enable bool, lines, relPaths []string, changed map[string]bool, undo func(line string) error) (Result, error) {
+func (s *Set) result(enable bool, lines, relPaths []string, changed map[string]bool, undo func(lines []string) error) (Result, error) {
 	res := Result{Changed: changed}
 	blocked := make(map[string]string, len(relPaths))
 	for _, rel := range relPaths {
 		blocked[rel] = s.blocked(rel, enable)
 	}
 	if !enable {
-		for _, line := range lines {
-			if res.Changed[line] && disablesNone(line, relPaths, blocked) {
-				if undo != nil {
-					if err := undo(line); err != nil {
-						return res, err
-					}
-				}
-				delete(res.Changed, line)
+		works := map[string]bool{} // by line: whether an item it names is disabled now
+		for _, rel := range relPaths {
+			for _, line := range namingLines(rel) {
+				works[line] = works[line] || blocked[rel] == ""
 			}
+		}
+		var useless []string
+		for line := range res.Changed {
+			if ok, names := works[line]; names && !ok {
+				useless = append(useless, line)
+			}
+		}
+		if len(useless) > 0 && undo != nil {
+			if err := undo(useless); err != nil {
+				return res, err
+			}
+		}
+		for _, line := range useless {
+			delete(res.Changed, line)
+		}
+	}
+	at := map[string][]int{} // where each changed line is in lines
+	for i, line := range lines {
+		if res.Changed[line] {
+			at[line] = append(at[line], i)
 		}
 	}
 	for _, rel := range relPaths {
 		out := Outcome{RelPath: rel, Blocked: blocked[rel]}
-		for _, line := range lines {
-			if res.Changed[line] && lineNames(Item{RelPath: rel}, line) {
-				out.Lines = append(out.Lines, line)
-			}
+		var found []int
+		for _, line := range namingLines(rel) {
+			found = append(found, at[line]...)
+		}
+		slices.Sort(found)
+		for _, i := range found {
+			out.Lines = append(out.Lines, lines[i])
 		}
 		res.Items = append(res.Items, out)
 	}
 	return res, nil
-}
-
-// disablesNone reports whether line names at least one of relPaths and every
-// item it names is still enabled.
-func disablesNone(line string, relPaths []string, blocked map[string]string) bool {
-	named := false
-	for _, rel := range relPaths {
-		if lineNames(Item{RelPath: rel}, line) {
-			if blocked[rel] == "" {
-				return false
-			}
-			named = true
-		}
-	}
-	return named
 }
 
 // blocked explains why the item at relPath is not in the requested state, or

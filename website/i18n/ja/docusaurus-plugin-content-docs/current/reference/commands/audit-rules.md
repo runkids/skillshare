@@ -31,6 +31,8 @@ skillshare audit rules init                     # スターター用の audit-ru
 skillshare audit rules init -p                  # project レベルのルールファイルを作成
 ```
 
+存在しないルールやパターンは拒否されます。`tier-interpreter` のように専用のルールを持たないチェックの重大度は固定ですが、無効にすることはできます。`content-*` の finding をすべて無効にするには `content-integrity` を、`dataflow-taint-*` の finding には `dataflow-taint` を無効にします。`low-analyzability` は無効にできません。
+
 ## パターン単位のルール
 
 `audit-rules.yaml` で、パターングループ全体を無効化またはオーバーライドできます。
@@ -54,7 +56,7 @@ rules:
 
 ## Built-in ルールをオフにする {#builtin-rules}
 
-独自のルールだけでスキャンするには、すべての built-in ルールをオフにします:
+独自のルールセットを管理している場合は、built-in ルールをオフにできます:
 
 ```bash
 skillshare audit rules builtin off          # グローバル。オフにする前に確認する
@@ -75,12 +77,13 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- skillshare に同梱されたすべてのルールが停止します。`bundled-*` チェックや、今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
+- すべての built-in の regex ルールが停止します。今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
+- `bundled-*` の設定チェックと `whitespace-padding` は、`regex` では置き換えられないコード内のチェックのため、引き続き実行されます。不要な場合は ID ごとに `enabled: false` でオフにします。
 - built-in ルールへの上書き（`severity`、`confidence`、`files`、`enabled`）はファイルに残り、`builtin on` の後に再び適用されます。オフの間、`audit rules enable <id>` はエントリを保存しますが、ルールはオフのままです。
-- `builtin` を設定した最も内側のファイルが優先されるため、プロジェクトのファイルがグローバルのファイルを上書きします。グローバルのファイルでオフにしているプロジェクトで `builtin on` を実行すると、プロジェクトのファイルに `builtin: true` が書き込まれます。グローバルと同じ選択をすると、プロジェクトのキーは削除されます。
+- `builtin` を設定した最も内側のファイルが優先されるため、プロジェクトのファイルがグローバルのファイルを上書きします。グローバルのファイルでオフにしているプロジェクトで `builtin on` を実行すると、プロジェクトのファイルに `builtin: true` が書き込まれます。プロジェクトのファイルには、グローバルと同じ選択でも常に記録されるため、チーム全員が同じ結果になります。グローバルのファイルでは、オンが既定値のため `builtin on` はキーを削除します。
 - ルールを使わずに analyzer が生成する検出結果は引き続き報告されます: 構造、dataflow、tier、cross-skill、ヘッダー、analyzability、integrity、metadata の検出結果です。analyzer は [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) で選ぶか、その ID を無効にします。
 - `audit rules reset` はファイルとその `builtin` キーを削除します。
-- 他の `audit rules` の変更と同じく、`builtin on` と `builtin off` はファイルを書き直すため、ファイル内のコメントは失われます。
+- built-in ルールがオフの間、`audit` はスキャン前と Markdown レポートでそのことを示し、JSON では `summary.builtinRulesOff`、SARIF では run プロパティ `skillshareBuiltinRulesOff` として出力します。ダッシュボードの Audit ページにも注記が表示されます。
 
 `audit rules builtin --format json` は状態を出力し、`audit rules --format json` は同じ内容を `builtin` に含めます:
 
@@ -88,7 +91,7 @@ rules:
 |-------|-------------|
 | `enabled` | built-in ルールがオフの間は `false` |
 | `source` | `default`、`global`、`project`: 決定したファイル |
-| `count` | built-in ルールの数 |
+| `count` | スイッチでオフになる built-in ルールの数 |
 
 スイッチでオフになった各ルールには `"builtinOff": true` が付きます。`--format json` でオフにするには `--yes` が必要です。端末がない場合、`off` は標準入力から回答を読み取り、回答がなければ何も変更せずに取り消します。ダッシュボードでは、Audit Rules ページの **組み込みルール** スイッチが同じ操作を行い、オフにする前に確認します。
 
@@ -216,9 +219,10 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
 #
-# builtin: false turns off every rule skillshare ships, including rules added
-# by later releases; only the rules below run. Remove it or set builtin: true
-# to turn them back on with the overrides below. Analyzers are configured with
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
 # audit.enabled_analyzers in config.yaml.
 # builtin: false
 

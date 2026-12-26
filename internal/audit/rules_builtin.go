@@ -128,43 +128,34 @@ func BuiltinRulesFor(projectRoot string) (BuiltinRulesState, error) {
 }
 
 // SetBuiltinRulesFor turns the built-in rules on or off in the audit-rules.yaml
-// of the mode (global for an empty projectRoot) and returns the new state. The
-// file keeps its rules and records `builtin` only where it differs from what
-// the outer layers decide (on for the global file, the global choice for a
-// project file), so turning the rules back on in a project returns it to the
-// global choice. It writes only when the key changes and resets the cached
-// rules after a write. Like the other rule edits, a rewrite drops comments.
+// of the mode (global for an empty projectRoot) and returns the new state. A
+// project file always records the choice: the file is shared with a team, whose
+// members may have other global settings. The global file records only off,
+// since on is the default. It writes only when the key changes and resets the
+// cached rules after a write.
 func SetBuiltinRulesFor(projectRoot string, enabled bool) (BuiltinRulesState, error) {
 	global, project, err := loadRuleLayers(projectRoot)
 	if err != nil {
 		return BuiltinRulesState{}, err
 	}
-	path, file, inherited := globalAuditRulesPath(), global, true
+	path, layer, want := globalAuditRulesPath(), &global, &enabled
 	if projectRoot != "" {
-		path, file, inherited = ProjectAuditRulesPath(projectRoot), project, builtinState(global, nil).Enabled
+		path, layer = ProjectAuditRulesPath(projectRoot), &project
+	} else if enabled {
+		want = nil
 	}
 
-	var want *bool
-	if enabled != inherited {
-		want = &enabled
+	file := *layer
+	if file == nil {
+		file = &rulesFile{}
 	}
-	var have *bool
-	if file != nil {
-		have = file.Builtin
-	}
-	if (have == nil) != (want == nil) || (have != nil && *have != *want) {
-		if file == nil {
-			file = &rulesFile{}
-		}
+	if !equalBool(file.Builtin, want) {
 		file.Builtin = want
 		if err := writeRulesFile(path, file); err != nil {
 			return BuiltinRulesState{}, err
 		}
+		*layer = file
 		ResetGlobalCache()
 	}
-
-	if projectRoot != "" {
-		return builtinState(global, file), nil
-	}
-	return builtinState(file, nil), nil
+	return builtinState(global, project), nil
 }

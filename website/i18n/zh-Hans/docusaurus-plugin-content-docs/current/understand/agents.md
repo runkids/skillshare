@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除。
+孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除，除非其 [Source 文件夹是空的](/docs/reference/targets/configuration#empty-source-folders)。
 
 ### 使用 extension 转换 Agent {#extensions}
 
@@ -164,7 +164,7 @@ targets:
 - `extension` 隐含 `copy` mode。同时设置 `mode: merge` 或 `mode: symlink` 会报错。
 - Extension 与 extras 使用的是同一套：裸名称会解析到 `~/.config/skillshare/extensions/` 下（project mode 下为 `.skillshare/extensions/`），路径则会被直接使用。脚本约定参见 [Extension 转换](/docs/reference/commands/extras#extension-transforms)。
 - 当 extension 改变了文件扩展名时，孤立清理会跟随新的名称——一旦 target 得到了 `tutor.toml`，遗留的 `tutor.md` 副本就会被移除。
-- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。
+- 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。记录在 `.skillshare-manifest.json` 中的先前转换结果，以及 merge 模式留下的指向 agents source 的链接会被删除。其他文件会保留，例如你自己编写或修改过的文件，或由不做记录的旧版本生成的转换结果。
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
 
@@ -193,7 +193,8 @@ skillshare collect -p agents --json
 
 - 默认会跳过已存在的 source agents
 - 使用 `--force` 覆盖已存在的 source agents
-- `--json` 隐含 `--force`,并跳过确认提示
+- `--json` 跳过确认提示；source 中已存在的 agent 仍需 `--force` 才能覆盖
+- 在 `.agentignore` 或 `.agentignore.local` 中[已禁用](#agentignore)的 agents 不会被 collect，即使使用 `--force`
 - 设置了 agent [extension](#extensions) 的 target 保存的是转换后的文件，因此永远不会被 collect：使用 `--all` 会跳过它们，指定它们的名称则会报错
 
 ---
@@ -251,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 命令
 
-大多数命令接受 `agents` 位置参数或 `--kind agent` 标志,以将范围限定为 agents:
+要将范围限定为 agents,大多数命令接受 `agents` 位置参数;`install`、`enable` 和 `disable` 使用 `--kind agent`:
 
 | 命令 | 示例 | 作用 |
 |---------|---------|--------------|

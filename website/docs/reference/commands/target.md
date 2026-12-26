@@ -86,15 +86,20 @@ Remove a target and restore its skills to regular directories.
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # The source folder is gone for good
 ```
 
 **What happens:**
 1. Creates backup of target
 2. Detects sync mode:
-   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory
+   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory.
    - **Merge mode:** Removes only symlinks pointing to source (by path prefix), copies each skill back as real files. Local (non-symlink) skills are preserved.
    - **Copy mode:** Removes `.skillshare-manifest.json`. Managed copies and local skills are preserved as regular directories.
 3. Removes target from config
+
+If a skill can't be copied in step 2, the links and the target stay, and the command exits with an error. `--all` still removes the targets without a failure.
+
+If the source folder, or a folder in it such as one you added with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. A target that links to it keeps its links and its settings, and the command exits with an error. Make the source available again, or add `--force` to remove the links and the target without copying those skills. In symlink mode, the empty source folder of a new project, whose `config.yaml` lists no skills, only means that it has no skills yet, so the target is removed.
 
 If another target writes to the same skills folder, such as `codex` and `universal` in `~/.agents/skills`, step 2 is skipped: the skills stay linked for that target, and only the removed one leaves the config.
 
@@ -291,7 +296,8 @@ Turning skills off saves `skills.enabled: false` in the config, then cleans the 
     Agents, MCP servers and instructions are still managed
   ```
 
-- **Shared folder:** if an enabled target writes to the same folder, nothing is removed.
+- **Linked folder:** if the skills folder is your own symlink to another directory, the symlink stays and the links into the source are removed from that directory.
+- **Shared folder:** if an enabled target writes to the same folder, directly or through a symlink, nothing is removed.
 
 From then on, `sync`, `diff`, `status` and `doctor` skip the target's skills; `status` and `sync` show it as `skills off`. Turn skills back on with `--skills=true`; the next `skillshare sync` syncs them again.
 
@@ -317,6 +323,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 |------|-------------|
 | `--all, -a` | Remove all targets |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
 
 ### target list
 

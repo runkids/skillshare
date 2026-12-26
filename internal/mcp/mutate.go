@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/utils"
@@ -28,7 +30,8 @@ type Mutation struct {
 	// changes one name, so two edits made from pages loaded at the same time both stay.
 	Using *bool `json:"using,omitempty"`
 	// Override, with Project and Name, replaces what that root changes in a shared server it
-	// uses; an empty one removes it. It may come with Using, so a root turned on gets it too.
+	// uses, or in a global server; an empty one removes it. It may come with Using, so a root
+	// turned on gets it too.
 	Override *Override `json:"override,omitempty"`
 	Name     string    `json:"name,omitempty"`
 	Server   *Server   `json:"server,omitempty"`
@@ -64,7 +67,7 @@ func (s *Source) draftProject(m Mutation) error {
 	root = filepath.Clean(root)
 	project, exists := s.Projects[root]
 	if _, known := s.projectKeys[root]; !known {
-		s.projectKeys[root] = m.Project
+		s.projectKeys[root] = utils.SlashTildePath(m.Project)
 	}
 	s.touched[root] = true
 	switch {
@@ -96,6 +99,10 @@ func (s *Source) draftProject(m Mutation) error {
 			project.Servers = map[string]Server{}
 		}
 		project.Servers[m.Name] = *m.Server
+		// A switch or a server of the root's own replaces its override of the global server.
+		if !slices.Contains(project.Use, m.Name) {
+			project.Overrides = setOverride(project.Overrides, m.Name, Override{})
+		}
 	}
 	if m.Using != nil {
 		project.Use = slices.DeleteFunc(slices.Clone(project.Use), func(name string) bool { return name == m.Name })
@@ -109,7 +116,7 @@ func (s *Source) draftProject(m Mutation) error {
 		}
 	}
 	if m.Override != nil {
-		if !slices.Contains(project.Use, m.Name) {
+		if _, global := s.globalServer(m.Name); !global && !slices.Contains(project.Use, m.Name) {
 			return fmt.Errorf("project %s does not use %s, so there is nothing to override", m.Project, m.Name)
 		}
 		project.Overrides = setOverride(project.Overrides, m.Name, *m.Override)
@@ -152,7 +159,7 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			return nil, fmt.Errorf("using turns one shared server on or off for a project; give only the project and the name")
 		}
 		if m.Override != nil && (m.Project == "" || m.Name == "" || m.Server != nil || m.Remove) {
-			return nil, fmt.Errorf("override changes one shared server for a project; give the project and the name")
+			return nil, fmt.Errorf("override changes one server for a project; give the project and the name")
 		}
 		if m.Project != "" {
 			if s.ProjectRoot != "" {
@@ -177,9 +184,15 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			delete(source.Servers, m.Name)
 			if m.Unmanage {
 				source.unmanaged["\x00"+m.Name] = true
-				// A shared server's entries belong to the projects that use it.
+				// A shared server's entries belong to the projects that use it, and a global
+				// server's Pi overrides to the projects that override it.
 				for _, root := range source.Users(m.Name) {
 					source.unmanaged[root+"\x00"+m.Name] = true
+				}
+				for _, root := range sortedKeys(source.Projects) {
+					if _, ok := source.Projects[root].Overrides[m.Name]; ok {
+						source.unmanaged[root+"\x00"+m.Name] = true
+					}
 				}
 			}
 			source.dropUse(m.Name)
@@ -206,8 +219,27 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			}
 			source.Servers[m.Name] = server
 		}
+		if m.Remove || m.Server != nil {
+			source.dropGlobalOverrides(m.Name)
+		}
 	}
 	return source, nil
+}
+
+// dropGlobalOverrides takes name's overrides out of the roots that do not use it once it is
+// no longer a global server, so no root overrides a server it does not load.
+func (s *Source) dropGlobalOverrides(name string) {
+	if _, global := s.globalServer(name); global {
+		return
+	}
+	for _, root := range sortedKeys(s.Projects) {
+		project := s.Projects[root]
+		if _, ok := project.Overrides[name]; ok && !slices.Contains(project.Use, name) {
+			project.Overrides = setOverride(project.Overrides, name, Override{})
+			s.Projects[root] = project
+			s.touched[root] = true
+		}
+	}
 }
 
 // dropUse takes a server that is no longer shared out of every root that uses it, so the
@@ -263,9 +295,10 @@ func (s *Source) save(projectRoot string) error {
 	}
 	external := s.Path != s.ConfigPath
 	if external && s.serversChanged {
-		if err := put(&s.doc, "servers", s.Servers); err != nil {
+		if err := putServers(&s.doc, s.Servers); err != nil {
 			return err
 		}
+		inlineOrphanAliases(&s.doc)
 		if err := writeYAML(s.Path, projectRoot, &s.doc, mapping(&s.doc)); err != nil {
 			return err
 		}
@@ -282,7 +315,7 @@ func (s *Source) save(projectRoot string) error {
 		mcp = field(doc, "mcp")
 	}
 	if !external && s.serversChanged {
-		if err := put(mcp, "servers", s.Servers); err != nil {
+		if err := putServers(mcp, s.Servers); err != nil {
 			return err
 		}
 	}
@@ -371,6 +404,33 @@ func putOrDrop(node *yaml.Node, key string, value any, keep bool) error {
 	return nil
 }
 
+// putServers writes the servers that changed; the rest, with their order and
+// comments, stay as the user wrote them.
+func putServers(node *yaml.Node, servers map[string]Server) error {
+	written := field(node, "servers")
+	if written == nil || written.Kind != yaml.MappingNode || len(written.Content) == 0 {
+		return put(node, "servers", servers)
+	}
+	old, err := ParseServers(written)
+	if err != nil {
+		return put(node, "servers", servers)
+	}
+	for name := range old {
+		if _, kept := servers[name]; !kept {
+			drop(written, name)
+		}
+	}
+	for _, name := range sortedKeys(servers) {
+		if before, ok := old[name]; ok && reflect.DeepEqual(before, servers[name]) {
+			continue
+		}
+		if err := put(written, name, servers[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func drop(node *yaml.Node, key string) {
 	node = mapping(node)
 	for i := 0; i+1 < len(node.Content); i += 2 {
@@ -386,7 +446,7 @@ func drop(node *yaml.Node, key string) {
 // project config, whose files must stay inside the project.
 func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	blockCollections(section)
-	data, err := utils.MarshalYAML(doc)
+	data, err := utils.MarshalConfigYAML(doc)
 	if err != nil {
 		return err
 	}
@@ -401,8 +461,8 @@ func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	return atomicWrite(path, data, mode)
 }
 
-// inlineOrphanAliases writes out in full every alias whose anchor put just dropped by
-// re-encoding mcp.servers, such as a project reusing a global server. Left alone, the
+// inlineOrphanAliases writes out in full every alias whose anchor putServers just dropped
+// with a server it changed or removed, such as a project reusing a global server. Left alone, the
 // saved file would not parse.
 func inlineOrphanAliases(doc *yaml.Node) {
 	kept := map[*yaml.Node]bool{}
@@ -428,6 +488,13 @@ func blockCollections(node *yaml.Node) {
 		return
 	}
 	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
+		// yaml.v3 writes the line comment of a block collection after its last
+		// entry, where it is read as the next key's.
+		if len(node.Content) > 0 && node.LineComment != "" {
+			first := node.Content[0]
+			first.HeadComment = strings.TrimSuffix(node.LineComment+"\n"+first.HeadComment, "\n")
+			node.LineComment = ""
+		}
 		node.Style &^= yaml.FlowStyle
 	}
 	for _, child := range node.Content {

@@ -8,8 +8,9 @@ func (a *integrityAnalyzer) ID() string           { return AnalyzerIntegrity }
 func (a *integrityAnalyzer) Scope() AnalyzerScope { return ScopeSkill }
 
 func (a *integrityAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
-	if ctx.DisabledIDs["content-integrity"] {
+	// The recorded hashes are not those of a copy that is not recorded yet.
+	if ctx.NewSource != nil || ctx.DisabledIDs["content-integrity"] {
 		return nil, nil
 	}
-	return checkContentIntegrity(ctx.SkillPath, ctx.FileCache, ctx.AllFiles), nil
+	return checkContentIntegrity(ctx.SkillPath, ctx.metaStores, ctx.FileCache, ctx.AllFiles), nil
 }

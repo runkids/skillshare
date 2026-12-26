@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	gosync "sync"
 
 	"skillshare/internal/config"
 	"skillshare/internal/skillignore"
@@ -82,6 +83,17 @@ func DiscoverSourceSkillsLite(sourcePath string, walk ...sourcewalk.Options) ([]
 	return skills, trackedRepos, err
 }
 
+// DiscoverSourceSkillsForAudit is DiscoverSourceSkillsLite for audit: it also
+// returns the staging folders an interrupted write left behind, since a target
+// linked to the whole source reads them.
+func DiscoverSourceSkillsForAudit(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
+	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
+		walk:           walkOptions(walk),
+		includeStaging: true,
+	})
+	return skills, err
+}
+
 // DiscoverSourceSkills recursively scans the source directory for skills.
 // A skill is identified by the presence of a SKILL.md file.
 // Returns all discovered skills with their metadata for syncing.
@@ -130,12 +142,34 @@ func DiscoverSourceSkillsWithStats(sourcePath string, walk ...sourcewalk.Options
 // but also computes DescChars/BodyChars for each skill in a single walk pass.
 // Use this for commands (e.g. sync) that need both ignore stats and context cost.
 func DiscoverSourceSkillsWithStatsAndContext(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
+	return discoverSkillsWithStatsAndContext(sourcePath, false, walk...)
+}
+
+// DiscoverSkillsForSync keeps ignored skills in the cost inventory only when
+// a whole-folder link exposes them. Delivery and diagnostics stay enabled-only.
+func DiscoverSkillsForSync(sourcePath string, targets map[string]config.TargetConfig, defaultMode string, walk sourcewalk.Options) (enabled, cost []DiscoveredSkill, stats *skillignore.IgnoreStats, err error) {
+	includeIgnored := false
+	for _, target := range targets {
+		if target.SkillsConfig().IsEnabled() && isSymlinkMode(target, defaultMode) {
+			includeIgnored = true
+			break
+		}
+	}
+	cost, stats, err = discoverSkillsWithStatsAndContext(sourcePath, includeIgnored, walk)
+	enabled = cost
+	if includeIgnored && err == nil && len(stats.IgnoredSkills) > 0 {
+		enabled = enabledSkills(cost)
+	}
+	return
+}
+
+func discoverSkillsWithStatsAndContext(sourcePath string, includeIgnored bool, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
 	skills, _, stats, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
 		walk:             walkOptions(walk),
 		parseFrontmatter: true,
 		collectIgnored:   true,
 		collectContext:   true,
-		collectTracked:   false,
+		includeIgnored:   includeIgnored,
 	})
 	return skills, stats, err
 }
@@ -225,37 +259,63 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 	return StatusUnknown
 }
 
-// MigrateToSource moves files from target to source, then creates symlink
-func MigrateToSource(targetPath, sourcePath string) error {
-	// Ensure source parent directory exists
-	if err := os.MkdirAll(filepath.Dir(sourcePath), 0755); err != nil {
-		return fmt.Errorf("failed to create source parent: %w", err)
-	}
+// migrateMu keeps two targets of a parallel sync from migrating into the same
+// source at once, so the second is compared with what the first moved.
+var migrateMu gosync.Mutex
 
-	// Check if source already exists
+// MigrateToSource moves the target's own files into the source and removes the
+// target, so a link can take its place. When a file would be lost it fails
+// before changing anything; see planMigration.
+func MigrateToSource(targetPath, sourcePath string, ignorePatterns []string, force, dryRun bool) error {
+	migrateMu.Lock()
+	defer migrateMu.Unlock()
+
 	if _, err := os.Stat(sourcePath); err == nil {
 		// Source exists - merge files
-		if err := mergeDirectories(targetPath, sourcePath); err != nil {
+		plan, err := planMigration(targetPath, sourcePath, ignorePatterns, force)
+		if err != nil || dryRun {
+			return err
+		}
+		if err := mergeDirectories(plan); err != nil {
 			return fmt.Errorf("failed to merge directories: %w", err)
 		}
 		// Remove original target
 		if err := os.RemoveAll(targetPath); err != nil {
 			return fmt.Errorf("failed to remove target after merge: %w", err)
 		}
-	} else {
-		// Source doesn't exist - just move
-		if err := os.Rename(targetPath, sourcePath); err != nil {
-			// Cross-device? Try copy then delete
-			if err := copyDirectory(targetPath, sourcePath); err != nil {
-				return fmt.Errorf("failed to copy to source: %w", err)
-			}
-			if err := os.RemoveAll(targetPath); err != nil {
-				return fmt.Errorf("failed to remove original after copy: %w", err)
-			}
-		}
+		return nil
+	}
+	if dryRun {
+		return nil
 	}
 
+	// Source doesn't exist - just move
+	if err := os.MkdirAll(filepath.Dir(sourcePath), 0755); err != nil {
+		return fmt.Errorf("failed to create source parent: %w", err)
+	}
+	RemoveManifest(targetPath) //nolint:errcheck
+	if err := os.Rename(targetPath, sourcePath); err != nil {
+		// Cross-device? Try copy then delete
+		if err := copyDirectory(targetPath, sourcePath); err != nil {
+			return fmt.Errorf("failed to copy to source: %w", err)
+		}
+		if err := os.RemoveAll(targetPath); err != nil {
+			return fmt.Errorf("failed to remove original after copy: %w", err)
+		}
+	}
 	return nil
+}
+
+// CheckFolderSwitch returns the error that stops a sync, without force, from
+// replacing the target's own folder with a link to the source. It changes nothing.
+func CheckFolderSwitch(targetPath, sourcePath string, ignorePatterns []string) error {
+	if _, err := os.Stat(sourcePath); err != nil {
+		return fmt.Errorf("cannot read the source folder: %w", err)
+	}
+	if err := checkSourceApart(targetPath, sourcePath, true); err != nil {
+		return err
+	}
+	return MigrateToSource(targetPath, sourcePath, ignorePatterns, false, true)
 }
 
 // resolveLinkRoot resolves an operation root like filepath.EvalSymlinks, but a
@@ -274,7 +334,7 @@ func resolveLinkRoot(root string) (string, error) {
 func CreateSymlink(targetPath, sourcePath, projectRoot string) error {
 	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 	// Ensure target parent exists
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(targetPath)); err != nil {
 		return fmt.Errorf("failed to create target parent: %w", err)
 	}
 
@@ -287,19 +347,20 @@ func CreateSymlink(targetPath, sourcePath, projectRoot string) error {
 }
 
 // SyncTarget performs the sync operation for a single target.
-// projectRoot enables relative symlinks when non-empty.
-func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryRun bool, projectRoot string) error {
+func SyncTarget(target config.TargetConfig, opts SkillRunOptions) error {
+	sourcePath, dryRun, projectRoot := opts.Source, opts.DryRun, opts.ProjectRoot
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		return nil
 	}
 
-	// Remove manifest if present (merge/copy → symlink conversion)
-	if !dryRun {
+	status := CheckStatus(sc.Path, sourcePath)
+
+	// Remove manifest if present (merge/copy → symlink conversion). A folder's
+	// manifest says which entries are skillshare's, so the migration reads it.
+	if !dryRun && status != StatusHasFiles {
 		RemoveManifest(sc.Path) //nolint:errcheck
 	}
-
-	status := CheckStatus(sc.Path, sourcePath)
 
 	switch status {
 	case StatusLinked:
@@ -316,6 +377,9 @@ func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryR
 		return reformatLink(sc.Path, sourcePath, relative, sourcePath)
 
 	case StatusNotExist:
+		if err := BrokenTargetLinkError(sc.Path); err != nil {
+			return err
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would create symlink: %s -> %s\n", sc.Path, sourcePath)
 			return nil
@@ -323,12 +387,12 @@ func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryR
 		return CreateSymlink(sc.Path, sourcePath, projectRoot)
 
 	case StatusHasFiles:
+		if err := MigrateToSource(sc.Path, sourcePath, opts.IgnorePatterns, opts.Force, dryRun); err != nil {
+			return err
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would migrate files from %s to %s, then create symlink\n", sc.Path, sourcePath)
 			return nil
-		}
-		if err := MigrateToSource(sc.Path, sourcePath); err != nil {
-			return err
 		}
 		return CreateSymlink(sc.Path, sourcePath, projectRoot)
 
@@ -352,28 +416,23 @@ func SyncTarget(name string, target config.TargetConfig, sourcePath string, dryR
 	}
 }
 
-// mergeDirectories copies files from src to dst, skipping existing files
-func mergeDirectories(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
+// mergeDirectories copies the planned files into the source
+func mergeDirectories(plan *migrationPlan) error {
+	for _, rel := range plan.kept {
+		fmt.Fprintf(DiagOutput, "  skip (exists): %s\n", rel)
+	}
+	for _, dir := range plan.dirs {
+		dstPath := dir.dst
+		if err := os.MkdirAll(dstPath, dir.mode); err != nil {
 			return err
 		}
-
-		relPath, _ := filepath.Rel(src, path)
-		dstPath := filepath.Join(dst, relPath)
-
-		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
+	}
+	for _, file := range plan.files {
+		if err := copyFile(file.path, file.dst); err != nil {
+			return err
 		}
-
-		// Skip if destination exists
-		if _, err := os.Stat(dstPath); err == nil {
-			fmt.Fprintf(DiagOutput, "  skip (exists): %s\n", relPath)
-			return nil
-		}
-
-		return copyFile(path, dstPath)
-	})
+	}
+	return nil
 }
 
 // copyDirectory copies a directory recursively
@@ -383,7 +442,8 @@ func copyDirectory(src, dst string) error {
 
 // copyDirectoryOpts controls behavior of copyDirectoryWithState.
 type copyDirectoryOpts struct {
-	SkipGit bool // skip .git directories
+	SkipGit bool     // skip .git directories
+	Skip    []string // names directly under src to leave out
 	Ignore  *skillignore.Matcher
 
 	// relPrefix is the skill-root-relative path of src when the walk re-roots
@@ -438,7 +498,7 @@ func copyDirectoryWithState(src, dst string, active map[string]bool, opts *copyD
 		}
 
 		relPath, _ := filepath.Rel(src, path)
-		relPath = strings.ReplaceAll(relPath, "\\", "/")
+		relPath = filepath.ToSlash(relPath)
 		dstPath := filepath.Join(dst, relPath)
 
 		// Ignore rules match paths relative to the skill root, like the
@@ -449,6 +509,10 @@ func copyDirectoryWithState(src, dst string, active map[string]bool, opts *copyD
 		}
 		if relPrefix != "" {
 			ignoreRel = strings.TrimSuffix(relPrefix+"/"+ignoreRel, "/")
+		}
+
+		if opts != nil && slices.Contains(opts.Skip, ignoreRel) {
+			return nil // a link, so there is nothing below to skip
 		}
 
 		if info.IsDir() {
@@ -567,6 +631,24 @@ func IsSymlinkToSource(targetPath, sourcePath string) bool {
 	return utils.PathsEqual(canonLink, canonSource)
 }
 
+// MergeLinkMatches compares relative links by filesystem identity, while
+// preserving the lexical comparison used for absolute links and junctions.
+func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
+	raw, err := os.Readlink(targetPath)
+	if err == nil && !filepath.IsAbs(raw) {
+		return utils.SameDir(targetPath, sourcePath), nil
+	}
+	if err != nil {
+		raw, err = utils.ResolveLinkTarget(targetPath)
+		if err != nil {
+			return false, err
+		}
+	}
+	raw = filepath.Clean(raw)
+	source, _ := filepath.Abs(sourcePath)
+	return utils.PathsEqual(raw, source), nil
+}
+
 // ensureRealTargetDir handles symlink→merge/copy conversion and verifies the
 // target directory exists. Returns an error if the directory is missing or
 // inaccessible (never auto-creates to catch typos).
@@ -574,31 +656,21 @@ func IsSymlinkToSource(targetPath, sourcePath string) bool {
 // missing target directories. Returns (true, nil) when a directory was created
 // (or would be in dry-run), (false, nil) when it already existed.
 func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (created bool, err error) {
-	info, lstatErr := os.Lstat(targetPath)
-	if lstatErr == nil && info != nil && utils.IsSymlinkOrJunction(targetPath) {
-		if IsSymlinkToSource(targetPath, sourcePath) {
-			if dryRun {
-				fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, targetPath)
-				return false, nil
-			}
-			if err := os.Remove(targetPath); err != nil {
-				return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
-			}
-			if err := os.MkdirAll(targetPath, 0755); err != nil {
-				return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
-			}
-			return false, nil // converted — directory exists
-		}
-		// else: target is an external symlink (dotfiles manager, etc.) — keep it
+	if left, err := leaveSymlinkMode(targetPath, sourcePath, modeName, dryRun); left || err != nil {
+		return false, err // converted: the directory exists
 	}
 
 	// Auto-create target directory if missing, with a visible notification.
 	// This handles fresh CLI installs (e.g., ~/.claude/ exists but skills/ doesn't)
 	// and built-in targets like universal (~/.agents/skills) where the entire
 	// path tree may not exist yet.
-	fi, statErr := os.Stat(targetPath)
+	// Clean: Windows does not say "not exist" for a broken link with a trailing separator.
+	fi, statErr := os.Stat(filepath.Clean(targetPath))
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
+			if err := BrokenTargetLinkError(targetPath); err != nil {
+				return false, err
+			}
 			if dryRun {
 				return true, nil
 			}
@@ -613,6 +685,32 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 		return false, fmt.Errorf("target path is not a directory: %s", targetPath)
 	}
 	return false, nil
+}
+
+// BrokenTargetLinkError explains a target folder that cannot be made because it,
+// or a folder above it, is a link to a place that does not exist. It returns nil
+// when no such link is in the way.
+func BrokenTargetLinkError(path string) error {
+	link, dest, broken := utils.BrokenLink(path)
+	if !broken {
+		return nil
+	}
+	if dest == "" {
+		return fmt.Errorf("target is a broken link: %s", utils.FoldHomePath(link))
+	}
+	return fmt.Errorf("target is a broken link: %s leads to %s, which does not exist; remove the link, or restore that folder if you made the link yourself", utils.FoldHomePath(link), utils.FoldHomePath(dest))
+}
+
+// makeTargetDir creates a folder of a target. Where a broken link is in the way
+// the system only says "file exists", so the error names the link instead.
+func makeTargetDir(path string) error {
+	err := os.MkdirAll(path, 0755)
+	if err != nil {
+		if broken := BrokenTargetLinkError(path); broken != nil {
+			return broken
+		}
+	}
+	return err
 }
 
 // SyncTargetMerge performs merge mode sync - creates symlinks for each skill individually
@@ -694,13 +792,11 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 			// Something exists at target path
 			if utils.IsSymlinkOrJunction(targetSkillPath) {
 				// It's a symlink/junction - check if it points to source
-				absLink, err := utils.ResolveLinkTarget(targetSkillPath)
+				matches, err := MergeLinkMatches(targetSkillPath, skill.SourcePath)
 				if err != nil {
 					return nil, fmt.Errorf("failed to resolve link target for %s: %w", activeName, err)
 				}
-				absSource, _ := filepath.Abs(skill.SourcePath)
-
-				if utils.PathsEqual(absLink, absSource) {
+				if matches {
 					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
@@ -738,6 +834,9 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 				// It's a real directory
 				if force || manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns) {
 					// Force, or an unedited copy left by copy mode: replace it with a symlink
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would replace local copy: %s\n", activeName)
@@ -901,6 +1000,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	validTargetNames := resolution.ValidTargetNames()
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
+	empty := NewEmptySources(targetPath, sourcePath, manifest)
 	// Scan target directory
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -953,7 +1053,9 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		} else if info.IsDir() {
 			// Check manifest first (most reliable)
-			if inManifest {
+			if HoldsSource(entryPath, sourcePath) {
+				result.LocalDirs = append(result.LocalDirs, name) // a source kept inside the target
+			} else if inManifest {
 				shouldRemove = true
 				reason = "orphan skillshare-managed directory (manifest)"
 			} else if naming == "flat" && !opts.ManagedOnly && (utils.HasNestedSeparator(name) || utils.IsTrackedRepoDir(name)) {
@@ -974,7 +1076,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		}
 
-		if shouldRemove {
+		if shouldRemove && (force || !empty.Keeps(name)) {
 			if dryRun {
 				fmt.Fprintf(DiagOutput, "[dry-run] Would remove %s: %s\n", reason, entryPath)
 			} else {
@@ -991,6 +1093,10 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 				manifestChanged = true
 			}
 		}
+	}
+
+	for _, w := range empty.Warnings() {
+		result.Warnings = append(result.Warnings, targetName+": "+w)
 	}
 
 	// Write back manifest if entries were removed (skip in dry-run)
@@ -1169,6 +1275,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 	manifest, _ := ReadManifest(targetPath)
 	absSource, _ := filepath.Abs(sourcePath)
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
 		if manifest.SkipsHidden(entry.Name()) {
 			continue
@@ -1181,7 +1288,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if ClassifyLocal(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
 			localCount++
 		}
 	}

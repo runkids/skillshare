@@ -7,14 +7,16 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
-	"skillshare/internal/config"
-	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
 )
 
 // builtinOffHint is shown where a built-in rule cannot change while the
 // switch keeps every built-in rule off.
 const builtinOffHint = "Built-in rules are off; turn them on with 'skillshare audit rules builtin on'"
+
+// builtinOffNotice heads an audit while the built-in rules are off, so a scan
+// without findings does not read as a full audit.
+const builtinOffNotice = "Built-in rules are off, so this is not a full audit"
 
 type auditRulesBuiltinOptions struct {
 	Action string // "", "on" or "off"
@@ -25,8 +27,8 @@ type auditRulesBuiltinOptions struct {
 // cmdAuditRulesBuiltin shows, turns off or turns back on every rule
 // skillshare ships, in the global or the project audit-rules.yaml.
 func cmdAuditRulesBuiltin(mode runMode, args []string) error {
-	opts, help, err := parseAuditRulesBuiltinArgs(args)
-	if err != nil || help {
+	opts, err := parseAuditRulesBuiltinArgs(args)
+	if err != nil {
 		return err
 	}
 	cwd, _ := os.Getwd()
@@ -58,14 +60,11 @@ func cmdAuditRulesBuiltin(mode runMode, args []string) error {
 
 	start := time.Now()
 	newState, err := audit.SetBuiltinRulesFor(projectRoot, enabled)
-	if newState.Enabled != state.Enabled || err != nil {
-		e := oplog.NewEntry("audit-builtin", statusFromErr(err), time.Since(start))
-		e.Args = map[string]any{"builtin": opts.Action}
-		if err != nil {
-			e.Message = err.Error()
-		}
-		oplog.Write(auditConfigPath(mode, cwd), oplog.OpsFile, e) //nolint:errcheck
-	}
+	writeAuditRulesLog(mode, cwd, start, map[string]any{
+		"action": "builtin",
+		"state":  opts.Action,
+		"scope":  auditRulesScopeLabel(mode),
+	}, err)
 	if err != nil {
 		return err
 	}
@@ -81,47 +80,36 @@ func auditProjectRoot(mode runMode, cwd string) string {
 	return ""
 }
 
-// auditConfigPath is the config.yaml whose folder keeps the operation log.
-func auditConfigPath(mode runMode, cwd string) string {
-	if mode == modeProject {
-		return config.ProjectConfigPath(cwd)
-	}
-	return config.ConfigPath()
-}
-
-func parseAuditRulesBuiltinArgs(args []string) (opts auditRulesBuiltinOptions, help bool, err error) {
+func parseAuditRulesBuiltinArgs(args []string) (opts auditRulesBuiltinOptions, err error) {
 	for i := 0; i < len(args); i++ {
 		switch arg := args[i]; arg {
 		case "on", "off":
 			if opts.Action != "" {
-				return opts, false, fmt.Errorf("give either on or off")
+				return opts, fmt.Errorf("give either on or off")
 			}
 			opts.Action = arg
 		case "--yes", "-y":
 			opts.Yes = true
 		case "--format":
 			if i+1 >= len(args) {
-				return opts, false, fmt.Errorf("--format requires a value")
+				return opts, fmt.Errorf("--format requires a value")
 			}
 			i++
 			opts.Format = args[i]
-		case "--help", "-h":
-			printAuditRulesHelp()
-			return opts, true, nil
 		default:
-			return opts, false, fmt.Errorf("unknown argument %q (usage: audit rules builtin [on|off])", arg)
+			return opts, fmt.Errorf("unknown argument %q (usage: audit rules builtin [on|off])", arg)
 		}
 	}
 	if opts.Format != "" && opts.Format != "json" {
-		return opts, false, fmt.Errorf("unsupported format %q (use json)", opts.Format)
+		return opts, fmt.Errorf("unsupported format %q (use json)", opts.Format)
 	}
-	return opts, false, nil
+	return opts, nil
 }
 
 func confirmBuiltinRulesOff(state audit.BuiltinRulesState, path string) (bool, error) {
 	ui.Warning("This turns off all %d built-in audit rules", state.Count)
-	ui.Note("Only your own rules in " + shortenPath(path) + " run, and rules a later release adds stay off too")
-	ui.Note("Analyzers keep running; limit them with audit.enabled_analyzers")
+	ui.Note("Rules a later release adds stay off too")
+	ui.Note("Your own rules in " + shortenPath(path) + ", the bundled-* and whitespace-padding checks and the analyzers keep running")
 	ui.Note("Turn them back on with 'skillshare audit rules builtin on'")
 	fmt.Println()
 	return ui.ConfirmAction("Turn off built-in rules?", false)
@@ -141,7 +129,7 @@ func printAuditBuiltinState(state audit.BuiltinRulesState, path, format string) 
 	if state.Enabled {
 		ui.Row(ui.MarkOK, label, fmt.Sprintf("on · %s", plural(state.Count, "rule")), width)
 	} else {
-		ui.Row(ui.MarkWarn, label, "off · only your own rules run", width)
+		ui.Row(ui.MarkWarn, label, "off · your own rules, code-based checks and analyzers still run", width)
 	}
 	switch state.Source {
 	case audit.BuiltinSourceDefault:

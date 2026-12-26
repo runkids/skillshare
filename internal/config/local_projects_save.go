@@ -234,6 +234,7 @@ func projectsSection(raw []byte) (map[string]ManagedProject, error) {
 	if doc.Projects == nil {
 		doc.Projects = map[string]ManagedProject{}
 	}
+	slashProjectKeys(doc.Projects)
 	return doc.Projects, nil
 }
 

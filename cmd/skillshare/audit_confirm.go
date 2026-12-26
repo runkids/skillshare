@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"skillshare/internal/audit"
@@ -35,6 +36,9 @@ func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, na
 	ui.Warning("%s%s at %s or above", subject, plural(len(blocking), "finding"), threshold)
 	for _, f := range blocking {
 		fmt.Printf("  %s %s (%s:%d)\n", "["+formatSeverity(f.Severity)+"]", f.ExplainedMessage(), f.File, f.Line)
+		for _, rel := range f.RelatedLocations {
+			fmt.Printf("    related %s at %s:%d: %q\n", rel.Kind, rel.File, rel.Line, rel.Snippet)
+		}
 	}
 	if acceptedSkipped > 0 {
 		ui.Note(plural(acceptedSkipped, "previously accepted finding") + " skipped")
@@ -44,6 +48,9 @@ func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, na
 // canAsk reports whether both stdin and stdout are terminals, so a piped answer
 // never stands in for the user. Tests replace it.
 var canAsk = runningInInteractiveTTY
+
+// askConfirm asks an audit question. Tests replace it.
+var askConfirm = ui.Confirm
 
 // interactiveAuditConfirm is install.InstallOptions.AuditConfirm for a command
 // that may ask: it lists the findings, then asks question. It returns nil
@@ -59,7 +66,10 @@ func interactiveAuditConfirm(jsonOutput bool, question, nothingWas string) func(
 		var err error
 		ui.WithLivePaused(func() {
 			printBlockingFindings(g.Audit, g.AcceptedSkipped, g.Threshold, g.Name)
-			apply, err = ui.ConfirmAction(question, false)
+			apply, err = askConfirm(question, false)
+			if errors.Is(err, ui.ErrCancelled) {
+				g.Unanswered, err = true, nil
+			}
 			if err == nil && !apply {
 				ui.Cancelled(nothingWas)
 			}

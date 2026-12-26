@@ -82,7 +82,7 @@ skillshare sync          # 자동 감지된 project mode
 skillshare sync -p       # 명시적 project mode
 ```
 
-**Project sync**는 기본적으로 merge mode(skill별 symlink)를 사용하지만, 각 target은 `skillshare target <name> --mode copy -p`를 통해 copy 또는 symlink mode로 설정할 수 있습니다. Backup은 생성되지 않습니다(project target은 source로부터 재현 가능하기 때문입니다).
+**Project sync**는 기본적으로 merge mode(skill별 symlink)를 사용하지만, 각 target은 `skillshare target <name> --mode copy -p`를 통해 copy 또는 symlink mode로 설정할 수 있습니다. Project의 skill target은 source로부터 재현할 수 있으므로 backup하지 않습니다. Agent target은 `.skillshare/backups/`에 backup합니다.
 
 sync가 수동으로 이동한 선언된 skill을 인계받으면 해당 skill의 project 설정, ignore rule 및 기존 lock pin만 업데이트합니다. 오래된 설치 기록만 있고 이동이 없으면 `config.yaml`, `.gitignore`, `skills.lock.json`은 변경되지 않습니다. source의 다른 remote installs도 project의 `skills:` 목록에 추가되지 않습니다.
 
@@ -125,7 +125,7 @@ skillshare sync -f           # 축약형
 |------|-------|-------------|
 | `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode) |
+| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [빈 source 폴더](../targets/configuration.md#empty-source-folders)가 target에 남긴 항목도 제거. agent와 extras에는 `sync agents --force`, `sync extras --force` 또는 `--all`이 필요 |
 | `--json` | | JSON으로 출력 |
 | `--quiet` | `-q` | token summary와 budget warning을 표시하지 않음 |
 
@@ -177,11 +177,13 @@ skillshare sync --json
 }
 ```
 
-`ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 어떤 target에도 도달하지 않습니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
+`ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 symlink mode target에만 도달하며, 해당 target의 `context_cost`에는 계속 포함됩니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
-`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다.
+`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시됩니다. 일반 sync는 계속 진행되지만, `--force`를 사용하면 backup하지 못한 target은 변경되지 않고 실패로 보고됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
 
-각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목 등입니다.
+skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
+
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
 
 `sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
 
@@ -207,7 +209,7 @@ skillshare sync --json
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]
@@ -521,6 +523,8 @@ skillshare sync  # 변경 사항 적용
 
 스냅샷은 **local** target 콘텐츠만 캡처합니다. merge-mode symlink는 건너뛰는데 — source를 가리키고 있고 `sync`가 이를 다시 생성하기 때문입니다 — 그래서 skill이 아무리 커도 스냅샷은 작게 유지됩니다. 각 sync 후 retention이 자동으로 적용됩니다. [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)과 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)를 참고하세요.
 
+백업에 실패하면 일반 `sync`는 로컬 파일을 그대로 두므로 경고만 하고 계속합니다. `sync --force`는 로컬 파일을 교체하므로, 백업하지 못한 target은 아무것도 바꾸지 않고 실패로 보고하며 나머지 target은 동기화합니다.
+
 ### 수동 Backup
 
 ```bash
@@ -621,7 +625,7 @@ skillshare sync --all             # skill + agent + extras + MCP + hooks를 sync
 | Flag | 축약형 | 설명 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | target에서 충돌하는 파일을 덮어쓰기 |
+| `--force` | `-f` | target에서 충돌하는 파일을 덮어쓰기. 교체된 파일은 [파일 이력](/docs/reference/commands/backup#file-history)에 보관됩니다 |
 
 extras sync에 오류가 있으면 `--json`은 0이 아닌 종료 코드를 반환합니다. `sync --all`도 `--json` 여부와 관계없이 extras target이 실패하면 0이 아닌 코드로 종료합니다. source 디렉터리가 없는 extra는 생성되지 않고 힌트와 함께 건너뜁니다. single-file extra에서는 `--dry-run`이 교체 전에 백업할 편집 내용도 알려 줍니다.
 
@@ -691,7 +695,7 @@ flowchart TD
 
 1. source 디렉터리(`~/.config/skillshare/extras/<name>/`)를 순회합니다
 2. 각 target에 대해 구성된 mode에 따라 symlink를 만들거나 복사합니다
-3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다
+3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다([source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) 경우 제외)
 
 ### 출력 예시
 
@@ -748,12 +752,12 @@ context_budget:
 
 ### Skill 목록 한도 {#skill-listing-limits}
 
-Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 추정 token 수이며, Copilot과 Qwen Code는 문자 수입니다. Claude Code는 한도를 문자 수 예산으로 문서화합니다(윈도우를 모를 때는 8,000자). skillshare는 이를 token당 약 4자인 추정 token 수로 비교하므로, 중국어나 일본어처럼 ASCII가 아닌 텍스트는 Claude Code보다 많게 셀 수 있습니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 200K 윈도우를 기준으로 비교합니다. 경고에는 Claude Code의 1%가 표시되고, Codex의 2%는 그 윈도우에서 나오는 4,000 token으로 Codex 자체 설정의 단위로 비교합니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. universal target은 Codex가 자신의 폴더로 읽는 `~/.agents/skills`에 쓰므로 Codex의 한도와 비교됩니다. codex target이 같은 폴더에 쓰면 한 번만 비교합니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Claude Code와 VS Code는 `disable-model-invocation: true`인 skill을 목록에 넣지 않으므로 그런 skill은 claude와 copilot target에서 세지 않습니다. Claude Code의 skill별 상한 1,536자는 `description`과 `when_to_use`를 합한 것이며 `skillListingMaxDescChars`로 바꿀 수 있습니다. skillshare는 `description`만 기본 상한으로 셉니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
+Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 Claude Code, Copilot, Qwen Code는 문자 수이고 나머지는 추정 token 수입니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 해당 Agent의 현재 모델이 가진 윈도우를 기준으로 비교합니다. Claude Code는 1M이며, 그 1%는 30,000자입니다. 200K 세션(이전 모델 또는 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`)은 6,000자뿐이므로, `sync`의 경고 없이 Claude Code가 설명을 숨길 수 있습니다. Codex의 2%는 5,440 token으로 비교합니다. 현재 모델 중 가장 작은 272K 윈도우에 대한 비율입니다. Claude Code 자체 skill이 그 문자 수 중 약 7,000자를 쓰고 skillshare는 자신이 동기화하는 skill만 세므로, 한도보다 다소 적어도 Claude Code가 설명을 줄일 수 있습니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. universal target은 Codex가 자신의 폴더로 읽는 `~/.agents/skills`에 쓰므로 Codex의 한도와 비교됩니다. codex target이 같은 폴더에 쓰면 한 번만 비교합니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Claude Code와 VS Code는 `disable-model-invocation: true`인 skill을 목록에 넣지 않으므로 그런 skill은 claude와 copilot target에서 세지 않습니다. Claude Code의 skill별 상한 1,536자는 `description`과 `when_to_use`를 합한 것이며 `skillListingMaxDescChars`로 바꿀 수 있습니다. skillshare는 `description`만 기본 상한으로 셉니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
-   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
-                lists every skill by name and drops the descriptions of the least-used skills
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
    Skills from other sources, such as plugins, count toward the same limit.
    Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```

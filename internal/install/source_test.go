@@ -33,6 +33,50 @@ func TestParseSource_WindowsLocalPath(t *testing.T) {
 	}
 }
 
+func TestParseSource_GitHubTrailingSlash(t *testing.T) {
+	tests := []struct {
+		name       string
+		input      string
+		wantSubdir string
+		wantName   string
+		wantBranch string
+	}{
+		{name: "https root trailing slash", input: "https://github.com/user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "host root trailing slash", input: "github.com/user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "shorthand trailing slash", input: "user/repo/", wantSubdir: "", wantName: "repo"},
+		{name: "double trailing slash", input: "https://github.com/user/repo//", wantSubdir: "", wantName: "repo"},
+		{name: "subdir trailing slash", input: "https://github.com/user/repo/skills/pdf/", wantSubdir: "skills/pdf", wantName: "pdf"},
+		{name: "tree ref trailing slash", input: "https://github.com/user/repo/tree/main/", wantSubdir: "", wantName: "repo", wantBranch: "main"},
+		{name: "dot subdir trailing slash", input: "github.com/user/repo/./", wantSubdir: "", wantName: "repo"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source, err := ParseSource(tt.input)
+			if err != nil {
+				t.Fatalf("ParseSource(%q) error = %v", tt.input, err)
+			}
+			if source.Type != SourceTypeGitHub {
+				t.Errorf("Type = %v, want SourceTypeGitHub", source.Type)
+			}
+			if source.CloneURL != "https://github.com/user/repo.git" {
+				t.Errorf("CloneURL = %q, want https://github.com/user/repo.git", source.CloneURL)
+			}
+			if source.Subdir != tt.wantSubdir {
+				t.Errorf("Subdir = %q, want %q", source.Subdir, tt.wantSubdir)
+			}
+			if source.Name != tt.wantName {
+				t.Errorf("Name = %q, want %q", source.Name, tt.wantName)
+			}
+			if source.Branch != tt.wantBranch {
+				t.Errorf("Branch = %q, want %q", source.Branch, tt.wantBranch)
+			}
+			if tt.wantBranch != "" && source.HasAmbiguousWebRef() {
+				t.Errorf("HasAmbiguousWebRef() = true for %q, want false", tt.input)
+			}
+		})
+	}
+}
+
 func TestParseSource_LocalPath(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -1647,6 +1691,176 @@ func TestParseSourceWithOptions_GitLabHosts(t *testing.T) {
 			}
 			if source.Name != tt.wantName {
 				t.Errorf("Name = %q, want %q", source.Name, tt.wantName)
+			}
+		})
+	}
+}
+
+func TestParseSourceWithOptions_GitLabHostsWithPort(t *testing.T) {
+	tests := []struct {
+		name       string
+		input      string
+		hosts      []string
+		wantURL    string
+		wantSubdir string
+		wantName   string
+		wantPinOK  bool
+	}{
+		{
+			name:       "https nested subgroup with custom port",
+			input:      "https://git.company.com:8443/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://git.company.com:8443/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "http nested subgroup with custom port",
+			input:      "http://git.company.com:8080/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "http://git.company.com:8080/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "schemeless host with port",
+			input:      "git.company.com:8443/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://git.company.com:8443/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "case-insensitive host with port preserves case and port",
+			input:      "https://Git.Company.Com:8443/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://Git.Company.Com:8443/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "userinfo and custom port",
+			input:      "https://oauth2@git.company.com:8443/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://oauth2@git.company.com:8443/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "web tree URL with custom port remains pinnable",
+			input:      "https://git.company.com:8443/team/frontend/ui/-/tree/main/skills/pdf",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://git.company.com:8443/team/frontend/ui.git",
+			wantSubdir: "skills/pdf",
+			wantName:   "pdf",
+			wantPinOK:  true,
+		},
+		{
+			name:       "uppercase built-in gitlab host with port",
+			input:      "https://GitLab.Company.com:8443/team/frontend/ui",
+			hosts:      nil,
+			wantURL:    "https://GitLab.Company.com:8443/team/frontend/ui.git",
+			wantSubdir: "",
+			wantName:   "ui",
+			wantPinOK:  true,
+		},
+		{
+			name:       "unconfigured host with port keeps 2-segment split",
+			input:      "https://git.company.com:8443/team/frontend/ui",
+			hosts:      nil,
+			wantURL:    "https://git.company.com:8443/team/frontend.git",
+			wantSubdir: "ui",
+			wantName:   "ui",
+			wantPinOK:  false,
+		},
+		{
+			name:       "non-numeric port does not match gitlab_hosts",
+			input:      "https://git.company.com:notaport/team/frontend/ui",
+			hosts:      []string{"git.company.com"},
+			wantURL:    "https://git.company.com:notaport/team/frontend.git",
+			wantSubdir: "ui",
+			wantName:   "ui",
+			wantPinOK:  false,
+		},
+		{
+			name:       "gitlab-ci-token userinfo keeps nested GitLab repo resolution without gitlab_hosts",
+			input:      "https://gitlab-ci-token:TOKEN@git.company.com/a/b/c",
+			hosts:      nil,
+			wantURL:    "https://gitlab-ci-token:TOKEN@git.company.com/a/b/c.git",
+			wantSubdir: "",
+			wantName:   "c",
+			wantPinOK:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source, err := ParseSourceWithOptions(tt.input, ParseOptions{GitLabHosts: tt.hosts})
+			if err != nil {
+				t.Fatalf("ParseSourceWithOptions(%q) error = %v", tt.input, err)
+			}
+			if source.CloneURL != tt.wantURL {
+				t.Errorf("CloneURL = %q, want %q", source.CloneURL, tt.wantURL)
+			}
+			if source.Subdir != tt.wantSubdir {
+				t.Errorf("Subdir = %q, want %q", source.Subdir, tt.wantSubdir)
+			}
+			if source.Name != tt.wantName {
+				t.Errorf("Name = %q, want %q", source.Name, tt.wantName)
+			}
+			if _, ok := source.PinnedRef(); ok != tt.wantPinOK {
+				t.Errorf("PinnedRef() ok = %v, want %v", ok, tt.wantPinOK)
+			}
+		})
+	}
+}
+
+func TestParseSourceWithOptions_AzureHostsWithPort(t *testing.T) {
+	source, err := ParseSourceWithOptions(
+		"https://azuredevops.mycompany.com:8443/Org/Project/_git/Repo/skills/react",
+		ParseOptions{AzureHosts: []string{"azuredevops.mycompany.com"}},
+	)
+	if err != nil {
+		t.Fatalf("ParseSourceWithOptions() error = %v", err)
+	}
+	if want := "https://azuredevops.mycompany.com:8443/Org/Project/_git/Repo"; source.CloneURL != want {
+		t.Errorf("CloneURL = %q, want %q", source.CloneURL, want)
+	}
+	if source.Subdir != "skills/react" {
+		t.Errorf("Subdir = %q, want %q", source.Subdir, "skills/react")
+	}
+	if source.Name != "react" {
+		t.Errorf("Name = %q, want %q", source.Name, "react")
+	}
+}
+
+func TestHostMatchesAny_AuthorityNormalization(t *testing.T) {
+	tests := []struct {
+		name string
+		host string
+		list []string
+		want bool
+	}{
+		{"bare host", "git.company.com", []string{"git.company.com"}, true},
+		{"host with port", "git.company.com:8443", []string{"git.company.com"}, true},
+		{"mixed case with port", "Git.Company.Com:8443", []string{"git.company.com"}, true},
+		{"userinfo and port", "oauth2@git.company.com:8443", []string{"git.company.com"}, true},
+		{"ipv6 with port", "[::1]:8443", []string{"::1"}, true},
+		{"ipv6 bracketed without port", "[::1]", []string{"::1"}, true},
+		{"non-numeric port rejected", "git.company.com:abc", []string{"git.company.com"}, false},
+		{"empty port rejected", "git.company.com:", []string{"git.company.com"}, false},
+		{"query-like suffix rejected", "git.company.com?foo", []string{"git.company.com"}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := hostMatchesAny(tt.host, tt.list); got != tt.want {
+				t.Errorf("hostMatchesAny(%q, %v) = %v, want %v", tt.host, tt.list, got, tt.want)
 			}
 		})
 	}

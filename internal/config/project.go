@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
@@ -410,6 +411,7 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse project config: %w", err)
 	}
+	cfg.slashPaths()
 
 	threshold, err := normalizeAuditBlockThreshold(cfg.Audit.BlockThreshold)
 	if err != nil {
@@ -454,9 +456,10 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 		cfg.Targets[i].defaultTargetNaming = cfg.TargetNaming
 	}
 
-	// Persist migrated format if any target had legacy flat fields.
+	// Persist migrated format if the skills were in registry.yaml, or if any
+	// target had legacy flat fields.
 	// UnmarshalYAML sets wasMigrated on each entry it migrated.
-	migrated := false
+	migrated := cfg.adoptRegistry(projectRoot)
 	for _, t := range cfg.Targets {
 		if t.wasMigrated {
 			migrated = true
@@ -491,6 +494,62 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	return &cfg, nil
 }
 
+// adoptRegistry declares the skills that v0.16 to v0.18 listed in registry.yaml
+// beside the project config, because a skill that config.yaml does not declare
+// counts as removed by a teammate. The file is the list only until its entries
+// are in the install records: one that is there later, such as from an old
+// commit, must not bring back what was uninstalled.
+func (c *ProjectConfig) adoptRegistry(projectRoot string) (adopted bool) {
+	if len(c.Skills) > 0 {
+		return false
+	}
+	store, legacy, err := install.ReadMetadata(c.EffectiveSkillsSource(projectRoot))
+	if err != nil || (!legacy && !store.RegistryPending) {
+		return false
+	}
+	reg, err := LoadRegistry(ProjectDir(projectRoot))
+	if err != nil {
+		return false // may be the user's own file of that name
+	}
+	c.Skills = reg.Skills
+	return len(reg.Skills) > 0
+}
+
+// slashPaths respells the relative and ~ paths of c with /, so a config edited on
+// Windows works for everyone who clones the project. Absolute paths belong to one
+// machine and stay as typed. It changes nothing outside Windows.
+func (c *ProjectConfig) slashPaths() {
+	paths := []*string{&c.Sources.MCP, &c.Sources.Skills, &c.Sources.Agents, &c.Sources.Extras}
+	for i := range c.Targets {
+		t := &c.Targets[i]
+		paths = append(paths, &t.Path)
+		for _, rc := range []*ResourceTargetConfig{t.Skills, t.Agents} {
+			if rc != nil {
+				paths = append(paths, &rc.Path, &rc.Extension)
+			}
+		}
+		if t.Instructions != nil {
+			paths = append(paths, &t.Instructions.Path)
+		}
+		for j := range t.Files {
+			paths = append(paths, &t.Files[j])
+		}
+	}
+	for i := range c.Extras {
+		paths = append(paths, &c.Extras[i].Source)
+		for j := range c.Extras[i].Targets {
+			t := &c.Extras[i].Targets[j]
+			paths = append(paths, &t.Path, &t.Extension)
+		}
+	}
+	for _, p := range paths {
+		// Write only on a change: another goroutine may be reading the same config.
+		if slashed := filepath.ToSlash(*p); slashed != *p && !filepath.IsAbs(*p) {
+			*p = slashed
+		}
+	}
+}
+
 // Save writes the project config to the active project directory under root.
 func (c *ProjectConfig) Save(projectRoot string) error {
 	return c.SaveIn(ProjectDir(projectRoot))
@@ -499,6 +558,7 @@ func (c *ProjectConfig) Save(projectRoot string) error {
 // SaveIn writes the project config into an explicit project directory. Use it
 // during init, when the directory is chosen rather than discovered.
 func (c *ProjectConfig) SaveIn(projectDir string) error {
+	c.slashPaths()
 	path := filepath.Join(projectDir, projectdir.ConfigFileName)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -514,8 +574,8 @@ func (c *ProjectConfig) SaveIn(projectDir string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write project config: %w", err)
+	if err := WriteFile(path, data); err != nil {
+		return fmt.Errorf("failed to save project config: %w", err)
 	}
 
 	return nil

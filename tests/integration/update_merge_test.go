@@ -12,12 +12,23 @@ import (
 	"skillshare/internal/testutil"
 )
 
+type updateTestItem struct{ Name, Status, Error string }
+
+func (out mergeJSON) item(t *testing.T, name string) updateTestItem {
+	t.Helper()
+	for _, item := range out.Items {
+		if item.Name == name {
+			return item
+		}
+	}
+	t.Fatalf("missing %s in %+v", name, out.Items)
+	return updateTestItem{}
+}
+
 type mergeJSON struct {
-	Updated int `json:"updated"`
-	Skipped int `json:"skipped"`
-	Items   []struct {
-		Name, Status, Error string
-	} `json:"items"`
+	Updated int              `json:"updated"`
+	Skipped int              `json:"skipped"`
+	Items   []updateTestItem `json:"items"`
 }
 
 func parseMergeJSON(t *testing.T, stdout string) mergeJSON {
@@ -87,6 +98,52 @@ func TestUpdate_MergeLocallyModifiedSkill(t *testing.T) {
 	}
 }
 
+// A tracked repo has no merge of its own: --merge says so instead of being
+// ignored, in text and in JSON, and the local edit stays.
+func TestUpdate_MergeRefusedForDirtyTrackedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repoName := setupCleanTrackedRepo(t, sb, "merge-dirty")
+	skillFile := filepath.Join(sb.SourcePath, repoName, "my-skill", "SKILL.md")
+	sb.WriteFile(skillFile, "local edit")
+
+	for _, args := range [][]string{{"update", repoName, "--merge"}, {"update", repoName, "--merge", "--json"}} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "--merge does not apply to tracked repositories")
+	}
+	if got := sb.ReadFile(skillFile); got != "local edit" {
+		t.Fatalf("local edit changed: %q", got)
+	}
+	plain := sb.RunCLI("update", repoName)
+	plain.AssertFailure(t)
+	plain.AssertOutputNotContains(t, "--merge does not apply")
+	plain.AssertAnyOutputContains(t, "despite audit findings")
+}
+
+// A batch names the tracked repos --merge left alone and still updates the rest.
+func TestUpdateAll_MergeNamesDirtyTrackedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	dirty := setupCleanTrackedRepo(t, sb, "merge-all-dirty")
+	setupCleanTrackedRepo(t, sb, "merge-all-clean")
+	sb.WriteFile(filepath.Join(sb.SourcePath, dirty, "my-skill", "SKILL.md"), "local edit")
+
+	result := sb.RunCLI("update", "--all", "--merge")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, dirty+": uncommitted changes in repository; --merge does not apply to tracked repositories")
+
+	jsonResult := sb.RunCLI("update", "--all", "--merge", "--json")
+	jsonResult.AssertSuccess(t)
+	out := parseMergeJSON(t, jsonResult.Stdout)
+	if out.item(t, dirty).Status != "skipped" ||
+		!strings.Contains(out.item(t, dirty).Error, "--merge does not apply to tracked repositories") {
+		t.Fatalf("got items %+v, want %s skipped with the reason", out.Items, dirty)
+	}
+}
+
 // --all --merge merges modified skills one by one and updates the rest from
 // the shared fetch.
 func TestUpdateAll_MergeLocallyModifiedSkill(t *testing.T) {
@@ -105,7 +162,7 @@ func TestUpdateAll_MergeLocallyModifiedSkill(t *testing.T) {
 	result := sb.RunCLI("update", "--all", "--merge", "--skip-audit", "--json")
 	result.AssertSuccess(t)
 	out := parseMergeJSON(t, result.Stdout)
-	if out.Updated != 2 || len(out.Items) != 1 || out.Items[0].Name != "alpha" || out.Items[0].Status != "merged" {
+	if out.Updated != 2 || out.item(t, "alpha").Status != "merged" {
 		t.Fatalf("update --all --merge: got %+v, want 2 updated with alpha merged", out)
 	}
 	for _, rel := range []string{"alpha/SKILL.md", "beta/SKILL.md"} {
@@ -287,7 +344,7 @@ func TestUpdateAll_MergeConflictIsNotMerged(t *testing.T) {
 	}
 
 	out := parseMergeJSON(t, sb.RunCLI("update", "--all", "--merge", "--skip-audit", "--json").Stdout)
-	if len(out.Items) != 1 || out.Items[0].Name != "alpha" || out.Items[0].Status != "conflict" {
+	if out.item(t, "alpha").Status != "conflict" {
 		t.Errorf("JSON items = %+v, want alpha as a conflict", out.Items)
 	}
 }

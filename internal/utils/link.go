@@ -37,12 +37,60 @@ func IsJunction(path string) bool {
 // A variable so tests on other platforms can simulate one.
 var isJunction = platformIsJunction
 
+// ResolveRelativeLink returns the path the relative link text dest names for a
+// link at path. The OS starts from the link's real parent, so when that parent
+// is reached through a symlink, joining dest to the path as written can name
+// another place. The path as written is kept whenever both agree, so callers
+// can still compare it with other paths written the same way.
+func ResolveRelativeLink(path, dest string) string {
+	parent := filepath.Dir(path)
+	written := filepath.Join(parent, dest)
+	realParent := ResolveSymlink(parent)
+	if PathsEqual(realParent, parent) {
+		return written
+	}
+	reached := filepath.Join(realParent, dest)
+	if PathsEqual(resolveExisting(written), resolveExisting(reached)) {
+		return written
+	}
+	return reached
+}
+
+// BrokenLink finds the link that keeps path from existing: path itself, or a
+// folder above it. dest is the missing place its chain of links leads to, or ""
+// when the link cannot be read. ok is false when no broken link is in the way.
+func BrokenLink(path string) (link, dest string, ok bool) {
+	link = filepath.Clean(path)
+	for !IsSymlinkOrJunction(link) {
+		parent := filepath.Dir(link)
+		if _, err := os.Lstat(link); !os.IsNotExist(err) || parent == link {
+			return "", "", false
+		}
+		link = parent
+	}
+	if _, err := os.Stat(link); !os.IsNotExist(err) {
+		return "", "", false
+	}
+	next := link
+	for range 40 { // the most links Linux follows
+		target, err := ResolveLinkTarget(next)
+		if err != nil {
+			break
+		}
+		dest, next = target, target
+		if !IsSymlinkOrJunction(next) {
+			break
+		}
+	}
+	return link, dest, true
+}
+
 // ResolveLinkTarget resolves the target path of a symlink or junction.
 func ResolveLinkTarget(path string) (string, error) {
 	link, err := os.Readlink(path)
 	if err == nil {
 		if !filepath.IsAbs(link) {
-			link = filepath.Join(filepath.Dir(path), link)
+			link = ResolveRelativeLink(path, link)
 		}
 		return filepath.Abs(link)
 	}

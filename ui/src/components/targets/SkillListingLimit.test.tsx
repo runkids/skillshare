@@ -66,7 +66,9 @@ describe('SkillListingLimit', () => {
     vi.mocked(api.analyze).mockResolvedValue(analysis('codex', 4000));
     renderCard(listing());
     expect(await screen.findByText('Over limit')).toBeInTheDocument();
-    expect(screen.getByText('codex drops the descriptions past 3.0k tokens.')).toBeInTheDocument();
+    expect(
+      screen.getByText('codex shortens or drops descriptions to fit 3.0k tokens.'),
+    ).toBeInTheDocument();
   });
 
   it('explains a setting that was set outside skillshare', () => {

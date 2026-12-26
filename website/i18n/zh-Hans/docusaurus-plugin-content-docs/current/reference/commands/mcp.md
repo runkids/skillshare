@@ -462,7 +462,8 @@ Pi 会用项目中的同名条目整条替换 global 条目，但 Pi 1.0.1 起�
 都沿用 global server。Pi 的 `/mcp` 写的也是同样的条目。Pi 1.0.1 之前会把它当作无效条目报告。
 在 global Pi 配置没有该 server 的机器上，Pi 启动时会报告没有可覆盖的 server，其余配置照常加载。
 这个开关不需要 global server 的任何内容，所以项目模式也能用。旧版本写入的、带有 global server
-`command` 或 `url` 的条目，会在下次同步时改写为覆盖条目。
+`command` 或 `url` 的条目，会在下次同步时改写为覆盖条目。在 `mcp.projects` 下，根目录也可以用
+同样的条目修改 global server 的 Pi `exposure`；参见[只在一个项目中修改 global server 的 Pi exposure](#override-a-global-server)。
 
 ### OpenCode 和 Kilo Code
 
@@ -657,8 +658,40 @@ mcp:
 | `options` | 按 Agent 和 key 合并进 server 的值 |
 
 根目录实际加载的 server 也必须符合上面的所有规则，因此 override 的 `targets` 不能指定账号，
-也不能设置 Pi 没有的 exposure。override 只能指定该根目录 `use` 中的 server。在该根目录关闭
+也不能设置 Pi 没有的 exposure。override 只能指定该根目录 `use` 中的 server，或只修改 Pi exposure 的 global server（见[下文](#override-a-global-server)）。在该根目录关闭
 这个 server、移除它，或把它改回 global，都会在同一次保存中移除 override。
+
+#### 只在一个项目中修改 global server 的 Pi exposure {#override-a-global-server}
+
+在每个项目中都加载的 server 也可以 override，但只限 Pi 的 `exposure` 和 `toolExposure`：
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # 所有项目
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # 仅 project02
+```
+
+Sync 会把 `"internal-docs": {"exposure": "direct"}` 写入 `~/work/project02/.pi/mcp.json`。
+Pi 1.0.1 起，没有 `command`、`url` 或 `type` 的条目只改 global server 的这些字段，连接和凭据
+都沿用 global server。当该 server 有[工具策略](#tool-policy)时，条目还会带上 `toolExposure`，
+使允许的工具跟随该项目的 exposure。其他 Agent 会用项目条目整条替换 global 条目，所以它们
+不会得到任何内容；`targets`、`tools`、`options` 和其他 `piOptions` 都会被拒绝。
+
+当 Pi 不加载该 server，或该根目录的 targets 不含 Pi 时，不会写入任何内容，同步计划会说明这一点。
+同一个根目录不能既 override 某个 global server，又关闭它或自己定义同名 server。在该根目录关闭
+这个 server、移除它，或把它改为共享 server，都会在同一次保存中移除 override。在 Pi 的 `/mcp`
+中为该项目关闭这个 server，同步会报告冲突，直到你替换该条目；在那里改的 exposure 会在下次同步时改回来；要在那里关闭
+server，请在 Skillshare 中关闭，这会移除 override。
 
 `skillshare mcp list` 会为每个共享 server 增加一个 `shared` 行，列出使用它的项目，
 或显示 `not used by any project`。`mcp list --json` 有一个顶层的 `shared` 数组：
@@ -691,6 +724,9 @@ mcp:
 - 在 MCP 页面上，server 的对话框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共享 server，列表就会分成 **Global** 和 **Only in chosen projects** 两区，共享 server 的行会显示 **N projects**。展开该行，或在对话框中选择 **Chosen projects**，会为 `mcp.projects` 的每个根目录列出一个勾选框。**Save** 会一次性在所有勾选或取消勾选的根目录的 `use` 中加入或移除该名称。**Add folder…** 会加入尚未列出的根目录；它没有自己的 `targets`，所以使用 `mcp.targets`。若某个根目录自己定义了同名 server，会标上 **Has its own** 和该名称。每个列出的根目录上的箭头会打开该项目的 **MCP** 标签页；它会等到勾选（在对话框中还包括其他字段）已保存或放弃后才执行。
 - 使用共享 server 的项目可以 [override](#override-a-shared-server) 其中一部分设置。在 MCP 页面展开该行，每个使用该 server 的项目都会显示它的 override；若项目继承了 Pi 的 tool exposure，则显示该值，并带有 **Override** 或 **Edit override**；行标题会统计 override 的数量。server 对话框中的项目列表也显示相同内容，但没有按钮。在项目的 **MCP** 标签页上，被 override 的 server 会带 **Overridden** 标签，其下一行说明该项目改了什么，铅笔按钮会打开同一个对话框。对话框以只读方式显示连接，并提供 Agents、**Pi tool exposure**（只有 Pi 会读取，其信息图标也这样说明）和 tool policy，三者在你选择值之前都跟随 MCP 页面；**Reset to default** 可清除其中一项。保存会替换该根目录的 override，并保留对话框不显示的设置，例如其他 `piOptions` 或 `options`。当共享 server 设置了 Pi 的 `toolExposure` 时，工具会被锁定，因为 Pi 不接受与它并用的 tool policy。
+- Pi 在该项目中加载的 global server，在项目的 **MCP** 标签页上也有同样的铅笔按钮，
+  用于 [override Pi 的 exposure](#override-a-global-server)。它的对话框只提供 **Pi tool exposure**。
+  在 MCP 页面上，该 server 的行会统计这些 override，并列出每个项目及其改动，点项目链接可打开它的 **MCP** 标签页。
 - 已关闭的 server 会显示它在哪些 Agent 中被关闭的 logo。已开启的 server 会显示加载它的 Agent；
   被同名的项目 server 取代时则不显示。如果项目的某个 Agent 没有
   按项目的开关，该行会说明这个 server 在那里仍会加载。如果某个条目列出了自己的
@@ -816,9 +852,11 @@ skillshare mcp check docs --live --timeout 30s --json
   启动，global server 在当前目录中启动。这会像 Agent 一样在你的机器上运行该 server 的代码，
   因此只对你信任的 server 使用 `--live`。Skillshare 会发送 `server/discover`。如果 server
   返回的 error 不是 MCP 协议错误，或者未在超时时间的三分之一内响应，就会被视为早于
-  MCP 2026-07-28 的版本，改用 `initialize` 握手。之后 Skillshare 调用 `tools/list` 统计
-  工具数量并停止该 server：先关闭 stdin，然后向该 server 的进程组依次发送 SIGTERM 和
-  SIGKILL。在 Windows 上则直接终止该进程。
+  MCP 2026-07-28 的版本，改用 `initialize` 握手。如果 server 没有任何响应就退出，
+  Skillshare 会再启动它一次，并把 `initialize` 作为第一个请求，因为有些较旧的 server
+  在先收到其他请求时会退出。如果第二次启动未能及时响应或不支持 `initialize`，则报告第一次的退出。之后 Skillshare 调用 `tools/list` 统计工具数量并停止该
+  server：先关闭 stdin，然后向该 server 的进程组依次发送 SIGTERM 和 SIGKILL。
+  在 Windows 上则直接终止该进程。
 - **远程（Streamable HTTP）server。** Skillshare 带上该 server 的 `headers` 和 `bearerToken`
   POST `server/discover`，并读取 JSON 或 SSE 响应。不带 MCP error 的 `400`、`404` 或 `405`
   会回退到 `initialize`。`401` 是一个 warning，“sign-in required”，并附带
@@ -1207,7 +1245,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 如果 `deny` 列表移除了 `allow` 保留的所有工具，就会报错。`disabled` 条目不能设置
 `tools`。这两个标志可用于 `mcp add`、`mcp edit` 和 `mcp import`；列表用逗号分隔，
 空值会清除对应的部分。Pi 如何提供工具不属于策略：那是 Pi 的 `exposure`，在
-[`piOptions`](#pi-options) 中设置。
+[`piOptions`](#pi-options) 中设置。仪表盘的 MCP 列表会用标签显示非默认的 exposure，例如 `Pi：直接`。
 
 ### 各 Agent 收到的内容 {#tool-policy-agents}
 
@@ -1357,7 +1395,7 @@ Pi 1.0.1 起，Pi 的 `/mcp` 可以在项目中添加只有 `enabled`、`exposur
 用来覆盖同名的 global server。它不是 server，所以导入会跳过它。`disabled` 条目写入的也是这种覆盖，
 所以恰好是 `{"enabled": false}` 的覆盖不算冲突。同步写入开关后，你在 Pi 中为它添加的 Pi 设置（例如
 `exposure`）会像其他由同步管理的 Pi 条目一样保留；在 Pi 中把 server 重新打开则算冲突。如果项目定义了
-同名的 server，或不是同步写入的覆盖与 `disabled` 条目不同，同步会报告冲突，直到你替换该条目，或在 Pi
+同名的 server，或不是同步写入的覆盖与 `disabled` 条目或 [exposure override](#override-a-global-server) 不同，同步会报告冲突，直到你替换该条目，或在 Pi
 中移除这个覆盖。
 
 ### 其他 Pi 设置 {#pi-options}

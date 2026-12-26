@@ -178,6 +178,90 @@ func TestUpdate_Agents_RepeatedUpdatesKeepSource(t *testing.T) {
 	}
 }
 
+// Regression for #1570: agents kept in folders are updated where they were
+// installed, each from its own file even when two folders use the same name.
+func TestUpdate_Agents_InFolders(t *testing.T) {
+	for _, into := range []string{"", "team"} {
+		for _, args := range [][]string{{"--all"}, {"core/helper", "docs/helper", "top"}} {
+			t.Run(into+"/"+args[0], func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+				repoDir := filepath.Join(sb.Home, "agent-folders")
+				files := []string{"core/helper", "docs/helper", "top"}
+				write := func(version string) {
+					for _, name := range files {
+						sb.WriteFile(filepath.Join(repoDir, "agents", filepath.FromSlash(name)+".md"), "# "+name+" "+version+"\n")
+					}
+				}
+				write("v1")
+				initGitRepo(t, repoDir)
+				install := []string{"install", "file://" + repoDir, "--kind", "agent", "--all", "--skip-audit"}
+				update := []string{"update", "agents", "--skip-audit"}
+				if into != "" {
+					install = append(install, "--into", into)
+				}
+				for _, arg := range args {
+					if arg != "--all" && into != "" {
+						arg = into + "/" + arg
+					}
+					update = append(update, arg)
+				}
+				sb.RunCLI(install...).AssertSuccess(t)
+				write("v2")
+				run(t, repoDir, "git", "commit", "-am", "v2")
+
+				sb.RunCLI(update...).AssertSuccess(t)
+
+				agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+				installed := 0
+				_ = filepath.WalkDir(agentsDir, func(path string, _ os.DirEntry, _ error) error {
+					if strings.HasSuffix(path, ".md") {
+						installed++
+					}
+					return nil
+				})
+				if installed != len(files) {
+					t.Errorf("%d agent files after the update, want %d", installed, len(files))
+				}
+				for _, name := range files {
+					if got := sb.ReadFile(filepath.Join(agentsDir, into, filepath.FromSlash(name)+".md")); got != "# "+name+" v2\n" {
+						t.Errorf("%s = %q, want its own v2", name, got)
+					}
+				}
+				if out := sb.RunCLI("check", "agents"); strings.Contains(out.Stdout, "update available") {
+					t.Errorf("check still offers the update:\n%s", out.Stdout)
+				}
+			})
+		}
+	}
+}
+
+// An agent whose file left the repository keeps its text: the file of another
+// installed agent with the same name is not its new version.
+func TestUpdate_Agents_RemovedNextToNamesake(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	repoDir := filepath.Join(sb.Home, "namesakes")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "a", "helper.md"), "# a v1\n")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "b", "helper.md"), "# b v1\n")
+	initGitRepo(t, repoDir)
+	sb.RunCLI("install", "file://"+repoDir, "--kind", "agent", "--all", "--skip-audit").AssertSuccess(t)
+	run(t, repoDir, "git", "rm", "-q", "agents/b/helper.md")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "a", "helper.md"), "# a v2\n")
+	run(t, repoDir, "git", "commit", "-am", "v2")
+
+	sb.RunCLI("update", "agents", "--all", "--skip-audit").AssertAnyOutputContains(t, "not found in repository")
+
+	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+	for name, want := range map[string]string{"a": "# a v2\n", "b": "# b v1\n"} {
+		if got := sb.ReadFile(filepath.Join(agentsDir, name, "helper.md")); got != want {
+			t.Errorf("%s/helper = %q, want %q", name, got, want)
+		}
+	}
+}
+
 // Regression for #1013: a source naming one agent file installs only that
 // agent, and update reads the next version back from its recorded source.
 func TestInstall_AgentFileSource_InstallsAndUpdates(t *testing.T) {
@@ -664,6 +748,33 @@ targets:
 	}
 	if string(content) != "# Target version" {
 		t.Errorf("source agent should be overwritten, got %q", string(content))
+	}
+}
+
+func TestCollect_Agents_Force_KeepsDisabledSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsSource := createAgentSource(t, sb, map[string]string{"tutor.md": "# Source version"})
+	claudeAgents := createAgentTarget(t, sb, "claude")
+	sb.WriteFile(filepath.Join(claudeAgents, "tutor.md"), "# Target version")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + claudeAgents + `
+`)
+	sb.RunCLI("disable", "tutor", "--kind", "agent", "-g").AssertSuccess(t)
+
+	diff := sb.RunCLI("diff", "agents", "-g", "--no-tui")
+	diff.AssertSuccess(t)
+	diff.AssertOutputNotContains(t, "tutor.md")
+
+	sb.RunCLI("collect", "agents", "--all", "--force", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(agentsSource, "tutor.md")); got != "# Source version" {
+		t.Errorf("disabled source agent = %q, want it unchanged", got)
 	}
 }
 

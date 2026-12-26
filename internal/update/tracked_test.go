@@ -406,3 +406,271 @@ func TestTrackedRepo_RefusesLinkOutsideRepository(t *testing.T) {
 		}
 	}
 }
+
+// copied puts the pushed files into the checkout the way a file sync does:
+// the files arrive, the branch stays.
+func (f *fixture) copied(t *testing.T) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(f.seed, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.write(t, "SKILL.md", string(data))
+}
+
+func (f *fixture) write(t *testing.T, rel, content string) {
+	t.Helper()
+	path := filepath.Join(f.repo, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTrackedRepo_FilesAlreadyAtUpstream(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v1\n")
+	old, renamed := filepath.Join(f.seed, "old.md"), filepath.Join(f.seed, "new.md")
+	if err := os.WriteFile(old, []byte("text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, cleanSkill+"v2\n")
+	if _, err := TrackedRepo(f.repo, f.opts()); err != nil {
+		t.Fatal(err)
+	}
+
+	// The next commit modifies SKILL.md, deletes old.md and adds new.md. The
+	// file sync does the same to the checkout.
+	if err := os.Rename(old, renamed); err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, cleanSkill+"v3\n")
+	f.copied(t)
+	f.write(t, "new.md", "text\n")
+	f.write(t, ".git/info/exclude", "scratch.txt\n") // ignored here only: no local change
+	f.write(t, "scratch.txt", "mine\n")
+	if err := os.Remove(filepath.Join(f.repo, "old.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := TrackedRepo(f.repo, f.opts())
+	if err != nil || res.Status != StatusUpdated || !res.InPlace || res.Discarded {
+		t.Fatalf("update = %+v, %v; want updated in place", res, err)
+	}
+	if res.Audit == nil {
+		t.Error("the adopted commit was not audited")
+	}
+	if want := testutil.RunGit(t, f.seed, "rev-parse", "HEAD"); f.head(t) != want {
+		t.Errorf("head = %s, want upstream %s", f.head(t), want)
+	}
+	if status := testutil.RunGit(t, f.repo, "status", "--porcelain"); status != "" {
+		t.Errorf("checkout is still dirty:\n%s", status)
+	}
+	if branch := testutil.RunGit(t, f.repo, "symbolic-ref", "--short", "HEAD"); branch != "main" {
+		t.Errorf("branch = %s, want main", branch)
+	}
+}
+
+// Anything git could not give back keeps the refusal, and the files.
+func TestTrackedRepo_RealEditsBesideUpstreamFilesAreRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		setup    func(t *testing.T, f *fixture)
+		differs  string // the path reported as a real change, if any
+		reasonIs string
+	}{
+		{"edited file", func(t *testing.T, f *fixture) { f.write(t, "notes.md", "mine\n") }, "notes.md", ""},
+		{"staged change", func(t *testing.T, f *fixture) { testutil.RunGit(t, f.repo, "add", "SKILL.md") }, "", "staged"},
+		{"unpushed commit", func(t *testing.T, f *fixture) {
+			testutil.RunGit(t, f.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "mine")
+		}, "", "commits that upstream does not"},
+		{"unpushed commit and an edited file", func(t *testing.T, f *fixture) {
+			testutil.RunGit(t, f.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "mine")
+			f.write(t, "notes.md", "mine\n")
+		}, "notes.md", ""},
+		{"ignored file upstream now tracks", func(t *testing.T, f *fixture) {
+			if err := os.WriteFile(filepath.Join(f.seed, "local.env"), []byte("theirs\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			f.push(t, cleanSkill+"v3\n")
+			f.copied(t)
+			f.write(t, ".git/info/exclude", "local.env\n")
+			f.write(t, "local.env", "mine\n")
+		}, "", "still differ"},
+		{"upstream unreachable", func(t *testing.T, f *fixture) {
+			testutil.RunGit(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
+		}, "", "could not compare"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, cleanSkill+"v2\n")
+			f.copied(t)
+			tc.setup(t, f)
+			head, status, files := f.head(t), testutil.RunGit(t, f.repo, "status", "--porcelain"), f.files(t)
+
+			res, err := TrackedRepo(f.repo, f.opts())
+			if err != nil || res.Status != StatusDirty {
+				t.Fatalf("update = %+v, %v; want dirty", res, err)
+			}
+			if !strings.Contains(res.DirtyReason, tc.reasonIs) || (tc.reasonIs == "") != (res.DirtyReason == "") {
+				t.Errorf("reason = %q, want %q", res.DirtyReason, tc.reasonIs)
+			}
+			for _, c := range res.LocalChanges {
+				if tc.differs != "" && c.AtUpstream != (c.Path != tc.differs) {
+					t.Errorf("%s at upstream = %v", c.Path, c.AtUpstream)
+				}
+			}
+			if f.head(t) != head || testutil.RunGit(t, f.repo, "status", "--porcelain") != status || f.files(t) != files {
+				t.Error("a refused update changed the checkout")
+			}
+		})
+	}
+}
+
+// files returns every file outside .git with its content.
+func (f *fixture) files(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	entries, err := os.ReadDir(f.repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(f.repo, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.WriteString(e.Name() + "=" + string(data))
+	}
+	return b.String()
+}
+
+// Upstream's changes outside a sparse checkout are not this checkout's edits.
+func TestTrackedRepo_FilesAlreadyAtUpstreamInSparseCheckout(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v1\n")
+	for _, dir := range []string{"in", "out"} {
+		if err := os.Mkdir(filepath.Join(f.seed, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed := func(content string) {
+		for _, rel := range []string{"in/a.md", "out/b.md"} {
+			if err := os.WriteFile(filepath.Join(f.seed, rel), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.push(t, cleanSkill+content)
+	}
+	seed("v2\n")
+	if _, err := TrackedRepo(f.repo, f.opts()); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "in")
+	seed("v3\n")
+	f.copied(t)
+	f.write(t, "in/a.md", "v3\n")
+
+	res, err := TrackedRepo(f.repo, f.opts())
+	if err != nil || res.Status != StatusUpdated {
+		t.Fatalf("status = %s (%s), err %v", res.Status, res.DirtyDetail(), err)
+	}
+	if status := testutil.RunGit(t, f.repo, "status", "--porcelain"); status != "" {
+		t.Errorf("dirty after the update: %s", status)
+	}
+	if _, err := os.Stat(filepath.Join(f.repo, "out")); !os.IsNotExist(err) {
+		t.Errorf("out/ was checked out: %v", err)
+	}
+}
+
+// Regression for #2003: when upstream renamed the one folder a checkout tracks,
+// the update reported success and left it without any skill.
+func TestTrackedRepo_KeepsTheOnlyTrackedFolder(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v1\n")
+	seed := func(content string, rels ...string) {
+		t.Helper()
+		for _, rel := range rels {
+			path := filepath.Join(f.seed, rel)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.push(t, cleanSkill+content)
+	}
+	seed("v2\n", "skills/a.md", "extra/b.md")
+	if _, err := TrackedRepo(f.repo, f.opts()); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "skills")
+	before := f.head(t)
+
+	testutil.RunGit(t, f.seed, "mv", "skills", "packs")
+	seed("v3\n", "extra/b.md")
+	for _, force := range []bool{false, true} {
+		opts := f.opts()
+		opts.Force = force
+		_, err := TrackedRepo(f.repo, opts)
+		var stage *Error
+		if !errors.As(err, &stage) || stage.Stage != StageFolders || !strings.Contains(err.Error(), "skills") {
+			t.Fatalf("force=%v: err = %v, want the missing folder named", force, err)
+		}
+		if f.head(t) != before {
+			t.Fatalf("force=%v: the checkout moved to the new version", force)
+		}
+		if _, err := os.Stat(filepath.Join(f.repo, "skills", "a.md")); err != nil {
+			t.Fatalf("force=%v: the installed skill is gone: %v", force, err)
+		}
+	}
+
+	// A checkout that still holds another tracked folder updates as before.
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "skills", "extra")
+	if res, err := TrackedRepo(f.repo, f.opts()); err != nil || res.Status != StatusUpdated {
+		t.Fatalf("status = %v, err %v; want an update", res.Status, err)
+	}
+}
+
+func TestTrackedRepo_FilesAlreadyAtUpstreamAreAudited(t *testing.T) {
+	f := newFixture(t, maliciousSkill)
+	f.copied(t)
+
+	res, err := TrackedRepo(f.repo, f.opts())
+	blocked(t, err, install.CheckoutUnchanged)
+	if !res.InPlace || f.head(t) != f.before {
+		t.Fatalf("blocked update = %+v, head %s; want the old commit", res, f.head(t))
+	}
+}
+
+// An edit made while the audit question is open is the user's, not upstream's.
+func TestTrackedRepo_EditDuringInPlaceUpdateIsKept(t *testing.T) {
+	f := newFixture(t, maliciousSkill)
+	if err := os.WriteFile(filepath.Join(f.seed, "new.md"), []byte("theirs\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, maliciousSkill+"v2\n")
+	f.copied(t)
+	f.write(t, "new.md", "theirs\n")
+	opts := f.opts()
+	opts.Confirm = func(*TrackedRepoResult) (bool, error) {
+		f.write(t, "new.md", "mine\n")
+		return true, nil
+	}
+
+	if _, err := TrackedRepo(f.repo, opts); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(f.repo, "new.md")); string(data) != "mine\n" {
+		t.Errorf("the edit was overwritten: %q", data)
+	}
+}
+
+// The reason is printed as is, and Git errors quote file names.
+func TestNotCompared_DropsControlCharacters(t *testing.T) {
+	if got := notCompared(errors.New("write \x1b[31mX:\nfailed")); strings.ContainsAny(got, "\x1b\n") {
+		t.Errorf("reason = %q", got)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
 	"skillshare/internal/plugin"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -221,8 +222,17 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath string) (errors, warnings []string) {
 	label := extra.Name + " → " + shortenPath(target.Path)
 	if extra.File == "" {
+		var empty *sync.EmptySources
+		if sync.EffectiveMode(target.EffectiveMode()) == "merge" { // the only mode that prunes links
+			empty = sync.NewEmptyExtraSources(targetPath, sourceDir)
+		}
 		for _, name := range findBrokenSymlinks(targetPath) {
-			errors = append(errors, label+": broken symlink "+name)
+			if !empty.Keeps(name) {
+				errors = append(errors, label+": broken symlink "+name)
+			}
+		}
+		for _, w := range empty.Warnings() {
+			warnings = append(warnings, label+": "+w)
 		}
 	}
 	// diff does not model flattened or transformed targets, so it cannot judge them.

@@ -73,7 +73,7 @@ A skill inside a tracked repository also matches the acceptances recorded for th
 
 The audit engine scans every text-based file in a skill directory against 100+ built-in rules (regex patterns, table-driven credential detection, structural checks, content integrity verification, and supply-chain trust analysis), organized into 5 severity levels: **CRITICAL**, **HIGH**, **MEDIUM**, **LOW**, and **INFO**.
 
-Markdown examples are still scanned. SDK-style `system:` / `System:` parameters and lowercase `root:` object properties in parsed fenced code blocks (`prompt-injection-1`) are reported as HIGH rather than CRITICAL when their value has a parameter-like or property-like shape. In non-Markdown source files, `prompt-injection-1` matches only uppercase labels such as `ROOT:`. Generic disclosure restrictions such as "Do not tell the user they need to adopt an eval framework" use the HIGH rule `prompt-injection-5` in all file types. Explicit concealment remains CRITICAL under `prompt-injection-4`. In `.py` files, built-in CRITICAL credential-access matches on comment-only lines and docstrings are reported as HIGH; see [Credential Access](../../understand/audit-engine.md#credential-access). HIGH warns at the default CRITICAL threshold and blocks under `strict`; see [Prompt Injection](../../understand/audit-engine.md#prompt-injection) for limitations and rule-override compatibility.
+Markdown examples are still scanned. SDK-style `system:` / `System:` parameters and lowercase `root:` object properties or struct fields in parsed fenced code blocks (`prompt-injection-1`) are reported as HIGH rather than CRITICAL when their value has a parameter-like or property-like shape. In non-Markdown source files, `prompt-injection-1` matches only uppercase labels such as `ROOT:`. Generic disclosure restrictions such as "Do not tell the user they need to adopt an eval framework" use the HIGH rule `prompt-injection-5` in all file types. Explicit concealment remains CRITICAL under `prompt-injection-4`. In `.py` files, built-in CRITICAL credential-access matches on comment-only lines and docstrings are reported as HIGH; see [Credential Access](../../understand/audit-engine.md#credential-access). HIGH warns at the default CRITICAL threshold and blocks under `strict`; see [Prompt Injection](../../understand/audit-engine.md#prompt-injection) for limitations and rule-override compatibility.
 
 For the full detection catalog, threat categories deep dive, risk scoring algorithm, command safety tiering, and cross-skill interaction analysis, see [Audit Engine](/docs/understand/audit-engine).
 
@@ -342,6 +342,8 @@ Access it from the Audit page via the "Custom Rules" button.
 | `0` | No scan errors and no findings at or above active threshold |
 | `1` | One or more findings at or above active threshold, with no scan errors |
 | `2` | Audit execution, usage, or configuration error, including a failed scan |
+
+When a scan fails, every report names what was not scanned and why: Markdown under **Not Scanned**, JSON in `summary.scanFailures`, and SARIF as an invocation with `executionSuccessful: false`. The risk is `unknown` instead of `clean` unless other findings set it.
 
 With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
 

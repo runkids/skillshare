@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -199,5 +200,45 @@ func TestHandleSetBuiltinRules(t *testing.T) {
 	code, state = postBuiltinRules(t, s, `{"enabled":true}`)
 	if code != http.StatusOK || !state.Enabled || state.Source != audit.BuiltinSourceProject {
 		t.Fatalf("project on: %d, %+v", code, state)
+	}
+}
+
+func TestHandleToggleRule_RefusesWhatHasNoEffect(t *testing.T) {
+	s, _ := newTestServer(t)
+	toggle := func(body string) int {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/audit/rules/toggle", strings.NewReader(body)))
+		return rr.Code
+	}
+	for body, want := range map[string]int{
+		`{"id":"no-such-rule","enabled":false}`:                                            http.StatusBadRequest,
+		`{"id":"tier-interpreter","severity":"HIGH"}`:                                      http.StatusBadRequest,
+		`{"pattern":"no-such-pattern","enabled":false}`:                                    http.StatusBadRequest,
+		`{"pattern":"no-such-pattern","severity":"HIGH"}`:                                  http.StatusBadRequest,
+		`{"id":"prompt-injection-0","severity":"HIGH"}`:                                    http.StatusOK,
+		`{"id":"destructive-commands-0","pattern":"destructive-commands","enabled":false}`: http.StatusOK,
+		// "Ignore rule" on a finding of a built-in check sends its name as the pattern too.
+		`{"id":"python-bytecode","pattern":"python-bytecode","enabled":false}`:   http.StatusOK,
+		`{"id":"dataflow-taint-var","pattern":"dataflow-taint","enabled":false}`: http.StatusOK,
+	} {
+		if got := toggle(body); got != want {
+			t.Errorf("%s = %d, want %d", body, got, want)
+		}
+	}
+	data, err := os.ReadFile(audit.GlobalAuditRulesPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An entry for a pattern that no rule has now can still be taken out.
+	if err := os.WriteFile(audit.GlobalAuditRulesPath(), []byte("rules:\n  - pattern: old-group\n    enabled: false\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := toggle(`{"pattern":"old-group","enabled":true}`); got != http.StatusOK {
+		t.Errorf("enabling old-group = %d, want 200", got)
+	}
+	for _, id := range []string{"id: python-bytecode", "id: dataflow-taint\n"} {
+		if !strings.Contains(string(data), id) {
+			t.Errorf("the rules file has no %q:\n%s", id, data)
+		}
 	}
 }

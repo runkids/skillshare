@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **84 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **86 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -40,6 +40,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
   <a className="target-badge" href="#target-continue">Continue</a>
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
+  <a className="target-badge" href="#target-crow">Crow</a>
   <a className="target-badge" href="#target-crush">Crush</a>
   <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
@@ -97,6 +98,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -135,6 +137,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
 <tr id="target-continue"><td>continue</td><td><code>&#126;/.continue/skills</code></td><td><code>.continue/skills</code></td></tr>
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
+<tr id="target-crow"><td>crow</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
 <tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -144,7 +147,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -193,6 +196,7 @@ skillshare は、共有の Universal target を含む **84 の組み込み targe
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -259,9 +263,17 @@ GitLab Duo のユーザーレベルの Skill は実験的機能で、`glab duo c
 
 skillshare は、ツールと同じネイティブのホームの上書きを付けて実行してください。skillshare の設定に明示的に書いた Skill のパスは変わりません。ツール固有の設定や、`DSH_AGENTS_HOME` などの別の共有ルートには、明示的な target パスが必要です。
 
+## Crow
+
+Crow は `universal` のフォルダ `~/.agents/skills` を読み込みます。プロジェクトでは `.agents/skills` に加え、Git ルートまでのほかの隠しフォルダにある `skills/` も読み込みます。`~/.agents/crow` がある場合、`skillshare init` は Crow を `universal` にまとめ、共有フォルダを一度だけ同期します。プロジェクトでは `skillshare target add crow -p` を使います。
+
 ## CUGA
 
 CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] enabled = true` を設定し、`[skills] root` が既定値の `cuga` のままの場合だけです。ファイルを同期するだけでは検出は有効になりません。[CUGA の設定ガイド](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)を参照してください。
+
+## ForgeCode
+
+ForgeCode はファイルを `~/.forge` に置きますが、`~/forge` フォルダがすでにある場合はそちらを使います。skillshare も skills と `AGENTS.md` について同じルールに従います。skillshare は、ForgeCode が最初に確認して自身のフォルダとして使う `FORGE_CONFIG` には従いません。設定している場合は `forgecode` target に skills パスを明示し、共有の `AGENTS.md` extra を使っているならそのパスも明示してください。
 
 ## JCode
 
@@ -310,6 +322,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `agents` | `universal` | レガシー名 |
 | `claude-code` | `claude` | レガシー名 |
 | `claw-code` | `claw` | 正式な製品名 |
+| `crow-cli` | `crow` | 正式な製品名 |
 | `aider-desk` | `aiderdesk` | ハイフン区切りのバリエーション |
 | `codearts-agent` | `codearts` | agent サフィックス付き |
 | `code-studio` | `codestudio` | ハイフン区切りのバリエーション |

@@ -159,6 +159,7 @@ func launchAuditTUIWithTabs(results []*audit.Result, scanOutputs []audit.ScanOut
 	}
 
 	otherSummary.ScanErrors = otherScanErrors
+	otherSummary.BuiltinRulesOff = summary.BuiltinRulesOff
 	if otherKindFilter == kindSkills {
 		otherSummary.addSourceLinkWarnings(ctx.skillsWalk)
 	}
@@ -232,6 +233,9 @@ func printSkillResult(result *audit.Result, kind resourceKindFilter, elapsed tim
 		ui.Note(fmt.Sprintf("%q", f.Snippet))
 		if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
 			ui.Note(note)
+		}
+		for _, rel := range f.RelatedLocations {
+			ui.Note(fmt.Sprintf("related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet))
 		}
 		if f.Acknowledged {
 			ui.Note(acceptedFindingNote)
@@ -337,6 +341,8 @@ func printAuditDone(summary auditRunSummary, kind resourceKindFilter, name strin
 			text = fmt.Sprintf("%d of %s with findings %s", summary.Warning, scanned, below)
 		}
 		ui.Done(ui.MarkWarn, text, took)
+	case summary.ScanErrors > 0:
+		ui.Done(ui.MarkFail, fmt.Sprintf("%d of %s could not be scanned", summary.ScanErrors, scanned), took)
 	default:
 		ui.Done(ui.MarkOK, "No issues found in "+scanned, took)
 	}
