@@ -435,10 +435,12 @@ complete -c skillshare -n '__fish_skillshare_using_command audit' -l analyzer -r
 complete -c skillshare -n '__fish_skillshare_using_command audit' -l help -s h -d 'Show help'
 
 # audit rules
-complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init' -d 'Rules command'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init builtin' -d 'Rules command'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l pattern -r -d 'Filter by pattern name'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l severity -r -a 'critical high medium low info' -d 'Filter by minimum severity'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l disabled -d 'Only show disabled rules'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l yes -s y -d 'Turn off built-in rules without asking'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules; and __fish_seen_subcommand_from builtin' -a 'on off' -d 'Turn built-in rules on or off'
 
 # hub subcommands
 complete -c skillshare -n '__fish_skillshare_using_command hub' -a add -d 'Add hub'
@@ -495,11 +497,21 @@ complete -c skillshare -n '__fish_skillshare_using_command extras' -a source -d 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -l help -s h -d 'Show help'
 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -a memory -d 'Manage shared Markdown notes'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions recall doctor brief handoff resume'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from list' -l search -r -d 'Search names and content'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write' -l from -r -F -d 'Input file or stdin'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete' -l version -r -d 'Last read hash'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l limit -r -d 'Maximum hits'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l include-superseded -d 'Include old decisions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l query -r -d 'Search terms'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l budget -r -d 'Character budget'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l handoffs -d 'Include local handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l apply -d 'Apply creation or deletion'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l completed -d 'List completed handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l delete -d 'Preview deleting a completed handoff'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l claim -r -d 'Claim task for owner'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l complete -d 'Complete task'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write handoff' -l from -r -F -d 'Input file or stdin'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete resume handoff' -l version -r -d 'Last read hash'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from instructions' -l update-mode -r -a 'passive active' -d 'How agents update notes'
 
 # extras subcommands and extras <name>

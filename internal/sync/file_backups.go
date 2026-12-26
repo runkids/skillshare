@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -12,7 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gofrs/flock"
+
 	"skillshare/internal/config"
+	"skillshare/internal/sourcefs"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -49,6 +54,7 @@ type FileBackup struct {
 	Path     string
 	Versions int
 	Latest   time.Time
+	LatestID string
 }
 
 // FileBackupVersion is one restorable version of a file.
@@ -87,41 +93,51 @@ func fileBackupsRoot() string {
 	return filepath.Join(config.StateDir(), "extras", "backups")
 }
 
+// Keep handoff history out of roaming AppData on Windows.
+func handoffBackupsRoot() string { return filepath.Join(config.ProjectStateDir(), "extras", "backups") }
+
 // ListFileBackups returns every file with at least one restorable version,
 // most recently backed up first.
 func ListFileBackups() ([]FileBackup, error) {
-	entries, err := os.ReadDir(fileBackupsRoot())
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
+	roots := []string{fileBackupsRoot()}
+	if local := handoffBackupsRoot(); local != roots[0] {
+		roots = append(roots, local)
 	}
 	var out []FileBackup
-	for _, e := range entries {
-		if !e.IsDir() {
+	for _, root := range roots {
+		entries, err := sourcewalk.ReadDir(root, sourcewalk.Options{})
+		if os.IsNotExist(err) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(fileBackupsRoot(), e.Name(), "path"))
 		if err != nil {
-			continue
+			return nil, err
 		}
-		path := string(data)
-		dir := extraBackupDir(path)
-		if filepath.Base(dir) != e.Name() {
-			continue // a path file that does not match its folder is not trusted
-		}
-		versions := fileBackupVersions(path, dir, false)
-		if len(versions) == 0 {
-			continue
-		}
-		fb := FileBackup{Path: path, Versions: len(versions)}
-		for _, v := range versions {
-			if v.Time.After(fb.Latest) {
-				fb.Latest = v.Time
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
 			}
+			data, err := os.ReadFile(filepath.Join(root, e.Name(), "path"))
+			if err != nil {
+				continue
+			}
+			path := string(data)
+			dir := extraBackupDir(path)
+			if dir != filepath.Join(root, e.Name()) {
+				continue // a path file that does not match its folder is not trusted
+			}
+			versions := fileBackupVersions(path, dir, false)
+			if len(versions) == 0 {
+				continue
+			}
+			fb := FileBackup{Path: path, Versions: len(versions)}
+			for _, v := range versions {
+				if v.Time.After(fb.Latest) {
+					fb.Latest = v.Time
+					fb.LatestID = v.ID
+				}
+			}
+			out = append(out, fb)
 		}
-		out = append(out, fb)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Latest.After(out[j].Latest) })
 	return out, nil
@@ -146,6 +162,76 @@ func ReadFileBackupVersion(path, id string) ([]byte, FileBackupVersion, error) {
 	return readFileBackupVersion(path, dir, id)
 }
 
+// VerifiedFileBackupID checks that the newest history entry can actually
+// restore the reviewed bytes, including when BackupFile deduplicated them.
+func VerifiedFileBackupID(path, version string) (string, error) {
+	path, dir, err := fileBackupDirFor(path)
+	if err != nil {
+		return "", err
+	}
+	names := extraBackupNames(dir)
+	if len(names) == 0 {
+		return "", ErrFileBackupNotFound
+	}
+	name := names[len(names)-1]
+	id := strings.TrimSuffix(name, ".bak")
+	data, _, err := readFileBackupVersion(path, dir, id)
+	if err != nil {
+		return "", err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(data)) != version {
+		return "", fmt.Errorf("backup does not match the reviewed file")
+	}
+	src, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	dst, err := os.Lstat(filepath.Join(dir, name))
+	if err != nil {
+		return "", err
+	}
+	if !dst.Mode().IsRegular() || dst.Mode().Perm()&^src.Mode().Perm() != 0 {
+		return "", fmt.Errorf("unsafe backup permissions")
+	}
+	return id, nil
+}
+
+// IsHandoffPath identifies private local state even when the checkout is gone.
+func IsHandoffPath(path string) bool {
+	if filepath.Base(filepath.Dir(filepath.Dir(path))) != "handoffs" {
+		return false
+	}
+	state, err := utils.ConfigWritePath(config.ProjectStateDir(), false)
+	return err == nil && filepath.Join(state, "handoffs") == filepath.Dir(filepath.Dir(path))
+}
+
+// OpenHandoffStore creates only local state, even if the checkout is gone.
+func OpenHandoffStore(root string, create bool) (*sourcefs.Root, error) {
+	if create {
+		state, err := sourcefs.Create(filepath.Dir(filepath.Dir(root)))
+		if err != nil {
+			return nil, err
+		}
+		defer state.Close()
+		if err := state.MkdirAll(filepath.Join("handoffs", filepath.Base(root)), 0700); err != nil {
+			return nil, err
+		}
+	}
+	return sourcefs.Open(root)
+}
+
+// LockHandoffStore serializes restore with creation, version checks and deletion.
+func LockHandoffStore(dir *sourcefs.Root) (*flock.Flock, error) {
+	if err := dir.CheckNoLink(".lock"); err != nil {
+		return nil, err
+	}
+	lock := flock.New(filepath.Join(dir.Dir(), ".lock"))
+	if err := lock.Lock(); err != nil {
+		return nil, err
+	}
+	return lock, nil
+}
+
 // RestoreFileBackup puts version id back at path. A regular file there is
 // saved first as a history backup with reason "restore"; the new backup's ID
 // is returned ("" when its content was already the latest backup). A link at
@@ -155,6 +241,23 @@ func RestoreFileBackup(path, id string, unlink bool) (string, error) {
 	path, dir, err := fileBackupDirFor(path)
 	if err != nil {
 		return "", err
+	}
+	var store *sourcefs.Root
+	if IsHandoffPath(path) {
+		root := filepath.Dir(path)
+		if utils.IsSymlinkOrJunction(filepath.Dir(root)) || utils.IsSymlinkOrJunction(root) {
+			return "", fmt.Errorf("handoff storage cannot be a symbolic link")
+		}
+		store, err = OpenHandoffStore(root, true)
+		if err != nil {
+			return "", err
+		}
+		defer store.Close()
+		lock, err := LockHandoffStore(store)
+		if err != nil {
+			return "", err
+		}
+		defer lock.Unlock()
 	}
 	data, v, err := readFileBackupVersion(path, dir, id)
 	if err != nil {
@@ -208,6 +311,9 @@ func RestoreFileBackup(path, id string, unlink bool) (string, error) {
 			return saved, err
 		}
 	default:
+		if store != nil {
+			return saved, store.WriteFileAtomic(filepath.Base(path), data, 0600)
+		}
 		perm := os.FileMode(0644)
 		if exists && !isLink {
 			perm = info.Mode().Perm()

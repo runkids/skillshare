@@ -57,7 +57,7 @@ flowchart TD
 
 ### 對於一般 Skills
 
-從遠端來源安裝的 skill 會從該來源重新安裝。從本機路徑安裝的 skill（`skillshare install /path/to/skill`）會從該路徑重新複製，因此 `update` 會取得那裡的變更；[`check`](./check.md#local-path-installs) 會在該路徑有變更時提示。
+從遠端來源安裝的 skill 會從該來源重新安裝。從本機路徑安裝的 skill（`skillshare install /path/to/skill`）會從該路徑重新複製，因此 `update` 會取得那裡的變更；[`check`](./check.md#local-path-installs) 會在該路徑有變更時提示。用 `-s` 或 `-a` 從本機資料夾中選取的 skill 或 agent 也一樣。
 
 ```mermaid
 flowchart TD
@@ -479,7 +479,7 @@ skillshare update my-skill --force
 
 如果某個 skill 的資料夾內還有另一個單獨安裝的 skill，`update` 和 `install --force` 會拒絕取代它，因為取代資料夾會刪除裡面的 skill。若內層 skill 來自解開的 plugin，請用不同的 `--into` 重新解開該 plugin，再用 `skillshare move` 移走留下的已編輯副本。若內層資料夾是 tracked repo，請先 push 或複製其中的變更，將它解除安裝，再安裝到該 skill 之外。其他情況直接用 `skillshare move` 將內層 skill 移出。
 
-安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。
+安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。從本機資料夾安裝的 agent 沒有可供合併的版本紀錄：要取代你的編輯，請執行 `skillshare update agents <name> --force`，或在 dashboard 上使用 **Force Retry**。
 
 ### 合併 upstream 變更 {#merging-upstream-changes}
 

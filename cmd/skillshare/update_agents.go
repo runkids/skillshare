@@ -379,19 +379,7 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		return fmt.Errorf("no source metadata for agent %q", r.Name)
 	}
 
-	source, parseErr := install.AgentRepoSource(entry, parseOpts)
-	if parseErr != nil {
-		return fmt.Errorf("invalid source: %w", parseErr)
-	}
-
-	// Discover agents — use subdir-scoped discovery for monorepo installs.
-	var discovery *install.DiscoveryResult
-	var discErr error
-	if source.HasSubdir() {
-		discovery, discErr = install.DiscoverFromGitSubdir(source)
-	} else {
-		discovery, discErr = install.DiscoverFromGit(source)
-	}
+	discovery, discErr := install.DiscoverAgentSource(entry, projectRoot, parseOpts)
 	if discErr != nil {
 		return fmt.Errorf("discovery failed: %w", discErr)
 	}
@@ -678,6 +666,12 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return err
 	}
 
+	release, err := lockProjectChange(projectRoot, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(projectRoot, "update", start, err)
+		return failJSON(err)
+	}
+	defer release()
 	if err := ensureProjectConfigFor(projectRoot, opts.dryRun); err != nil {
 		return failJSON(err)
 	}
@@ -762,6 +756,7 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		return err
 	}
 
+	check.CompareLocalAgentSources(results, scope.projectRoot)
 	tracked := collectTrackedAgentResults(results)
 	if len(tracked) == 0 {
 		if err := agentUpdateError(0, reportUncheckedAgents(results, !opts.jsonOutput)); err != nil || opts.jsonOutput {
@@ -797,9 +792,9 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 			}
 		case r.Status == "update_available":
 			updatable = append(updatable, r)
-		case r.UpstreamChanged && opts.merge:
+		case r.UpstreamChanged && opts.merge, r.LocalSourceChanged && opts.force:
 			updatable = append(updatable, r)
-		case r.UpstreamChanged:
+		case r.UpstreamChanged || r.LocalSourceChanged:
 			modified = append(modified, r)
 		}
 	}
@@ -932,8 +927,13 @@ func printModifiedAgents(modified []check.AgentCheckResult) {
 		names[i] = r.Name
 	}
 	width := ui.RowWidth(names...)
+	mergeable := false
 	for _, r := range modified {
 		ui.Row(ui.MarkWarn, r.Name, r.Message, width)
+		mergeable = mergeable || r.UpstreamChanged
+	}
+	if !mergeable {
+		return
 	}
 	ui.Note("Update with --merge to keep the changes and merge upstream changes into them")
 }

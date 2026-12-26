@@ -57,7 +57,7 @@ flowchart TD
 
 ### 通常の Skill の場合
 
-リモートソースからインストールした Skill は、そのソースから再インストールされます。ローカルパスからインストールした Skill（`skillshare install /path/to/skill`）はそのパスから再コピーされるため、`update` でそこでの変更を取り込めます。パスが変更されたことは [`check`](./check.md#local-path-installs) で確認できます。
+リモートソースからインストールした Skill は、そのソースから再インストールされます。ローカルパスからインストールした Skill（`skillshare install /path/to/skill`）はそのパスから再コピーされるため、`update` でそこでの変更を取り込めます。パスが変更されたことは [`check`](./check.md#local-path-installs) で確認できます。`-s` または `-a` でローカルフォルダから選んだ Skill や agent も同様です。
 
 ```mermaid
 flowchart TD
@@ -479,7 +479,7 @@ skillshare update my-skill --force
 
 フォルダー内に別途インストールした skill がある skill は、置き換えるとその skill も削除されるため、`update` と `install --force` は置き換えを拒否します。内側の skill がプラグインの unpack によるものなら、別の `--into` を指定してプラグインをもう一度 unpack し、編集済みのコピーが残った場合は `skillshare move` で移動してください。内側のフォルダーが tracked repo なら、その変更を push またはコピーしてからアンインストールし、skill の外にもう一度インストールしてください。それ以外の場合は、内側の skill を `skillshare move` で外に移動してください。
 
-インストール後に編集した agent も同じように保護されます。新しいバージョンが編集内容を上書きする場合、更新はスキップされます。`skillshare check agents` はその agent を `update available upstream` として報告し、`update agents` は **Modified locally** の下に一覧表示します。`skillshare update agents <name> --merge` でマージするか、ダッシュボードではスキップされた行の **Merge** または **Force Retry** を使うか、agent 自身のページから更新してください。
+インストール後に編集した agent も同じように保護されます。新しいバージョンが編集内容を上書きする場合、更新はスキップされます。`skillshare check agents` はその agent を `update available upstream` として報告し、`update agents` は **Modified locally** の下に一覧表示します。`skillshare update agents <name> --merge` でマージするか、ダッシュボードではスキップされた行の **Merge** または **Force Retry** を使うか、agent 自身のページから更新してください。ローカルフォルダからインストールした agent には、マージの基準になるバージョンの記録がありません。編集内容を置き換えるには `skillshare update agents <name> --force` を実行するか、ダッシュボードで **Force Retry** を使います。
 
 ### upstream の変更のマージ {#merging-upstream-changes}
 

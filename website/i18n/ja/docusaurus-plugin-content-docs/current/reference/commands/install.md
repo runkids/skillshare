@@ -307,7 +307,7 @@ skillshare install ./my-skill -p
 
 別の source やブランチから同じ Skill を再インストールすると（アンインストール後、または `--force` で既存のコピーを上書き）、`.skillshare/config.yaml` のエントリと `skills.lock.json` の pin が置き換えられ、チームメンバーは新しい source からインストールします。それ以外のエントリが、このマシンのインストール記録から書き換えられることはありません。
 
-同じプロジェクトを同時に変更できる `install -p` は 1 つだけです。ただし、すべての実行が同じ状態ディレクトリ（`XDG_STATE_HOME`）を使い、macOS ではプロジェクトのパスの大文字と小文字の表記も同じ場合に限ります。別の install がすでに同じプロジェクトへインストールしている場合、後から実行した側は完了を最大 1 分待ち、それでも終わらなければ何もインストールせずに `another skillshare process is still installing into this project; retry when it finishes` と表示して停止します。選択やセットアップのプロンプトで入力を待っている install もプロジェクトを占有するため、もう一方を進めるにはプロンプトに回答するかキャンセルしてください。`--dry-run` が待つのは、`.skillshare/config.yaml` がなく、Git の無視対象になっている場合（`init -p --config local`）だけです。その場合は新しいファイルを書き込むためです。状態ディレクトリを使えない場合（ホームディレクトリのない CI ユーザーのように書き込めない、または絶対パスでない場合）、install は待たずに進み、警告を表示します（`--json` では `warnings`）。その環境では install を 1 つずつ実行してください。
+プロジェクトにインストール済みの skill や agent を変更するコマンドは、順番に実行されます。対象は `install -p`、`update`、`uninstall`、`move`、`link`、`unlink`、`trash restore`、`search` からのインストール、plugin bundle、およびダッシュボードの同じ操作です。ただし、すべての実行が同じ状態ディレクトリ（`XDG_STATE_HOME`）を使い、macOS ではプロジェクトのパスの大文字と小文字の表記も同じ場合に限ります。いずれかの実行中、別のコマンドは完了を最大 1 分（ダッシュボードでは 10 秒）待ち、それでも終わらなければ何も変更せずに `another skillshare process is still changing this project; retry when it finishes` と表示して停止します（`plugin update --all` は先にネイティブ plugin を更新し、待つのは bundle だけです）。プロンプトで入力を待っているコマンドもプロジェクトを占有するため、もう一方を進めるにはプロンプトに回答するかキャンセルしてください。`--dry-run` が待つのは、`.skillshare/config.yaml` がなく、Git の無視対象になっている場合（`init -p --config local`）だけです。その場合は新しいファイルを書き込むためです。状態ディレクトリを使えない場合（ホームディレクトリのない CI ユーザーのように書き込めない、または絶対パスでない場合）、コマンドは待たずに進み、警告を表示します（`--json` では、`install` は `warnings` に入れ、ほかのコマンドは stderr に出力します。ダッシュボードは自身のログに書き込み、ゴミ箱画面には表示されません）。その環境ではコマンドを 1 つずつ実行してください。
 
 **プロジェクトモードでのトラック対象リポジトリ** はグローバルと同様に動作します — リポジトリは `.git` を保持したままクローンされ、`.skillshare/.gitignore`（デフォルトで `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/`、`.metadata.json` ファイルも無視）に追加されます。`tracked: true` フラグは `.skillshare/config.yaml` に自動的に記録されます。
 
@@ -329,8 +329,8 @@ skillshare sync
 | `--branch <ref>` | `-b` | インストール元の git ブランチ、タグ、または commit SHA（デフォルト: リモートのデフォルトブランチ） |
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
 | `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
-| `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
-| `--skill` | `-s` | 複数 Skill リポジトリから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
+| `--agent <names>` | `-a` | リポジトリまたはローカルフォルダから特定の agent を選択（カンマ区切り） |
+| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
 | `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
 | `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
@@ -351,7 +351,7 @@ skillshare install anthropics/skills --json
 
 JSON 出力だけでは既存の skill や agent を上書きしません。上書きするには `--force` を明示してください。重複チェックでスキップされた名前は `skipped` 配列に入り、その他の競合は `error` または `failed` で報告されます。`skills` 配列にはインストールされた名前だけが入ります。プロジェクトのないフォルダーでの `install -p --dry-run` のように、プロジェクトを見つけることも作ることもできない場合は、`{"error": "..."}` だけを出力します。
 
-明示的に指定した非追跡の skill ソースでは、`--dry-run --json` を追加すると、インストールせずに `{name, path}` の `planned` 配列を取得できます。名前は CLI のインストール名です。Git のパスはリポジトリのルートからの相対パス（選択したサブディレクトリを含む）で、ローカル skill は `.` を使用します。検出、`.skillignore`、選択のルールが適用され、JSON モードではフィルターがなければ全選択になります。`skills` は引き続きインストール済みの名前のみを報告し、dry-run では空です。検出後に選択された skill がなければ `planned: []` を返します。追跡および設定ファイルからのインストールでは、このフィールドは提供されません。 既存のインストール先や別パスの重複は、この読み取り専用プレビューを妨げません。
+明示的に指定した非追跡の skill ソースでは、`--dry-run --json` を追加すると、インストールせずに `{name, path}` の `planned` 配列を取得できます。名前は CLI のインストール名です。Git のパスはリポジトリのルートからの相対パス（選択したサブディレクトリを含む）で、ローカル skill は `.` を使用します（`--skill` で選んだ場合はフォルダ内のパス）。インストールされる agent も `"kind": "agent"` 付きで含まれます。検出、`.skillignore`、選択のルールが適用され、JSON モードではフィルターがなければ全選択になります。`skills` は引き続きインストール済みの名前のみを報告し、dry-run では空です。検出後に選択された skill がなければ `planned: []` を返します。追跡および設定ファイルからのインストールでは、このフィールドは提供されません。 既存のインストール先や別パスの重複は、この読み取り専用プレビューを妨げません。
 
 ```json
 {
@@ -777,7 +777,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 Skill が除外されると、何がスキップされたかを示すメッセージが表示されます: `Excluded 2 skills: cli-sentry, delayed-command`。
 
 :::note 複数 Skill のディスカバリーが必要
-`--exclude` は、複数の Skill を含む **git リポジトリ** からインストールする場合にのみ機能します。`--all`、`--yes`、`--skill`、およびインタラクティブ選択モードで動作します。直接インストール（ローカルパスや単一 Skill の git URL）には `--exclude` は適用されません — 指定した場合は警告が表示されます。
+`--exclude` は、複数の Skill を含む **git リポジトリ**、または `--skill` を付けたローカルフォルダからインストールする場合にのみ機能します。`--all`、`--yes`、`--skill`、およびインタラクティブ選択モードで動作します。直接インストール（フォルダ全体をインストールするローカルパスや、単一 Skill の git URL）には `--exclude` は適用されません — 指定した場合は警告が表示されます。
 :::
 
 ### .skillignore {#skillignore}
@@ -852,7 +852,7 @@ skillshare install runkids/my-skills --exclude seo
 | **どこに置くか** | リポジトリルートの `.skillignore` | CLI フラグ |
 | **いつ適用されるか** | ディスカバリー時（選択の前） | ディスカバリー後（プロンプトの前） |
 | **適用範囲** | このリポジトリからインストールするすべてのユーザー | このインストールのみ |
-| **要件** | 複数 Skill を含む git リポジトリ | 複数 Skill を含む git リポジトリ |
+| **要件** | 複数 Skill を含む git リポジトリ、または `-s` を付けたローカルフォルダ | 複数 Skill を含む git リポジトリ、または `-s` を付けたローカルフォルダ |
 
 ## Agent サポート
 
@@ -882,7 +882,7 @@ skillshare install github.com/user/repo --kind agent -p
 
 1 つの agent ファイルを指すパスは、その agent だけをインストールし、`-a` と同じ source を記録します。そのため、以降の更新はファイルのあるディレクトリを読み取ります。`--track` とは併用できません。
 
-`--track` を付けないローカルフォルダは、1 つの Skill としてインストールされます。そのため、`--kind agent` と `-a` は拒否され、何もインストールされません。ローカルの git リポジトリにある agent をインストールするには、agent を commit してから、リポジトリのルートフォルダを `--track --kind agent` 付きで指定してください。
+ローカルフォルダも、取り出すものを指定すれば同じように検索されます。`-s <names>`、`-a <names>`、`--kind agent` のいずれかを付けると、指定したものだけがインストールされます。どれも付けない場合は、`--all` を付けてもフォルダ全体が 1 つの Skill としてインストールされます。ローカルの git リポジトリにある agent を追跡するには、agent を commit してから、リポジトリのルートフォルダを `--track --kind agent` 付きで指定してください。agent のないリポジトリは拒否されます。
 
 ### 混在リポジトリでの Skill と agent のスコープ指定
 
@@ -895,6 +895,7 @@ Skill と agent の両方を含むリポジトリでは、フィルタによっ�
 | `-s <names>` | 指定した Skill のみ — **agent はインストールされない** |
 | `-s <names> -a <names>` | 指定した Skill と指定した agent |
 | `-a <names>` | 指定した agent のみ |
+| `--kind agent` | agent のみ — **Skill はインストールされない** |
 
 ```bash
 # 混在リポジトリから 1 つの Skill だけをインストール — agent は取り込まれない

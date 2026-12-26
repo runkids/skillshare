@@ -53,6 +53,12 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 범위별 로컬 인계
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 원본 파일과 복원 지점
+├── hooks/                   # 훅 상태 및 잠금
+├── bundles/                 # 설정별 번들 상태
 ├── projects/                # 머신 로컬 프로젝트 등록 및 잠금
 │   ├── <config-identity>.yaml # 로컬 프로젝트 레지스트리
 │   └── <config-identity>.lock # 프로젝트 변경 직렬화
@@ -84,6 +90,8 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ```
 
 Windows의 프로젝트 등록과 잠금은 기본적으로 `%LOCALAPPDATA%\skillshare\state\projects\`에 저장됩니다. `XDG_STATE_HOME`을 명시하면 모든 플랫폼에서 `$XDG_STATE_HOME/skillshare/projects/`를 사용합니다. 이 디렉터리는 머신 로컬로 유지하세요. [로컬 등록과 공유 선언](../commands/project.md#local-registrations)을 참고하세요.
+
+Windows에서 `XDG_STATE_HOME`을 설정하지 않으면 인계는 기본적으로 `%LOCALAPPDATA%\skillshare\state\handoffs\`에 저장됩니다.
 
 ---
 

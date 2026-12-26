@@ -740,6 +740,9 @@ func (m auditTUIModel) renderSummaryNote() string {
 	if s.PolicyProfile != "" {
 		parts = append(parts, theme.Dim().Render("policy ")+tuiColorizeProfile(s.PolicyProfile))
 	}
+	if s.BuiltinRulesOff {
+		parts = append(parts, theme.Warning().Render("built-in rules off"))
+	}
 	return strings.Join(parts, dot)
 }
 

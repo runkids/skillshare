@@ -352,29 +352,134 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, other) {
 		t.Errorf("link was replaced: %q (%v), want a link to %q", got, err, other)
 	}
+
+	for _, dryRun := range []bool{true, false} {
+		result, err := PruneOrphanCopies(tgt, src, nil, []string{"alpha"}, "test", "", dryRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Removed) != 0 {
+			t.Errorf("dryRun=%v: unexpected removals: %v", dryRun, result.Removed)
+		}
+		if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, other) {
+			t.Errorf("dryRun=%v: got link %q (%v), want %q", dryRun, got, err, other)
+		}
+		manifest, err := ReadManifest(tgt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manifest.Records("alpha") != dryRun {
+			t.Errorf("dryRun=%v: expected only real prune to forget alpha", dryRun)
+		}
+	}
+}
+
+// --force removes the link while the manifest records its name, as in merge mode.
+func TestSyncCopyForceRemovesLinkThatReplacedARecordedCopy(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	setupExternalLinks(t, tgt)
+	link := filepath.Join(tgt, "live-external")
+	dest, err := utils.ResolveLinkTarget(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"live-external": "checksum"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dryRun := range []bool{true, false} {
+		res := SyncSkillTarget(SkillTarget{Name: "test", Target: config.TargetConfig{Path: tgt}, Mode: "copy"}, nil,
+			SkillRunOptions{Source: src, Force: true, DryRun: dryRun})
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+		if !slices.Equal(res.Pruned, []string{"live-external"}) {
+			t.Errorf("dryRun=%v: pruned %v, want the replaced link", dryRun, res.Pruned)
+		}
+	}
+	if exists(link) {
+		t.Error("--force left the link")
+	}
+	if !exists(dest) {
+		t.Error("the folder the link led to was removed")
+	}
+}
+
+func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	setupExternalLinks(t, tgt)
+	m := &Manifest{Managed: map[string]string{
+		"live-external":   manifestSymlink,
+		"broken-external": "checksum",
+	}}
+	if err := WriteManifest(tgt, m); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dryRun := range []bool{true, false} {
+		res, err := PruneOrphanCopies(tgt, src, nil, nil, "test", "", dryRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(res.Removed, []string{"broken-external"}) {
+			t.Errorf("dryRun=%v: removed %v, want only broken", dryRun, res.Removed)
+		}
+	}
+	if !utils.IsSymlinkOrJunction(filepath.Join(tgt, "live-external")) {
+		t.Error("removed live external link recorded in merge mode")
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "broken-external")); !os.IsNotExist(err) {
+		t.Errorf("expected broken link to be pruned, got %v", err)
+	}
+}
+
+func setupExternalLinks(t *testing.T, tgt string) {
+	t.Helper()
+	other := t.TempDir()
+	gone := filepath.Join(other, "gone")
+	if err := os.MkdirAll(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dirLink(t, filepath.Join(tgt, "live-external"), other)
+	dirLink(t, filepath.Join(tgt, "broken-external"), gone)
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // OrphanLink is the one rule prune and its previews share. Each row is a link
 // no skill maps to, with what prune does to it.
 func TestOrphanLinkVerdict(t *testing.T) {
 	src, tgt := setupMergeTest(t, "alpha")
-	other := t.TempDir()
-	gone := filepath.Join(other, "gone")
-	if err := os.MkdirAll(gone, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	setupExternalLinks(t, tgt)
 	dirLink(t, filepath.Join(tgt, "live-in-source"), filepath.Join(src, "alpha"))
-	dirLink(t, filepath.Join(tgt, "live-external"), other)
-	dirLink(t, filepath.Join(tgt, "broken-external"), gone)
+	t.Run("permission denied on external destination", func(t *testing.T) {
+		skipUnlessPermissionsEnforced(t)
+		blocked := t.TempDir()
+		child := filepath.Join(blocked, "child")
+		if err := os.Mkdir(child, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(tgt, "blocked-external")
+		dirLink(t, link, child)
+		if err := os.Chmod(blocked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(blocked, 0o755) })
+		if _, err := os.Stat(child); !os.IsPermission(err) {
+			t.Fatalf("stat destination: got %v, want permission denied", err)
+		}
+		if got := OrphanLink(link, src, true, false); got.RemoveReason != "" || got.KeptWarning == "" {
+			t.Errorf("got %+v, want link kept with warning", got)
+		}
+	})
 	renamed := filepath.Join(src, "renamed")
 	if err := os.MkdirAll(renamed, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	dirLink(t, filepath.Join(tgt, "broken-in-source"), renamed)
-	for _, dir := range []string{gone, renamed} {
-		if err := os.RemoveAll(dir); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.RemoveAll(renamed); err != nil {
+		t.Fatal(err)
 	}
 
 	cases := []struct {

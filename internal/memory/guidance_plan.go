@@ -28,10 +28,11 @@ var ErrGuidanceStale = errors.New("instruction files changed since the preview; 
 
 // GuidanceSource is one file in a target's read chain.
 type GuidanceSource struct {
-	Read   string // the path whose content the target gets
-	Write  string // the real file to change for it; empty means Read, or its destination when Read is a link
-	Shared string // the shared instruction file it is, if any
-	Live   bool   // false when the shared file is attached but not synced
+	LocalOnly bool   // inspect local lines separately from embedded shared files
+	Read      string // the path whose content the target gets
+	Write     string // the real file to change for it; empty means Read, or its destination when Read is a link
+	Shared    string // the shared instruction file it is, if any
+	Live      bool   // false when the shared file is attached but not synced
 }
 
 // GuidanceReader is one target and the chain of files it reads. Sources holds
@@ -46,8 +47,9 @@ type GuidanceReader struct {
 // GuidanceInput is what the caller resolved from its config: the memory
 // folder, the scope, and every target's read chain.
 type GuidanceInput struct {
-	Root        string // the memory folder
-	ProjectRoot string // empty in global scope
+	Root        string   // the memory folder
+	ProjectRoot string   // empty in global scope
+	Remove      []string // targets whose managed block should be removed
 	Readers     []GuidanceReader
 	Config      any // hashed as JSON into the plan token, so a config change makes a plan stale
 }
@@ -66,6 +68,7 @@ type GuidanceChange struct {
 	After   string   `json:"after"`
 	Targets []string `json:"targets"`
 	Created bool     `json:"created"`
+	Removed bool     `json:"removed,omitempty"`
 	Shared  string   `json:"-"` // the shared instruction file Path is, if any
 }
 
@@ -176,6 +179,7 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	rank := map[string]int{StateConfigured: 4, StateModified: 3, StateMalformed: 3, StateOutdated: 2}
 	best, bestRank := -1, 0
 	modes := map[string]bool{}
+	var embedded map[string]string
 	for i, src := range site.sources {
 		data, err := os.ReadFile(src.Read)
 		if err != nil && !os.IsNotExist(err) {
@@ -188,10 +192,22 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 			site.State, site.Detail, site.File = "broken", "unsupported", src.Write
 			return site
 		}
-		mode := Mode(string(data), in.Scope())
-		state := Inspect(string(data), in.instructions(mode))
+		content := string(data)
+		if src.LocalOnly {
+			var ok bool
+			content, embedded, ok = syncpkg.SplitContentBlocks(src.Read, content)
+			if !ok {
+				site.State, site.Detail, site.File = "broken", StateMalformed, src.Write
+				return site
+			}
+		}
+		mode := Mode(content, in.Scope())
+		state := Inspect(content, in.instructions(mode))
 		if !src.Live {
-			if state != StateUnconfigured {
+			// The target can still contain a previous copy after the shared
+			// source removed its guidance. Do not add a second block elsewhere.
+			old, exists := embedded[src.Read]
+			if state != StateUnconfigured || (exists && Inspect(old, in.instructions(mode)) != StateUnconfigured) {
 				site.State, site.Detail, site.File, site.shared = "broken", "not_synced", src.Write, src.Shared
 				return site
 			}
@@ -243,7 +259,14 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 	for _, site := range sites {
 		byName[site.Name] = site
 	}
-	names = slices.Compact(slices.Sorted(slices.Values(names)))
+	remove := make(map[string]bool, len(in.Remove))
+	for _, name := range in.Remove {
+		if slices.Contains(names, name) {
+			return GuidancePlan{}, errors.New("cannot add and remove guidance for " + name)
+		}
+		remove[name] = true
+	}
+	names = slices.Compact(slices.Sorted(slices.Values(slices.Concat(names, in.Remove))))
 	if len(names) == 0 {
 		return GuidancePlan{}, errors.New("choose at least one target")
 	}
@@ -262,11 +285,17 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 		if modes[name] == "" && site.Mode != "" {
 			mode = site.Mode
 		}
+		if remove[name] {
+			mode = "remove"
+		}
 		if other, ok := fileModes[site.File]; ok && other != mode && site.File != "" {
 			return GuidancePlan{}, errors.New("targets reading " + site.File + " share its guidance and must use the same mode")
 		}
 		fileModes[site.File], chosen[name] = mode, mode
 		switch {
+		case remove[name] && site.State == "unconfigured":
+			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "unconfigured"})
+			continue
 		case site.State == "configured" && site.Mode == mode:
 			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "configured"})
 			continue
@@ -292,7 +321,12 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "unsupported"})
 			continue
 		}
-		after, err := Apply(string(data), want)
+		var after string
+		if remove[name] {
+			after, err = removeGuidance(string(data), want)
+		} else {
+			after, err = Apply(string(data), want)
+		}
 		if err != nil {
 			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, Inspect(string(data), want)})
 			continue
@@ -302,7 +336,7 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 			continue
 		}
 		index[site.File] = len(plan.Changes)
-		plan.Changes = append(plan.Changes, GuidanceChange{Path: site.File, Before: string(data), After: after, Targets: []string{name}, Created: os.IsNotExist(readErr), Shared: site.shared})
+		plan.Changes = append(plan.Changes, GuidanceChange{Path: site.File, Before: string(data), After: after, Targets: []string{name}, Created: os.IsNotExist(readErr), Shared: site.shared, Removed: remove[name]})
 	}
 	for _, c := range plan.Changes {
 		// Every reader of the changed file is affected, selected or not.
@@ -328,13 +362,13 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 	// reviewed text equal while changing which files the block reaches.
 	type route struct {
 		Name, State, Detail, File, Shared string
-		Sources                           [][4]string
+		Sources                           [][5]string
 	}
 	routes := make([]route, 0, len(sites))
 	for _, site := range sites {
 		r := route{site.Name, site.State, site.Detail, site.File, site.shared, nil}
 		for _, src := range site.sources {
-			r.Sources = append(r.Sources, [4]string{src.Read, src.Write, src.Shared, strconv.FormatBool(src.Live)})
+			r.Sources = append(r.Sources, [5]string{src.Read, src.Write, src.Shared, strconv.FormatBool(src.Live), strconv.FormatBool(src.LocalOnly)})
 		}
 		routes = append(routes, r)
 	}

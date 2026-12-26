@@ -57,7 +57,7 @@ flowchart TD
 
 ### 일반 Skill의 경우
 
-원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다.
+원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다. `-s`나 `-a`로 로컬 폴더에서 고른 skill과 agent도 마찬가지입니다.
 
 ```mermaid
 flowchart TD
@@ -479,7 +479,7 @@ skillshare update my-skill --force
 
 폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하면 그 skill까지 삭제되므로, `update`와 `install --force`가 교체를 거부합니다. 안쪽 skill이 플러그인을 unpack한 것이면 다른 `--into`로 플러그인을 다시 unpack한 뒤 남아 있는 편집된 복사본을 `skillshare move`로 옮기세요. 안쪽 폴더가 tracked repo이면 변경 사항을 push하거나 복사해 둔 뒤 제거하고 skill 밖에 다시 설치하세요. 그 외에는 안쪽 skill을 `skillshare move`로 밖으로 옮기세요.
 
-설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요.
+설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요. 로컬 폴더에서 설치한 agent에는 병합의 기준이 될 버전 기록이 없습니다. 편집 내용을 바꾸려면 `skillshare update agents <name> --force`를 실행하거나 대시보드에서 **Force Retry**를 사용하세요.
 
 ### upstream 변경 사항 병합 {#merging-upstream-changes}
 

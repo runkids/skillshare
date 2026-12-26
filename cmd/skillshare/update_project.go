@@ -24,6 +24,11 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		return nil, parseErr
 	}
 
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return nil, err
 	}

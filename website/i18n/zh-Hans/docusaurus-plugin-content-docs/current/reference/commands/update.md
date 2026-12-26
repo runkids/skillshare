@@ -57,7 +57,7 @@ flowchart TD
 
 ### 对于普通 Skills
 
-从远程来源安装的 skill 会从该来源重新安装。从本地路径安装的 skill（`skillshare install /path/to/skill`）会从该路径重新复制，因此 `update` 会取得那里的变更；[`check`](./check.md#local-path-installs) 会在该路径有变更时提示。
+从远程来源安装的 skill 会从该来源重新安装。从本地路径安装的 skill（`skillshare install /path/to/skill`）会从该路径重新复制，因此 `update` 会取得那里的变更；[`check`](./check.md#local-path-installs) 会在该路径有变更时提示。用 `-s` 或 `-a` 从本地文件夹中选取的 skill 或 agent 也一样。
 
 ```mermaid
 flowchart TD
@@ -479,7 +479,7 @@ skillshare update my-skill --force
 
 如果某个 skill 的文件夹内还有另一个单独安装的 skill，`update` 和 `install --force` 会拒绝替换它，因为替换文件夹会删除里面的 skill。若内层 skill 来自解包的插件，请用不同的 `--into` 重新解包该插件，再用 `skillshare move` 移走留下的已编辑副本。若内层文件夹是 tracked repo，请先 push 或复制其中的更改，将它卸载，再安装到该 skill 之外。其他情况直接用 `skillshare move` 将内层 skill 移出。
 
-安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。
+安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。从本地文件夹安装的 agent 没有可供合并的版本记录：要替换你的编辑，请运行 `skillshare update agents <name> --force`，或在 dashboard 上使用 **Force Retry**。
 
 ### 合并 upstream 更改 {#merging-upstream-changes}
 

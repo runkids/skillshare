@@ -307,7 +307,7 @@ skillshare install ./my-skill -p
 
 从另一个 source 或分支重新安装同一个 Skill 时（卸载之后，或用 `--force` 覆盖现有副本），它在 `.skillshare/config.yaml` 中的条目和 `skills.lock.json` 中的 pin 会被替换，队友因此会从新的 source 安装。其他条目不会被这台机器的安装记录改写。
 
-只要每次运行都使用同一个状态目录（`XDG_STATE_HOME`），并且在 macOS 上 project 路径的大小写写法一致，同一时间就只有一个 `install -p` 能更改同一个 project。如果另一个 install 已经在向同一个 project 安装，后一个最多等待一分钟；若对方仍未完成，它会停止，不安装任何内容，并显示 `another skillshare process is still installing into this project; retry when it finishes`。停在选择提示或设置提示处的 install 也会占用该 project，因此请回答或取消提示，让另一个继续。只有当 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）时，`--dry-run` 才会等待，因为此时它会写入新的文件。如果无法使用状态目录（无法写入，例如没有主目录的 CI 用户；或不是绝对路径），安装会直接进行、不会等待，并显示警告（使用 `--json` 时在 `warnings` 中）：在这种环境中请一次只运行一个安装。
+会更改 project 中已安装 skill 或 agent 的命令会轮流执行：`install -p`、`update`、`uninstall`、`move`、`link`、`unlink`、`trash restore`、从 `search` 安装、plugin bundle，以及 dashboard 中的相同操作。前提是每次运行都使用同一个状态目录（`XDG_STATE_HOME`），并且在 macOS 上 project 路径的大小写写法一致。其中一个正在运行时，另一个最多等待一分钟（dashboard 为 10 秒）；若对方仍未完成，它会停止，不做任何更改，并显示 `another skillshare process is still changing this project; retry when it finishes`。（`plugin update --all` 会先更新原生 plugin，只有 bundle 需要等待。）停在提示处的命令也会占用该 project，因此请回答或取消提示，让另一个继续。只有当 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）时，`--dry-run` 才会等待，因为此时它会写入新的文件。如果无法使用状态目录（无法写入，例如没有主目录的 CI 用户；或不是绝对路径），命令会直接进行、不会等待，并显示警告（使用 `--json` 时，`install` 放在 `warnings` 中，其他命令输出到 stderr；dashboard 写入自己的日志，回收站界面则不显示）：在这种环境中请一次只运行一个命令。
 
 **Project mode 下的 tracked repo** 与 global 模式工作方式相同 —— 仓库会保留 `.git` 克隆下来，并添加到 `.skillshare/.gitignore` 中（该文件默认还会忽略 `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/` 和 `.metadata.json` 文件）。`tracked: true` 标记会自动记录到 `.skillshare/config.yaml` 中：
 
@@ -329,8 +329,8 @@ skillshare sync
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
 | `--kind <skill\|agent>` | | 限制只安装某一种资源类型 |
-| `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
-| `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
+| `--agent <names>` | `-a` | 从仓库或本地文件夹中选择指定的 agent（逗号分隔） |
+| `--skill` | `-s` | 从多 Skill 仓库或本地文件夹中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
 | `--all` | | 不经选择提示安装所有发现的 Skill |
 | `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
@@ -351,7 +351,7 @@ skillshare install anthropics/skills --json
 
 仅使用 JSON 输出会保留已有的 skill 和 agent。覆盖时请显式添加 `--force`。`skipped` 数组报告因重复检查而跳过的名称；其他冲突会返回 `error` 或列在 `failed` 中。`skills` 数组仅包含已安装的名称。找不到也无法创建项目时（例如在没有项目的文件夹中运行 `install -p --dry-run`），只输出 `{"error": "..."}`。
 
-对明确指定、非跟踪的 skill 来源，加上 `--dry-run --json` 可取得 `planned` 数组，包含 `{name, path}`，不会安装。名称是 CLI 的安装名称；Git 路径相对于仓库根目录（包含选取的子目录），本地 skill 使用 `.`。列表遵循发现、`.skillignore` 和选择规则；JSON 模式未指定筛选条件时会全选。`skills` 仍只报告已安装名称，在 dry-run 中保持空数组。发现后没有选中的 skill 时返回 `planned: []`；跟踪与配置文件安装不提供此字段。 现有目标和跨路径的重复安装不会阻止此只读预览。
+对明确指定、非跟踪的 skill 来源，加上 `--dry-run --json` 可取得 `planned` 数组，包含 `{name, path}`，不会安装。名称是 CLI 的安装名称；Git 路径相对于仓库根目录（包含选取的子目录），本地 skill 使用 `.`，用 `--skill` 选取时则是它在文件夹中的路径。会安装的 agent 也会列出，并带有 `"kind": "agent"`。列表遵循发现、`.skillignore` 和选择规则；JSON 模式未指定筛选条件时会全选。`skills` 仍只报告已安装名称，在 dry-run 中保持空数组。发现后没有选中的 skill 时返回 `planned: []`；跟踪与配置文件安装不提供此字段。 现有目标和跨路径的重复安装不会阻止此只读预览。
 
 ```json
 {
@@ -777,7 +777,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 当有 Skill 被排除时，会显示一条消息说明跳过了哪些内容：`Excluded 2 skills: cli-sentry, delayed-command`。
 
 :::note 需要多 Skill Discovery
-`--exclude` 仅在从包含多个 Skill 的**git 仓库**安装时生效。它可以与 `--all`、`--yes`、`--skill` 以及交互式选择模式配合使用。对于直接安装（本地路径或单 Skill 的 git URL），`--exclude` 不适用 —— 如果指定了它，会显示一条警告。
+`--exclude` 仅在从包含多个 Skill 的**git 仓库**，或加了 `--skill` 的本地文件夹安装时生效。它可以与 `--all`、`--yes`、`--skill` 以及交互式选择模式配合使用。对于直接安装（整个安装的本地文件夹，或单 Skill 的 git URL），`--exclude` 不适用 —— 如果指定了它，会显示一条警告。
 :::
 
 ### .skillignore {#skillignore}
@@ -852,7 +852,7 @@ skillshare install runkids/my-skills --exclude seo
 | **存放位置** | 仓库根目录下的 `.skillignore` | CLI flag |
 | **生效时机** | Discovery 期间（选择之前） | Discovery 之后（提示之前） |
 | **作用范围** | 所有从该仓库安装的用户 | 仅本次安装 |
-| **要求** | 包含多个 Skill 的 git 仓库 | 包含多个 Skill 的 git 仓库 |
+| **要求** | 包含多个 Skill 的 git 仓库，或使用 `-s` 的本地文件夹 | 包含多个 Skill 的 git 仓库，或使用 `-s` 的本地文件夹 |
 
 ## Agent 支持
 
@@ -882,7 +882,7 @@ skillshare install github.com/user/repo --kind agent -p
 
 指向单个 agent 文件的路径只会安装该 agent，记录的 source 与 `-a` 相同，之后的更新会读取文件所在的目录。这种写法不能与 `--track` 一起使用。
 
-不加 `--track` 的本地文件夹会作为一个 Skill 安装，因此 `--kind agent` 和 `-a` 会被拒绝，不会安装任何内容。要安装本地 git 仓库中的 agent，请先 commit，再对仓库的根目录使用 `--track --kind agent`。
+对本地文件夹，只要说明要取什么，也会用同样的方式搜索：加上 `-s <names>`、`-a <names>` 或 `--kind agent`，就只安装这些内容。都不加时，整个文件夹会作为一个 Skill 安装，加 `--all` 也一样。若要跟踪本地 git 仓库中的 agent，请先 commit，再对仓库的根目录使用 `--track --kind agent`；没有 agent 的仓库会被拒绝。
 
 ### 在混合仓库中区分 Skill 与 Agent 的范围
 
@@ -895,6 +895,7 @@ skillshare install github.com/user/repo --kind agent -p
 | `-s <names>` | 仅指定的 Skill —— **不含 Agent** |
 | `-s <names> -a <names>` | 指定的 Skill 和指定的 Agent |
 | `-a <names>` | 仅指定的 Agent |
+| `--kind agent` | 仅 Agent —— **不含 Skill** |
 
 ```bash
 # 从混合仓库中只安装一个 Skill —— 不会带入 Agent

@@ -92,6 +92,29 @@ func parseContentBlocks(lines []string) ([]contentBlock, bool) {
 	return out, open == nil
 }
 
+// SplitContentBlocks separates a target's own lines from embedded copies
+// for inspection. The returned source names are labels, never paths to open.
+func SplitContentBlocks(target, content string) (string, map[string]string, bool) {
+	lines := strings.Split(content, "\n")
+	blocks, ok := parseContentBlocks(lines)
+	if !ok {
+		return "", nil, false
+	}
+	copies := make(map[string]string, len(blocks))
+	for _, block := range blocks {
+		name := filepath.FromSlash(block.src)
+		if !filepath.IsAbs(name) {
+			name = filepath.Join(filepath.Dir(target), name)
+		}
+		if _, exists := copies[name]; exists {
+			return "", nil, false
+		}
+		copies[name] = block.body
+		clear(lines[block.start : block.end+1])
+	}
+	return strings.Join(lines, "\n"), copies, true
+}
+
 // blockBodyOf joins the lines between a block's markers as its body.
 func blockBodyOf(lines []string) string {
 	body := make([]string, len(lines))
@@ -217,7 +240,9 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	// would edit the source, so it is replaced by a new file.
 	ourLink := f.isOurLink()
 	var data []byte
-	if ourLink {
+	if dryRun && f.previewBase != nil {
+		data, ourLink, attached = []byte(*f.previewBase), false, false
+	} else if ourLink {
 		data = []byte(extraRestoreBase(f.Target))
 	} else {
 		data, err = os.ReadFile(f.Target)
@@ -465,6 +490,10 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 		}
 	}
 	updated, _ := f.removeContentBlock(string(data))
+	updated, err = f.restoreMoved(updated)
+	if err != nil {
+		return false, err
+	}
 	if strings.TrimSpace(updated) == "" && extraAttached(f.Target) {
 		if err := os.Remove(f.Target); err != nil {
 			return false, fmt.Errorf("failed to remove target: %w", err)

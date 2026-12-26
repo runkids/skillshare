@@ -56,6 +56,9 @@ describe('formatLogDetail', () => {
         }),
       ),
     ).toBe('severity, pattern=prompt-injection, severity=MEDIUM, scope=global');
+    expect(
+      formatLogDetail(entry('audit-rules', { action: 'builtin', state: 'off', scope: 'global' })),
+    ).toBe('builtin, state=off, scope=global');
     expect(formatLogDetail(entry('audit-rules', { action: 'reset', scope: 'global' }))).toBe(
       'reset, scope=global',
     );

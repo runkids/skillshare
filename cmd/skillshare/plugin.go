@@ -540,6 +540,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				packages, packagesErr := s.BoundPackages(ctx)
 				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
+					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
+					if err != nil {
+						logPluginOperation(s, "remove", err, start)
+						return err
+					}
+					defer release()
 					res, err := bundleSvc.Remove(r.Name, o.dryRun, o.force)
 					if !o.dryRun {
 						_ = oplog.Write(s.ConfigPath, oplog.OpsFile, oplog.NewEntry("plugin remove", statusFromErr(err), time.Since(start)))

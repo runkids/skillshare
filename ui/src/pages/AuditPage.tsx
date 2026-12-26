@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { api, type AuditFinding, type AuditResult } from '../api/client';
 import RelatedLocations from '../components/audit/RelatedLocations';
 import Button from '../components/Button';
@@ -282,6 +282,13 @@ export default function AuditPage() {
         <div className="ss-note bad">
           <AlertCircle size={16} />
           <span className="flex-1 break-words">{error}</span>
+        </div>
+      )}
+
+      {data?.summary.builtinRulesOff && (
+        <div className="ss-note warn">
+          <TriangleAlert size={16} />
+          <div className="flex-1">{t('auditRules.builtin.auditNote')}</div>
         </div>
       )}
 

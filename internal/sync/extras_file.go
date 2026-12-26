@@ -38,6 +38,7 @@ type ExtraFile struct {
 	Target string // <target path>/<as or file>
 	Mode   string // merge (default), symlink, copy, import, prepend, or append
 
+	previewBase  *string // dry-run input after a previous planned edit
 	projectRoot  string
 	linkFallback bool // Mode is copy because file links are unavailable
 }
@@ -388,7 +389,9 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	ourLink := f.isOurLink()
 	var data []byte
 	var err error
-	if !ourLink {
+	if dryRun && f.previewBase != nil {
+		data, ourLink, attached = []byte(*f.previewBase), false, false
+	} else if !ourLink {
 		data, err = os.ReadFile(f.Target)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, fmt.Errorf("failed to read target: %w", err)
@@ -679,10 +682,15 @@ func ExtraFileStatus(f ExtraFile) string {
 // file. An attached target the user edited is saved as a drift backup first.
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
-func RestoreExtraTarget(f ExtraFile) (bool, error) {
+func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	if HoldsSource(f.Target, f.Source) {
 		return false, nil // the source itself; there is nothing of sync's to take back
 	}
+	defer func() {
+		if err == nil {
+			ForgetMovedImport(f)
+		}
+	}()
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
 	}
@@ -735,6 +743,12 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 		return false, fmt.Errorf("failed to read target: %w", err)
 	}
 	updated, changed := f.removeImport(string(data))
+	if changed {
+		updated, err = f.restoreMoved(updated)
+		if err != nil {
+			return false, err
+		}
+	}
 	_, remaining := splitImportBlock(updated)
 	if !changed {
 		if len(remaining) == 0 {
