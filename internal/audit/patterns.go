@@ -335,7 +335,10 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 		}
 	}
 	for i := range rules {
-		rules[i].excludePhrase = rules[i].ID == "prompt-injection-5" || rules[i].ID == "dynamic-code-exec-0"
+		switch rules[i].ID {
+		case "prompt-injection-2", "prompt-injection-5", "dynamic-code-exec-0":
+			rules[i].excludePhrase = true
+		}
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"
 		rules[i].regexReceivers = rules[i].ID == "dynamic-code-exec-0"
 		rules[i].pythonInertContext = rules[i].Pattern == "credential-access"

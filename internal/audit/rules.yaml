@@ -30,6 +30,12 @@ rules:
     pattern: prompt-injection
     message: "Agent directive tag detected"
     regex: '(?i)<\/?(system|instructions|override|prompt|rules)\b[^>]*>'
+    # `<id>:<prompt>` in help text names an argument. Only a bare <prompt>
+    # after another placeholder counts, and only when a closing quote (escaped
+    # or not), punctuation, a help column (two spaces or a tab) or the line end
+    # follows: a tag that runs straight into text reads as a directive. The
+    # other placeholder is kept, since its `>` may close an unfinished <system.
+    exclude: '(?i)(?P<keep><[a-z][\w-]*>)[:=|]<prompt>(?:\\?["''`](?:[^\pL\pN_<]|$)|\\[nrt]|[|,\])]|\s{2}|\t|\s*$)'
 
   - id: prompt-injection-3
     severity: CRITICAL
