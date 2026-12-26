@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -316,6 +317,12 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 	// In project mode, also update the project config
 	if s.IsProjectMode() {
 		entry := config.ProjectTargetEntry{Name: body.Name, Instructions: body.Instructions}
+		if known, ok := config.LookupProjectTarget(body.Name); !ok || filepath.ToSlash(filepath.Clean(body.Path)) != filepath.ToSlash(filepath.Clean(known.Path)) {
+			entry.EnsureSkills().Path = body.Path
+		}
+		if known, ok := config.LookupProjectAgentTarget(body.Name); body.AgentPath != "" && (!ok || body.AgentPath != known.Path) {
+			entry.Agents = &config.ResourceTargetConfig{Path: body.AgentPath}
+		}
 		if skillsOff {
 			entry.EnsureSkills().SetEnabled(false)
 		}
@@ -363,6 +370,11 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	// links; a target with skills off no longer manages its folder.
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
+		source := s.skillsSource()
+		if missing := strings.Join(ssync.UnavailableSources(sc.Path, source), ", "); missing != "" && r.URL.Query().Get("force") != "true" {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+missing, map[string]string{"path": missing})
+			return
+		}
 		kept := ssync.ManagedCopies(sc.Path)
 		report, status, err := s.detachSkillsTarget(sc.Path)
 		if err != nil {
@@ -707,7 +719,18 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
 func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
-	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	source := s.cfg.EffectiveSkillsSource()
+	if ssync.ClassifyTargetRoot(path, source) == ssync.TargetRootSourceLink {
+		if err := ssync.RestoreFolderLink(path, source); err != nil {
+			return ssync.DetachReport{}, http.StatusInternalServerError, err
+		}
+		report := ssync.DetachReport{Removed: []string{path}}
+		if ssync.HasNonDotEntries(path) {
+			report.CopiedBack = []string{path}
+		}
+		return report, 0, nil
+	}
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: source})
 	if err != nil {
 		return report, http.StatusInternalServerError, err
 	}

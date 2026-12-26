@@ -26,7 +26,7 @@ skillshare collect agents claude    # Collect agents instead of skills
 - Skills: `~/.claude/skills/my-skill/`
 - Agents: `~/.claude/agents/tutor.md`
 
-技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。
+技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。資料夾名稱在 source 根目錄的 `.skillignore` 或 `.skillignore.local` 中[已停用](/docs/reference/commands/enable)的技能不會被 collect，即使使用 `--force`。[Target Naming](/docs/understand/sync-modes#target-naming) 為 `standard` 或 `prefixed` 時，無法從目標資料夾的名稱辨識出依路徑停用的巢狀技能（例如 `frontend/foo`），因此本機的 `foo` 仍會作為獨立的技能被 collect。在 agents source 的 `.agentignore` 或 `.agentignore.local` 中停用的 agent 同樣不會被 collect。
 
 ## 執行流程
 
@@ -41,10 +41,6 @@ flowchart TD
 
 :::tip
 收集過程會自動排除 `.git/` 目錄。如果你直接把 skill repo git-clone 到 target 目錄中，只有 skill 內容會被複製，repository metadata 不會跟著移動。
-:::
-
-:::note
-網頁儀表板的 **Collect** 頁面目前只支援 skills。若要 `collect agents`，請使用 CLI。
 :::
 
 ## 選項
@@ -71,6 +67,8 @@ skillshare collect claude --json
   "duration": "0.123s"
 }
 ```
+
+無法讀取的 target（例如 skill 資料夾的位置是一個檔案）會依 target 名稱列在 `scan_errors`；所有 target 都能讀取時不會輸出這個欄位。其他 target 仍會繼續收集。
 
 搭配 `--dry-run` 可預覽而不做任何變更：
 
@@ -99,7 +97,13 @@ Next
   skillshare commit  save them in git
 ```
 
-## 處理衝突
+## 失敗時的行為
+
+只要有 target 無法讀取，或有項目複製失敗，不論是否使用 `--json`，`collect` 都會以狀態碼 1 結束。被略過的項目不算失敗。
+
+複製失敗時，source 會維持原樣：新項目不會留下任何內容，使用 `--force` 時也會保留現有項目。排除問題後重新執行 `collect` 即可。
+
+## 處理衝突 {#handling-conflicts}
 
 如果 source 中已存在同名項目，collection 預設會跳過它：
 
@@ -125,6 +129,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+如果 source 中的資料夾是群組（本身沒有 `SKILL.md`、用來存放 skills 的資料夾），或是內含 target 副本所沒有的 skills 的 skill，取代該資料夾可能會刪除其中的 skills，因此即使使用 `--force`，`collect` 也會跳過。如仍要收集，請在 target 中重新命名該 skill 的資料夾，並把其 `SKILL.md` 中的 `name:` 改成相同的名稱。
 
 ## 工作流程
 

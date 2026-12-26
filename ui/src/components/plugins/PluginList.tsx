@@ -196,7 +196,7 @@ function Group({ members, ...props }: Props & { members: string[] }) {
         )}
         <Tile kind={props.kind} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             <span title={source} className="truncate font-mono font-semibold">
               {label}
             </span>
@@ -348,7 +348,7 @@ function Row({
         {/* Under its group's tile, so its name lines up with the group's. */}
         {nested ? <span className="w-[26px] flex-none" /> : <Tile kind={kind} logo={logo} />}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             <span title={name} className="truncate font-mono font-semibold">
               {name}
             </span>

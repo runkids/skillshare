@@ -1,11 +1,14 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -386,6 +389,27 @@ func TestFindLocalAgents_TargetSymlinkToSource_ReturnsEmpty(t *testing.T) {
 	}
 }
 
+func TestPullAgents_PreviewMatchesApplyForSameName(t *testing.T) {
+	first, second, source := t.TempDir(), t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(first, "tutor.md"), "first")
+	writeFile(t, filepath.Join(second, "tutor.md"), "second")
+	agents := []LocalAgentInfo{
+		{Name: "tutor.md", Path: filepath.Join(first, "tutor.md")},
+		{Name: "tutor.md", Path: filepath.Join(second, "tutor.md")},
+	}
+	preview, err := PullAgents(agents, source, PullOptions{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := PullAgents(agents, source, PullOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(preview.Pulled, applied.Pulled) || !slices.Equal(preview.Skipped, applied.Skipped) {
+		t.Errorf("preview %+v, applied %+v", preview, applied)
+	}
+}
+
 func TestPullAgents_SkipsExistingWithoutForce(t *testing.T) {
 	targetDir := t.TempDir()
 	collectDir := t.TempDir()
@@ -494,6 +518,9 @@ func TestSyncAgents_SymlinkMode_AlreadyCorrect(t *testing.T) {
 func TestSyncAgents_SymlinkMode_RealDirSkipped(t *testing.T) {
 	sourceDir := t.TempDir()
 	targetDir := t.TempDir() // real directory
+	if err := os.WriteFile(filepath.Join(targetDir, "mine.md"), []byte("own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	result, err := SyncAgents(nil, sourceDir, targetDir, "symlink", false, false)
 	if err != nil {
@@ -502,6 +529,188 @@ func TestSyncAgents_SymlinkMode_RealDirSkipped(t *testing.T) {
 
 	if len(result.Skipped) != 1 {
 		t.Errorf("expected 1 skipped, got %d", len(result.Skipped))
+	}
+}
+
+// Regression for #2032: after a switch to symlink mode the folder skillshare had
+// filled was kept, so new agents never arrived.
+func TestSyncAgents_SymlinkMode_ReplacesWhatSyncWrote(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, own := range []string{"", "mine.md", "tutor.md"} {
+			t.Run(mode+"/"+own, func(t *testing.T) {
+				sourceDir, targetDir := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+				src := filepath.Join(sourceDir, "tutor.md")
+				if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: src}}
+				if _, err := SyncAgents(agents, sourceDir, targetDir, mode, false, false); err != nil {
+					t.Fatal(err)
+				}
+				if own != "" { // a file of the user's, or an edit of the copy
+					path := filepath.Join(targetDir, own)
+					os.Remove(path)
+					if err := os.WriteFile(path, []byte("own"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+
+				result, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if linked := utils.IsSymlinkOrJunction(targetDir); linked != (own == "") {
+					t.Errorf("folder linked = %v, result %+v", linked, result)
+				}
+				if own != "" {
+					if data, _ := os.ReadFile(filepath.Join(targetDir, own)); string(data) != "own" {
+						t.Errorf("the user's %s = %q", own, data)
+					}
+				}
+			})
+		}
+	}
+}
+
+// The switch also reaches a folder that skillshare left empty, and one whose
+// source agent is itself a link to a file elsewhere (dotfiles). It keeps a
+// folder that an extra converts into.
+func TestSyncAgents_SymlinkMode_FolderItMayReplace(t *testing.T) {
+	for name, linked := range map[string]bool{
+		"empty": true, "linked source": true, "copy of a disabled agent": true,
+		"extra output": false, "extra copy": false, "link to another folder": false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			sourceDir, targetDir := t.TempDir(), t.TempDir()
+			switch name {
+			case "linked source":
+				outside, src := filepath.Join(t.TempDir(), "ext.md"), filepath.Join(sourceDir, "ext.md")
+				if err := os.WriteFile(outside, []byte("# Ext"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, src); err != nil {
+					t.Skipf("cannot create a file link: %v", err)
+				}
+				agents := []resource.DiscoveredResource{{FlatName: "ext.md", AbsPath: src}}
+				if _, err := SyncAgents(agents, sourceDir, targetDir, "merge", false, false); err != nil {
+					t.Fatal(err)
+				}
+			case "copy of a disabled agent":
+				for path, text := range map[string]string{
+					filepath.Join(sourceDir, "off.md"): "# Off", filepath.Join(targetDir, "off.md"): "# Off",
+					filepath.Join(sourceDir, ".agentignore"): "off.md\n",
+				} {
+					if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("off.md")
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			case "extra copy": // as a merge extra writes it where no file link can be made
+				if err := os.WriteFile(filepath.Join(targetDir, "notes.md"), []byte("notes"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("notes.md")
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			case "link to another folder":
+				if err := os.Symlink(t.TempDir(), filepath.Join(targetDir, "mine")); err != nil {
+					t.Skipf("cannot create a link: %v", err)
+				}
+			case "extra output":
+				if err := os.WriteFile(filepath.Join(targetDir, "extra.md"), []byte("converted"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				copies := loadCopyTracker(targetDir)
+				copies.record("extra.md")
+				copies.recordSourceDir("extra.md", t.TempDir())
+				if err := copies.save(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := SyncAgents(nil, sourceDir, targetDir, "symlink", false, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := utils.IsSymlinkOrJunction(targetDir); got != linked {
+				t.Errorf("folder linked = %v, want %v; result %+v", got, linked, result)
+			}
+		})
+	}
+}
+
+// The dashboard stores an agents path as typed. A trailing slash removed the
+// folder and then failed to put the link in its place, and once linked it looked
+// like the source itself, which stopped every later sync.
+func TestRunAgentSync_SymlinkMode_PathWithATrailingSlash(t *testing.T) {
+	sourceDir, targetDir := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	if err := os.Mkdir(targetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(sourceDir, "tutor.md")
+	if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", RelPath: "tutor.md", AbsPath: src}}
+	typed := targetDir + string(filepath.Separator)
+	for i, mode := range []string{"symlink", "symlink", "copy", "symlink", "merge"} {
+		target := AgentTarget{Name: "claude", Path: typed, Config: config.ResourceTargetConfig{Mode: mode}}
+		res := RunAgentSync([]AgentTarget{target}, agents, AgentRunOptions{Source: sourceDir, ResolveExtension: func(string) (*ExtensionSpec, error) { return nil, nil }})[0]
+		if res.Err != nil || res.SyncErr != nil {
+			t.Fatalf("sync %d in %s mode: %v, %v", i, mode, res.Err, res.SyncErr)
+		}
+		if linked := AgentsFolderLinked(typed, sourceDir); linked != (mode == "symlink") {
+			t.Fatalf("sync %d in %s mode: folder linked = %v", i, mode, linked)
+		}
+		if data, _ := os.ReadFile(src); string(data) != "# Tutor" {
+			t.Fatalf("sync %d in %s mode changed the source", i, mode)
+		}
+	}
+}
+
+func TestAgentsFolderChange_NoSourceToLinkTo(t *testing.T) {
+	if got := AgentsFolderChange(t.TempDir(), filepath.Join(t.TempDir(), "gone")); got != "" {
+		t.Errorf("change = %q, want none: sync does nothing without a source", got)
+	}
+}
+
+// A folder that cannot become a link keeps what is in it, and the next sync that
+// can make the link does.
+func TestSyncAgents_SymlinkMode_KeepsTheFolderWhenNoLinkCanBeMade(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	for _, force := range []bool{false, true} {
+		sourceDir, parent := t.TempDir(), t.TempDir()
+		targetDir, src := filepath.Join(parent, "agents"), filepath.Join(sourceDir, "tutor.md")
+		if err := os.WriteFile(src, []byte("# Tutor"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: src}}
+		if _, err := SyncAgents(agents, sourceDir, targetDir, "copy", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(parent, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		_, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, force)
+		if chmodErr := os.Chmod(parent, 0o755); chmodErr != nil {
+			t.Fatal(chmodErr)
+		}
+		if err == nil {
+			t.Errorf("force %v: the sync reported success", force)
+		}
+		if data, _ := os.ReadFile(filepath.Join(targetDir, "tutor.md")); string(data) != "# Tutor" {
+			t.Errorf("force %v: the copy was lost", force)
+		}
+		if _, err := SyncAgents(agents, sourceDir, targetDir, "symlink", false, force); err != nil || !utils.IsSymlinkOrJunction(targetDir) {
+			t.Errorf("force %v: the next sync did not link the folder: %v", force, err)
+		}
 	}
 }
 
@@ -1042,10 +1251,13 @@ func TestSyncAgentsTransform_ReplacesLeftoverDirSymlink(t *testing.T) {
 }
 
 func TestSyncAgentsTransform_FailureRemovesStaleOutput(t *testing.T) {
-	sourceDir, agents, _ := agentTransformFixture(t)
+	sourceDir, agents, spec := agentTransformFixture(t)
 	targetDir := t.TempDir()
+	if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
 	stale := filepath.Join(targetDir, "tutor.md")
-	if err := os.WriteFile(stale, []byte("unconverted"), 0644); err != nil {
+	if _, err := os.Stat(stale); err != nil {
 		t.Fatal(err)
 	}
 	failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail"}
@@ -1055,6 +1267,94 @@ func TestSyncAgentsTransform_FailureRemovesStaleOutput(t *testing.T) {
 	}
 	if _, err := os.Lstat(stale); !os.IsNotExist(err) {
 		t.Error("an agent that fails to convert must not keep its old output")
+	}
+}
+
+func TestSyncAgentsTransform_FailureRemovesLeftoverSourceLink(t *testing.T) {
+	sourceDir, agents, _ := agentTransformFixture(t)
+	target := filepath.Join(t.TempDir(), "tutor.md")
+	if err := os.Symlink(agents[0].AbsPath, target); err != nil {
+		t.Skipf("file links unavailable: %v", err)
+	}
+	failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail"}
+
+	if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", failing, false, false); err == nil {
+		t.Fatal("expected conversion error")
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Error("a link to the source would leave the unconverted agent active")
+	}
+	assertSourceUntouched(t, sourceDir)
+}
+
+// A failed conversion has nothing to put in place of the user's file, so the
+// file stays, with --force too (#1474).
+func TestSyncAgentsTransform_FailureKeepsUserFile(t *testing.T) {
+	tests := []struct {
+		name, outputExt string
+		setup           func(t *testing.T, sourceDir, target string, agents []resource.DiscoveredResource, spec *ExtensionSpec)
+	}{
+		{"never synced", "", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			mustWrite(t, target, "my own")
+		}},
+		{"never synced, output_ext", "txt", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			mustWrite(t, target, "my own")
+		}},
+		{"edited output", "", func(t *testing.T, sourceDir, target string, agents []resource.DiscoveredResource, spec *ExtensionSpec) {
+			if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", spec, false, false); err != nil {
+				t.Fatal(err)
+			}
+			mustWrite(t, target, "my own")
+		}},
+		{"link to another folder", "", func(t *testing.T, _, target string, _ []resource.DiscoveredResource, _ *ExtensionSpec) {
+			other := filepath.Join(t.TempDir(), "dotfiles.md")
+			mustWrite(t, other, "my own")
+			if err := os.Symlink(other, target); err != nil {
+				t.Skipf("file links unavailable: %v", err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		for _, force := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, force=%v", tt.name, force), func(t *testing.T) {
+				sourceDir, agents, spec := agentTransformFixture(t)
+				spec.OutputExt = tt.outputExt
+				target := filepath.Join(t.TempDir(), ApplyOutputExt("tutor.md", tt.outputExt))
+				tt.setup(t, sourceDir, target, agents, spec)
+				failing := &ExtensionSpec{Run: []string{"false"}, Dir: sourceDir, Name: "fail", OutputExt: tt.outputExt}
+
+				if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", failing, false, force); err == nil {
+					t.Fatal("expected conversion error")
+				}
+				data, err := os.ReadFile(target)
+				if err != nil || string(data) != "my own" {
+					t.Errorf("user's file = %q, %v; want it kept", data, err)
+				}
+				assertSourceUntouched(t, sourceDir)
+			})
+		}
+	}
+}
+
+// A conversion that works replaces a link to another folder, and never writes
+// through it.
+func TestSyncAgentsTransform_ReplacesForeignLinkNotItsFile(t *testing.T) {
+	sourceDir, agents, spec := agentTransformFixture(t)
+	other := filepath.Join(t.TempDir(), "dotfiles.md")
+	mustWrite(t, other, "BODY") // same as the output, so the link is not taken for one
+	target := filepath.Join(t.TempDir(), "tutor.md")
+	if err := os.Symlink(other, target); err != nil {
+		t.Skipf("file links unavailable: %v", err)
+	}
+
+	if _, err := SyncAgentsTransform(agents, sourceDir, filepath.Dir(target), "", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("target = %v, %v; want a regular file", info, err)
+	}
+	if data, _ := os.ReadFile(other); string(data) != "BODY" {
+		t.Errorf("linked file changed to %q", data)
 	}
 }
 

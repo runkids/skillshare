@@ -3,8 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,9 +38,11 @@ type installJSONOutput struct {
 	Into     string                 `json:"into,omitempty"`
 	Skills   []string               `json:"skills"`
 	Skipped  []string               `json:"skipped"`
+	Moved    []string               `json:"moved,omitempty"`
 	Failed   []string               `json:"failed"`
 	Duration string                 `json:"duration"`
 	Error    string                 `json:"error,omitempty"`
+	Warnings []string               `json:"warnings,omitempty"`
 	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
 	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
 }
@@ -47,8 +53,13 @@ type installLogSummary struct {
 	SkillCount      int
 	InstalledSkills []string
 	SkippedSkills   []string
+	MovedSkills     []string // also in one of the lists above or below
 	FailedSkills    []string
+	Warnings        []string
 	PlannedSkills   []installPlannedSkill
+	TrackedRepo     string   // name of the repo a --track install added or found
+	SkillsOnly      []string // the skills in the two lists above, once WithAgents
+	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
 	Tracked         bool
 	Into            string
@@ -295,6 +306,7 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	}
 
 	if result.opts.Into != "" {
+		result.opts.Into = normalizeIntoPath(result.opts.Into)
 		if err := validate.IntoPath(result.opts.Into); err != nil {
 			return nil, false, err
 		}
@@ -318,6 +330,15 @@ func applyInstallJSONDefaults(parsed *installArgs) {
 	if !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
 		parsed.opts.All = true
 	}
+}
+
+// normalizeIntoPath trims trailing path separators from a relative --into
+// value while leaving absolute paths untouched so validate.IntoPath rejects them.
+func normalizeIntoPath(p string) string {
+	if filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, "\\") {
+		return p
+	}
+	return strings.TrimRight(filepath.ToSlash(p), "/")
 }
 
 // destWithInto returns the destination path, prepending opts.Into if set.
@@ -346,7 +367,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
 	}
-	return sourcefs.MkdirAllIn(sourceDir, opts.Into, opts.SourceFollow)
+	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
 
 // checkIntoFolder reports why opts.Into is no place for an install, with the
@@ -389,7 +410,11 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 		return nil, fmt.Errorf("skill '%s' not found or has no metadata", skillName)
 	}
 
-	entry := store.GetByPath(skillName)
+	skillPath, err := installedSkillPath(store, skillName)
+	if err != nil {
+		return nil, err
+	}
+	entry := store.GetByPath(skillPath)
 	if entry == nil || entry.Source == "" {
 		return nil, fmt.Errorf("skill '%s' has no metadata, cannot update", skillName)
 	}
@@ -399,22 +424,115 @@ func resolveSkillFromName(skillName string, cfg *config.Config) (*install.Source
 		return nil, fmt.Errorf("invalid source in metadata: %w", err)
 	}
 
-	source.Name = skillName
+	source.ApplyRecordedBranch(entry.Branch)
+	source.Name = skillPath
 	return source, nil
+}
+
+// useRecordedFolder installs a skill resolved from metadata into the folder it
+// is in: source.Name is its whole path, and an install takes folder and name.
+func useRecordedFolder(source *install.Source, opts *install.InstallOptions) {
+	if dir, name := path.Split(source.Name); dir != "" {
+		source.Name = name
+		if opts.Into == "" {
+			opts.Into = strings.TrimSuffix(dir, "/")
+		}
+	}
+}
+
+// installedSkillPath returns the recorded path that name stands for: the path
+// itself, or the only installed skill in a folder with that name.
+func installedSkillPath(store *install.MetadataStore, name string) (string, error) {
+	name = strings.TrimRight(filepath.ToSlash(name), "/")
+	if store.GetByPath(name) != nil || strings.Contains(name, "/") {
+		return name, nil
+	}
+	found := skillsNamed(store, name)
+	switch len(found) {
+	case 0:
+		return name, nil
+	case 1:
+		return found[0], nil
+	}
+	return "", fmt.Errorf("'%s' matches several installed skills: %s; update one with: skillshare install %s --update", name, strings.Join(found, ", "), found[0])
+}
+
+// skillsNamed lists the recorded paths of the installed skills with that name.
+func skillsNamed(store *install.MetadataStore, name string) []string {
+	var found []string
+	for key, entry := range store.Entries {
+		if rel := install.KeyToRelPath(key, entry); path.Base(rel) == name && entry.Source != "" {
+			found = append(found, rel)
+		}
+	}
+	sort.Strings(found)
+	return found
+}
+
+// checkUpdateFolder refuses a GitHub shorthand whose last part is the name of a
+// skill installed in another folder: tols/docx, when tools/docx was meant, would
+// bring in someone else's repo. A skill that came from that repo is no mistake.
+func checkUpdateFolder(store *install.MetadataStore, sourceArg string, source *install.Source) error {
+	dir, name, ok := strings.Cut(strings.TrimRight(sourceArg, "/"), "/")
+	if !ok || dir == "" || strings.ContainsAny(dir, ".:") || strings.Contains(name, "/") {
+		return nil
+	}
+	installed := skillsNamed(store, name)
+	if len(installed) == 0 || slices.Contains(installed, name) {
+		return nil
+	}
+	for _, rel := range installed {
+		if repoAddress(store.GetByPath(rel).RepoURL) == repoAddress(source.CloneURL) {
+			return nil
+		}
+	}
+	return fmt.Errorf("no skill is installed at '%s'; '%s' is installed at '%s'. For the GitHub repository, use its URL: %s", sourceArg, name, strings.Join(installed, "', '"), source.CloneURL)
+}
+
+// repoAddress is install.CloneURLKey for a URL that may also be an ssh:// one.
+func repoAddress(cloneURL string) string {
+	if u, err := url.Parse(cloneURL); err == nil && u.Scheme == "ssh" {
+		cloneURL = "https://" + u.Hostname() + u.Path
+	}
+	return install.CloneURLKey(cloneURL)
 }
 
 // resolveInstallSource parses and resolves the install source
 func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *config.Config) (*install.Source, bool, error) {
+	var store *install.MetadataStore
+	if opts.Update || opts.Force || opts.DryRun {
+		store, _ = install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
+	}
 	// A bundle skill's name, such as aws/aws-cdk, can also parse as a GitHub
 	// shorthand, so refuse it before parsing.
-	if opts.Update || opts.Force || opts.DryRun {
-		if store, loadErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), ""); loadErr == nil {
-			if bErr := install.BundleSkillError(sourceArg, store.GetByPath(sourceArg)); bErr != nil {
+	if store != nil {
+		if installed, nameErr := installedSkillPath(store, sourceArg); nameErr == nil {
+			if bErr := install.BundleSkillError(installed, store.GetByPath(installed)); bErr != nil {
 				return nil, false, bErr
 			}
 		}
 	}
 	source, err := install.ParseSourceWithOptions(sourceArg, parseOptsFromConfig(cfg))
+	// The path of an installed skill, such as tools/docx, also parses as a GitHub
+	// shorthand. An update means the skill, never someone else's repo. The flags
+	// that pick something out of a repo say that the repo is meant.
+	picksFromRepo := opts.Track || opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
+	if err == nil && store != nil && opts.Update && !picksFromRepo && source.IsGit() {
+		resolved, resolveErr := resolveSkillFromName(sourceArg, cfg)
+		if resolveErr == nil {
+			ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
+			return resolved, true, nil
+		}
+		// A skill released from a local plugin has a record but no source.
+		if entry := store.GetByPath(strings.TrimRight(sourceArg, "/")); entry != nil && entry.Source == "" {
+			return nil, false, resolveErr
+		}
+		if opts.Into == "" {
+			if err := checkUpdateFolder(store, sourceArg, source); err != nil {
+				return nil, false, err
+			}
+		}
+	}
 	if err == nil {
 		return source, false, nil
 	}
@@ -423,7 +541,7 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 	if opts.Update || opts.Force || opts.DryRun {
 		resolvedSource, resolveErr := resolveSkillFromName(sourceArg, cfg)
 		if resolveErr != nil {
-			return nil, false, fmt.Errorf("invalid source: %w", err)
+			return nil, false, fmt.Errorf("invalid source: %w; %w", err, resolveErr)
 		}
 		ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
 		return resolvedSource, true, nil // resolvedFromMeta = true
@@ -612,6 +730,7 @@ func cmdInstall(args []string) error {
 
 	// If resolved from metadata with update/force, go directly to install
 	if resolvedFromMeta {
+		useRecordedFolder(source, &parsed.opts)
 		summary, err = handleDirectInstall(source, cfg, parsed.opts)
 		if summary.Mode == "" {
 			summary.Mode = "global"
@@ -665,6 +784,8 @@ func installOutputJSON(summary installLogSummary, start time.Time, installErr er
 		Into:     summary.Into,
 		Skills:   summary.InstalledSkills,
 		Skipped:  summary.SkippedSkills,
+		Moved:    summary.MovedSkills,
+		Warnings: summary.Warnings,
 		Failed:   summary.FailedSkills,
 		Duration: formatDuration(start),
 	}
@@ -711,7 +832,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if summary.FrozenMode {
 		fields["frozen"] = true
-		if failed := frozenFailedNames(summary.Frozen); len(failed) > 0 {
+		if failed := frozenFailedNames(summary.Frozen, true); len(failed) > 0 {
 			fields["frozen_mismatched"] = failed
 		}
 	}
@@ -732,6 +853,9 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if len(summary.SkippedSkills) > 0 {
 		fields["skipped_skills"] = summary.SkippedSkills
+	}
+	if len(summary.MovedSkills) > 0 {
+		fields["moved_skills"] = summary.MovedSkills
 	}
 	if len(summary.FailedSkills) > 0 {
 		fields["failed_skills"] = summary.FailedSkills

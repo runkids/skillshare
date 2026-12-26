@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 文件的 Git worktree 和 submodule 也是 checkout：`update --all` 会跳过它们，dashboard 会拒绝更新它们。
 
 :::warning update 会修改真实的 checkout
-`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其本地修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
+`skillshare update _dev-skills` 会准备并审计隔离的候选副本，再将获准的 revision 发布到 `~/code/dev-skills`。拒绝时实际 checkout 保持不变。`skillshare update _dev-skills --force` 只会在发布候选副本时丢弃其未提交的修改。`skillshare update --all`（即使加上 `--force`）会跳过被跟随的链接并给出警告；请按名称单独更新它们。`skillshare install <url> --track --update` 仍会拒绝存在未提交修改的链接 checkout；请先 commit 或 stash。dashboard 永远不会更新链接指向的 Git checkout，包括强制重试；这些 checkout 由你管理。
 :::
 
 #### 安全防护 {#safety-guards}
@@ -241,6 +241,22 @@ skillshare sync
 - 无需重新注册任何内容：挂载硬盘后再执行一次 `skillshare sync` 即可。
 
 挂载路径在各次会话之间必须保持不变。在 macOS 上是 `/Volumes/<name>`，因此请固定卷名。在 Windows 上，每次插拔后变化的盘符会让 junction 指向错误的位置；请在磁盘管理中分配固定盘符，或改用挂载文件夹路径。
+
+#### 空的 Source 文件夹 {#empty-source-folders}
+
+硬盘也可以挂载在 Source 文件夹本身或其中的某个文件夹上，例如 `skills/nas/`。未挂载时，该文件夹仍然存在，但是空的。`sync` 无法区分这种情况和你手动删除了 Skill，所以会保留指向空 Source 文件夹的 Target 链接和副本，并打印一条带有该文件夹名称的警告：
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 其他内容照常同步，其他孤立项仍会被清理。`diff` 和 dashboard 的 Sync 页面也会列出该文件夹，`doctor` 会把这些链接列为警告（不包括副本）。
+- 原本在 Source 内某个空文件夹里的 Skill，其安装元数据和项目的 `skills:` 条目也会保留。
+- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 会移除因它们而变空的文件夹，因此下一次 `sync` 会照常清理。链接的文件夹或真正的挂载点变空后无法移除，此时请按 `uninstall` 输出的提示使用 `sync --force`。如果你手动删除了某个文件夹里的最后一个 Skill，请把该文件夹也删除。
+- `sync --force` 还会替换在 Target 中修改过的 Skill，以及在 Target 中以 Source Skill 的名称添加的 Skill。
+- symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
+- 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
+- 这只适用于 Skill。Agent 和 extras 在其 Source 文件夹为空时仍会被清理。
 
 #### 经由链接的写入 {#writes-through-the-link}
 
@@ -1092,12 +1108,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode；如果你的 cwd 是一个项目，加上 -g
 ```
 
-这会在新的 scope 目录下初始化一个 git 仓库（如果那里已经有一个则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。不过它**不会**移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
+这条命令会在新 scope 目录下创建 git 仓库（如果那里已有仓库则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。它不会移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
 
-- **全新历史** —— `skillshare init --git-root <scope>` 会在新 scope 处初始化一个空仓库。
-- **保留历史** —— 先执行 `mv <old-scope>/.git <new-scope>/.git`，然后运行 `skillshare init --git-root <scope>` 以记录该 scope。
+- **全新历史** —— 运行上面的命令。如果该 scope 目录已经位于另一个仓库之内（例如现有仓库在 `root` 时的 `skills`），这条命令不会在其中创建仓库。请先运行 `git init`：
 
-你也可以直接在 `config.yaml` 中编辑 `git_root`。如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，其中包含用于解决问题的确切 `skillshare init` / `mv` 命令。
+  ```bash
+  git init "<scope-dir>"
+  # 仅当 Git 没有 user.name 和 user.email 时才需要；缺少它们，commit 会失败
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留历史** —— 让 `git_root` 保持为（或改回）仓库所在的 scope。不要把 `.git` 移到另一个 scope 的目录：仓库中的文件路径是相对于 scope 目录的，移动后下一次 `push` 会在 remote 上删除或移动文件。
+
+你也可以直接在 `config.yaml` 中编辑 `git_root`。无论以何种方式修改，如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误。它始终会给出可继续使用既有仓库的 `git_root` 值，并在 `skillshare init --git-root <scope>` 能够创建新仓库时给出该命令。
 
 :::note 仅限 Global mode
 `git_root` 仅适用于 Global mode。Project mode 使用 `.skillshare/` 目录，不支持此字段。

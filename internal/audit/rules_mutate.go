@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"skillshare/internal/utils"
 )
@@ -57,11 +58,21 @@ func TogglePattern(path, pattern string, enabled bool) error {
 	return writeRulesFile(path, rules)
 }
 
-// writeRulesFile writes rules back to YAML file with a header comment.
+// writeRulesFile writes rules back to the YAML file. In an existing file only
+// the rules that differ change; a new one gets a header comment.
 // Creates parent directories if they don't exist.
 func writeRulesFile(path string, rules []yamlRule) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create directory: %w", err)
+	}
+
+	if existing, err := os.ReadFile(path); err == nil {
+		if edited, ok := editRulesText(existing, rules); ok {
+			if err := os.WriteFile(path, edited, 0644); err != nil {
+				return fmt.Errorf("write %s: %w", path, err)
+			}
+			return nil
+		}
 	}
 
 	f := rulesFile{Rules: rules}
@@ -82,6 +93,11 @@ func removeEntryByID(rules []yamlRule, id string) []yamlRule {
 	result := make([]yamlRule, 0, len(rules))
 	for _, r := range rules {
 		if r.ID == id {
+			// An entry without a regex only changes a rule that has one. For any
+			// other id what is left of it would make every scan fail.
+			if r.Regex == "" && !ruleToChange(rules, id) {
+				continue
+			}
 			r.Enabled = nil
 			if r.Severity == "" && r.Confidence == nil && r.Regex == "" && r.Pattern == "" && r.Message == "" && r.Exclude == "" && r.Files == nil {
 				continue
@@ -90,6 +106,15 @@ func removeEntryByID(rules []yamlRule, id string) []yamlRule {
 		result = append(result, r)
 	}
 	return result
+}
+
+// ruleToChange reports whether an entry for the id has a rule to change: a
+// built-in one, one in rules, or one in the global file, for a project file.
+func ruleToChange(rules []yamlRule, id string) bool {
+	global, _ := loadUserRules(GlobalAuditRulesPath()) // unreadable: scans name that error
+	return slices.ContainsFunc(slices.Concat(builtinYAML(), rules, global), func(r yamlRule) bool {
+		return r.ID == id && (r.Regex != "" || r.ID == ruleWhitespacePadding)
+	})
 }
 
 // upsertDisableByID adds an enabled:false entry, or updates existing.

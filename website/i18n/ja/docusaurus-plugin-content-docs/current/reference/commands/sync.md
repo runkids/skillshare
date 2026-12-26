@@ -81,7 +81,7 @@ skillshare sync          # 自動検出された project mode
 skillshare sync -p       # 明示的な project mode
 ```
 
-**Project sync** はデフォルトで merge mode（skill ごとのシンボリックリンク）になりますが、`skillshare target <name> --mode copy -p` によって各 target を copy または symlink mode に設定できます。バックアップは作成されません（project の targets は source から再現可能なため）。
+**Project sync** はデフォルトで merge mode（skill ごとのシンボリックリンク）になりますが、`skillshare target <name> --mode copy -p` によって各 target を copy または symlink mode に設定できます。project の skill target は source から再現できるため、バックアップされません。agent target は `.skillshare/backups/` にバックアップされます。
 
 sync が手動で移動した宣言済み skill を引き継ぐときは、その skill の project 設定、ignore rule、既存の lock pin だけを更新します。古いインストール記録があるだけで移動がない場合、`config.yaml`、`.gitignore`、`skills.lock.json` は変更されません。source 内の他の remote installs も project の `skills:` リストには追加されません。
 
@@ -124,7 +124,7 @@ skillshare sync -f           # 短縮形
 |------|-------|-------------|
 | `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode） |
+| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[Source フォルダーが空](../targets/configuration.md#empty-source-folders)の Skill も削除 |
 | `--json` | | JSON として出力 |
 | `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
 
@@ -176,11 +176,13 @@ skillshare sync --json
 }
 ```
 
-`ignored_count` と `ignored_skills` フィールドは、`.skillignore`（および存在する場合は `.skillignore.local`）によって除外された skill を示します。これらは discovery 時にフィルタリングされ、どの target にも到達しません。`.skillignore.local` が有効な場合、テキスト出力には `.local` の source ヒントが含まれます。パターンの構文については [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) を参照してください。
+`ignored_count` と `ignored_skills` フィールドは、`.skillignore`（および存在する場合は `.skillignore.local`）によって除外された skill を示します。これらは discovery 時にフィルタリングされ、symlink mode の target にのみ到達します。その target の `context_cost` には引き続き含まれます。`.skillignore.local` が有効な場合、テキスト出力には `.local` の source ヒントが含まれます。パターンの構文については [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) を参照してください。
 
-`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
+`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。 sync の前に backup できなかった target も `backup failed for <target>` として、古い backup の整理に失敗した場合も `backup cleanup failed` としてここに記載されます。通常の sync は続行されますが、`--force` では backup できなかった target は変更されず、失敗として報告されます。`sync agents --json` も、これを最上位の `warnings` で報告します。
 
-各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
+skills の source フォルダがないなど、どの target にも skills を sync する前に止まった実行では、最上位の `error` に理由が入ります。プロジェクトでは、そのフォルダがなくても `sync --all --json` は agents を sync し、`agents` に記載します。
+
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、[source フォルダーが空であるため](../targets/configuration.md#empty-source-folders)残された skill などです。
 
 `sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
 
@@ -206,7 +208,7 @@ skillshare sync --json
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]
@@ -520,6 +522,8 @@ skillshare sync  # 変更を適用
 
 スナップショットは**ローカルの** target コンテンツのみをキャプチャします。merge mode のシンボリックリンクはスキップされます — それらは source を指しており、`sync` がそれらを再作成するためです — そのため、skill がどれだけ大きくてもスナップショットは小さいままです。保持ポリシーは、各 sync の後に自動的に適用されます。[What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) と [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space) を参照してください。
 
+バックアップに失敗した場合、通常の `sync` はローカルファイルを残すため、警告して続行します。`sync --force` はローカルファイルを置き換えるため、バックアップできなかった target は何も変更せずに失敗として報告し、ほかの target は同期します。
+
 ### 手動バックアップ
 
 ```bash
@@ -618,7 +622,7 @@ skillshare sync --all             # skills + agents + extras + MCP + hooks を s
 | フラグ | 短縮形 | 説明 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | target 上のコンフリクトするファイルを上書き |
+| `--force` | `-f` | target 上のコンフリクトするファイルを上書き。置き換えたファイルは[ファイル履歴](/docs/reference/commands/backup#file-history)に残ります |
 
 extras sync にエラーがある場合、`--json` はゼロ以外の終了コードを返します。`sync --all` も、`--json` の有無にかかわらず、extras の target が失敗するとゼロ以外の終了コードで終了します。ソースディレクトリが存在しない extra は作成されず、ヒントを表示してスキップされます。単一ファイルの Extras では、`--dry-run` が置き換え前にバックアップされる編集内容も示します。
 

@@ -243,7 +243,8 @@ below DIR (`.git` folder or worktree `.git` file) as an ordinary project with th
 settings. Hidden folders below DIR, `node_modules` and links are skipped; missing or
 unreadable folders are skipped with a warning. It only adds:
 registered folders (root included) are `kept` or, with different settings, `skipped`;
-checkouts with their own `.skillshare/` are `skipped`. A name clash names the checkout
+checkouts with their own `.skillshare/` are `skipped` (`skip`: `own-config`, or
+`still-registered` if already registered: sync still writes to them). A name clash names the checkout
 from its path (`.worktrees/app-a` → `worktrees-app-a`). JSON adds a `scan` array of
 `root`, `path` (`.` for the root), `name`, `result`, and for a skipped folder
 `skip` and `reason`; with `--sync`, each row's `sync` and `error`. Rerun it after a new clone or worktree.
@@ -332,6 +333,10 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 ## Safety
 
 Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
+If a skill can't be copied back, its target keeps its links and config entry, and the command exits
+with an error; `--all` still removes the targets without a failure. A target
+whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
+the user before adding `--force`, which removes the links and the target without copying those skills back.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
 itself and traversing its target are different operations; `target remove` handles the
@@ -341,7 +346,10 @@ Project add can be repeated with identical settings: it returns unchanged and
 still honors `--sync`. Different settings require `project edit`. Edits detach
 dropped skill paths, preserving paths owned by surviving enabled targets and
 all agent files. Partial failures report completed detach work and whether the
-registration was saved. CLI and dashboard project mutations share a config
+registration was saved. Merge-mode links into a source folder that is not available or is empty
+(such as an unmounted drive) cannot be copied back, so `project remove` and an edit that
+drops them change nothing and fail: ask the user before adding `--force`, which removes
+the links without copying those skills back. CLI and dashboard project mutations share a config
 lock and reload after acquisition; other config writers remain outside it.
 
 ## Where projects are saved

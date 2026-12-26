@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"skillshare/internal/config"
@@ -220,8 +222,36 @@ func validateInitOptions(opts *initOptions, home string) error {
 	if utils.HasTildePrefix(opts.sourcePath) {
 		opts.sourcePath = filepath.Join(home, opts.sourcePath[1:])
 	}
+	// Saved as given, it would mean another folder wherever sync runs later.
+	if opts.sourcePath != "" {
+		abs, err := absFromWorkingDir(opts.sourcePath)
+		if err != nil {
+			return fmt.Errorf("cannot resolve source path: %w", err)
+		}
+		opts.sourcePath = abs
+	}
 
 	return nil
+}
+
+// absFromWorkingDir makes path absolute the way the system reads it. filepath.Abs
+// starts from $PWD, which can lead through a link, where ".." names another folder,
+// and drops the ".." of an absolute path by name too. Windows does so itself.
+func absFromWorkingDir(path string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return filepath.Abs(path)
+	}
+	if filepath.IsAbs(path) {
+		if strings.Contains(path, "..") {
+			return path, nil
+		}
+		return filepath.Clean(path), nil
+	}
+	dir, err := syscall.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, path), nil
 }
 
 func normalizeSyncMode(mode string) string {
@@ -265,11 +295,8 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 		return false, nil // Not initialized, continue with fresh init
 	}
 
-	// Headless scope switch: `skillshare init --git-root <scope>` on an existing
-	// setup initializes a repo at the new scope directory and persists git_root.
-	// It does not relocate an existing repo (run `mv <old>/.git <new>/.git` for
-	// that). With --remote also given, fall through so the remote is configured
-	// on the just-switched scope's repo.
+	// Headless scope switch: persist git_root without relocating the existing
+	// repo. With --remote, fall through to configure the remote at that scope.
 	if opts.gitRootScope != "" {
 		cfg, err := config.Load()
 		if err != nil {
@@ -305,7 +332,7 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 			}
 			// Commit any uncommitted source files so push/pull work cleanly
 			if !opts.dryRun {
-				if err := commitSourceFiles(gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+				if err := commitSourceFiles(gitRoot, cfg); err != nil {
 					ui.Warning("Failed to commit source files: %v", err)
 				}
 			}
@@ -330,12 +357,9 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 	return true, fmt.Errorf("skillshare is already initialized (global config: %s). Run 'skillshare init --discover' to add new agents, or 'skillshare init -p' to initialize project-level skills", config.ConfigPath())
 }
 
-// switchGitRootScope changes git_root on an already-initialized setup. It
-// initializes a git repo at the new scope directory if absent (reusing one
-// already there) and persists git_root to config. This is the headless
-// counterpart to the web UI's POST /api/git/root; it never relocates an
-// existing repo — switching scope means "version a different directory", not
-// "move the old history" (run `mv <old>/.git <new>/.git` to carry it over).
+// switchGitRootScope is the headless counterpart to POST /api/git/root.
+// It reuses a repo at or above the selected directory, or initializes one
+// if needed, and saves git_root without moving the existing repo.
 func switchGitRootScope(cfg *config.Config, scope string, dryRun bool) error {
 	dir := config.ScopeDir(cfg, scope)
 	doGitInitIfAbsent(dir, scope, dryRun)
@@ -569,14 +593,19 @@ func printGitIdentityNote(dir string) {
 
 // commitSourceFiles creates a single commit with all source files
 // (.gitignore, copied skills, installed skills).
-func commitSourceFiles(sourcePath, skills string) error {
+func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	gitDir := filepath.Join(sourcePath, ".git")
 	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 		return nil
 	}
 
+	skills := cfg.EffectiveSkillsSource()
+	folders, _ := cfg.GitRootSources()
+	if err := gitops.CheckMovedSources(sourcePath, folders); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command("add", ".")
+	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	addCmd.Dir = sourcePath
 	if out, err := addCmd.CombinedOutput(); err != nil {
 		trimmed := strings.TrimSpace(string(out))
@@ -610,7 +639,7 @@ func commitSourceFiles(sourcePath, skills string) error {
 	commitCmd.Env = append(append(commitCmd.Env, "LC_ALL=C"), gitops.FallbackIdentityEnv(sourcePath)...)
 	if out, err := commitCmd.CombinedOutput(); err != nil {
 		trimmed := strings.TrimSpace(string(out))
-		if strings.Contains(trimmed, "nothing to commit") || strings.Contains(trimmed, "no changes added to commit") {
+		if strings.Contains(trimmed, "nothing to commit") || strings.Contains(trimmed, "no changes added to commit") || strings.Contains(trimmed, "nothing added to commit") {
 			return nil
 		}
 		if trimmed == "" {

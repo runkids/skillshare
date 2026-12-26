@@ -30,13 +30,14 @@ type agentSyncStats struct {
 }
 
 // writeAgentsJSON writes the --json output of sync agents: a row per synced
-// target, then one per target its config left out.
-func writeAgentsJSON(rows []syncJSONTargetDetail, invalid map[string]error, start time.Time, err error) error {
+// target, then one per target its config left out. warnings are about the run as
+// a whole, such as a backup that failed.
+func writeAgentsJSON(rows []syncJSONTargetDetail, invalid map[string]error, warnings []string, start time.Time, err error) error {
 	rows = append([]syncJSONTargetDetail{}, rows...)
 	for _, name := range slices.Sorted(maps.Keys(invalid)) {
 		rows = append(rows, syncJSONTargetDetail{Name: name, Error: invalidConfigMessage(invalid[name])})
 	}
-	output := syncAgentsJSONOutput{Agents: rows, Duration: formatDuration(start)}
+	output := syncAgentsJSONOutput{Agents: rows, Duration: formatDuration(start), Warnings: warnings}
 	if err != nil {
 		output.Error = err.Error()
 	}
@@ -51,7 +52,7 @@ func keptLocalAgentsWarning(target string, names []string) string {
 
 // syncAgentsGlobal discovers agents and syncs them to all agent-capable targets.
 // Returns total stats and any error.
-func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
 	agentsSource := cfg.EffectiveAgentsSource()
 
 	// Check agent source exists
@@ -79,8 +80,10 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		}
 	}
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller; init's first sync, quiet too, makes no backup.
 	if !dryRun && !jsonOutput {
+		backupErrs = map[string]error{}
 		backupDir, agentTargets, backupErr := resolveGlobalAgentBackupContextFromCfg(cfg)
 		if backupErr != nil {
 			ui.Warning("Failed to resolve agent backup targets: %v", backupErr)
@@ -96,9 +99,10 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		var dir string
 		for _, at := range agentTargets {
 			entryName := at.name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+			bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				backupErrs[at.name] = bErr
 			} else if bp != "" {
 				names = append(names, at.name)
 				dir = filepath.Dir(bp)
@@ -113,9 +117,10 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 	for _, name := range slices.Sorted(maps.Keys(cfg.Targets)) {
 		tc := cfg.Targets[name]
 		targets = append(targets, sync.AgentTarget{
-			Name:   name,
-			Path:   resolveAgentTargetPath(tc, builtinAgents, name),
-			Config: tc.AgentsConfig(),
+			Name:      name,
+			Path:      resolveAgentTargetPath(tc, builtinAgents, name),
+			Config:    tc.AgentsConfig(),
+			BackupErr: backupErrs[name],
 		})
 	}
 	results := sync.RunAgentSync(targets, agents, sync.AgentRunOptions{
@@ -171,7 +176,12 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 			ui.Error("%s: %s", name, invalidConfigMessage(invalid[name]))
 		}
 	}
-	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, dryRun, force, jsonOutput, start)
+	var backupWarnings []string
+	var backups sync.BackupFailures
+	if jsonOutput && !dryRun {
+		backupWarnings, backups = backupProjectAgentsJSON(projectRoot, invalid)
+	}
+	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, backups.Agents, dryRun, force, jsonOutput, start)
 	if agentErr == nil && len(invalidNames) > 0 {
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
@@ -183,7 +193,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		ProjectScope:  true,
 	}, start, agentErr)
 	if jsonOutput {
-		return writeAgentsJSON(agentStats.rows, invalid, start, agentErr)
+		return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
 	}
 	return agentErr
 }
@@ -191,7 +201,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 // syncAgentsProject syncs agents for project mode using .skillshare/agents/ as source
 // and project-level target agent paths.
 // Targets in skip are left out. Returns the totals and any error.
-func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
 	// Load project config first to resolve agents source path.
 	projCfg, loadErr := config.LoadProject(projectRoot)
 	if loadErr != nil {
@@ -225,8 +235,10 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 
 	builtinAgents := config.ProjectAgentTargets()
 
-	// Backup agent targets before sync (non-dry-run only).
+	// Backup agent targets before sync (non-dry-run only). A --json run leaves
+	// this to its caller.
 	if !dryRun && !jsonOutput {
+		backupErrs = map[string]error{}
 		backupDir := backup.ProjectBackupDir(projectRoot)
 		defer func() {
 			if _, err := backup.CleanupInDir(backupDir, backup.DefaultCleanupConfig()); err != nil {
@@ -242,9 +254,10 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 				continue
 			}
 			entryName := entry.Name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, agentPath)
+			bp, bErr := backup.CreateInDirAt(backupDir, entryName, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start)
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				backupErrs[entry.Name] = bErr
 			} else if bp != "" {
 				names = append(names, entry.Name)
 				dir = filepath.Dir(bp)
@@ -259,9 +272,10 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 			continue
 		}
 		targets = append(targets, sync.AgentTarget{
-			Name:   entry.Name,
-			Path:   resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot),
-			Config: entry.AgentsConfig(),
+			Name:      entry.Name,
+			Path:      resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot),
+			Config:    entry.AgentsConfig(),
+			BackupErr: backupErrs[entry.Name],
 		})
 	}
 	results := sync.RunAgentSync(targets, agents, sync.AgentRunOptions{
@@ -347,6 +361,9 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
+			if !jsonOutput {
+				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
+			}
 		case len(r.Skipped) > 0:
 			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
 			row.Warnings = append(row.Warnings, kept)

@@ -574,3 +574,127 @@ func TestProject_RemovePromptDoesNotHoldLock(t *testing.T) {
 		})
 	}
 }
+
+func TestProject_SourceNotAvailable(t *testing.T) {
+	for _, change := range [][]string{
+		{"remove", "app", "--yes"},
+		{"edit", "app", "--target", "cursor"},
+		{"edit", "app", "--no-skills"},
+	} {
+		t.Run(strings.Join(change, " "), func(t *testing.T) {
+			sb, root := projectFixture(t)
+			sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+			sb.RunCLI("project", "add", root, "--target", "claude,cursor", "--sync").AssertSuccess(t)
+			if err := os.Rename(sb.SourcePath, sb.SourcePath+"-unmounted"); err != nil {
+				t.Fatal(err)
+			}
+			before, config := projectTree(t, root), sb.ReadFile(sb.ConfigPath)
+			args := append([]string{"project"}, change...)
+
+			for _, extra := range [][]string{{"--dry-run"}, nil, {"--json"}} {
+				result := sb.RunCLI(append(args, extra...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "use --force to remove the links anyway")
+			}
+			if got := projectTree(t, root); !reflect.DeepEqual(got, before) {
+				t.Errorf("a refused change touched the project: %v", got)
+			}
+			if got := sb.ReadFile(sb.ConfigPath); got != config {
+				t.Errorf("a refused change was saved:\n%s", got)
+			}
+
+			result := sb.RunCLI(append(args, "-f")...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "the skills there are not copied back")
+			if _, err := os.Lstat(filepath.Join(root, ".claude", "skills", "alpha")); !os.IsNotExist(err) {
+				t.Errorf("--force left the link: %v", err)
+			}
+		})
+	}
+}
+
+func TestProject_RefusedRemovalDoesNotAsk(t *testing.T) {
+	sb, root := projectFixture(t)
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.RunCLI("project", "add", root, "--target", "claude", "--sync").AssertSuccess(t)
+	if err := os.Rename(sb.SourcePath, sb.SourcePath+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIWithInput("y\n", "project", "remove", "app")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "use --force to remove the links anyway")
+	result.AssertOutputNotContains(t, "Remove project")
+
+	forced := sb.RunCLIWithInput("y\n", "project", "remove", "app", "--force")
+	forced.AssertSuccess(t)
+}
+
+// A machine-local copy over config.yaml's project still syncs through that one
+// when removed alone, so only --shared lets go of the links.
+func TestProject_SharedRemovalIsCheckedBeforeAsking(t *testing.T) {
+	sb, root := projectFixture(t)
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.RunCLI("project", "add", root, "--target", "claude").AssertSuccess(t)
+	sb.RunCLI("project", "edit", "app", "--target", "claude,cursor", "--sync").AssertSuccess(t)
+	sb.RunCLI("project", "localize", "app").AssertSuccess(t)
+	if err := os.Rename(sb.SourcePath, sb.SourcePath+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIWithInput("n\n", "project", "remove", "app", "--shared")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "use --force to remove the links anyway")
+}
+
+// The source is there, but the drive of a folder linked into it is not.
+func TestRemove_LinkedFolderNotAvailable(t *testing.T) {
+	remove := []string{"target", "remove", "claude", "-g"}
+	for name, args := range map[string][]string{"project": {"project", "remove", "app", "--yes"}, "merge": remove, "symlink": remove} {
+		t.Run(name, func(t *testing.T) {
+			sb, root := projectFixture(t)
+			sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+			drive := filepath.Join(sb.Root, "drive")
+			sb.WriteFile(filepath.Join(drive, "team", "beta", "SKILL.md"), "---\nname: beta\n---\n# Beta")
+			skills := filepath.Join(root, ".claude", "skills")
+			if name != "project" {
+				skills = filepath.Join(sb.Home, "tool", "skills")
+				sb.WriteConfig("source: " + sb.SourcePath + "\nmode: " + name + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+			} else {
+				sb.RunCLI("project", "add", root, "--target", "claude").AssertSuccess(t)
+			}
+			sb.RunCLI("link", filepath.Join(drive, "team"), "--enable", "-g").AssertSuccess(t)
+			sb.RunCLI("sync", "-g").AssertSuccess(t)
+			link := filepath.Join(skills, "_team__beta")
+			if name == "symlink" {
+				link = skills
+			}
+			if _, err := os.Stat(link); err != nil {
+				t.Fatalf("fixture: %v", err)
+			}
+			if err := os.Rename(drive, drive+"-unmounted"); err != nil {
+				t.Fatal(err)
+			}
+
+			refused := sb.RunCLI(args...)
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "_team")
+			if _, err := os.Readlink(link); err != nil {
+				t.Fatalf("a refused removal deleted the link: %v", err)
+			}
+
+			sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
+			if _, err := os.Readlink(link); err == nil {
+				t.Error("--force left the link")
+			}
+			if _, err := os.Stat(filepath.Join(skills, "alpha", "SKILL.md")); err != nil {
+				t.Errorf("--force did not copy the available skill back: %v", err)
+			}
+		})
+	}
+}
+
+func TestProject_ForceOnlyForEditAndRemove(t *testing.T) {
+	sb, root := projectFixture(t)
+	result := sb.RunCLI("project", "add", root, "--target", "claude", "--force")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "--force requires project edit or remove")
+}

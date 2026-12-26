@@ -239,13 +239,15 @@ skillshare install -p    # 從專案設定安裝所有 remote skills
 skillshare sync
 ```
 
-標記 `tracked: true` 的 skills 會以完整 git 歷史 clone（與 `--track` 相同），讓 `skillshare update` 可以正常運作。磁碟上已存在的 skills 會被跳過，除非專案的釘選版本已變更。當 tracked repo 目錄被 gitignore 而在本地遺失時，這是在全新 clone 後用來復原的指令。 使用 `--json` 時，即使專案鎖定檔指向不同的 commit，也會跳過既有副本；加上 `--force` 才會更新到該釘選版本。
+標記 `tracked: true` 的 skills 會以完整 git 歷史 clone（與 `--track` 相同），讓 `skillshare update` 可以正常運作。磁碟上已存在的 skills 會被跳過，除非專案的釘選版本已變更。即使如此，你編輯過的 skill、含有你自己 commit 的 repo，以及沒有安裝紀錄的資料夾（例如你自己寫的 skill）也只有加上 `--force` 才會被取代，詳見 [Lockfile](/docs/understand/project-skills#lockfile)。在專案中，隊友在 config 裡移動過的 skill 不會重新安裝，[你本機的副本會跟著移動](/docs/understand/project-skills#teammate-moves)。當 tracked repo 目錄被 gitignore 而在本地遺失時，這是在全新 clone 後用來復原的指令。 使用 `--json` 時，即使專案鎖定檔指向不同的 commit，也會跳過既有副本；加上 `--force` 才會更新到該釘選版本。移動過的 skill 列在 `moved`，同時也會出現在 `skills`、`skipped` 或 `failed` 其中之一；如果移動改變了 skill 的啟用狀態，會在 `warnings` 中說明。
+
+無法安裝的 skill（例如來源連不上）會保留在 project 設定或 global 紀錄中，因此再次執行 `skillshare install` 就會重試。之後安裝或移動其他 skill 時，不會把它移除。在 global 模式下，在稽核提示中拒絕的 skill 會移除紀錄；按 Esc 或 Ctrl-C 離開提示則會保留。如果來源已不存在，不想再安裝該 skill，請執行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
 
 :::tip push/pull 與 install from config 的差異
 `push`/`pull` 會透過 git 同步實際的 skill **檔案**。`install`（從 config）則是從 **source URLs** 重新下載。兩者是互補的 — 何時該用哪個，見 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
 :::
 
-使用無參數 install 時，不支援 `--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 與 `--update`（它們都需要 source 參數）。`--dry-run`、`--force`、`--skip-audit` 以及門檻覆寫（`--audit-threshold` / `--threshold` / `-T`）則能正常運作。
+使用無參數 install 時，不支援 `--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 與 `--update`（它們都需要 source 參數）。`--dry-run`、`--force`、`--skip-audit` 以及門檻覆寫（`--audit-threshold` / `--threshold` / `-T`）則能正常運作。在專案中，`--dry-run` 不會 fetch：tracked repo 或有自己的 `.git` 的 skill 有本機 commit 時，只會警告移動到鎖定的 commit 可能被拒絕。
 
 ### CI 中的 frozen 安裝 {#frozen-install}
 
@@ -254,9 +256,10 @@ skillshare sync
 - 沒有鎖定項目，或項目是針對其他 source 建立的；
 - 項目沒有完整的 commit SHA，因此無法驗證；
 - 安裝在其他 commit 上。`--frozen` 不會移動已安裝的副本，請執行 `skillshare install -p` 讓它回到鎖定的 commit；
+- 與一個沒有安裝紀錄的資料夾同名，例如你自己寫的 skill。請將資料夾改名，或執行 `skillshare install -p --force` 取代它；
 - 有本機變更：檔案與鎖定的 `tree_hash` 或安裝時的內容不同，或 tracked repo 的 checkout 中有未提交的變更。
 
-不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示。
+不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示；如果無法安裝，指令同樣以結束碼 1 失敗，並與鎖定不一致分開回報。
 
 ```bash
 skillshare install -p --frozen
@@ -265,7 +268,7 @@ skillshare check -p --exit-code
 
 第一個指令在鎖定檔與 config 不一致時讓工作失敗；第二個指令在 upstream 有鎖定檔尚未包含的 commit 時讓工作失敗。`--frozen` 不能與 source 參數、`--dry-run` 或 `--force` 併用；專案沒有 `.skillshare/config.yaml` 時它會失敗，而不會建立。它只適用於 project 模式（使用 `-p`，或在專案內執行；global 模式沒有鎖定檔）。它不會自動開啟。
 
-使用 `--json` 時，不一致的 skill 也會列在 `failed` 中，且 `frozen` 陣列會為每個 skill 列出 `{name, status, commit}`。`status` 的值為 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+使用 `--json` 時，不一致或安裝失敗的 skill 也會列在 `failed` 中，且 `frozen` 陣列會為每個 skill 列出 `{name, status, commit}`。`status` 的值為 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
 
 ## Project Mode
 
@@ -304,6 +307,8 @@ skillshare install ./my-skill -p
 
 從另一個 source 或分支重新安裝同一個 skill 時（解除安裝之後，或用 `--force` 覆蓋現有副本），它在 `.skillshare/config.yaml` 的項目和 `skills.lock.json` 的 pin 會被換掉，隊友因此會從新的 source 安裝。其他項目不會被這台機器的安裝紀錄改寫。
 
+只要每次執行都使用同一個 state 目錄（`XDG_STATE_HOME`），而且在 macOS 上專案路徑的大小寫寫法一致，同一時間就只有一個 `install -p` 能變更同一個專案。如果另一個 install 已經在安裝到同一個專案，後一個最多等待一分鐘；若對方仍未完成，它會停止，不安裝任何內容，並顯示 `another skillshare process is still installing into this project; retry when it finishes`。停在選擇提示或設定提示的 install 也會占用該專案，因此請回答或取消提示，讓另一個繼續。只有當 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）時，`--dry-run` 才會等待，因為此時它會寫入新的檔案。如果無法使用 state 目錄（無法寫入，例如沒有家目錄的 CI 使用者；或不是絕對路徑），安裝會直接進行、不會等待，並顯示警告（使用 `--json` 時在 `warnings`）：在這種環境請一次只執行一個安裝。
+
 **Project mode 中的 tracked repos** 運作方式與 global 相同 — repo 會保留 `.git` 進行 clone，並加入 `.skillshare/.gitignore`（預設也會忽略 `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/` 與 `.metadata.json` 檔案）。`tracked: true` 旗標會自動記錄到 `.skillshare/config.yaml`：
 
 ```bash
@@ -319,7 +324,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 只安裝一個 skill 時覆寫其安裝名稱 |
 | `--into <dir>` | | 安裝到子目錄中（例如 `--into frontend` 或 `--into frontend/react`） |
-| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變 |
+| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變。如果 skill 的資料夾中包含另一個單獨安裝的 skill，則不會取代它 |
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
@@ -397,7 +402,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
+整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致或安裝失敗就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
 
 ```json
 {
@@ -430,6 +435,8 @@ skillshare install anthropics/skills/skills/pdf
 
 用 `--update` 更新，或用 `--force` 覆蓋。
 
+對 skill 來說，`--update` 只會更新從該 source 安裝的內容。如果要寫入的資料夾（例如用 `--name` 指定）裡是你自己寫的 skill，或來自其他 source 的 skill，安裝會失敗；加上 `--force` 才會覆蓋。
+
 只有同一個 repo 中的同一個 skill 會被跳過。如果同一個 repo 的另一個 skill（例如透過 `--name`）要使用同一個資料夾，安裝會像[下文](#conflict-with-different-repo)所述以衝突失敗。
 
 對檢出分支與所記錄分支不同的 tracked repo 使用 `--update` 時，會像 [`update`](./update.md#處理衝突) 一樣拒絕拉取。
@@ -458,11 +465,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` 提示訊息一律會包含正確的旗標組合（包括適用時的 `--into`）。
+保留 `--name`、`--into` 等其他選項，加上 `--force` 重新執行同一個指令。`--force` 會套用到該指令選取的所有項目，並接受它們的 audit 發現項目。如果只想取代部分 skill，請用 `--skill` 代替 `--all` 或 `--yes`。`--json` 在未指定名稱時也會選取全部項目。使用 `--track` 時，一律取代整個儲存庫。
+
+如果該名稱是一個存放其他 skill 的資料夾，`--force` 會刪除整個資料夾和其中所有 skill。請改用其他名稱（`--name`）或其他資料夾（`--into`）安裝。
 
 ## 常見情境
 
@@ -496,9 +504,14 @@ skillshare install ~/my-skill --force
 # 依 skill 名稱（使用已儲存的來源）
 skillshare install pdf --update
 
+# 依路徑（位於資料夾中的 skill）
+skillshare install tools/docx --update
+
 # 依 source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+使用 `--update` 時，已安裝 skill 的路徑優先於形式相同的 GitHub 簡寫 `owner/repo`。要從該儲存庫安裝，請使用完整 URL，或加上 `--skill` 或 `--track`。
 
 **安裝到子目錄：**
 ```bash

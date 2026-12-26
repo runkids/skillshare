@@ -168,6 +168,8 @@ rm -rf ~/.claude/skills/my-skill  # ❌ Deletes from SOURCE
 skillshare target remove claude   # ✅ Safe way to unlink
 ```
 
+The source and the target must be separate folders. `sync` refuses a target that is the source folder itself in every mode, and in symlink mode also one that contains the source, lies inside it, or holds files the source links to. See [Common Errors](../troubleshooting/common-errors.md).
+
 ---
 
 ## Changing Mode
@@ -188,7 +190,13 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited after copy mode made it. A copy whose `name:` copy mode rewrote for `prefixed` naming also counts as edited. If the same sync also changes `target_naming`, a copy gets a new entry name and is removed as an orphan, edited or not; the backup of a plain `sync` holds it.
+Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. A copy whose `name:` copy mode rewrote for `prefixed` naming also counts as edited. If the same sync also changes `target_naming`, a copy gets a new entry name and is removed as an orphan, edited or not; the backup of a plain `sync` holds it.
+
+Switching to symlink mode replaces the whole target folder with a link. Links and unedited copies that skillshare made are dropped, and your own files move into the source. If a file in the target differs from the source's version, belongs to an edited copy of a skill you have since moved or uninstalled, or is a link to a folder outside the source, the sync stops before changing anything and names it. Copy your edits into the source and sync again, or run `sync --force` to keep the source's version. A link the source has nothing for must be removed by hand. A `name:` that copy mode rewrote for `prefixed` naming is not an edit, unless the source skill has changed since that copy was made. A `.git` folder in a copy is your own file: it moves into the source, and the sync stops if the source has one at that place.
+
+An agents folder is simpler: nothing in it moves into the source. The next sync replaces it with the link when it is empty or holds only links into the source and unedited copies of agents that are still in it. A folder with anything else in it stays as it is until you run `sync agents --force`, which removes what is in it.
+
+Switching away from symlink mode replaces the link to the whole source folder with a real folder on the next sync, for skills, agents and extras, without `--force`. The folder then holds only the entries your filters include, and the source stays as it is. A link that leads somewhere other than the source is kept.
 
 ### By-target overrides (recommended)
 
@@ -306,7 +314,7 @@ targets:
 
 In both merge and copy modes, `sync` automatically prunes orphans:
 
-- **Symlinks** pointing to deleted source skills are always removed
+- **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
 - **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
 - **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning

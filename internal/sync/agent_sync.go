@@ -9,8 +9,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	gosync "sync"
 
 	"skillshare/internal/resource"
+	"skillshare/internal/skillignore"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -64,9 +67,25 @@ func SyncAgents(agents []resource.DiscoveredResource, sourceDir, targetDir, mode
 		root = projectRoot[0]
 	}
 
-	switch mode {
-	case "symlink":
+	if mode == "symlink" {
 		return syncAgentsSymlink(sourceDir, targetDir, dryRun, force, root)
+	}
+	left, err := leaveSymlinkMode(targetDir, sourceDir, EffectiveMode(mode), dryRun)
+	if err != nil {
+		return nil, err
+	}
+	if left && dryRun {
+		result := &AgentSyncResult{}
+		for _, agent := range agents {
+			result.Linked = append(result.Linked, agent.FlatName)
+		}
+		return result, nil
+	}
+	if err := BrokenTargetLinkError(targetDir); err != nil {
+		return nil, err
+	}
+
+	switch mode {
 	case "copy":
 		return syncAgentsCopy(agents, targetDir, dryRun, force)
 	default: // "merge" or ""
@@ -99,6 +118,10 @@ func PrunableLink(path, sourceDir string) bool {
 	} else if err != nil {
 		return false // e.g. permission denied: not proven broken
 	}
+	return linkPointsIntoSource(path, sourceDir)
+}
+
+func linkPointsIntoSource(path, sourceDir string) bool {
 	absDir, err := filepath.Abs(sourceDir)
 	if err != nil {
 		return false
@@ -128,6 +151,13 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 
 	for _, agent := range agents {
 		targetPath := filepath.Join(targetDir, agent.FlatName)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(agent.FlatName)
+			result.Linked = append(result.Linked, agent.FlatName)
+			continue
+		}
 
 		_, err := os.Lstat(targetPath)
 		if err == nil {
@@ -210,6 +240,13 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 	for _, agent := range agents {
 		name := agent.FlatName
 		targetPath := filepath.Join(targetDir, name)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(name)
+			result.Linked = append(result.Linked, name)
+			continue
+		}
 
 		info, err := os.Lstat(targetPath)
 		exists := err == nil
@@ -329,7 +366,7 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 			rel := filepath.FromSlash(key)
 			// Only a transform records a source fingerprint; a tracked plain
 			// copy left from before the extension was enabled has none.
-			if _, converted := copies.m.Sources[key]; converted && copies.owns(rel) && copies.sourceMatches(rel, a.AbsPath) {
+			if copies.convertedMatches(rel, a.AbsPath) {
 				used[key] = true
 				synced[i] = true
 				break
@@ -346,17 +383,19 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 }
 
 // syncAgentsSymlink creates a single directory symlink from targetDir to sourceDir.
-// If targetDir already exists as a real directory, it's replaced only with force.
+// A real directory at targetDir is replaced when everything in it came from
+// skillshare, as after a switch from merge or copy mode, or with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
-	relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 
-	if err := os.MkdirAll(filepath.Dir(targetDir), 0755); err != nil {
-		return nil, fmt.Errorf("failed to create target parent: %w", err)
+	// With a trailing slash the path means what a link leads to, not the link.
+	targetDir = filepath.Clean(targetDir)
+	if err := BrokenTargetLinkError(filepath.Dir(targetDir)); err != nil {
+		return nil, err
 	}
-
 	info, err := os.Lstat(targetDir)
 	if err == nil {
+		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
 		if utils.IsLinkMode(targetDir, info.Mode()) {
 			// Already a symlink — check if correct
 			absLink, linkErr := utils.ResolveLinkTarget(targetDir)
@@ -367,7 +406,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 
 			if linkResolvesToSource(absLink, absSource) {
 				dest, _ := os.Readlink(targetDir)
-				if !linkNeedsReformat(dest, relative) {
+				if !linkNeedsReformat(dest, relative) || goesThrough(sourceDir, targetDir) {
 					result.Linked = append(result.Linked, "(directory)")
 					return result, nil
 				}
@@ -390,11 +429,10 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 			result.Updated = append(result.Updated, "(directory)")
 		} else {
 			// Real directory
-			if force {
+			if force || holdsOnlySyncedAgents(targetDir, sourceDir) {
 				if !dryRun {
-					os.RemoveAll(targetDir)
-					if err := createLink(targetDir, sourceDir, relative); err != nil {
-						return nil, fmt.Errorf("failed to create directory symlink: %w", err)
+					if err := replaceFolderWithLink(targetDir, sourceDir, relative); err != nil {
+						return nil, err
 					}
 				}
 				result.Updated = append(result.Updated, "(directory)")
@@ -404,7 +442,7 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 		}
 	} else if os.IsNotExist(err) {
 		if !dryRun {
-			if err := createLink(targetDir, sourceDir, relative); err != nil {
+			if err := CreateSymlink(targetDir, sourceDir, projectRoot); err != nil {
 				return nil, fmt.Errorf("failed to create directory symlink: %w", err)
 			}
 		}
@@ -414,6 +452,93 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 	}
 
 	return result, nil
+}
+
+// replaceFolderWithLink puts a link to sourceDir in the place of the folder at
+// dir. The link is made beside the folder first, so a place where none can be
+// made keeps the folder and what is in it.
+func replaceFolderWithLink(dir, sourceDir string, relative bool) error {
+	tmpPath := dir + ".ss-reformat"
+	os.Remove(tmpPath) // clean up stale temp
+	if err := createLink(tmpPath, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("failed to replace the agents folder with a link: %w", err)
+	}
+	if err := os.Rename(tmpPath, dir); err == nil {
+		return nil
+	}
+	// Rename failed (Windows junction); see reformatLink.
+	os.Remove(tmpPath)
+	if err := createLink(dir, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	return nil
+}
+
+// AgentsFolderLinked reports whether symlink mode has linked the whole agents
+// folder, so the tool sees every agent in the source.
+func AgentsFolderLinked(targetDir, sourceDir string) bool {
+	return ClassifyTargetRoot(targetDir, sourceDir) == TargetRootSourceLink
+}
+
+// AgentsFolderChange is why a diff lists the agents folder of a symlink mode
+// target as one change, or "" when the folder is linked or not there yet, or
+// there is no source to link to.
+// LocalAgentReason needs --force.
+func AgentsFolderChange(targetDir, sourceDir string) string {
+	switch ClassifyTargetRoot(targetDir, sourceDir) {
+	case TargetRootSourceLink:
+		return ""
+	case TargetRootExternalLink, TargetRootBrokenLink:
+		return FolderElsewhereReason
+	}
+	for _, dir := range []string{targetDir, sourceDir} {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			return ""
+		}
+	}
+	if holdsOnlySyncedAgents(targetDir, sourceDir) {
+		return FolderToLinkReason
+	}
+	return LocalAgentReason
+}
+
+// holdsOnlySyncedAgents reports whether removing targetDir loses nothing of the
+// user's: it is empty, or holds links into the source, copies of the agents as
+// skillshare wrote them, and its manifest. What an extra wrote is not the
+// agents' own: that extra would write its next file through the link into the
+// source.
+func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
+	entries, err := os.ReadDir(targetDir)
+	if err != nil {
+		return false
+	}
+	copies := loadCopyTracker(targetDir)
+	agents := map[string]bool{}
+	if found, err := (resource.AgentKind{}).DiscoverAll(sourceDir); err == nil {
+		for _, a := range found {
+			agents[a.FlatName] = true
+		}
+	}
+	ofAgent := func(name string) bool {
+		return copies.owns(name) && copies.m.SourceDirs[name] == "" && (agents[name] || copies.m.Sources[name] != "")
+	}
+	for _, e := range entries {
+		path := filepath.Join(targetDir, e.Name())
+		switch {
+		case utils.IsSymlinkOrJunction(path):
+			if !linkPointsIntoSource(path, sourceDir) {
+				return false
+			}
+		case e.Name() == ManifestFile:
+		case !ofAgent(e.Name()):
+			return false
+		}
+	}
+	return true
 }
 
 // syncAgentsCopy copies agent .md files to targetDir.
@@ -432,6 +557,13 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 
 	for _, agent := range agents {
 		targetPath := filepath.Join(targetDir, agent.FlatName)
+		// The source is a link to this very file, so it is up to date, and it
+		// is the user's: an ownership record would let a later prune delete it.
+		if HoldsSource(targetPath, agent.AbsPath) {
+			copies.forget(agent.FlatName)
+			result.Linked = append(result.Linked, agent.FlatName)
+			continue
+		}
 
 		srcData, err := os.ReadFile(agent.AbsPath)
 		if err != nil {
@@ -505,11 +637,13 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 
 	// A symlink-mode leftover points the whole target at the source; writing
 	// through it would overwrite source agents.
-	if !dryRun && utils.IsSymlinkOrJunction(targetDir) {
-		if absLink, err := utils.ResolveLinkTarget(targetDir); err == nil && linkResolvesToSource(absLink, sourceDir) {
-			if err := os.Remove(targetDir); err != nil {
-				return nil, fmt.Errorf("failed to remove directory symlink: %w", err)
-			}
+	left, err := leaveSymlinkMode(targetDir, sourceDir, "copy", dryRun)
+	if err != nil {
+		return nil, err
+	}
+	if !left {
+		if err := BrokenTargetLinkError(targetDir); err != nil {
+			return nil, err
 		}
 	}
 	// Outputs are tracked so prune removes only what skillshare wrote.
@@ -517,6 +651,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 
 	for _, agent := range agents {
 		name := ApplyOutputExt(agent.FlatName, spec.OutputExt)
+		if !left && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
+			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
+			continue
+		}
 		// A preview must never execute extension code, so dry-run can't know
 		// whether the output would change.
 		if dryRun {
@@ -525,14 +663,8 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		}
 
 		tgtFile := filepath.Join(targetDir, name)
-		// Merge-mode leftovers link to the source; drop the link, never write through it.
-		if info, err := os.Lstat(tgtFile); err == nil && utils.IsLinkMode(tgtFile, info.Mode()) {
-			if err := os.Remove(tgtFile); err != nil {
-				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
-				continue
-			}
-		}
-		existing, readErr := os.ReadFile(tgtFile)
+		info, statErr := os.Lstat(tgtFile)
+		isLink := statErr == nil && utils.IsLinkMode(tgtFile, info.Mode())
 		out, err := runExtension(spec, agent.AbsPath, map[string]string{
 			"SS_SRC_PATH":   agent.AbsPath,
 			"SS_REL_PATH":   agent.RelPath,
@@ -540,14 +672,24 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			"SS_MODE":       "sync",
 		})
 		if err != nil {
-			// Keeping the old output would leave an unconverted agent active.
-			if readErr == nil {
+			// Keeping the old output, or a merge-mode link to the source, would leave
+			// an unconverted agent active. A file skillshare did not write, one edited
+			// since, or a link to another folder is the user's and stays.
+			if (isLink && PrunableLink(tgtFile, sourceDir)) || (!isLink && copies.owns(name)) {
 				os.Remove(tgtFile)
-				copies.forget(name)
 			}
+			copies.forget(name)
 			errs = append(errs, fmt.Errorf("%s: %w", agent.FlatName, err))
 			continue
 		}
+		// Replace a link itself; never write through it.
+		if isLink {
+			if err := os.Remove(tgtFile); err != nil {
+				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
+				continue
+			}
+		}
+		existing, readErr := os.ReadFile(tgtFile)
 		if readErr == nil && bytes.Equal(existing, out) && !force {
 			copies.record(name) // adopts outputs made before tracking
 			copies.recordSource(name, agent.AbsPath)
@@ -678,7 +820,30 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 	return removed, err
 }
 
-// FindLocalAgents finds local (non-symlinked) agent files in a target directory.
+// DisabledAgentCheck returns a check for target files that collect leaves alone:
+// the source root's .agentignore matches the file's name or disables the source
+// agent it stands for, which may be nested or, on a case-insensitive disk,
+// spelled in another case.
+func DisabledAgentCheck(sourcePath string) func(name string) bool {
+	ignore := skillignore.ReadAgentIgnoreMatcher(sourcePath)
+	if !ignore.HasRules() {
+		return func(string) bool { return false }
+	}
+	// Discovery reads every source agent, so it waits for a file that needs it.
+	agents := gosync.OnceValue(func() []resource.DiscoveredResource {
+		all, _ := resource.AgentKind{}.DiscoverAll(sourcePath)
+		return all
+	})
+	return func(name string) bool {
+		return ignore.Match(name, false) || slices.ContainsFunc(agents(), func(a resource.DiscoveredResource) bool {
+			return a.Disabled && (a.FlatName == name ||
+				strings.EqualFold(a.FlatName, name) && utils.SameDir(a.AbsPath, filepath.Join(sourcePath, name)))
+		})
+	}
+}
+
+// FindLocalAgents finds local (non-symlinked) agent files in a target directory,
+// without those the source disables.
 // If the target directory itself is a symlink to sourcePath, it returns no local agents.
 func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 	var agents []LocalAgentInfo
@@ -689,6 +854,12 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 			return agents, nil
 		}
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
+	}
+
+	// One directory under two spellings (a dotfiles-style source link)
+	// holds no local agents: every entry is already in the source.
+	if utils.SameDir(targetDir, sourcePath) {
+		return agents, nil
 	}
 
 	if utils.IsLinkMode(targetDir, info.Mode()) {
@@ -706,15 +877,15 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 		}
 	}
 
+	// The folder exists by now. On Windows a file in its place also matches
+	// os.IsNotExist, so that check here would hide it.
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return agents, nil
-		}
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
 	}
 
 	copies := loadCopyTracker(targetDir)
+	disabled := DisabledAgentCheck(sourcePath)
 	for _, entry := range entries {
 		name := entry.Name()
 
@@ -733,7 +904,7 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 			continue
 		}
 
-		if info.IsDir() || utils.IsLinkMode(filepath.Join(targetDir, name), info.Mode()) {
+		if info.IsDir() || utils.IsLinkMode(filepath.Join(targetDir, name), info.Mode()) || disabled(name) {
 			continue
 		}
 
@@ -749,21 +920,31 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 // PullAgent copies a single local agent file from target to source.
 func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 	destPath := filepath.Join(sourcePath, agent.Name)
-
-	if _, err := os.Stat(destPath); err == nil {
-		if !force {
-			return ErrAlreadyExists
-		}
-		if err := os.RemoveAll(destPath); err != nil {
-			return fmt.Errorf("failed to remove existing: %w", err)
-		}
+	if utils.SameDir(agent.Path, destPath) {
+		return ErrSelfCollect
 	}
 
+	if _, err := os.Stat(destPath); err == nil && !force {
+		return ErrAlreadyExists
+	}
+
+	// Read first and write atomically, so a failure leaves the source as it was.
 	data, err := os.ReadFile(agent.Path)
 	if err != nil {
 		return fmt.Errorf("failed to read %s: %w", agent.Name, err)
 	}
-	if err := os.WriteFile(destPath, data, 0644); err != nil {
+	source, err := sourcefs.Create(sourcePath)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	// --force replaces a link itself, never what it points at.
+	if force && utils.IsSymlinkOrJunction(destPath) {
+		if err := source.Unlink(agent.Name); err != nil {
+			return fmt.Errorf("failed to remove existing: %w", err)
+		}
+	}
+	if err := source.WriteFileAtomic(agent.Name, data, 0644); err != nil {
 		return fmt.Errorf("failed to write %s: %w", agent.Name, err)
 	}
 
@@ -773,7 +954,8 @@ func PullAgent(agent LocalAgentInfo, sourcePath string, force bool) error {
 // PullAgents copies multiple local agent files from targets to source.
 func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*PullResult, error) {
 	result := &PullResult{
-		Failed: make(map[string]error),
+		Failed:   make(map[string]error),
+		Warnings: make(map[string]string),
 	}
 
 	if !opts.DryRun {
@@ -782,8 +964,28 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 	}
 
+	// Dashboard requests can arrive after the source rules have changed.
+	disabled := DisabledAgentCheck(sourcePath)
+	previewed := map[string]bool{} // what a dry run would have put in source by now
 	for _, agent := range agents {
+		if disabled(agent.Name) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = "disabled in source"
+			continue
+		}
+		if utils.SameDir(agent.Path, filepath.Join(sourcePath, agent.Name)) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			result.Warnings[agent.Name] = ErrSelfCollect.Error()
+			continue
+		}
 		if opts.DryRun {
+			if !opts.Force {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil || previewed[agent.Name] {
+					result.Skipped = append(result.Skipped, agent.Name)
+					continue
+				}
+			}
+			previewed[agent.Name] = true
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -792,6 +994,9 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		if err != nil {
 			if errors.Is(err, ErrAlreadyExists) {
 				result.Skipped = append(result.Skipped, agent.Name)
+			} else if errors.Is(err, ErrSelfCollect) {
+				result.Skipped = append(result.Skipped, agent.Name)
+				result.Warnings[agent.Name] = err.Error()
 			} else {
 				result.Failed[agent.Name] = err
 			}

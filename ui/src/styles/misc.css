@@ -75,8 +75,9 @@
   }
   .ss-setrow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 24px;
+    gap: 12px 24px;
     min-height: 60px;
     padding: 12px 18px;
   }
@@ -84,7 +85,8 @@
     border-top: var(--sep);
   }
   .ss-setrow .l {
-    flex: 1 1 0;
+    /* The control goes below once this much is not left for the label. */
+    flex: 1 1 160px;
     min-width: 0;
     display: flex;
     flex-direction: column;

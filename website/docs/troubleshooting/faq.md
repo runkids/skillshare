@@ -41,11 +41,11 @@ No. A symlinked source root or target directory is resolved and preserved; see [
 
 Links **inside** the skills source are different. By default, discovery ignores first-level links and `skillshare doctor` reports them as not followed. Set `follow_source_links: true` in the global or project config to discover skills through directory links directly under that source, one level only. [`skillshare link <path>`](../reference/commands/link.md) creates such a link and checks it first. Deeper links are not followed for discovery. See [Configuration — `follow_source_links`](../reference/targets/configuration.md#follow_source_links) for safety guards, writes through the link, and Windows junction guidance.
 
-For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills` runs git in the real checkout, and `--force` resets that checkout. `skillshare unlink _dev-skills` removes only the link, never the checkout.
+For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills` runs git in the real checkout, and `--force` also discards its uncommitted changes. `skillshare unlink _dev-skills` removes only the link, never the checkout.
 
 ### Can I keep skills on an external drive?
 
-Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive).
+Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive). A drive mounted on the source folder, or on a folder inside it, works too: while it is not mounted, `sync` [keeps the skills of the empty folder](../reference/targets/configuration.md#empty-source-folders).
 
 If you version-control `config.yaml` via dotfiles, consider enabling `preserve_tilde_on_save: true` to keep paths as `~/...` instead of absolute — see [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save).
 
@@ -145,7 +145,7 @@ Run `skillshare doctor` to see current trash status (item count, size, age).
 | **Location** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **Triggered by** | `sync`, `target remove` | `uninstall` |
 | **Restore with** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **Auto-cleanup** | manual (`backup --cleanup`) | 7 days |
+| **Auto-cleanup** | after each `sync` (10 snapshots, 30 days, 500 MB) | 7 days |
 
 They are complementary — backup protects targets from sync changes, trash protects source skills from accidental deletion.
 
@@ -248,6 +248,8 @@ Yes, it's safe:
 2. **Detect mode** — Checks if symlink or merge mode
 3. **Unlink** — Removes all skillshare-managed symlinks, copies source content back as real files. In merge mode, only symlinks pointing to the source directory are removed; local (non-symlink) skills are preserved.
 4. **Update config** — Removes target from config.yaml
+
+If a source folder is not available or is empty, for example because its drive is not connected, its skills cannot be copied back, so the target is kept until you add `--force`. `project remove` works the same way.
 
 This is why `skillshare target remove` is safe, while `rm -rf ~/.claude/skills` would delete your source files.
 
@@ -374,7 +376,7 @@ Thousands of small skills work fine.
 
 ### How long are backups kept?
 
-By default, indefinitely. Clean up with:
+Each `sync` keeps the last 10 snapshots, removes those older than 30 days, and caps the total at 500 MB. The newest one is always kept. See [Cleanup Old Backups](/docs/reference/commands/backup#cleanup-old-backups) to change the limits, or clean up now with:
 ```bash
 skillshare backup --cleanup
 ```

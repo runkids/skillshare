@@ -214,7 +214,7 @@ $_skillshareCompleter = {
         'push' = '--dry-run', '-n', '--pull', '--message', '-m', '--help', '-h'
         'commit' = '--dry-run', '-n', '--message', '-m', '--help', '-h'
         'doctor' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'target' = '--json', '--no-tui', '--help', '-h', '--mode', '-m', '--agent-mode', '--target-naming', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-agent-include', '--add-agent-exclude', '--remove-agent-include', '--remove-agent-exclude', '--agent', '--config-dir', '--cli', '--data-dir', '--skills', '--no-skills', '--all', '-a', '--dry-run', '-n', '--project', '-p', '--global', '-g'
+        'target' = '--json', '--no-tui', '--help', '-h', '--mode', '-m', '--agent-mode', '--target-naming', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-agent-include', '--add-agent-exclude', '--remove-agent-include', '--remove-agent-exclude', '--agent', '--config-dir', '--cli', '--data-dir', '--skills', '--no-skills', '--all', '-a', '--force', '-f', '--dry-run', '-n', '--project', '-p', '--global', '-g'
         'upgrade' = '--dry-run', '-n', '--force', '-f', '--skill', '--cli', '--help', '-h'
         'update' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--merge', '--skip-audit', '--audit-threshold', '--threshold', '-T', '--diff', '--audit-verbose', '--prune', '--discover', '--json', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
         'check' = '--json', '--diff', '--exit-code', '--all', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -282,7 +282,7 @@ $_skillshareCompleter = {
         @{ Name = 'localize'; Desc = 'Keep a copy on this machine only' }
         @{ Name = 'share'; Desc = 'Move a machine-only project into config.yaml' }
     )
-    $flags['project'] = '--target', '--name', '--skills', '--no-skills', '--agents', '--no-agents', '--git-exclude', '--no-git-exclude', '--skills-mode', '--agents-mode', '--skills-naming', '--skills-include', '--skills-exclude', '--agents-include', '--agents-exclude', '--scan', '--machine-local', '--shared', '--sync', '--dry-run', '-n', '--yes', '--json', '--help', '-h', '--global', '-g'
+    $flags['project'] = '--target', '--name', '--skills', '--no-skills', '--agents', '--no-agents', '--git-exclude', '--no-git-exclude', '--skills-mode', '--agents-mode', '--skills-naming', '--skills-include', '--skills-exclude', '--agents-include', '--agents-exclude', '--scan', '--machine-local', '--shared', '--force', '-f', '--sync', '--dry-run', '-n', '--yes', '--json', '--help', '-h', '--global', '-g'
     if ($cmd -eq 'project' -and $previousIndex -ge 0) {
         $values = switch ($elements[$previousIndex]) {
             '--skills-mode' { @('merge', 'symlink', 'copy') }

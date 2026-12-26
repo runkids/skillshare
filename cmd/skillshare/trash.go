@@ -83,35 +83,36 @@ func cmdTrash(args []string) error {
 }
 
 func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) error {
-	// TUI path: merge skill + agent trash when kind includes both
-	if shouldLaunchTUI(noTUI, nil) {
-		var items []trash.TrashEntry
+	var items []trash.TrashEntry
 
-		if kind.IncludesSkills() {
-			skillBase := resolveTrashBase(mode, cwd, kindSkills)
-			for _, e := range trash.List(skillBase) {
-				e.Kind = "skill"
-				items = append(items, e)
-			}
+	if kind.IncludesSkills() {
+		skillBase := resolveTrashBase(mode, cwd, kindSkills)
+		for _, e := range trash.List(skillBase) {
+			e.Kind = "skill"
+			items = append(items, e)
 		}
-		if kind.IncludesAgents() {
-			agentBase := resolveTrashBase(mode, cwd, kindAgents)
-			for _, e := range trash.List(agentBase) {
-				e.Kind = "agent"
-				items = append(items, e)
-			}
+	}
+	if kind.IncludesAgents() {
+		agentBase := resolveTrashBase(mode, cwd, kindAgents)
+		for _, e := range trash.List(agentBase) {
+			e.Kind = "agent"
+			items = append(items, e)
 		}
+	}
 
-		if len(items) == 0 {
-			ui.Done(ui.MarkNone, "Trash is empty", 0)
-			return nil
-		}
+	if len(items) == 0 {
+		ui.Done(ui.MarkNone, "Trash is empty", 0)
+		return nil
+	}
 
+	if kind == kindAll {
 		// Sort merged list by date (newest first)
 		sort.Slice(items, func(i, j int) bool {
 			return items[i].Date.After(items[j].Date)
 		})
+	}
 
+	if shouldLaunchTUI(noTUI, nil) {
 		modeLabel := "global"
 		if mode == modeProject {
 			modeLabel = "project"
@@ -131,22 +132,15 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func() error { return reconcileRestoredSkills(mode, cwd) })
+		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
-	// Plain text path (unchanged) — list single kind
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	items := trash.List(trashBase)
-
-	if len(items) == 0 {
-		ui.Done(ui.MarkNone, "Trash is empty", 0)
-		return nil
-	}
-
+	var totalSize int64
 	names := make([]string, len(items))
 	for i, item := range items {
 		names[i] = item.Name
+		totalSize += item.Size
 	}
 	width := ui.RowWidth(names...)
 	fmt.Println(theme.Primary().Bold(true).Render("Trash"))
@@ -155,10 +149,12 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if item.LinkTarget != "" {
 			value = "link → " + utils.FoldHomePath(item.LinkTarget) + ui.DimText(" · "+timeAgo(item.Date))
 		}
+		if kind == kindAll && item.Kind == "agent" {
+			value = "agent · " + value
+		}
 		ui.Row(ui.MarkNone, item.Name, value, width)
 	}
 
-	totalSize := trash.TotalSize(trashBase)
 	fmt.Println()
 	ui.Done(ui.MarkNone, fmt.Sprintf("%s, %s", plural(len(items), "item"), formatBytes(totalSize)), 0)
 	ui.Note("Each item is removed for good 7 days after it was trashed")
@@ -221,7 +217,13 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
-		if err := reconcileRestoredSkills(mode, cwd); err != nil {
+		if mode != modeProject {
+			if err := uninstall.IgnoreRestoredRepos(destDir, entry.Name); err != nil {
+				logTrashOp(cfgPath, "restore", 0, name, start, err)
+				return err
+			}
+		}
+		if err := reconcileRestoredSkills(mode, cwd, entry.Name); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -329,7 +331,7 @@ func resolveTrashBase(mode runMode, cwd string, kind resourceKindFilter) string 
 // reconcileRestoredSkills puts restored project skills back in the project
 // config, lockfile and .gitignore, which uninstall dropped. Global mode keeps
 // them only in the metadata that restore already put back.
-func reconcileRestoredSkills(mode runMode, cwd string) error {
+func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error {
 	if mode != modeProject {
 		return nil
 	}
@@ -342,7 +344,7 @@ func reconcileRestoredSkills(mode runMode, cwd string) error {
 	if err != nil {
 		return err
 	}
-	return config.ReconcileProjectSkills(cwd, cfg, store, source)
+	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
 }
 
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {

@@ -34,7 +34,7 @@ import { parseStatusLine } from '../components/git/gitView';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
-import type { GitPullConflict, GitPullResolution } from '../api/types/git';
+import type { GitPullConflict, GitPullResolution, PushResponse } from '../api/types/git';
 import { useAppContext } from '../context/AppContext';
 import { useT, plural } from '../i18n';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
@@ -143,6 +143,11 @@ export default function GitSyncPage() {
     }
   };
 
+  // A push can succeed and still leave a source out of the backup.
+  const leftOut = ({ notBackedUp = [] }: PushResponse) =>
+    notBackedUp.map((source) => t('gitSync.push.notBackedUp', source));
+  // The toast reports the success, so only the warnings stay on screen.
+  const pushWarnings = (res: PushResponse) => [...(res.warnings ?? []), ...leftOut(res)].join('\n');
   const commit = (push: boolean) =>
     run(push ? 'push' : 'commit', async () => {
       const res = await (push ? api.push : api.gitCommit)({
@@ -150,7 +155,9 @@ export default function GitSyncPage() {
         dryRun,
       });
       // Dry runs and a clean tree come back as plain server messages.
-      if (dryRun || res.message.startsWith('nothing')) return setNote(res.message);
+      if (dryRun || res.message.startsWith('nothing'))
+        return setNote([res.message, ...leftOut(res)].join('\n'));
+      setNote(pushWarnings(res));
       setMessage('');
       toast(t(push ? 'gitSync.toast.pushed' : 'gitSync.toast.committed'), 'success');
     });
@@ -166,7 +173,7 @@ export default function GitSyncPage() {
   // A clean tree with commits the remote lacks: push them as they are.
   const upload = (count: number) =>
     run('upload', async () => {
-      await api.push({});
+      setNote(pushWarnings(await api.push({})));
       toast(t(plural('gitSync.toast.uploaded', count), { count }), 'success');
     });
   const pull = (force = false, resolution?: GitPullResolution) =>
@@ -181,6 +188,7 @@ export default function GitSyncPage() {
     run('commitPull', async () => {
       const res = await api.gitCommit({ message: message.trim() || undefined, dryRun });
       if (dryRun) return setNote(res.message);
+      setNote(pushWarnings(res));
       setMessage('');
       setPulled(null);
       setPulled(await api.pull({ force: false, dryRun: false }));
@@ -192,18 +200,21 @@ export default function GitSyncPage() {
   const syncBoth = () =>
     run('syncBoth', async () => {
       if (dryRun) return setNote(t('gitSync.syncBoth.preview'));
+      let committed = '';
       if (status?.isDirty) {
-        await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
+        const res = await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
+        committed = pushWarnings(res);
+        setNote(committed); // stays when the pull below stops on a conflict
         setMessage('');
       }
       setPulled(null);
       const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
       try {
         setPulled(await pullAndSync());
-        await api.push({});
+        setNote([committed, pushWarnings(await api.push({}))].filter(Boolean).join('\n'));
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
-        await api.push({});
+        setNote([committed, pushWarnings(await api.push({}))].filter(Boolean).join('\n'));
         setPulled(await pullAndSync());
       }
       toast(t('gitSync.toast.syncedBoth'), 'success');
@@ -296,7 +307,7 @@ export default function GitSyncPage() {
     <div className="animate-page-in">
       {header(
         status.isRepo && (
-          <span data-tour="git-actions" className="flex items-center gap-2.5">
+          <span data-tour="git-actions" className="flex flex-wrap items-center gap-2.5">
             {status.hasRemote && !status.isDirty && status.ahead > 0 && status.behind === 0 && (
               <Button
                 variant="secondary"
@@ -503,225 +514,239 @@ export default function GitSyncPage() {
           />
         )
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-10">
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className="ss-sec !mb-0">
-              <h2 className="ss-h2">{t('gitSync.changes.title')}</h2>
-              <span className="ss-cnt">{files.length}</span>
-              {status.isDirty && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => (dryRun ? void discard() : setConfirmDiscard(true))}
-                  loading={busy === 'discard'}
-                  disabled={writing || !status.headHash}
-                  title={!status.headHash ? t('gitSync.discard.noCommit') : undefined}
-                >
-                  {busy !== 'discard' && <Undo2 size={16} />}
-                  {t('gitSync.actions.discard')}
-                </Button>
-              )}
-            </div>
-            <div className="ss-list">
-              {files.length === 0 ? (
-                <div className="ss-r !min-h-11 text-[13px] text-ink-2">
-                  <CircleCheck size={16} className="text-ok" />
-                  {t('gitSync.changes.none')}
-                </div>
-              ) : (
-                <>
-                  <div className="ss-lh">
-                    <span className="flex-1">{t('gitSync.changes.file')}</span>
-                    <span>{t('gitSync.changes.change')}</span>
-                  </div>
-                  <div className="max-h-[320px] overflow-y-auto">
-                    {files.map((f) => (
-                      <div key={f.path} className="ss-r !min-h-10">
-                        <span
-                          className="min-w-0 flex-1 truncate font-mono text-[13px]"
-                          title={f.path}
-                        >
-                          {f.path}
-                        </span>
-                        <span className={`ss-st ${TONE[f.change]}`}>{f.change}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-            <Input
-              label={t('gitSync.commit.message')}
-              placeholder="Update skills"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              disabled={writing}
-            />
-            <div className="flex items-center gap-2.5">
-              <Switch checked={dryRun} aria-labelledby="git-dry-run" onChange={setDryRun} />
-              <span id="git-dry-run" className="text-[13px] font-semibold">
-                {t('gitSync.dryRun')}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-ink-3">
-                {t('gitSync.dryRunHint')}
-              </span>
-              <Button
-                variant="secondary"
-                onClick={() => commit(false)}
-                loading={busy === 'commit'}
-                disabled={writing || !status.isDirty || nested.length > 0}
-              >
-                {busy !== 'commit' && <GitCommitHorizontal size={16} />}
-                {t('gitSync.actions.commit')}
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => (status.behind > 0 ? commitAndPull() : commit(true))}
-                loading={busy === 'push' || busy === 'commitPull'}
-                disabled={writing || !status.isDirty || !status.hasRemote || nested.length > 0}
-                title={!status.hasRemote ? t('gitSync.noRemoteHint') : undefined}
-              >
-                {busy !== 'push' &&
-                  busy !== 'commitPull' &&
-                  (status.behind > 0 ? <ArrowDownToLine size={16} /> : <CloudUpload size={16} />)}
-                {t(status.behind > 0 ? 'gitSync.actions.commitPull' : 'gitSync.actions.commitPush')}
-              </Button>
-            </div>
-            {note && (
-              <div className="ss-note inf">
-                <Info size={16} />
-                <span className="flex-1">{note}</span>
-              </div>
-            )}
-          </div>
-
-          <aside className="flex flex-col gap-4">
-            <div className="ss-box flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-[15px] font-semibold">{t('gitSync.repo.title')}</h3>
-                {remote?.webURL && platform && (
-                  <a
-                    href={remote.webURL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13px] font-medium"
+        <div className="@container">
+          <div className="grid grid-cols-1 items-start gap-10 @3xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="ss-sec !mb-0">
+                <h2 className="ss-h2">{t('gitSync.changes.title')}</h2>
+                <span className="ss-cnt">{files.length}</span>
+                {status.isDirty && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => (dryRun ? void discard() : setConfirmDiscard(true))}
+                    loading={busy === 'discard'}
+                    disabled={writing || !status.headHash}
+                    title={!status.headHash ? t('gitSync.discard.noCommit') : undefined}
                   >
-                    {platform}
-                    <ExternalLink size={13} />
-                  </a>
+                    {busy !== 'discard' && <Undo2 size={16} />}
+                    {t('gitSync.actions.discard')}
+                  </Button>
                 )}
               </div>
-              <dl className="ss-kv !grid-cols-[84px_minmax(0,1fr)]">
-                <dt>{t('gitSync.repo.remote')}</dt>
-                <dd className="min-w-0">
-                  {status.remoteURL ? (
-                    <span
-                      className="block truncate font-mono text-[12.5px]"
-                      title={status.remoteURL}
-                    >
-                      {platform ? remote!.ownerRepo : status.remoteURL}
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <span className="ss-st warn">{t('gitSync.repo.noRemote')}</span>
-                      <button
-                        type="button"
-                        className="text-[13px] font-semibold"
-                        onClick={() => setSetup({ kind: 'remote', scope })}
-                      >
-                        {t('gitSync.repo.addRemote')}
-                      </button>
-                    </span>
-                  )}
-                </dd>
-                <dt>{t('gitSync.repo.status')}</dt>
-                <dd>
-                  {status.isDirty ? (
-                    <span className="ss-st warn">
-                      {t(plural('gitSync.repo.dirty', files.length), { count: files.length })}
-                    </span>
-                  ) : diverged ? (
-                    <span className="ss-st warn">
-                      {t('gitSync.repo.diverged', { ahead: status.ahead, behind: status.behind })}
-                    </span>
-                  ) : status.hasRemote && status.behind > 0 ? (
-                    <span className="ss-st warn">
-                      {t(plural('gitSync.actions.pullCommits', status.behind), {
-                        count: status.behind,
-                      })}
-                    </span>
-                  ) : status.hasRemote && status.ahead > 0 ? (
-                    <span className="ss-st warn">
-                      {t(plural('gitSync.repo.ahead', status.ahead), { count: status.ahead })}
-                    </span>
-                  ) : (
-                    <span className="ss-st ok">{t('gitSync.repo.clean')}</span>
-                  )}
-                </dd>
-                {status.headHash && (
+              <div className="ss-list">
+                {files.length === 0 ? (
+                  <div className="ss-r !min-h-11 text-[13px] text-ink-2">
+                    <CircleCheck size={16} className="text-ok" />
+                    {t('gitSync.changes.none')}
+                  </div>
+                ) : (
                   <>
-                    <dt>{t('gitSync.repo.lastCommit')}</dt>
-                    <dd className="min-w-0">
-                      <span className="block truncate" title={status.headMessage}>
-                        <span className="font-mono text-[12.5px] text-ink-3">
-                          {status.headHash}
-                        </span>{' '}
-                        {status.headMessage}
-                      </span>
-                    </dd>
+                    <div className="ss-lh">
+                      <span className="flex-1">{t('gitSync.changes.file')}</span>
+                      <span>{t('gitSync.changes.change')}</span>
+                    </div>
+                    <div className="max-h-[320px] overflow-y-auto">
+                      {files.map((f) => (
+                        <div key={f.path} className="ss-r !min-h-10">
+                          <span
+                            className="min-w-0 flex-1 truncate font-mono text-[13px]"
+                            title={f.path}
+                          >
+                            {f.path}
+                          </span>
+                          <span className={`ss-st ${TONE[f.change]}`}>{f.change}</span>
+                        </div>
+                      ))}
+                    </div>
                   </>
                 )}
-              </dl>
-              <div className="ss-fld">
-                <label>{t('gitSync.branch.label')}</label>
-                <div className="flex items-center gap-2">
-                  <Select
-                    className="min-w-0 flex-1"
-                    value={status.branch}
-                    onChange={(b) => b !== status.branch && checkout(b)}
-                    options={branchNames.map((b) => ({
-                      value: b,
-                      label: b,
-                      description: branches.data?.remote.includes(b)
-                        ? t('gitSync.branch.remoteOnly')
-                        : undefined,
-                    }))}
-                    disabled={writing || status.isDirty}
-                  />
-                  {status.hasRemote && (
-                    <button
-                      type="button"
-                      className="ss-ib"
-                      aria-label={t('gitSync.branch.fetchRemote')}
-                      title={t('gitSync.branch.fetchRemote')}
-                      onClick={fetchBranches}
-                      disabled={writing}
+              </div>
+              <Input
+                label={t('gitSync.commit.message')}
+                placeholder="Update skills"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                disabled={writing}
+              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
+                  <Switch checked={dryRun} aria-labelledby="git-dry-run" onChange={setDryRun} />
+                  <span id="git-dry-run" className="text-[13px] font-semibold">
+                    {t('gitSync.dryRun')}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink-3 @max-3xl:whitespace-normal">
+                    {t('gitSync.dryRunHint')}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    variant="secondary"
+                    onClick={() => commit(false)}
+                    loading={busy === 'commit'}
+                    disabled={writing || !status.isDirty || nested.length > 0}
+                  >
+                    {busy !== 'commit' && <GitCommitHorizontal size={16} />}
+                    {t('gitSync.actions.commit')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={() => (status.behind > 0 ? commitAndPull() : commit(true))}
+                    loading={busy === 'push' || busy === 'commitPull'}
+                    disabled={writing || !status.isDirty || !status.hasRemote || nested.length > 0}
+                    title={!status.hasRemote ? t('gitSync.noRemoteHint') : undefined}
+                  >
+                    {busy !== 'push' &&
+                      busy !== 'commitPull' &&
+                      (status.behind > 0 ? (
+                        <ArrowDownToLine size={16} />
+                      ) : (
+                        <CloudUpload size={16} />
+                      ))}
+                    {t(
+                      status.behind > 0
+                        ? 'gitSync.actions.commitPull'
+                        : 'gitSync.actions.commitPush',
+                    )}
+                  </Button>
+                </div>
+              </div>
+              {note && (
+                <div className="ss-note inf">
+                  <Info size={16} />
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{note}</span>
+                </div>
+              )}
+            </div>
+
+            <aside className="flex min-w-0 flex-col gap-4">
+              <div className="ss-box flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-[15px] font-semibold">{t('gitSync.repo.title')}</h3>
+                  {remote?.webURL && platform && (
+                    <a
+                      href={remote.webURL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[13px] font-medium"
                     >
-                      <RefreshCw size={15} className={busy === 'fetch' ? 'animate-spin' : ''} />
-                    </button>
+                      {platform}
+                      <ExternalLink size={13} />
+                    </a>
                   )}
                 </div>
-                {status.isDirty && <span className="hp">{t('gitSync.branch.dirty')}</span>}
+                <dl className="ss-kv !grid-cols-[84px_minmax(0,1fr)]">
+                  <dt>{t('gitSync.repo.remote')}</dt>
+                  <dd className="min-w-0">
+                    {status.remoteURL ? (
+                      <span
+                        className="block truncate font-mono text-[12.5px]"
+                        title={status.remoteURL}
+                      >
+                        {platform ? remote!.ownerRepo : status.remoteURL}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <span className="ss-st warn">{t('gitSync.repo.noRemote')}</span>
+                        <button
+                          type="button"
+                          className="text-[13px] font-semibold"
+                          onClick={() => setSetup({ kind: 'remote', scope })}
+                        >
+                          {t('gitSync.repo.addRemote')}
+                        </button>
+                      </span>
+                    )}
+                  </dd>
+                  <dt>{t('gitSync.repo.status')}</dt>
+                  <dd>
+                    {status.isDirty ? (
+                      <span className="ss-st warn">
+                        {t(plural('gitSync.repo.dirty', files.length), { count: files.length })}
+                      </span>
+                    ) : diverged ? (
+                      <span className="ss-st warn">
+                        {t('gitSync.repo.diverged', { ahead: status.ahead, behind: status.behind })}
+                      </span>
+                    ) : status.hasRemote && status.behind > 0 ? (
+                      <span className="ss-st warn">
+                        {t(plural('gitSync.actions.pullCommits', status.behind), {
+                          count: status.behind,
+                        })}
+                      </span>
+                    ) : status.hasRemote && status.ahead > 0 ? (
+                      <span className="ss-st warn">
+                        {t(plural('gitSync.repo.ahead', status.ahead), { count: status.ahead })}
+                      </span>
+                    ) : (
+                      <span className="ss-st ok">{t('gitSync.repo.clean')}</span>
+                    )}
+                  </dd>
+                  {status.headHash && (
+                    <>
+                      <dt>{t('gitSync.repo.lastCommit')}</dt>
+                      <dd className="min-w-0">
+                        <span className="block truncate" title={status.headMessage}>
+                          <span className="font-mono text-[12.5px] text-ink-3">
+                            {status.headHash}
+                          </span>{' '}
+                          {status.headMessage}
+                        </span>
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <div className="ss-fld">
+                  <label>{t('gitSync.branch.label')}</label>
+                  <div className="flex items-center gap-2">
+                    <Select
+                      className="min-w-0 flex-1"
+                      value={status.branch}
+                      onChange={(b) => b !== status.branch && checkout(b)}
+                      options={branchNames.map((b) => ({
+                        value: b,
+                        label: b,
+                        description: branches.data?.remote.includes(b)
+                          ? t('gitSync.branch.remoteOnly')
+                          : undefined,
+                      }))}
+                      disabled={writing || status.isDirty}
+                    />
+                    {status.hasRemote && (
+                      <button
+                        type="button"
+                        className="ss-ib"
+                        aria-label={t('gitSync.branch.fetchRemote')}
+                        title={t('gitSync.branch.fetchRemote')}
+                        onClick={fetchBranches}
+                        disabled={writing}
+                      >
+                        <RefreshCw size={15} className={busy === 'fetch' ? 'animate-spin' : ''} />
+                      </button>
+                    )}
+                  </div>
+                  {status.isDirty && <span className="hp">{t('gitSync.branch.dirty')}</span>}
+                </div>
+                <div className="ss-fld">
+                  <label>{t('gitSync.scope.label')}</label>
+                  <Select
+                    value={scope}
+                    onChange={(s) => s !== scope && setSetup({ kind: 'scope', scope: s })}
+                    options={SCOPES.map((s) => ({ value: s, label: s }))}
+                    disabled={writing}
+                  />
+                  <span className="hp">{t('gitSync.scope.hint')}</span>
+                </div>
               </div>
-              <div className="ss-fld">
-                <label>{t('gitSync.scope.label')}</label>
-                <Select
-                  value={scope}
-                  onChange={(s) => s !== scope && setSetup({ kind: 'scope', scope: s })}
-                  options={SCOPES.map((s) => ({ value: s, label: s }))}
-                  disabled={writing}
-                />
-                <span className="hp">{t('gitSync.scope.hint')}</span>
-              </div>
-            </div>
-            {status.hasRemote && (
-              <div className="ss-note inf">
-                <Info size={16} />
-                <span className="flex-1">{t('gitSync.pull.hint')}</span>
-              </div>
-            )}
-          </aside>
+              {status.hasRemote && (
+                <div className="ss-note inf">
+                  <Info size={16} />
+                  <span className="flex-1">{t('gitSync.pull.hint')}</span>
+                </div>
+              )}
+            </aside>
+          </div>
         </div>
       )}
 

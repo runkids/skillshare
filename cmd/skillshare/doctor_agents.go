@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -61,7 +61,9 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	info, err := os.Stat(agentPath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if broken := brokenLinkBlockingSync(agentPath, mode == "symlink"); broken != nil {
+			err = broken
+		} else if os.IsNotExist(err) {
 			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
 			result.addCheck("agent_target_"+name, checkPass,
 				fmt.Sprintf("Agent target %s: not created yet", name), details)
@@ -83,13 +85,9 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 
 	preserved := 0
-	linked, broken := countAgentLinksAndBroken(agentPath, expected)
-	if ac.Extension != "" {
-		// Outputs are converted copies; a leftover link still counts as broken.
-		linked = sync.SyncedExtensionOutputs(agentPath, expected)
-	} else {
-		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
-	}
+	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
+	// An extension's outputs are converted copies; a leftover link still counts as broken.
+	_, broken := countAgentLinksAndBroken(agentPath, expected)
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {
 		msg := fmt.Sprintf("[%s] %s, %d broken", mode, countLabel, broken)

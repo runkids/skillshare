@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"skillshare/internal/audit"
@@ -133,7 +134,7 @@ func TestParseUpdateArgs_InvalidThreshold(t *testing.T) {
 	}
 }
 
-// --- resolveByGlob tests ---
+// --- updatableItems tests ---
 
 // setupTrackedRepo creates a fake tracked repo (_-prefixed dir with .git).
 func setupTrackedRepo(t *testing.T, sourceDir, name string) {
@@ -154,16 +155,13 @@ func setupUpdatableSkill(t *testing.T, sourceDir, name string) {
 	store.Save(sourceDir)
 }
 
-func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
+func TestUpdatableItems_GlobMatchesTrackedRepos(t *testing.T) {
 	src := t.TempDir()
 	setupTrackedRepo(t, src, "_team-auth")
 	setupTrackedRepo(t, src, "_team-db")
 	setupTrackedRepo(t, src, "_other-repo")
 
-	matches, err := resolveByGlob(src, "_team-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := newUpdatableItems(src).byGlob("_team-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
@@ -174,16 +172,13 @@ func TestResolveByGlob_MatchesTrackedRepos(t *testing.T) {
 	}
 }
 
-func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
+func TestUpdatableItems_GlobMatchesUpdatableSkills(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "core-auth")
 	setupUpdatableSkill(t, src, "core-db")
 	setupUpdatableSkill(t, src, "utils")
 
-	matches, err := resolveByGlob(src, "core-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := newUpdatableItems(src).byGlob("core-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
@@ -194,48 +189,74 @@ func TestResolveByGlob_MatchesUpdatableSkills(t *testing.T) {
 	}
 }
 
-func TestResolveByGlob_CaseInsensitive(t *testing.T) {
+func TestUpdatableItems_GlobCaseInsensitive(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "Core-Auth")
 	setupUpdatableSkill(t, src, "core-db")
 
-	matches, err := resolveByGlob(src, "CORE-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := newUpdatableItems(src).byGlob("CORE-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 case-insensitive matches, got %d", len(matches))
 	}
 }
 
-func TestResolveByGlob_NoMatch(t *testing.T) {
+func TestUpdatableItems_GlobNoMatch(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "utils")
 
-	matches, err := resolveByGlob(src, "core-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := newUpdatableItems(src).byGlob("core-*")
 	if len(matches) != 0 {
 		t.Errorf("expected 0 matches, got %d", len(matches))
 	}
 }
 
-func TestResolveByGlob_SortedByName(t *testing.T) {
+func TestUpdatableItems_GlobSortedByName(t *testing.T) {
 	src := t.TempDir()
 	setupUpdatableSkill(t, src, "z-skill")
 	setupUpdatableSkill(t, src, "a-skill")
 	setupUpdatableSkill(t, src, "m-skill")
 
-	matches, err := resolveByGlob(src, "*-skill")
-	if err != nil {
-		t.Fatal(err)
-	}
+	matches := newUpdatableItems(src).byGlob("*-skill")
 	if len(matches) != 3 {
 		t.Fatalf("expected 3 matches, got %d", len(matches))
 	}
 	if matches[0].name > matches[1].name || matches[1].name > matches[2].name {
 		t.Errorf("results not sorted: %s, %s, %s", matches[0].name, matches[1].name, matches[2].name)
+	}
+}
+
+// Issue 1449: check and update read the source again for every name.
+func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
+	src := t.TempDir()
+	setupTrackedRepo(t, src, "org/_team")
+	setupUpdatableSkill(t, src, "frontend/ui")
+	setupUpdatableSkill(t, src, "backend/ui")
+	setupUpdatableSkill(t, src, "frontend/forms")
+
+	items := newUpdatableItems(src)
+	if m, err := items.byBasename("forms"); err != nil || m.name != "frontend/forms" {
+		t.Fatalf("forms = %+v, %v", m, err)
+	}
+	if err := os.RemoveAll(src); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"frontend/ui": "frontend/ui", "backend/ui/": "backend/ui", "team": "org/_team", "org/_team": "org/_team"} {
+		m, err := items.byBasename(name)
+		if err != nil || m.name != want || m.path != filepath.Join(src, want) || m.isRepo != (want == "org/_team") {
+			t.Errorf("%s = %+v, %v; want %s", name, m, err, want)
+		}
+		if !m.isRepo && (m.meta == nil || m.meta.Source != "github.com/test/"+want) {
+			t.Errorf("%s: install record = %+v, want the one of %s", name, m.meta, want)
+		}
+	}
+	if _, err := items.byBasename("ui"); err == nil || !strings.Contains(err.Error(), "matches multiple items") {
+		t.Errorf("ui: err = %v, want both skills listed", err)
+	}
+	if _, err := items.byBasename("missing"); err == nil {
+		t.Error("missing: want an error")
+	}
+	if got := items.byGlob("u*"); len(got) != 2 {
+		t.Errorf("u* = %+v, want both ui skills", got)
 	}
 }
 
@@ -336,6 +357,20 @@ func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
 	}
 }
 
+func TestResolveGroupUpdatable_SkipsStagingDirs(t *testing.T) {
+	src := t.TempDir()
+	os.MkdirAll(filepath.Join(src, "org", "_repo", ".git"), 0755)
+	os.MkdirAll(filepath.Join(src, "org", ".skillshare-pack.old.dnrfdebdvb94", "_repo", ".git"), 0755)
+
+	matches, err := resolveGroupUpdatable("org", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/_repo" {
+		t.Errorf("matches = %+v, want only org/_repo", matches)
+	}
+}
+
 func TestResolveInstallSource_RefusesABundleSkill(t *testing.T) {
 	f := newDiscoverFixture(t, false, []string{"a"}, "")
 	markBundleSkill(t, f.source, "a")
@@ -354,6 +389,81 @@ func TestResolveInstallSource_RefusesANestedBundleSkill(t *testing.T) {
 	_, _, err := resolveInstallSource("org/solo", install.InstallOptions{Update: true}, &config.Config{Source: src})
 
 	wantBundleRefusal(t, "", err)
+}
+
+// A bundle skill in a folder is refused by its bare name too.
+func TestResolveInstallSource_RefusesABundleSkillInAFolderByName(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "org/solo")
+	markBundleSkill(t, src, "org/solo")
+
+	_, _, err := resolveInstallSource("solo", install.InstallOptions{Update: true}, &config.Config{Source: src})
+
+	wantBundleRefusal(t, "", err)
+}
+
+// What owner/name means in an update depends on what is installed and on the
+// flags: the installed skill, or the GitHub repository.
+func TestResolveInstallSource_UpdateByPathOrRepository(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "tools/docx")
+	setupUpdatableSkill(t, src, "pdf")
+	setupUpdatableSkill(t, src, "a/csv")
+	setupUpdatableSkill(t, src, "b/csv")
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docx := store.GetByPath("tools/docx")
+	docx.Source, docx.RepoURL, docx.Branch = "github.com/acme/docx", "ssh://git@github.com:22/acme/docx.git", "dev"
+	store.GetByPath("a/csv").RepoURL = "ssh://git@github.com/team/csv.git"
+	store.GetByPath("b/csv").RepoURL = "https://github.com/acme/csv.git"
+	store.Set("tools/kept", &install.MetadataEntry{Group: "tools"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		name, arg   string
+		opts        install.InstallOptions
+		fromRecord  bool
+		wantErr     string
+		wantInstall string // source.Name when fromRecord
+	}{
+		{name: "path", arg: "tools/docx", fromRecord: true, wantInstall: "tools/docx"},
+		{name: "path with a slash at the end", arg: "tools/docx/", fromRecord: true, wantInstall: "tools/docx"},
+		{name: "a skill kept from a removed plugin", arg: "tools/kept", wantErr: "'tools/kept' has no metadata"},
+		{name: "wrong folder", arg: "tols/docx", wantErr: "is installed at 'tools/docx'"},
+		{name: "wrong folder, several with the name", arg: "tols/csv", wantErr: "'a/csv', 'b/csv'. For the GitHub repository, use its URL: https://github.com/tols/csv.git"},
+		{name: "an address, not a folder", arg: "git@github.com:tols/csv"},
+		{name: "a bare name of several", arg: "csv", wantErr: "matches several installed skills: a/csv, b/csv"},
+		{name: "its own repository", arg: "acme/docx"},
+		{name: "the repository of one of several", arg: "acme/csv"},
+		{name: "the repository of another, over ssh", arg: "team/csv"},
+		{name: "a repository named like a top-level skill", arg: "acme/pdf"},
+		{name: "a repository with no such skill", arg: "acme/other"},
+		{name: "wrong folder, but a place is named", arg: "tols/docx", opts: install.InstallOptions{Into: "new"}},
+		{name: "a skill picked from the repository", arg: "tools/docx", opts: install.InstallOptions{Skills: []string{"x"}}},
+		{name: "agents of the repository", arg: "tools/docx", opts: install.InstallOptions{Kind: "agent"}},
+		{name: "the repository tracked", arg: "tools/docx", opts: install.InstallOptions{Track: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.opts.Update = true
+			source, fromRecord, err := resolveInstallSource(tt.arg, tt.opts, &config.Config{Source: src})
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || fromRecord != tt.fromRecord {
+				t.Fatalf("from the record = %v, err = %v; want %v", fromRecord, err, tt.fromRecord)
+			}
+			if fromRecord && (source.Name != tt.wantInstall || source.Branch != "dev") {
+				t.Errorf("name = %q, branch = %q; want %q on dev", source.Name, source.Branch, tt.wantInstall)
+			}
+		})
+	}
 }
 
 // check <bundle-skill> names the bundle instead of saying the skill is not found.
@@ -399,5 +509,132 @@ func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
 	}
 	if out.Error != "1 agent(s) could not be checked" || len(out.Agents) != 1 {
 		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
+	}
+}
+
+func TestBatchUpdateReportsNestedSkill(t *testing.T) {
+	root := t.TempDir()
+	setupUpdatableSkill(t, root, "tools")
+	setupUpdatableSkill(t, root, "tools/notes")
+	upstream := filepath.Join(t.TempDir(), "tools")
+	writeTestFile(t, upstream, "SKILL.md", "# tools")
+	store, err := install.LoadMetadata(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set("tools", &install.MetadataEntry{Source: upstream, Type: "local"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"), meta: store.Get("tools")}
+	uc := &updateContext{sourcePath: root, opts: &updateOptions{}}
+	result, err := executeBatchUpdate(uc, []updateTarget{target})
+	if err == nil || result.skipped != 1 || len(result.items) != 1 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "tools/notes") {
+		t.Errorf("result = %+v, err = %v", result, err)
+	}
+}
+
+// Skills from one repository are updated together, through another path than local ones.
+func TestBatchUpdateReportsNestedSkill_SameRepo(t *testing.T) {
+	root, repo := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(repo, "tools"), "SKILL.md", "# new")
+	testutil.RunGit(t, repo, "init", "-q")
+	testutil.ConfigureGitUser(t, repo)
+	testutil.RunGit(t, repo, "add", ".")
+	testutil.RunGit(t, repo, "commit", "-qm", "add")
+	setupUpdatableSkill(t, root, "tools")
+	setupUpdatableSkill(t, root, "tools/notes")
+	store, err := install.LoadMetadata(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "file://" + filepath.ToSlash(repo)
+	store.Set("tools", &install.MetadataEntry{Source: url + "//tools", Type: "git-https", RepoURL: url, Subdir: "tools", Version: "old"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	target := updateTarget{name: "tools", path: filepath.Join(root, "tools"), meta: store.Get("tools")}
+	result, err := executeBatchUpdate(&updateContext{sourcePath: root, opts: &updateOptions{}}, []updateTarget{target})
+	if err == nil || result.skipped != 1 || len(result.items) != 1 || !strings.Contains(result.items[0].Error, "tools/notes") {
+		t.Errorf("result = %+v, err = %v", result, err)
+	}
+}
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	root := t.TempDir()
+	testutil.SetIsolatedXDG(t, root)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	src := filepath.Join(root, "skills")
+	if err := (&config.Config{Source: src}).Save(); err != nil {
+		t.Fatal(err)
+	}
+	setupUpdatableSkill(t, src, "notes")
+	writeSkill(t, filepath.Join(src, "tools"), "notes")
+	matches, err := resolveGroupUpdatable("tools", src)
+	if err != nil || len(matches) != 0 {
+		t.Errorf("group matches = %v, err = %v", matches, err)
+	}
+	output := captureStdoutStderr(t, func() {
+		if err := cmdUpdate([]string{"-g", "--all", "--dry-run"}); err != nil {
+			t.Errorf("update --all: %v", err)
+		}
+	})
+	if !strings.Contains(output, "notes") || strings.Contains(output, filepath.Join("tools", "notes")) {
+		t.Errorf("expected only top-level notes: %s", output)
+	}
+	output = captureStdoutStderr(t, func() {
+		if err := cmdUpdate([]string{"-g", "tools/notes", "--force", "--dry-run"}); err == nil {
+			t.Error("named update accepted an unowned skill")
+		}
+	})
+	if !strings.Contains(output, "'tools/notes' not found as tracked repo or skill with metadata") {
+		t.Errorf("unexpected named update response: %s", output)
+	}
+}
+
+func TestUpdateBatchLockedCheckout(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo := filepath.Join(sb.SourcePath, "_locked")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := install.LockCheckout(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+
+	src := filepath.Join(sb.Root, "notes")
+	dst := filepath.Join(sb.SourcePath, "notes")
+	sb.WriteFile(filepath.Join(src, "SKILL.md"), "# Latest")
+	sb.WriteFile(filepath.Join(dst, "SKILL.md"), "# Original")
+	uc := &updateContext{sourcePath: sb.SourcePath, opts: &updateOptions{skipAudit: true}}
+	targets := []updateTarget{
+		{name: "_locked", path: repo, isRepo: true},
+		{name: "notes", path: dst, meta: &install.MetadataEntry{Source: src}},
+	}
+	// Advance the checkout lock timeout on a virtual clock.
+	synctest.Test(t, func(t *testing.T) {
+		result, err := executeBatchUpdate(uc, targets)
+		if err == nil || len(result.items) != 2 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "still updating") {
+			t.Errorf("expected lock failure, got items %+v, err %v", result.items, err)
+		}
+		if result.updated != 1 || sb.ReadFile(filepath.Join(dst, "SKILL.md")) != "# Latest" {
+			t.Error("notes should still update")
+		}
+	})
+}
+
+// A folder the user names wins over the one the skill is in.
+func TestUseRecordedFolder(t *testing.T) {
+	for into, want := range map[string]string{"": "org/tools", "new": "new"} {
+		source, opts := &install.Source{Name: "org/tools/docx"}, install.InstallOptions{Into: into}
+
+		useRecordedFolder(source, &opts)
+
+		if source.Name != "docx" || opts.Into != want {
+			t.Errorf("--into %q: name = %q, into = %q; want docx in %q", into, source.Name, opts.Into, want)
+		}
 	}
 }

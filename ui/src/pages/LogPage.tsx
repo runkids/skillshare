@@ -139,6 +139,7 @@ export default function LogPage() {
   });
 
   const loading = (wantOps && ops.isPending) || (wantAudit && audit.isPending);
+  const error = (wantOps && !ops.data && ops.error) || (wantAudit && !audit.data && audit.error);
   const filtered = !!filters || !!search.trim();
   const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
   const start = Math.min(page, totalPages - 1) * pageSize;
@@ -218,20 +219,27 @@ export default function LogPage() {
         )}
       </div>
 
+      {error && (
+        <div className="ss-note bad">
+          <span className="flex-1">{error.message}</span>
+        </div>
+      )}
       {loading && entries.length === 0 ? (
         <PageSkeleton />
       ) : entries.length === 0 ? (
-        <EmptyState
-          icon={ScrollText}
-          title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
-          description={
-            filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
-          }
-        />
+        !error && (
+          <EmptyState
+            icon={ScrollText}
+            title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
+            description={
+              filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
+            }
+          />
+        )
       ) : (
         <>
-          <div className="ss-list">
-            <div className="ss-lh">
+          <div className="ss-list @container">
+            <div className="ss-lh hidden @2xl:flex">
               <span className="w-4" />
               <span className="w-[128px]">{t('log.table.time')}</span>
               <span className="w-[110px]">{t('log.table.command')}</span>
@@ -247,7 +255,7 @@ export default function LogPage() {
                 <div key={id}>
                   <button
                     type="button"
-                    className="ss-r link w-full text-left"
+                    className="ss-r link w-full flex-wrap gap-y-1 text-left @2xl:flex-nowrap"
                     aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : id)}
                   >
@@ -256,22 +264,29 @@ export default function LogPage() {
                     ) : (
                       <ChevronRight size={15} className="shrink-0 text-ink-3" />
                     )}
-                    <span className="w-[128px] shrink-0 font-mono text-[12.5px] text-ink-2">
-                      {formatDateTime(entry.ts, locale, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                    {/* Narrow: the command over its time, and the details on a line of their own. */}
+                    <span className="flex min-w-0 flex-1 flex-col-reverse @2xl:contents">
+                      <span className="font-mono text-[12.5px] text-ink-2 @2xl:w-[128px] @2xl:shrink-0">
+                        {formatDateTime(entry.ts, locale, {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      <span className="nm m truncate @2xl:w-[110px] @2xl:shrink-0">
+                        {entry.cmd}
+                      </span>
                     </span>
-                    <span className="nm m w-[110px] shrink-0 truncate">{entry.cmd}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
+                    <span
+                      className={`order-last w-full truncate pl-[27px] text-[13px] text-ink-2 @2xl:order-none @2xl:block @2xl:w-auto @2xl:min-w-0 @2xl:flex-1 @2xl:pl-0 ${detail ? '' : 'hidden'}`}
+                    >
                       {detail || '—'}
                     </span>
-                    <span className="w-[90px] shrink-0">
+                    <span className="shrink-0 @2xl:w-[90px]">
                       <span className={`ss-st ${TONE[entry.status] ?? 'off'}`}>{entry.status}</span>
                     </span>
-                    <span className="w-[64px] shrink-0 text-right font-mono text-[12.5px] text-ink-3">
+                    <span className="min-w-[52px] shrink-0 text-right font-mono text-[12.5px] text-ink-3 @2xl:w-[64px]">
                       {duration(entry.ms)}
                     </span>
                   </button>

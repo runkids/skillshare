@@ -184,6 +184,22 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		synced: true,
 	}
 
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: sync.FolderLinkReason, isSync: true}}
+		r.syncCount, r.synced = 1, false
+		return r
+	}
+	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
+			r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
+			r.syncCount, r.synced = 1, false
+			return r
+		}
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return r
+		}
+	}
+
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
 		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it
@@ -236,6 +252,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
 
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
@@ -288,8 +305,8 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			continue
 		}
 
-		reason := "local copy (sync --force to replace)"
-		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		reason := sync.LocalAgentReason
+		switch copyAction(agent) {
 		case "":
 			continue
 		case "update":
@@ -310,6 +327,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	// Extra in target (orphans)
 	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; !ok {
 			targetPath := filepath.Join(targetDir, name)
@@ -331,7 +349,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 				r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
 				r.synced = false
 				r.syncCount++
-			} else {
+			} else if !disabled(name) {
 				r.items = append(r.items, copyDiffEntry{
 					action: "local",
 					name:   name,

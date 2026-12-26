@@ -290,6 +290,9 @@ func (s *Server) handleCollect(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		agentsPulled = len(result.Pulled)
+		for name, warning := range result.Warnings {
+			warnings[name] = warning
+		}
 		allPulled = append(allPulled, result.Pulled...)
 		allSkipped = append(allSkipped, result.Skipped...)
 		maps.Copy(allFailed, result.Failed)

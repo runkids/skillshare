@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -389,7 +390,7 @@ func TestNestedRepos_DetectsSubdirGitOnly(t *testing.T) {
 	mustMkdir("old/.git.disabled") // already disabled — must be ignored
 	mustMkdir("plain/references")  // a plain skill dir — must be ignored
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,13 +418,33 @@ func TestNestedRepos_SkipsGitignoredRepos(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"committed", filepath.Join("skills", "manual")}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("want %v, got %v", want, got)
+	}
+}
+
+// A submodule declared in .gitmodules has a URL to fetch its files from, so it
+// must not block commit/push. The scope may be a folder inside a larger repo.
+func TestNestedRepos_SkipsDeclaredSubmodules(t *testing.T) {
+	base := t.TempDir()
+	lib, top := filepath.Join(base, "lib"), filepath.Join(base, "top")
+	gitExec(t, base, "init", "-q", lib)
+	gitExec(t, lib, "commit", "-q", "--allow-empty", "-m", "init")
+	gitExec(t, base, "init", "-q", top)
+	gitExec(t, top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "skills/declared")
+	gitExec(t, top, "init", "-q", "skills/manual")
+
+	got, err := NestedRepos(filepath.Join(top, "skills"), filepath.Join(top, "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "manual" {
+		t.Errorf("want [manual], got %v", got)
 	}
 }
 
@@ -444,7 +465,7 @@ func TestNestedRepos_SkipsGitignoredReposBesideGitlinkError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := NestedRepos(dir)
+	got, err := NestedRepos(dir, filepath.Join(dir, "skills"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -621,6 +642,110 @@ func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
 	out, err := exec.Command("git", "-C", dir, "ls-files", "skills/SKILL.md").Output()
 	if err != nil || strings.TrimSpace(string(out)) == "" {
 		t.Errorf("skills/SKILL.md must be tracked as a file after disabling, got %q (err %v)", out, err)
+	}
+}
+
+// A repo disabled by hand after it was committed as a gitlink looks clean to
+// git. The preview must show what the real run stages, and change nothing.
+func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
+	for name, tc := range map[string]struct {
+		gitignore  string
+		stagedOnly bool // the commit of the gitlinks failed
+	}{
+		"no gitignore":    {},
+		"other rules":     {gitignore: "*.log\n"},
+		"already ignored": {gitignore: ".git.disabled\n"},
+		"never committed": {stagedOnly: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			gitExec(t, dir, "init")
+			gitExec(t, dir, "config", "user.email", "t@t.com")
+			gitExec(t, dir, "config", "user.name", "t")
+			if tc.gitignore != "" {
+				if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(tc.gitignore), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			subs := []string{"plain", "with space", filepath.Join("group", "inner")}
+			for _, rel := range subs {
+				sub := filepath.Join(dir, rel)
+				if err := os.MkdirAll(sub, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				gitExec(t, sub, "init")
+				gitExec(t, sub, "config", "user.email", "t@t.com")
+				gitExec(t, sub, "config", "user.name", "t")
+				if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# skill\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitExec(t, sub, "add", "-A")
+				gitExec(t, sub, "commit", "-m", "nested")
+			}
+			gitExec(t, dir, "add", "-A")
+			if !tc.stagedOnly {
+				gitExec(t, dir, "commit", "-m", "gitlinks")
+			}
+			for _, rel := range subs {
+				if err := os.Rename(filepath.Join(dir, rel, ".git"), filepath.Join(dir, rel, ".git.disabled")); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			before, err := GetStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := PreviewStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after, _ := GetStatus(dir); after != before {
+				t.Errorf("the preview changed the repo: %q, was %q", after, before)
+			}
+			if err := SettleDisabledRepos(dir); err != nil {
+				t.Fatal(err)
+			}
+			want, err := GetStatus(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := func(s string) []string {
+				list := strings.Split(s, "\n")
+				for i := range list {
+					list[i] = strings.TrimSpace(list[i])
+				}
+				slices.Sort(list)
+				return list
+			}
+			if !slices.Equal(lines(got), lines(want)) {
+				t.Errorf("preview:\n%s\nafter settling:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// What is below a folder with its own .git belongs to that repo, and is not
+// walked: the dashboard asks every few seconds.
+func TestSettleDisabledRepos_LeavesOtherReposAlone(t *testing.T) {
+	dir := t.TempDir()
+	gitExec(t, dir, "init")
+	for _, path := range []string{"repo/.git", "repo/sub/.git.disabled", "again/.git", "again/.git.disabled"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := SettleDisabledRepos(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf("no repo is disabled here, yet .gitignore was written (stat: %v)", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "off", ".git.disabled"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, subs, err := disabledRepos(dir); err != nil || !slices.Equal(subs, []string{"off"}) {
+		t.Errorf("disabled repos = %v, %v; want off", subs, err)
 	}
 }
 
@@ -981,6 +1106,64 @@ func TestConfigGitignoreNeedsRepair_ExplicitEntryUnderBroaderRule(t *testing.T) 
 	}
 }
 
+func TestCheckMovedSources(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "$backup")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "init")
+	file := filepath.Join(dir, "extras", "rules", "a.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "add", ".")
+	moved := map[string]bool{"extras": true, "extras/rules": false}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("uncommitted addition: %v", err)
+	}
+	gitExec(t, dir, "restore", "--worktree", "extras/rules")
+	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, map[string]bool{"extras/rules/a.md": false}); err == nil {
+		t.Error("expected refusal for tracked file replaced by link")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, staged := range []bool{false, true} {
+		if staged {
+			gitExec(t, dir, "add", "-u")
+		}
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "add /extras/rules to .gitignore") || !strings.Contains(err.Error(), "git -C "+shellQuoteLink(dir)+" rm -r --cached -- 'extras/rules'\n") {
+			t.Fatalf("staged=%v: %v", staged, err)
+		}
+		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec(t, dir, "restore", "--source=HEAD", "--worktree", "extras/rules")
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("restored file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/extras/rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Fatal("expected refusal for ignored restored file")
+	}
+}
+
 func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	repo, remote := rootScopeRepoTrackingRemote(t)
 	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})
@@ -993,5 +1176,31 @@ func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	}
 	if tracked, err := restore(); err != nil || !tracked {
 		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
+	}
+}
+
+// A disabled repo that is still a gitlink hides its override from the pathspec,
+// and the commit leaves it out.
+func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
+	dir := initTestRepo(t)
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, sub, "init")
+	gitExec(t, sub, "-c", "user.name=t", "-c", "user.email=t@t.com", "commit", "--allow-empty", "-m", "nested")
+	gitExec(t, dir, "add", "-A")
+	gitExec(t, dir, "commit", "-m", "gitlink")
+	if err := os.WriteFile(filepath.Join(sub, ".skillignore.local"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
+
+	if err != nil || strings.Contains(got, ".skillignore.local") {
+		t.Errorf("preview = %q, %v", got, err)
 	}
 }

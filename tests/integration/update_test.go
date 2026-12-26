@@ -184,6 +184,43 @@ func TestUpdate_Group_SkipsLocal(t *testing.T) {
 	result.AssertOutputNotContains(t, "local-only")
 }
 
+// Both walks must pass the full path when looking up a candidate installation.
+func TestUpdate_PreservesAuthoredSkillWithRootInstall(t *testing.T) {
+	for _, scope := range []string{"project-group", "global-all"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Vendor\n")
+			files := map[string]string{"SKILL.md": header + "Authored\n"}
+			var authored string
+			if scope == "project-group" {
+				project := sb.SetupProjectDir("claude")
+				authored = sb.CreateProjectSkill(project, "team/guide", files)
+				sb.RunCLIInDir(project, "install", vendor, "-p").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+				result := sb.RunCLIInDir(project, "update", "--group", "team", "-p", "--json")
+				result.AssertExitCode(t, 1)
+				result.AssertOutputContains(t, "no valid skills to update")
+			} else {
+				setupGlobalConfig(sb)
+				authored = sb.CreateNestedSkill("team/guide", files)
+				sb.RunCLI("install", vendor, "-g").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+				sb.RunCLI("update", "--all", "-g").AssertSuccess(t)
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, "guide", "SKILL.md")); got != header+"Revised\n" {
+					t.Errorf("root guide did not update: %q", got)
+				}
+			}
+			if got := sb.ReadFile(filepath.Join(authored, "SKILL.md")); got != files["SKILL.md"] {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+		})
+	}
+}
+
 func TestUpdateAll_SymlinkedSourcePreservesMetadataKeys(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -819,17 +856,25 @@ func TestUpdateAll_GroupedSkillsHonourInstalledBranch(t *testing.T) {
 	gitPush(t, workClone)
 
 	for _, name := range names {
-		sb.RunCLI("install", "file://"+remoteRepo+"//skills/"+name, "-b", "dev", "--skip-audit").AssertSuccess(t)
+		sb.RunCLI("install", "file://"+remoteRepo+"//skills/"+name, "--name", name, "-b", "dev", "--skip-audit").AssertSuccess(t)
 	}
+
+	sb.RunCLI("install", "file://"+remoteRepo+"//skills/alpha", "--name", "copy", "-b", "dev", "--skip-audit").AssertSuccess(t)
 
 	writeSkills("dev-v2")
 	gitAddCommit(t, workClone, "dev skills v2")
 	gitPush(t, workClone)
 
-	result := sb.RunCLI("update", "--all", "--skip-audit")
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
 	result.AssertSuccess(t)
-
-	for _, name := range names {
+	out := parseMergeJSON(t, result.Stdout)
+	if out.Updated != 3 || len(out.Items) != 3 {
+		t.Fatalf("expected all three installations to update, got %+v", out)
+	}
+	for _, name := range append(names, "copy") {
+		if item := out.item(t, name); item.Status != "updated" {
+			t.Errorf("%s: expected updated, got %+v", name, item)
+		}
 		data, err := os.ReadFile(filepath.Join(sb.SourcePath, name, "SKILL.md"))
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
@@ -837,6 +882,9 @@ func TestUpdateAll_GroupedSkillsHonourInstalledBranch(t *testing.T) {
 		if !strings.Contains(string(data), "dev-v2") {
 			t.Fatalf("%s: expected dev-v2 content after update --all, got:\n%s", name, data)
 		}
+	}
+	if counts := runUpdateAllJSON(t, sb); counts.Updated != 0 || counts.UpToDate != 3 {
+		t.Fatalf("expected all three installations to be current, got %+v", counts)
 	}
 }
 
@@ -1022,6 +1070,7 @@ func TestUpdate_BatchGitStatusErrorFailsRepo(t *testing.T) {
 	jsonResult.AssertFailure(t)
 	jsonResult.AssertOutputContains(t, `"status": "failed"`)
 	jsonResult.AssertOutputContains(t, "failed to check git status")
+	jsonResult.AssertOutputContains(t, `"skipped": 2`)
 }
 
 func TestUpdate_TrackedRepo_DirtySkippedUnlessForced(t *testing.T) {
@@ -1189,10 +1238,16 @@ func assertSingleSecurityBlockedItem(t *testing.T, out updateAuditJSONOutput, wa
 	if out.SecurityFailed != 1 {
 		t.Fatalf("security_failed = %d, want 1; items=%+v", out.SecurityFailed, out.Items)
 	}
-	if len(out.Items) != 1 {
+	blocked := out.Items[:0:0]
+	for _, item := range out.Items {
+		if item.Status == "security_blocked" {
+			blocked = append(blocked, item)
+		}
+	}
+	if len(blocked) != 1 {
 		t.Fatalf("items = %+v, want 1 security_blocked item", out.Items)
 	}
-	it := out.Items[0]
+	it := blocked[0]
 	if it.Name != wantName || it.Type != wantType || it.Status != "security_blocked" || !contains(it.Error, "blocked by security audit") {
 		t.Fatalf("item = %+v, want {Name:%q Type:%q Status:security_blocked Error:*blocked by security audit*}", it, wantName, wantType)
 	}
@@ -1296,7 +1351,189 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	}
 
 	out := runUpdateAllAuditJSON(t, sb)
-	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "skipped" || out.Items[0].Error == "" {
-		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
+	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "failed" || out.Items[0].Error == "" {
+		t.Errorf("security_failed = %d, items = %+v, want one failed %s", out.SecurityFailed, out.Items, repoName)
+	}
+}
+
+func assertMixedLocalUpdate(t *testing.T, result *testutil.Result, source string) {
+	t.Helper()
+	result.AssertExitCode(t, 1)
+	out := parseMergeJSON(t, result.Stdout)
+	if out.Updated != 1 || out.Skipped != 1 || len(out.Items) != 2 || out.item(t, "notes").Status != "failed" || out.item(t, "diary").Status != "updated" {
+		t.Fatalf("unexpected mixed result: %+v", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(source, "diary", "SKILL.md")); err != nil || string(b) != "# Latest" {
+		t.Fatalf("diary content %q, err %v", b, err)
+	}
+}
+
+func TestUpdate_MissingSources(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	names := []string{"notes", "diary"}
+	for i, name := range names {
+		path := filepath.Join(sb.Root, name)
+		sb.WriteFile(filepath.Join(path, "SKILL.md"), "# Notes")
+		sb.RunCLI("install", path).AssertSuccess(t)
+		if name == "diary" {
+			sb.WriteFile(filepath.Join(path, "SKILL.md"), "# Latest")
+			assertMixedLocalUpdate(t, sb.RunCLI("update", "--all", "--json"), sb.SourcePath)
+		}
+		if err := os.Rename(path, path+"-old"); err != nil {
+			t.Fatal(err)
+		}
+		result := sb.RunCLI("update", "--all", "--json")
+		result.AssertExitCode(t, 1)
+		out := parseMergeJSON(t, result.Stdout)
+		if out.Skipped != i+1 || len(out.Items) != i+1 {
+			t.Fatalf("unexpected result: %+v", out)
+		}
+		for _, missing := range names[:i+1] {
+			item := out.item(t, missing)
+			if item.Status != "failed" || !strings.Contains(item.Error, "source path does not exist") || !strings.Contains(item.Error, filepath.Join(sb.Root, missing)) {
+				t.Errorf("missing source detail: %+v", item)
+			}
+		}
+	}
+	result := sb.RunCLI("update", "--all")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "! Nothing updated, 2 skipped")
+	for _, name := range names {
+		result.AssertAnyOutputContains(t, name+": source path does not exist: "+filepath.Join(sb.Root, name))
+	}
+}
+
+func TestUpdate_LocalResults(t *testing.T) {
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			dir, source := sb.Root, sb.SourcePath
+			var flags []string
+			if scope == "project" {
+				dir = sb.SetupProjectDir("claude")
+				source = filepath.Join(dir, ".skillshare", "skills")
+				flags = []string{"-p"}
+			}
+			runCLI := func(args ...string) *testutil.Result { return sb.RunCLIInDir(dir, append(args, flags...)...) }
+			names := []string{"notes", "diary"}
+			write := func(name, body string) { sb.WriteFile(filepath.Join(sb.Root, name, "SKILL.md"), body) }
+			for _, name := range names {
+				write(name, "# Original")
+				runCLI("install", filepath.Join(sb.Root, name)).AssertSuccess(t)
+			}
+			for _, target := range []string{"notes", "--all"} {
+				want := []string{target}
+				if target == "--all" {
+					want = names
+				}
+				for _, name := range want {
+					write(name, "# Changed "+target)
+				}
+				result := runCLI("update", target, "--json")
+				result.AssertSuccess(t)
+				out := parseMergeJSON(t, result.Stdout)
+				if out.Updated != len(want) || len(out.Items) != len(want) {
+					t.Fatalf("unexpected result: %+v", out)
+				}
+				for _, name := range want {
+					if out.item(t, name).Status != "updated" {
+						t.Errorf("expected %s updated: %+v", name, out)
+					}
+				}
+			}
+			if scope == "global" {
+				return
+			}
+			path := filepath.Join(sb.Root, "notes")
+			if err := os.Rename(path, path+"-old"); err != nil {
+				t.Fatal(err)
+			}
+			write("diary", "# Latest")
+			assertMixedLocalUpdate(t, runCLI("update", "--all", "--json"), source)
+		})
+	}
+}
+
+func TestUpdate_TrackedPullFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	name := setupCleanTrackedRepo(t, sb, "gone")
+	clean := setupCleanTrackedRepo(t, sb, "clean")
+	if err := os.RemoveAll(filepath.Join(sb.Root, "gone-remote.git")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("update", "--all", "--json")
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, `"error": "1 item could not be updated"`)
+	out := parseMergeJSON(t, result.Stdout)
+	item := out.item(t, name)
+	if out.Skipped != 1 || item.Status != "failed" || item.Error == "" || out.item(t, clean).Status != "updated" {
+		t.Fatalf("unexpected pull results: %+v", out)
+	}
+
+	// The same repo updated alone reports the same item.
+	single := sb.RunCLI("update", name, "--json")
+	single.AssertExitCode(t, 1)
+	if out := parseMergeJSON(t, single.Stdout); out.Skipped != 1 || len(out.Items) != 1 || out.item(t, name).Status != "failed" || out.item(t, name).Error == "" {
+		t.Fatalf("unexpected single result: %+v", out)
+	}
+}
+
+func legacyGroupedScope(sb *testutil.Sandbox, scope string) (string, string, string) {
+	dir, source, flag := sb.Root, sb.SourcePath, "-g"
+	if strings.HasPrefix(scope, "project") {
+		dir = sb.SetupProjectDir("claude")
+		source, flag = filepath.Join(dir, ".skillshare", "skills"), "-p"
+	} else {
+		setupGlobalConfig(sb)
+	}
+	return dir, source, flag
+}
+
+func writeLegacyGroupedGuide(t *testing.T, source, vendor string) {
+	t.Helper()
+	store := install.NewMetadataStore()
+	store.Set("guide", &install.MetadataEntry{Source: vendor, Group: "team"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdate_LegacyGroupedInstall(t *testing.T) {
+	for _, scope := range []string{"global", "project", "global-reconcile", "project-reconcile"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, source, flag := legacyGroupedScope(sb, scope)
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			root := filepath.Join(source, "guide", "SKILL.md")
+			nested := filepath.Join(source, "team", "guide", "SKILL.md")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+			sb.WriteFile(root, header+"Authored\n")
+			sb.WriteFile(nested, header+"Old\n")
+			if strings.HasSuffix(scope, "-reconcile") {
+				writeLegacyGroupedGuide(t, source, vendor)
+				other := filepath.Join(sb.Root, "vendor", "other")
+				sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\ndescription: Other skill\n---\n")
+				sb.RunCLIInDir(dir, "install", other, flag).AssertSuccess(t)
+			} else {
+				sb.WriteFile(filepath.Join(source, "registry.yaml"),
+					"skills:\n  - name: guide\n    source: "+vendor+"\n    group: team\n")
+			}
+
+			sb.RunCLIInDir(dir, "update", "--all", flag).AssertSuccess(t)
+			if got := sb.ReadFile(root); got != header+"Authored\n" {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+			if got := sb.ReadFile(nested); got != header+"Revised\n" {
+				t.Errorf("team/guide did not update: %q", got)
+			}
+		})
 	}
 }

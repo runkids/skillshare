@@ -258,3 +258,28 @@ func TestTrash_Help(t *testing.T) {
 	result.AssertAnyOutputContains(t, "delete")
 	result.AssertAnyOutputContains(t, "empty")
 }
+
+// Regression for #1658: without the .gitignore line that uninstall removed, the
+// next push committed the restored repo as an empty submodule.
+func TestTrash_Restore_IgnoresTheTrackedRepoAgain(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+	repoPath := filepath.Join(sb.Root, "team")
+	sb.WriteFile(filepath.Join(repoPath, "one", "SKILL.md"), "---\nname: one\n---\n# One")
+	initGitRepo(t, repoPath)
+	sb.RunCLI("install", "file://"+repoPath, "--track", "--name", "_team").AssertSuccess(t)
+	ignore := filepath.Join(sb.SourcePath, ".gitignore")
+	if !strings.Contains(sb.ReadFile(ignore), "_team/") {
+		t.Fatalf("install did not ignore the repo:\n%s", sb.ReadFile(ignore))
+	}
+
+	sb.RunCLI("uninstall", "_team", "--force").AssertSuccess(t)
+	sb.RunCLI("trash", "restore", "_team").AssertSuccess(t)
+
+	if got := sb.ReadFile(ignore); !strings.Contains(got, "_team/") {
+		t.Errorf("the restored repo is not ignored:\n%s", got)
+	}
+}

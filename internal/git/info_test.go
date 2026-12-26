@@ -633,6 +633,28 @@ func TestPullWithProgress_FailedCheckoutKeepsLocalEdits(t *testing.T) {
 	}
 }
 
+// Whoever resolves the merge by hand has .metadata.json to resolve as well, so
+// the message names it; the files to choose a side for leave it out (#1644).
+func TestPullWithProgress_ConflictNamesMetadata(t *testing.T) {
+	remote := createBareRemoteWithBranch(t, "main", map[string]string{"README.md": "# v1\n", ".metadata.json": "{}\n"})
+	repo := cloneRepo(t, remote)
+	divergeFromRemote(t, remote, repo, [2]string{"README.md", "# remote\n"}, [2]string{"README.md", "# local\n"})
+	divergeFromRemote(t, remote, repo,
+		[2]string{".metadata.json", `{"version": 1}`}, [2]string{".metadata.json", `{"version": 2}`})
+
+	_, err := PullWithProgress(repo, nil, nil)
+	var conflict *PullConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("error = %v, want a conflict", err)
+	}
+	if !strings.Contains(err.Error(), "both changed README.md, .metadata.json;") {
+		t.Errorf("message does not name both files: %v", err)
+	}
+	if got := conflict.Paths(); len(got) != 1 || got[0] != "README.md" {
+		t.Errorf("files to choose for = %v, want README.md only", got)
+	}
+}
+
 func TestPullWithProgress_ResolvesMetadataConflict(t *testing.T) {
 	meta := func(entries string) string {
 		return `{"version": 1, "entries": {` + entries + `}}` + "\n"
@@ -1155,6 +1177,41 @@ func TestAuthEnvForRepo_ConfiguredProviderOrigins(t *testing.T) {
 				if env := AuthEnvForRepo(repo, install.ParseOptions{}); env != nil {
 					t.Fatalf("unconfigured provider origin received credentials: %v", env)
 				}
+			}
+		})
+	}
+}
+
+// No status shows a personal override, so a first pull must not replace it unasked.
+func TestFirstPull_KeepsALocalOverride(t *testing.T) {
+	for name, tc := range map[string]struct{ force, ignored bool }{
+		"force":          {force: true},
+		"ignored":        {ignored: true},
+		"ignored, force": {force: true, ignored: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			remote := createBareRemoteWithBranch(t, "main", map[string]string{"skills/.skillignore.local": "theirs\n"})
+			repo := initTestRepo(t)
+			runGit(t, repo, "remote", "add", "origin", remote)
+			local := filepath.Join(repo, "skills", ".skillignore.local")
+			if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(local, []byte("mine\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.ignored {
+				if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".skillignore.local\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				runGit(t, repo, "add", ".gitignore")
+				runGit(t, repo, "commit", "-m", "ignore")
+			}
+
+			_, err := FirstPull(repo, tc.force, install.ParseOptions{})
+
+			if got, _ := os.ReadFile(local); err == nil || string(got) != "mine\n" {
+				t.Errorf("err = %v, file = %q", err, got)
 			}
 		})
 	}

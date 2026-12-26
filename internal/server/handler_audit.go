@@ -117,7 +117,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 		return nil, err
 	}
 
-	discovered, err := sync.DiscoverSourceSkills(source, walk)
+	discovered, err := sync.DiscoverSourceSkillsForAudit(source, walk)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []skillEntry{}, nil
@@ -244,6 +244,9 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 	summary.ScanErrors = scanErrors
 	summary.RiskScore = maxRisk
 	summary.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSeverity)
+	if scanErrors > 0 && summary.RiskLabel == "clean" {
+		summary.RiskLabel = "unknown"
+	}
 	if len(results) > 0 {
 		summary.AvgAnalyzability = sumAnalyzability / float64(len(results))
 	}
@@ -782,6 +785,36 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 
 	path := s.auditRulesPath()
 	var err error
+
+	var rules []audit.CompiledRule
+	if s.IsProjectMode() {
+		rules, err = audit.ListRulesWithProject(s.projectRoot)
+	} else {
+		rules, err = audit.ListRules()
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
+	// The audit page sends the pattern of a finding, which for a built-in check
+	// is the name of that check.
+	if req.Severity == "" && req.Pattern != "" && audit.IsSingleCheck(rules, req.Pattern) {
+		req.ID, req.Pattern = req.Pattern, ""
+	}
+	switch {
+	case req.Pattern != "":
+		if err = audit.CheckRulePattern(rules, req.Pattern); req.Severity == "" && req.Enabled && audit.HasPatternEntry(path, req.Pattern) {
+			err = nil
+		}
+	case req.ID != "" && req.Severity != "":
+		err = audit.CheckRuleSeverityIDs(rules, []string{req.ID})
+	case req.ID != "":
+		err = audit.CheckRuleIDs(rules, []string{req.ID}, req.Enabled)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	// Severity override takes precedence when provided
 	if req.Severity != "" {

@@ -131,7 +131,8 @@ func trackedRepoName(uc *updateContext, repoPath string) string {
 	return filepath.ToSlash(name)
 }
 
-func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error) {
+func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, updateErr error) {
+	defer func() { out.addSingleItem(repoName, "repo", updateErr) }()
 	repoPath := filepath.Join(uc.sourcePath, repoName)
 	startUpdate := time.Now()
 
@@ -165,15 +166,19 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 
 	var statusErr *gitStatusError
 	var opErr *update.Error
+	var conflict *update.CommitsConflictError
 	switch {
 	case errors.As(err, &statusErr):
 		printUpdateRow(ui.MarkFail, repoName, statusErr.Error(), 0)
 		return updateResult{skipped: 1}, statusErr
 	case errors.As(err, &opErr) && opErr.Stage == update.StageDiscard:
 		return updateResult{skipped: 1}, err
+	case errors.As(err, &conflict):
+		printUpdateRow(ui.MarkFail, repoName, conflict.Error(), 0)
+		return updateResult{skipped: 1, items: []updateJSONItem{repoConflictItem(repoName, conflict)}}, err
 	case errors.As(err, &opErr):
 		msg := opErr.Error()
-		if !uc.opts.force && !errors.Is(err, install.ErrLinkOutside) {
+		if !uc.opts.force && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
 			msg += " (try --force)"
 		}
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)
@@ -182,7 +187,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(repoName, "repo", err)}}, err
 	case err != nil:
 		// Never reached the audit, such as a repository another process is still updating.
-		return updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: err.Error()}}}, err
+		return updateResult{skipped: 1}, err
 	}
 
 	switch res.Status {
@@ -240,31 +245,31 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	modified := !uc.opts.force && meta.LocallyModified(skillPath, uc.follow)
 	if modified && !uc.opts.merge {
+		skipped := updateResult{skipped: 1, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: modifiedSkillReason}}}
 		if uc.opts.dryRun {
-			printUpdateRow(ui.MarkWarn, skillName, "would skip — "+modifiedSkillReason, 0)
+			mark, action := skillPreview(uc.opts, true, false, "")
+			printUpdateRow(mark, skillName, action, 0)
 			fmt.Println()
 			ui.DryRun()
-			return updateResult{skipped: 1}, nil
+			return skipped, nil
 		}
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
 			printModifiedSkillNext(skillName)
-			return updateResult{skipped: 1}, nil
+			return skipped, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
 		printModifiedSkillNext(skillName)
-		return updateResult{skipped: 1}, fmt.Errorf("local changes in skill")
+		return skipped, fmt.Errorf("local changes in skill")
 	}
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
-		action := "would reinstall "
-		if modified {
-			action = "would merge upstream changes "
-		}
-		printUpdateRow(ui.MarkNone, skillName, action+from, 0)
+		mark, action := skillPreview(uc.opts, false, modified, " "+from)
+		printUpdateRow(mark, skillName, action, 0)
 		fmt.Println()
+		printUpstreamNotChecked(uc.opts)
 		ui.DryRun()
 		return updateResult{skipped: 1}, nil
 	}
@@ -321,11 +326,14 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 				return updateResult{skipped: 1}, nil
 			}
 			if uc.opts.prune {
-				if pruneErr := pruneSkill(skillPath, skillName, uc); pruneErr == nil {
+				pruneErr := pruneSkill(skillPath, skillName, uc)
+				if pruneErr == nil {
 					pruneRegistry([]string{skillName}, uc)
 					printUpdateRow(ui.MarkWarn, skillName, "pruned — deleted upstream", 0)
 					return updateResult{pruned: 1}, nil
 				}
+				printUpdateRow(ui.MarkFail, skillName, pruneErr.Error(), 0)
+				return updateResult{skipped: 1}, pruneErr
 			}
 			printUpdateRow(ui.MarkWarn, skillName, "stale — deleted upstream", 0)
 			displayStaleWarning([]string{skillName})
@@ -381,6 +389,12 @@ func mergeConflictItem(name string, err error) updateJSONItem {
 	return updateJSONItem{Name: name, Type: "skill", Status: "conflict", Error: err.Error()}
 }
 
+// repoConflictItem is the --json item for a tracked repo whose own commits
+// conflict with upstream.
+func repoConflictItem(name string, err error) updateJSONItem {
+	return updateJSONItem{Name: name, Type: "repo", Status: "conflict", Error: err.Error()}
+}
+
 // securityBlockedItem is the --json item for an update blocked by the security audit.
 func securityBlockedItem(name, itemType string, err error) updateJSONItem {
 	return updateJSONItem{Name: name, Type: itemType, Status: "security_blocked", Error: err.Error()}
@@ -392,10 +406,12 @@ func securityBlockedItem(name, itemType string, err error) updateJSONItem {
 func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Result, error) {
 	res, err := runTrackedRepoUpdate(uc, repoPath, nil, nil)
 	var opErr *update.Error
+	var conflict *update.CommitsConflictError
+	if errors.As(err, &conflict) {
+		return false, nil, conflict
+	}
 	if errors.As(err, &opErr) && !errors.Is(err, install.ErrLinkOutside) {
-		// A failed discard or pull counts as skipped in a batch; a refused
-		// link is reported, since the repository will not update until fixed.
-		return false, nil, nil
+		return false, nil, err
 	}
 	if err != nil {
 		return false, res.Audit, err
@@ -453,7 +469,10 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 
 	meta := cachedMeta
 	if meta == nil {
-		store, _ := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		store, storeErr := install.LoadMetadataWithMigration(uc.sourcePath, "")
+		if storeErr != nil {
+			return false, nil, storeErr
+		}
 		// GetByPath handles both full-path keys and legacy basename+group keys.
 		if rel, relErr := filepath.Rel(uc.sourcePath, skillPath); relErr == nil {
 			meta = store.GetByPath(filepath.ToSlash(rel))
