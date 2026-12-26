@@ -97,14 +97,6 @@
   },
   {
     "file": "cmd/skillshare/helpers.go",
-    "function": "copyDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "target",
-    "note": "Copy imported skills or source contents into an existing target"
-  },
-  {
-    "file": "cmd/skillshare/helpers.go",
     "function": "removeEmptyDir",
     "callee": "os.ReadDir",
     "root": "dir",
@@ -246,22 +238,6 @@
     "root": "agentsSource",
     "reason": "agents",
     "note": "Count agent source entries"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "copiesLeftWarning",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "target",
-    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "unlinkMergeMode",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Unlink managed merge target entries"
   },
   {
     "file": "cmd/skillshare/trash_tui.go",
@@ -841,6 +817,14 @@
   },
   {
     "file": "internal/sync/detach_target.go",
+    "function": "HasNonDotEntries",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder has non-dot entries before or after restoring a source link"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
     "function": "unlinkMergeSymlinks",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -849,11 +833,11 @@
   },
   {
     "file": "internal/sync/detach_target.go",
-    "function": "copySkillDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "skill-dir",
-    "note": "Copy a skill to target"
+    "function": "SourceUnavailable",
+    "callee": "(*os.File).ReadDir",
+    "root": "dir",
+    "reason": "safety",
+    "note": "Read one entry to learn whether the source can be read before removing links to it"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",
