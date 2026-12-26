@@ -23,6 +23,8 @@ func TestDoctor_ReportsBrokenTargetLinks(t *testing.T) {
 	}
 	sb.WriteFile(filepath.Join(filepath.Dir(sb.ConfigPath), "extras", "rules", "a.md"), "# A\n")
 	extras := "extras:\n  - name: rules\n    targets:\n      - path: " + link + "\n        flatten: true\n      - path: " + filepath.Join(link, "sub", "rules") + "\n"
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.ConfigPath), "extras", "one", "F.md"), "# F\n")
+	extras += "  - name: one\n    file: F.md\n    targets:\n      - path: " + link + "\n        mode: symlink\n"
 	sb.WriteConfig("source: " + sb.SourcePath + "\n" + extras + "targets:\n  mine:\n    skills:\n      path: " + filepath.Join(link, "skills") + "\n    agents:\n      path: " + link + "\n")
 
 	result := sb.RunCLI("doctor", "--json")
@@ -36,8 +38,8 @@ func TestDoctor_ReportsBrokenTargetLinks(t *testing.T) {
 		want := link + " leads to " + gone + ", which does not exist; remove the link, or restore that folder if you made the link yourself"
 		found += strings.Count(c.Message+strings.Join(c.Details, " "), want)
 	}
-	if found != 4 {
-		t.Fatalf("want the skills, agents and two extras folders reported, got %d in:\n%s", found, result.Stdout)
+	if found != 5 {
+		t.Fatalf("want the skills, agents and three extras folders reported, got %d in:\n%s", found, result.Stdout)
 	}
 }
 

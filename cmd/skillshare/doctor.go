@@ -1524,7 +1524,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 		var targetErrors, targetWarnings []string
 		for _, t := range extra.Targets {
 			targetPath := resolveDoctorExtraTarget(t.Path, isProject, projectRoot)
-			if err := brokenLinkBlockingSync(targetPath, extra.File != "" || t.Mode == "symlink"); err != nil {
+			if err := brokenLinkBlockingSync(targetPath, extra.File == "" && t.Mode == "symlink"); err != nil {
 				reachable++ // the error says more than "parent dir missing"
 				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
 			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
