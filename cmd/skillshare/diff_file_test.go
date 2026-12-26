@@ -260,12 +260,16 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 	collectMergeDiff(&merge, target, source, map[string]bool{}, map[string]string{}, nil, nil)
 	collectCopyDiff(&copyMode, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
 
-	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode} {
+	manifest.Managed["ext"] = "checksum"
+	var replaced targetDiffResult
+	collectCopyDiff(&replaced, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
+
+	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode, "replaced copy": replaced} {
 		got := map[string][]string{}
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
+		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
 			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
 		}
 	}
