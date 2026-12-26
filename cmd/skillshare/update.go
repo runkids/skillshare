@@ -240,7 +240,7 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
-		parents := installParents(walkRoot, metaStore, walk)
+		nested := nestedInstalls(walkRoot, metaStore, walk)
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
@@ -258,7 +258,7 @@ func cmdUpdate(args []string) error {
 					}
 					return filepath.SkipDir
 				}
-				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents, walk.Follow)
+				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow)
 				if warning != "" {
 					resolveWarnings = append(resolveWarnings, warning)
 				}
@@ -411,7 +411,7 @@ func cmdUpdate(args []string) error {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 
-		refused.addTo(&r)
+		refused.addTo(&r, updateErr, opts)
 		var opNames []string
 		if opts.all {
 			opNames = []string{"--all"}

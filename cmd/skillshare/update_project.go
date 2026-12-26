@@ -201,7 +201,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	var resolveWarnings []string
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
-	parents := installParents(walkRoot, metaStore, walk)
+	nested := nestedInstalls(walkRoot, metaStore, walk)
 	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil || path == walkRoot {
 			return nil
@@ -220,7 +220,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, parents, walk.Follow)
+			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow)
 			if warning != "" {
 				refusedWarnings = append(refusedWarnings, warning)
 			}
@@ -277,7 +277,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
-		refused.addTo(&r)
+		refused.addTo(&r, updateErr, uc.opts)
 		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}

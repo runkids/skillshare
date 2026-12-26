@@ -122,7 +122,7 @@ skillshare update --all --json
 
 `up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
 
-선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. 이러한 경고는 `skipped` 값을 늘리거나 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
+선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. `--all`이 설치된 폴더를 건너뛴 이유도 여기에 표시됩니다. 이런 폴더는 `skipped`에 집계되고 자체 항목이 있습니다. 그 밖의 경고는 `skipped` 값을 늘리지 않으며, 어떤 경고도 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
@@ -244,7 +244,7 @@ skillshare update --all
 
 이는 다음을 업데이트합니다:
 1. 모든 tracked 저장소(git pull)
-2. source metadata가 있는 모든 skill(upstream이 바뀌었을 때 재설치). 설치된 폴더에 별도로 설치한 skill이 들어 있거나, 로컬 경로에서 설치했고 최상위에 `SKILL.md`가 없는 폴더에 설치 후 추가된 skill이 들어 있으면 경고와 함께 건너뜁니다.
+2. source metadata가 있는 모든 skill(upstream이 바뀌었을 때 재설치). 여러 skill이 들어 있는 로컬 폴더는 하나의 항목으로 업데이트합니다. [`--all`이 건너뛰는 폴더](#folders-skipped-by---all)를 참고하세요.
 
 `update --all`과 `update --group`은 원격 skill을 저장소별로 묶어 저장소마다 한 번만 clone합니다. upstream에서 폴더가 바뀌지 않은 skill은 그대로 두고 up to date로 집계합니다. 단, 폴더에 symlink가 있는 skill은 예외입니다. 폴더가 바뀌지 않아도 파일이 바뀔 수 있으므로 upstream commit이 바뀔 때마다 다시 설치합니다. `.agents/skills/<name>`처럼 폴더를 가리키는 링크로 설치한 skill은 링크가 가리키는 폴더로 비교합니다. 한 명령에서 여러 skill을 이름으로 지정해도 같습니다. 모든 skill을 다시 설치하려면 `--force`를 사용하세요. skill이 하나뿐이면 항상 다시 설치합니다. 저장소 하위 폴더에서 같은 파일을 다시 설치하면 `.metadata.json`은 바뀌지 않으므로, Git으로 관리하는 skills source는 깨끗하게 유지됩니다. 설치 후 파일을 변경한 skill은 어떤 경우에도 `--merge` 또는 `--force`를 추가하기 전까지 건너뜁니다([충돌 처리](#충돌-처리) 참고). 저장소를 가져오지 못하면 해당 skill은 skipped로 집계되고, 저장소와 오류를 알려 주는 경고가 표시됩니다. URL에 포함된 인증 정보는 제거됩니다.
 
@@ -291,6 +291,16 @@ Next
 이는 global mode와 project(`-p`) mode 모두에 적용됩니다. metadata로부터 클론을 다시 생성하려면 인수 없이 [install](/docs/reference/commands/install)을 실행하세요([Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) 참고).
 
 global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare uninstall <name> -p`로 공유 `config.yaml`에서도 제거할 수 있습니다.
+
+### `--all`이 건너뛰는 폴더 {#folders-skipped-by---all}
+
+여러 skill이 들어 있는 로컬 폴더를 업데이트하면 폴더 전체가 교체됩니다. 따라서 `update --all`은 다음과 같은 경우 `--force`를 사용해도 폴더를 그대로 두고 이유를 표시합니다.
+
+- 설치할 때 없던 skill, Git 저장소 또는 폴더 링크가 들어 있는 경우
+- 설치할 때 있던 skill을 제거하거나 옮기거나 삭제한 경우
+- 아주 오래된 설치처럼 설치 기록에 파일 목록이 없는 경우
+
+별도로 설치한 다른 skill이 들어 있는 skill 폴더도 건너뜁니다. 먼저 추가한 내용을 `skillshare move` 등으로 다른 곳으로 옮기세요. 폴더 전체를 소스와 같게 하려면 이름을 지정하세요: `skillshare update team/pack`. 이렇게 하면 폴더에 직접 추가한 skill은 삭제되고 제거했던 skill은 다시 생깁니다. 로컬 설치를 업데이트할 때마다 파일을 수정한 내용은 덮어쓰고, 추가한 다른 파일은 삭제합니다.
 
 ## 압축 해제한 플러그인의 Skill
 

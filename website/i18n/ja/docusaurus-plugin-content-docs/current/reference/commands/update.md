@@ -122,7 +122,7 @@ skillshare update --all --json
 
 `up_to_date` と `pruned` にカウントされた skill は `items` に含まれません。
 
-省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。これらの警告で `skipped` の値が増えたり、正常な更新が失敗扱いになったりすることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
+省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。`--all` がインストール済みフォルダをスキップした理由もここに入ります。そのフォルダは `skipped` に数えられ、専用の項目もあります。それ以外の警告で `skipped` の値が増えることはなく、どの警告でも正常な更新が失敗扱いになることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
 `new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
@@ -244,7 +244,7 @@ skillshare update --all
 
 これにより以下が更新されます:
 1. すべての tracked repositories（git pull）
-2. source metadata を持つすべての skill（upstream が変わったときに再インストール）。インストール済みフォルダは、個別にインストールした skill を含む場合、またはローカルパスからインストールしたフォルダで直下に `SKILL.md` がなく、インストール後に追加された skill を含む場合、警告付きでスキップされます。
+2. source metadata を持つすべての skill（upstream が変わったときに再インストール）。複数の skill を含むローカルフォルダは 1 つの項目として更新されます。[`--all` がスキップするフォルダ](#folders-skipped-by---all)を参照してください。
 
 `update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。1 つのコマンドで複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
 
@@ -291,6 +291,16 @@ Next
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode では、`skillshare uninstall <name> -p` で共有の `config.yaml` からも削除できます。
+
+### `--all` がスキップするフォルダ {#folders-skipped-by---all}
+
+複数の skill を含むローカルフォルダを更新すると、フォルダ全体が置き換えられます。そのため `update --all` は、次の場合に `--force` を付けてもフォルダをそのまま残し、理由を表示します。
+
+- インストール時になかった skill、Git リポジトリ、またはフォルダへのリンクを含む
+- インストール時にあった skill がアンインストール、移動、または削除された
+- 非常に古いインストールなどで、インストール記録にファイルの一覧がない
+
+個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを `skillshare move` などで別の場所に移してください。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、手動でフォルダに追加した skill は削除され、取り除いた skill は元に戻ります。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
 
 ## 展開したプラグインの Skill
 

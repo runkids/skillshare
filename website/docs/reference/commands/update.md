@@ -123,7 +123,7 @@ When a batch update finds remote skills already at the upstream commit, it leave
 
 Skills counted in `up_to_date` or `pruned` have no entry in `items`.
 
-The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. These warnings do not increase `skipped` or cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
+The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. It also says why `--all` skipped an installed folder, which counts in `skipped` and has its own item. The other warnings do not increase `skipped`, and none cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
 
 `new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
@@ -245,7 +245,7 @@ skillshare update --all
 
 This updates:
 1. All tracked repositories (git pull)
-2. All skills with source metadata (reinstall when upstream changed). An installed folder is skipped with a warning if it contains a separately installed skill or, when it was installed from a local path and has no `SKILL.md` at its root, a skill added to it after installation.
+2. All skills with source metadata (reinstall when upstream changed). A local folder installed with several skills is updated as one item. See [Folders Skipped by `--all`](#folders-skipped-by---all).
 
 `update --all` and `update --group` group remote skills by repository and clone each repository once. They leave alone any skill whose folder did not change upstream and count it as up to date. A skill whose folder contains a symlink is the exception: its files can change without the folder changing, so it is reinstalled whenever the upstream commit moves. A skill installed through a link to a folder, such as `.agents/skills/<name>`, is compared by the folder the link leads to. Several skills named in one command work the same way. Use `--force` to reinstall every skill anyway. A single skill is always reinstalled. A reinstall from a repository subfolder that brings the same files leaves `.metadata.json` as it was, so a skills source under Git stays clean. A skill whose files you changed since install is skipped in every case until you add `--merge` or `--force` (see [Handling Conflicts](#handling-conflicts)). When a repository cannot be fetched, its skills count as skipped and `update` prints a warning naming the repository and the error, with any credentials in the URL removed.
 
@@ -292,6 +292,16 @@ If `.metadata.json` declares a tracked repo (`tracked: true`) but its clone dire
 This applies to both global and project (`-p`) mode. To recreate the clones from metadata, run no-argument [install](/docs/reference/commands/install) (see [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)).
 
 In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. In project mode, `skillshare uninstall <name> -p` also removes it from the shared `config.yaml`.
+
+### Folders Skipped by `--all`
+
+Updating a local folder that holds several skills replaces all of it. `update --all` therefore leaves it as it is, with `--force` too, and says why when:
+
+- it contains a skill it was not installed with, a Git repository, or a link to a folder
+- a skill it was installed with was uninstalled, moved out or deleted
+- its install record does not list its files, as in very old installs
+
+A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, for example with `skillshare move`. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills you added to the folder by hand, and brings back the ones you removed. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
 
 ## Unpacked Plugin Skills
 

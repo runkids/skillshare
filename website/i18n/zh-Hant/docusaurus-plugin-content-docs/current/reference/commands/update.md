@@ -122,7 +122,7 @@ skillshare update --all --json
 
 計入 `up_to_date` 或 `pruned` 的 skill 不會出現在 `items` 中。
 
-選用的 `warnings` 陣列列出選取技能時發現的問題，例如找不到指定的技能或來源連結失效。這些警告不會增加 `skipped` 計數，也不會讓原本成功的更新失敗。若指定的名稱或群組全都遭拒，則只輸出 `error`，並附上原因。
+選用的 `warnings` 陣列列出選取技能時發現的問題，例如找不到指定的技能或來源連結失效。其中也會說明 `--all` 略過已安裝資料夾的原因；這類資料夾會計入 `skipped`，並有自己的項目。其他警告不會增加 `skipped` 計數，而且所有警告都不會讓原本成功的更新失敗。若指定的名稱或群組全都遭拒，則只輸出 `error`，並附上原因。
 
 `new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋或安裝失敗的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
 
@@ -244,7 +244,7 @@ skillshare update --all
 
 這會更新：
 1. 所有 tracked 儲存庫（git pull）
-2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）。若已安裝的資料夾中含有個別安裝的 skill，或該資料夾從本機路徑安裝、根目錄沒有 `SKILL.md`，且含有安裝後加入的 skill，該資料夾會被略過並顯示警告。
+2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）。含有多個 skill 的本機資料夾會視為一個項目更新。請參閱[`--all` 會略過的資料夾](#folders-skipped-by---all)。
 
 `update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只 clone 一次。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在同一個指令中依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill 時一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
 
@@ -291,6 +291,16 @@ Next
 這適用於 global 與 project（`-p`）模式。若要從 metadata 重新建立 clones，執行不帶參數的 [install](/docs/reference/commands/install)（詳見 [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
 在 global 模式下，也可以執行 `skillshare uninstall <name> -g` 移除沒有 checkout 的多餘宣告；不會移入 trash，因此無法透過 trash 復原。在 project 模式下，`skillshare uninstall <name> -p` 也會將它從共用的 `config.yaml` 移除。
+
+### `--all` 會略過的資料夾 {#folders-skipped-by---all}
+
+更新含有多個 skill 的本機資料夾時，會取代整個資料夾。因此在下列情況，`update --all` 會保持資料夾原樣並說明原因，加上 `--force` 也一樣：
+
+- 資料夾中含有安裝時沒有的 skill、Git 儲存庫，或指向資料夾的連結
+- 安裝時就有的 skill 已被解除安裝、移走或刪除
+- 安裝紀錄沒有列出檔案，例如很舊的安裝
+
+如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處，例如使用 `skillshare move`。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這也會刪除你手動加入該資料夾的 skill，並還原你移除的 skill。每次更新本機安裝時，都會覆寫你對其檔案所做的修改，並刪除你加入的其他檔案。
 
 ## 解包 plugin 的 Skills
 
