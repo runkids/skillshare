@@ -225,3 +225,170 @@ func TestTargetRemoveWarnsWhenMCPStillNamesTheAccount(t *testing.T) {
 		t.Fatalf("the removal was blocked: %s", saved)
 	}
 }
+
+func TestMCPImportTargets(t *testing.T) {
+	shared := false
+	t.Run("explicit target overrides existing", func(t *testing.T) {
+		got := mcpImportTargets([]string{"claude"}, mcp.Server{Targets: mcp.TargetList{"cursor"}}, true, nil, "cursor")
+		if !slices.Equal(got, []string{"claude"}) {
+			t.Fatalf("got %#v, want [claude]", got)
+		}
+	})
+	t.Run("explicit none overrides existing", func(t *testing.T) {
+		got := mcpImportTargets([]string{}, mcp.Server{Targets: mcp.TargetList{"cursor"}}, true, []string{"cursor"}, "cursor")
+		if got == nil || len(got) != 0 {
+			t.Fatalf("got %#v, want non-nil empty list", got)
+		}
+	})
+	t.Run("replace preserves existing targets", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{Targets: mcp.TargetList{"cursor", "claude"}}, true, nil, "cursor")
+		if !slices.Equal(got, []string{"cursor", "claude"}) {
+			t.Fatalf("got %#v, want [cursor claude]", got)
+		}
+	})
+	t.Run("replace preserves explicit empty targets", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{Targets: mcp.TargetList{}}, true, nil, "cursor")
+		if got == nil || len(got) != 0 {
+			t.Fatalf("got %#v, want non-nil empty list", got)
+		}
+	})
+	t.Run("replace keeps inherited defaults when present", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{}, true, []string{"cursor"}, "cursor")
+		if got != nil {
+			t.Fatalf("got %#v, want nil to inherit defaults", got)
+		}
+	})
+	t.Run("replace keeps shared server inheriting project targets", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{Global: &shared}, true, nil, "cursor")
+		if got != nil {
+			t.Fatalf("got %#v, want nil for shared server", got)
+		}
+	})
+	t.Run("replace without existing or default targets defaults to from client", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{}, true, nil, "cursor")
+		if !slices.Equal(got, []string{"cursor"}) {
+			t.Fatalf("got %#v, want [cursor]", got)
+		}
+	})
+	t.Run("new import without default targets defaults to from client", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{}, false, nil, "cursor")
+		if !slices.Equal(got, []string{"cursor"}) {
+			t.Fatalf("got %#v, want [cursor]", got)
+		}
+	})
+	t.Run("file import without from or defaults leaves nil", func(t *testing.T) {
+		got := mcpImportTargets(nil, mcp.Server{}, false, nil, "")
+		if got != nil {
+			t.Fatalf("got %#v, want nil", got)
+		}
+	})
+}
+
+func TestMCPImportReplaceKeepsExistingTargetsWithoutFlag(t *testing.T) {
+	s := mcpTUIService(t)
+	config := "targets: {}\nmcp:\n  servers:\n    docs:\n      url: https://old.example/mcp\n      targets: [cursor]\n"
+	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cursorDir := filepath.Join(s.Home, ".cursor")
+	if err := os.MkdirAll(cursorDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cursorDir, "mcp.json"), []byte(`{"mcpServers":{"docs":{"url":"https://imported.example/mcp"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	o, err := parseMCPOptions([]string{"docs", "--from", "cursor", "--replace", "--no-tui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runMCPImport(s, o); err != nil {
+		t.Fatalf("runMCPImport: %v", err)
+	}
+	source, err := mcp.LoadSource(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := source.Servers["docs"]
+	if got.URL != "https://imported.example/mcp" {
+		t.Fatalf("url = %q, want imported URL", got.URL)
+	}
+	if !slices.Equal(got.Targets, []string{"cursor"}) {
+		t.Fatalf("targets = %#v, want [cursor]", got.Targets)
+	}
+	plan, err := s.Preview()
+	if err != nil {
+		t.Fatalf("Preview: %v", err)
+	}
+	if plan.Blocked {
+		t.Fatalf("expected no conflicts after import --replace, got changes=%+v", plan.Changes)
+	}
+}
+
+func TestMCPImportReplaceSharedServerDoesNotEmitResolution(t *testing.T) {
+	t.Run("unused shared server", func(t *testing.T) {
+		s := mcpTUIService(t)
+		config := "targets: {}\nmcp:\n  servers:\n    docs:\n      url: https://old.example/mcp\n      global: false\n      targets: [cursor]\n"
+		if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cursorDir := filepath.Join(s.Home, ".cursor")
+		if err := os.MkdirAll(cursorDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cursorDir, "mcp.json"), []byte(`{"mcpServers":{"docs":{"url":"https://imported.example/mcp"}}}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		o, err := parseMCPOptions([]string{"docs", "--from", "cursor", "--replace", "--no-tui"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runMCPImport(s, o); err != nil {
+			t.Fatalf("runMCPImport: %v", err)
+		}
+		source, err := mcp.LoadSource(s.ConfigPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := source.Servers["docs"]
+		if !got.Shared() || !slices.Equal(got.Targets, []string{"cursor"}) || got.URL != "https://imported.example/mcp" {
+			t.Fatalf("shared server = %+v", got)
+		}
+	})
+	t.Run("used shared server keeps project conflict intact", func(t *testing.T) {
+		s := mcpTUIService(t)
+		proj := filepath.Join(s.Home, "repo")
+		projCursor := filepath.Join(proj, ".cursor", "mcp.json")
+		if err := os.MkdirAll(filepath.Dir(projCursor), 0700); err != nil {
+			t.Fatal(err)
+		}
+		projectBefore := `{"mcpServers":{"docs":{"url":"https://project.example/mcp"}}}`
+		if err := os.WriteFile(projCursor, []byte(projectBefore), 0600); err != nil {
+			t.Fatal(err)
+		}
+		config := "targets: {}\nmcp:\n  servers:\n    docs:\n      url: https://old.example/mcp\n      global: false\n      targets: [cursor]\n  projects:\n    " + proj + ":\n      use: [docs]\n"
+		if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cursorDir := filepath.Join(s.Home, ".cursor")
+		if err := os.MkdirAll(cursorDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cursorDir, "mcp.json"), []byte(`{"mcpServers":{"docs":{"url":"https://imported.example/mcp"}}}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		o, err := parseMCPOptions([]string{"docs", "--from", "cursor", "--replace", "--sync", "--no-tui"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runMCPImport(s, o); err == nil {
+			t.Fatal("expected project conflict to block --sync rather than overwrite project entry")
+		}
+		after, err := os.ReadFile(projCursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(after) != projectBefore {
+			t.Fatalf("project entry was overwritten: %s", after)
+		}
+	})
+}
