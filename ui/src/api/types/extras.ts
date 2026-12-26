@@ -97,5 +97,6 @@ export interface ExtrasSyncResult {
     pruned: number;
     errors?: string[];
     error?: string;
+    warnings?: string[];
   }>;
 }

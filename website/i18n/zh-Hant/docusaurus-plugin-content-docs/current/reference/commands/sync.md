@@ -124,7 +124,7 @@ skillshare sync -f           # 簡寫
 |------|-------|-------------|
 | `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（plugins 僅在加 `--plugins` 時包含） |
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
-| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除 [source 資料夾是空的](../targets/configuration.md#empty-source-folders) Skill |
+| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除 [source 資料夾是空的](../targets/configuration.md#empty-source-folders) Skill、agent 和 extras 檔案 |
 | `--json` | | 以 JSON 輸出 |
 | `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
 

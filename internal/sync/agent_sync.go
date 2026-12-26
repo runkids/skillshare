@@ -728,8 +728,8 @@ func SyncAgentsToTarget(agents []resource.DiscoveredResource, targetDir string, 
 
 // PruneOrphanAgentLinks removes file symlinks in targetDir that point into
 // sourceDir but don't correspond to any discovered agent. Links to other
-// locations are kept. For merge mode only.
-func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, dryRun bool) (removed []string, _ error) {
+// locations, and the entries that empty keeps, stay. For merge mode only.
+func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, empty *EmptySources, dryRun bool) (removed []string, _ error) {
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -746,7 +746,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 	// Copies stand in for links when file links are unavailable.
 	copies := loadCopyTracker(targetDir)
 	var errs []error
-	removed, err = copies.pruneOrphans(expected, dryRun)
+	removed, err = copies.pruneOrphans(expected, empty, dryRun)
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -772,7 +772,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 			continue
 		}
 
-		if expected[name] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) {
+		if expected[name] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
 			continue
 		}
 
@@ -792,8 +792,8 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 // correspond to any discovered agent. For copy mode only. outputExt is the
 // extension a transform renames outputs to ("" keeps .md); a stale tracked .md
 // copy of a transformed agent counts as an orphan. Files skillshare never wrote,
-// and copies edited since, are preserved.
-func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResource, outputExt string, dryRun bool) (removed []string, _ error) {
+// copies edited since, and those that empty keeps, are preserved.
+func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResource, outputExt string, empty *EmptySources, dryRun bool) (removed []string, _ error) {
 	expected := make(map[string]bool, len(agents))
 	for _, a := range agents {
 		expected[ApplyOutputExt(a.FlatName, outputExt)] = true
@@ -811,7 +811,7 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 			copies.record(a.FlatName)
 		}
 	}
-	removed, err := copies.pruneOrphans(expected, dryRun)
+	removed, err := copies.pruneOrphans(expected, empty, dryRun)
 	if !dryRun {
 		if saveErr := copies.save(); saveErr != nil {
 			err = errors.Join(err, fmt.Errorf("failed to update agent manifest: %w", saveErr))

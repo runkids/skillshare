@@ -848,19 +848,20 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.localCount++
 		}
 	}
-	r.addEmptySources(empty)
+	r.addEmptySources(empty, "")
 	r.synced = len(r.items) == 0
 }
 
-// emptySourceRow names the row for skills that sync keeps because their source
-// folder is empty.
+// emptySourceRow names the row for skills or agents that sync keeps because
+// their source folder is empty.
 const emptySourceRow = "(empty source folder)"
 
 // addEmptySources says which orphans sync keeps because their source folder is
-// empty, after the counts: they are neither changes nor local skills.
-func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources) {
+// empty, after the counts: they are neither changes nor local files.
+func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources, kind string) {
 	for _, warning := range empty.Warnings() {
-		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, reason: warning})
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, kind: kind, reason: warning})
+		r.synced = false // so the text output shows the row
 	}
 }
 
@@ -939,7 +940,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 		}
 	}
 
-	r.addEmptySources(empty)
+	r.addEmptySources(empty, "")
 	r.synced = len(r.items) == 0
 }
 

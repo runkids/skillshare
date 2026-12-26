@@ -56,6 +56,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
   // undefined until the sync ran
   const [done, setDone] = useState<SyncResponse | null>();
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  const [extraWarnings, setExtraWarnings] = useState<string[]>([]);
   const [hookWarnings, setHookWarnings] = useState<string[]>([]);
 
   const mine = (targets ?? []).filter((tg) => tg.project === project.path);
@@ -98,6 +99,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
     onClose();
     setDone(undefined);
     setFailures([]);
+    setExtraWarnings([]);
     setHookWarnings([]);
     setError('');
   };
@@ -108,6 +110,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       const {
         resources,
         failures: failed,
+        extraWarnings: extrasWarned = [],
         hookWarnings: hooksWarned = [],
       } = await runSync({
         resources: project.declared ? 'both' : null,
@@ -118,6 +121,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       });
       setDone(resources ?? null);
       setFailures(failed);
+      setExtraWarnings(extrasWarned);
       setHookWarnings(hooksWarned);
     } catch (err) {
       const message = (err as Error).message;
@@ -162,7 +166,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
             {/* No Force switch here, so a symlink conflict offers Open target only. */}
             <SyncResult
               failures={failures}
-              warnings={[...otherWarnings(done), ...hookWarnings]}
+              warnings={[...otherWarnings(done), ...extraWarnings, ...hookWarnings]}
               synced={synced}
             />
             <UnmatchedNotices items={done?.unmatched} />

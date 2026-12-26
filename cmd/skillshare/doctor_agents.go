@@ -87,7 +87,8 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	preserved := 0
 	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
 	// An extension's outputs are converted copies; a leftover link still counts as broken.
-	_, broken := countAgentLinksAndBroken(agentPath, expected)
+	empty := sync.NewEmptyAgentSources(agentPath, agentsSource)
+	_, broken := countAgentLinksAndBroken(agentPath, expected, empty)
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {
 		msg := fmt.Sprintf("[%s] %s, %d broken", mode, countLabel, broken)
@@ -95,6 +96,14 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		result.addWarning()
 		result.addCheck("agent_target_"+name, checkWarning,
 			fmt.Sprintf("Agent target %s: %s", name, msg), details)
+		return
+	}
+
+	if warnings := empty.Warnings(); len(warnings) > 0 {
+		row(ui.MarkWarn, "agents", strings.Join(warnings, "; "))
+		result.addWarning()
+		result.addCheck("agent_target_"+name, checkWarning,
+			fmt.Sprintf("Agent target %s: %s", name, strings.Join(warnings, "; ")), details)
 		return
 	}
 
@@ -113,7 +122,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 }
 
 // countAgentLinksAndBroken counts .md symlinks and broken symlinks in a directory.
-func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource) (linked, broken int) {
+func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource, empty *sync.EmptySources) (linked, broken int) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, 0
@@ -136,7 +145,9 @@ func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 		}
 		// It's a symlink — check if target exists (os.Stat follows symlinks)
 		if _, statErr := os.Stat(filepath.Join(dir, e.Name())); statErr != nil {
-			broken++
+			if !empty.Keeps(e.Name()) {
+				broken++
+			}
 		} else if want[e.Name()] {
 			linked++
 		}

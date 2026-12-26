@@ -124,3 +124,43 @@ func TestEmptySources_Keeps(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyAgentSources_Keeps(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	for _, dir := range []string{"nas", "a__b", "full/sub", "full/more"} {
+		if err := os.MkdirAll(filepath.Join(source, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeDetachFile(t, filepath.Join(source, "full", "more", "x.md"), "x")
+	empty := NewEmptyAgentSources(target, source)
+	for name, want := range map[string]bool{
+		"nas__two.md":       true,
+		"nas__my__two.toml": true, // "__" in the file name
+		"a__b__three.md":    true, // "__" in the folder name
+		"full__sub__x.md":   true,
+		"full__more__x.md":  false,
+		"full__gone.md":     false,
+		"gone__two.md":      false, // its folder was deleted too
+		"gone.md":           false,
+		"a__c.md":           false,
+	} {
+		if got := empty.Keeps(name); got != want {
+			t.Errorf("%s: kept = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestEmptyExtraSources_Keeps(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "nas"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeDetachFile(t, filepath.Join(source, "r.md"), "r")
+	empty := NewEmptyExtraSources(target, source)
+	for name, want := range map[string]bool{filepath.Join("nas", "n.md"): true, filepath.Join("gone", "n.md"): false, "x.md": false} {
+		if got := empty.Keeps(name); got != want {
+			t.Errorf("%s: kept = %v, want %v", name, got, want)
+		}
+	}
+}

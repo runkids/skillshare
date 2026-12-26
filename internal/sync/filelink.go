@@ -158,8 +158,9 @@ func (t *copyTracker) forget(rel string) {
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping
-// edited ones, and forgets them. It returns the removed names.
-func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]string, error) {
+// edited ones, and forgets them. A copy that empty keeps stays tracked, so it is
+// still skillshare's when its source is back. It returns the removed names.
+func (t *copyTracker) pruneOrphans(expected map[string]bool, empty *EmptySources, dryRun bool) ([]string, error) {
 	var removed []string
 	var errs []error
 	for key := range t.m.Managed {
@@ -168,6 +169,9 @@ func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]str
 			continue
 		}
 		if t.owns(rel) {
+			if empty.Keeps(rel) {
+				continue
+			}
 			if !dryRun {
 				if err := os.Remove(filepath.Join(t.dir, rel)); err != nil {
 					errs = append(errs, fmt.Errorf("failed to remove orphaned copy %s: %w", rel, err))

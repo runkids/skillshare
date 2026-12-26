@@ -124,7 +124,7 @@ skillshare sync -f           # 短縮形
 |------|-------|-------------|
 | `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[Source フォルダーが空](../targets/configuration.md#empty-source-folders)の Skill も削除 |
+| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[Source フォルダーが空](../targets/configuration.md#empty-source-folders)の Skill、Agent、extras のファイルも削除 |
 | `--json` | | JSON として出力 |
 | `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
 

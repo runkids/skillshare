@@ -135,6 +135,30 @@ func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
 	}
 }
 
+// Sync keeps the converted files of an empty agents source, also after the
+// extension was removed from the target.
+func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	file := filepath.Join(srcDir, "gone.md")
+	if err := os.WriteFile(file, []byte("# Gone"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "gone.md", AbsPath: file, RelPath: "gone.md"}}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: srcDir, Name: "x", OutputExt: "toml"}
+	if _, err := sync.SyncAgentsTransform(agents, srcDir, targetDir, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, ac := range []config.ResourceTargetConfig{{Extension: "x"}, {Mode: "copy"}} {
+		r := computeAgentDiff("claude", targetDir, srcDir, ac, nil)
+		if r.syncCount != 0 || len(r.items) != 1 || r.items[0].name != emptySourceRow {
+			t.Errorf("%+v: %+v", ac, r.items)
+		}
+	}
+}
+
 func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	srcDir, targetDir := t.TempDir(), t.TempDir()
 	srcFile := filepath.Join(srcDir, "reviewer.md")

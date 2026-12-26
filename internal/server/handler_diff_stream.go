@@ -211,7 +211,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 				dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "prune", Reason: "orphan copy", Kind: kindSkill})
 			}
 		}
-		dt.addEmptySources(empty)
+		dt.Items = append(dt.Items, emptySourceItems(empty, kindSkill)...)
 		for _, entry := range entries {
 			if _, keepLegacy := legacyNames[entry.Name()]; keepLegacy || validNames[entry.Name()] {
 				continue
@@ -296,17 +296,19 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 			}
 		}
 	}
-	dt.addEmptySources(empty)
+	dt.Items = append(dt.Items, emptySourceItems(empty, kindSkill)...)
 
 	return dt
 }
 
-// addEmptySources says which orphans sync keeps because their source folder is
+// emptySourceItems says which orphans sync keeps because their source folder is
 // empty.
-func (dt *diffTarget) addEmptySources(empty *ssync.EmptySources) {
+func emptySourceItems(empty *ssync.EmptySources, kind string) []diffItem {
+	var items []diffItem
 	for _, warning := range empty.Warnings() {
-		dt.Items = append(dt.Items, diffItem{Skill: "(empty source folder)", Action: "skip", Reason: warning, Kind: kindSkill})
+		items = append(items, diffItem{Skill: "(empty source folder)", Action: "skip", Reason: warning, Kind: kind})
 	}
+	return items
 }
 
 // localDiffItem lists a target entry no source skill maps to: a skill collect

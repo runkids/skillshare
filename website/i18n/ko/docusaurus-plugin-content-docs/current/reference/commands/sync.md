@@ -125,7 +125,7 @@ skillshare sync -f           # 축약형
 |------|-------|-------------|
 | `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) skill도 제거 |
+| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) skill, agent, extras 파일도 제거 |
 | `--json` | | JSON으로 출력 |
 | `--quiet` | `-q` | token summary와 budget warning을 표시하지 않음 |
 

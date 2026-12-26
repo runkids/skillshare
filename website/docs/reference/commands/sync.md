@@ -142,7 +142,7 @@ skillshare sync -f           # Short form
 | `--all` | | Also sync agents, extras, MCP and hooks after skills (plugins only with `--plugins`) |
 | `--plugins` | | With `--all`, also sync plugins as the last step; an error without `--all` |
 | `--dry-run` | `-n` | Preview changes without writing |
-| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove skills whose [source folder is empty](../targets/configuration.md#empty-source-folders) |
+| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove skills, agents and extras files whose [source folder is empty](../targets/configuration.md#empty-source-folders) |
 | `--json` | | Output as JSON |
 | `--quiet` | `-q` | Suppress token summary and budget warnings |
 
