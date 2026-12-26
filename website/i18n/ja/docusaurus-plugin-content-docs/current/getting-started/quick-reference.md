@@ -63,7 +63,7 @@ skillshare のコマンド早見表です。
 | `list agents` | インストール済みの Agent を一覧表示 |
 | `install <source> --kind agent` | リポジトリから Agent のみをインストール |
 | `install <source> -a <name>` | 指定した Agent のみをインストール |
-| `uninstall --kind agent <name>` | Agent を削除 |
+| `uninstall agents <name>` | Agent を削除 |
 | `sync agents` | Agent のみを Target へ同期 |
 | `check agents` | Agent の更新を確認 |
 | `audit agents` | Agent をセキュリティスキャン |

@@ -16,7 +16,7 @@ import (
 var errGitDir = errors.New("git folder found")
 
 // ManifestFile is the filename for the sync manifest.
-const ManifestFile = ".skillshare-manifest.json"
+const ManifestFile = utils.SyncManifestFile
 
 // manifestSymlink is the Managed value merge mode records for a link it made.
 const manifestSymlink = "symlink"
@@ -25,7 +25,7 @@ const manifestSymlink = "symlink"
 // Used by both merge mode (values: "symlink") and copy mode (values: SHA-256 checksum).
 type Manifest struct {
 	Managed map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
-	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
+	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → DirStampWithIgnore of the source dir (its newest mtime in older manifests), copy mode only
 	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
 	// SourceDirs maps an extension output to the source folder of the extra
 	// that converted it, so an extra sharing the target folder leaves it alone.
@@ -33,7 +33,7 @@ type Manifest struct {
 	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill it
 	// was copied from, copy mode only. A name passes between skills when a
-	// shared name appears or goes, so an unchanged mtime alone is not enough.
+	// shared name appears or goes, so an unchanged stamp alone is not enough.
 	Origins   map[string]string `json:"origins,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
@@ -79,14 +79,14 @@ func (m *Manifest) Remove(name string) {
 }
 
 // CopyUnchanged reports whether the copy at name was made from the skill at
-// origin when its newest file had modified time mtime, so it needs no checksum.
+// origin when that had this DirStampWithIgnore, so it needs no checksum.
 // A copy recorded before origins were kept counts as the skill's own.
-func (m *Manifest) CopyUnchanged(name, origin string, mtime int64) bool {
+func (m *Manifest) CopyUnchanged(name, origin string, stamp int64) bool {
 	if m == nil {
 		return false
 	}
 	recorded := m.Origins[name]
-	return m.Mtimes[name] > 0 && m.Mtimes[name] == mtime && (recorded == "" || recorded == origin)
+	return m.Mtimes[name] > 0 && m.Mtimes[name] == stamp && (recorded == "" || recorded == origin)
 }
 
 // CopyToLinkReason is the diff reason for a copy-mode copy that merge sync replaces with a link.
@@ -242,7 +242,25 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(targetPath, ManifestFile), data, 0644)
+	path := filepath.Join(targetPath, ManifestFile)
+	if utils.IsSymlinkOrJunction(path) {
+		return os.WriteFile(path, data, 0644) // through the user's link
+	}
+	// Replaced in one step: a manifest cut short by a full disk would lose the
+	// record of every managed skill.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".skillshare-manifest-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	err = errors.Join(err, tmp.Chmod(0644), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
 }
 
 // RemoveManifest deletes the manifest file from a target directory.

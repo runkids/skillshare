@@ -22,6 +22,7 @@ type MarkdownOptions struct {
 	SkippedFiles   int
 	OversizedFiles int
 	ScanErrors     int
+	ScanFailures   []ScanFailure
 	RiskScore      int
 	RiskLabel      string
 	Threshold      string
@@ -46,6 +47,7 @@ func ToMarkdown(results []*Result, opts MarkdownOptions) string {
 	writeSummaryTable(&b, opts)
 	writeCoverageTable(&b, results)
 	writeSourceLinkWarnings(&b, opts)
+	writeScanFailures(&b, opts.ScanFailures)
 	if opts.MinSeverity != "" {
 		visible, hidden := DisplayCounts(results, opts.MinSeverity)
 		fmt.Fprintf(&b, "\nFindings: %d visible, %d hidden (minimum %s).\n", visible, hidden, opts.MinSeverity)
@@ -134,6 +136,17 @@ func writeSummaryTable(b *strings.Builder, opts MarkdownOptions) {
 	}
 	if opts.ScanErrors > 0 {
 		fmt.Fprintf(b, "| Scan Errors | %d |\n", opts.ScanErrors)
+	}
+}
+
+// writeScanFailures names what the report says nothing about.
+func writeScanFailures(b *strings.Builder, failures []ScanFailure) {
+	if len(failures) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "\n## Not Scanned (%d)\n\n", len(failures))
+	for _, f := range failures {
+		fmt.Fprintf(b, "- `%s`: %s\n", f.Name, strings.ReplaceAll(f.Error, "\n", " "))
 	}
 }
 

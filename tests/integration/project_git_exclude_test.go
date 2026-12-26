@@ -172,3 +172,31 @@ func TestProjectGitExclude_ShowInheritedDefault(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, `"gitExcludeOn": true`)
 }
+
+func TestProjectGitExclude_NestedProjectOptsOut(t *testing.T) {
+	sb, repo, _ := gitExcludeSandbox(t, "    targets: [claude]\n    skills: {}\n    git_exclude: false\n")
+	defer sb.Cleanup()
+	sb.RunCLI("project", "add", repo, "--target", "claude", "--git-exclude").AssertSuccess(t)
+	for _, name := range []string{"work", "app"} {
+		sb.RunCLI("extras", "init", name+"@rules", "--target", ".claude/rules", "--mode", "merge").AssertSuccess(t)
+		sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "extras", "projects", name, "rules", "rule.md"), "rule")
+	}
+
+	const rule = "app/.claude/rules/rule.md"
+	for _, name := range []string{"app", "work"} {
+		sb.RunCLI("project", "sync", name).AssertSuccess(t)
+		if status := gitStatus(t, repo); !strings.Contains(status, rule) {
+			t.Fatalf("missing rule after syncing %s:\n%s\ninfo/exclude:\n%s", name, status, excludeFile(t, repo))
+		}
+	}
+
+	if exclude := excludeFile(t, repo); !strings.Contains(exclude, "\n/.claude/rules/rule.md\n") {
+		t.Fatalf("missing work's own rule:\n%s", exclude)
+	}
+
+	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(repo, rule), "draft")
+	if status := gitStatus(t, repo); !strings.Contains(status, rule) {
+		t.Fatalf("missing draft after removing app:\n%s", status)
+	}
+}
