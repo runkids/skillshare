@@ -1662,6 +1662,9 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 					result.AssertAnyOutputContains(t, tc.warning)
 					result.AssertAnyOutputContains(t, "Updated 1, 1 skipped")
 				}
+				if preview := run("update", "--all", "--dry-run"); strings.Contains(preview.Stdout, "Nothing updated") {
+					t.Errorf("preview printed a result: %s", preview.Stdout)
+				}
 				after, err := install.ComputeFileHashes(folder)
 				if err != nil || !maps.Equal(before, after) {
 					t.Errorf("folder changed: %v, want %v (%v)", after, before, err)

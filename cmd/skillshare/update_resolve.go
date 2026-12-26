@@ -123,11 +123,12 @@ func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.O
 type refusedFolders []updateJSONItem
 
 // addTo counts the folders in the result of the only item that was updated.
-// That path prints no summary, so in text mode one is added for them.
+// That path prints no summary, so one is added for them; --json
+// silences it.
 func (folders refusedFolders) addTo(result *updateResult, err error, opts *updateOptions) {
 	result.skipped += len(folders)
 	result.items = append(result.items, folders...)
-	if len(folders) > 0 && err == nil && !opts.jsonOutput && !opts.dryRun {
+	if len(folders) > 0 && err == nil && !opts.dryRun {
 		ui.UpdateSummary(ui.UpdateStats{Updated: result.updated, Skipped: result.skipped, Pruned: result.pruned, SecurityFailed: result.securityFailed})
 	}
 }
