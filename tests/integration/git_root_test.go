@@ -996,3 +996,69 @@ func testGitRootOutside(t *testing.T, link bool) {
 		}
 	}
 }
+
+// doctor explains a git_root that names a folder without a repo the way push does.
+func TestGitRoot_DoctorReportsMismatch(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	skills := filepath.Join(filepath.Dir(sb.ConfigPath), "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("git_root: root\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	want := []string{"skillshare init --git-root root", "git_root: skills"}
+	if check.Status != "warning" || !strings.Contains(check.Message, "git_root is root, but the repository is at") || len(check.Suggestions) != 2 ||
+		!strings.Contains(check.Suggestions[0], want[0]) || !strings.Contains(check.Suggestions[1], want[1]) {
+		t.Fatalf("check = %+v, want the repository's place and suggestions %q", check, want)
+	}
+}
+
+func TestGitRoot_DoctorReportsInvalidScope(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	skills := filepath.Join(filepath.Dir(sb.ConfigPath), "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("git_root: bogus\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, skills, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	if check.Status != "warning" || !strings.Contains(check.Message, `git_root "bogus" is not a valid scope`) || len(check.Suggestions) != 1 {
+		t.Fatalf("check = %+v, want the invalid scope and the valid values", check)
+	}
+}
+
+// With git_root: root, push covers the agents folder, so doctor looks there too.
+func TestGitRoot_DoctorFindsNestedRepoOutsideSkills(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	base := filepath.Dir(sb.ConfigPath)
+	skills, vendor := filepath.Join(base, "skills"), filepath.Join(base, "agents", "vendor")
+	grMkdir(t, skills)
+	grMkdir(t, vendor)
+	sb.WriteConfig("git_root: root\nsources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, base, "init")
+	testutil.RunGit(t, vendor, "init")
+
+	check := gitStatusCheck(t, sb.RunCLI("doctor", "--json").Stdout)
+
+	if want := filepath.Join("agents", "vendor"); check.Status != "warning" || len(check.Details) != 1 || check.Details[0] != want {
+		t.Fatalf("check = %+v, want nested repo %s", check, want)
+	}
+}
+
+func gitStatusCheck(t *testing.T, stdout string) doctorJSONCheck {
+	t.Helper()
+	for _, c := range parseDoctorJSON(t, stdout).Checks {
+		if c.Name == "git_status" {
+			return c
+		}
+	}
+	t.Fatalf("no git_status check in:\n%s", stdout)
+	return doctorJSONCheck{}
+}
