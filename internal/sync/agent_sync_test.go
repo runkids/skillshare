@@ -175,7 +175,7 @@ func TestPruneOrphanAgentLinks(t *testing.T) {
 		{FlatName: "active.md"},
 	}
 
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, agents, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, agents, nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentLinks: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestPruneOrphanAgentLinks_KeepsExternalLink(t *testing.T) {
 	link := filepath.Join(targetDir, "mine.md")
 	os.Symlink(extFile, link)
 
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentLinks: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestPruneOrphanAgentLinks_RemovesBrokenExternalLink(t *testing.T) {
 
 	os.Symlink(filepath.Join(t.TempDir(), "moved.md"), filepath.Join(targetDir, "moved.md"))
 
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentLinks: %v", err)
 	}
@@ -249,7 +249,7 @@ func TestPruneOrphanAgentLinks_RelativeLinkUnderSymlinkedTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Keep the link live so only path resolution decides, not broken-link cleanup.
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentLinks: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestPruneOrphanAgentLinks_KeepsLinkItCannotStat(t *testing.T) {
 	os.Chmod(locked, 0)
 	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentLinks: %v", err)
 	}
@@ -304,7 +304,7 @@ func TestPruneOrphanAgentLinks_ReportsRemoveFailure(t *testing.T) {
 	os.Chmod(targetDir, 0555)
 	t.Cleanup(func() { os.Chmod(targetDir, 0755) })
 
-	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, false)
+	removed, err := PruneOrphanAgentLinks(targetDir, sourceDir, nil, nil, false)
 	if err == nil {
 		t.Error("expected an error for the failed removal")
 	}
@@ -314,7 +314,7 @@ func TestPruneOrphanAgentLinks_ReportsRemoveFailure(t *testing.T) {
 }
 
 func TestPruneOrphanAgentLinks_NonExistentDir(t *testing.T) {
-	removed, err := PruneOrphanAgentLinks("/nonexistent/path", "", nil, false)
+	removed, err := PruneOrphanAgentLinks("/nonexistent/path", "", nil, nil, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -817,7 +817,7 @@ func TestPruneOrphanAgentCopies(t *testing.T) {
 	_, targetDir, agents := copyModeFixture(t, "active.md", "orphan.md")
 	os.WriteFile(filepath.Join(targetDir, "README.md"), []byte("# Readme"), 0644) // conventional, skip
 
-	removed, err := PruneOrphanAgentCopies(targetDir, agents[:1], "", false)
+	removed, err := PruneOrphanAgentCopies(targetDir, agents[:1], "", nil, false)
 	if err != nil {
 		t.Fatalf("PruneOrphanAgentCopies: %v", err)
 	}
@@ -838,7 +838,7 @@ func TestPruneOrphanAgentCopies_KeepsUntrackedLocalFile(t *testing.T) {
 	mine := filepath.Join(targetDir, "mine.md")
 	os.WriteFile(mine, []byte("# Mine"), 0644)
 
-	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", false)
+	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -855,7 +855,7 @@ func TestPruneOrphanAgentCopies_KeepsEditedCopy(t *testing.T) {
 	edited := filepath.Join(targetDir, "orphan.md")
 	os.WriteFile(edited, []byte("# Edited by hand"), 0644)
 
-	if _, err := PruneOrphanAgentCopies(targetDir, nil, "", false); err != nil {
+	if _, err := PruneOrphanAgentCopies(targetDir, nil, "", nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(edited); err != nil {
@@ -871,7 +871,7 @@ func TestSyncAgents_CopyAdoptsExistingCopies(t *testing.T) {
 	if _, err := SyncAgents(agents, sourceDir, targetDir, "copy", false, false); err != nil {
 		t.Fatal(err)
 	}
-	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", false)
+	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -894,7 +894,7 @@ func TestPruneOrphanAgentCopies_RemovesUntrackedPreTransformCopy(t *testing.T) {
 	if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "", spec, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PruneOrphanAgentCopies(targetDir, agents, "toml", false); err != nil {
+	if _, err := PruneOrphanAgentCopies(targetDir, agents, "toml", nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
@@ -911,7 +911,7 @@ func TestPruneOrphanAgentCopies_ReportsRemoveFailure(t *testing.T) {
 	os.Chmod(targetDir, 0555)
 	t.Cleanup(func() { os.Chmod(targetDir, 0755) })
 
-	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", false)
+	removed, err := PruneOrphanAgentCopies(targetDir, nil, "", nil, false)
 	if err == nil {
 		t.Error("expected an error for the failed removal")
 	}
@@ -1367,7 +1367,7 @@ func TestPruneOrphanAgentCopies_PrunesTransformedOrphans(t *testing.T) {
 	}
 	orphan := filepath.Join(targetDir, "tutor.toml")
 
-	if _, err := PruneOrphanAgentCopies(targetDir, nil, "toml", false); err != nil {
+	if _, err := PruneOrphanAgentCopies(targetDir, nil, "toml", nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {

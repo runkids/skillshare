@@ -732,6 +732,7 @@ export async function runSync(run: SyncRun) {
       local_edits,
     }),
   );
+  const extraWarnings: string[] = [];
   if (run.extras) {
     const extras = await api.syncExtras({
       force: run.force,
@@ -741,6 +742,7 @@ export async function runSync(run: SyncRun) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
+        for (const w of t.warnings ?? []) extraWarnings.push(`${e.name} → ${t.target}: ${w}`);
       }
     }
   }
@@ -759,6 +761,7 @@ export async function runSync(run: SyncRun) {
   return {
     resources,
     failures,
+    ...(extraWarnings.length > 0 && { extraWarnings }),
     ...(hookWarnings && { hookWarnings }),
     ...(listingError && { listingError }),
   };

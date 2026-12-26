@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除。
+孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除，除非其 [Source 文件夹是空的](/docs/reference/targets/configuration#empty-source-folders)。
 
 ### 使用 extension 转换 Agent {#extensions}
 

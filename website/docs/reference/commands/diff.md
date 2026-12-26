@@ -43,7 +43,7 @@ Next
 
 Ambiguous agent variants appear as `(skill selection)` skip rows with a diagnostic. Use `include`/`exclude` or a source-local target override to select the desired variant. These rows explain skipped selection; they are not changes that sync can apply.
 
-An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders).
+An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills or agents `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders).
 
 ## Interactive TUI
 

@@ -350,7 +350,7 @@ skillshare sync  # 고아 symlink를 정리함
 
 따라가는 source 링크를 사용할 수 없는 동안 `sync`는 아무것도 prune하지 않습니다. 그래서 원래 prune될 깨진 링크는 `broken symlink kept while a source link is unavailable`로 error 대신 warning으로 보고됩니다. 링크가 돌아오면 `sync`가 제거합니다.
 
-해당 줄이 대신 `kept N skills from <folder>, which is empty`라고 표시되면, 그 skills의 source 폴더 안에 아무것도 없는 것입니다. 드라이브를 연결하고 `skillshare sync`를 실행하세요. skill을 의도적으로 삭제했다면 빈 폴더도 삭제하거나 `skillshare sync --force`를 실행하세요.
+해당 줄이 대신 `kept N skills from <folder>, which is empty`라고 표시되면, 그 skills의 source 폴더 안에 아무것도 없는 것입니다. 드라이브를 연결하고 `skillshare sync`를 실행하세요. skill을 의도적으로 삭제했다면 빈 폴더도 삭제하거나 `skillshare sync --force`를 실행하세요. agent나 extras 파일이라면 대신 `skillshare sync agents --force` 또는 `skillshare sync extras --force`를 실행하세요.
 
 해당 줄이 `broken link skillshare did not create, kept`라고 표시되면, 그 링크는 source 밖을 가리키고 manifest에 기록되어 있지 않으므로 다른 도구나 사용자가 만든 것입니다. `sync`는 이 링크를 그대로 두며, `doctor --json`의 `broken_symlinks` 검사는 `error`가 아니라 `warning`이 됩니다. 필요 없는 링크라면 직접 삭제하세요. manifest에 기록된 이름의 깨진 링크는 source의 어떤 skill도 그 이름을 쓰지 않게 되면 `sync`가 제거하므로 broken symlink로 보고됩니다.
 
