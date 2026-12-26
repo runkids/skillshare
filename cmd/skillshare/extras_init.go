@@ -219,6 +219,16 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	}
 
 	extra := o.extra()
+	extra.Source, err = storedExtraTargetPath(modeGlobal, extra.Source)
+	if err != nil {
+		return fmt.Errorf("resolve source path: %w", err)
+	}
+	for i, target := range extra.Targets {
+		extra.Targets[i].Path, err = storedExtraTargetPath(modeGlobal, target.Path)
+		if err != nil {
+			return fmt.Errorf("resolve target path: %w", err)
+		}
+	}
 	sourceDir := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err

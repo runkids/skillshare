@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1600,6 +1601,73 @@ func TestExtrasList_SymlinkFolderWithOwnFiles(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, "holds files skillshare did not place")
 	r.AssertOutputContains(t, "--force does not replace them")
+}
+
+func TestGlobalRelativeTargetPaths(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.CreateTarget("my-ide")
+	other := t.TempDir()
+	home, err := filepath.EvalSymlinks(sb.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--source", "./source", "--target", "./rules", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(sb.Home, "extras", "prompts", "--add-target", "./added", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(sb.Home, "target", "add", "my-ide", ".my-ide/skills", "-g").AssertSuccess(t)
+
+	cfg := sb.ReadFile(sb.ConfigPath)
+	for _, path := range []string{"source", "rules", "added", ".my-ide/skills"} {
+		if !strings.Contains(cfg, filepath.Join(home, path)) {
+			t.Errorf("missing absolute path for %s in config:\n%s", path, cfg)
+		}
+	}
+
+	sb.WriteFile(filepath.Join(sb.Home, "source", "notes.md"), "Original")
+	sb.RunCLIInDir(sb.Home, "sync", "extras", "-g").AssertSuccess(t)
+	rules := filepath.Join(home, "rules")
+	link := filepath.Join(rules, "notes.md")
+	if !sb.IsSymlink(link) {
+		t.Fatal("first sync did not link notes.md")
+	}
+	sb.RunCLIInDir(other, "sync", "extras", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(other, "extras", "prompts", "--remove-target", rules, "--prune", "-g").AssertSuccess(t)
+	for _, path := range []string{link, filepath.Join(other, "rules", "notes.md")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Errorf("expected %s to be absent after prune, got %v", path, err)
+		}
+	}
+
+	added := filepath.Join(home, "added")
+	sb.WriteConfig(strings.Replace(sb.ReadFile(sb.ConfigPath), "path: "+added, "path: "+added+"\n        extension: passthrough", 1))
+	sb.RunCLIInDir(sb.Home, "extras", "collect", "prompts", "--from", "./added", "-g").AssertOutputContains(t, "managed by extension")
+}
+
+func TestGlobalRelativeTargetPathsFromSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves relative paths with filepath.Abs")
+	}
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	work := filepath.Join(sb.Home, "real", "work")
+	if err := os.MkdirAll(work, 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(sb.Home, "link")
+	if err := os.Symlink(work, link); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(link, "extras", "init", "prompts", "--target", "../conv", "-g").AssertSuccess(t)
+	real, err := filepath.EvalSymlinks(filepath.Dir(work))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg := sb.ReadFile(sb.ConfigPath); !strings.Contains(cfg, filepath.Join(real, "conv")) {
+		t.Fatalf("expected target beside physical working directory:\n%s", cfg)
+	}
 }
 
 // Regression for #1624: sync never visits an extra that left the config, so

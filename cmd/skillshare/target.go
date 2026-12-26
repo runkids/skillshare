@@ -190,11 +190,14 @@ func targetAdd(args []string) error {
 		}
 		path = filepath.Join(home, path[1:])
 	}
+	path, err := storedExtraTargetPath(modeGlobal, path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
+	}
 
 	// Validate target path and get warnings. With skills off nothing is
 	// written there, so the folder need not exist yet.
 	var warnings []string
-	var err error
 	if noSkills {
 		err = validate.Path(path)
 	} else {

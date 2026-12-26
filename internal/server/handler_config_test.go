@@ -491,3 +491,31 @@ func TestHandlePutConfig_RefusesAMisplacedSharedServer(t *testing.T) {
 		}
 	})
 }
+
+func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
+	for _, tc := range []struct{ name, entry, yaml string }{
+		{"skills", "my-ide", "targets: {my-ide: {skills: {path: ./rules}}}"},
+		{"agents", "my-ide", "targets: {my-ide: {skills: {path: ~/skills}, agents: {path: ./rules}}}"},
+		{"extra source", "prompts", "extras: [{name: prompts, source: ./src, targets: [{path: ~/rules}]}]"},
+		{"extra", "prompts", "extras: [{name: prompts, targets: [{path: ./rules}]}]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, source := newTestServer(t)
+			before, err := os.ReadFile(s.configPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := "source: " + source + "\nmode: merge\n" + tc.yaml + "\n"
+			body, _ := json.Marshal(map[string]string{"raw": raw})
+			req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body)))
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), tc.entry) || !strings.Contains(rr.Body.String(), "absolute") {
+				t.Errorf("expected 400 naming %s and requiring an absolute path, got %d: %s", tc.entry, rr.Code, rr.Body.String())
+			}
+			if after, err := os.ReadFile(s.configPath()); err != nil || string(after) != string(before) {
+				t.Errorf("expected unchanged config, got %s (err %v)", after, err)
+			}
+		})
+	}
+}

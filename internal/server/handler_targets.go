@@ -219,6 +219,17 @@ func intPtr(v int) *int {
 	return &v
 }
 
+func (s *Server) requireAbsoluteGlobalPath(w http.ResponseWriter, path string) bool {
+	if s.IsProjectMode() {
+		return true
+	}
+	if err := config.GlobalPathError(path); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
@@ -305,6 +316,9 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !s.requireAbsoluteGlobalPath(w, body.Path) || !s.requireAbsoluteGlobalPath(w, body.AgentPath) {
+		return
+	}
 	skillsOff := body.SkillsEnabled != nil && !*body.SkillsEnabled
 	tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: body.Path}, Instructions: body.Instructions}
 	if !s.IsProjectMode() {
