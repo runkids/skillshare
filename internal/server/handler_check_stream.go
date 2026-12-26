@@ -37,13 +37,15 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	projectRoot := s.projectRoot
 	walk := s.skillsWalk()
 	parseOpts := s.parseOpts()
+	// An update writes these files under the lock.
+	recordsErr := checkInstallRecords(sourceDir, projectRoot)
 	s.mu.RUnlock()
 
 	// Immediate feedback before the potentially slow discovery walk.
 	safeSend("discovering", map[string]string{"phase": "scanning source directory"})
 
-	if err := checkInstallRecords(sourceDir, projectRoot); err != nil {
-		safeSend("error", map[string]string{"error": err.Error()})
+	if recordsErr != nil {
+		safeSend("error", map[string]string{"error": recordsErr.Error()})
 		return
 	}
 	only := checkNames(r)

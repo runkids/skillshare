@@ -146,10 +146,12 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	projectRoot := s.projectRoot
 	walk := s.skillsWalk()
 	parseOpts := s.parseOpts()
+	// An update writes these files under the lock.
+	recordsErr := checkInstallRecords(sourceDir, projectRoot)
 	s.mu.RUnlock()
 
-	if err := checkInstallRecords(sourceDir, projectRoot); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+	if recordsErr != nil {
+		writeError(w, http.StatusInternalServerError, recordsErr.Error())
 		return
 	}
 	repos, linked := dashboardRepos(sourceDir, walk)

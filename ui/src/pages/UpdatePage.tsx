@@ -514,7 +514,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setStatuses((prev) => {
             const next = new Map(prev);
             const checkedAt = new Date().toISOString();
-            for (const item of items) next.set(checkKey(item), { status: 'error', checkedAt });
+            for (const item of items)
+              next.set(checkKey(item), { status: 'error', message: err.message, checkedAt });
             return next;
           });
           setChecking(false);
