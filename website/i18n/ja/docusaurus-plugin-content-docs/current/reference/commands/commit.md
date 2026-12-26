@@ -53,6 +53,8 @@ flowchart TD
 
 `git_root` を変更したのに git リポジトリが別のスコープのディレクトリに残っている場合、`commit` は "Git root mismatch" エラーを表示し、修正方法を示します。`git_root` をリポジトリのあるスコープに戻すか、可能な場合は、設定されているスコープで新しいリポジトリを開始します。詳細は [Changing the scope after init](/docs/reference/targets/configuration#git-root) を参照してください。
 
+Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）をこの Git リポジトリの外へ移動した場合、コミットするとそのファイルがリポジトリから削除されるときは、`commit` は何もステージせずに中止します。`--dry-run` にも適用されます。[対処方法](/docs/troubleshooting/common-errors#source-moved-out-of-git)を参照してください。
+
 ## 前提条件
 
 skills source ディレクトリが git リポジトリである必要があります。
