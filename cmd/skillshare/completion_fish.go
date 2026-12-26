@@ -405,12 +405,14 @@ complete -c skillshare -n '__fish_skillshare_using_command search' -l limit -s n
 complete -c skillshare -n '__fish_skillshare_using_command search' -l help -s h -d 'Show help'
 
 # trash subcommands
+complete -c skillshare -n '__fish_skillshare_using_command trash' -a skills -d 'Trashed skills (default)'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a agents -d 'Trashed agents'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a list -d 'List trashed items'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a restore -d 'Restore from trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a delete -d 'Delete permanently'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a empty -d 'Clear all trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l all -d 'Include skills + agents'
+complete -c skillshare -n '__fish_skillshare_using_command trash' -l force -s f -d 'Empty without asking'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l help -s h -d 'Show help'
 

@@ -102,6 +102,7 @@ $_skillshareCompleter = {
             @{ Name = 'restore'; Desc = 'Restore from trash' }
             @{ Name = 'delete'; Desc = 'Delete permanently' }
             @{ Name = 'empty'; Desc = 'Clear all trash' }
+            @{ Name = 'skills'; Desc = 'Trashed skills (default)' }
             @{ Name = 'agents'; Desc = 'Trashed agents' }
         )
         'hub' = @(
@@ -218,7 +219,7 @@ $_skillshareCompleter = {
         'upgrade' = '--dry-run', '-n', '--force', '-f', '--skill', '--cli', '--help', '-h'
         'update' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--merge', '--skip-audit', '--audit-threshold', '--threshold', '-T', '--diff', '--audit-verbose', '--prune', '--discover', '--json', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
         'check' = '--json', '--diff', '--exit-code', '--all', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
-        'trash' = '--all', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
+        'trash' = '--all', '--force', '-f', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'audit' = '--min-severity', '--init-rules', '--json', '--format', '--quiet', '-q', '--yes', '-y', '--no-tui', '--respect-accepted', '--threshold', '-T', '--group', '-G', '--profile', '--dedupe', '--analyzer', '--pattern', '--severity', '--disabled', '--help', '-h', '--project', '-p', '--global', '-g'
         'hub' = '--source', '-s', '--output', '-o', '--full', '--audit', '--label', '-l', '--reset', '--help', '-h', '--project', '-p', '--global', '-g'
         'log' = '--audit', '-a', '--clear', '-c', '--json', '--no-tui', '--stats', '--cmd', '--status', '--since', '--tail', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
