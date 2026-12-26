@@ -162,3 +162,63 @@ func TestMergeUpdate_DiscoveryInstalledRoot(t *testing.T) {
 		t.Error("merged skill is not reported as modified")
 	}
 }
+
+// A skill picked from a local folder keeps out the skills nested in it when it
+// is updated from there, also with a record from before that shape was named.
+func TestUpdate_LocalPickLeavesNestedSkillsOut(t *testing.T) {
+	for _, layout := range []string{LayoutOwnFiles, ""} {
+		t.Run("layout "+layout, func(t *testing.T) {
+			pack, sourceDir := t.TempDir(), t.TempDir()
+			writeRepoFile(t, pack, "skills/parent/SKILL.md", "---\nname: parent\n---\nv1\n")
+			writeRepoFile(t, pack, "skills/parent/nested/SKILL.md", "---\nname: nested\n---\nnested\n")
+			source, err := ParseSource(pack)
+			if err != nil {
+				t.Fatal(err)
+			}
+			discovery, err := DiscoverLocal(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, skill := range discovery.Skills {
+				if skill.Name != "parent" {
+					continue
+				}
+				if _, err := InstallFromDiscovery(discovery, skill, filepath.Join(sourceDir, "parent"), InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store := LoadMetadataOrNew(sourceDir)
+			store.Get("parent").Layout = layout
+			if err := store.Save(sourceDir); err != nil {
+				t.Fatal(err)
+			}
+			writeRepoFile(t, pack, "skills/parent/notes.md", "new\n")
+
+			for range 2 { // the second update starts from what the first recorded
+				if _, err := updateRecorded(t, sourceDir, "parent", false); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if got, want := skillFiles(t, filepath.Join(sourceDir, "parent")), []string{"SKILL.md", "notes.md"}; !slices.Equal(got, want) {
+				t.Errorf("after the update: %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// An agent recorded relative to the project is found from any directory, also
+// when the folder it came from is the project's parent.
+func TestDiscoverAgentSource_ParentFolder(t *testing.T) {
+	pack := t.TempDir()
+	writeRepoFile(t, pack, "agents/tutor.md", "# Tutor\n")
+	entry := &MetadataEntry{Source: "../agents/tutor.md", Subdir: "agents/tutor.md", Type: "local-subdir", Kind: MetadataKindAgent}
+
+	discovery, err := DiscoverAgentSource(entry, filepath.Join(pack, "app"), ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(discovery.Agents) != 1 || discovery.Agents[0].Name != "tutor" {
+		t.Errorf("agents = %+v, want tutor", discovery.Agents)
+	}
+}

@@ -177,6 +177,37 @@ targets: {}
 	}
 }
 
+// init commits the source after adding a remote, so it must not publish conflict markers either.
+func TestInit_RemoteFlag_RefusesUnresolvedConflict(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	ref := filepath.Join(sb.SourcePath, "notes", "ref.md")
+	save := func(text string) {
+		sb.WriteFile(ref, text)
+		commitAll(t, sb.SourcePath, text)
+	}
+	save("base")
+	branch := strings.TrimSpace(testutil.RunGit(t, sb.SourcePath, "rev-parse", "--abbrev-ref", "HEAD"))
+	testutil.RunGit(t, sb.SourcePath, "checkout", "-b", "other")
+	save("theirs")
+	testutil.RunGit(t, sb.SourcePath, "checkout", branch)
+	save("ours")
+	head := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD")
+	merge := exec.Command("git", "merge", "other")
+	merge.Dir = sb.SourcePath
+	_ = merge.Run() // expected to conflict
+
+	bareRepo := filepath.Join(sb.Home, "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", bareRepo)
+	sb.RunCLI("init", "--remote", bareRepo).AssertAnyOutputContains(t, "unresolved merge conflicts in notes/ref.md")
+	if got := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved to %s", got)
+	}
+}
+
 func TestInit_AlreadyInitialized_RemoteFlag_DryRun(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

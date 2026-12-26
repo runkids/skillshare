@@ -169,7 +169,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 | `--global, -g` | global mode 사용(skill의 기본값) |
 | `--list, -l` | 모든 백업 목록 조회 (`-p`는 프로젝트 백업) |
 | `--cleanup, -c` | 오래된 스냅샷과 방치된 미완성 디렉터리 제거 (`-p`는 프로젝트 백업) |
-| `--delete <timestamp>` | 백업 하나를 삭제. `-p`와 함께 사용하면 `.skillshare/backups/`에서 삭제 |
+| `--delete <timestamp>` | 백업 하나를 삭제. `-p`와 함께 사용하거나 project 안에서 `backup agents`로 실행하면 `.skillshare/backups/`에서 삭제 |
 | `--target, -t <name>` | 특정 백업 대상 지정(위치 인자의 대안) |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 

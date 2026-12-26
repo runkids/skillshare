@@ -12,8 +12,107 @@ import (
 // editRulesText applies the difference between a rules file and want to its
 // text, so the comments and the layout of everything else stay as the user
 // wrote them. ok is false when the file is laid out in a way this cannot edit;
-// the result is parsed again, so ok never comes with other rules than want.
-func editRulesText(data []byte, want []yamlRule) (out []byte, ok bool) {
+// the result is parsed again, so ok never comes with other content than want.
+func editRulesText(data []byte, want *rulesFile) (out []byte, ok bool) {
+	old, err := parseRulesFile(data)
+	if err != nil {
+		return nil, false
+	}
+	out = data
+	if !equalBool(old.Builtin, want.Builtin) {
+		if out, ok = editBuiltinKey(out, want.Builtin); !ok {
+			return nil, false
+		}
+	}
+	if !equalRules(old.Rules, want.Rules) {
+		if out, ok = editRuleList(out, want.Rules); !ok {
+			return nil, false
+		}
+	}
+	got, err := parseRulesFile(out)
+	return out, err == nil && equalBool(got.Builtin, want.Builtin) && equalRules(got.Rules, want.Rules)
+}
+
+func equalBool(a, b *bool) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
+}
+
+func equalRules(a, b []yamlRule) bool {
+	return len(a) == len(b) && (len(a) == 0 || reflect.DeepEqual(a, b))
+}
+
+// editBuiltinKey sets the top-level `builtin` key, or removes it for nil. A new
+// key goes in front of the first one.
+func editBuiltinKey(data []byte, want *bool) ([]byte, bool) {
+	var doc yaml.Node
+	if yaml.Unmarshal(data, &doc) != nil {
+		return nil, false
+	}
+	if len(doc.Content) == 0 && want != nil { // only comments
+		text := string(data)
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		return []byte(text + "builtin: " + strconv.FormatBool(*want) + "\n"), true
+	}
+	if len(doc.Content) != 1 {
+		return nil, false
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode || root.Style&yaml.FlowStyle != 0 || len(root.Content) == 0 {
+		return nil, false
+	}
+	lines := strings.SplitAfter(string(data), "\n")
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		if key.Value != "builtin" {
+			continue
+		}
+		at, col := key.Line-1, value.Column-1
+		if value.Line != key.Line || value.Value == "" || !strings.HasPrefix(lines[at][min(col, len(lines[at])):], value.Value) {
+			return nil, false
+		}
+		if want == nil {
+			lines = slices.Delete(lines, at, at+1)
+		} else {
+			lines[at] = lines[at][:col] + strconv.FormatBool(*want) + lines[at][col+len(value.Value):]
+		}
+		return []byte(strings.Join(lines, "")), true
+	}
+	if want != nil {
+		first := root.Content[0]
+		indent := strings.Repeat(" ", first.Column-1)
+		lines = slices.Insert(lines, first.Line-1, indent+"builtin: "+strconv.FormatBool(*want)+"\n")
+	}
+	return []byte(strings.Join(lines, "")), true
+}
+
+// openRuleList gives a file without rules a `rules:` line to add them under: the
+// switch alone writes `rules: []`, and a file that only sets it has no such key.
+func openRuleList(data []byte) []byte {
+	var f map[string]any
+	if yaml.Unmarshal(data, &f) != nil {
+		return data
+	}
+	text := string(data)
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	if _, found := f["rules"]; !found {
+		return []byte(text + "rules:\n")
+	}
+	lines := strings.SplitAfter(text, "\n")
+	for i, line := range lines {
+		if rest, found := strings.CutPrefix(line, "rules: []"); found {
+			lines[i] = "rules:" + rest
+		}
+	}
+	return []byte(strings.Join(lines, ""))
+}
+
+// editRuleList applies the difference between the rules in data and want.
+func editRuleList(data []byte, want []yamlRule) (out []byte, ok bool) {
+	data = openRuleList(data)
 	old, err := parseRulesYAML(data)
 	if err != nil {
 		return nil, false
@@ -97,9 +196,7 @@ func editRulesText(data []byte, want []yamlRule) (out []byte, ok bool) {
 		}
 	}
 
-	out = []byte(strings.Join(lines, ""))
-	got, err := parseRulesYAML(out)
-	return out, err == nil && len(got) == len(want) && (len(want) == 0 || reflect.DeepEqual(got, want))
+	return []byte(strings.Join(lines, "")), true
 }
 
 // editRule sets the fields the mutations change, enabled and severity, in the

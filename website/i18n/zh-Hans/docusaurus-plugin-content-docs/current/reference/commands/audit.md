@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # 使用 strict profile，
 | `global` | 跨所有发现结果的完整复合键去重（默认） |
 | `legacy` | 仅按分析器去重（pre-v0.16.9 行为） |
 
-### 分析器选择
+### 分析器选择 {#analyzer-selection}
 
 默认情况下会运行所有分析器。使用 `--analyzer` 可仅运行指定的分析器：
 
@@ -330,6 +330,7 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 - **创建**：如果不存在 `audit-rules.yaml`，点击 "Create Rules File" 生成一个初始文件
 - **编辑**：带语法高亮和校验的 YAML 编辑器
 - **保存**：保存前会校验 YAML 格式和正则表达式模式
+- **内置规则**：规则列表上方的开关在你确认警告后关闭所有[内置规则](/docs/reference/commands/audit-rules#builtin-rules)，重新开启时不再询问
 
 可从 Audit 页面通过 "Custom Rules" 按钮进入。
 

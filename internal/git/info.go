@@ -257,7 +257,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 		args[len(args)-1] = "--progress"
 	}
 	if err := runGitWithProgress(repoPath, args, extraEnv, onProgress); err != nil {
-		conflicts := conflictedFiles(repoPath)
+		conflicts, _ := conflictedFiles(repoPath) // none listed also aborts below
 		var conflictErr error
 		if len(conflicts) > 0 {
 			conflictErr = resolvePullConflicts(repoPath, conflicts, resolution)
@@ -287,17 +287,36 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
-func conflictedFiles(dir string) []string {
+func conflictedFiles(dir string) ([]string, error) {
 	cmd := gitenv.Command("diff", "--name-only", "--diff-filter=U", "-z")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("failed to check for merge conflicts: %w", err)
 	}
 	if len(out) == 0 {
+		return nil, nil
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
+}
+
+// CheckConflicts refuses a repo with unresolved merge conflicts. Run it before
+// staging: git add -A marks every conflict as resolved, markers included.
+func CheckConflicts(dir string) error {
+	files, err := conflictedFiles(dir)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
 		return nil
 	}
-	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	// The files are named from the top of the repo, which can be above dir.
+	cmd := gitenv.Command("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	if out, err := cmd.Output(); err == nil {
+		dir = strings.TrimSpace(string(out))
+	}
+	return fmt.Errorf("unresolved merge conflicts in %s; resolve them in %s with git add, then git commit (or git rebase --continue), and try again", strings.Join(files, ", "), dir)
 }
 
 // resolveMetadataConflicts concludes a merge whose only conflicts are

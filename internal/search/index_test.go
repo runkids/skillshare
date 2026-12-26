@@ -392,6 +392,33 @@ func TestIsRelativeSource(t *testing.T) {
 	}
 }
 
+func TestAbsoluteHubURL(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	abs := filepath.Join(cwd, "hub.json")
+	for in, want := range map[string]string{
+		"./hub.json":        abs,
+		"hub.json":          abs,
+		"file://./hub.json": "file://" + abs,
+		abs:                 abs,
+		"~/hub.json":        "~/hub.json",
+
+		"https://internal.corp/hub.json":                  "https://internal.corp/hub.json",
+		"git@host:org/repo.git":                           "git@host:org/repo.git",
+		"deploy@host:org/repo.git":                        "deploy@host:org/repo.git",
+		"acme@acme.ghe.com:Org/skills.git//hubs/hub.json": "acme@acme.ghe.com:Org/skills.git//hubs/hub.json",
+		"ssh://git@host/org/repo.git":                     "ssh://git@host/org/repo.git",
+	} {
+		if got, err := AbsoluteHubURL(in); err != nil || got != want {
+			t.Errorf("AbsoluteHubURL(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+}
+
 func TestNormalizeHubURL_GitLabBlob(t *testing.T) {
 	in := "https://gitlab.com/runkids/demo_empty/-/blob/b3cc455172bee71af57aff7c5a37fd33d000d3a8/skillshare-hub.json"
 	want := "https://gitlab.com/api/v4/projects/runkids%2Fdemo_empty/repository/files/skillshare-hub.json/raw?ref=b3cc455172bee71af57aff7c5a37fd33d000d3a8"

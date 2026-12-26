@@ -80,7 +80,9 @@ skillshare sync
 
 파일 해시가 기록되기 전에 설치된 skill은 update하거나 다시 설치할 때까지 "local source" 상태로 남습니다. Project mode에서는 상대 경로(`./vendor/my-skill` 등)를 project root 기준으로 해석합니다.
 
-대시보드에서 하위 skill이 있는 디렉터리의 루트를 설치하면 그 루트의 `SKILL.md`만 복사합니다. 이 경우 `check`는 `SKILL.md`만 비교하고, `update`도 `SKILL.md`만 다시 복사합니다.
+대시보드나 `install -s`로 하위 skill이 있는 디렉터리의 루트를 선택하면 그 루트의 `SKILL.md`만 복사합니다. 이 경우 `check`는 `SKILL.md`만 비교하고, `update`도 `SKILL.md`만 다시 복사합니다.
+
+로컬 폴더에서 고른 skill과 agent(`skillshare install ./pack -s pdf -a tutor` 또는 대시보드에서 선택)는 그 폴더 안의 원본 파일과 비교합니다. 고른 skill 안에 있는 다른 skill은 포함되지 않습니다. `check`는 무시하고 `update`도 복사하지 않습니다.
 
 ## upstream에 새로 추가된 Skill {#new-skills-upstream}
 
@@ -250,7 +252,7 @@ skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
 
-각 agent는 설치한 branch와 비교됩니다. 그 branch가 앞으로 나아갔어도 agent 파일이 바뀌지 않았다면 up to date로 유지됩니다. 설치 후 편집한 agent는 drifted로 보고됩니다. upstream에도 더 새로운 버전이 있으면 `message`가 `update available upstream`으로 끝나고, `--json`에는 `"upstreamChanged": true`가 설정되며, `skillshare update agents <name> --merge`로 병합할 수 있습니다. 이전 `update agents`로 기록된 source를 잃은 agent는 `error`를 보고하고 다시 설치하라고 안내합니다. [문제 해결](/docs/troubleshooting/common-errors#agent-source-lost)을 참고하세요.
+각 agent는 설치한 branch 또는 로컬 폴더와 비교됩니다. 그 branch가 앞으로 나아갔어도 agent 파일이 바뀌지 않았다면 up to date로 유지됩니다. 설치 후 편집한 agent는 drifted로 보고됩니다. upstream에도 더 새로운 버전이 있으면 `message`가 `update available upstream`으로 끝나고, `--json`에는 `"upstreamChanged": true`가 설정되며, `skillshare update agents <name> --merge`로 병합할 수 있습니다. 이전 `update agents`로 기록된 source를 잃은 agent는 `error`를 보고하고 다시 설치하라고 안내합니다. [문제 해결](/docs/troubleshooting/common-errors#agent-source-lost)을 참고하세요.
 
 `agents` 인자나 `--all` 없이 실행하면 `check`는 skill에 대해서만 동작합니다(기본 동작). 배경 지식은 [Agents](/docs/understand/agents)를 참고하세요.
 

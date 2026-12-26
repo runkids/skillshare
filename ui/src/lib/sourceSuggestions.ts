@@ -30,6 +30,9 @@ function repoValue(repoUrl: string): string {
   return github ? `github.com/${github[1]}` : repoUrl;
 }
 
+// An agent picked from a folder records its own file, which cannot be installed from; its folder can.
+const localFolder = (s: string) => s.replace(/\/[^/]+\.md$/i, '');
+
 const trimSlash = (s: string) => s.trim().replace(/\/+$/, '');
 
 /**
@@ -40,9 +43,10 @@ const trimSlash = (s: string) => s.trim().replace(/\/+$/, '');
 export function sourceSuggestions(items: Skill[]): SourceSuggestion[] {
   const groups = new Map<string, SourceSuggestion & { latest: string }>();
   for (const item of items) {
-    const source = item.source?.trim();
-    if (!source) continue;
+    const recorded = item.source?.trim();
+    if (!recorded) continue;
     const local = !item.repoUrl && Boolean(item.type?.startsWith('local'));
+    const source = local ? localFolder(recorded) : recorded;
     // A tracked repo records its clone URL as the source, with no repoUrl.
     const repo = item.repoUrl || (item.isInRepo ? trimSlash(source) : '');
     const value = repo ? repoValue(repo) : trimSlash(source);

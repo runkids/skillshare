@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -460,6 +461,49 @@ func TestHandlePush_CleanTreePushesUnpushedCommits(t *testing.T) {
 	branch := testutil.RunGit(t, src, "rev-parse", "--abbrev-ref", "HEAD")
 	if got, want := testutil.RunGit(t, remote, "rev-parse", branch), testutil.RunGit(t, src, "rev-parse", "HEAD"); got != want {
 		t.Fatalf("remote %s = %s, want local HEAD %s", branch, got, want)
+	}
+}
+
+// git add -A marks a conflict as resolved, so staging one would publish its markers.
+func TestGitCommitAndPush_RefuseUnresolvedConflicts(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+
+	name := filepath.Join(src, "筆記.md")
+	save := func(text string) {
+		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		testutil.RunGit(t, src, "add", "-A")
+		testutil.RunGit(t, src, "commit", "-m", text)
+	}
+	save("base")
+	branch := testutil.RunGit(t, src, "rev-parse", "--abbrev-ref", "HEAD")
+	testutil.RunGit(t, src, "checkout", "-b", "other")
+	save("theirs")
+	testutil.RunGit(t, src, "checkout", branch)
+	save("ours")
+	head := testutil.RunGit(t, src, "rev-parse", "HEAD")
+	merge := exec.Command("git", "merge", "other")
+	merge.Dir = src
+	if err := merge.Run(); err == nil {
+		t.Fatal("expected the merge to conflict")
+	}
+
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		for _, body := range []string{`{}`, `{"dryRun":true}`} {
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "unresolved merge conflicts in 筆記.md") {
+				t.Errorf("%s %s: %d %s", path, body, rr.Code, rr.Body.String())
+			}
+		}
+	}
+	if got := testutil.RunGit(t, src, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved to %s", got)
 	}
 }
 

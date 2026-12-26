@@ -238,3 +238,24 @@ it('offers Ignore rule only for findings that have a rule to turn off', () => {
   expect(screen.getAllByText('content-tampered').length).toBeGreaterThan(0);
   expect(screen.getAllByRole('button', { name: 'Ignore rule' })).toHaveLength(1);
 });
+
+it('says when the built-in rules did not run', async () => {
+  const summary = {
+    total: 1,
+    passed: 1,
+    warning: 0,
+    failed: 0,
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    info: 0,
+    threshold: 'CRITICAL',
+    riskScore: 0,
+    riskLabel: 'clean' as const,
+  };
+  renderAudit({ results: [], summary: { ...summary, builtinRulesOff: true } });
+  expect(
+    await screen.findByText(/Built-in rules are off, so this is not a full audit/),
+  ).toBeTruthy();
+});

@@ -670,6 +670,24 @@ func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
 	}
 }
 
+// Tracking a repository for a kind it does not hold is the request's fault.
+func TestHandleInstall_TrackedKindMissingIsRefused(t *testing.T) {
+	s, _ := newTestServer(t)
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "helper.md"), []byte("# Helper\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	initGitRepo(t, repo)
+
+	body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":"skill"}`, repo)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "no skills to track") {
+		t.Errorf("status %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 	for name, tc := range map[string]struct {
 		url, body string
