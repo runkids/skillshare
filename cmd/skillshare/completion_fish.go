@@ -356,6 +356,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l help -s h 
 # target remove
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l all -s a -d 'Remove all targets'
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l force -s f -d 'Remove even when the source folder is not available'
 
 # upgrade
 complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l dry-run -s n -d 'Preview changes'

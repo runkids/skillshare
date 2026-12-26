@@ -898,6 +898,11 @@ func handleDirectInstall(source *install.Source, cfg *config.Config, opts instal
 
 	// Determine destination path
 	destPath := destWithInto(cfg.EffectiveSkillsSource(), opts, skillName)
+	if opts.Update && !opts.Force {
+		if err := install.CheckUpdateDestination(cfg.EffectiveSkillsSource(), destPath, source, parseOptsFromConfig(cfg)); err != nil {
+			return logSummary, err
+		}
+	}
 
 	// Ensure Into directory exists
 	if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
