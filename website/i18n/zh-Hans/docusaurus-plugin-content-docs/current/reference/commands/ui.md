@@ -111,7 +111,7 @@ Git 冲突比较使用完整文件版本。可以逐个文件选择本机或远�
 
 旧链接如 `/collect`、`/install`、`/search`、`/trash`、`/backup`、`/log` 和 `/doctor` 会重定向到新位置，`/analyze` 和 `/skills?tab=analyze` 会重定向到位于 `/context` 的 **Context** 页面，并保留 `target`。
 
-**Files** 标签页在编辑器旁边放了一个面板，窗口较窄时则放在编辑器下方。对于 `config.yaml`，它会显示光标所在字段的作用、文件结构以及尚未保存的变更；对于 ignore 文件，它会列出当前这些 pattern 隐藏了什么。`Cmd+S` / `Ctrl+S` 保存。**Audit -> Rules -> Edit YAML** 下的规则编辑器有同样的面板，外加一个 **Test** 标签页，可以用你粘贴的行来测试某条规则的正则表达式。
+**Files** 标签页在编辑器旁边放了一个面板，窗口较窄时则放在编辑器下方。对于 `config.yaml`，它会显示光标所在字段的作用、文件结构以及尚未保存的变更；对于 ignore 文件，它会列出当前这些 pattern 隐藏了什么。`Cmd+S` / `Ctrl+S` 保存。如果 `config.yaml` 在你打开之后发生了变更（例如终端添加了一个 target），保存时不会写入任何内容，会保留你的文本，并让你选择重新加载当前文件。保存成功后，被替换的版本会保留在[文件历史](./backup.md#file-history)中。**Audit -> Rules -> Edit YAML** 下的规则编辑器有同样的面板，外加一个 **Test** 标签页，可以用你粘贴的行来测试某条规则的正则表达式。
 
 ### 主题系统
 
@@ -194,10 +194,10 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | POST | `/api/audit/rules/reset` | 删除自定义规则并恢复内置默认值 |
 | PATCH | `/api/audit/policy` | 设置 `blockThreshold`、`profile`，或两者一起 |
 | GET | `/api/log` | 列出日志条目，支持可选的过滤条件 |
-| GET | `/api/config` | 以 YAML 形式获取 config |
-| PUT | `/api/config` | 更新 config YAML |
+| GET | `/api/config` | 以 YAML 形式获取 config，并附带对应其确切内容的 `revision` |
+| PUT | `/api/config` | 更新 config YAML。发送 `GET` 返回的 `revision` 后，如果文件在此之后发生了变更，会以 `409` 和错误码 `config_changed` 拒绝保存；不发送时，保存会直接替换现有内容 |
 | GET | `/api/skillignore` | 获取 `.skillignore` 内容、存在时的 `.skillignore.local` 内容，以及忽略统计 |
-| PUT | `/api/skillignore` | 更新 `.skillignore` 内容 |
+| PUT | `/api/skillignore` | 更新 `.skillignore` 内容。与 `/api/config` 一样可发送 `GET` 返回的 `revision` |
 | GET | `/api/doctor` | 运行所有健康检查（JSON） |
 | GET | `/api/doctor/stream` | 以 Server-Sent Events 运行所有健康检查：每完成一项发送一个 `check` 事件。较慢的检查会先以状态 `pending` 发送，之后同名的 `check` 事件会取代它，不需要它结果的检查会先发送；最后以 `done` 发送与 `/api/doctor` 相同的 JSON |
 | GET | `/api/health` | 存活探针；server 就绪后返回 `200` |

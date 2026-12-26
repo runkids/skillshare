@@ -440,3 +440,25 @@ func TestUpdateAgent_TrackedRepoByFolder(t *testing.T) {
 		t.Fatalf("stream update = %+v, want %+v", got, want)
 	}
 }
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	s, src := newTestServer(t)
+	writeSizedSkill(t, src, "notes", 10)
+	writeSizedSkill(t, src, "tools/notes", 10)
+	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
+	names, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk())
+	if err != nil || len(names) != 1 || names[0] != "notes" {
+		t.Errorf("updatable skills = %v, err = %v", names, err)
+	}
+	got := s.updateSingleByKind("tools/notes", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "not found as tracked repo or updatable skill") {
+		t.Errorf("expected unowned skill to be rejected, got %+v", got)
+	}
+	if got := s.switchSkillBranch("tools/notes", "dev", true, true); got.Action != "error" || !strings.Contains(got.Message, "only a skill installed") {
+		t.Errorf("branch switch borrowed top-level metadata: %+v", got)
+	}
+	batch := s.newSkillBatch([]string{"tools/notes"}, true, true, false, s.skillsWalk().Follow)
+	if got := batch.update("tools/notes"); got.Action != "error" || got.Message != "no metadata found" {
+		t.Errorf("stream update borrowed top-level metadata: %+v", got)
+	}
+}

@@ -295,3 +295,26 @@ func displayMissingTrackedReposWarning(missing []string, isProject bool) {
 	}
 	ui.Note(missingTrackedRepoHint(isProject))
 }
+
+func (r *updateResult) record(item updateJSONItem) {
+	r.items = append(r.items, item)
+	if item.Status == "updated" {
+		r.updated++
+	} else {
+		r.skipped++
+	}
+}
+
+func (r *updateResult) addSingleItem(name, kind string, err error) {
+	if len(r.items) > 0 || (r.updated == 0 && r.skipped == 0) {
+		return
+	}
+	item := updateJSONItem{Name: name, Type: kind, Status: "skipped"}
+	if r.updated > 0 {
+		item.Status = "updated"
+	} else if err != nil {
+		item.Status = "failed"
+		item.Error = err.Error()
+	}
+	r.items = append(r.items, item)
+}

@@ -138,7 +138,7 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 	}
 
 	if p.git {
-		if err := commitSourceFiles(res.gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+		if err := commitSourceFiles(res.gitRoot, cfg); err != nil {
 			res.warnings = append(res.warnings, fmt.Sprintf("Failed to create initial commit: %v", err))
 		}
 	}
