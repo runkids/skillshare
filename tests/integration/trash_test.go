@@ -429,3 +429,16 @@ func TestTrash_All_RestoresTheNewestVersion(t *testing.T) {
 		t.Errorf("restored %q, want the newest version", got)
 	}
 }
+
+// trash.FindByName matches a name in another Unicode form. The command must use
+// it, with and without --all.
+func TestTrash_FindsANameInAnotherUnicodeForm(t *testing.T) {
+	for _, args := range [][]string{{"trash"}, {"trash", "--all"}} {
+		sb := trashedSkillAndAgent(t, "cafe\u0301", "tutor")
+
+		sb.RunCLI(append(args, "restore", "caf\u00e9")...).AssertSuccess(t)
+		if !sb.FileExists(filepath.Join(sb.SourcePath, "cafe\u0301", "SKILL.md")) {
+			t.Errorf("%v: the skill should be back", args)
+		}
+	}
+}

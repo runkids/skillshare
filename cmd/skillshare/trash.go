@@ -117,23 +117,24 @@ func trashItems(mode runMode, cwd string, kind resourceKindFilter) []trash.Trash
 // --all, a name that a skill and an agent share is refused rather than guessed.
 func findTrashItem(mode runMode, cwd, name string, kind resourceKindFilter) (*trash.TrashEntry, resourceKindFilter, error) {
 	var found *trash.TrashEntry
-	items := trashItems(mode, cwd, kind)
-	for i := range items {
-		switch {
-		case items[i].Name != name:
-		case found == nil:
-			found = &items[i] // each kind is listed newest first
-		case items[i].Kind != found.Kind:
+	foundKind := kind
+	for _, k := range []resourceKindFilter{kindSkills, kindAgents} {
+		if kind != kindAll && kind != k {
+			continue
+		}
+		entry := trash.FindByName(resolveTrashBase(mode, cwd, k), name)
+		if entry == nil {
+			continue
+		}
+		if found != nil {
 			return nil, kind, fmt.Errorf("'%s' is in the trash as a skill and as an agent; pick one with 'trash skills' or 'trash agents' instead of --all", name)
 		}
+		found, foundKind = entry, k
 	}
 	if found == nil {
 		return nil, kind, fmt.Errorf("'%s' not found in trash", name)
 	}
-	if found.Kind == "agent" {
-		return found, kindAgents, nil
-	}
-	return found, kindSkills, nil
+	return found, foundKind, nil
 }
 
 func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) error {
