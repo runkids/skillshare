@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/search"
 	"skillshare/internal/ui"
 )
 
@@ -46,8 +47,12 @@ func cmdHubAdd(args []string, mode runMode, cwd string) error {
 		return fmt.Errorf("usage: skillshare hub add <url> [--label name]")
 	}
 
+	// A project hub stays relative so the config works in a teammate's checkout.
 	if mode != modeProject {
-		hubURL = normalizeGlobalHubURL(hubURL, cwd)
+		var err error
+		if hubURL, err = search.AbsoluteHubURL(hubURL); err != nil {
+			return err
+		}
 	}
 
 	// Derive label from URL if not provided
@@ -243,27 +248,6 @@ func loadHubConfigForWrite(mode runMode, cwd string) (*config.HubConfig, func(co
 		return cfg.Save()
 	}
 	return &cfg.Hub, saveFn, nil
-}
-
-// normalizeGlobalHubURL resolves relative local filesystem paths against cwd
-// for global hubs so later searches from other directories read the same file.
-func normalizeGlobalHubURL(rawURL, cwd string) string {
-	if strings.HasPrefix(rawURL, "http://") ||
-		strings.HasPrefix(rawURL, "https://") ||
-		strings.HasPrefix(rawURL, "ssh://") ||
-		strings.HasPrefix(rawURL, "git@") {
-		return rawURL
-	}
-	hasFileScheme := strings.HasPrefix(rawURL, "file://")
-	rawPath := strings.TrimPrefix(rawURL, "file://")
-	if rawPath == "" || filepath.IsAbs(rawPath) || strings.HasPrefix(rawPath, "~") || cwd == "" {
-		return rawURL
-	}
-	abs := filepath.Clean(filepath.Join(cwd, rawPath))
-	if hasFileScheme {
-		return "file://" + abs
-	}
-	return abs
 }
 
 // deriveLabelFromURL extracts a short label from a URL or path.
