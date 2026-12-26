@@ -57,6 +57,93 @@ func TestHandleInstallFromConfig_FollowsAdvancedProjectLock(t *testing.T) {
 	}
 }
 
+// A folder without an install record is left alone (#1586). The response says
+// why, and its pin does not take the commit of a root skill of the same name.
+func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Original\n"})
+	source := "file://" + remote + "//demo"
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: source}}
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	seed := filepath.Join(base, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "advance")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	lockDir := filepath.Join(project, ".skillshare")
+	lock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := lock.Skills["demo"]
+	pin.Commit = strings.TrimSpace(testutil.RunGit(t, seed, "rev-parse", "HEAD"))
+	lock.Skills["demo"] = pin
+	mine := install.LockEntry{Source: "https://github.com/team/skills//demo", Commit: strings.Repeat("ab", 20)}
+	lock.Skills["team/demo"] = mine
+	if err := lock.Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: "demo", Group: "team", Source: mine.Source})
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	skill := filepath.Join(s.skillsSource(), "team", "demo", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skill, []byte("# Mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	var resp struct {
+		Installed int
+		Failures  []struct{ Name, Error string }
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Installed != 1 || len(resp.Failures) != 1 || resp.Failures[0].Name != "team/demo" || !strings.Contains(resp.Failures[0].Error, "no install record") {
+		t.Errorf("response = %s, want demo moved and team/demo refused with a reason", rr.Body.String())
+	}
+	if body, err := os.ReadFile(skill); err != nil || string(body) != "# Mine\n" {
+		t.Errorf("the hand-written skill was replaced: %q, %v", body, err)
+	}
+	if lock, err = install.LoadLock(lockDir); err != nil || lock.Skills["team/demo"] != mine {
+		t.Errorf("pin = %+v, %v, want it unchanged", lock.Skills["team/demo"], err)
+	}
+}
+
+// Git names the user part of the URL when a login fails, which can be a token.
+func TestHandleInstallFromConfig_RedactsTokenInReason(t *testing.T) {
+	refuse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer refuse.Close()
+	s, src := newTestServer(t)
+	store := install.LoadMetadataOrNew(src)
+	source := strings.Replace(refuse.URL, "http://", "http://s3cr3t-token@", 1) + "/org/repo.git"
+	store.Set("private", &install.MetadataEntry{Source: source})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	if body := rr.Body.String(); !strings.Contains(body, `"name":"private"`) || strings.Contains(body, "s3cr3t-token") {
+		t.Errorf("response = %s, want a reason without the token", body)
+	}
+}
+
 func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	s, src := newTestServer(t)
 	store := install.LoadMetadataOrNew(src)

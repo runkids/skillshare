@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"skillshare/internal/utils"
 )
@@ -68,7 +69,7 @@ func (a *metadataAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 	if ctx.NewSource != nil {
 		repoURL = *ctx.NewSource
 	} else {
-		repoURL = readMetaRepoURL(ctx.SkillPath)
+		repoURL = ctx.metaStores.repoURL(ctx.SkillPath)
 	}
 
 	// Read SKILL.md frontmatter for name and description.
@@ -94,26 +95,61 @@ func (a *metadataAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 	return findings, nil
 }
 
-// findMetaEntry walks up parent directories of skillPath looking for the
+// metaStores keeps each .metadata.json parsed for the length of one audit run,
+// since the store holds every skill's record. A nil *metaStores reads from disk.
+type metaStores struct {
+	mu     sync.Mutex
+	byPath map[string]*metadataStoreJSON // nil value: missing or unreadable
+}
+
+func newMetaStores() *metaStores {
+	return &metaStores{byPath: map[string]*metadataStoreJSON{}}
+}
+
+// load returns the parsed store at path, or nil when there is none to use. The
+// lock is held while reading so parallel scans wait for one parse.
+func (m *metaStores) load(path string) *metadataStoreJSON {
+	if m == nil {
+		return readMetadataStore(path)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	store, ok := m.byPath[path]
+	if !ok {
+		store = readMetadataStore(path)
+		m.byPath[path] = store
+	}
+	return store
+}
+
+func readMetadataStore(path string) *metadataStoreJSON {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var store metadataStoreJSON
+	if json.Unmarshal(data, &store) != nil {
+		return nil
+	}
+	return &store
+}
+
+// findEntry walks up parent directories of skillPath looking for the
 // centralized .metadata.json store and returns the raw entry for this skill.
-func findMetaEntry(skillPath string) *metaJSON {
+func (m *metaStores) findEntry(skillPath string) *metaJSON {
 	skillName := filepath.Base(skillPath)
 	dir := filepath.Dir(skillPath)
 
 	for i := 0; i < 10 && dir != filepath.Dir(dir); i++ {
-		data, err := os.ReadFile(filepath.Join(dir, metadataFileName))
-		if err == nil {
-			var store metadataStoreJSON
-			if json.Unmarshal(data, &store) == nil {
-				if rel, relErr := filepath.Rel(dir, skillPath); relErr == nil {
-					key := filepath.ToSlash(rel)
-					if e, ok := store.Entries[key]; ok {
-						return &e
-					}
-				}
-				if e, ok := store.Entries[skillName]; ok {
+		if store := m.load(filepath.Join(dir, metadataFileName)); store != nil {
+			if rel, relErr := filepath.Rel(dir, skillPath); relErr == nil {
+				key := filepath.ToSlash(rel)
+				if e, ok := store.Entries[key]; ok {
 					return &e
 				}
+			}
+			if e, ok := store.Entries[skillName]; ok {
+				return &e
 			}
 		}
 		dir = filepath.Dir(dir)
@@ -121,15 +157,15 @@ func findMetaEntry(skillPath string) *metaJSON {
 	return nil
 }
 
-func readMetaRepoURL(skillPath string) string {
-	if e := findMetaEntry(skillPath); e != nil {
+func (m *metaStores) repoURL(skillPath string) string {
+	if e := m.findEntry(skillPath); e != nil {
 		return e.RepoURL
 	}
 	return ""
 }
 
-func readMetaFileHashes(skillPath string) map[string]string {
-	if e := findMetaEntry(skillPath); e != nil {
+func (m *metaStores) fileHashes(skillPath string) map[string]string {
+	if e := m.findEntry(skillPath); e != nil {
 		return e.FileHashes
 	}
 	return nil

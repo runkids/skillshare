@@ -142,12 +142,34 @@ func DiscoverSourceSkillsWithStats(sourcePath string, walk ...sourcewalk.Options
 // but also computes DescChars/BodyChars for each skill in a single walk pass.
 // Use this for commands (e.g. sync) that need both ignore stats and context cost.
 func DiscoverSourceSkillsWithStatsAndContext(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
+	return discoverSkillsWithStatsAndContext(sourcePath, false, walk...)
+}
+
+// DiscoverSkillsForSync keeps ignored skills in the cost inventory only when
+// a whole-folder link exposes them. Delivery and diagnostics stay enabled-only.
+func DiscoverSkillsForSync(sourcePath string, targets map[string]config.TargetConfig, defaultMode string, walk sourcewalk.Options) (enabled, cost []DiscoveredSkill, stats *skillignore.IgnoreStats, err error) {
+	includeIgnored := false
+	for _, target := range targets {
+		if target.SkillsConfig().IsEnabled() && isSymlinkMode(target, defaultMode) {
+			includeIgnored = true
+			break
+		}
+	}
+	cost, stats, err = discoverSkillsWithStatsAndContext(sourcePath, includeIgnored, walk)
+	enabled = cost
+	if includeIgnored && err == nil && len(stats.IgnoredSkills) > 0 {
+		enabled = enabledSkills(cost)
+	}
+	return
+}
+
+func discoverSkillsWithStatsAndContext(sourcePath string, includeIgnored bool, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
 	skills, _, stats, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
 		walk:             walkOptions(walk),
 		parseFrontmatter: true,
 		collectIgnored:   true,
 		collectContext:   true,
-		collectTracked:   false,
+		includeIgnored:   includeIgnored,
 	})
 	return skills, stats, err
 }
@@ -614,22 +636,8 @@ func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
 // missing target directories. Returns (true, nil) when a directory was created
 // (or would be in dry-run), (false, nil) when it already existed.
 func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (created bool, err error) {
-	info, lstatErr := os.Lstat(targetPath)
-	if lstatErr == nil && info != nil && utils.IsSymlinkOrJunction(targetPath) {
-		if IsSymlinkToSource(targetPath, sourcePath) {
-			if dryRun {
-				fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", modeName, targetPath)
-				return false, nil
-			}
-			if err := os.Remove(targetPath); err != nil {
-				return false, fmt.Errorf("failed to remove symlink for %s conversion: %w", modeName, err)
-			}
-			if err := os.MkdirAll(targetPath, 0755); err != nil {
-				return false, fmt.Errorf("failed to create target directory after symlink conversion: %w", err)
-			}
-			return false, nil // converted — directory exists
-		}
-		// else: target is an external symlink (dotfiles manager, etc.) — keep it
+	if left, err := leaveSymlinkMode(targetPath, sourcePath, modeName, dryRun); left || err != nil {
+		return false, err // converted: the directory exists
 	}
 
 	// Auto-create target directory if missing, with a visible notification.
@@ -1212,6 +1220,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 	manifest, _ := ReadManifest(targetPath)
 	absSource, _ := filepath.Abs(sourcePath)
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
 		if manifest.SkipsHidden(entry.Name()) {
 			continue
@@ -1224,7 +1233,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if ClassifyLocal(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
 			localCount++
 		}
 	}

@@ -3,12 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"skillshare/internal/config"
 	gitops "skillshare/internal/git"
-	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
@@ -30,6 +28,9 @@ func cmdPull(args []string) error {
 			dryRun = true
 		case "--force", "-f":
 			force = true
+		case "--global", "-g": // the only scope there is
+		default:
+			return unknownArg(arg)
 		}
 	}
 
@@ -66,16 +67,26 @@ func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
 		return err
 	}
 
+	// Shell profiles start several pulls at once. Hold the checkout from the
+	// dirty check on: a pull that loses git's own lock would otherwise put the
+	// files the winner just updated back to their old version.
+	unlock := func() {}
+	if !dryRun {
+		if unlock, err = install.LockCheckout(source); err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+	}
+	defer unlock()
+
 	// Check for uncommitted changes
-	cmd := gitenv.Command("status", "--porcelain")
-	cmd.Dir = source
-	output, err := cmd.Output()
+	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
 	if err != nil {
 		spinner.Fail("Failed to check git status")
-		return fmt.Errorf("failed to check git status: %w", err)
+		return err
 	}
 
-	if len(strings.TrimSpace(string(output))) > 0 {
+	if changes != "" {
 		spinner.Fail("Local changes detected")
 		ui.Note("Run: skillshare push")
 		ui.Note(fmt.Sprintf("Or:  cd %s && git stash -u", source))

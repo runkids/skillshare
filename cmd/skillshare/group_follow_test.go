@@ -25,7 +25,7 @@ func TestGroupFollowedLogicalPaths(t *testing.T) {
 	}
 	// uninstall --group on the link would empty the user's checkout, so it is
 	// refused in favor of `uninstall _dev-skills` or naming the skills.
-	if _, err := resolveGroupSkills("_dev-skills", source, walk); err == nil || !strings.Contains(err.Error(), "followed source link") {
+	if _, err := resolveGroupSkills("_dev-skills", source, nil, walk); err == nil || !strings.Contains(err.Error(), "followed source link") {
 		t.Fatalf("uninstall --group on a followed link: %v", err)
 	}
 	if len(updates) != 2 {
@@ -47,7 +47,7 @@ func TestGroupFollowedLogicalPaths(t *testing.T) {
 	if _, err := resolveGroupUpdatable("_dev-skills", source); err == nil {
 		t.Error("disabled update accepted external group")
 	}
-	if _, err := resolveGroupSkills("_dev-skills", source); err == nil {
+	if _, err := resolveGroupSkills("_dev-skills", source, nil); err == nil {
 		t.Error("disabled uninstall accepted external group")
 	}
 }
@@ -71,7 +71,7 @@ func TestGroupFollowRejectsNestedAndOverlappingLinks(t *testing.T) {
 		if _, err := resolveGroupUpdatable(group, source, walk); err == nil {
 			t.Error("update accepted disallowed link")
 		}
-		if _, err := resolveGroupSkills(group, source, walk); err == nil {
+		if _, err := resolveGroupSkills(group, source, nil, walk); err == nil {
 			t.Error("uninstall accepted disallowed link")
 		}
 	}

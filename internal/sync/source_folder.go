@@ -18,18 +18,25 @@ const apartAdvice = "sync could delete the only copy; use a different source or 
 // where replacing an entry deletes the only copy. With wholeFolder, sync puts a
 // link where the folder is, so neither may hold any part of the other either.
 // It compares real folders: the config check sees only the paths as written,
-// and only in a project. A target that is a link is not checked here: replacing
-// the link leaves its folder, and HoldsSource covers entries written through it.
+// and only in a project. Replacing a target that is a link leaves its folder,
+// so that is refused only when the source goes through the link. Symlink mode
+// can leave such a link as it is.
 func checkSourceApart(targetPath, sourcePath string, wholeFolder bool) error {
 	info, err := os.Lstat(targetPath)
-	if err != nil || utils.IsLinkMode(targetPath, info.Mode()) {
+	if err != nil {
 		return nil // nothing to lose; the sync reports any other error itself
+	}
+	if utils.IsLinkMode(targetPath, info.Mode()) {
+		if !wholeFolder && goesThrough(sourcePath, targetPath) {
+			return sameFolderError(targetPath, sourcePath)
+		}
+		return nil
 	}
 	if _, err := os.Stat(sourcePath); err != nil {
 		return nil
 	}
 	if utils.SameDir(targetPath, sourcePath) {
-		return fmt.Errorf("target folder %s is the same folder as the source %s: %s", targetPath, sourcePath, apartAdvice)
+		return sameFolderError(targetPath, sourcePath)
 	}
 	if !wholeFolder {
 		return nil
@@ -54,6 +61,36 @@ func checkSourceApart(targetPath, sourcePath string, wholeFolder bool) error {
 		}
 		return nil
 	})
+}
+
+func sameFolderError(targetPath, sourcePath string) error {
+	return fmt.Errorf("target folder %s is the same folder as the source %s: %s", targetPath, sourcePath, apartAdvice)
+}
+
+// goesThrough reports whether path is link, or a chain of links that leads
+// through it, so that removing link cuts path off from its files.
+func goesThrough(path, link string) bool {
+	linkInfo, err := os.Lstat(link)
+	if err != nil {
+		return false
+	}
+	for range 40 { // links can form a loop
+		path = filepath.Clean(path) // Lstat follows a link that ends in a slash
+		info, err := os.Lstat(path)
+		if err != nil {
+			return false
+		}
+		if os.SameFile(info, linkInfo) {
+			return true
+		}
+		if !utils.IsLinkMode(path, info.Mode()) {
+			return false
+		}
+		if path, err = utils.ResolveLinkTarget(path); err != nil {
+			return false
+		}
+	}
+	return false
 }
 
 // HoldsSource reports whether the target entry is the source entry itself or a

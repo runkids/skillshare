@@ -46,6 +46,16 @@ targets:
 
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "claude")
+	result.AssertOutputContains(t, "local-skill")
+	result.AssertOutputContains(t, "skillshare collect")
+
+	if err := os.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), []byte("local-*\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result = sb.RunCLI("diff")
+	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "local-skill")
+	result.AssertOutputNotContains(t, "skillshare collect")
 }
 
 func TestDiff_TargetWithoutSkills_DoesNotSuggestTargetAdd(t *testing.T) {

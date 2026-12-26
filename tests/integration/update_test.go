@@ -184,6 +184,43 @@ func TestUpdate_Group_SkipsLocal(t *testing.T) {
 	result.AssertOutputNotContains(t, "local-only")
 }
 
+// Both walks must pass the full path when looking up a candidate installation.
+func TestUpdate_PreservesAuthoredSkillWithRootInstall(t *testing.T) {
+	for _, scope := range []string{"project-group", "global-all"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Vendor\n")
+			files := map[string]string{"SKILL.md": header + "Authored\n"}
+			var authored string
+			if scope == "project-group" {
+				project := sb.SetupProjectDir("claude")
+				authored = sb.CreateProjectSkill(project, "team/guide", files)
+				sb.RunCLIInDir(project, "install", vendor, "-p").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+				result := sb.RunCLIInDir(project, "update", "--group", "team", "-p", "--json")
+				result.AssertExitCode(t, 1)
+				result.AssertOutputContains(t, "no valid skills to update")
+			} else {
+				setupGlobalConfig(sb)
+				authored = sb.CreateNestedSkill("team/guide", files)
+				sb.RunCLI("install", vendor, "-g").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+				sb.RunCLI("update", "--all", "-g").AssertSuccess(t)
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, "guide", "SKILL.md")); got != header+"Revised\n" {
+					t.Errorf("root guide did not update: %q", got)
+				}
+			}
+			if got := sb.ReadFile(filepath.Join(authored, "SKILL.md")); got != files["SKILL.md"] {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+		})
+	}
+}
+
 func TestUpdateAll_SymlinkedSourcePreservesMetadataKeys(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -1298,5 +1335,59 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	out := runUpdateAllAuditJSON(t, sb)
 	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "skipped" || out.Items[0].Error == "" {
 		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
+	}
+}
+
+func legacyGroupedScope(sb *testutil.Sandbox, scope string) (string, string, string) {
+	dir, source, flag := sb.Root, sb.SourcePath, "-g"
+	if strings.HasPrefix(scope, "project") {
+		dir = sb.SetupProjectDir("claude")
+		source, flag = filepath.Join(dir, ".skillshare", "skills"), "-p"
+	} else {
+		setupGlobalConfig(sb)
+	}
+	return dir, source, flag
+}
+
+func writeLegacyGroupedGuide(t *testing.T, source, vendor string) {
+	t.Helper()
+	store := install.NewMetadataStore()
+	store.Set("guide", &install.MetadataEntry{Source: vendor, Group: "team"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdate_LegacyGroupedInstall(t *testing.T) {
+	for _, scope := range []string{"global", "project", "global-reconcile", "project-reconcile"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, source, flag := legacyGroupedScope(sb, scope)
+			const header = "---\nname: guide\ndescription: Write notes\n---\n"
+			vendor := filepath.Join(sb.Root, "vendor", "guide")
+			root := filepath.Join(source, "guide", "SKILL.md")
+			nested := filepath.Join(source, "team", "guide", "SKILL.md")
+			sb.WriteFile(filepath.Join(vendor, "SKILL.md"), header+"Revised\n")
+			sb.WriteFile(root, header+"Authored\n")
+			sb.WriteFile(nested, header+"Old\n")
+			if strings.HasSuffix(scope, "-reconcile") {
+				writeLegacyGroupedGuide(t, source, vendor)
+				other := filepath.Join(sb.Root, "vendor", "other")
+				sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\ndescription: Other skill\n---\n")
+				sb.RunCLIInDir(dir, "install", other, flag).AssertSuccess(t)
+			} else {
+				sb.WriteFile(filepath.Join(source, "registry.yaml"),
+					"skills:\n  - name: guide\n    source: "+vendor+"\n    group: team\n")
+			}
+
+			sb.RunCLIInDir(dir, "update", "--all", flag).AssertSuccess(t)
+			if got := sb.ReadFile(root); got != header+"Authored\n" {
+				t.Errorf("update overwrote authored guide: %q", got)
+			}
+			if got := sb.ReadFile(nested); got != header+"Revised\n" {
+				t.Errorf("team/guide did not update: %q", got)
+			}
+		})
 	}
 }
