@@ -48,8 +48,9 @@ func TestDoctorAndBrief(t *testing.T) {
 	if _, err = Brief(root, "", "", 3, false); err == nil {
 		t.Fatal("oversized pins")
 	}
-	if _, err = Brief(root, "", "", 100, true); err == nil {
-		t.Fatal("global handoffs")
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if _, err = Brief(root, "", "", 100, true); err != nil {
+		t.Fatal(err)
 	}
 	save("INDEX.md", "[old](old.md) [missing](gone.md)")
 	b, err = Brief(root, "", "missing", 200, false)

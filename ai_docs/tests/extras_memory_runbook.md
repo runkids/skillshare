@@ -73,8 +73,8 @@ Expected:
 - exit_code: 0
 - jq: .root | endswith("/memory-project/notes")
 - jq: .instructions | contains("INDEX.md")
-- jq: .instructions | contains("skillshare extras memory doctor -p")
-- jq: .instructions | contains("skillshare extras memory handoff -p")
+- jq: .instructions | contains("skillshare extras memory recall")
+- jq: .instructions | contains("skillshare extras memory handoff") and contains("`-p`") and contains("`-g`")
 - jq: .instructions | contains("Update these notes only when the user requests it.")
 
 ### 4. Exclude hidden state and links; reject traversal
@@ -175,7 +175,64 @@ Expected:
 - jq: .handoffs == []
 - jq: .invalid == []
 
+### 9. Keep global work separate from a project with the same task ID
+
+```bash
+set -eu
+memory_cli=${MEMORY_CLI:-skillshare}
+mkdir -p "$HOME/local-work/.skillshare"
+cd "$HOME/local-work"
+printf 'targets: []\n' > .skillshare/config.yaml
+"$memory_cli" extras memory init -g >/dev/null
+"$memory_cli" extras memory init -p >/dev/null
+printf 'Project work\n' | "$memory_cli" extras memory handoff shared --from - --apply -p >/dev/null
+printf 'Global work\n' | "$memory_cli" extras memory handoff shared --from - -g --json | jq -e 'has("project") | not' >/dev/null
+"$memory_cli" extras memory handoff -g --json | jq -e '[.handoffs[] | select(.id=="shared" and .project)] | length==1' >/dev/null
+printf 'Global work\n' | "$memory_cli" extras memory handoff shared --from - --apply -g >/dev/null
+"$memory_cli" extras memory brief --handoffs -g --json | jq -e '[.sections[] | select(.kind=="handoff" and .path=="shared")] | length==1' >/dev/null
+version=$("$memory_cli" extras memory resume shared -g --json | jq -er 'select(.content=="Global work\n") | .version')
+claimed=$("$memory_cli" extras memory resume shared -g --claim reviewer --version "$version" --json | jq -er '.version')
+"$memory_cli" extras memory resume shared -g --complete --version "$claimed" >/dev/null
+"$memory_cli" extras memory resume shared -p --json
+```
+
+Expected:
+- exit_code: 0
+- jq: .status == "pending" and .content == "Project work\n" and (.project | endswith("/local-work"))
+
+### 10. Restore a deleted handoff after removing the checkout
+
+```bash
+set -eu
+memory_cli=${MEMORY_CLI:-skillshare}
+export XDG_STATE_HOME="$HOME/private state"
+mkdir -p "$HOME/project with spaces/.skillshare"
+cd "$HOME/project with spaces"
+printf 'targets: []\n' > .skillshare/config.yaml
+"$memory_cli" extras memory init -p >/dev/null
+version=$(printf 'Test restore\n' | "$memory_cli" extras memory handoff release --from - --apply -p --json | jq -er .version)
+if "$memory_cli" extras memory handoff release --delete --apply --version "$version" -p >/dev/null 2>&1; then exit 1; fi
+done_version=$("$memory_cli" extras memory resume release --complete --version "$version" -p --json | jq -er .version)
+"$memory_cli" extras memory handoff --completed -p --json | jq -e '.completed[0].id=="release"' >/dev/null
+path=$("$memory_cli" extras memory handoff release --delete --version "$done_version" -p --json | jq -er .path)
+test -f "$path"
+backup_id=$("$memory_cli" extras memory handoff release --delete --version "$done_version" --apply -p --json | jq -er .backup_id)
+test ! -e "$path"
+"$memory_cli" backup files restore "$path" "$backup_id" -p >/dev/null
+"$memory_cli" extras memory resume release -p --json | jq -e '.status=="completed"' >/dev/null
+"$memory_cli" extras memory handoff release --delete --version "$done_version" --apply -p >/dev/null
+cd "$HOME"
+mv "project with spaces" "renamed checkout"
+test ! -e "$path"
+"$memory_cli" backup files restore "$path" "$backup_id" -g >/dev/null
+"$memory_cli" extras memory handoff --completed -g --json
+```
+
+Expected:
+- exit_code: 0
+- jq: .completed | any(.id == "release" and .status == "completed" and .project_missing and .content == "Test restore\n")
+
 ## Pass Criteria
 
-All eight steps pass. Existing files survive rejected writes and stale deletions, the project index
+All ten steps pass. Existing files survive rejected writes and stale deletions, the project index
 and lessons are preserved, and no native agent memory directory is modified.

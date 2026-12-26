@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"skillshare/internal/config"
+	syncpkg "skillshare/internal/sync"
 	"slices"
 	"strings"
 	"testing"
@@ -22,14 +24,18 @@ func TestHandoffLifecycle(t *testing.T) {
 	if err != nil || preview.Content != req.Content || preview.Status != "pending" || preview.UpdatedAt != "" || preview.Warnings == nil {
 		t.Fatalf("preview: %+v %v", preview, err)
 	}
-	if list, err := ListHandoffs(project); err != nil || list.Root != filepath.Dir(preview.Path) || list.Template == "" ||
-		list.Active == nil || list.Invalid == nil || len(list.Active) != 0 || len(list.Invalid) != 0 {
-		t.Fatalf("active before save: %+v %v", list, err)
+	if list, err := ListHandoffs(project); err != nil || list.Active == nil || list.Invalid == nil || len(list.Active) != 0 || len(list.Invalid) != 0 {
+		t.Fatalf("active before save: %+v %+v %v", list, list.Invalid, err)
 	}
 	if entries, err := os.ReadDir(state); err != nil || len(entries) > 0 {
 		t.Fatalf("preview created files: %v %v", entries, err)
 	}
 	saved, err := UpdateHandoff(project, req)
+	// Only storage assigns the lasting instance and version.
+	if saved.Instance == "" || preview.Version == "" {
+		t.Fatal("missing instance or preview hash")
+	}
+	preview.Instance, preview.Version = saved.Instance, saved.Version
 	preview.UpdatedAt = saved.UpdatedAt
 	if err != nil || !reflect.DeepEqual(saved, preview) || saved.Version == "" || saved.UpdatedAt == "" {
 		t.Fatalf("create: %+v %v", saved, err)
@@ -105,8 +111,9 @@ func TestHandoffListReportsInvalidFiles(t *testing.T) {
 	if err := os.WriteFile(broken, []byte{0xff}, 0600); err != nil {
 		t.Fatal(err)
 	}
-	list, err := ListHandoffs(project)
-	active, invalid := list.Active, list.Invalid
+	overview, err := ListHandoffs(project)
+
+	active, invalid := overview.Active, overview.Invalid
 	if err != nil || len(active) != 1 || active[0].ID != h.ID ||
 		len(invalid) != 1 || invalid[0].Path != broken || invalid[0].Error == "" {
 		t.Fatalf("list: %+v %+v %v", active, invalid, err)
@@ -215,9 +222,8 @@ func TestHandoffCheckoutWarnings(t *testing.T) {
 	}
 	testutil.RunGit(t, project, "checkout", "main")
 	testutil.RunGit(t, project, "commit", "--allow-empty", "-m", "next")
-	list, err := ListHandoffs(project)
-	if got := list.Active; err != nil || len(got) != 1 || got[0].Warning == "" ||
-		got[0].CurrentCommit == h.Commit || !slices.Equal(got[0].Warnings, []string{"commit_mismatch"}) {
+	if got, err := ListHandoffs(project); err != nil || len(got.Active) != 1 || got.Active[0].Warning == "" ||
+		got.Active[0].CurrentCommit == h.Commit || !slices.Equal(got.Active[0].Warnings, []string{"commit_mismatch"}) {
 		t.Fatalf("commit mismatch: %+v %v", got, err)
 	}
 }
@@ -260,5 +266,138 @@ func TestHandoffConcurrentClaim(t *testing.T) {
 	}
 	if wins != 1 {
 		t.Fatalf("expected one successful claim, got %d", wins)
+	}
+}
+
+func TestGlobalHandoffOverview(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	project, other := t.TempDir(), t.TempDir()
+	testutil.RunGit(t, project, "init", "-b", "main")
+	testutil.ConfigureGitUser(t, project)
+	testutil.RunGit(t, project, "commit", "--allow-empty", "-m", "base")
+	t.Chdir(project)
+	req := HandoffRequest{Action: "create", ID: "task", Content: "same body"}
+	global, err := UpdateHandoff("", req)
+	if err != nil || global.Project != "" || global.Commit != "" || global.Branch != "" || global.CurrentBranch != "" {
+		t.Fatalf("%+v %v", global, err)
+	}
+	h, err := UpdateHandoff(project, req)
+	if err != nil || !filepath.IsAbs(h.Project) || h.Commit == "" {
+		t.Fatalf("%+v %v", h, err)
+	}
+	second, err := UpdateHandoff(other, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, project, "checkout", "-b", "next")
+	bad := filepath.Join(filepath.Dir(second.Path), "bad.md")
+	if err := os.WriteFile(bad, []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	overview, err := ListHandoffs("")
+
+	all, invalid := overview.Active, overview.Invalid
+	if err != nil || len(all) != 3 || len(invalid) != 1 || invalid[0].Path != bad {
+		t.Fatalf("%+v %+v %v", all, invalid, err)
+	}
+	for _, task := range all {
+		if task.Project == h.Project {
+			if !slices.Equal(task.Warnings, []string{"branch_mismatch"}) || task.CurrentBranch != "next" {
+				t.Fatal(task)
+			}
+		} else if len(task.Warnings) != 0 || task.CurrentBranch != "" {
+			t.Fatal(task)
+		}
+	}
+	if _, err := UpdateListedHandoff(other+string(filepath.Separator), HandoffRequest{Action: "complete", ID: "task", Version: second.Version}); err == nil {
+		t.Fatal("accepted alias")
+	}
+	if err := os.Rename(other, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	done, err := UpdateListedHandoff(second.Project, HandoffRequest{Action: "complete", ID: "task", Version: second.Version})
+	if err != nil || !done.ProjectMissing || len(done.Warnings) != 0 || done.Status != "completed" {
+		t.Fatalf("%+v %v", done, err)
+	}
+	for _, dir := range []string{"", project} {
+		got, err := ReadHandoff(dir, "task")
+		if err != nil || got.Status != "pending" {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+}
+
+func TestHandoffDeletion(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	project := t.TempDir()
+	create := HandoffRequest{Action: "create", ID: "shared", Content: "review"}
+	update := func(req HandoffRequest) Handoff {
+		t.Helper()
+		h, err := UpdateHandoff(project, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	pending := update(create)
+	remove := HandoffRequest{Action: "delete", ID: pending.ID, Version: pending.Version}
+	if _, err := UpdateHandoff(project, remove); !errors.Is(err, ErrHandoffActive) {
+		t.Fatal(err)
+	}
+	claimed := update(HandoffRequest{Action: "claim", ID: pending.ID, Version: pending.Version, Owner: "dev"})
+	remove.Version = claimed.Version
+	if _, err := UpdateHandoff(project, remove); !errors.Is(err, ErrHandoffActive) {
+		t.Fatal(err)
+	}
+	finish := HandoffRequest{Action: "complete", ID: pending.ID, Version: claimed.Version}
+	done := update(finish)
+	if _, err := UpdateHandoff(project, remove); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	remove.Version = done.Version
+	preview, err := PreviewHandoff(project, remove)
+	if err != nil || !reflect.DeepEqual(done, preview) {
+		t.Fatalf("%+v %v", preview, err)
+	}
+	blocked := filepath.Join(config.StateDir(), "extras")
+	if err := os.WriteFile(blocked, []byte("not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UpdateHandoff(project, remove); err == nil {
+		t.Fatal("deleted without backup")
+	}
+	if got, err := ReadHandoff(project, done.ID); err != nil || got.Version != done.Version {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+	deleted := update(remove)
+	if _, err := os.Stat(done.Path); !os.IsNotExist(err) || deleted.BackupID == "" {
+		t.Fatalf("%+v %v", deleted, err)
+	}
+	if _, err := syncpkg.RestoreFileBackup(done.Path, deleted.BackupID, false); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := ReadHandoff(project, done.ID)
+	if err != nil || restored.Status != "completed" || restored.Version != done.Version {
+		t.Fatalf("%+v %v", restored, err)
+	}
+	if info, err := os.Stat(done.Path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0 {
+		t.Fatalf("restored permissions %v %v", info, err)
+	}
+	if got := update(remove); got.BackupID != deleted.BackupID {
+		t.Fatal("deduplicated backup ID lost")
+	}
+	replacement := update(create)
+	if _, err := UpdateHandoff(project, HandoffRequest{Action: "claim", ID: pending.ID, Version: pending.Version, Owner: "dev"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale claim after ID reuse: %v", err)
+	}
+	claimed = update(HandoffRequest{Action: "claim", ID: pending.ID, Version: replacement.Version, Owner: "dev"})
+	finish.Version = claimed.Version
+	update(finish)
+	if _, err := UpdateHandoff(project, remove); !errors.Is(err, ErrConflict) {
+		t.Fatalf("old delete applied after ID reuse: %v", err)
 	}
 }

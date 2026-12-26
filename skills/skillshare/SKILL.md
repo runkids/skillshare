@@ -39,7 +39,11 @@ Check `skillshare <command> --help` if the installed version differs from these 
 - Shared memory notes live in the `memory` extra. Use `extras memory` to manage Markdown
   notes and reading guidance; nested paths such as `wiki/architecture.md` are supported.
   Use `recall` for passages, `brief` for bounded context and `doctor` for read-only checks.
-  Project-only `handoff` and `resume` keep unfinished work local to a checkout.
+  For handoffs use `-p` in the project root or `-g` for work outside one project.
+  For the latest, list `skillshare extras memory handoff -p --json` (or `-g` and
+  exclude entries with `project`), compare `updated_at` and read `resume <id>`
+  in the same scope. Explain the next step before acting.
+  Preview deletion of completed handoffs with `--delete --version <hash>`. Apply only with approval.
   Read [extras.md](references/extras.md) for scope, version checks, and agent setup.
   For a session retrospective or Dreaming across saved notes, read
   [memory-review.md](references/memory-review.md). The host agent performs the review;

@@ -759,8 +759,8 @@ _skillshare() {
                             else
                                 case ${words[2]} in
                                     recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]') ;;
-                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include project handoffs]') ;;
-                                    handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Save handoff]') ;;
+                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]') ;;
+                                    handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Apply creation or deletion]' '--completed[List completed handoffs]' '--delete[Delete a completed handoff]' '--version[Last read hash]:hash:') ;;
                                     resume) extras_sub_flags=('--claim[Claim task]:owner:' '--complete[Complete task]' '--version[Last read hash]:hash:') ;;
                                     list) extras_sub_flags=('--search[Search names and content]:text:') ;;
                                     delete) extras_sub_flags=('--version[Last read hash]:hash:') ;;

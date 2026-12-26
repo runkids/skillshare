@@ -54,23 +54,25 @@ extra source resolution. Initialization preserves notes and creates missing
 `INDEX.md`/`LEARNED.md`; the source-only extra requires no targets. Dashboard
 initialization requires both readable starters and the configured extra; note
 creation repairs missing starters before using the refreshed index. Unsupported
-notes remain listed and do not block valid notes. Explicit dashboard index actions
-append at EOF with version checks/backups; failed linking preserves a created
-note. Broken links are reported without rewriting user-owned index sections.
+notes remain listed and do not block valid notes. `PlanIndexLink` previews the exact append. Applying checks the index
+version and optional preview token, backs up the file and preserves a created
+note if linking fails. Broken links are reported without rewriting user-owned index sections.
 The CLI and `handler_memory_tools.go` share request-scoped operations in
 `internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
 whole-note replacement chains, and discards bodies after each visitor. Recall
 ranks Markdown passages. Brief reuses that scan for ranked excerpts and current
-index links, reserving space for pinned guidance first. Doctor groups normalized
+index links, reserving space for pinned guidance first. Brief sections
+report inclusion and character counts. Repeated `exclude` keys skip optional
+entries without counting them as budget omissions. Doctor groups normalized
 paragraphs by digest and reports index and replacement problems without writes.
 Evaluation uses synthetic Go fixtures. The browser list adds `superseded_by`
 without changing the legacy CLI list or the metadata-only recent scan.
 
-Project handoffs live outside the note store in local project state, keyed by
-the canonical checkout path. Preview and resume are reads. Creation, claim and
-completion serialize the version check and atomic write under a local file lock.
-The lock covers cooperating processes on one machine. Exporting a snapshot
-does not transfer the working tree or coordinate ownership across copies.
+Local handoffs use global or canonical checkout keys. Only the global list
+aggregates projects. Updates match stored paths even after checkout removal.
+Preview and resume are reads. Mutations and restores share a local file lock.
+Deletion requires a completed task, current version and verified backup.
+Reused IDs have new versions. Exports carry neither working trees nor shared ownership.
 Keep snapshot bodies and owner names out of operation logs.
 
 Prepared writes and deletions recheck the version after backup immediately before
@@ -82,12 +84,11 @@ recently modified readable non-starter notes and links to the existing Memory
 browser; its summary uses the unfiltered notes even while searching.
 The dashboard uses `/api/extras/memory/recent`: it counts entries from metadata
 and reads at most the two starters and four recent candidates. The full list and
-content APIs remain available to the Memory browser. Preview expansion is a
-browser preference shared across notes; collapsed previews allow 360 px.
+content APIs remain available to the Memory browser. More actions switches between source and preview.
 
 `memory.Instructions` generates CLI and dashboard guidance for both modes.
-It keeps the initial index read, scopes brief, recall and doctor to the selected
-source, and describes handoffs only for projects. Agents can read Markdown
+It keeps the initial index read, scopes recall and explains both handoff scopes.
+Brief and doctor are optional. Agents can read Markdown
 directly without CLI access. Existing blocks go through the normal review flow.
 
 `handler_memory_guidance.go` only resolves existing target read chains and
@@ -103,7 +104,13 @@ after backup. A later conflict preserves that file and reports
 `memory_guidance_stale` in the partial result alongside applied paths.
 New guidance files use exclusive creation; a competing creator also produces
 `memory_guidance_stale` without overwriting its file.
-It preserves other content, assignments, and connection modes.
+One plan can add, update and remove intact scoped blocks. Removal leaves
+empty files in place and preserves unrelated content and assignments.
+Assignment, mode changes and selective sync preview the same sync dry runs.
+Tokens bind reviewed content, targets and resolved paths. Sync resolves every target name
+sharing a path and writes that path once. Import
+conversions record the moved text so restore can keep later local edits.
+Embedded copies and local lines are checked separately to track guidance ownership.
 Each block records its update mode (`passive`, the default and unmarked, or
 `active`) in its begin marker, and status is checked against that mode's text.
 Plan and apply take a mode per target; a target left out keeps its block's mode.
@@ -118,9 +125,9 @@ cap, and known character limits are review warnings. Guidance paths inside a pro
 external sources remain absolute. GET reports file-based configuration state,
 never agent reads. Fresh-session read events provide manual verification only.
 
-Memory tools copy a three-step cross-session trial (save, read, cleanup), a
-session retrospective, and a Dreaming prompt for the current source. Dashboard and Memory
-share the same dialog; the recent endpoint includes the resolved source root
+Memory tools offer a selectable brief, a manual save/read/cleanup check,
+retrospective and Dreaming prompts, guidance copy and refresh.
+The dashboard links to Memory. The recent endpoint includes the source root
 without extra note reads. Retrospectives review available session evidence
 for durable lessons and separate memory proposals from project-check advice.
 Dreaming can synthesize saved lessons with multi-session provenance; no private
@@ -143,8 +150,7 @@ backed-up replacement. History/restore links filter Backup Files by absolute
 note path, and a requested path without backups shows an empty state.
 Windows history links compare normalized separators while backup API calls retain
 the native path; POSIX names retain literal backslashes. Project
-backup scope includes its configured memory source even outside the repository;
-without a configured memory extra, external backup access remains denied.
+backup scope includes its configured memory source and its own handoff store.
 Backup handlers hold the configuration lock from scope validation through reads
 or restore writes, so removing a memory extra cannot invalidate an active check.
 Initialization failures, including partial file creation, are logged.

@@ -834,8 +834,10 @@ export extern "skillshare extras memory" [
     --include-superseded     # recall: include old decisions
     --query: string          # brief: search terms
     --budget: int            # brief: character budget
-    --handoffs               # brief: include project handoffs
-    --apply                  # handoff: save the snapshot
+    --handoffs               # brief: include local handoffs
+    --apply                  # handoff: apply creation or deletion
+    --completed              # handoff: list completed snapshots
+    --delete                 # handoff: delete a completed snapshot
     --claim: string          # resume: claim task for owner
     --complete               # resume: complete task
     --json                   # JSON output

@@ -1056,14 +1056,6 @@
     "note": "List extra backup names"
   },
   {
-    "file": "internal/sync/file_backups.go",
-    "function": "ListFileBackups",
-    "callee": "os.ReadDir",
-    "root": "fileBackupsRoot()",
-    "reason": "backup",
-    "note": "List file backup storage"
-  },
-  {
     "file": "internal/sync/leaked.go",
     "function": "LeakedSkills",
     "callee": "os.ReadDir",

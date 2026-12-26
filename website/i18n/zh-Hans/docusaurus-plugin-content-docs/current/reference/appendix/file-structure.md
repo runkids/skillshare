@@ -53,6 +53,12 @@ skillshare 的目录布局与文件位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 按范围分开的本地交接
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 原始文件和还原点
+├── hooks/                   # Hook 状态和锁
+├── bundles/                 # 按配置区分的捆绑包状态
 ├── projects/                # 本机项目注册及锁
 │   ├── <config-identity>.yaml # 本机项目注册表
 │   └── <config-identity>.lock # 串行化项目修改
@@ -84,6 +90,8 @@ skillshare 的目录布局与文件位置。
 ```
 
 Windows 上的项目注册及锁默认存放在 `%LOCALAPPDATA%\skillshare\state\projects\`。显式设置 `XDG_STATE_HOME` 后，所有平台均使用 `$XDG_STATE_HOME/skillshare/projects/`。请将此目录保留在本机；参见[本机与共享注册](../commands/project.md#local-registrations)。
+
+未设置 `XDG_STATE_HOME` 时，Windows 默认将交接存放在 `%LOCALAPPDATA%\skillshare\state\handoffs\`。
 
 ---
 

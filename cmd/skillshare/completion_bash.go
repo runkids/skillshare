@@ -265,7 +265,7 @@ _skillshare() {
                             case "${words[3]}" in
                                 recall) memory_flags="${memory_flags} --limit --include-superseded" ;;
                                 brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
-                                handoff) memory_flags="${memory_flags} --from --apply" ;;
+                                handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
                                 resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;

@@ -144,17 +144,21 @@ func TestInstructionsMemoryTools(t *testing.T) {
 		for flag, project := range map[string]string{"-g": "", "-p": "/repo"} {
 			got := Instructions("/repo/notes", project, mode)
 			for _, want := range []string{
-				"Read `INDEX.md` at the start", "skillshare extras memory brief --query \"keywords\" " + flag,
-				"skillshare extras memory recall \"keywords\" " + flag, "skillshare extras memory doctor " + flag,
-				"Superseded by", "## Pinned", "unavailable",
+				"Read `INDEX.md` at the start", "skillshare extras memory recall \"keywords\" " + flag,
+				"Read a project's handoff with `-p` from that project's folder.", "`-g`",
+				"Never invent a date or source.", "only after the write succeeded.",
+				"Superseded by", "unavailable", "Never record secrets", "save, claim, complete or delete only with the user's approval",
 			} {
 				if !strings.Contains(got, want) {
 					t.Errorf("%s %s missing %q", mode, flag, want)
 				}
 			}
-			for _, cmd := range []string{"handoff", "resume"} {
-				if strings.Contains(got, "skillshare extras memory "+cmd) != (project != "") {
-					t.Errorf("%s %s wrong scope for %s", mode, flag, cmd)
+			if strings.Contains(got, "memory brief") || strings.Contains(got, "memory doctor") {
+				t.Error("optional workflows in startup guidance")
+			}
+			for _, cmd := range []string{"handoff", "resume <id>"} {
+				if !strings.Contains(got, "skillshare extras memory "+cmd) {
+					t.Errorf("%s %s missing command %s", mode, flag, cmd)
 				}
 			}
 		}

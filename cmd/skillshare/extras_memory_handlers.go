@@ -23,9 +23,6 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		return err
 	}
 	mode = resolveAutoMode(mode, cwd)
-	if mode != modeProject && (opts.command == "handoff" || opts.command == "resume" || opts.handoffs) {
-		return fmt.Errorf("handoffs require project mode (-p)")
-	}
 	var root, cfgPath, projectRoot string
 	var extras []config.ExtraConfig
 	var initialize func() error

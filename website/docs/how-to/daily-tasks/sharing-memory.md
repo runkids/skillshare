@@ -21,21 +21,9 @@ home under `/tmp/skillshare-memory-docs`; the fresh setup screenshots use
 
 ## 1. Create memory
 
-After creating memory in **Extras → Memory**, the **Dashboard → Memory** section
-shows up to four recently updated readable notes. Click a note
-to open it directly in **Extras → Memory**. Update times come from the note's
-file modification time, including edits made outside Skillshare; they do not
-indicate agent activity. Untouched starter notes are shown separately from
-recent updates. The Memory tab also shows the note count and latest update,
-and each edited note shows its own update time.
-The dashboard hides this section when no memory extra is configured.
-Existing notes remain visible if a starter file is missing. **Create memory**
-restores missing starters without replacing existing notes.
-The dashboard counts files from metadata and reads only the starters and up to
-four recent candidates. In the Memory browser, **Expand/Collapse** is remembered
-in this browser across notes and page reloads; collapsed previews allow 360 px.
+**Dashboard → Memory** shows setup status and up to four recently updated readable notes. Select a note to open it in **Extras → Memory**. Times reflect file edits, including external changes. If starter files are missing, **Create memory** restores them without replacing existing notes.
 
-Open **Extras → Memory** and click **Create memory**.
+Open **Extras → Memory → Create memory**. To start with notes alone, choose **Create the folder only**. To connect targets now, select them, choose when to save notes, open **Show the files it changes**, then confirm with **Create and change N files**.
 
 ![English Memory tab before initialization](/img/memory-empty-demo.png)
 
@@ -51,8 +39,7 @@ read this source directly; you do not need to sync copies of the notes to them.
 
 ## 2. Connect your tools
 
-In **Use with agents**, click **Connect to agents**. Select the tools you want,
-choose an update mode for each, then click **Review changes**.
+Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`).
 
 - `passive` (the default): the agent reads the notes and updates them only when
   you ask.
@@ -63,13 +50,11 @@ choose an update mode for each, then click **Review changes**.
   what it saved.
 
 Tools that read the same file share one block, so switching one switches them all.
-To change the mode of a configured tool, open **Connect to agents** again and
-switch it; the change goes through the same review.
+Use **Settings** to change modes or **Remove guidance** to disconnect a shared group.
 
 ![English connection dialog showing the instruction-file changes for review](/img/memory-connect-demo.png)
 
-Review each file's diff (removed lines marked `−`, added lines `+`), then click **Apply
-changes**. Skillshare adds a managed reading-guidance block to an existing
+Review each file’s changes and click **Change N files**. Skillshare adds a managed reading-guidance block to an existing
 instruction file or the shared source that the tool already reads. If there is no
 file yet, it can create one. The block has scope and content-hash markers; all
 other content, existing assignments, and connection modes are preserved. Existing
@@ -78,19 +63,11 @@ the review warns you about these tools and any known character limits.
 
 ![English Memory tab showing configured tools](/img/memory-connected-demo.png)
 
-**Configured** means the current guidance is present in the tool's reading chain.
-It does not mean the agent has read it. **Not configured**, **Outdated**, and
-**Needs attention** describe the instruction files, not agent activity. An intact
-outdated block can be updated through another review; modified or malformed
-blocks are preserved for manual repair. A tool that reads blocks of both modes
-from different files also needs attention: set the tools on those files to one
-mode. A tool that reads blocks from several files cannot switch modes until you
-remove the extra block. Unsynced shared instructions must be
-synced first. Unreadable instruction files are skipped. If files
-change after review, review again before applying.
+Follow **Reading path** from the target’s instruction file through any shared file to `INDEX.md`. The agent opens linked notes as needed.
 
-Use **Open AGENTS.md** to inspect or repair instructions. There is no new CLI
-connection command; the connection review is a dashboard workflow.
+The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks for manual repair. If a file changes after preview, review it again.
+
+If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
 
 ## 3. Add and index a note
 
@@ -103,15 +80,13 @@ from INDEX.md** checked, then click **Create**. This checkbox is shown when
 Skillshare creates missing subfolders and appends a relative Markdown link at the
 end of `INDEX.md`. The index update checks its version and backs up changes. If
 linking fails, the note remains created and a warning explains the partial
-result. Select an unindexed note and click **Add to INDEX** to retry. You can also
-edit index links yourself. Keep the index short. Select **N items to check**
-in the summary to open **Memory check** and find broken links. Repair them manually.
+result.
 
 Notes must be UTF-8 `.md` files no larger than 1 MiB. Unsupported notes stay listed
 with an **Unsupported file** label; other valid notes remain usable. Hidden
 files, hidden folders, and symbolic links inside the source are excluded.
 
-Select your note, click **Edit**, add the following content, and **Save**:
+The new note opens for editing. Enter the following text and select **Save**.
 
 ```markdown
 # Architecture decisions
@@ -129,13 +104,11 @@ Update notes when the user asks you to remember a decision.
 
 ![English saved note in Markdown preview](/img/memory-note-demo.png)
 
-The tree supports nested folders and has the search box on top, with a **Refresh** button
-next to it that reloads the list and the open note after an agent writes from outside the dashboard. The note pane
-switches between **Preview** and **Source**, and a long note opens collapsed until
-you click **Show all**. Next to the note's name are **Edit** and the **More actions**
-menu with **Copy file path**, **History**, **Move or rename**, and **Delete note**.
-**Use with agents** sits under the note. Relative links to existing notes open them
-in this viewer.
+If the note is still unindexed after saving, choose **Add it**, check the proposed link, then confirm with **Add to INDEX.md**. Keep the index short.
+
+Choose **N items to check** to open **Memory check**. For a broken link, review any suggested replacement or removal and choose **Fix this**. Edit the Markdown yourself if no suggestion fits.
+
+The tree lists titles in nested folders. After an external edit, choose **Memory tools → Refresh**. Open **More actions** beside **Edit** to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
 
 ![English two-pane Memory browser with wiki expanded](/img/memory-tree-demo.png)
 
@@ -146,10 +119,9 @@ with file paths and line numbers. The tree keeps all notes and collapses on
 narrow screens. Select a passage or a note in the tree to open it and clear
 the search. Turn on **Include superseded notes** to search older decisions.
 
-Open **Task brief** in **Memory tools** to preview and copy a bounded summary.
-In project mode, choose **New handoff** under **Handoffs**. Review the snapshot
-and destination before saving. Use **Copy resume command** to read it in another
-session, **Claim** to take ownership, and **Mark complete** to close it.
+Open **Memory tools → Notes for a new conversation**. Enter a task, choose which passages to include, and check the length before copying the summary.
+
+For unfinished work, choose **Handoffs → New handoff** in global or project mode. Check the snapshot and destination before saving. Choose **Copy for an agent** and paste the result into a new conversation. When the work is done, choose **Close handoff**. To claim a handoff, use `resume --claim` in the CLI.
 
 ![English search returning a nested note](/img/memory-search-demo.png)
 
@@ -166,25 +138,25 @@ up the saved content; another intervening change causes another conflict.
 and restore a saved version there, then reload Memory. The same page can restore
 a deleted note.
 
-![English Backup Files restore preview for wiki/workflow-check.md](/img/memory-restore-demo.png)
+![Backup restore dialog comparing wiki/workflow-check.md with the current version](/img/memory-restore-demo.png)
 
 ## Try and organize memory
 
-In **Use with agents → Memory tools**, choose **Try across sessions**:
+Connect at least one target, then choose **Memory tools → Check that they can read**.
 
 1. Copy the first prompt into the current conversation. It asks the agent to add a temporary `memory-check` line to this source's `INDEX.md`, preserving other content.
 2. Open a fresh conversation, in the same or another connected tool, and copy the second prompt. It contains the source path but not the verification value. Check the actual file read event, full path, and returned value against step 1.
 3. Copy the cleanup prompt to remove only that test line. The dialog keeps the test value across reopening and page reloads in this browser tab. If browser storage is unavailable, keep the page open until cleanup is done.
 
-These buttons copy prompts; Skillshare does not run the agent or label the trial as passed. An explicit read verifies retrieval, not automatic native loading.
+Compare the response yourself. Skillshare copies prompts and relies on your assessment. The test checks an explicit read and cannot establish automatic loading.
 
-Choose **Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
+Choose **Memory tools → Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
 
-The same **Memory tools** dialog also opens from the dashboard Memory section. Paste the organization prompt into the conversation you want to review. It uses the current conversation, available tool results and only session logs you provide to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review.
+Paste the organization prompt into the conversation you want to review. It uses the current conversation, available tool results and only session logs you provide to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review.
 
 Choose **Dream** to compare saved notes and lessons across sessions, find recurring patterns, and propose duplicate, stale, contradictory, or broken-link cleanup. Saved notes with multi-session provenance are enough; raw transcripts are optional. Missing evidence limits the conclusions and must be reported. Inspired by [Agent Memory Repo](https://cognition.com/agent-memory-repo), this workflow keeps execution in your host agent.
 
-All three tabs are inline. Full prompts are collapsed by default; **View full prompt** opens them. **Copy for agent** copies the complete prompt, including the source path and project/shared scope. With the updated built-in Skillshare skill installed in your host, you can instead ask it to review this session or dream over the selected notes directly. The skill checks the resolved source, proposes exact paths and edits for approval, and uses versioned writes and backups. It needs no new journal or mandatory transcript archive; host-scheduled reviews return proposals only.
+Full prompts are collapsed by default; **View full prompt** opens them. **Copy for agent** copies the complete prompt, including the source path and project/shared scope. With the updated built-in Skillshare skill installed in your host, you can instead ask it to review this session or dream over the selected notes directly. The skill checks the resolved source, proposes exact paths and edits for approval, and uses versioned writes and backups. It needs no new journal or mandatory transcript archive; host-scheduled reviews return proposals only.
 
 Memory tools remain disabled until the source scope is confirmed; project mode also needs the project directory. Both review prompts require version-checked Skillshare CLI writes with backups and stop on a source mismatch, unavailable CLI, or conflict.
 
@@ -192,9 +164,9 @@ Updated reading guidance suggests a useful retrospective or Dreaming opportunity
 
 Both update modes now request the date, reason, and available source or evidence for decisions and lessons, plus a one-line report of the saved content, project/shared scope, and file path after a successful write. For example: “Saved: run this project's tests in the devcontainer. Project memory: testing.md.” Use ordinary Markdown; no metadata schema is required. The editor shows the same provenance hint.
 
-Existing tools receive the updated guidance through **Connect to agents → Review changes → Apply changes**; when blocks are outdated, **Update to latest** opens the same review with every outdated tool already selected. Outdated intact blocks can be reviewed; modified blocks remain preserved. Skillshare does not silently update connected tools or existing notes.
+Choose **Update** for one outdated group or **Update all** for all outdated guidance. Review the changes before confirming. Skillshare preserves manually edited blocks and existing notes.
 
-Updated guidance keeps the initial `INDEX.md` read because a task brief can omit inline notes. It asks agents to use `brief` at task start, `recall` for past decisions or before writing, and `doctor` before a requested Dreaming review. Project guidance also explains handoffs on request. If the CLI is unavailable, disallowed, points elsewhere or fails, agents search the Markdown directly.
+Read `INDEX.md` first. The guidance suggests `recall` for relevant passages and a direct Markdown search if the CLI is unavailable or fails. Use `brief` for a bounded summary and `doctor` for checks when needed. Neither runs automatically.
 
 To save a lesson, ask the agent to update `LEARNED.md` with its context,
 conclusion, and evidence. Both modes read `INDEX.md` at the start of each task. Notes are user-owned:
@@ -226,11 +198,9 @@ review guidance after moving an absolute source or changing its location.
 
 ## Advanced fallback: copy guidance yourself
 
-Open **Copy guidance**, choose `passive` or `active`, and paste the copied block
-into an instruction file your agent reads. **Open AGENTS.md** provides the existing
-instruction editor.
+**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 
-![English Copy guidance preview](/img/memory-guidance-demo.png)
+![Memory tools menu with Copy guidance](/img/memory-guidance-demo.png)
 
 You can instead create shared instructions in **Extras → AGENTS.md** and connect
 them through that page's existing workflow. Review its connection modes and
@@ -255,6 +225,8 @@ Check the reported lines before acting. The briefing keeps pinned entries intact
 
 Before switching agents, prepare a private `task.md` outside synced folders. Include the goal, completed work, failed attempts, next step and checks still needed. Preview the text and destination before saving.
 
+Use `-p` in the project root for project work. For work outside one project, use `-g` instead. `handoff -g` lists all active tasks on this machine, including each project’s checkout path. `resume <id> -g` and `brief --handoffs -g` use global tasks only. IDs can repeat across scopes.
+
 ```bash
 skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
 skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
@@ -276,7 +248,13 @@ version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version'
 skillshare extras memory resume build-fix --complete --version "$version" -p
 ```
 
-Handoffs stay on this machine and belong to this project checkout. To export the body, explicitly redirect `skillshare extras memory resume build-fix -p` to a private file. Remove secrets and sensitive paths before sharing. Copies have independent states and carry no uncommitted changes.
+Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Backup → Files**. To export the body, explicitly redirect `skillshare extras memory resume build-fix -p` to a private file. Remove secrets and sensitive paths before sharing. Copies have independent states and carry no uncommitted changes.
+
+Use `handoff --completed` to list closed tasks. Read the current `version`, preview with `handoff <id> --delete --version <hash>` and add `--apply` to back up and delete it. Only completed tasks can be deleted. JSON returns `path` and `backup_id`. Use the backup ID for restore, even when the project folder is gone.
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
 
 ## CLI alternative
 
@@ -310,16 +288,15 @@ Backup Files** to view history at the old path. Restoring there recreates the ol
 note and leaves the moved note in place.
 
 Markdown links are not updated automatically, including links inside the moved
-note. Open **Memory check** from the summary to find broken index links.
-Repair `INDEX.md` and other relative links yourself. Keep `INDEX.md` at the source root because the
+note. Check suggested repairs in **Memory check** and edit any remaining links yourself.
+Keep `INDEX.md` at the source root because the
 agent reading guidance points to it.
 
 ## Delete a note
 
-Choose **Delete note** from **More actions** or in the editor and confirm the filename. Unsaved
+Choose **More actions → Delete note** and confirm the filename. Unsaved
 edits are discarded. Skillshare checks the saved version and backs it up before
-deleting only that note; its folder and other notes remain. Update stale
-`INDEX.md` links yourself. After deletion, **Restore in Backup Files** opens the filtered history.
+deleting only that note. Its folder and other notes remain. Check stale links in **Memory check**. After deletion, **Restore in Backup Files** opens the filtered history.
 
 ![English Delete note confirmation](/img/memory-delete-demo.png)
 

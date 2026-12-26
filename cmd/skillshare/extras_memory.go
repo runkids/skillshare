@@ -15,6 +15,7 @@ type memoryOptions struct {
 	query, claim                                 string
 	limit, budget                                int
 	includeSuperseded, handoffs, apply, complete bool
+	completed, deleteHandoff                     bool
 }
 
 func memoryTextOutput(args []string) bool {
@@ -50,7 +51,7 @@ func cmdExtrasMemory(args []string) error {
 		"--search": "list", "--update-mode": "instructions",
 		"--limit": "recall", "--include-superseded": "recall",
 		"--query": "brief", "--budget": "brief", "--handoffs": "brief",
-		"--apply": "handoff", "--claim": "resume", "--complete": "resume",
+		"--apply": "handoff", "--completed": "handoff", "--delete": "handoff", "--claim": "resume", "--complete": "resume",
 	}
 	for i := 1; i < len(rest); i++ {
 		if command := allowed[rest[i]]; command != "" && command != opts.command {
@@ -69,6 +70,10 @@ func cmdExtrasMemory(args []string) error {
 			opts.includeSuperseded = true
 		case "--handoffs":
 			opts.handoffs = true
+		case "--delete":
+			opts.deleteHandoff = true
+		case "--completed":
+			opts.completed = true
 		case "--apply":
 			opts.apply = true
 		case "--complete":
@@ -123,6 +128,15 @@ func cmdExtrasMemory(args []string) error {
 			return fmt.Errorf("recall requires a search query and no write options")
 		}
 	case "handoff":
+		if opts.deleteHandoff {
+			if opts.completed || opts.from != "" || opts.path == "" || opts.version == "" {
+				return fmt.Errorf("use handoff <id> --delete --version <hash> [--apply]")
+			}
+			break
+		}
+		if opts.completed && opts.path != "" {
+			return fmt.Errorf("--completed only lists handoffs")
+		}
 		if opts.version != "" || (opts.path == "") != (opts.from == "") || opts.apply && opts.path == "" {
 			return fmt.Errorf("use handoff to list tasks or handoff <id> --from <file|-> [--apply]")
 		}
@@ -163,11 +177,14 @@ func printMemoryHelp() {
 			{"", "Rank passages (1–50, default 5). Use -- before a query starting with a dash."},
 			{"doctor", "Check the index and notes without changing them"},
 			{"brief [--query <text>] [--budget <n>] [--handoffs]", ""},
-			{"", "Prepare context (1–20000 characters, default 2000). Handoffs require project mode."},
-			{"handoff [<id> --from <file|-> [--apply]]", ""},
-			{"", "List active project tasks or preview a local handoff. Use --apply to save."},
+			{"", "Prepare context (1–20000 characters, default 2000). Include active handoffs from this scope."},
+			{"handoff [--completed]", "List active or completed tasks (-g includes projects)."},
+			{"handoff <id> --delete --version <hash> [--apply]", ""},
+			{"", "Preview deleting a completed task. --apply backs it up and frees its ID."},
+			{"handoff <id> --from <file|-> [--apply]", ""},
+			{"", "Preview a local handoff. Use --apply to save."},
 			{"resume <id> [--claim <owner> | --complete] [--version <hash>]", ""},
-			{"", "Read a project snapshot. Claiming or completing requires its version."},
+			{"", "Read a snapshot in the selected scope. Claiming or completing requires its version."},
 			{"show <note.md>", "Read a note; --json includes its version"},
 			{"write <note.md> --from <file|-> [--version <hash>]", ""},
 			{"", "Create a note or update the last read version"},

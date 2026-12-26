@@ -1,8 +1,10 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -81,15 +83,12 @@ func (s *Server) handleMemoryBrief(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	if handoffs && !s.requireHandoffProject(w) {
-		return
-	}
 	root, err := s.memoryToolsRoot()
 	if err != nil {
 		writeMemoryError(w, err)
 		return
 	}
-	result, err := memory.Brief(root, s.projectRoot, q.Get("query"), budget, handoffs)
+	result, err := memory.Brief(root, s.projectRoot, q.Get("query"), budget, handoffs, q["exclude"]...)
 	if err != nil {
 		var pins *memory.PinBudgetError
 		if errors.As(err, &pins) {
@@ -102,18 +101,7 @@ func (s *Server) handleMemoryBrief(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, result)
 }
 
-func (s *Server) requireHandoffProject(w http.ResponseWriter) bool {
-	if s.IsProjectMode() {
-		return true
-	}
-	writeCodedError(w, http.StatusBadRequest, "memory_handoff_project_only", "handoffs require project mode", map[string]string{})
-	return false
-}
-
 func (s *Server) handleMemoryHandoffs(w http.ResponseWriter, r *http.Request) {
-	if !s.requireHandoffProject(w) {
-		return
-	}
 	list, err := memory.ListHandoffs(s.projectRoot)
 	if err != nil {
 		writeMemoryError(w, err)
@@ -123,15 +111,20 @@ func (s *Server) handleMemoryHandoffs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMemoryHandoffWrite(w http.ResponseWriter, r *http.Request) {
-	if !s.requireHandoffProject(w) {
-		return
-	}
 	start := time.Now()
-	var req memory.HandoffRequest
+	var req struct {
+		memory.HandoffRequest
+		Project json.RawMessage `json:"project"`
+	}
 	if err := decodeJSON(w, r, &req, 6*memory.MaxNoteBytes); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body")
 		}
+		return
+	}
+	var project string
+	if req.Project != nil && (s.projectRoot != "" || json.Unmarshal(req.Project, &project) != nil || project == "" || (req.Action != "claim" && req.Action != "complete" && req.Action != "delete")) {
+		writeCodedError(w, 400, "memory_invalid_project", "invalid project selector", map[string]string{})
 		return
 	}
 	var result memory.Handoff
@@ -139,19 +132,35 @@ func (s *Server) handleMemoryHandoffWrite(w http.ResponseWriter, r *http.Request
 	switch req.Action {
 	case "preview":
 		req.Action = "create"
-		result, err = memory.PreviewHandoff(s.projectRoot, req)
-	case "create", "claim", "complete":
-		result, err = memory.UpdateHandoff(s.projectRoot, req)
+		result, err = memory.PreviewHandoff(s.projectRoot, req.HandoffRequest)
+	case "create", "claim", "complete", "delete":
+		if req.Project != nil {
+			result, err = memory.UpdateListedHandoff(project, req.HandoffRequest)
+		} else {
+			result, err = memory.UpdateHandoff(s.projectRoot, req.HandoffRequest)
+		}
 		status := "ok"
 		if err != nil {
 			status = "error"
 		}
-		s.writeOpsLog("memory-handoff", status, start, map[string]any{"action": req.Action, "scope": "ui"}, "")
+		args := map[string]any{"action": req.Action, "scope": "ui", "id": req.ID}
+		if err == nil {
+			args["store"] = filepath.Base(filepath.Dir(result.Path))
+		}
+		s.writeOpsLog("memory-handoff", status, start, args, "")
 	default:
 		err = errors.New("unknown handoff action")
 	}
+	if errors.Is(err, memory.ErrHandoffActive) {
+		writeCodedError(w, 409, "memory_handoff_active", err.Error(), map[string]string{})
+		return
+	}
 	if err != nil {
 		writeMemoryError(w, err)
+		return
+	}
+	if req.Action == "delete" {
+		writeJSON(w, result.Deletion())
 		return
 	}
 	writeJSON(w, result)

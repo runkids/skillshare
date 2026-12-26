@@ -10,6 +10,8 @@ import (
 
 func (opts memoryOptions) handoffAction() string {
 	switch {
+	case opts.deleteHandoff:
+		return "delete"
 	case opts.command == "handoff":
 		return "create"
 	case opts.complete:
@@ -23,7 +25,7 @@ func (opts memoryOptions) handoffAction() string {
 
 func runMemoryHandoff(project string, opts memoryOptions) (any, error) {
 	if opts.path == "" {
-		list, err := memory.ListHandoffs(project)
+		list, err := memory.SelectHandoffs(project, opts.completed)
 		if err != nil {
 			return nil, err
 		}
@@ -31,13 +33,23 @@ func runMemoryHandoff(project string, opts memoryOptions) (any, error) {
 			for _, file := range list.Invalid {
 				fmt.Fprintf(os.Stderr, "Warning: skipping handoff %q: %s\n", file.Path, file.Error)
 			}
-			if len(list.Active) == 0 {
-				ui.Note("No active handoffs.")
+			tasks, label := list.Active, "active"
+			if opts.completed {
+				tasks, label = list.Completed, "completed"
 			}
-			for _, task := range list.Active {
-				fmt.Printf("%s\t%s\t%s\n", task.ID, task.Status, task.Owner)
+			if len(tasks) == 0 {
+				ui.Note("No " + label + " handoffs.")
+			}
+			for _, task := range tasks {
+				scope := task.Project
+				if scope == "" {
+					scope = "global"
+				} else if task.ProjectMissing {
+					scope += " (missing)"
+				}
+				fmt.Printf("%s\t%s\t%s\t%s\n", task.ID, task.Status, task.Owner, scope)
 				if task.Warning != "" {
-					fmt.Fprintf(os.Stderr, "Warning: %s: %s\n", task.ID, task.Warning)
+					fmt.Fprintf(os.Stderr, "Warning: %s (%s): %s\n", task.ID, scope, task.Warning)
 				}
 			}
 		}
@@ -52,7 +64,7 @@ func runMemoryHandoff(project string, opts memoryOptions) (any, error) {
 		}
 	}
 	var task memory.Handoff
-	preview := req.Action == "create" && !opts.apply
+	preview := (req.Action == "create" || req.Action == "delete") && !opts.apply
 	switch {
 	case preview:
 		task, err = memory.PreviewHandoff(project, req)
@@ -61,6 +73,12 @@ func runMemoryHandoff(project string, opts memoryOptions) (any, error) {
 	default:
 		task, err = memory.UpdateHandoff(project, req)
 	}
+	if err == nil && req.Action == "delete" && !preview {
+		if !opts.json {
+			ui.Done(ui.MarkOK, "Deleted "+task.Path+" (backup "+task.BackupID+")", 0)
+		}
+		return task.Deletion(), nil
+	}
 	if err != nil || opts.json {
 		return task, err
 	}
@@ -68,6 +86,9 @@ func runMemoryHandoff(project string, opts memoryOptions) (any, error) {
 		fmt.Fprintln(os.Stderr, "Warning:", task.Warning)
 	}
 	switch {
+	case preview && opts.deleteHandoff:
+		ui.Note("Preview only. Use --apply to back up and delete " + task.Path)
+		fmt.Print(task.Content)
 	case preview:
 		ui.Note("Preview only. Use --apply to save to " + task.Path)
 		fmt.Print(task.Content)

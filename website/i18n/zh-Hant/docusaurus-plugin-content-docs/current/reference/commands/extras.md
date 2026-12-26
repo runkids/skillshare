@@ -40,7 +40,9 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 | `delete <note.md> --version <hash>` | 備份後刪除指定版本，拒絕過期或缺少的 version |
 | `instructions` | 輸出指向實際 source 資料夾的讀取指引；兩種模式都會在每個 task 開始時讀 `INDEX.md`；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
 
-各子命令支援 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 選擇範圍。`handoff`、`resume` 和 `brief --handoffs` 只支援專案模式。
+各子命令支援 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 選擇範圍。
+
+專案工作請在專案根目錄使用 `-p`。不屬於單一專案的工作用 `-g`。`handoff -g` 列出本機所有未結案的交接，並標示各專案的工作目錄。`resume <id> -g` 和 `brief --handoffs -g` 只讀全域交接。不同範圍可以使用相同 ID。
 未指定時自動判斷 scope。預設 global 路徑為 `~/.config/skillshare/extras/memory/`，
 project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設定。
 
@@ -54,19 +56,25 @@ Recall 直接掃描本機 Markdown 段落，不需要資料庫。查詢依空白
 
 連結以舊筆記所在目錄為基準，須留在同一記憶資料夾內。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、循環或標記衝突時會保留舊筆記並警告。`show` 一律讀取指定檔案。
 
-任務 ID 以 ASCII 英文字母或數字開頭，僅可使用英文字母、數字、`_` 和 `-`，最長 64 字元。交接紀錄僅存於本機，依工作目錄分開，與同步筆記分離。已完成的任務仍可依 ID 讀取。匯出前請檢查敏感內容。
+任務 ID 以 ASCII 英文字母或數字開頭，僅可使用英文字母、數字、`_` 和 `-`，最長 64 字元。交接只存於本機。全域交接不記錄分支或 commit。專案資料夾消失後，仍可在全域儀表板結案。結案後檔案會保留，仍可依 ID 讀取。從「已結案」刪除交接後即可重用 ID。全域頁的「全部刪除」包含所有專案的已結案交接。刪除會移除清單項目，備份仍留在本機的 `extras/backups/`，不會釋放交接內容占用的磁碟空間。可從「備份 → 檔案」還原。匯出前請檢查敏感內容。
 
-筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
+用 `handoff --completed` 列出已結案交接。讀取最新的 `version`，以 `handoff <id> --delete --version <hash>` 預覽，加上 `--apply` 才會先備份再刪除。只能刪除已結案交接。JSON 會回傳 `path` 和 `backup_id`。還原時請用備份 ID，即使專案資料夾已不存在也能還原。
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**更多操作 → 看原始碼** / **看預覽**、**複製檔案路徑**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
 
 儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 **Backup Files**，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。**Add to INDEX** 可加入未索引的筆記。點選摘要列的待檢查項目，開啟「記憶檢查」查看失效連結。請手動修正。CLI 寫入不會新增索引連結。
+**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 INDEX.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
 
-使用 **Connect to agents** 選取工具並為每個工具選擇更新模式（`passive` 或 `active`），再 **Review changes** → **Apply changes**。讀取同一個檔案的工具共用一個區塊，會一起切換模式；已設定工具的模式也能透過同一個預覽變更。此流程將 scope/hash 標記區塊加入或更新至既有 instructions 或共用來源，保留其他內容與指派。可檢查變更、其他讀取工具與已知字元上限。既有檔案會備份，過期預覽會被拒絕。完整但過期的區塊可經檢查後更新；手動修改或格式有誤的區塊會保留。未同步或無法讀取的 instructions 檔案會略過。
+在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
 
-**Configured** 僅表示讀取鏈已有目前的指引，不代表已讀取。在 **Memory tools → Try across sessions** 複製保存、新對話讀取與清理提示。讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
+先接上至少一個目標，再選 **記憶工具 → 確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-**Copy guidance** 是手動貼上的替代方式，選擇模式後貼上即可；**Open AGENTS.md** 可編輯 instructions。Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+**記憶工具 → 複製指引** 會複製第一個已設定的模式，預設為 `passive`。想指定模式可在連接視窗選擇，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
 

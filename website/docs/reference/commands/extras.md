@@ -52,7 +52,9 @@ skillshare extras memory instructions --update-mode active -g
 | `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. Both modes read `INDEX.md` at the start of each task. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
 | `delete <note.md> --version <hash>` | Back up and delete the last read version; reject stale or missing versions |
 
-All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`. Only project mode supports `handoff`, `resume` and `brief --handoffs`.
+All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`.
+
+Use `-p` in the project root for project work. For work outside one project, use `-g` instead. `handoff -g` lists all active tasks on this machine, including each project’s checkout path. `resume <id> -g` and `brief --handoffs -g` use global tasks only. IDs can repeat across scopes.
 Scope is auto-detected when omitted. The default source is
 `~/.config/skillshare/extras/memory/` globally and `.skillshare/extras/memory/`
 in a project. Existing `sources.extras`, global `extras_source`, and per-extra
@@ -68,7 +70,13 @@ To retire a whole note, place this standalone line in its first 20 lines, outsid
 
 Resolve the link relative to the old note in the same memory folder. Recall and briefing links follow valid chains. Missing targets, cycles and conflicting markers keep the original visible with a warning. `show` always reads the requested file.
 
-Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay local to one checkout, separate from synced notes. Completed tasks remain readable by ID. Review content for sensitive data before exporting it.
+Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Backup → Files**. Review content for sensitive data before exporting it.
+
+Use `handoff --completed` to list closed tasks. Read the current `version`, preview with `handoff <id> --delete --version <hash>` and add `--apply` to back up and delete it. Only completed tasks can be deleted. JSON returns `path` and `backup_id`. Use the backup ID for restore, even when the project folder is gone.
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
 
 For a new note, omit `--version`. To update one, pass the `version` returned by
 `show --json`:
@@ -89,7 +97,7 @@ re-running `init` only creates missing files and never regenerates existing ones
 automatic learning or native memory integration.
 
 In the dashboard, **Extras → Memory** offers nested creation, search, a collapsible
-folder tree, and **Preview** / **Source**, **Copy path**, **Edit**, **Move or rename**, **Delete note**, and
+folder tree, and **More actions → View source** or **View preview**, **Copy file path**, **Edit**, **Move or rename**, **Delete note**, and
 **History**. Files over 1 MiB or containing non-UTF-8 data remain listed as
 unsupported; valid notes still work. **Move or rename** accepts a new relative
 `.md` path, creates missing folders, preserves content and permissions, and rejects
@@ -106,14 +114,11 @@ to the note's absolute path.
 
 **New note** offers **Link from INDEX.md**, checked by default when the index is
 readable. It appends a link at EOF with a version check and backup. A failed index
-update leaves the new note intact. **Add to INDEX** links an unindexed note.
-Open **Memory check** from the summary to find broken links. Remove links to deleted notes manually. CLI
+update leaves the new note intact. Choose **Add it**, review the link, and select **Add to INDEX.md**.
+Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-Use **Connect to agents**, select tools and an update mode (`passive` or `active`)
-for each, **Review changes**, then **Apply changes**. Tools reading the same file
-share one block and switch modes together; a configured tool's mode can be
-changed through the same review.
+Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
@@ -121,10 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-**Configured** reports current guidance in a tool’s reading chain; it does not report a read. In **Memory tools → Try across sessions**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. In **Memory tools → Check that they can read**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Copy guidance** is the manual fallback. Choose a mode and paste the block into an
-instruction file the agent reads; **Open AGENTS.md** provides the existing editor.
+**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.

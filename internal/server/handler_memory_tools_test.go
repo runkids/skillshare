@@ -45,6 +45,70 @@ func TestMemoryToolsAPI(t *testing.T) {
 	call("POST", "handoffs", claim, 200)
 	call("POST", "handoffs", claim, 409)
 	s, _ = newTestServerWithExtras(t, nil, "")
-	call("GET", "handoffs", "", 400)
-	call("GET", "brief?handoffs=true", "", 400)
+	call("POST", "init", "", 200)
+	call("GET", "handoffs", "", 200)
+	call("GET", "brief?handoffs=true", "", 200)
+}
+
+func TestGlobalHandoffRouting(t *testing.T) {
+	project, _ := newTestProjectServerWithExtras(t, nil)
+	global, _ := newTestServerWithExtras(t, nil, "")
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	endpoint := "extras/memory/handoffs"
+	post := func(s *Server, body string, code int) map[string]any {
+		t.Helper()
+		var out map[string]any
+		if err := json.Unmarshal([]byte(reviewCall(t, s, "POST", endpoint, body, code)), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	create := `{"action":"create","id":"same","content":"task"}`
+	p := post(project, create, 200)
+	selector, _ := json.Marshal(p["project"])
+	if p["project"] == nil {
+		t.Fatal(p)
+	}
+	for _, action := range []string{"preview", "create", "claim", "complete"} {
+		body := `{"action":"` + action + `","id":"same","content":"task","project":` + string(selector) + `}`
+		post(project, body, 400)
+		if action == "create" || action == "preview" {
+			post(global, body, 400)
+		}
+	}
+	post(global, `{"action":"claim","project":"/not/a/registered/project","id":"same","owner":"dev","version":"bad"}`, 400)
+	post(global, strings.Replace(create, "create", "preview", 1), 200)
+	g := post(global, create, 200)
+	if !strings.Contains(reviewCall(t, global, "POST", endpoint, `{"action":"delete","id":"same","version":"`+g["version"].(string)+`"}`, 409), "memory_handoff_active") {
+		t.Fatal("wrong active conflict")
+	}
+	if g["project"] != nil || g["branch"] != nil || g["commit"] != nil {
+		t.Fatal(g)
+	}
+	for _, tc := range []struct {
+		server *Server
+		count  int
+	}{{project, 1}, {global, 2}} {
+		var list struct{ Handoffs []any }
+		if err := json.Unmarshal([]byte(reviewCall(t, tc.server, "GET", endpoint, "", 200)), &list); err != nil || len(list.Handoffs) != tc.count {
+			t.Fatalf("%+v %v", list, err)
+		}
+	}
+	for _, task := range []map[string]any{p, g} {
+		body := map[string]any{"action": "claim", "owner": "dev", "id": "same", "version": task["version"]}
+		if task["project"] != nil {
+			body["project"] = task["project"]
+		}
+		data, _ := json.Marshal(body)
+		claimed := post(global, string(data), 200)
+		if claimed["project"] != task["project"] || claimed["status"] != "claimed" {
+			t.Fatal(claimed)
+		}
+		delete(body, "owner")
+		body["action"], body["version"] = "complete", claimed["version"]
+		data, _ = json.Marshal(body)
+		if got := post(global, string(data), 200); got["status"] != "completed" || got["project"] != task["project"] {
+			t.Fatal(got)
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
@@ -92,6 +93,9 @@ func projectFileScope(root string) ([]string, error) {
 func inFileScope(scope []string, path string) bool {
 	if len(scope) == 0 {
 		return true
+	}
+	if sync.IsHandoffPath(path) {
+		return memory.OwnsHandoffPath(scope[0], path)
 	}
 	for _, dir := range scope {
 		if sync.PathInside(dir, path) {
@@ -232,7 +236,7 @@ func printBackupFilesHelp() {
 			{"restore <path> <id>", "Put a version back; the current content is saved first"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"-p, --project", "Only files in the current project or its skills and agents sources"},
+			{"-p, --project", "Only project files, skills and agents sources, and this checkout’s handoffs"},
 			{"-g, --global", "All files (default outside a project)"},
 			{"--unlink", "Replace a symlink at <path> with a regular file"},
 			{"-n, --dry-run", "Preview the restore without changing anything"},

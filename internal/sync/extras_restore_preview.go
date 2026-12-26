@@ -30,20 +30,49 @@ type ExtraRestorePreview struct {
 // PreviewRestoreExtraTarget reports what RestoreExtraTarget(f) would put back,
 // read from the attach-time record, without changing anything.
 func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
+	p, _ := PreviewDetach(f, nil)
+	return p
+}
+
+// PreviewDetach uses previous when a batch already removed another managed
+// part of this file. The last removal can restore or delete the entire file.
+func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
 
 	if f.Mode == "import" || isContentBlockMode(f.Mode) {
 		// Only the import line or block goes, unless nothing else is left in the file.
-		data, _ := os.ReadFile(f.Target)
-		stripped, _ := f.removeImport(string(data))
+		var content string
+		if previous != nil {
+			content = *previous
+		} else {
+			data, err := os.ReadFile(f.Target)
+			if err != nil && !os.IsNotExist(err) {
+				return p, err
+			}
+			content = string(data)
+		}
+		var stripped string
+		var changed bool
 		if isContentBlockMode(f.Mode) {
-			stripped, _ = f.removeContentBlock(string(data))
+			if _, err := f.findContentBlock(strings.Split(content, "\n")); err != nil {
+				return p, err
+			}
+			stripped, changed = f.removeContentBlock(content)
+		} else {
+			stripped, changed = f.removeImport(content)
+		}
+		if changed {
+			var err error
+			stripped, err = f.restoreMoved(stripped)
+			if err != nil {
+				return p, err
+			}
 		}
 		if strings.TrimSpace(stripped) != "" || record == "" {
 			p.Kind, p.Content = RestoreKindContent, stripped
-			return p
+			return p, nil
 		}
 	} else if info, err := os.Lstat(f.Target); err == nil {
 		owned, drift := extraRestoreOwnership(f, info)
@@ -56,7 +85,7 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 				data, _ := os.ReadFile(f.Target)
 				p.Kind, p.Content = RestoreKindContent, string(data)
 			}
-			return p
+			return p, nil
 		}
 		p.Drift = p.Drift || drift
 	}
@@ -78,7 +107,7 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 			p.Kind = RestoreKindDelete
 		}
 	}
-	return p
+	return p, nil
 }
 
 // extraAttachRecord returns the attach-time record of path and when it was

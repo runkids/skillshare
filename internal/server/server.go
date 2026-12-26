@@ -586,6 +586,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/instructions", s.handleListSharedInstructions)
 	s.mux.HandleFunc("POST /api/instructions", s.handleCreateSharedInstructions)
 	s.mux.HandleFunc("POST /api/instructions/assign", s.requireGlobalInstructions(s.handleAssignSharedInstructions))
+	s.mux.HandleFunc("GET /api/instructions/{name}/sync-preview", s.handleSharedSync)
+	s.mux.HandleFunc("POST /api/instructions/{name}/sync", s.handleSharedSync)
 	s.mux.HandleFunc("GET /api/instructions/{name}/content", s.handleGetSharedInstructionsContent)
 	s.mux.HandleFunc("PUT /api/instructions/{name}/content", s.handlePutSharedInstructionsContent)
 	s.mux.HandleFunc("POST /api/instructions/{name}/restore", s.requireGlobalInstructions(s.handleRestoreSharedInstructions))
