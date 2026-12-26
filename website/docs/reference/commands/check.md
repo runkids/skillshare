@@ -246,10 +246,13 @@ skillshare check -p --json             # JSON output for project
 
 ```bash
 skillshare check agents              # Check all agents
+skillshare check agents reviewer -G team  # Check one agent plus all agents in team/
 skillshare check agents --json       # JSON output for agents
 skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
+
+Names and `--group` select agents as in [`update agents`](/docs/reference/commands/update): every agent matched by either is checked once, and a name or group that matches no agent makes the command exit with code `1` before anything is checked.
 
 Each agent is compared with the branch it was installed from. When that branch has moved on but the agent's file did not change, the agent is still up to date. An agent you edited since install is reported as drifted; when upstream also has a newer version, its `message` ends with `update available upstream`, `--json` sets `"upstreamChanged": true`, and `skillshare update agents <name> --merge` merges it. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
 

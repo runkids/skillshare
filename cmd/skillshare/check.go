@@ -264,7 +264,7 @@ func runCheckCommand(args []string) error {
 				logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, err)
 				return err
 			}
-			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), opts.groups, opts.json, opts.exitCode, parseOptsFromProjectConfig(projectCfg))
+			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), opts, parseOptsFromProjectConfig(projectCfg))
 			logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 			return cmdErr
 		}
@@ -281,7 +281,7 @@ func runCheckCommand(args []string) error {
 	// Agent-only check: scan agents source directory and skip repo checks.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		cmdErr := renderAgentCheck(agentsDir, opts.groups, opts.json, opts.exitCode, parseOptsFromConfig(cfg))
+		cmdErr := renderAgentCheck(agentsDir, opts, parseOptsFromConfig(cfg))
 		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 		return cmdErr
 	}
@@ -442,7 +442,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 		if !opts.json {
 			ui.Section("Agents")
 		}
-		agents, err := collectAgentCheck(agentsDir, nil, opts.json, opts.parseOpts)
+		agents, err := collectAgentCheck(agentsDir, nil, nil, opts.json, opts.parseOpts)
 		if err != nil {
 			return err
 		}
@@ -989,10 +989,10 @@ func formatSourceShort(source string) string {
 
 // renderAgentCheck checks the agents in agentsDir and displays the results
 // (text or JSON).
-func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool, parseOpts install.ParseOptions) error {
-	agentResults, err := collectAgentCheck(agentsDir, groups, jsonMode, parseOpts)
+func renderAgentCheck(agentsDir string, opts *checkOptions, parseOpts install.ParseOptions) error {
+	agentResults, err := collectAgentCheck(agentsDir, opts.names, opts.groups, opts.json, parseOpts)
 	if err != nil {
-		if jsonMode {
+		if opts.json {
 			return writeJSONError(err)
 		}
 		return err
@@ -1002,25 +1002,19 @@ func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool
 	for _, r := range agentResults {
 		tally.add(r.Status)
 	}
-	if jsonMode {
-		return writeJSONResult(agentResults, tally.err(exitCode))
+	if opts.json {
+		return writeJSONResult(agentResults, tally.err(opts.exitCode))
 	}
 	renderAgentResults(agentResults)
-	return tally.err(exitCode)
+	return tally.err(opts.exitCode)
 }
 
 // collectAgentCheck checks the agents in agentsDir against their recorded
-// sources. If groups is non-empty, only agents in those group subdirectories
-// are checked. quiet leaves the spinner out.
-func collectAgentCheck(agentsDir string, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
-	agentResults := check.CheckAgents(agentsDir)
-
-	if len(groups) > 0 {
-		filtered, err := filterAgentResultsByGroups(agentResults, groups, agentsDir)
-		if err != nil {
-			return nil, err
-		}
-		agentResults = filtered
+// sources.
+func collectAgentCheck(agentsDir string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
+	agentResults, err := selectAgentCheckResults(agentsDir, names, groups)
+	if err != nil {
+		return nil, err
 	}
 
 	trackedIndices := make([]int, 0, len(agentResults))
@@ -1102,13 +1096,13 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 }
 
 func printCheckHelp() {
-	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a positional name matches a group directory, it is automatically expanded.",
+	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a skill name matches a group directory, it is automatically expanded.",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name...", "Skill name(s) or tracked repo name(s) (optional)"},
+			{"name...", "Skill, agent, or tracked repo name(s) (optional)"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--all", "Check both skills and agents"},
-			{"-G, --group <name>", "Check all updatable skills in a group (repeatable)"},
+			{"-G, --group <name>", "Check all agents or updatable skills in a group (repeatable)"},
 			{"-p, --project", "Check project-level skills (.skillshare/)"},
 			{"-g, --global", "Check global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON, with new_skills for skills added upstream"},
