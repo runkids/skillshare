@@ -440,7 +440,7 @@ skillshare install anthropics/skills/skills/pdf
 
 Use `--update` to refresh, or `--force` to overwrite.
 
-`--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it.
+For a skill, `--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it.
 
 Only the same skill of that repo is skipped. If another skill of the same repo would take the folder, for example through `--name`, the install fails as a conflict, as described [below](#conflict-with-different-repo).
 

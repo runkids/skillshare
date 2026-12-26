@@ -1,4 +1,4 @@
-//go:build integration
+//go:build !online
 
 package integration
 
@@ -44,8 +44,8 @@ func TestInstall_ContainerDirectoryName_SourceUpdateCollision(t *testing.T) {
 			}
 			sb.RunCLIInDir(cwd, append(args, "--update", "--exclude", "pdf")...).AssertSuccess(t)
 			result := sb.RunCLIInDir(cwd, append(args, "--update")...)
-			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "collision") {
-				t.Fatalf("expected update collision error, got %d: %s%s", result.ExitCode, result.Stdout, result.Stderr)
+			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "already exists") {
+				t.Fatalf("expected an already exists error, got %d: %s%s", result.ExitCode, result.Stdout, result.Stderr)
 			}
 			if got := sb.ReadFile(filepath.Join(destRoot, "pdf", "SKILL.md")); got != original {
 				t.Fatalf("collision overwrote the installed skill: %q", got)
@@ -222,5 +222,30 @@ func TestInstall_UpdateWithNameFindsTheSameLocalSource(t *testing.T) {
 	sb.RunCLIInDir(sb.Root, "install", "./tools", "--name", "docx", "--update", "-g").AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(sb.SourcePath, "docx", "SKILL.md")); got != "# Second" {
 		t.Errorf("skill was not updated: %q", got)
+	}
+}
+
+func TestInstall_UpdateWithNameReplacesWhatItMay(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		file  string
+		flags []string
+	}{
+		{"empty folder", ".DS_Store", nil},
+		{"hand-made skill with --force", "SKILL.md", []string{"--force"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			source := filepath.Join(sb.Root, "tools")
+			sb.WriteFile(filepath.Join(source, "SKILL.md"), "# Upstream")
+			sb.WriteFile(filepath.Join(sb.SourcePath, "docx", tt.file), "# Mine")
+			args := append([]string{"install", source, "--name", "docx", "--update", "-g"}, tt.flags...)
+			sb.RunCLI(args...).AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, "docx", "SKILL.md")); got != "# Upstream" {
+				t.Errorf("skill was not installed: %q", got)
+			}
+		})
 	}
 }

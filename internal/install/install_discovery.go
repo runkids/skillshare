@@ -278,12 +278,8 @@ func isRecordedSource(entry *MetadataEntry, source *Source, opts ParseOptions) b
 	if recorded.Raw == source.Raw {
 		return true
 	}
-	if recorded.Type != SourceTypeLocalPath || source.Type != SourceTypeLocalPath {
-		return false
-	}
-	a, errA := os.Stat(recorded.Path)
-	b, errB := os.Stat(source.Path)
-	return errA == nil && errB == nil && os.SameFile(a, b)
+	return recorded.Type == SourceTypeLocalPath && source.Type == SourceTypeLocalPath &&
+		utils.SameDir(recorded.Path, source.Path)
 }
 
 // discoverSkills finds directories containing SKILL.md
