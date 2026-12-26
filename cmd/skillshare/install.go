@@ -514,9 +514,14 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 	// that pick something out of a repo say that the repo is meant.
 	picksFromRepo := opts.Track || opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
 	if err == nil && store != nil && opts.Update && !picksFromRepo && source.IsGit() {
-		if resolved, resolveErr := resolveSkillFromName(sourceArg, cfg); resolveErr == nil {
+		resolved, resolveErr := resolveSkillFromName(sourceArg, cfg)
+		if resolveErr == nil {
 			ui.Note(fmt.Sprintf("Resolved '%s' from installed skill metadata", sourceArg))
 			return resolved, true, nil
+		}
+		// A skill released from a local plugin has a record but no source.
+		if entry := store.GetByPath(strings.TrimRight(sourceArg, "/")); entry != nil && entry.Source == "" {
+			return nil, false, resolveErr
 		}
 		if opts.Into == "" {
 			if err := checkUpdateFolder(store, sourceArg, source); err != nil {
