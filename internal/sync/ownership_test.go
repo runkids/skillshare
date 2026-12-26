@@ -374,6 +374,37 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	}
 }
 
+// --force removes the link while the manifest records its name, as in merge mode.
+func TestSyncCopyForceRemovesLinkThatReplacedARecordedCopy(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	setupExternalLinks(t, tgt)
+	link := filepath.Join(tgt, "live-external")
+	dest, err := utils.ResolveLinkTarget(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"live-external": "checksum"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dryRun := range []bool{true, false} {
+		res := SyncSkillTarget(SkillTarget{Name: "test", Target: config.TargetConfig{Path: tgt}, Mode: "copy"}, nil,
+			SkillRunOptions{Source: src, Force: true, DryRun: dryRun})
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+		if !slices.Equal(res.Pruned, []string{"live-external"}) {
+			t.Errorf("dryRun=%v: pruned %v, want the replaced link", dryRun, res.Pruned)
+		}
+	}
+	if exists(link) {
+		t.Error("--force left the link")
+	}
+	if !exists(dest) {
+		t.Error("the folder the link led to was removed")
+	}
+}
+
 func TestPruneOrphanCopiesUsesCurrentLinkDestination(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	setupExternalLinks(t, tgt)

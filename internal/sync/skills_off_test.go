@@ -291,3 +291,23 @@ func TestCleanMovedProjectDirs_DisabledTargetDoesNotSweep(t *testing.T) {
 		t.Error("disabled target must not start a legacy sweep")
 	}
 }
+
+func TestCleanMovedProjectDirs_KeepsLinkThatReplacedACopy(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root) // as in a project sync: the link leads into the project, not into its source
+	source, dir := filepath.Join(root, ".skillshare", "skills"), filepath.Join(root, ".claude", "skills")
+	mustWrite(t, filepath.Join(source, "alpha", "SKILL.md"), "# alpha")
+	mustWrite(t, filepath.Join(dir, "beta", "SKILL.md"), "# beta")
+	own := filepath.Join(root, "own", "alpha")
+	mustWrite(t, filepath.Join(own, "SKILL.md"), "# own")
+	dirLink(t, filepath.Join(dir, "alpha"), own)
+	if err := WriteManifest(dir, &Manifest{Managed: map[string]string{"alpha": "checksum", "beta": "checksum"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	CleanMovedProjectDirs(root, source, []MovedTarget{{Name: "amp", Path: filepath.Join(root, ".agents", "skills")}}, false)
+
+	if !exists(filepath.Join(dir, "alpha")) || exists(filepath.Join(dir, "beta")) {
+		t.Error("want the user's link kept and the leftover copy removed")
+	}
+}
