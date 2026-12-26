@@ -137,6 +137,7 @@ Source link の確認はグローバルモードとプロジェクトモード�
   - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前）は含みません
 - Agents: sync モード、リンク済み件数、drift の検出。Developer Mode がオフの Windows では `merge` が `copy` と表示され、最新の管理対象コピーはリンク済みとして数えられます。skillshare が所有していない、内容が同じローカルファイルは保持されます。copy fallback では agent の件数に `local preserved` として別に表示されます（例：`0/1 linked, 1 local preserved`）。
 - 壊れたシンボリックリンクがないこと
+- 壊れた Target リンク: skills、agents、extras のフォルダー自体またはその上位フォルダーが、存在しない場所を指すリンクである場合は、`sync` が使えないためエラーになり、リンクとその場所を示します。symlink モードでは、フォルダーより上位のリンクだけが対象です
 - 意図しないローカルの衝突を検出する Skill 重複チェック:
   - `merge` モード: スキップ（ローカルの Skill は想定内のため）
   - `copy` モード: マニフェストで管理されているコピーは無視され、ローカルで衝突しているコピーのみ警告
