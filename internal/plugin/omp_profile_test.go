@@ -101,6 +101,28 @@ func TestOMPProfileAccountTargetUsesOnlyItsProfile(t *testing.T) {
 	}
 }
 
+func TestOMPProfileAccountStoreIdentityTracksRoots(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("OMP XDG routing is Unix-only")
+	}
+	s, home, _ := ompProfileService(t)
+	accountDir := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	if err := os.MkdirAll(accountDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: accountDir}}
+	before := s.storeIdentity("omp-work")
+	xdg := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", xdg)
+	if err := os.MkdirAll(filepath.Join(xdg, "omp", "profiles", "work"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	after := s.storeIdentity("omp-work")
+	if before == after || !strings.Contains(after, filepath.Join(xdg, "omp", "profiles", "work", "plugins", "cache", "plugins")) {
+		t.Fatalf("store identity did not follow profile root: before=%s after=%s", before, after)
+	}
+}
+
 func TestOMPProfileValidationAndDirectoryOverrides(t *testing.T) {
 	s, _, _ := ompProfileService(t)
 	t.Setenv("OMP_PROFILE", "Bad/Name")

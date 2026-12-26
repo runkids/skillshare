@@ -97,6 +97,13 @@ func (s *Service) storeIdentity(target string) string {
 	if account && agent == "muse" {
 		dir = a.DataDir
 	}
+	if account && agent == "omp" {
+		cacheRoot := ""
+		if roots, key, _ := s.ompRoots(target); key == "" {
+			cacheRoot = roots.cacheRoot
+		}
+		dir = a.Dir + "\x00" + cacheRoot
+	}
 	if !account {
 		switch agent {
 		case "pi":
