@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
@@ -16,8 +17,9 @@ import (
 )
 
 // cmdBackupFiles handles `skillshare backup files`: the versions skillshare
-// saved of single files (instruction files, shared-file targets, and source
-// files edited from the dashboard or over MCP) before rewriting them.
+// saved of single files (instruction files, shared-file targets, config.yaml
+// saved in the dashboard's editor, and source files edited from the dashboard
+// or over MCP) before rewriting them.
 func cmdBackupFiles(mode runMode, args []string) error {
 	cwd, _ := os.Getwd()
 	if mode == modeAuto && projectConfigExists(cwd) {
@@ -91,6 +93,9 @@ func projectFileScope(root string) ([]string, error) {
 func inFileScope(scope []string, path string) bool {
 	if len(scope) == 0 {
 		return true
+	}
+	if sync.IsHandoffPath(path) {
+		return memory.OwnsHandoffPath(scope[0], path)
 	}
 	for _, dir := range scope {
 		if sync.PathInside(dir, path) {
@@ -224,14 +229,14 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 }
 
 func printBackupFilesHelp() {
-	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files, targets of shared\nfiles, and skill or agent files edited from the dashboard or over MCP) before it\nrewrote or replaced them.",
+	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files, targets of shared\nfiles, config.yaml saved in the dashboard's editor, and skill or agent files\nedited from the dashboard or over MCP) before it rewrote or replaced them.",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list", "List files with saved versions (default)"},
 			{"show <path>", "List the versions of one file, newest first"},
 			{"restore <path> <id>", "Put a version back; the current content is saved first"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"-p, --project", "Only files in the current project or its skills and agents sources"},
+			{"-p, --project", "Only project files, skills and agents sources, and this checkout’s handoffs"},
 			{"-g, --global", "All files (default outside a project)"},
 			{"--unlink", "Replace a symlink at <path> with a regular file"},
 			{"-n, --dry-run", "Preview the restore without changing anything"},

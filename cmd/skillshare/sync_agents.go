@@ -76,7 +76,7 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + "; only removing ones synced before")
+			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + noAgentsEffect(agentsSource, force))
 		}
 	}
 
@@ -198,6 +198,15 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 	return agentErr
 }
 
+// noAgentsEffect says what a sync without any agents still does. Without
+// force it removes nothing for an empty folder and warns per target instead.
+func noAgentsEffect(source string, force bool) string {
+	if !force && utils.EmptyFolderAt(source) != "" {
+		return ""
+	}
+	return "; only removing ones synced before"
+}
+
 // syncAgentsProject syncs agents for project mode using .skillshare/agents/ as source
 // and project-level target agent paths.
 // Targets in skip are left out. Returns the totals and any error.
@@ -229,7 +238,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No project agents; only removing ones synced before")
+			ui.Note("No project agents" + noAgentsEffect(agentsSource, force))
 		}
 	}
 
@@ -361,6 +370,9 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
+			if !jsonOutput {
+				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
+			}
 		case len(r.Skipped) > 0:
 			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
 			row.Warnings = append(row.Warnings, kept)

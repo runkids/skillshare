@@ -155,6 +155,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	if err != nil {
 		return nil, err
 	}
+	if !left {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
+	}
 
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
@@ -434,12 +439,15 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		}
 	}
 
+	if err := BrokenTargetLinkError(filepath.Dir(targetPath)); err != nil {
+		return nil, err
+	}
 	if dryRun {
 		result.Synced = 1
 		return result, nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(targetPath)); err != nil {
 		return nil, fmt.Errorf("failed to create parent directory: %w", err)
 	}
 	relative := shouldUseRelative(projectRoot, absSrc, targetPath)
@@ -467,6 +475,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	left, err := leaveSymlinkMode(targetPath, sourcePath, mode, dryRun)
 	if err != nil {
 		return nil, err
+	}
+	if !left {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
 	}
 
 	var copies *copyTracker
@@ -527,11 +540,16 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 
-	// Prune merge-mode symlink orphans (only when not dry-run). Copy targets do
+	// Prune merge-mode symlink orphans; a dry run only says what an empty source
+	// folder keeps. Copy targets do
 	// not carry ownership metadata, so sync must not delete local files that are
 	// absent from the current source set. Never prune a target that leads to the
 	// source: that deletes source files.
-	if !dryRun && !utils.SameDir(targetPath, sourcePath) {
+	if !utils.SameDir(targetPath, sourcePath) {
+		var empty *EmptySources
+		if !force {
+			empty = NewEmptyExtraSources(targetPath, sourcePath)
+		}
 		sourceSet := make(map[string]bool, len(files))
 		if target.Flatten {
 			for base := range seen {
@@ -543,7 +561,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 		}
 		if mode == "merge" {
-			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
+			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode, empty, dryRun)
 			result.Pruned = pruned
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
@@ -556,18 +574,21 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 					sourceSet[filepath.FromSlash(key)] = true
 				}
 			}
-			removed, err := copies.pruneOrphans(sourceSet, false)
+			removed, err := copies.pruneOrphans(sourceSet, empty, dryRun)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())
 			}
-			for _, rel := range removed {
-				cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
-				result.Pruned++
-			}
-			if err := copies.save(); err != nil {
-				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
+			if !dryRun {
+				for _, rel := range removed {
+					cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
+					result.Pruned++
+				}
+				if err := copies.save(); err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
+				}
 			}
 		}
+		result.Warnings = append(result.Warnings, empty.Warnings()...)
 	}
 
 	return result, nil
@@ -674,9 +695,9 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 
 // pruneExtraOrphans walks the target directory and removes files that have no
 // corresponding source. In merge mode only symlinks into sourcePath are pruned;
-// user-created local files and links elsewhere are preserved. Empty parent
-// directories are cleaned up.
-func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
+// user-created local files, links elsewhere and the links that empty keeps are
+// preserved. Empty parent directories are cleaned up. A dry run removes nothing.
+func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string, empty *EmptySources, dryRun bool) (pruned int, errors []string) {
 	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
 	var toRemove []string
 
@@ -723,9 +744,14 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 			}
 		}
 
-		toRemove = append(toRemove, path)
+		if !empty.Keeps(rel) {
+			toRemove = append(toRemove, path)
+		}
 		return nil
 	})
+	if dryRun {
+		return 0, nil
+	}
 
 	for _, path := range toRemove {
 		if err := os.Remove(path); err != nil {
@@ -753,7 +779,7 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 	}
 	// An empty source set means "nothing should remain" — every managed file
 	// under the target is an orphan and gets pruned.
-	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode)
+	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode, nil, false)
 }
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed

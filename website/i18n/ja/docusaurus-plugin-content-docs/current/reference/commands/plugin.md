@@ -125,7 +125,7 @@ skill と MCP サーバーは別々に選びます。それぞれ、次のうち
 
 2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
 
-`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。
+`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。`DIR` が skill や tracked repo そのもの、またはその内側にある場合は、`--force` や `--dry-run` を付けても拒否されます。
 
 ### 所有権とローカルでの編集 {#unpack-ownership}
 
@@ -151,7 +151,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | `plugin list`, `plugin inspect NAME` | 追加した skill とサーバーとともに **Unpacked plugins (bundles)** の下に一覧される。`--json` には `bundles` キーがある。`plugins:` でネイティブにもインストールされている plugin には、Agent が重複して読み込む可能性があるため印が付く |
 | `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない。同名のネイティブ plugin がある場合、`NAME --target` はそちらを確認する |
 | `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する。同名のネイティブ plugin がある場合、`NAME --target` はそちらを更新する |
-| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
+| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
 | `sync`, `sync plugins` | `sync plugins` はネイティブ plugin のみを扱う。unpack した skill とサーバーを届けるには `skillshare sync`（または `sync --all`）を実行する |
 
 `skillshare update` と `skillshare check` は unpack した skill に触れません。そこで plugin 名を指定すると、`plugin update` または `plugin check` を使うよう促すヒントとともに失敗します。dashboard では [Plugins ページ](./ui.md)で管理できます。

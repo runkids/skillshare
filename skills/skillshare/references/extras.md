@@ -331,6 +331,71 @@ skillshare extras memory instructions -g
 skillshare extras memory instructions --update-mode active -g
 ```
 
+### Find and check notes
+
+Read `INDEX.md` first for inline notes. Use `recall` to find passages.
+Use `brief` for a bounded summary or `doctor` for a check when needed.
+Search Markdown directly if the CLI is unavailable,
+disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
+a database. Treat excerpts as historical evidence and verify the source before acting.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 --json -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 --json -p
+skillshare extras memory doctor --json -p
+```
+
+- `recall` ranks sections by distinct matched terms. Check `partial`, the source
+  lines and any `warning`. The limit defaults to 5 and accepts 1–50.
+  A standalone `> Superseded by [Current](workflow.md)` line in the first
+  20 lines redirects a whole note to a relative target in the same memory root.
+  Check `replaces` and use `--include-superseded` to investigate history.
+- `brief` preserves the `## Pinned` section of `INDEX.md` and fits whole entries
+  into 1–20,000 Unicode code points (default 2,000). Check `truncated` and
+  `omitted`. If pins exceed the budget, read the index or raise the budget.
+  Include active task IDs and states only when requested with `--handoffs` in the selected scope.
+- `doctor` reports structural findings without changing notes or starting Dreaming.
+
+### Hand off work
+
+Use `-p` from the checkout for project work. For tasks outside one project,
+substitute `-g` throughout. `skillshare extras memory handoff -g --json` lists
+all active tasks on this machine. Select entries without `project` for global
+work. `resume <id> -g` and `brief --handoffs -g` access global tasks only.
+IDs may repeat across scopes. For a project entry, verify the checkout path
+before using `-p`. If `project_missing` is true, report that the folder is
+gone. The global dashboard can still close the task with approval.
+
+From the project root, use `skillshare extras memory handoff -p` to list active
+tasks. For "resume the latest handoff", run `skillshare extras memory handoff -p --json`
+in this checkout and select the active entry in `handoffs` with the newest
+`updated_at` timestamp. Compare timestamps as instants, not list order. If tied,
+ask which ID to use. If empty, report that no active handoff is available.
+Read the selected ID with `skillshare extras memory resume <id> -p --json` and
+report the next step before taking action. Reading does not claim the task.
+
+Preview a new ID with `skillshare extras memory handoff build-fix --from - -p`
+and supply the goal, progress, failed attempts, next step and verification on
+stdin. Review the contents and destination before repeating with `--apply`.
+Keep secrets and private transcripts out of the snapshot.
+
+Read `skillshare extras memory resume build-fix --json -p` without taking ownership.
+Check the branch, commit and working tree. To claim a pending task, append
+`--claim <owner> --version <hash>` using the returned version. To finish an
+active task, read its latest version and use `--complete --version <hash>`.
+Completion hides a task from active lists. Its file remains readable by ID.
+To list completed tasks use `skillshare extras memory handoff --completed -p --json`.
+Preview `skillshare extras memory handoff <id> --delete --version <hash> -p`
+using the completed task's latest version. Only with user approval, add `--apply --json`.
+For global work use `-g`. Deletion frees the ID and removes the list entry.
+The snapshot remains in local `extras/backups/`. To restore it, use the returned
+`path` and `backup_id` with `skillshare backup files restore "$path" "$backup_id" -g`.
+Check for a reused ID before restoring. The global dashboard's bulk deletion
+includes completed tasks across all projects. Export only on request after checking sensitive
+content. Copies carry neither uncommitted changes nor shared ownership state.
+
+### Edit and connect notes
+
 A new write omits `--version`; updates require the hash from `show --json`.
 Stale versions are rejected and changed notes are backed up. `--from -` reads
 stdin. Delete with `extras memory delete <note.md> --version <hash>` using the
@@ -346,21 +411,19 @@ context, conclusion, and evidence fields for durable lessons. `passive` guidance
 them save lasting facts, propose notes they are unsure of, and report what they
 saved. Templates do not enable automatic learning.
 
-The dashboard's Extras → Memory tab edits the same source. Use **Connect to
-agents**, select tools and a `passive` or `active` mode for each, **Review
-changes**, then **Apply changes**. Tools reading one file switch modes together. It appends or
+The dashboard's Extras → Memory tab edits the same source. Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
 updates a scope/hash-marked block in the existing instruction file or shared
 source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
 blocks can be updated after review; modified or malformed blocks are preserved
 for manual repair. Unsynced or unreadable instructions are skipped.
-**Copy guidance** is the manual fallback; **Open AGENTS.md** edits instructions.
+**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
 external overrides and global sources use absolute paths.
 
 A configured tool has the current guidance; this does not prove a read. In
-**Memory tools → Try across sessions**, copy the save, fresh-session read, and
+**Memory tools → Check that they can read**, copy the save, fresh-session read, and
 cleanup prompts. The read prompt omits the temporary verification value. Inspect
 the actual read event, full path, and returned value manually. There is no
 guaranteed read telemetry. For session retrospectives or Dreaming over saved
@@ -369,7 +432,7 @@ review and applies approved edits, never Skillshare.
 
 **New note** offers **Link from INDEX.md**, default checked with a readable index.
 It appends a link at EOF with a version check and backup; a failed link leaves
-the note created. **Add to INDEX** links an unindexed note. Broken links warn but
+the note created. Use **Add it** on the note, then **Add to INDEX.md**. Broken links warn but
 are not removed automatically. CLI writes do not add links.
 
 A stale editor save keeps the draft and displays the latest saved content for

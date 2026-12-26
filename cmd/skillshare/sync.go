@@ -522,7 +522,7 @@ func cmdSync(args []string) error {
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, discoveredSkills)
+		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, cfg.EffectiveSkillsSource(), discoveredSkills)
 
 		// Opportunistic cleanup of expired trash items
 		if !dryRun {
@@ -605,9 +605,7 @@ func cmdSync(args []string) error {
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
 		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			}, dryRun, force, "", agentPaths)
+			extrasEntries, extrasErr := runExtrasSyncEntries(extras, globalExtraSource(cfg, dryRun, true), dryRun, force, "", agentPaths)
 			if syncErr == nil {
 				syncErr = extrasErr
 			}
@@ -1006,7 +1004,7 @@ func printSyncHelp() {
 			{"--all", "Sync skills, agents, extras, MCP and hooks"},
 			{"--plugins", "With --all, also sync plugins (runs each Agent's native installer)"},
 			{"-n, --dry-run", "Preview changes without applying"},
-			{"-f, --force", "Force sync (overwrite local changes)"},
+			{"-f, --force", "Force sync (overwrite local changes, remove what an empty source folder left)"},
 			{"--json", "Output results as JSON"},
 			{"-q, --quiet", "Suppress token summary and budget warnings"},
 			{"-p, --project", "Use project-level config"},

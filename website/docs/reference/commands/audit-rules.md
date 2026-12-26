@@ -28,6 +28,8 @@ skillshare audit rules init                     # Create starter audit-rules.yam
 skillshare audit rules init -p                  # Create project-level rules file
 ```
 
+A rule or pattern that does not exist is refused. Checks without a rule of their own, such as `tier-interpreter`, have a fixed severity, but you can turn them off. To turn off every `content-*` finding, disable `content-integrity`; for `dataflow-taint-*` findings, disable `dataflow-taint`. `low-analyzability` cannot be turned off.
+
 ## Pattern-Level Rules
 
 You can disable or override entire pattern groups in `audit-rules.yaml`:

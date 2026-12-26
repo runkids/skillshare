@@ -54,6 +54,12 @@ Directory layout and file locations for skillshare.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # Local handoffs by scope
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # Original files and restore points
+├── hooks/                   # Hook state and lock
+├── bundles/                 # Bundle state by configuration
 ├── projects/                # Machine-local project registrations and locks
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
@@ -85,6 +91,8 @@ Directory layout and file locations for skillshare.
 ```
 
 On Windows, project registrations and their locks default to `%LOCALAPPDATA%\skillshare\state\projects\`. An explicit `XDG_STATE_HOME` places them under `$XDG_STATE_HOME/skillshare/projects/` on every platform. Keep this directory local to the machine; see [shared and local registrations](../commands/project.md#local-registrations).
+
+On Windows, handoffs default to `%LOCALAPPDATA%\skillshare\state\handoffs\` unless `XDG_STATE_HOME` is set.
 
 ---
 
@@ -177,6 +185,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `version`, `commit`, `tree_hash` | The installed revision; `commit` is the full SHA, which project mode pins in `skills.lock.json` |
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
 | `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
+| `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
 | `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |

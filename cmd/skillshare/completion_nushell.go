@@ -59,7 +59,7 @@ export extern "skillshare updates" [
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -82,6 +82,7 @@ export extern "skillshare project" [
     --scan: path
     --machine-local
     --shared
+    --force(-f)
     --sync
     --dry-run(-n)
     --yes
@@ -232,6 +233,7 @@ def "nu-complete skillshare trash" [] {
         { value: "restore", description: "Restore from trash" }
         { value: "delete", description: "Delete permanently" }
         { value: "empty", description: "Clear all trash" }
+        { value: "skills", description: "Trashed skills (default)" }
         { value: "agents", description: "Trashed agents" }
     ]
 }
@@ -619,6 +621,7 @@ export extern "skillshare target" [
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target
     --all(-a)                # With remove: remove all targets
+    --force(-f)              # With remove: remove even when the source folder is not available or empty
     --dry-run(-n)            # With --skills=false: preview removed links
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -695,6 +698,7 @@ export extern "skillshare trash" [
     subcommand?: string@"nu-complete skillshare trash"
     name?: string            # Skill name
     --all                    # Include skills + agents
+    --force(-f)              # Empty without asking
     --no-tui                 # Skip interactive TUI
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -820,12 +824,22 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions]
-    note?: string            # Relative Markdown path
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume]
+    argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
     --search: string         # list: search names and content
     --update-mode: string    # instructions: passive or active
+    --limit: int             # recall: maximum hits
+    --include-superseded     # recall: include old decisions
+    --query: string          # brief: search terms
+    --budget: int            # brief: character budget
+    --handoffs               # brief: include local handoffs
+    --apply                  # handoff: apply creation or deletion
+    --completed              # handoff: list completed snapshots
+    --delete                 # handoff: delete a completed snapshot
+    --claim: string          # resume: claim task for owner
+    --complete               # resume: complete task
     --json                   # JSON output
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

@@ -673,7 +673,7 @@ func restoreTUIDispatch(noTUI bool) error {
 			return err
 		}
 		return runTrashTUI(items, kindAll, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func() error { return reconcileRestoredSkills(mode, cwd) })
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
 	return nil

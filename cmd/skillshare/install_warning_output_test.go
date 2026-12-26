@@ -551,6 +551,10 @@ func TestBuildConfigInstallSummary(t *testing.T) {
 			"Installed 1 tracked repo (12 skills), 9 skipped (1 repo, 8 skills)"},
 		{"repo and skills", install.ConfigInstallResult{Installed: 3, InstalledRepos: 1, InstalledRepoSkills: 5, FailedSkills: []string{"x"}},
 			"Installed 1 tracked repo (5 skills), 2 skills, 1 failed"},
+		{"moved", install.ConfigInstallResult{Skipped: 3, SkippedSkills: []string{"a", "b", "c"}, MovedSkills: []string{"a", "b"}}, "Installed 0 skills, 2 moved, 1 skipped"},
+		{"moved and then updated or failed", install.ConfigInstallResult{Installed: 1, InstalledSkills: []string{"a"}, MovedSkills: []string{"a", "b"}, FailedSkills: []string{"b"}},
+			"Installed 1 skill, 2 moved, 1 failed"},
+		{"moved beside a repo", install.ConfigInstallResult{Skipped: 3, SkippedSkills: []string{"_r", "a", "b"}, MovedSkills: []string{"a"}, SkippedRepos: 1}, "Installed 0 skills, 1 moved, 2 skipped (1 repo, 1 skill)"},
 		{"only repos skipped", install.ConfigInstallResult{Skipped: 2, SkippedRepos: 2}, "Installed 0 skills, 2 skipped (2 repos)"},
 	}
 	for _, tt := range tests {

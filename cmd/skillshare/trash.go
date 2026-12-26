@@ -34,6 +34,8 @@ func cmdTrash(args []string) error {
 	applyModeLabel(mode)
 
 	// Extract kind filter (e.g. "skillshare trash agents list" or "--all").
+	_, afterKind := parseKindArg(rest)
+	kindNamed := len(afterKind) < len(rest)
 	kind, rest := parseKindArgWithAll(rest)
 
 	if len(rest) == 0 || wantsHelp(rest) {
@@ -52,6 +54,14 @@ func cmdTrash(args []string) error {
 			noTUI = true
 		} else {
 			filteredArgs = append(filteredArgs, arg)
+		}
+	}
+
+	switch sub {
+	case "restore", "delete", "rm", "empty":
+		// "agents empty --all" can mean every agent, so do not empty the skills too.
+		if kindNamed && kind == kindAll {
+			return fmt.Errorf("use either --all or a kind ('skills' or 'agents') with trash %s, not both", sub)
 		}
 	}
 
@@ -82,36 +92,67 @@ func cmdTrash(args []string) error {
 	}
 }
 
+// trashItems lists the trashed items of the kinds in kind, skills first.
+func trashItems(mode runMode, cwd string, kind resourceKindFilter) []trash.TrashEntry {
+	var items []trash.TrashEntry
+
+	if kind.IncludesSkills() {
+		skillBase := resolveTrashBase(mode, cwd, kindSkills)
+		for _, e := range trash.List(skillBase) {
+			e.Kind = "skill"
+			items = append(items, e)
+		}
+	}
+	if kind.IncludesAgents() {
+		agentBase := resolveTrashBase(mode, cwd, kindAgents)
+		for _, e := range trash.List(agentBase) {
+			e.Kind = "agent"
+			items = append(items, e)
+		}
+	}
+	return items
+}
+
+// findTrashItem returns the newest trashed item called name and its kind. With
+// --all, a name that a skill and an agent share is refused rather than guessed.
+func findTrashItem(mode runMode, cwd, name string, kind resourceKindFilter) (*trash.TrashEntry, resourceKindFilter, error) {
+	var found *trash.TrashEntry
+	foundKind := kind
+	for _, k := range []resourceKindFilter{kindSkills, kindAgents} {
+		if kind != kindAll && kind != k {
+			continue
+		}
+		entry := trash.FindByName(resolveTrashBase(mode, cwd, k), name)
+		if entry == nil {
+			continue
+		}
+		if found != nil {
+			return nil, kind, fmt.Errorf("'%s' is in the trash as a skill and as an agent; pick one with 'trash skills' or 'trash agents' instead of --all", name)
+		}
+		found, foundKind = entry, k
+	}
+	if found == nil {
+		return nil, kind, fmt.Errorf("'%s' not found in trash", name)
+	}
+	return found, foundKind, nil
+}
+
 func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) error {
-	// TUI path: merge skill + agent trash when kind includes both
-	if shouldLaunchTUI(noTUI, nil) {
-		var items []trash.TrashEntry
+	items := trashItems(mode, cwd, kind)
 
-		if kind.IncludesSkills() {
-			skillBase := resolveTrashBase(mode, cwd, kindSkills)
-			for _, e := range trash.List(skillBase) {
-				e.Kind = "skill"
-				items = append(items, e)
-			}
-		}
-		if kind.IncludesAgents() {
-			agentBase := resolveTrashBase(mode, cwd, kindAgents)
-			for _, e := range trash.List(agentBase) {
-				e.Kind = "agent"
-				items = append(items, e)
-			}
-		}
+	if len(items) == 0 {
+		ui.Done(ui.MarkNone, "Trash is empty", 0)
+		return nil
+	}
 
-		if len(items) == 0 {
-			ui.Done(ui.MarkNone, "Trash is empty", 0)
-			return nil
-		}
-
+	if kind == kindAll {
 		// Sort merged list by date (newest first)
 		sort.Slice(items, func(i, j int) bool {
 			return items[i].Date.After(items[j].Date)
 		})
+	}
 
+	if shouldLaunchTUI(noTUI, nil) {
 		modeLabel := "global"
 		if mode == modeProject {
 			modeLabel = "project"
@@ -132,21 +173,14 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 			return err
 		}
 		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func() error { return reconcileRestoredSkills(mode, cwd) })
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
-	// Plain text path (unchanged) — list single kind
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	items := trash.List(trashBase)
-
-	if len(items) == 0 {
-		ui.Done(ui.MarkNone, "Trash is empty", 0)
-		return nil
-	}
-
+	var totalSize int64
 	names := make([]string, len(items))
 	for i, item := range items {
 		names[i] = item.Name
+		totalSize += item.Size
 	}
 	width := ui.RowWidth(names...)
 	fmt.Println(theme.Primary().Bold(true).Render("Trash"))
@@ -155,10 +189,12 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if item.LinkTarget != "" {
 			value = "link → " + utils.FoldHomePath(item.LinkTarget) + ui.DimText(" · "+timeAgo(item.Date))
 		}
+		if kind == kindAll && item.Kind == "agent" {
+			value = "agent · " + value
+		}
 		ui.Row(ui.MarkNone, item.Name, value, width)
 	}
 
-	totalSize := trash.TotalSize(trashBase)
 	fmt.Println()
 	ui.Done(ui.MarkNone, fmt.Sprintf("%s, %s", plural(len(items), "item"), formatBytes(totalSize)), 0)
 	ui.Note("Each item is removed for good 7 days after it was trashed")
@@ -191,13 +227,19 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 	}
 
 	cfgPath := resolveTrashCfgPath(mode, cwd)
+	if mode == modeProject {
+		release, err := lockProjectChange(cwd, false, false)
+		if err != nil {
+			logTrashOp(cfgPath, "restore", 0, name, start, err)
+			return err
+		}
+		defer release()
+	}
 
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	entry := trash.FindByName(trashBase, name)
-	if entry == nil {
-		cmdErr := fmt.Errorf("'%s' not found in trash", name)
-		logTrashOp(cfgPath, "restore", 0, name, start, cmdErr)
-		return cmdErr
+	entry, kind, err := findTrashItem(mode, cwd, name, kind)
+	if err != nil {
+		logTrashOp(cfgPath, "restore", 0, name, start, err)
+		return err
 	}
 
 	destDir, err := resolveSourceDir(mode, cwd, kind)
@@ -227,7 +269,7 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 				return err
 			}
 		}
-		if err := reconcileRestoredSkills(mode, cwd); err != nil {
+		if err := reconcileRestoredSkills(mode, cwd, entry.Name); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -266,10 +308,9 @@ func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilte
 		return fmt.Errorf("skill name is required")
 	}
 
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	entry := trash.FindByName(trashBase, name)
-	if entry == nil {
-		return fmt.Errorf("'%s' not found in trash", name)
+	entry, _, err := findTrashItem(mode, cwd, name, kind)
+	if err != nil {
+		return err
 	}
 
 	if err := trash.Delete(entry.Path); err != nil {
@@ -284,8 +325,7 @@ func trashEmpty(mode runMode, cwd string, kind resourceKindFilter, force bool) e
 	start := time.Now()
 	cfgPath := resolveTrashCfgPath(mode, cwd)
 
-	trashBase := resolveTrashBase(mode, cwd, kind)
-	items := trash.List(trashBase)
+	items := trashItems(mode, cwd, kind)
 
 	if len(items) == 0 {
 		ui.Done(ui.MarkNone, "Trash is already empty", 0)
@@ -293,7 +333,24 @@ func trashEmpty(mode runMode, cwd string, kind resourceKindFilter, force bool) e
 	}
 
 	if !force {
-		ui.Warning("This will permanently delete %s from trash", plural(len(items), "item"))
+		count := plural(len(items), "item")
+		if kind == kindAll {
+			agents := 0
+			for _, item := range items {
+				if item.Kind == "agent" {
+					agents++
+				}
+			}
+			var kinds []string
+			if skills := len(items) - agents; skills > 0 {
+				kinds = append(kinds, plural(skills, "skill"))
+			}
+			if agents > 0 {
+				kinds = append(kinds, plural(agents, "agent"))
+			}
+			count += " (" + strings.Join(kinds, ", ") + ")"
+		}
+		ui.Warning("This will permanently delete %s from trash", count)
 		ok, err := ui.ConfirmAction("Continue?", false)
 		if err != nil {
 			return err
@@ -335,7 +392,7 @@ func resolveTrashBase(mode runMode, cwd string, kind resourceKindFilter) string 
 // reconcileRestoredSkills puts restored project skills back in the project
 // config, lockfile and .gitignore, which uninstall dropped. Global mode keeps
 // them only in the metadata that restore already put back.
-func reconcileRestoredSkills(mode runMode, cwd string) error {
+func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error {
 	if mode != modeProject {
 		return nil
 	}
@@ -348,7 +405,7 @@ func reconcileRestoredSkills(mode runMode, cwd string) error {
 	if err != nil {
 		return err
 	}
-	return config.ReconcileProjectSkills(cwd, cfg, store, source)
+	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
 }
 
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {
@@ -416,9 +473,9 @@ func logTrashOp(cfgPath string, action string, count int, name string, start tim
 }
 
 func printTrashHelp() {
-	printHelp("skillshare trash [agents] <command> [options]", "Manage uninstalled skills in the trash.",
+	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents in the trash. Without a kind or --all, only skills.",
 		helpGroup{title: "Commands", rows: []helpRow{
-			{"list, ls", "List trashed skills (interactive TUI in TTY)"},
+			{"list, ls", "List trashed items (interactive TUI in TTY)"},
 			{"restore <name>", "Restore most recent trashed version to source"},
 			{"delete, rm <name>", "Permanently delete a single item from trash"},
 			{"empty", "Permanently delete all items from trash"},
@@ -441,6 +498,7 @@ func printTrashHelp() {
 			helpRow{"skillshare trash agents list", "List trashed agents"},
 			helpRow{"skillshare trash agents restore tutor", "Restore an agent from trash"},
 			helpRow{"skillshare trash --all list", "List trashed skills + agents"},
+			helpRow{"skillshare trash --all empty", "Empty both"},
 		),
 	)
 }

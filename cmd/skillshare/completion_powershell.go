@@ -102,6 +102,7 @@ $_skillshareCompleter = {
             @{ Name = 'restore'; Desc = 'Restore from trash' }
             @{ Name = 'delete'; Desc = 'Delete permanently' }
             @{ Name = 'empty'; Desc = 'Clear all trash' }
+            @{ Name = 'skills'; Desc = 'Trashed skills (default)' }
             @{ Name = 'agents'; Desc = 'Trashed agents' }
         )
         'hub' = @(
@@ -126,6 +127,11 @@ $_skillshareCompleter = {
             @{ Name = 'write'; Desc = 'Memory write' }
             @{ Name = 'delete'; Desc = 'Memory delete' }
             @{ Name = 'instructions'; Desc = 'Memory instructions' }
+            @{ Name = 'recall'; Desc = 'Rank matching passages' }
+            @{ Name = 'doctor'; Desc = 'Check memory health' }
+            @{ Name = 'brief'; Desc = 'Prepare bounded context' }
+            @{ Name = 'handoff'; Desc = 'List or save local handoffs' }
+            @{ Name = 'resume'; Desc = 'Read or update a local handoff' }
         )
         'backup' = @(
             @{ Name = 'files'; Desc = 'Versions of single files skillshare rewrote' }
@@ -214,11 +220,11 @@ $_skillshareCompleter = {
         'push' = '--dry-run', '-n', '--pull', '--message', '-m', '--help', '-h'
         'commit' = '--dry-run', '-n', '--message', '-m', '--help', '-h'
         'doctor' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'target' = '--json', '--no-tui', '--help', '-h', '--mode', '-m', '--agent-mode', '--target-naming', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-agent-include', '--add-agent-exclude', '--remove-agent-include', '--remove-agent-exclude', '--agent', '--config-dir', '--cli', '--data-dir', '--skills', '--no-skills', '--all', '-a', '--dry-run', '-n', '--project', '-p', '--global', '-g'
+        'target' = '--json', '--no-tui', '--help', '-h', '--mode', '-m', '--agent-mode', '--target-naming', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-agent-include', '--add-agent-exclude', '--remove-agent-include', '--remove-agent-exclude', '--agent', '--config-dir', '--cli', '--data-dir', '--skills', '--no-skills', '--all', '-a', '--force', '-f', '--dry-run', '-n', '--project', '-p', '--global', '-g'
         'upgrade' = '--dry-run', '-n', '--force', '-f', '--skill', '--cli', '--help', '-h'
         'update' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--merge', '--skip-audit', '--audit-threshold', '--threshold', '-T', '--diff', '--audit-verbose', '--prune', '--discover', '--json', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
         'check' = '--json', '--diff', '--exit-code', '--all', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
-        'trash' = '--all', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
+        'trash' = '--all', '--force', '-f', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'audit' = '--min-severity', '--init-rules', '--json', '--format', '--quiet', '-q', '--yes', '-y', '--no-tui', '--respect-accepted', '--threshold', '-T', '--group', '-G', '--profile', '--dedupe', '--analyzer', '--pattern', '--severity', '--disabled', '--help', '-h', '--project', '-p', '--global', '-g'
         'hub' = '--source', '-s', '--output', '-o', '--full', '--audit', '--label', '-l', '--reset', '--help', '-h', '--project', '-p', '--global', '-g'
         'log' = '--audit', '-a', '--clear', '-c', '--json', '--no-tui', '--stats', '--cmd', '--status', '--since', '--tail', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -228,7 +234,7 @@ $_skillshareCompleter = {
         'analyze' = '--verbose', '-v', '--filter', '--fail-on', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--into', '--skills', '--exclude-skills', '--all-skills', '--no-skills', '--mcp', '--exclude-mcp', '--all-mcp', '--no-mcp', '--force', '-f', '--accept-audit', '--yes', '-y', '--skip-audit', '--share', '--accept-native', '--machine-local', '--audit-threshold', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
-        'extras memory' = '--from', '--version', '--search', '--update-mode', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'extras memory' = '--from', '--version', '--search', '--update-mode', '--limit', '--include-superseded', '--query', '--budget', '--handoffs', '--apply', '--completed', '--delete', '--claim', '--complete', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras' = '--mode', '--target', '--source', '--file', '--as', '--flatten', '--no-flatten', '--include', '--exclude', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-target', '--remove-target', '--prune', '--from', '--dry-run', '--force', '-f', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'status' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'new' = '--pattern', '-P', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -282,13 +288,13 @@ $_skillshareCompleter = {
         @{ Name = 'localize'; Desc = 'Keep a copy on this machine only' }
         @{ Name = 'share'; Desc = 'Move a machine-only project into config.yaml' }
     )
-    $flags['project'] = '--target', '--name', '--skills', '--no-skills', '--agents', '--no-agents', '--git-exclude', '--no-git-exclude', '--skills-mode', '--agents-mode', '--skills-naming', '--skills-include', '--skills-exclude', '--agents-include', '--agents-exclude', '--scan', '--machine-local', '--shared', '--sync', '--dry-run', '-n', '--yes', '--json', '--help', '-h', '--global', '-g'
+    $flags['project'] = '--target', '--name', '--skills', '--no-skills', '--agents', '--no-agents', '--git-exclude', '--no-git-exclude', '--skills-mode', '--agents-mode', '--skills-naming', '--skills-include', '--skills-exclude', '--agents-include', '--agents-exclude', '--scan', '--machine-local', '--shared', '--force', '-f', '--sync', '--dry-run', '-n', '--yes', '--json', '--help', '-h', '--global', '-g'
     if ($cmd -eq 'project' -and $previousIndex -ge 0) {
         $values = switch ($elements[$previousIndex]) {
             '--skills-mode' { @('merge', 'symlink', 'copy') }
             '--agents-mode' { @('merge', 'symlink', 'copy') }
             '--skills-naming' { @('flat', 'standard', 'prefixed') }
-            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
+            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'workbuddy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
         }
         if ($values) {
             $values | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {

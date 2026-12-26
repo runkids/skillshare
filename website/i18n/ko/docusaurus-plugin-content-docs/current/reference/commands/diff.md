@@ -42,6 +42,8 @@ Next
 
 에이전트 변형이 모호하면 진단과 함께 `(skill selection)` 건너뛰기 행이 표시됩니다. `include`/`exclude` 또는 소스의 대상 재정의로 원하는 변형을 선택하세요. 이 행은 선택을 건너뛴 이유를 설명하며 sync로 적용할 변경 사항이 아닙니다.
 
+`(empty source folder)` 건너뛰기 행은 안에 아무것도 없는 source 폴더와, 그 폴더의 skill 또는 agent 중 `sync`가 target에 유지하는 개수를 알려 줍니다. 예를 들어 그 폴더의 드라이브가 연결되지 않은 경우입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 참고하세요.
+
 ## 인터랙티브 TUI
 
 TTY에서 `diff`는 대화형 화면을 엽니다. 왼쪽에는 target, 오른쪽에는 선택한 target의 차이가 표시되며 파일 단위 diff까지 볼 수 있습니다. 키는 화면 아래쪽에 표시됩니다. 일반 텍스트로 보려면 `--no-tui`를 사용하거나 출력을 파이프하세요.
@@ -97,7 +99,7 @@ cursor
 | Renamed | 관리 항목이 이전 `target_naming`이 준 이름을 아직 사용함 | `sync`가 이름을 변경함 |
 | Local only, skill kept under old name | 현재 `target_naming`이 skill에 주는 이름을 로컬 폴더가 사용 중이라 skill이 이전 관리 항목에 남음(`name (stays at old-name)`으로 표시) | 폴더 이름을 바꾸거나 삭제한 뒤 `sync` |
 | Local override | symlink 대신 local 사본(편집된 copy mode 복사본 포함) | `sync --force`로 교체 |
-| Orphan | manifest에는 있지만 source에는 없음. 따라가는 source 링크를 사용할 수 없는 동안에는 sync가 아무것도 제거하지 않으므로 표시하지 않음 | `sync`가 제거함 |
+| Orphan | manifest에는 있지만 source에는 없음. 항목을 직접 만든 링크로 바꾼 경우는 포함하지 않음. 따라가는 source 링크를 사용할 수 없는 동안에는 sync가 아무것도 제거하지 않으므로 표시하지 않음 | `sync`가 제거함 |
 | Local only | target에만 존재하고 source에는 없는 skill 폴더(`SKILL.md` 포함) | `collect`로 가져오기 |
 | From another tool | skillshare가 만들지 않은, source 밖 skill로 향하는 링크(예: 다른 도구가 설치한 것) | 없음: sync와 `collect`는 건드리지 않음 |
 
@@ -165,6 +167,7 @@ copy mode를 사용하는 target의 경우:
 symlink mode를 사용하는 target의 경우:
 - symlink가 올바른 source를 가리키는지 단순히 확인
 - "in sync"를 표시하거나 잘못된 symlink에 대해 경고
+- target이 아직 실제 폴더라면 대기 중인 변경으로 보고합니다. 다음 sync는 그 안에 직접 만든 파일을 source로 옮긴 뒤 폴더를 링크로 교체합니다. 잃게 될 파일이 있으면 sync가 멈추며, `diff`도 이를 알려 줍니다
 
 merge 또는 copy mode target의 폴더가 여전히 source로 향하는 링크라면 선택된 모든 skill을 새 항목으로 나열합니다. 다음 sync가 그 링크를 실제 폴더로 교체하고 내용을 채우기 때문입니다. 폴더가 다른 도구의 링크(dotfiles manager)인 경우에는 그 링크가 가리키는 디렉터리로 비교합니다. 링크가 아무 곳도 가리키지 않으면 `diff`는 모든 skill을 나열하는 대신 그 상태를 보고합니다.
 

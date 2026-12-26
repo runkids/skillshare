@@ -47,6 +47,8 @@ flowchart TD
 
 `push` 作用于 `git_root` 配置字段所选定的目录（默认：`skills` source）。作用域表参见 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`push` 会打印一条 "Git root mismatch" 错误，并说明解决方式：把 `git_root` 改回仓库所在的作用域，或在可行时，在配置的作用域建立全新仓库。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
 
+如果你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了这个 Git 仓库之外，而提交会从仓库中删除它的文件，`push` 会在暂存任何内容之前中止。`--dry-run` 同样适用。如果没有文件会被删除，`push` 会继续执行，并警告它不会备份该 Source（`mcp.yaml` 除外）。参见[如何继续](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
+
 在 `git_root: root` 下，如果任何尚未推送的 commit 添加或修改了 `config.yaml` 或 `config.yaml/` 下的文件，即使后续 commit 已将其删除，`push` 仍会拒绝推送。此检查也适用于 `--pull` 和 `--dry-run`，并在 staging 或 pull 之前执行；dry-run 不会修改任何内容。错误会列出相关 commit hash。只有 `push` 推送目标 remote（upstream 所在的 remote，首次推送前为 `origin`）的任何 ref 都不包含的 commit 才视为尚未推送，因此该 remote 已有的 history 不会被拒绝。无论 `push.default` 或 `remote.pushDefault` 如何设置，`push` 都只会把当前分支推送到该 remote。
 
 重试前，请从列出的 commit 中移除文件：执行错误信息中显示的 `git rebase -i <commit>`（从最旧的相关 commit 之前开始），将相关 commit 标记为编辑，并在每次编辑时执行 `git rm -r --cached -- config.yaml`、`git commit --amend` 和 `git rebase --continue`。Skillshare 不会自动改写 history。仅停止跟踪已发布的 `config.yaml` 的 commit 仍可推送；在尚未推送的添加 commit 后新增删除 commit，不会清除 history 中的旧内容。

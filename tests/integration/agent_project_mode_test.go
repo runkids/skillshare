@@ -476,3 +476,41 @@ func TestSyncProject_All_NestedAgentsSameBasename_FlattensAndStaysStable(t *test
 }
 
 // --- default -p shows both skills and agents ---
+
+// After a switch to symlink mode the folder is not a link yet. diff, status and
+// doctor said the target was in sync until the next sync.
+func TestAgents_SwitchToSymlinkIsPending(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "agents", "tutor.md"), "# Tutor")
+	target, agents := sb.CreateTarget("claude"), filepath.Join(sb.Home, ".claude", "agents")
+	config := func(mode string) {
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    agents:\n      path: " + agents + "\n      mode: " + mode + "\n")
+	}
+	config("copy")
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	config("symlink")
+
+	text := sb.RunCLI("diff", "agents", "--no-tui")
+	text.AssertRowContains(t, "Replace folder with link", "(entire directory)")
+	text.AssertAnyOutputContains(t, "skillshare sync agents")
+	sb.RunCLI("status", "--json").AssertAnyOutputContains(t, `"drift": true`)
+	sb.RunCLI("doctor").AssertAnyOutputContains(t, "drift")
+
+	own := filepath.Join(agents, "mine.md")
+	sb.WriteFile(own, "# Mine")
+	local := sb.RunCLI("diff", "agents", "--no-tui")
+	local.AssertRowContains(t, "Local override", "(entire directory)")
+	local.AssertAnyOutputContains(t, "skillshare sync agents --force")
+	sb.RunCLI("sync", "agents").AssertAnyOutputContains(t, "kept the agents folder as it is")
+	if err := os.Remove(own); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	sb.RunCLI("diff", "agents", "--no-tui").AssertAnyOutputContains(t, "in sync")
+	sb.RunCLI("status", "--json").AssertAnyOutputContains(t, `"drift": false`)
+	if doctor := sb.RunCLI("doctor"); strings.Contains(doctor.Stdout, "drift") {
+		t.Errorf("doctor reports drift for a linked folder:\n%s", doctor.Stdout)
+	}
+}

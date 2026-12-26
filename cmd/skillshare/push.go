@@ -304,15 +304,23 @@ func cmdPush(args []string) (err error) {
 	}
 
 	sweep := gitSafetySweep(cfg, source, opts.dryRun)
-	if sweep.hasNotice() {
+	folders, unbacked := cfg.GitRootSources()
+	if sweep.hasNotice() || len(unbacked) > 0 {
 		spinner.Stop()
 		sweep.printNotices(source)
+		for _, source := range unbacked {
+			ui.Warning("%s", source)
+		}
 		if len(sweep.nested) > 0 {
 			return errNestedRepos // would push empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
 	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")

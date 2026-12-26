@@ -65,6 +65,26 @@ func TestCompletion_ProjectLocalize_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_Trash_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {`trash_subcmds="skills agents `, `trash_flags="--all --force -f `},
+		"zsh":        {"'skills:Trashed skills (default)'", "'--force[Empty without asking]'"},
+		"fish":       {"__fish_skillshare_using_command trash' -a skills", "__fish_skillshare_using_command trash' -l force -s f"},
+		"powershell": {"@{ Name = 'skills'; Desc = 'Trashed skills (default)' }", "'trash' = '--all', '--force', '-f'"},
+		"nushell":    {`{ value: "skills", description: "Trashed skills (default)" }`, "--force(-f)              # Empty without asking"},
+	} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			for _, w := range want {
+				result.AssertOutputContains(t, w)
+			}
+		})
+	}
+}
+
 func TestCompletion_PluginUnimport_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -552,7 +572,7 @@ func TestCompletion_Fish_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras '"), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory '"), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory write --'"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external '"), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add --'"), "--command", "--file", "--dry-run")
 	if got := completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add '"); slices.Contains(got, "remove") {
@@ -586,7 +606,7 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras "), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory write --"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external "), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external add --"), "--command", "--file", "--dry-run")
 }
@@ -595,17 +615,17 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, commands := range map[string]string{
-		"bash":       "init list show write delete instructions",
-		"zsh":        "(init list show write delete instructions)",
-		"fish":       "-a 'init list show write delete instructions'",
+		"bash":       "init list show write delete instructions recall doctor brief handoff resume",
+		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume)",
+		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume'",
 		"powershell": "'extras memory' = @(",
-		"nushell":    "[init list show write delete instructions]",
+		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume]",
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete"} {
 				result.AssertOutputContains(t, flag)
 			}
 		})
@@ -665,6 +685,23 @@ func TestCompletion_Move_AllShells(t *testing.T) {
 		for _, s := range want {
 			result.AssertOutputContains(t, s)
 		}
+	}
+}
+
+func TestCompletion_TargetRemoveForce_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `target_remove_flags="--all -a --dry-run -n --force -f"`,
+		"zsh":        "'--force[With remove: ",
+		"fish":       "using_subcommand target remove' -l force -s f",
+		"powershell": "'--all', '-a', '--force', '-f', '--dry-run', '-n', '--project'",
+		"nushell":    "--force(-f)              # With remove: ",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
 	}
 }
 
@@ -738,7 +775,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "force", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -753,10 +790,10 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			tokens := strings.FieldsFunc(block, func(r rune) bool {
 				return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-')
 			})
-			for _, short := range []string{"n", "h", "g"} {
-				found := slices.Contains(tokens, "-"+short)
+			for _, short := range []string{"n", "f", "h", "g"} {
+				found := slices.Contains(tokens, "-"+short) || shell == "nushell" && strings.Contains(block, "(-"+short+")")
 				if shell == "fish" {
-					found = strings.Contains(block, "-s "+short+"\n")
+					found = strings.Contains(block, "-s "+short+"\n") || strings.Contains(block, "-s "+short+" ")
 				}
 				if !found {
 					t.Errorf("project completions missing short flag -%s", short)

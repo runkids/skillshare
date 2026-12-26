@@ -13,6 +13,8 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 	"skillshare/internal/plugin"
+	"skillshare/internal/skillpkg"
+	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
 
@@ -34,8 +36,9 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, map[string]any{
-		"config": cfgObj,
-		"raw":    string(raw),
+		"config":   cfgObj,
+		"raw":      string(raw),
+		"revision": skillpkg.Digest(raw),
 	})
 }
 
@@ -142,7 +145,8 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Raw string `json:"raw"`
+		Raw      string  `json:"raw"`
+		Revision *string `json:"revision"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -204,10 +208,26 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Write a symlinked config's target; a project config must stay inside the project.
-	path, err := utils.ConfigWritePath(s.configPath(), s.IsProjectMode())
+	configPath := s.configPath()
+	path, err := utils.ConfigWritePath(configPath, s.IsProjectMode())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	current, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		writeError(w, http.StatusInternalServerError, "failed to read config: "+err.Error())
+		return
+	}
+	if body.Revision != nil && *body.Revision != skillpkg.Digest(current) {
+		writeCodedError(w, http.StatusConflict, "config_changed", "config.yaml changed since it was loaded", nil)
+		return
+	}
+	if err == nil {
+		if err := backupConfig(configPath, path, current); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to back up config: "+err.Error())
+			return
+		}
 	}
 	if err := config.WriteFile(path, []byte(body.Raw)); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to write config: "+err.Error())
@@ -229,6 +249,20 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		"success":  true,
 		"warnings": warnings,
 	})
+}
+
+// backupConfig adds the config a save is about to replace to the file history.
+func backupConfig(configPath, writePath string, data []byte) error {
+	// Restore must update the linked file without replacing the link.
+	if utils.IsSymlinkOrJunction(configPath) {
+		configPath = writePath
+	}
+	// History is looked up by absolute path, and SKILLSHARE_CONFIG may be relative.
+	abs, err := filepath.Abs(configPath)
+	if err != nil {
+		return err
+	}
+	return syncpkg.BackupContent(abs, data, syncpkg.BackupReasonEdit)
 }
 
 func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) {

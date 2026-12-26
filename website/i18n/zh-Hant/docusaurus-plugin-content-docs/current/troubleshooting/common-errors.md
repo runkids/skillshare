@@ -333,6 +333,12 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 或使用 Web UI 的 Git Sync 頁面上的一鍵停用功能。skillshare 也會自動讓 `config.yaml` 不進入 root-scope 儲存庫（因為它包含機器特有的路徑）。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因：** 你把某個 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了 Git 儲存庫之外。Git 會認為原本的檔案已被刪除，因此 commit 會把它們從儲存庫中移除，其他機器下次 `pull` 時也會失去這些檔案。`commit` 和 `push` 會在 stage 任何內容之前中止，在既有設定上執行的 `init --remote` 會略過 commit。
+
+**解決方法：** 如果要繼續在這裡備份，請把它移回原處（如果原處留有連結，請取代它）；如果改過它在 `config.yaml` 中的路徑，也請還原。如果不再在這裡備份，請執行錯誤訊息最後顯示的兩個指令。如果原處留有連結，`push` 會上傳它，因此請先把錯誤訊息指出的路徑加入 `.gitignore`（結尾不加斜線），並執行其中顯示的 `git rm -r --cached` 指令。`git commit -a` 也會 commit 已追蹤檔案的所有其他未提交變更。移走的檔案保持不變，但其他機器下次 `pull` 時會失去原本的檔案。此後 `push` 會成功，並警告它不會備份該 Source（移走的 `mcp.yaml` 不會有此警告）。
+
 ### `Invalid git_root`
 
 **原因：** `config.yaml` 中的 `git_root` 被設為無法辨識的值（例如拼字錯誤）。
@@ -355,6 +361,8 @@ skillshare install <source> --update
 # 或強制覆寫
 skillshare install <source> --force
 ```
+
+只有當已安裝的 Skill 來自同一個 source 時，`--update` 才有效。如果要保留自己寫的 Skill，請用 `--name` 以其他名稱安裝新的 Skill。
 
 ### `git failed (exit 128): repository not found or authentication required`
 

@@ -26,7 +26,7 @@ end
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'
-complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
@@ -42,6 +42,7 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-ex
 complete -c skillshare -n '__fish_skillshare_using_command project' -l scan -x -a '(__fish_complete_directories)' -d 'Also add Git checkouts below this folder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l machine-local -d 'Save a new project on this machine only'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l shared -d 'Save in config.yaml, or also remove its copy'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l force -s f -d 'Edit, remove: also remove links whose source is not available or empty'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-include -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-exclude -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l sync
@@ -356,6 +357,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l help -s h 
 # target remove
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l all -s a -d 'Remove all targets'
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l force -s f -d 'Remove even when the source folder is not available or empty'
 
 # upgrade
 complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l dry-run -s n -d 'Preview changes'
@@ -403,12 +405,14 @@ complete -c skillshare -n '__fish_skillshare_using_command search' -l limit -s n
 complete -c skillshare -n '__fish_skillshare_using_command search' -l help -s h -d 'Show help'
 
 # trash subcommands
+complete -c skillshare -n '__fish_skillshare_using_command trash' -a skills -d 'Trashed skills (default)'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a agents -d 'Trashed agents'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a list -d 'List trashed items'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a restore -d 'Restore from trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a delete -d 'Delete permanently'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a empty -d 'Clear all trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l all -d 'Include skills + agents'
+complete -c skillshare -n '__fish_skillshare_using_command trash' -l force -s f -d 'Empty without asking'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l help -s h -d 'Show help'
 
@@ -491,11 +495,21 @@ complete -c skillshare -n '__fish_skillshare_using_command extras' -a source -d 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -l help -s h -d 'Show help'
 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -a memory -d 'Manage shared Markdown notes'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions recall doctor brief handoff resume'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from list' -l search -r -d 'Search names and content'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write' -l from -r -F -d 'Input file or stdin'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete' -l version -r -d 'Last read hash'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l limit -r -d 'Maximum hits'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l include-superseded -d 'Include old decisions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l query -r -d 'Search terms'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l budget -r -d 'Character budget'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l handoffs -d 'Include local handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l apply -d 'Apply creation or deletion'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l completed -d 'List completed handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l delete -d 'Preview deleting a completed handoff'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l claim -r -d 'Claim task for owner'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l complete -d 'Complete task'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write handoff' -l from -r -F -d 'Input file or stdin'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete resume handoff' -l version -r -d 'Last read hash'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from instructions' -l update-mode -r -a 'passive active' -d 'How agents update notes'
 
 # extras subcommands and extras <name>

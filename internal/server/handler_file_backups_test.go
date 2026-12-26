@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"skillshare/internal/memory"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func seedFileHistory(t *testing.T, path, content, reason, next string) {
 
 // assertKeptVersion checks that the file history of path holds one version,
 // with the content want.
-func assertKeptVersion(t *testing.T, path, want string) {
+func assertKeptVersion(t *testing.T, path, want string) syncpkg.FileBackupVersion {
 	t.Helper()
 	versions, err := syncpkg.FileBackupVersions(path)
 	if err != nil || len(versions) != 1 {
@@ -57,6 +58,7 @@ func assertKeptVersion(t *testing.T, path, want string) {
 	if err != nil || string(got) != want {
 		t.Fatalf("kept version of %s = %q, %v; want %q", path, got, err, want)
 	}
+	return versions[0]
 }
 
 func TestFileBackupsAPI_ListVersionsRestore(t *testing.T) {
@@ -292,4 +294,112 @@ func TestFileBackupsAPI_RestoreValidatesScopeUnderWriteLock(t *testing.T) {
 	if data, err := os.ReadFile(path); err != nil || string(data) != "current external" {
 		t.Fatalf("external content: %q, %v", data, err)
 	}
+}
+
+func TestFileBackupsHandoffScopes(t *testing.T) {
+	project, _ := newTestProjectServerWithExtras(t, nil)
+	global, _ := newTestServerWithExtras(t, nil, "")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(t.TempDir(), "local state"))
+	missing := t.TempDir()
+	var tasks []memory.Handoff
+	for _, root := range []string{missing, project.projectRoot, ""} {
+		h, err := memory.UpdateHandoff(root, memory.HandoffRequest{ID: "shared", Action: "create", Content: "work"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done, err := memory.UpdateHandoff(root, memory.HandoffRequest{Action: "complete", ID: h.ID, Version: h.Version})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tasks = append(tasks, done)
+	}
+	if err := os.Rename(missing, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	endpoint := "extras/memory/handoffs"
+	list := func(want int) {
+		t.Helper()
+		var result memory.HandoffList
+		if err := json.Unmarshal([]byte(reviewCall(t, global, "GET", endpoint, "", 200)), &result); err != nil || len(result.Completed) != want || len(result.Active) != 0 {
+			t.Fatalf("%+v %v", result, err)
+		}
+		for _, h := range result.Completed {
+			if h.Content != "work" || h.Version == "" || h.ProjectMissing != (h.Project == tasks[0].Project) {
+				t.Fatal(h)
+			}
+		}
+	}
+	list(3)
+	for i, h := range tasks {
+		body := map[string]string{"id": h.ID, "action": "delete", "version": h.Version}
+		if h.Project != "" {
+			body["project"] = h.Project
+		}
+		data, _ := json.Marshal(body)
+		if h.Project != "" {
+			reviewCall(t, project, "POST", endpoint, string(data), 400)
+		}
+		stale := strings.Replace(string(data), h.Version, "bad", 1)
+		if !strings.Contains(reviewCall(t, global, "POST", endpoint, stale, 409), "memory_conflict") {
+			t.Fatal("wrong conflict")
+		}
+		var deleted memory.HandoffDeletion
+		if err := json.Unmarshal([]byte(reviewCall(t, global, "POST", endpoint, string(data), 200)), &deleted); err != nil || deleted.BackupID == "" || deleted.Project != h.Project || deleted.Path != h.Path || deleted.ID != h.ID {
+			t.Fatalf("%+v %v", deleted, err)
+		}
+		if h.Project != "" {
+			for _, action := range []string{"delete", "complete"} {
+				body["action"] = action
+				retry, _ := json.Marshal(body)
+				if got := reviewCall(t, global, "POST", endpoint, string(retry), 404); !strings.Contains(got, `"error_code":"memory_not_found"`) {
+					t.Fatalf("%s after deletion: %s", action, got)
+				}
+			}
+		}
+		list(2 - i)
+		for _, other := range tasks[i+1:] {
+			if _, err := os.Stat(other.Path); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	files := reviewCall(t, project, "GET", "file-backups", "", 200)
+	var history struct{ Files []fileBackupJSON }
+	if err := json.Unmarshal([]byte(files), &history); err != nil || len(history.Files) != 1 || history.Files[0].Path != tasks[1].Path || history.Files[0].Project != tasks[1].Project {
+		t.Fatal(files)
+	}
+	history.Files = nil
+	all := reviewCall(t, global, "GET", "file-backups", "", 200)
+	if err := json.Unmarshal([]byte(all), &history); err != nil || len(history.Files) != 3 || strings.Count(all, `"project":`) != 2 {
+		t.Fatal(all)
+	}
+	projects := map[string]string{}
+	for _, file := range history.Files {
+		projects[file.Path] = file.Project
+	}
+	for _, h := range tasks {
+		if projects[h.Path] != h.Project {
+			t.Fatal(all)
+		}
+	}
+	for i, h := range tasks {
+		versions, err := syncpkg.FileBackupVersions(h.Path)
+		if err != nil || len(versions) != 1 {
+			t.Fatalf("%v %v", versions, err)
+		}
+		data, _ := json.Marshal(map[string]string{"path": h.Path, "id": versions[0].ID})
+		code := 403
+		if i == 1 {
+			code = 200
+		}
+		reviewCall(t, project, "GET", "file-backups/versions?path="+url.QueryEscape(h.Path), "", code)
+		reviewCall(t, project, "POST", "file-backups/restore", string(data), code)
+		if code == 403 {
+			if _, err := os.Stat(h.Path); !os.IsNotExist(err) {
+				t.Fatal("restore escaped project")
+			}
+			reviewCall(t, global, "POST", "file-backups/restore", string(data), 200)
+		}
+	}
+	list(3)
 }
