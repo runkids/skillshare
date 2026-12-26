@@ -606,12 +606,16 @@ func ompUnsupportedRootEnv() bool {
 	return os.Getenv("PI_CONFIG_DIR") != "" || os.Getenv("OMP_PROFILE") != "" || os.Getenv("PI_PROFILE") != ""
 }
 
-// ompPluginRoot resolves the user plugin root for the default profile and for an account
-// whose agent directory is a named profile's agent directory. An arbitrary account config_dir
-// does not prove that the default user's plugins belong to it.
-func ompPluginRoot(base, agent string) string {
+// ompPluginRoot resolves the user plugin root for the default profile and, for account
+// targets only, an agent directory that is a named profile's agent directory. A plain target
+// with PI_CODING_AGENT_DIR moves only its agent directory, so its plugin root stays unresolved;
+// an arbitrary account config_dir does not prove that the default user's plugins belong to it.
+func ompPluginRoot(base, agent string, account bool) string {
 	home := filepath.Dir(base)
 	if agent != filepath.Join(base, "agent") {
+		if !account {
+			return ""
+		}
 		profile, ok := ompAccountProfile(home, agent)
 		if !ok {
 			return ""

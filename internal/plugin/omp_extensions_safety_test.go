@@ -314,6 +314,36 @@ func TestOMPExtensionsProfileAccountPluginCollisionIsReadOnly(t *testing.T) {
 	}
 }
 
+func TestOMPExtensionsAgentOverrideStaysOnDefaultPluginRoot(t *testing.T) {
+	s, home, _ := ompWritableFixture(t)
+	override := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	native := ompFile(t, override, "extensions/profile.ts", "x")
+	ompFile(t, override, "config.yml", "disabledExtensions: []\n")
+	ompFile(t, filepath.Join(home, ".omp/plugins"), "package.json", `{"dependencies":{"other":"1"}}`)
+	workPlugins := filepath.Join(home, ".omp", "profiles", "work", "plugins")
+	ompFile(t, workPlugins, "package.json", `{"dependencies":{"work":"1.0.0"}}`)
+	ompFile(t, workPlugins, "omp-plugins.lock.json", `{"plugins":{"work":{"enabled":true}}}`)
+	workDir := filepath.Join(workPlugins, "node_modules/work")
+	workExt := ompFile(t, workDir, "index.ts", "x")
+	ompFile(t, workDir, "package.json", `{"name":"work","version":"1.0.0","omp":{"extensions":["index.ts"]}}`)
+	t.Setenv("PI_CODING_AGENT_DIR", override)
+	v, err := s.OMPExtensions(context.Background(), "omp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Root != override {
+		t.Fatalf("settings root: %+v", v)
+	}
+	for _, row := range v.Rows {
+		if row.Path == workExt {
+			t.Fatalf("agent override read profile plugins: %+v", row)
+		}
+	}
+	if row := ompRow(t, v, native, "native"); row.Selectable || !strings.Contains(row.ReadOnlyReason, "plugin root") {
+		t.Fatalf("override collision guard missing: %+v", row)
+	}
+}
+
 func TestOMPExtensionsAccountWithUnestablishedPluginRootIsReadOnly(t *testing.T) {
 	s, home, _ := ompWritableFixture(t)
 	account := filepath.Join(home, "accounts/work")
