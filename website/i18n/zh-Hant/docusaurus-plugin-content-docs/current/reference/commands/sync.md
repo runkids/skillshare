@@ -124,7 +124,7 @@ skillshare sync -f           # 簡寫
 |------|-------|-------------|
 | `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（plugins 僅在加 `--plugins` 時包含） |
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
-| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode） |
+| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除 [source 資料夾是空的](../targets/configuration.md#empty-source-folders) Skill |
 | `--json` | | 以 JSON 輸出 |
 | `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
 
@@ -182,7 +182,7 @@ skillshare sync --json
 
 若執行在將 skills 同步到任何 target 之前就停止（例如 skills source 資料夾不存在），最上層的 `error` 會說明原因。在專案中，即使該資料夾不存在，`sync --all --json` 仍會同步 agents，並列在 `agents` 下。
 
-每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選，或無法 prune 的項目。
+每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選、無法 prune 的項目，或因為 [source 資料夾是空的](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 會為每個代理 target 輸出一列，形狀與 `details` 項目相同；該 target 失敗時會填入 `error`。若執行在同步任何 target 之前就停止（例如無法讀取 agents source），會填入最上層的 `error`。`sync --all --json` 會把同樣的列加為 `agents`：
 

@@ -106,17 +106,13 @@ describe('resourceGroups', () => {
       { target: 'claude', items: [{ skill: '(empty source folder)', action: 'skip', reason }] },
     ];
     const row = (force: boolean) => {
-      const { icon, counts, detail } = resourceGroups(
-        diffs,
-        [target('claude')],
-        new Set(['skill']),
-        force,
-      ).groups[0].rows[0];
-      return [icon, counts, detail];
+      const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), force);
+      const { name, icon, text, counts } = groups[0].rows[0];
+      return [name, icon, text, counts, countEdited(groups)];
     };
     expect([row(false), row(true)]).toEqual([
-      ['kept', false, reason],
-      ['remove', true, reason],
+      ['nas', 'kept', 'sync.row.emptyFolder', false, 1],
+      ['nas', 'remove', 'sync.row.forceEmptyFolder', true, 1],
     ]);
   });
   it('counts kept local copies only when force is on', () => {

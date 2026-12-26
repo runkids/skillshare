@@ -18,6 +18,7 @@ import (
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
+	"skillshare/internal/utils"
 )
 
 // uninstallMode holds what differs between global and project skill uninstall.
@@ -195,16 +196,30 @@ func uninstallTrashHint() string {
 
 // printUninstallNextSteps suggests syncing, undoing the uninstall and, when
 // the skill came from a remote source, reinstalling it later.
-func printUninstallNextSteps(mode *uninstallMode, name, source string) {
+func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, source string) {
 	cleanupUninstallTrash(mode)
+	name := target.name
+	command, note := mode.syncStep("it", target)
 	next := []string{
-		"skillshare sync", mode.syncNote("it"),
+		command, note,
 		"skillshare trash restore " + name + mode.reinstallFlags, "undo",
 	}
 	if source != "" {
 		next = append(next, "skillshare install "+source+mode.reinstallFlags, "reinstall it later")
 	}
 	ui.Next(next...)
+}
+
+// syncStep returns the sync command that takes the removed targets out of the
+// sync targets, and what it does. Uninstall cannot remove a linked folder or a
+// mount point that it left empty, and a plain sync keeps the skills of one.
+func (m *uninstallMode) syncStep(pronoun string, removed ...*uninstallTarget) (command, note string) {
+	for _, t := range removed {
+		if folder := utils.EmptyFolderAt(t.path); folder != "" {
+			return "skillshare sync --force", fmt.Sprintf("%s; without --force, sync keeps skills from %s because it is empty now", m.syncNote(pronoun), shortenPath(folder))
+		}
+	}
+	return "skillshare sync", m.syncNote(pronoun)
 }
 
 // syncNote says what sync does after an uninstall; pronoun is "it" or "them".
@@ -649,7 +664,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	if !batch && !opts.jsonOutput && len(succeeded) == 1 && !succeeded[0].declaration {
-		printUninstallNextSteps(mode, succeeded[0].name, singleSource)
+		printUninstallNextSteps(mode, succeeded[0], singleSource)
 	}
 
 	var finalErr error
@@ -784,17 +799,17 @@ func printUninstallBatch(targets []*uninstallTarget, results []uninstall.Result,
 	fmt.Println()
 	ui.Done(mark, strings.Join(parts, ", "), time.Since(start))
 
-	trashed := false
+	var trashed []*uninstallTarget
 	for _, r := range successes {
 		if !r.target.declaration {
-			trashed = true
-			break
+			trashed = append(trashed, r.target)
 		}
 	}
-	if trashed {
+	if len(trashed) > 0 {
 		cleanupUninstallTrash(mode)
+		command, note := mode.syncStep("them", trashed...)
 		ui.Next(
-			"skillshare sync", mode.syncNote("them"),
+			command, note,
 			"skillshare trash list"+mode.reinstallFlags, "restore any of them within 7 days",
 		)
 	}

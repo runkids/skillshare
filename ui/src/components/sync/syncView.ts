@@ -31,7 +31,7 @@ export interface ChangeRow {
   detail?: string;
   /** False for rows sync leaves alone (kept local copies, conflicts) */
   counts: boolean;
-  /** Edited inside the target: sync keeps it unless Force is on */
+  /** Edited inside the target, or its source folder is empty: sync keeps it unless Force is on */
   edited?: boolean;
   /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
@@ -121,14 +121,14 @@ export function resourceGroups(
           counts: false,
         });
       else if (emptyFolder)
-        // Force removes the entries this row says are kept.
         rows.push({
           ...row,
-          name: d.target,
+          name: /([^\\/]+), which is empty/.exec(item.reason ?? '')?.[1] ?? item.skill,
           icon: force ? 'remove' : 'kept',
-          text: null,
+          text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
           detail: item.reason,
           counts: force,
+          edited: true,
         });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });

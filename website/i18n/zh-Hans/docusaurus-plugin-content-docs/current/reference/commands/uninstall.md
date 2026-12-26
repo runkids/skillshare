@@ -44,6 +44,8 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+source 中因此变空的文件夹也会一并移除，但 source 文件夹本身保留。
+
 ## 选项
 
 | Flag | Description |

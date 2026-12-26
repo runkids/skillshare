@@ -244,6 +244,22 @@ skillshare sync
 
 マウントパスはセッション間で同じでなければなりません。macOS では `/Volumes/<name>` なので、ボリューム名を固定してください。Windows では、接続のたびにドライブレターが変わるとジャンクションが誤った場所を指したままになります。ディスクの管理で固定のドライブレターを割り当てるか、代わりにマウントされたフォルダーのパスを使用してください。
 
+#### 空の Source フォルダー {#empty-source-folders}
+
+ドライブは、Source フォルダーそのものや、`skills/nas/` のようなその中のフォルダーにマウントすることもできます。マウントされていないとき、そのフォルダーは残っていますが中身は空です。`sync` にはこれと手動で削除した Skill の区別がつかないため、空の Source フォルダーを指す Target のリンクとコピーは残し、そのフォルダー名を示す警告を出力します。
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示され、`doctor` はそれらのリンクを警告として一覧表示します。
+- Source 内の空のフォルダーにあった Skill については、インストールメタデータと project の `skills:` エントリも保持されます。
+- `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。フォルダー内の最後の Skill を手動で削除した場合は、そのフォルダーも削除してください。
+- `sync --force` は、Target 側で編集した Skill や、Source の Skill と同じ名前で Target に追加した Skill も置き換えます。
+- Source フォルダー全体をリンクする symlink モードでは、Source 直下に空のフォルダーが1つでもあると、`target remove` と `project remove` は実行を拒否します。使わなくなったフォルダーを削除するか、`--force` を付けてください。`--force` は残りの Skill をコピーし直します。
+- ファイルが1つでもあるフォルダーは、隠しファイルであっても空ではありません。
+- これは Skill が対象です。Agent と extras は、Source フォルダーが空の場合も引き続き prune されます。
+
 #### リンク経由の書き込み {#writes-through-the-link}
 
 リンクの背後にある Skill への書き込みは、実際のチェックアウトに反映されます。ダッシュボードでのコンテンツ編集、`skillshare install --into _dev-skills`、リンクされたディレクトリ内の通常の Skill の置き換えは、いずれも `~/code/dev-skills` を変更します。`skillshare uninstall _dev-skills/<child>` はその子を実際のチェックアウトから trash に移動します。`skillshare unlink _dev-skills` はリンクのエントリのみを削除し、実際のチェックアウトは決して削除しません。trash にはそのリンクが一覧表示され、`restore` でリンクが再作成されます。`skillshare trash restore _dev-skills/<child>` は同じポリシーの下で子を実際のチェックアウトに戻します。チェックアウトの下にネストされたリンクが別の場所を指している場合、restore は失敗し、trash のエントリは保持されます。チェックアウトの外に出るパス（`..`、または外部を指すネストされたリンク）は引き続き拒否されます。

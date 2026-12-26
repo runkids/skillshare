@@ -125,7 +125,7 @@ skillshare sync -f           # 축약형
 |------|-------|-------------|
 | `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode) |
+| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) skill도 제거 |
 | `--json` | | JSON으로 출력 |
 | `--quiet` | `-q` | token summary와 budget warning을 표시하지 않음 |
 
@@ -183,7 +183,7 @@ skillshare sync --json
 
 skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
 
-각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목 등입니다.
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
 
 `sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
 

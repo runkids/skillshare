@@ -124,7 +124,7 @@ skillshare sync -f           # 短縮形
 |------|-------|-------------|
 | `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
-| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode） |
+| `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[Source フォルダーが空](../targets/configuration.md#empty-source-folders)の Skill も削除 |
 | `--json` | | JSON として出力 |
 | `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
 
@@ -182,7 +182,7 @@ skillshare sync --json
 
 skills の source フォルダがないなど、どの target にも skills を sync する前に止まった実行では、最上位の `error` に理由が入ります。プロジェクトでは、そのフォルダがなくても `sync --all --json` は agents を sync し、`agents` に記載します。
 
-各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、[source フォルダーが空であるため](../targets/configuration.md#empty-source-folders)残された skill などです。
 
 `sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
 

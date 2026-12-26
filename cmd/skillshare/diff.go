@@ -221,6 +221,12 @@ func (r targetDiffResult) keptCount() int {
 	return n
 }
 
+// onlyEmptySources reports that all there is to say is which skills sync keeps
+// for empty source folders.
+func (r targetDiffResult) onlyEmptySources() bool {
+	return r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
+}
+
 // latestMtime returns the newest file mtime under dir.
 func latestMtime(dir string) time.Time {
 	var latest time.Time
@@ -846,11 +852,15 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	r.synced = len(r.items) == 0
 }
 
+// emptySourceRow names the row for skills that sync keeps because their source
+// folder is empty.
+const emptySourceRow = "(empty source folder)"
+
 // addEmptySources says which orphans sync keeps because their source folder is
 // empty, after the counts: they are neither changes nor local skills.
 func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources) {
 	for _, warning := range empty.Warnings() {
-		r.items = append(r.items, copyDiffEntry{action: "skip", name: "(empty source folder)", reason: warning})
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, reason: warning})
 	}
 }
 
@@ -982,6 +992,15 @@ type actionCategory struct {
 	expand bool // true = list skill names
 }
 
+// title is the label in sentence case. A warning stays as written: it can name
+// a folder.
+func (c actionCategory) title() string {
+	if c.kind == "warn" {
+		return c.label
+	}
+	return sentenceCase(c.label)
+}
+
 // categorizeItems maps raw diff items to action-oriented categories.
 func categorizeItems(items []copyDiffEntry) []actionCategory {
 	type bucket struct {
@@ -1094,14 +1113,14 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	var groupLabels []string
 	for _, fp := range groupOrder {
 		for _, cat := range categorizeItems(groups[fp].result.items) {
-			groupLabels = append(groupLabels, sentenceCase(cat.label))
+			groupLabels = append(groupLabels, cat.title())
 		}
 	}
 	groupWidth := ui.RowWidth(groupLabels...)
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount := 0, 0
+	needCount, keptCount, emptyCount := 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
@@ -1112,6 +1131,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 			keptCount += len(g.names)
 		case g.result.inSync():
 			localOnly += len(g.names)
+		case g.result.onlyEmptySources():
+			emptyCount += len(g.names)
 		default:
 			needCount += len(g.names)
 		}
@@ -1152,7 +1173,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		fmt.Println()
 	}
 	total := len(results)
-	if needCount == 0 && keptCount == 0 && len(errorResults) == 0 {
+	if needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1180,6 +1201,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	}
 	if keptCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d kept under old name", keptCount))
+	}
+	if emptyCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with an empty source folder", emptyCount))
 	}
 	if len(errorResults) > 0 {
 		parts = append(parts, fmt.Sprintf("%d unreadable", len(errorResults)))
@@ -1277,7 +1301,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	cats := categorizeItems(items)
 	labels := make([]string, len(cats))
 	for i, cat := range cats {
-		labels[i] = sentenceCase(cat.label)
+		labels[i] = cat.title()
 	}
 	fileIndent := strings.Repeat(" ", width+4)
 

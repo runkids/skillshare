@@ -314,7 +314,7 @@ targets:
 
 In both merge and copy modes, `sync` automatically prunes orphans:
 
-- **Symlinks** pointing to deleted source skills are always removed
+- **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
 - **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
 - **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning

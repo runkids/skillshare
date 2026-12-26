@@ -111,7 +111,7 @@ skillshare project remove shop-web --yes --json
 
 제거는 프로젝트를 지우기 전에 skill을 분리합니다. 폴더 전체 링크는 제거되고, merge mode 링크는 source 내용이 존재하는 동안 로컬 사본이 되며, copy mode 파일은 남기고 manifest만 제거합니다. 남아 있는 활성 target이 여전히 소유한 경로는 유지됩니다.
 
-merge mode에서 드라이브가 연결되지 않은 경우처럼 source 폴더나 [`link`](/docs/reference/commands/link)로 추가한 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 제거는 아무것도 바꾸지 않고 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 프로젝트를 제거하세요.
+merge mode에서 드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 제거는 아무것도 바꾸지 않고 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 프로젝트를 제거하세요.
 
 제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <project>@<extra> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
 

@@ -42,6 +42,8 @@ Next
 
 不明確的代理變體會顯示為附有診斷訊息的 `(skill selection)` 略過行。請使用 `include`/`exclude` 或來源目錄中的目標覆寫選擇所需變體。這些行說明略過選擇的原因，並非 sync 可以套用的變更。
 
+`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。
+
 ## 互動式 TUI
 
 在 TTY 中，`diff` 會開啟互動式畫面：左側是 targets，右側是選取 target 的差異，可以一路看到檔案層級的 diff。按鍵列在畫面底部。使用 `--no-tui` 或把輸出 pipe 出去，就會改印純文字。

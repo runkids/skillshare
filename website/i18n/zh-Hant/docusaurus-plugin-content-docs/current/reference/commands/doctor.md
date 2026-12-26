@@ -299,7 +299,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.cl
 - 上次備份時間戳（global mode）
 - Trash 狀態（項目數量、總大小、最舊項目的存放時間）
 - Skill 清單上限（global mode）：state 目錄下的 `listing/pending.json` 日誌或 `listing/state.json` 記錄無法讀取時會回報錯誤，在修復之前，每次 global `sync` 都無法寫入 Agent 的[清單鍵](./sync.md#skill-listing-limits)；否則在 skillshare 寫入過鍵時，顯示寫入了多少個鍵
-- Targets 中損壞的 symlinks。若 source 連結的目標無法使用（例如未掛載的硬碟），其背後的 target 連結會另外以警告回報：`N links behind an unavailable source link, kept until it is back`，且不會建議 prune：`sync` 是刻意保留它們的，而 `doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而非 `error`。
+- Targets 中損壞的 symlinks。若 source 連結的目標無法使用（例如未掛載的硬碟），其背後的 target 連結會另外以警告回報：`N links behind an unavailable source link, kept until it is back`，且不會建議 prune：`sync` 是刻意保留它們的，而 `doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而非 `error`。指向[空的 source 資料夾](../targets/configuration.md#empty-source-folders)的連結也是警告，因為 `sync` 會保留它們。
 
 :::note Project Mode
 當一個 project 有 `.skillshare/config.yaml` 時，`skillshare doctor` 會自動以 project mode 執行。
@@ -349,6 +349,8 @@ skillshare sync  # Will prune orphaned symlinks
 如果該行顯示的是 `behind an unavailable source link, kept until it is back`，代表這個 skill 位於某個[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後，而其目標目前不在。沒有東西需要 prune：掛載硬碟或還原 checkout 後，執行 `skillshare sync` 即可。
 
 已跟進的 source 連結無法存取時，`sync` 不會 prune 任何東西，所以原本會被 prune 的損壞連結會顯示為 `broken symlink kept while a source link is unavailable`，回報為警告而非錯誤。連結恢復後，`sync` 就會移除它。
+
+如果該行顯示的是 `kept N skills from <folder>, which is empty`，代表這些 skill 的 source 資料夾裡什麼都沒有。請連接它所在的硬碟，再執行 `skillshare sync`。如果你是刻意刪除這些 skill，請把空資料夾也刪除，或執行 `skillshare sync --force`。
 
 如果該行顯示的是 `broken link skillshare did not create, kept`，代表這個連結指向 source 之外，且 manifest 沒有記錄，是其他工具或你自己建立的。`sync` 會保留它，`doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而不是 `error`。如果這個連結已經沒用，請自行刪除。如果損壞的連結所用的名稱在 manifest 中有記錄，而 source 中已沒有 skill 使用這個名稱，`sync` 會清除它，所以會回報為 broken symlink。
 

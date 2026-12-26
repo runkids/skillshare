@@ -335,10 +335,7 @@ func (r *Root) Remove(name string) error {
 // connected, so sync would keep the entries of the skill that left. It stops at
 // a link and at a folder that cannot be removed, such as a real mount point.
 func (r *Root) RemoveEmptyParents(name string) {
-	for dir := filepath.Dir(name); dir != "."; dir = filepath.Dir(dir) {
-		if info, err := r.Lstat(dir); err != nil || !info.IsDir() || r.Remove(dir) != nil {
-			return
-		}
+	for dir := filepath.Dir(name); dir != "." && r.Remove(dir) == nil; dir = filepath.Dir(dir) {
 	}
 }
 

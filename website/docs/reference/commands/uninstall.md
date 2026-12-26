@@ -45,7 +45,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-Folders in the source that this leaves empty are removed too, up to the source folder itself.
+Folders inside the source that this leaves empty are removed too. The source folder itself always stays.
 
 ## Options
 

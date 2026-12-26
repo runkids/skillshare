@@ -98,7 +98,7 @@ skillshare target remove cursor --force   # source 폴더가 완전히 없어진
 
 2단계에서 skill을 복사할 수 없으면 링크와 target은 그대로 남고 명령은 오류로 종료됩니다. `--all`을 사용해도 실패하지 않은 target은 제거됩니다.
 
-드라이브가 연결되지 않은 경우처럼 source 폴더나 [`link`](/docs/reference/commands/link)로 추가한 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 그 폴더로 연결된 target은 링크와 설정이 그대로 남고 명령은 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 target을 제거하세요. symlink mode에서는 `config.yaml` 옆(`init`이 기본으로 만드는 위치)에 있는 빈 source 폴더를 아직 skill이 없는 것으로 보고 target을 제거합니다.
+드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 그 폴더로 연결된 target은 링크와 설정이 그대로 남고 명령은 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 target을 제거하세요. symlink mode에서는 `config.yaml`에 나열된 skill이 없는 새 프로젝트의 빈 source 폴더는 아직 skill이 없다는 뜻일 뿐이므로 target을 제거합니다.
 
 같은 skills 폴더에 쓰는 다른 target이 있으면(예: `codex`와 `universal`은 둘 다 `~/.agents/skills`를 사용) 2단계를 건너뜁니다. skills는 그 target을 위해 링크된 채 남고, 제거한 target만 config에서 빠집니다.
 

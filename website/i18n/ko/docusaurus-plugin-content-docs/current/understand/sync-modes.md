@@ -313,7 +313,7 @@ targets:
 
 merge와 copy mode 모두, `sync`는 자동으로 orphan을 정리합니다:
 
-- 삭제된 source skill을 가리키는 **symlink**는 항상 제거됨
+- 삭제된 source skill을 가리키는 **symlink**는 제거됨([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외)
 - `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨
 - manifest에 없는 **알 수 없는 디렉터리**는 경고와 함께 보존됨 (사용자가 만든 것으로 간주). 이름만 skillshare의 것처럼 보이는 폴더(`_repo`, `group__skill`)도 여기에 포함되며, `sync --force`로 제거됨
 - **source 밖을 가리키는 깨진 링크**는 manifest에 기록된 경우(예: source를 옮긴 뒤)에만 제거됨. 다른 도구나 사용자가 만든 깨진 링크는 경고와 함께 보존됨

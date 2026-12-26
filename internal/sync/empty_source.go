@@ -43,7 +43,7 @@ func (e *EmptySources) Warnings() []string {
 			noun = "skill"
 		}
 		remedy := "delete that folder too, or sync with --force"
-		if utils.PathsEqual(folder, filepath.Clean(e.source)) {
+		if utils.PathsEqual(folder, filepath.Clean(e.source)) || utils.IsSymlinkOrJunction(folder) {
 			remedy = "sync with --force to remove them here too"
 		}
 		warnings = append(warnings, fmt.Sprintf("kept %d %s from %s, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, %s", n, noun, folder, remedy))

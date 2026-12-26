@@ -62,7 +62,9 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 リンク、コピー、インストールメタデータはそのまま残ります。ドライブをマウントして `skillshare sync` を
 再実行すれば再開できます。マウントパスは固定してください（macOS では `/Volumes/<name>`、Windows では
 固定のドライブレター）。[外部ドライブ上の Skill](../reference/targets/configuration.md#skills-on-an-external-drive)
-を参照してください。
+を参照してください。Source フォルダーやその中のフォルダーにマウントしたドライブも使えます。
+マウントされていない間、`sync` は
+[空のフォルダーの Skill を保持します](../reference/targets/configuration.md#empty-source-folders)。
 
 dotfiles 経由で `config.yaml` をバージョン管理している場合は、パスを絶対パスではなく
 `~/...` のまま保つために `preserve_tilde_on_save: true` を有効にすることを検討してください —
