@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/memory"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
 
@@ -90,5 +93,175 @@ func TestExtrasMemory_Delete(t *testing.T) {
 			sb.RunCLIInDir(dir, "extras", "memory", "show", "LEARNED.md", scope).AssertFailure(t)
 			sb.RunCLIInDir(dir, "extras", "memory", "show", "INDEX.md", scope).AssertSuccess(t)
 		})
+	}
+}
+
+func TestExtrasMemory_Retrieval(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("extras", "memory", "init", "-g").AssertSuccess(t)
+	sb.RunCLIWithInput("# Docker\nCheck pnpm.\n", "extras", "memory", "write", "build.md", "--from", "-", "-g").AssertSuccess(t)
+	for _, tc := range []struct {
+		args []string
+		key  string
+	}{
+		{[]string{"recall", "Docker pnpm", "--limit", "1", "--include-superseded"}, "hits"},
+		{[]string{"doctor"}, "findings"},
+		{[]string{"brief", "--query", "Docker", "--budget", "2000"}, "text"},
+	} {
+		args := append([]string{"extras", "memory", "-g"}, tc.args...)
+		result := sb.RunCLI(append(args, "--json")...)
+		result.AssertSuccess(t)
+		var payload map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(result.Stdout), &payload); err != nil || payload[tc.key] == nil {
+			t.Fatalf("expected JSON with %q, got %s", tc.key, result.Stdout)
+		}
+		result.AssertOutputContains(t, "build.md")
+		if tc.key == "text" {
+			var brief memory.Briefing
+			if err := json.Unmarshal([]byte(result.Stdout), &brief); err != nil {
+				t.Fatal(err)
+			}
+			if plain := sb.RunCLI(args...); plain.Stdout != brief.Text {
+				t.Fatalf("unexpected text outside briefing: %q", plain.Stdout)
+			}
+		}
+	}
+	for _, args := range [][]string{
+		{"recall"}, {"recall", "Docker", "--limit", "0"}, {"recall", "Docker", "--limit", "51"},
+		{"brief", "--budget", "20001"}, {"brief", "--budget", "bad"},
+		{"doctor", "--limit", "5"}, {"resume", "task"},
+	} {
+		sb.RunCLI(append([]string{"extras", "memory", "-g"}, args...)...).AssertFailure(t)
+	}
+}
+
+func TestExtrasMemory_Handoff(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := filepath.Join(sb.Home, "project")
+	sb.WriteProjectConfig(project, "targets: []\n")
+	run := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDir(project, append([]string{"extras", "memory", "-p"}, args...)...)
+	}
+	run("init").AssertSuccess(t)
+	const body = "# Next steps\nCheck pnpm.\n"
+	create := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDirWithInput(project, body, append([]string{"extras", "memory", "handoff", "task", "--from", "-", "--json"}, args...)...)
+	}
+	readVersion := func(result *testutil.Result, status string) string {
+		t.Helper()
+		result.AssertSuccess(t)
+		var data struct{ ID, Status, Version string }
+		if err := json.Unmarshal([]byte(result.Stdout), &data); err != nil || data.ID != "task" || data.Status != status || data.Version == "" {
+			t.Fatalf("unexpected handoff: %s", result.Stdout)
+		}
+		return data.Version
+	}
+	create().AssertOutputContains(t, "Check pnpm")
+	run("resume", "task").AssertFailure(t)
+	run("handoff", "--json").AssertOutputContains(t, `"handoffs":[]`)
+	version := readVersion(create("--apply"), "pending")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	global := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDir(project, append([]string{"extras", "memory", "-g"}, args...)...)
+	}
+	global("init").AssertSuccess(t)
+	global("handoff").AssertOutputContains(t, "project")
+	global("resume", "task").AssertFailure(t)
+	if got := global("brief", "--handoffs"); strings.Contains(got.Stdout, "Handoff: task") {
+		t.Fatal(got.Stdout)
+	}
+	created := sb.RunCLIInDirWithInput(project, "Global work", "extras", "memory", "handoff", "task", "-g", "--from", "-", "--apply", "--json")
+	gv := readVersion(created, "pending")
+	global("resume", "task").AssertOutputContains(t, "Global work")
+	global("brief", "--handoffs").AssertOutputContains(t, "Handoff: task")
+	readVersion(global("resume", "task", "--complete", "--version", gv, "--json"), "completed")
+	run("brief", "--handoffs").AssertOutputContains(t, "task")
+	shown := run("resume", "task")
+	shown.AssertSuccess(t)
+	if shown.Stdout != body {
+		t.Fatalf("resume changed snapshot: %q", shown.Stdout)
+	}
+	run("resume", "task", "--claim", "dev").AssertFailure(t)
+	run("resume", "task", "--claim", "dev", "--complete", "--version", version).AssertFailure(t)
+	claimed := readVersion(run("resume", "task", "--claim", "dev", "--version", version, "--json"), "claimed")
+	run("resume", "task", "--complete", "--version", version).AssertFailure(t)
+	readVersion(run("resume", "task", "--complete", "--version", claimed, "--json"), "completed")
+	run("handoff", "--json").AssertOutputContains(t, `"handoffs":[]`)
+	entries, err := oplog.Read(config.ProjectConfigPath(project), oplog.OpsFile, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, e := range entries {
+		if e.Command == "memory-handoff" || e.Command == "memory-resume" {
+			action, _ := e.Args["action"].(string)
+			counts[action]++
+		}
+	}
+	if counts["create"] != 1 || counts["claim"] != 1 || counts["complete"] != 2 {
+		t.Fatalf("expected log entries for each mutation attempt only, got %v", counts)
+	}
+}
+
+func TestExtrasMemory_LiteralFlags(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("extras", "memory", "init", "-g").AssertSuccess(t)
+	sb.RunCLIWithInput("# Flags\n--force-sync --help --mode", "extras", "memory", "write", "flags.md", "--from", "-", "-g").AssertSuccess(t)
+	for _, query := range []string{"--force-sync", "--help", "--mode"} {
+		result := sb.RunCLI("extras", "memory", "recall", "-g", "--json", "--", query)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "flags.md")
+	}
+}
+
+func TestExtrasMemory_DeleteHandoff(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
+	other := filepath.Join(sb.Home, "other project")
+	sb.WriteProjectConfig(other, "targets: []\n")
+	for _, flag := range []string{"-g", "-p"} {
+		run := func(args ...string) *testutil.Result {
+			return sb.RunCLIInDir(project, append([]string{"extras", "memory", flag}, args...)...)
+		}
+		created := sb.RunCLIInDirWithInput(project, "Work", "extras", "memory", "handoff", "task", "--from", "-", "--apply", "--json", flag)
+		created.AssertSuccess(t)
+		var task memory.Handoff
+		if err := json.Unmarshal([]byte(created.Stdout), &task); err != nil {
+			t.Fatal(err)
+		}
+		run("handoff", "task", "--delete", "--apply", "--version", task.Version).AssertFailure(t)
+		done := run("resume", "task", "--complete", "--version", task.Version, "--json")
+		done.AssertSuccess(t)
+		if err := json.Unmarshal([]byte(done.Stdout), &task); err != nil {
+			t.Fatal(err)
+		}
+		run("handoff", "--json").AssertOutputNotContains(t, task.Version)
+		run("handoff", "--completed", "--json").AssertOutputContains(t, task.Version)
+		run("handoff", "task", "--delete", "--apply").AssertFailure(t)
+		run("handoff", "task", "--delete", "--version", task.Version).AssertSuccess(t)
+		run("resume", "task").AssertSuccess(t)
+		del := run("handoff", "task", "--delete", "--version", task.Version, "--apply", "--json")
+		del.AssertSuccess(t)
+		var deleted memory.HandoffDeletion
+		if err := json.Unmarshal([]byte(del.Stdout), &deleted); err != nil || deleted.BackupID == "" || deleted.Path != task.Path {
+			t.Fatal(del.Stdout)
+		}
+		run("resume", "task").AssertFailure(t)
+		restore := func(dir, mode string) *testutil.Result {
+			return sb.RunCLIInDir(dir, "backup", "files", "restore", deleted.Path, deleted.BackupID, mode)
+		}
+		restore(other, "-p").AssertFailure(t)
+		if flag == "-g" {
+			restore(project, "-p").AssertFailure(t)
+		}
+		restore(project, flag).AssertSuccess(t)
+		run("resume", "task", "--json").AssertOutputContains(t, `"status":"completed"`)
 	}
 }

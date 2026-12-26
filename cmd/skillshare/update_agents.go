@@ -678,6 +678,12 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return err
 	}
 
+	release, err := lockProjectChange(projectRoot, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(projectRoot, "update", start, err)
+		return failJSON(err)
+	}
+	defer release()
 	if err := ensureProjectConfigFor(projectRoot, opts.dryRun); err != nil {
 		return failJSON(err)
 	}

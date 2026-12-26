@@ -134,6 +134,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `history` | `edit` | 대시보드나 MCP로 편집을 저장하기 전 |
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
+| `history` | `delete` | 노트 또는 완료한 인계를 삭제하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
 | `history` | `pull` | `init`이 연결한 저장소의 파일로 교체하기 전 |
 | `history` | `migrate` | 0.23.0에서 폐지된 MCP 설정을 뺀 config를 sync가 저장하기 전. [0.22에서 Pi 업그레이드하기](/docs/reference/commands/mcp#pi-migration) 참고 |
@@ -145,7 +146,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 
 `restore`는 먼저 현재 내용을 reason이 `restore`인 새 버전으로 저장한 뒤, 선택한 버전을 씁니다. 경로가 symlink이면 `--unlink`를 추가하지 않는 한 거부하며, `--unlink`는 링크를 일반 파일로 교체합니다.
 
-`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일만 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
+`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일과 해당 프로젝트의 인계 백업을 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
 
 ## 대시보드 {#dashboard}
 
@@ -157,7 +158,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 
 ![설정 › 백업 › 파일: 복원 전에 이전 CLAUDE.md 버전 미리 보기](/img/backup-files-preview.png)
 
-project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
+project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 해당 프로젝트의 인계, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
 
 ## 옵션
 

@@ -440,6 +440,12 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		if err != nil {
 			return fmt.Errorf("failed to load config: %w", err)
 		}
+	} else {
+		release, err := lockProjectChange(cwd, false, false)
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
 
 	names := make([]string, len(selected))

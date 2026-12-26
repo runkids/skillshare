@@ -261,10 +261,14 @@ _skillshare() {
                 case "${subcmd}" in
                     memory)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "init list show write delete instructions --help -h ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "init list show write delete instructions recall doctor brief handoff resume --help -h ${global_flags}" -- "${cur}"))
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
+                                recall) memory_flags="${memory_flags} --limit --include-superseded" ;;
+                                brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
+                                handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
+                                resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;
                                 write) memory_flags="${memory_flags} --from --version" ;;

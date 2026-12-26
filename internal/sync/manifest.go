@@ -78,6 +78,16 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Origins, name)
 }
 
+// ForgetReplacedCopy forgets a live external link in memory, even if recorded
+// in merge mode. Broken links and links into the source remain prunable.
+func (m *Manifest) ForgetReplacedCopy(name, path, sourcePath string) bool {
+	if !utils.IsSymlinkOrJunction(path) || OrphanLink(path, sourcePath, true, false).RemoveReason != "" {
+		return false
+	}
+	m.Remove(name)
+	return true
+}
+
 // CopyUnchanged reports whether the copy at name was made from the skill at
 // origin when that had this DirStampWithIgnore, so it needs no checksum.
 // A copy recorded before origins were kept counts as the skill's own.
@@ -188,7 +198,7 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
 	}
 	_, statErr := os.Stat(dest)
-	broken := statErr != nil
+	broken := statErr != nil && !errors.Is(statErr, os.ErrPermission)
 	absSource, absErr := filepath.Abs(sourcePath)
 
 	switch {

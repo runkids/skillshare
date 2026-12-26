@@ -227,6 +227,14 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 	}
 
 	cfgPath := resolveTrashCfgPath(mode, cwd)
+	if mode == modeProject {
+		release, err := lockProjectChange(cwd, false, false)
+		if err != nil {
+			logTrashOp(cfgPath, "restore", 0, name, start, err)
+			return err
+		}
+		defer release()
+	}
 
 	entry, kind, err := findTrashItem(mode, cwd, name, kind)
 	if err != nil {

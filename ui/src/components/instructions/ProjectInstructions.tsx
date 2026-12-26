@@ -33,12 +33,13 @@ export default function ProjectInstructions({
   const [busy, setBusy] = useState<string | null>(null);
 
   if (isPending) return <PageSkeleton />;
-  if (error)
-    return (
-      <div className="ss-note bad">
-        <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
-      </div>
-    );
+  const failed = error && (
+    <div className="ss-note bad">
+      <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
+    </div>
+  );
+  // A failed reload keeps the page, and with it an edit that is not saved yet.
+  if (!data) return failed;
 
   const shim = async (r: ProjectInstructionsReach) => {
     setBusy(r.target);
@@ -55,7 +56,8 @@ export default function ProjectInstructions({
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="ss-box flex items-center gap-4">
+      {failed}
+      <div className="ss-box flex flex-wrap items-center gap-4">
         <span className="ss-cat extra">
           <FileText size={16} />
         </span>
@@ -81,31 +83,19 @@ export default function ProjectInstructions({
           <span className="text-[13px] text-ink-3">{t('instructions.project.readsHint')}</span>
         </div>
         <div className="ss-list">
-          <div className="ss-lh">
-            <span className="w-[30px]" />
-            <span className="w-[120px]">{t('instructions.shared.colTarget')}</span>
-            <span className="flex-1">{t('instructions.project.colHow')}</span>
-            <span className="w-[110px]">{t('instructions.project.colStatus')}</span>
-            <span className="w-[170px]" />
-          </div>
           {data.targets.length === 0 && (
             <div className="ss-r text-[13px] text-ink-3">{t('instructions.project.noTargets')}</div>
           )}
           {data.targets.map((r) => (
-            <div key={r.target} className="ss-r !min-h-[52px]">
+            <div key={r.target} className="ss-r !min-h-[56px] flex-wrap !gap-3 !py-2.5">
               <AgentTile target={r.target} />
-              <span className="w-[120px] shrink-0 truncate font-mono text-[13px] font-semibold">
-                {r.target}
-              </span>
-              <span className="min-w-0 flex-1 text-[13px] text-ink-2">
-                {t(`instructions.project.how.${r.how}`, { name: r.target, file: `./${r.file}` })}
-              </span>
-              <span className="w-[110px] shrink-0">
-                <span className={`ss-st ${r.reads ? 'ok' : 'warn'}`}>
-                  {t(r.reads ? 'instructions.project.reads' : 'instructions.project.blocked')}
+              <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
+                <span className="truncate text-[13px] font-semibold">{r.target}</span>
+                <span className="text-[12.5px] text-ink-2">
+                  {t(`instructions.project.how.${r.how}`, { name: r.target, file: `./${r.file}` })}
                 </span>
               </span>
-              <span className="flex w-[170px] shrink-0 justify-end">
+              <span className="ml-auto flex items-center gap-3">
                 {r.shim && (
                   <Button
                     variant="secondary"
@@ -119,6 +109,9 @@ export default function ProjectInstructions({
                       : t('instructions.project.shimLink', { file: r.file })}
                   </Button>
                 )}
+                <span className={`ss-st ${r.reads ? 'ok' : 'warn'}`}>
+                  {t(r.reads ? 'instructions.project.reads' : 'instructions.project.blocked')}
+                </span>
               </span>
             </div>
           ))}
