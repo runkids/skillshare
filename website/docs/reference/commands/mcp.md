@@ -1170,8 +1170,9 @@ Both listings use URI order and at most 100 resources per page; pass `nextCursor
 as `cursor` to continue. They use the same selection and refresh rules as skills.
 
 Most Agents do not support the Skills extension yet (see below), so the server also offers
-two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them; one
-answer lists at most 200), and `read_skill` reads a `SKILL.md` or another file of a skill,
+two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them, `group`
+filters by group or `skill://` URI prefix, and `limit`/`offset` page the matches with a total
+count; one answer lists at most 200 by default), and `read_skill` reads a `SKILL.md` or another file of a skill,
 and for a `SKILL.md` lists the skill's other files. Any Agent that uses MCP tools can read
 skills this way, including through a gateway that passes tools on. A client that declares
 the Skills extension loads skills natively and is not offered these two tools, so it does not

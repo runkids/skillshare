@@ -87,7 +87,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   sessions, not `claude -p`); verified with v2.1.332: skills show in `/skills` as `<server>:<skill>`,
   run from that command, and other files are read through `resources/read`. As of October 2026
   Codex, Cursor, VS Code, Goose and Pi lack it, so the server also offers `list_skills`
-  (`query` filters) and `read_skill` tools, marked `readOnlyHint` and hidden from requests that
+  (`query`/`group` filter, `limit`/`offset` page with a total count) and `read_skill` tools, marked `readOnlyHint` and hidden from requests that
   declare the extension. Claude Code v2.1.332 declares it only on `skills/list`, so it still
   gets both tools. Verify the server with
   `npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/list --verify`.
