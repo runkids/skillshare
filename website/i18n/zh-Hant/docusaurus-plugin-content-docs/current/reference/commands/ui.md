@@ -111,7 +111,7 @@ Git 衝突比較使用完整檔案版本。可以逐個檔案選擇本機或遠�
 
 舊連結如 `/collect`、`/install`、`/search`、`/trash`、`/backup`、`/log` 與 `/doctor` 會重新導向至新的位置，`/analyze` 與 `/skills?tab=analyze` 會重新導向至 `/context` 的 **Context** 頁面，並保留 `target`。
 
-**Files** 分頁會在編輯器旁顯示一個面板，視窗較窄時則顯示在編輯器下方。對於 `config.yaml`，它會顯示游標所在欄位的作用、檔案結構與尚未儲存的變更；對於 ignore 檔案，它會列出目前 patterns 隱藏了哪些內容。`Cmd+S` / `Ctrl+S` 可儲存。**Audit -> Rules -> Edit YAML** 下的 rules 編輯器有相同的面板，外加一個 **Test** 分頁，可用你貼上的行來測試規則的正規表示式。
+**Files** 分頁會在編輯器旁顯示一個面板，視窗較窄時則顯示在編輯器下方。對於 `config.yaml`，它會顯示游標所在欄位的作用、檔案結構與尚未儲存的變更；對於 ignore 檔案，它會列出目前 patterns 隱藏了哪些內容。`Cmd+S` / `Ctrl+S` 可儲存。如果 `config.yaml` 在你開啟之後有變更（例如終端機新增了一個 target），儲存時不會寫入任何內容，會保留你的文字，並讓你選擇重新載入目前的檔案。儲存成功後，被取代的版本會保留在[檔案歷史](./backup.md#file-history)中。**Audit -> Rules -> Edit YAML** 下的 rules 編輯器有相同的面板，外加一個 **Test** 分頁，可用你貼上的行來測試規則的正規表示式。
 
 ### 主題系統
 
@@ -194,10 +194,10 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | POST | `/api/audit/rules/reset` | 刪除自訂規則並還原內建預設值 |
 | PATCH | `/api/audit/policy` | 設定 `blockThreshold`、`profile`，或兩者皆設 |
 | GET | `/api/log` | 列出帶有可選篩選條件的日誌項目 |
-| GET | `/api/config` | 取得 YAML 格式的 config |
-| PUT | `/api/config` | 更新 config YAML |
+| GET | `/api/config` | 取得 YAML 格式的 config，並附上對應其確切內容的 `revision` |
+| PUT | `/api/config` | 更新 config YAML。送出 `GET` 回傳的 `revision` 後，如果檔案在此之後有變更，會以 `409` 和錯誤碼 `config_changed` 拒絕儲存；不送出時，儲存會直接取代現有內容 |
 | GET | `/api/skillignore` | 取得 `.skillignore` 內容、存在時的 `.skillignore.local` 內容，以及忽略統計 |
-| PUT | `/api/skillignore` | 更新 `.skillignore` 內容 |
+| PUT | `/api/skillignore` | 更新 `.skillignore` 內容。與 `/api/config` 一樣可送出 `GET` 回傳的 `revision` |
 | GET | `/api/doctor` | 執行所有健康檢查（JSON） |
 | GET | `/api/doctor/stream` | 以 Server-Sent Events 執行所有健康檢查：每完成一項送出一個 `check` 事件。較慢的檢查會先以狀態 `pending` 送出，之後同名的 `check` 事件會取代它，不需要它結果的檢查會先送出；最後以 `done` 送出與 `/api/doctor` 相同的 JSON |
 | GET | `/api/health` | 存活探測；伺服器就緒後回傳 `200` |

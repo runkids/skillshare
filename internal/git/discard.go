@@ -11,7 +11,8 @@ import (
 // DiscardChanges restores tracked files and the index to HEAD, and removes
 // untracked files. Ignored files and nested repositories are kept. At root
 // scope, the machine-specific config.yaml is also kept, even if tracked. So are
-// the leftover staging folders in skills, which no change list shows.
+// the leftover staging folders in skills and new personal overrides, which no
+// change list shows.
 func DiscardChanges(dir, skills string, preserveConfig bool) error {
 	paths := []string{"."}
 	cleanArgs := []string{"clean", "-fd"}
@@ -21,7 +22,7 @@ func DiscardChanges(dir, skills string, preserveConfig bool) error {
 	}
 	// Not a pathspec: clean deletes a wholly untracked folder without looking
 	// for an excluded path inside it.
-	for _, path := range untrackedLeftovers(dir, skills) {
+	for _, path := range unlisted(dir, skills) {
 		cleanArgs = append(cleanArgs, "-e", gitexclude.Pattern("", filepath.ToSlash(path)))
 	}
 	changed := false

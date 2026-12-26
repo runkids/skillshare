@@ -344,3 +344,31 @@ func TestMoveRejectsConflictAndUnsafeDestination(t *testing.T) {
 		t.Fatalf("same path: %+v %v", same, err)
 	}
 }
+
+// Sync keeps the target links of a folder that is empty, so a note that leaves
+// its folder must not leave an empty one behind.
+func TestDeleteAndMoveRemoveTheFoldersTheyEmpty(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	for _, tt := range []struct {
+		name string
+		run  func(Note) error
+	}{
+		{"delete", func(n Note) error { return Delete(root, n.Path, n.Version) }},
+		{"move", func(n Note) error { _, err := Move(root, n.Path, "moved.md", n.Version); return err }},
+	} {
+		note, err := Write(root, tt.name+"/deep/note.md", "# Note\n", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.run(note); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(root, tt.name)); !os.IsNotExist(err) {
+			t.Errorf("%s left its empty folder: %v", tt.name, err)
+		}
+	}
+	if _, err := os.Stat(root); err != nil {
+		t.Errorf("the root itself went: %v", err)
+	}
+}

@@ -13,13 +13,35 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+// IgnoreProjectSkills adds a batch of installed skills, and the metadata file
+// that now records them, to the project .gitignore. An interrupted install
+// ends without the reconcile that would add the file.
+func IgnoreProjectSkills(dir, prefix string, names []string) error {
+	if dir == "" {
+		return nil
+	}
+	entries := make([]string, 0, len(names)+1)
+	for _, name := range names {
+		entries = append(entries, prefix+"/"+name+"/")
+	}
+	return install.UpdateGitIgnoreFiles(dir, append(entries, prefix+"/"+install.MetadataFileName))
+}
+
 // ReconcileProjectSkills scans the project source directory recursively for
 // remotely-installed skills (those with install metadata or tracked repos)
 // and ensures they are present in the MetadataStore.
 // It also updates the project directory's .gitignore for each tracked skill
 // and for the skills and agents metadata files.
-func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return ReconcileProjectInstall(projectRoot, projectCfg, nil, store, sourcePath)
+// A recorded skill that the config does not declare stays out of it, unless
+// restored names it or a folder it is in: see ReconcileProjectInstall.
+func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string, restored ...string) error {
+	var named []string
+	for _, name := range recordedPaths(store) {
+		if slices.ContainsFunc(restored, func(r string) bool { return name == r || strings.HasPrefix(name, r+"/") }) {
+			named = append(named, name)
+		}
+	}
+	return reconcileProjectFull(projectRoot, projectCfg, store, named, nil, store, sourcePath, true)
 }
 
 // ReconcileProjectInstall is ReconcileProjectSkills for a command that just
@@ -28,26 +50,46 @@ func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store
 // from another source, branch or mode takes the new record, so teammates
 // install what this machine has (#858). Every other entry keeps what the
 // config declares: a teammate may have changed it since this copy was installed.
-func ReconcileProjectInstall(projectRoot string, projectCfg *ProjectConfig, before, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, before, nil, store, sourcePath, true)
+// Nor is a skill that was installed before and is not in the config declared
+// again: a teammate may have moved or removed it (UndeclaredProjectSkills). The
+// exception is named, the source-relative paths of the skills the user asked to
+// install, also when they were there already.
+func ReconcileProjectInstall(projectRoot string, projectCfg *ProjectConfig, before, store *install.MetadataStore, sourcePath string, named ...string) error {
+	return reconcileProjectFull(projectRoot, projectCfg, before, named, nil, store, sourcePath, true)
+}
+
+func recordedPaths(store *install.MetadataStore) []string {
+	names := store.List()
+	for i, key := range names {
+		names[i] = filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))
+	}
+	return names
 }
 
 // ReconcileProjectSkillsFrozen is ReconcileProjectSkills for `install
 // --frozen`, which must leave config.yaml and the lockfile exactly as
 // committed: a copy the config no longer declares is not declared again.
 func ReconcileProjectSkillsFrozen(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, nil, nil, store, sourcePath, false)
+	return reconcileProjectFull(projectRoot, projectCfg, store, nil, nil, store, sourcePath, false)
 }
 
 // ReconcileProjectMove is ReconcileProjectSkills after a command moved skills:
 // moved maps each old source-relative path to its new one, so the config
-// entry of the old path goes.
+// entry of the old path goes, and one for the new path replaces it.
 func ReconcileProjectMove(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string, moved map[string]string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, nil, moved, store, sourcePath, true)
+	var named []string
+	if projectCfg != nil {
+		for _, s := range projectCfg.Skills {
+			if dest, ok := moved[s.FullName()]; ok {
+				named = append(named, dest)
+			}
+		}
+	}
+	return reconcileProjectFull(projectRoot, projectCfg, store, named, moved, store, sourcePath, true)
 }
 
-func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, moved map[string]string, store *install.MetadataStore, sourcePath string, writeManifest bool) error {
-	if err := reconcileProjectSkills(projectRoot, projectCfg, before, moved, store, sourcePath, true, writeManifest); err != nil {
+func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, named []string, moved map[string]string, store *install.MetadataStore, sourcePath string, writeManifest bool) error {
+	if err := reconcileProjectSkills(projectRoot, projectCfg, before, named, moved, store, sourcePath, true, writeManifest); err != nil {
 		return err
 	}
 	agentsSource := filepath.Join(projectdir.Resolve(projectRoot), "agents")
@@ -55,6 +97,27 @@ func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before 
 		agentsSource = projectCfg.EffectiveAgentsSource(projectRoot)
 	}
 	return ignoreProjectMetadata(projectRoot, sourcePath, agentsSource)
+}
+
+// UndeclaredProjectSkills lists the skills in sourcePath that were installed from
+// a source and that the config does not declare, such as one a teammate moved or
+// removed. They stay on this machine until they are uninstalled.
+func UndeclaredProjectSkills(cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) []string {
+	declared := map[string]bool{}
+	for _, s := range cfg.Skills {
+		declared[s.FullName()] = true
+	}
+	var names []string
+	for _, name := range recordedPaths(store) {
+		entry := store.GetExact(name)
+		if entry.Source == "" || entry.Kind == "agent" || entry.Bundle != "" || declared[name] {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(name))); err == nil {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // skillOrigin is what a config entry declares and an install record holds.
@@ -117,10 +180,13 @@ func FollowRepairedSources(projectRoot string, cfg *ProjectConfig, before, store
 
 // ForgetProjectSkills drops the config entries and lock pins of uninstalled
 // skills, so a later `install -p`, here or on a teammate's machine, does not
-// bring them back. A name is a skill, or a group folder with every skill
-// below it.
-func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed []string) error {
+// bring them back. A name in removed is a skill, or a group folder with every
+// skill below it. A name in records had no folder and stands for itself alone.
+func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed, records []string) error {
 	gone := func(name string) bool {
+		if slices.Contains(records, name) {
+			return true
+		}
 		for _, r := range removed {
 			if name == r || strings.HasPrefix(name, r+"/") {
 				return true
@@ -168,17 +234,30 @@ func ignoreProjectMetadata(projectRoot string, sourcePaths ...string) error {
 // AdoptMovedProjectSkills follows hand-moved declared skills without pruning
 // records or reconciling unrelated project entries.
 func AdoptMovedProjectSkills(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectSkills(projectRoot, projectCfg, nil, nil, store, sourcePath, false, true)
+	return reconcileProjectSkills(projectRoot, projectCfg, nil, nil, nil, store, sourcePath, false, true)
 }
 
-// reconcileProjectSkills with a non-nil before also runs followInstalledSources.
+// reconcileProjectSkills with a non-nil before also runs followInstalledSources,
+// and declares a skill of before again only when it is in named.
 // movedByCommand holds the old paths of skills the calling command moved.
-func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeManifest bool) error {
+func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, named []string, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeManifest bool) error {
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
 	}
+	if store.ClearInstalledMarks(sourcePath) {
+		if err := store.Save(sourcePath); err != nil {
+			return err
+		}
+	}
 	if !prune && !anyRecordGone(sourcePath, store) {
 		return nil
+	}
+	// The walk below can change the store, which may be the one passed as before.
+	known := map[string]bool{}
+	if before != nil {
+		for _, name := range recordedPaths(before) {
+			known[name] = true
+		}
 	}
 	// First, so the walk below compares records with what the config now declares.
 	configChanged := before != nil && projectCfg != nil && followInstalledSources(projectCfg, before, store)
@@ -239,6 +318,9 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 		gone[old] = true
 	}
 	if prune && !result.incomplete {
+		// A record the config no longer lists must not declare the skill again.
+		keepNotInstalled(store, result.live, func(rel string) bool { _, ok := declared[rel]; return ok })
+		keepBelowEmptyFolders(sourcePath, store, result.live)
 		for _, key := range store.List() {
 			if !result.live[key] {
 				gone[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true
@@ -274,7 +356,11 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 
 	if projectCfg != nil {
 		if prune {
-			configChanged = reconcileProjectConfigSkills(projectCfg, store, gone) || configChanged
+			wanted := slices.AppendSeq(slices.Clone(named), maps.Values(result.moved))
+			undeclared := func(name string) bool {
+				return known[name] && !slices.Contains(wanted, name)
+			}
+			configChanged = reconcileProjectConfigSkills(projectCfg, store, gone, undeclared) || configChanged
 		} else {
 			kept := projectCfg.Skills[:0]
 			for _, skill := range projectCfg.Skills {
@@ -327,12 +413,23 @@ func WriteProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 // TrackProjectLock snapshots the commit of every remote skill and returns a
 // function to call once the command is done. Skills whose commit changed in
 // between were moved by this command (update, forced reinstall), so their pins
-// follow; every other pin stays as it is.
-func TrackProjectLock(projectRoot string, cfg *ProjectConfig, sourcePath string) func() error {
-	before := projectSkillCommits(cfg, install.LoadMetadataOrNew(sourcePath), sourcePath)
-	return func() error {
+// follow; every other pin stays as it is, and so does one that another command
+// wrote in between. The returned function takes the config as it is by then: a
+// skill missing from it loses its pin.
+func TrackProjectLock(projectRoot string, cfg *ProjectConfig, sourcePath string) func(*ProjectConfig) error {
+	before := &lockSnapshot{commits: projectSkillCommits(cfg, install.LoadMetadataOrNew(sourcePath), sourcePath)}
+	if lock, err := install.LoadLock(projectdir.Resolve(projectRoot)); err == nil { // the write reports it
+		before.pins = lock.Skills
+	}
+	return func(cfg *ProjectConfig) error {
 		return writeProjectLock(projectRoot, cfg, install.LoadMetadataOrNew(sourcePath), sourcePath, before)
 	}
+}
+
+// lockSnapshot is what TrackProjectLock found when the command started.
+type lockSnapshot struct {
+	commits map[string]string // skill -> installed commit
+	pins    map[string]install.LockEntry
 }
 
 func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) map[string]string {
@@ -344,7 +441,7 @@ func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourc
 	return commits
 }
 
-func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before map[string]string) error {
+func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before *lockSnapshot) error {
 	dir := projectdir.Resolve(projectRoot)
 	old, err := install.LoadLock(dir)
 	if err != nil {
@@ -357,7 +454,7 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 		commit := now[name]
 		prev, pinned := old.Skills[name]
 		pinned = pinned && prev.Source == s.Source
-		moved := before != nil && before[name] != commit
+		moved := before != nil && before.commits[name] != commit && before.pins[name] == prev
 		// Keep the pin unless this command moved the skill. An unknown commit
 		// (not installed here, or a source without one) never replaces a pin.
 		if pinned && (!moved || commit == "") {
@@ -378,9 +475,10 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 
 // reconcileProjectConfigSkills syncs MetadataStore entries into ProjectConfig.Skills
 // so the declarative skill list in config.yaml stays in sync with installed skills.
-// gone holds the paths of skills that were removed or moved away.
+// gone holds the paths of skills that were removed or moved away; a skill that
+// undeclared reports is not added.
 // Returns true if ProjectConfig.Skills was modified.
-func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataStore, gone map[string]bool) bool {
+func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataStore, gone map[string]bool, undeclared func(name string) bool) bool {
 	existing := make(map[string]int, len(cfg.Skills))
 	for i, s := range cfg.Skills {
 		existing[s.FullName()] = i
@@ -398,7 +496,7 @@ func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataSto
 		if entry.Kind == "agent" || entry.Bundle != "" {
 			continue
 		}
-		if _, ok := existing[name]; ok {
+		if _, ok := existing[name]; ok || undeclared(name) {
 			continue
 		}
 		cfg.Skills = append(cfg.Skills, SkillEntry{

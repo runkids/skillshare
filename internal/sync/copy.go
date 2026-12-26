@@ -328,16 +328,19 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
-	return PruneOrphanCopiesWithSkills(targetPath, allSourceSkills, include, exclude, targetName, targetNaming, dryRun)
+	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
 func PruneOrphanCopiesWithSkills(targetPath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, "", dryRun)
 }
 
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, dryRun bool) (*PruneResult, error) {
+// pruneOrphanCopiesWithConfig keeps the copies of an empty source folder; see
+// EmptySources. An empty sourcePath removes those too.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -353,6 +356,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	validTargetNames := resolution.ValidTargetNames()
 	legacyNames := resolution.LegacyNames("copy", targetPath, manifest)
 
+	empty := NewEmptySources(targetPath, sourcePath, manifest)
 	// Remove manifest entries that are no longer in source
 	for entryName := range manifest.Managed {
 		if validTargetNames[entryName] {
@@ -366,6 +370,9 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if slices.ContainsFunc(allSourceSkills, func(s DiscoveredSkill) bool { return HoldsSource(entryPath, s.SourcePath) }) {
 			continue // a source kept inside the target
 		}
+		if empty.Keeps(entryName) {
+			continue
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
 		} else {
@@ -377,6 +384,10 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 			manifest.Remove(entryName)
 		}
 		result.Removed = append(result.Removed, entryName)
+	}
+
+	for _, w := range empty.Warnings() {
+		result.Warnings = append(result.Warnings, targetName+": "+w)
 	}
 
 	// Write updated manifest (only if we actually removed something)

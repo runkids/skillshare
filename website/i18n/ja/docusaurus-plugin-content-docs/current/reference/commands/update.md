@@ -120,6 +120,8 @@ skillshare update --all --json
 
 バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
+`up_to_date` と `pruned` にカウントされた skill は `items` に含まれません。
+
 省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。これらの警告で `skipped` の値が増えたり、正常な更新が失敗扱いになったりすることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
 `new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
@@ -188,6 +190,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 更新可能な skill（tracked repos または metadata を持つ skill）のみが処理されます。見つからない skill は警告されますが失敗にはなりません。ただし、いずれかの skill が **security audit gate によってブロック**された場合、バッチコマンドは非ゼロのコードで終了します。
+
+skill または tracked repo の更新に失敗した場合、コマンドは理由を表示し、残りの更新を続けてから終了コード 1 で終了します。`--group` と `--all` でも同じです。
 
 ### Glob パターン
 
@@ -286,7 +290,7 @@ Next
 
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
-global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
+global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode では、`skillshare uninstall <name> -p` で共有の `config.yaml` からも削除できます。
 
 ## 展開したプラグインの Skill
 
@@ -472,6 +476,8 @@ skillshare update my-skill --force
 編集を残したまま upstream の変更も取り込みたい場合は、代わりに `--merge` を使います。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。
 
 ダッシュボードの **Updates** タブでは、その skill に **Modified locally** と、変更を表示して **Merge** または **Force overwrite local edits** を選べる **View changes** ボタンが表示されます。更新する前に **Force overwrite local edits** にチェックを入れることも、スキップされた行の **Merge** または **Force Retry** を使います。skill 自身のページから更新する場合は、変更を表示したうえで、破棄する選択肢の隣に **Merge** も表示します。`update --dry-run` は、名前を指定した場合も `--all` の場合も、その skill をスキップ対象として報告します。upstream は確認しないため、ほかの skill が upstream で変更または削除されたかどうかはプレビューではわかりません。upstream で削除された modified の skill も、`--prune` を付けても `--force` を付けるまで保持されます。
+
+フォルダー内に別途インストールした skill がある skill は、置き換えるとその skill も削除されるため、`update` と `install --force` は置き換えを拒否します。内側の skill がプラグインの unpack によるものなら、別の `--into` を指定してプラグインをもう一度 unpack し、編集済みのコピーが残った場合は `skillshare move` で移動してください。内側のフォルダーが tracked repo なら、その変更を push またはコピーしてからアンインストールし、skill の外にもう一度インストールしてください。それ以外の場合は、内側の skill を `skillshare move` で外に移動してください。
 
 インストール後に編集した agent も同じように保護されます。新しいバージョンが編集内容を上書きする場合、更新はスキップされます。`skillshare check agents` はその agent を `update available upstream` として報告し、`update agents` は **Modified locally** の下に一覧表示します。`skillshare update agents <name> --merge` でマージするか、ダッシュボードではスキップされた行の **Merge** または **Force Retry** を使うか、agent 自身のページから更新してください。
 

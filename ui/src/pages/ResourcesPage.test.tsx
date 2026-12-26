@@ -475,7 +475,11 @@ describe('Link folder', () => {
     localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
-    vi.mocked(api.getConfig).mockResolvedValue({ config: { FollowSourceLinks: false }, raw: '' });
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: { FollowSourceLinks: false },
+      raw: '',
+      revision: '',
+    });
     vi.mocked(api.createSourceLink).mockResolvedValue({
       path: '/source/_team',
       target: '/work/team',
@@ -631,7 +635,7 @@ describe('Unlink folder', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(vi.mocked(api.listSkills).mock.calls.length).toBeGreaterThan(calls);
     expect(
-      screen.getByText(/The link was removed, but its tracked repository record may remain/),
+      screen.getByText(/The link was removed, but its install records may remain/),
     ).toBeInTheDocument();
     expect(screen.queryByText('Unlinked team')).not.toBeInTheDocument();
     expect(vi.mocked(api.removeSourceLink).mock.calls).toEqual([['team']]);

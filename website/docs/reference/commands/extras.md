@@ -406,7 +406,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | Per-file symlinks from target to source |
-| `copy` | Per-file copies |
+| `copy` | Per-file copies; a link to a folder in the source is skipped with a warning |
 | `symlink` | Entire directory symlink |
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
@@ -415,7 +415,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 

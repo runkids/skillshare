@@ -3,10 +3,12 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 )
 
 func TestReconcileProjectSkills_AddsNewSkill(t *testing.T) {
@@ -183,7 +185,7 @@ func TestReconcileProjectSkills_AddsToConfigSkills(t *testing.T) {
 	store := install.NewMetadataStore()
 	store.Set("new-skill", &install.MetadataEntry{Source: "github.com/user/repo"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
@@ -703,7 +705,7 @@ func TestForgetProjectSkills_DropsEntriesAndPins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ForgetProjectSkills(root, cfg, []string{"gone", "grp"}); err != nil {
+	if err := ForgetProjectSkills(root, cfg, []string{"gone", "grp"}, nil); err != nil {
 		t.Fatalf("ForgetProjectSkills failed: %v", err)
 	}
 
@@ -742,11 +744,172 @@ func TestReconcileProjectSkills_KeepsDeclaredSkillsNotInstalledHere(t *testing.T
 	store := install.NewMetadataStore()
 	store.Set("added", &install.MetadataEntry{Source: "github.com/user/added"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
 	if len(cfg.Skills) != 2 || cfg.Skills[0].Name != "pending" {
 		t.Errorf("config skills = %+v, want pending kept and added appended", cfg.Skills)
+	}
+}
+
+// Another command can pin a skill while this one runs, such as a move of a copy
+// that is behind its pin. That pin is not this command's to change.
+func TestTrackProjectLock_KeepsAPinWrittenMeanwhile(t *testing.T) {
+	root, source := t.TempDir(), t.TempDir()
+	lockDir := projectdir.Resolve(root)
+	if err := os.MkdirAll(lockDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("grp/behind", &install.MetadataEntry{Source: "github.com/a/b/behind", Commit: "v1"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	done := TrackProjectLock(root, &ProjectConfig{}, source)
+	pin := install.LockEntry{Source: "github.com/a/b/behind", Commit: "v2"}
+	if err := (&install.Lock{Skills: map[string]install.LockEntry{"grp/behind": pin}}).Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := done(&ProjectConfig{Skills: []SkillEntry{{Name: "behind", Group: "grp", Source: pin.Source}}}); err != nil {
+		t.Fatal(err)
+	}
+	if lock, err := install.LoadLock(lockDir); err != nil || lock.Skills["grp/behind"] != pin {
+		t.Errorf("lock = %+v (%v), want %+v", lock, err, pin)
+	}
+}
+
+// A skill that the config does not declare stays out of it when a command moves
+// or removes another one. The command's own skill keeps its entry.
+func TestReconcileProject_LeavesUndeclaredSkillsOut(t *testing.T) {
+	for name, tt := range map[string]struct {
+		run  func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error
+		want []string
+	}{
+		"uninstall": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir)
+		}, []string{"declared"}},
+		"restore": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir, "tools")
+		}, []string{"declared", "tools/left"}},
+		"move declared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "declared", "new/declared")
+		}, []string{"new/declared"}},
+		"move undeclared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "tools/left", "new/left")
+		}, []string{"declared"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, ".skillshare", "skills")
+			store := install.NewMetadataStore()
+			for _, path := range []string{"declared", "tools/left"} {
+				if err := os.MkdirAll(filepath.Join(dir, path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, path, "SKILL.md"), []byte("# x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				entry := &install.MetadataEntry{Source: "github.com/acme/" + path}
+				if d := filepath.Dir(path); d != "." {
+					entry.Group = d
+				}
+				store.Set(path, entry)
+			}
+			cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "declared", Source: "github.com/acme/declared"}}}
+			if err := tt.run(root, cfg, store, dir); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, s := range cfg.Skills {
+				got = append(got, s.FullName())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("declared = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func moveInProject(t *testing.T, root string, cfg *ProjectConfig, store *install.MetadataStore, dir, from, to string) error {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, to)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, from), filepath.Join(dir, to)); err != nil {
+		t.Fatal(err)
+	}
+	entry := store.Get(from)
+	store.Remove(from)
+	entry.Group = filepath.Dir(to)
+	store.Set(to, entry)
+	return ReconcileProjectMove(root, cfg, store, dir, map[string]string{from: to})
+}
+
+func TestUndeclaredProjectSkills_OnlyInstalledOnes(t *testing.T) {
+	dir := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("here", &install.MetadataEntry{Source: "github.com/acme/here"})
+	store.Set("gone", &install.MetadataEntry{Source: "github.com/acme/gone"})
+	if err := os.Mkdir(filepath.Join(dir, "here"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := UndeclaredProjectSkills(&ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
+		t.Errorf("undeclared = %v, want only the skill that is there", got)
+	}
+}
+
+// A teammate may take a skill out of the config that this machine never managed
+// to install; its record must not put it back.
+func TestReconcileProjectSkills_NotInstalled(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "offline", Source: "https://example.com/offline"}}}
+	store := install.NewMetadataStore()
+	for _, name := range []string{"offline", "dropped"} {
+		store.Set(name, &install.MetadataEntry{Source: "https://example.com/" + name, NotInstalled: true})
+	}
+
+	if err := ReconcileProjectSkills(root, cfg, store, source); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "offline" || !slices.Equal(store.List(), []string{"offline"}) {
+		t.Errorf("config = %+v, records = %v; want only offline", cfg.Skills, store.List())
+	}
+}
+
+func TestAdoptMovedProjectSkills_ClearsNotInstalled(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(filepath.Join(source, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+
+	if err := AdoptMovedProjectSkills(root, &ProjectConfig{}, store, source); err != nil {
+		t.Fatal(err)
+	}
+
+	if entry := install.LoadMetadataOrNew(source).Get("back"); entry == nil || entry.NotInstalled {
+		t.Errorf("back = %+v, want a record without a mark", entry)
+	}
+}
+
+func TestForgetProjectSkills_RecordLeavesSkillsBelow(t *testing.T) {
+	root := t.TempDir()
+	cfg := &ProjectConfig{Skills: []SkillEntry{
+		{Name: "web", Source: "example.com/r/web"},
+		{Name: "kid", Group: "web", Source: "example.com/r/kid"},
+	}}
+	if err := ForgetProjectSkills(root, cfg, nil, []string{"web"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Skills) != 1 || cfg.Skills[0].FullName() != "web/kid" {
+		t.Errorf("config = %+v, want web/kid", cfg.Skills)
 	}
 }

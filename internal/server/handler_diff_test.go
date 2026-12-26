@@ -57,14 +57,11 @@ func TestHandleDiff_WithTarget(t *testing.T) {
 	}
 }
 
-func TestHandleDiff_AgentPruneWhenSourceEmpty(t *testing.T) {
+func TestHandleDiff_AgentPruneAfterLastUninstall(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	agentSource := filepath.Join(t.TempDir(), "agents")
+	agentSource := uninstalledAgentsSource(t)
 	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
-	if err := os.MkdirAll(agentSource, 0o755); err != nil {
-		t.Fatalf("mkdir agent source: %v", err)
-	}
 	if err := os.MkdirAll(agentTarget, 0o755); err != nil {
 		t.Fatalf("mkdir agent target: %v", err)
 	}

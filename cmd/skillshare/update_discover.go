@@ -26,6 +26,7 @@ func (uc *updateContext) noteNewUpstream(fresh []install.NewUpstreamSkill) {
 // Next block with its own.
 func updateSingleSkill(uc *updateContext, name string) (updateResult, error) {
 	r, err := updateRegularSkill(uc, name)
+	r.addSingleItem(name, "skill", err)
 	if len(uc.newUpstream) == 0 {
 		return r, err
 	}

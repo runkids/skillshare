@@ -176,6 +176,7 @@ ignore:
 | `version`、`commit`、`tree_hash` | 已安装的版本；`commit` 是完整 SHA，project 模式会把它锁定在 `skills.lock.json` |
 | `file_hashes` | 各文件的 hash，`audit` 用来检测文件是否被修改 |
 | `content_hash` | HTTPS 归档 skills：从归档安装的文件整体的 hash，`check` 和 `update` 用它与归档现在的文件比较 |
+| `not_installed` | `skillshare install` 无法安装该 skill 时会设置此字段，让没有文件夹的条目保留下来，直到安装成功，或你将其卸载或拒绝安装 |
 | `installed_at`、`layout` | 安装时间，以及本地安装是单个文件还是目录 |
 | `audit_accepted` | 通过 `--force` 接受的 audit findings，条目被改写时仍会保留 |
 | `target_overrides` | 被追踪仓库内 skill 的 targets，保存在这里以让该仓库的 `SKILL.md` 保持不变；空列表表示所有 target。早期的 dashboard 会设置它们，Skills 页面的 **Remove the targets limit** 会把覆盖设置为空列表 |
