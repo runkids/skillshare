@@ -54,7 +54,7 @@ When only some folders of a repository are tracked and upstream renamed or remov
 
 ### For Regular Skills
 
-Skills installed from a remote source are reinstalled from it. Skills installed from a local path (`skillshare install /path/to/skill`) are re-copied from that path, so `update` picks up changes made there; [`check`](./check.md#local-path-installs) reports when that path has changed.
+Skills installed from a remote source are reinstalled from it. Skills installed from a local path (`skillshare install /path/to/skill`) are re-copied from that path, so `update` picks up changes made there; [`check`](./check.md#local-path-installs) reports when that path has changed. The same goes for a skill or agent picked from a local folder with `-s` or `-a`.
 
 ```mermaid
 flowchart TD
@@ -480,7 +480,7 @@ On the dashboard's **Updates** tab, the skill shows **Modified locally** and a *
 
 `update` and `install --force` refuse to replace a skill whose folder contains another separately installed skill, because replacing the folder would delete it. If a plugin unpacked the inner skill, unpack the plugin again with a different `--into`, then use `skillshare move` on any edited copy left behind. If the inner folder is a tracked repo, push or copy your changes in it, uninstall it, and install it again outside the skill. Otherwise move the inner skill out with `skillshare move`.
 
-An agent edited since install is protected as well. When a newer version would overwrite the edits, the update is skipped: `skillshare check agents` reports the agent with `update available upstream`, and `update agents` lists it under **Modified locally**. Merge with `skillshare update agents <name> --merge`, or on the dashboard use **Merge** or **Force Retry** on the skipped row, or update from the agent's own page.
+An agent edited since install is protected as well. When a newer version would overwrite the edits, the update is skipped: `skillshare check agents` reports the agent with `update available upstream`, and `update agents` lists it under **Modified locally**. Merge with `skillshare update agents <name> --merge`, or on the dashboard use **Merge** or **Force Retry** on the skipped row, or update from the agent's own page. An agent installed from a local folder has no recorded version to merge from: to replace your edits, run `skillshare update agents <name> --force`, or use **Force Retry** on the dashboard.
 
 ### Merging upstream changes {#merging-upstream-changes}
 

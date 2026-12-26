@@ -244,6 +244,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 同样的参数也能从本地文件夹中选取
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```

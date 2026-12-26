@@ -3,9 +3,11 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // localEntry writes a skill at a fresh local source dir and returns a
@@ -218,5 +220,83 @@ func TestLocalSourceStatus_SkillFileOnlySource_ChildAddedLater(t *testing.T) {
 	entry := install.LoadMetadataOrNew(dest).GetByPath("pack")
 	if status, _ := LocalSourceStatus(entry, ""); status != "update_available" {
 		t.Errorf("status = %q, want update_available", status)
+	}
+}
+
+// A skill picked from a folder is compared like one installed by its own path.
+// The skills nested in it, left out of the copy, are not part of it.
+func TestLocalSourceStatus_PickedFromFolder(t *testing.T) {
+	entry, src := localEntry(t)
+	entry.Type, entry.Layout = "local-subdir", install.LayoutDirectory
+	os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("# v2"), 0644)
+
+	if status, _ := LocalSourceStatus(entry, ""); status != "update_available" {
+		t.Errorf("status = %q, want update_available", status)
+	}
+	entry.FileHashes, _ = install.ComputeFileHashes(src)
+	os.MkdirAll(filepath.Join(src, "inner"), 0o755)
+	os.WriteFile(filepath.Join(src, "inner", "SKILL.md"), []byte("# Inner"), 0644)
+	for layout, want := range map[string]string{
+		install.LayoutOwnFiles: "up_to_date", "": "up_to_date", install.LayoutDirectory: "update_available",
+	} {
+		entry.Layout = layout
+		if status, _ := LocalSourceStatus(entry, ""); status != want {
+			t.Errorf("status with a nested skill, layout %q = %q, want %q", layout, status, want)
+		}
+	}
+}
+
+func TestCompareLocalAgentSources(t *testing.T) {
+	root := t.TempDir()
+	agentsDir := filepath.Join(root, "installed")
+	store := install.NewMetadataStore()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, now := range map[string][2]string{ // the source and the installed file today
+		"same": {"v1", "v1"}, "newer": {"v2", "v1"}, "edited": {"v1", "mine"}, "both": {"v2", "mine"}, "gone": {"", "v1"},
+	} {
+		installed := filepath.Join(agentsDir, name+".md")
+		write(installed, "v1")
+		hash, err := utils.FileHashFormatted(installed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store.Set(name, &install.MetadataEntry{
+			Source: "./pack/" + name + ".md", Kind: install.MetadataKindAgent, Type: "local-subdir",
+			Subdir: name + ".md", FileHashes: map[string]string{name + ".md": hash},
+		})
+		write(installed, now[1])
+		if now[0] != "" {
+			write(filepath.Join(root, "pack", name+".md"), now[0])
+		}
+	}
+	if err := store.Save(agentsDir); err != nil {
+		t.Fatal(err)
+	}
+
+	results := CheckAgents(agentsDir)
+	CompareLocalAgentSources(results, root)
+
+	want := map[string]string{"same": "up_to_date", "newer": "update_available", "edited": "drifted", "both": "drifted", "gone": "error"}
+	if len(results) != len(want) {
+		t.Fatalf("checked %d agents, want %d", len(results), len(want))
+	}
+	for _, r := range results {
+		if r.Status != want[r.Name] {
+			t.Errorf("%s: status %q, want %q (%s)", r.Name, r.Status, want[r.Name], r.Message)
+		}
+		if r.Name == "gone" && !strings.HasPrefix(r.Message, "local source not found: ") {
+			t.Errorf("gone: message %q does not say that the source is missing", r.Message)
+		}
+		if r.LocalSourceChanged != (r.Name == "both") {
+			t.Errorf("%s: LocalSourceChanged = %v", r.Name, r.LocalSourceChanged)
+		}
 	}
 }
