@@ -17,6 +17,7 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
+	failOnWalkError  bool
 	parseFrontmatter bool                   // parse SKILL.md frontmatter for targets
 	collectIgnored   bool                   // collect ignored skill paths into IgnoreStats
 	collectTracked   bool                   // collect tracked repo paths (for Lite mode)
@@ -188,6 +189,9 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			if opts.failOnWalkError {
+				return err
+			}
 			return nil // Skip inaccessible paths
 		}
 

@@ -1,22 +1,29 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../../api/client';
+import type { Overview } from '../../api/types/resources';
+import { AppProvider } from '../../context/AppContext';
 import { I18nProvider } from '../../i18n';
+import { queryKeys } from '../../lib/queryKeys';
 import { ToastProvider } from '../Toast';
 import { useState } from 'react';
 import MemoryNotes from './MemoryNotes';
+import type { MemoryDialog } from './memoryDialog';
 
 function Notes() {
-  const [creating, setCreating] = useState(false);
+  const [dialog, setDialog] = useState<MemoryDialog | null>(null);
   return (
     <>
-      <button type="button" onClick={() => setCreating(true)}>
+      <button type="button" onClick={() => setDialog({ kind: 'create' })}>
         New note
       </button>
-      <MemoryNotes creating={creating} setCreating={setCreating} />
+      <button type="button" onClick={() => setDialog({ kind: 'checks' })}>
+        Checks
+      </button>
+      <MemoryNotes dialog={dialog} setDialog={setDialog} />
     </>
   );
 }
@@ -36,31 +43,45 @@ vi.mock('../../api/client', async (load) => {
       getMemoryGuidance: vi.fn(),
       planMemoryGuidance: vi.fn(),
       linkMemoryIndex: vi.fn(),
+      previewMemoryIndexLink: vi.fn(),
+      checkMemory: vi.fn(),
+      getOverview: vi.fn(),
+      listMemoryHandoffs: vi.fn(),
+      recallMemory: vi.fn(),
     },
   };
 });
-vi.mock('../instructions/InstructionsEditorDialog', () => ({
-  default: ({ content, onSave }: { content: string; onSave: (value: string) => Promise<void> }) => (
-    <button onClick={() => void onSave(content + '\nupdated')}>Save note</button>
+vi.mock('../CodeEditor', () => ({
+  default: ({
+    value,
+    onChange,
+    ariaLabel,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+  }) => (
+    <textarea aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
 
 const noGuidance = { passive: '', active: '' };
 
-const renderNotes = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <I18nProvider>
-        <ToastProvider>
-          <MemoryRouter>
-            <Notes />
-          </MemoryRouter>
-        </ToastProvider>
-      </I18nProvider>
+const renderNotes = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <AppProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <RouterProvider router={createMemoryRouter([{ path: '*', element: <Notes /> }])} />
+          </ToastProvider>
+        </I18nProvider>
+      </AppProvider>
     </QueryClientProvider>,
   );
+  return { ...view, client };
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -69,34 +90,40 @@ beforeEach(() => {
     instructions: noGuidance,
     targets: [],
   });
+  vi.mocked(api.checkMemory).mockResolvedValue({ findings: [] });
+  vi.mocked(api.getOverview).mockResolvedValue({ isProjectMode: false } as Overview);
   vi.mocked(api.listMemoryNotes).mockResolvedValue({
     root: '/shared/extras/memory',
     initialized: true,
     notes: [{ path: 'build.md', title: 'Build notes', version: 'old' }],
     instructions: { passive: 'Read the shared notes.', active: 'Save lasting facts.' },
   });
-  vi.mocked(api.readMemoryNote).mockResolvedValue({
-    path: 'build.md',
+  vi.mocked(api.readMemoryNote).mockImplementation(async (path) => ({
+    path,
     title: 'Build notes',
     content: '# Build',
     version: 'old',
-  });
-  vi.mocked(api.writeMemoryNote).mockResolvedValue({
-    path: 'build.md',
+  }));
+  vi.mocked(api.writeMemoryNote).mockImplementation(async (path, content) => ({
+    path,
     title: 'Build notes',
-    content: '# Build\nupdated',
+    content,
     version: 'new',
-  });
+  }));
 });
 
 it('keeps a newly created note when updating its index conflicts', async () => {
-  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+  vi.mocked(api.listMemoryNotes).mockImplementation(async () => ({
     root: '/shared/extras/memory',
     initialized: true,
-    notes: [],
+    notes: vi.mocked(api.writeMemoryNote).mock.calls.map(([path]) => ({
+      path,
+      title: 'decisions',
+      version: 'new',
+    })),
     instructions: noGuidance,
     index: { version: 'index-v1', unindexed: [], broken_links: [] },
-  });
+  }));
   vi.mocked(api.linkMemoryIndex).mockRejectedValue(new Error('Index changed'));
   const user = userEvent.setup();
   renderNotes();
@@ -105,23 +132,125 @@ it('keeps a newly created note when updating its index conflicts', async () => {
   await user.click(screen.getByRole('button', { name: 'Create' }));
   expect(api.linkMemoryIndex).toHaveBeenCalledWith('decisions.md', 'index-v1');
   expect(await screen.findByText(/Note created.*INDEX.md/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Save note' })).toBeInTheDocument();
+  expect(await screen.findByRole('textbox', { name: 'Build notes' })).toBeInTheDocument();
 });
 
-it('saves against the version read from disk and offers an instruction entry point', async () => {
+const edit = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled());
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  await user.type(await screen.findByRole('textbox', { name: 'Build notes' }), text);
+};
+
+it('saves against the version read from disk', async () => {
   const user = userEvent.setup();
   renderNotes();
-  await user.click(await screen.findByRole('button', { name: /Build notes/ }));
-  await user.click(await screen.findByRole('button', { name: 'Edit' }));
-  await user.click(await screen.findByRole('button', { name: 'Save note' }));
-  expect(api.writeMemoryNote).toHaveBeenCalledWith('build.md', '# Build\nupdated', 'old');
-  expect(screen.getByRole('link', { name: 'Open AGENTS.md' })).toHaveAttribute(
-    'href',
-    '/?tab=instructions',
-  );
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(api.writeMemoryNote).toHaveBeenCalledWith('build.md', '# Build!', 'old');
+  expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
 });
 
-it('moves a note with its read version, clears search and selects the new path', async () => {
+it('keeps a draft through a conflict and asks before it replaces the newer note', async () => {
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  vi.mocked(api.writeMemoryNote).mockRejectedValueOnce(
+    new ApiError(409, 'changed', { code: 'memory_conflict' }),
+  );
+  vi.mocked(api.readMemoryNote).mockResolvedValue({
+    path: 'build.md',
+    title: 'Build notes',
+    content: '# Theirs',
+    version: 'theirs',
+  });
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(await screen.findByRole('button', { name: 'Save my draft' }));
+  expect(api.writeMemoryNote).toHaveBeenCalledTimes(1);
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+  expect(api.writeMemoryNote).toHaveBeenLastCalledWith('build.md', '# Build!', 'theirs');
+});
+
+it('keeps a draft whose note was deleted elsewhere, and saving puts the note back', async () => {
+  const user = userEvent.setup();
+  const { client } = renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [{ path: 'INDEX.md', title: 'Index', version: 'v' }],
+    instructions: noGuidance,
+  });
+  const missing = new ApiError(404, 'no such file', { code: 'memory_not_found' });
+  vi.mocked(api.readMemoryNote).mockRejectedValue(missing);
+  vi.mocked(api.writeMemoryNote).mockRejectedValueOnce(
+    new ApiError(409, 'changed', { code: 'memory_conflict' }),
+  );
+  await act(() => client.invalidateQueries({ queryKey: queryKeys.memory.all }));
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/moved or deleted/);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(api.writeMemoryNote).toHaveBeenLastCalledWith('build.md', '# Build!', '');
+});
+
+it.each([
+  ['the only note', true],
+  ['the whole folder', false],
+])('keeps a draft when %s was deleted elsewhere', async (_, initialized) => {
+  const user = userEvent.setup();
+  const { client } = renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized,
+    notes: [],
+    instructions: noGuidance,
+  });
+  vi.mocked(api.readMemoryNote).mockRejectedValue(
+    new ApiError(404, 'no such file', { code: 'memory_not_found' }),
+  );
+  await act(() => client.invalidateQueries({ queryKey: queryKeys.memory.all }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Build notes/ })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+});
+
+it('keeps a draft when the list cannot be read again', async () => {
+  const user = userEvent.setup();
+  const { client } = renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  vi.mocked(api.listMemoryNotes).mockRejectedValue(new Error('Server is restarting'));
+  await act(() => client.invalidateQueries({ queryKey: queryKeys.memory.list }));
+  expect(await screen.findByText('Server is restarting')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+});
+
+it('asks before another note takes the place of a draft, and keeps it when told to', async () => {
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [
+      { path: 'build.md', title: 'Build notes', version: 'old' },
+      { path: 'deploy.md', title: 'Deploy notes', version: 'old' },
+    ],
+    instructions: noGuidance,
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  await user.click(screen.getByRole('button', { name: /Deploy notes/ }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+});
+
+it('moves a note with its read version and selects the new path', async () => {
   vi.mocked(api.moveMemoryNote).mockImplementation(async () => {
     vi.mocked(api.listMemoryNotes).mockResolvedValue({
       root: '/shared/extras/memory',
@@ -139,10 +268,6 @@ it('moves a note with its read version, clears search and selects the new path',
   });
   const user = userEvent.setup();
   renderNotes();
-  await user.type(
-    await screen.findByRole('searchbox', { name: 'Search names and content' }),
-    'build',
-  );
   await user.click(await screen.findByRole('button', { name: 'More actions' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Move or rename' }));
   const field = within(screen.getByRole('dialog')).getByLabelText('New path');
@@ -151,7 +276,6 @@ it('moves a note with its read version, clears search and selects the new path',
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move' }));
   expect(api.moveMemoryNote).toHaveBeenCalledWith('build.md', 'wiki/build.md', 'old');
   expect(await screen.findByRole('heading', { name: 'Moved build' })).toBeInTheDocument();
-  expect(screen.getByRole('searchbox', { name: 'Search names and content' })).toHaveValue('');
   expect(screen.getByRole('link', { name: 'Restore in Backup Files' })).toHaveAttribute(
     'href',
     '/backup?tab=files&path=%2Fshared%2Fextras%2Fmemory%2Fbuild.md',
@@ -212,6 +336,7 @@ it('initializes missing starters before creating and linking the first note', as
     .mockResolvedValue({
       ...empty,
       initialized: true,
+      notes: [{ path: 'decision.md', title: 'decision', version: 'new' }],
       index: { version: 'starter-index', unindexed: [], broken_links: [] },
     });
   vi.mocked(api.initMemory).mockResolvedValue({ success: true, root: empty.root });
@@ -226,10 +351,207 @@ it('initializes missing starters before creating and linking the first note', as
   await user.click(screen.getByRole('button', { name: 'New note' }));
   await user.type(screen.getByLabelText('File name'), 'decision.md');
   await user.click(screen.getByRole('button', { name: 'Create' }));
-  await screen.findByRole('button', { name: 'Save note' });
+  await screen.findByRole('textbox', { name: 'Build notes' });
   expect(api.initMemory).toHaveBeenCalledOnce();
   expect(vi.mocked(api.initMemory).mock.invocationCallOrder[0]).toBeLessThan(
     vi.mocked(api.writeMemoryNote).mock.invocationCallOrder[0],
   );
   expect(api.linkMemoryIndex).toHaveBeenCalledWith('decision.md', 'starter-index');
+});
+
+it('keeps a handoff being written while a search takes its section away', async () => {
+  vi.mocked(api.getOverview).mockResolvedValue({ isProjectMode: true } as Overview);
+  vi.mocked(api.recallMemory).mockResolvedValue({ hits: [] });
+  vi.mocked(api.listMemoryHandoffs).mockResolvedValue({
+    handoffs: [],
+    completed: [],
+    invalid: [],
+    root: '/state',
+    template: '## Goal\n',
+  });
+  const user = userEvent.setup();
+  const view = renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'New handoff' }));
+  await user.click(await screen.findByRole('button', { name: 'Write it myself' }));
+  await user.type(screen.getByLabelText('Name'), 'tests');
+  await user.keyboard('{Escape}');
+  await user.type(screen.getByRole('searchbox'), 'docker');
+  expect(screen.queryByRole('button', { name: 'New handoff' })).not.toBeInTheDocument();
+  await user.clear(screen.getByRole('searchbox'));
+  await user.click(await screen.findByRole('button', { name: 'New handoff' }));
+  expect(screen.getByLabelText('Name')).toHaveValue('tests');
+  // Another tab or page takes the whole section away.
+  view.unmount();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'New handoff' }));
+  expect(screen.getByLabelText('Name')).toHaveValue('tests');
+});
+
+it('lists every note INDEX.md leaves out in one write, against the file that was shown', async () => {
+  let listed = false;
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: ['a.md', 'b.md'].map((path) => ({ path, title: path, version: 'v' })),
+    instructions: noGuidance,
+  });
+  vi.mocked(api.checkMemory).mockImplementation(async () => ({
+    findings: listed
+      ? []
+      : ['a.md', 'b.md'].map((path) => ({ code: 'unindexed', path, paths: [path], detail: '' })),
+  }));
+  vi.mocked(api.readMemoryNote).mockImplementation(async (path) => ({
+    path,
+    title: path,
+    content: '# Notes\n',
+    version: 'index-1',
+  }));
+  vi.mocked(api.writeMemoryNote).mockImplementation(async (path) => {
+    listed = true;
+    return { path, title: 'Index', version: 'index-2' };
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'a.md' });
+  await user.click(screen.getByRole('button', { name: 'Checks' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Fix this' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Fix this' }));
+  await dialog.findByText('All done');
+  expect(vi.mocked(api.writeMemoryNote).mock.calls).toEqual([
+    ['INDEX.md', '# Notes\n\n- [a.md](<a.md>)\n- [b.md](<b.md>)\n', 'index-1'],
+  ]);
+});
+
+it('fixes two links in a row, each against the file the last fix wrote', async () => {
+  let content = '- [One](one.md)\n- [Two](two.md)\n';
+  const version = () => `index-${content.length}`;
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [{ path: 'INDEX.md', title: 'Index', version: 'v' }],
+    instructions: noGuidance,
+  });
+  vi.mocked(api.checkMemory).mockImplementation(async () => ({
+    findings: ['one.md', 'two.md']
+      .filter((target) => content.includes(target))
+      .map((target) => ({
+        code: 'broken_link',
+        path: 'INDEX.md',
+        paths: ['INDEX.md'],
+        target,
+        detail: '',
+      })),
+  }));
+  vi.mocked(api.readMemoryNote).mockImplementation(async (path) => ({
+    path,
+    title: path,
+    content,
+    version: version(),
+  }));
+  vi.mocked(api.writeMemoryNote).mockImplementation(async (path, after) => {
+    content = after;
+    return { path, title: 'Index', version: version() };
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'INDEX.md' });
+  await user.click(screen.getByRole('button', { name: 'Checks' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Fix this' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Fix this' }));
+  await dialog.findByText('1 item left');
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Fix this' })).toBeEnabled());
+  // The second half of a double click lands on the next one, which nobody has read.
+  await user.click(dialog.getByRole('button', { name: 'Fix this' }));
+  expect(api.writeMemoryNote).toHaveBeenCalledTimes(1);
+  await new Promise((resolve) => setTimeout(resolve, 510));
+  await user.click(dialog.getByRole('button', { name: 'Fix this' }));
+  await dialog.findByText('All done');
+  expect(vi.mocked(api.writeMemoryNote).mock.calls).toEqual([
+    ['INDEX.md', '- [Two](two.md)\n', 'index-32'],
+    ['INDEX.md', '', 'index-16'],
+  ]);
+});
+
+it('does not cut a passage when the note that keeps it changed meanwhile', async () => {
+  const passage = `The same long passage ${'about builds '.repeat(8)}`;
+  let kept = 'v1';
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: ['a.md', 'b.md'].map((path) => ({ path, title: path, version: 'v1' })),
+    instructions: noGuidance,
+  });
+  vi.mocked(api.checkMemory).mockResolvedValue({
+    findings: [
+      {
+        code: 'duplicate',
+        path: 'a.md',
+        paths: ['a.md', 'b.md'],
+        detail: '',
+        locations: [
+          { path: 'a.md', start: 3, end: 3 },
+          { path: 'b.md', start: 3, end: 3 },
+        ],
+      },
+    ],
+  });
+  vi.mocked(api.readMemoryNote).mockImplementation(async (path) => ({
+    path,
+    title: path,
+    content: `# ${path}\n\n${passage}\n`,
+    version: path === 'a.md' ? kept : 'v1',
+  }));
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'Sort it out' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Keep one copy' })).toBeEnabled());
+  expect(dialog.getByRole('radio', { name: /Keep the one in “a.md”/ })).toBeChecked();
+  kept = 'v2';
+  await user.click(dialog.getByRole('button', { name: 'Keep one copy' }));
+  expect(await screen.findByText(/changed elsewhere and was read again/)).toBeInTheDocument();
+  expect(api.writeMemoryNote).not.toHaveBeenCalled();
+});
+
+it('takes back the first cut of a duplicate when the next note refuses its own', async () => {
+  const passage = `The same long passage ${'about builds '.repeat(8)}`;
+  const text = (path: string) => `# ${path}\n\n${passage}\n`;
+  const paths = ['a.md', 'b.md', 'c.md'];
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: paths.map((path) => ({ path, title: path, version: 'v1' })),
+    instructions: noGuidance,
+  });
+  vi.mocked(api.checkMemory).mockResolvedValue({
+    findings: [
+      {
+        code: 'duplicate',
+        path: 'a.md',
+        paths,
+        detail: '',
+        locations: paths.map((path) => ({ path, start: 3, end: 3 })),
+      },
+    ],
+  });
+  vi.mocked(api.readMemoryNote).mockImplementation(async (path) => ({
+    path,
+    title: path,
+    content: text(path),
+    version: 'v1',
+  }));
+  vi.mocked(api.writeMemoryNote).mockImplementation(async (path) => {
+    if (path === 'c.md') throw new ApiError(409, 'changed', { code: 'memory_conflict' });
+    return { path, title: path, version: 'v2' };
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'Sort it out' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Keep one copy' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Keep one copy' }));
+  expect(await screen.findByText(/changed elsewhere and was read again/)).toBeInTheDocument();
+  expect(api.writeMemoryNote).toHaveBeenLastCalledWith('b.md', text('b.md'), 'v2');
 });

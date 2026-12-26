@@ -183,11 +183,11 @@ skillshare uninstall _team-skills
 2. 將該目錄移到垃圾桶（保留 7 天）
 3. 下次 `sync` 時，會從 targets 移除對應的 symlink
 
-在 global mode 中，可以明確指定名稱來移除沒有 checkout 的追蹤宣告（路徑不存在、一般資料夾或非 checkout 連結）。不會連線至來源，因此來源無法存取時也適用。只移除紀錄及其稽核接受紀錄，佔用路徑的內容和 `.gitignore` 不變，不檢查 Git，也不移到垃圾桶，無法透過 `trash restore` 復原。請使用含 `_` 的標準名稱或記錄的完整路徑，如 `skillshare uninstall devops/_team-skills -g`；簡寫可能選中既有 skill 或資料夾。glob、`--all` 和 `--group` 不會選中沒有 checkout 的宣告。
+在 global mode 中，可以明確指定名稱來移除沒有 checkout 的追蹤宣告（路徑不存在、一般資料夾或非 checkout 連結）。不會連線至來源，因此來源無法存取時也適用。只移除紀錄及其稽核接受紀錄，佔用路徑的內容和 `.gitignore` 不變，不檢查 Git，也不移到垃圾桶，無法透過 `trash restore` 復原。請使用含 `_` 的標準名稱或記錄的完整路徑，如 `skillshare uninstall devops/_team-skills -g`；簡寫可能選中既有 skill 或資料夾。glob、`--all` 和 `--group` 不會選中沒有 checkout 的宣告。project mode 請參閱[沒有資料夾的 skill](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
-在 global mode 中，`unlink` 也會移除為該連結名稱保留的追蹤儲存庫紀錄及其稽核接受紀錄；連結目標不受影響。
+`unlink` 也會移除該連結名稱及其下的安裝紀錄、稽核接受紀錄和 target 覆寫設定；連結目標不受影響。在 project mode 中，`config.yaml` 項目和 `skills.lock.json` 中的固定紀錄會保留，因此如果已宣告 skill 的資料夾不存在，之後執行 `install -p` 可能會重新安裝它，包括裝進以同一名稱連結的另一個資料夾。
 
 ---
 

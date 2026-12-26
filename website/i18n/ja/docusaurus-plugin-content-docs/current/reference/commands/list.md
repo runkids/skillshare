@@ -44,11 +44,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos` は各リポジトリを最後に fetch した内容と比べるため、`list` はオフラインでも動作します。`clean` はコミットされていない変更がないこと、`N commits behind` は fetch 済みのコミットの数を表します。リモートに問い合わせるには [`skillshare check`](./check.md) を実行してください。
 
 ## インタラクティブ TUI
 
@@ -120,7 +122,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -153,7 +155,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local

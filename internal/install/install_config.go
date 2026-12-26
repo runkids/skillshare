@@ -3,9 +3,11 @@ package install
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcefs"
@@ -190,7 +192,8 @@ func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	dtos := make([]SkillEntryDTO, 0, len(names))
 	for _, name := range names {
 		entry := store.Get(name)
-		if entry == nil || entry.Bundle != "" {
+		// A skill released from a local plugin has no source to install from.
+		if entry == nil || entry.Bundle != "" || entry.Source == "" {
 			continue
 		}
 		group, bareName := splitTrackedRelPath(filepath.ToSlash(KeyToRelPath(name, entry)))
@@ -255,10 +258,29 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Classify skills: tracked / plain (groupable vs singles) ──
 	var tracked, plain []configSkillEntry
 
+	// Reconcile, here or in a later command, takes a recorded skill without a
+	// folder as removed. Mark those before anything is installed, so that a
+	// process killed at any point leaves the rest listed.
+	skills := ctx.ConfigSkills()
+	handled := make(map[string]bool, len(skills)) // whether the user declined the skill
+	for _, skill := range skills {
+		handled[skill.FullName()] = false
+	}
+	if !opts.DryRun {
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	store := LoadMetadataOrNew(sourcePath)
-	moved := 0
 	sources := map[string]string{}
+	declined := false // the answer to the last audit question
+	refused := false  // the user declined some skill
 	fail := func(name string, err error) {
+		if declined {
+			handled[name], refused = true, true
+		}
+		declined = false
 		// Git repeats the URL in its errors, with any token it holds.
 		_, redact := RedactRepoURL(sources[name])
 		if text := redact.Replace(err.Error()); text != err.Error() {
@@ -271,7 +293,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.Failures = append(result.Failures, SkillFailure{Name: name, Err: err})
 	}
 
-	for _, skill := range ctx.ConfigSkills() {
+	for _, skill := range skills {
 		_, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
@@ -279,22 +301,36 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		displayName := skill.FullName()
 		sources[displayName] = skill.Source
-		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
+		at := displayName
+		from, followed := opts.Moved[displayName]
+		if followed {
+			action := "moved from " + from
+			if opts.DryRun { // still at its old path, with the store that says so
+				at, action = from, "would move from "+from
+			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
+			if !opts.Quiet {
+				ui.StepDone(displayName, action)
+			}
+		}
+		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
 		// Skip existing skills unless replacement is requested and the lockfile
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock, fresh := false, false
-		if _, err := os.Stat(destPath); err == nil {
+		// A dry run leaves the folder that would move away.
+		vacated := opts.DryRun && !followed && slices.Contains(slices.Collect(maps.Values(opts.Moved)), displayName)
+		if _, err := os.Stat(destPath); err == nil && !vacated {
 			// Exact, so a nested skill never borrows the record of a root namesake.
-			entry := store.GetExact(displayName)
+			entry := store.GetExact(at)
 			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {
 					result.SkippedRepos++
 				}
-				if !opts.Quiet {
+				if !followed && !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
 				continue
@@ -310,6 +346,23 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 			if opts.DryRun {
+				if !fresh && IsGitRepo(destPath) {
+					installed := ""
+					if entry != nil {
+						installed = entry.Commit
+					}
+					ownCommits, err := checkRelockGitRepo(destPath, locked, installed, opts)
+					if err != nil {
+						fail(displayName, err)
+						continue
+					}
+					if ownCommits {
+						if !opts.Quiet {
+							ui.StepSkip(displayName, "has local commits, so moving to locked commit "+shortHash(locked)+" may be refused; --force replaces them")
+						}
+						continue
+					}
+				}
 				if !opts.Quiet {
 					action := "would move to locked commit "
 					if fresh {
@@ -340,9 +393,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			// Reconcile moves the record to the copy; installing would duplicate it.
 			result.Skipped++
 			result.SkippedSkills = append(result.SkippedSkills, displayName)
-			if !opts.DryRun {
-				moved++
-			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
 			if !opts.Quiet {
 				ui.StepDone(displayName, "moved to "+to+", record follows")
 			}
@@ -437,7 +488,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			if stop.halt() {
 				return false, stop.err()
 			}
-			return confirm(gate)
+			ok, err := confirm(gate)
+			declined = !ok && err == nil && !gate.Unanswered
+			return ok, err
 		}
 	}
 
@@ -539,11 +592,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		return result, stop.err()
 	}
 
+	if !opts.DryRun { // the user may have declined some
+		if err := markNotInstalled(sourcePath, handled); err != nil {
+			return result, err
+		}
+	}
+
 	// ── Phase 4: Reconcile config after installs and moves ──
-	// Reconcile takes a recorded skill without a folder as removed, and would drop
-	// those left out here from the global records or the project config. Leave it
-	// to the run that finishes.
-	if (result.Installed > 0 || moved > 0) && !opts.DryRun && !stop.halted {
+	// After an interrupt, leave it to the run that finishes. A declined skill goes
+	// from the records even when nothing was installed.
+	changed := result.Installed > 0 || len(result.MovedSkills) > 0 || refused && ctx.Mode() == "global"
+	if changed && !opts.DryRun && !stop.halted {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
 		}

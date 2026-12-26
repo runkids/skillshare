@@ -333,6 +333,12 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**Cause:** Source(skills, agents, extras 또는 `sources.mcp`가 가리키는 `mcp.yaml`)를 Git repo 밖으로 옮겼습니다. Git은 이전 파일이 삭제된 것으로 보기 때문에, 커밋하면 repo에서 파일이 제거되고 다른 머신에서도 다음 `pull` 때 사라집니다. `commit`과 `push`는 아무것도 stage하지 않고 중단되며, 기존 설정에서 실행한 `init --remote`는 커밋을 건너뜁니다.
+
+**Solution:** 여기에 계속 백업하려면 원래 위치로 되돌리고(링크가 남아 있으면 교체), `config.yaml`의 경로를 변경했다면 되돌리세요. 더 이상 여기에 백업하지 않으려면 오류 마지막에 표시된 두 명령을 실행하세요. 원래 위치에 링크가 남아 있으면 `push`가 그 링크를 업로드하므로, 먼저 오류에 나온 경로를 끝에 슬래시 없이 `.gitignore`에 추가하고 표시된 `git rm -r --cached` 명령을 실행하세요. `git commit -a`는 추적 중인 파일의 다른 변경 사항도 모두 커밋합니다. 옮긴 파일은 그대로 유지되지만, 다른 머신에서는 다음 `pull` 때 이전 파일이 사라집니다. 이후 `push`는 성공하며 해당 Source를 백업하지 않는다고 경고합니다(옮긴 `mcp.yaml`에는 경고하지 않습니다).
+
 ### `Invalid git_root`
 
 **Cause:** `config.yaml`의 `git_root`가 인식되지 않는 값(예: 오타)으로 설정되어 있습니다.
@@ -355,6 +361,8 @@ skillshare install <source> --update
 # 또는 강제로 덮어쓰기
 skillshare install <source> --force
 ```
+
+`--update`는 설치된 skill이 같은 source에서 온 경우에만 동작합니다. 직접 만든 skill을 유지하려면 `--name`으로 다른 이름을 지정해 설치하세요.
 
 ### `git failed (exit 128): repository not found or authentication required`
 

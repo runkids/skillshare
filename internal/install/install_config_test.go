@@ -321,8 +321,14 @@ func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
 
 type declaredInstallContext struct {
 	metadataInstallContext
-	skills  []SkillEntryDTO
-	batches [][]string
+	skills     []SkillEntryDTO
+	batches    [][]string
+	reconciled int
+}
+
+func (c *declaredInstallContext) Reconcile() error {
+	c.reconciled++
+	return nil
 }
 
 func (c *declaredInstallContext) ConfigSkills() []SkillEntryDTO { return c.skills }
@@ -453,5 +459,89 @@ func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
 				t.Fatalf("saw prior records during download=%v result=%+v err=%v", seen, result, err)
 			}
 		})
+	}
+}
+
+// notInstalled records the skills of ctx, plus one whose source is gone and a
+// member an older version recorded as its own repo, runs an install that answers
+// audit questions with answer, and returns the records marked as not installed.
+func notInstalled(t *testing.T, ctx *declaredInstallContext, answer func(*AuditGateResult)) []string {
+	t.Helper()
+	team := filepath.Join(t.TempDir(), "team.git")
+	ctx.skills = append(ctx.skills,
+		SkillEntryDTO{Name: "gone", Source: filepath.Join(t.TempDir(), "gone")},
+		SkillEntryDTO{Name: "_team", Source: "file://" + team, Tracked: true},
+		SkillEntryDTO{Name: "member", Group: "_old", Source: "file://" + team, Tracked: true})
+	store := NewMetadataStore()
+	for _, s := range ctx.skills {
+		store.Set(s.FullName(), &MetadataEntry{Source: s.Source, Tracked: s.Tracked, Group: s.Group})
+	}
+	store.Set("elsewhere", &MetadataEntry{Source: "not in the config"})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(gate *AuditGateResult) (bool, error) {
+		answer(gate)
+		return false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	var marked []string
+	store = LoadMetadataOrNew(ctx.dir)
+	for _, key := range store.List() {
+		if store.Get(key).NotInstalled {
+			marked = append(marked, key)
+		}
+	}
+	return marked
+}
+
+// A skill the user declined is not one the next install should ask about again.
+func TestInstallFromConfig_MarksSkillsNotInstalled(t *testing.T) {
+	marked := notInstalled(t, auditConfigContext(t), func(*AuditGateResult) {})
+	if !slices.Equal(marked, []string{"_team", "gone"}) {
+		t.Errorf("not installed = %v, want _team and gone", marked)
+	}
+}
+
+// Leaving the audit question is not an answer: the skill is asked about again.
+func TestInstallFromConfig_UnansweredAuditIsNotInstalled(t *testing.T) {
+	marked := notInstalled(t, auditConfigContext(t), func(gate *AuditGateResult) { gate.Unanswered = true })
+	if !slices.Contains(marked, "flagged") {
+		t.Errorf("not installed = %v, want flagged", marked)
+	}
+}
+
+func TestInstallFromConfig_DryRunLeavesRecords(t *testing.T) {
+	ctx := auditConfigContext(t)
+	store := NewMetadataStore()
+	store.Set("flagged", &MetadataEntry{Source: ctx.skills[1].Source})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if LoadMetadataOrNew(ctx.dir).Get("flagged").NotInstalled {
+		t.Error("a dry run marked a skill as not installed")
+	}
+}
+
+// Declining a skill that failed before lets its record go.
+func TestInstallFromConfig_DeclineClearsMark(t *testing.T) {
+	ctx := auditConfigContext(t)
+	ctx.skills = ctx.skills[1:] // flagged
+	store := NewMetadataStore()
+	store.Set("flagged", &MetadataEntry{Source: ctx.skills[0].Source, NotInstalled: true})
+	if err := store.Save(ctx.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: func(*AuditGateResult) (bool, error) {
+		return false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.reconciled != 1 || LoadMetadataOrNew(ctx.dir).Get("flagged").NotInstalled {
+		t.Errorf("reconciled %d times; want once, without a mark on flagged", ctx.reconciled)
 	}
 }

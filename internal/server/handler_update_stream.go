@@ -40,6 +40,12 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	ctx := r.Context()
+	release, err := s.lockProject(ctx)
+	if err != nil {
+		safeSend("error", map[string]string{"error": err.Error()})
+		return
+	}
+	defer release()
 
 	force := r.URL.Query().Get("force") == "true"
 	merge := r.URL.Query().Get("merge") == "true"

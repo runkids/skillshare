@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSyncToast, sumAll, sumEntry } from './extrasSyncToast';
+import { buildSyncToast, sumAll, sumEntry, syncToastType } from './extrasSyncToast';
 import type { ExtrasSyncResult } from '../api/client';
 import type { TranslationParams } from '../i18n';
 
@@ -89,5 +89,28 @@ describe('extras sync toast helpers', () => {
     expect(toast).toContain('a.md: failed');
     expect(toast).toContain('+2 more');
     expect(toast).not.toContain('b.md: failed');
+  });
+
+  it('shows what sync warned about', () => {
+    const entry: ExtrasSyncResult = {
+      name: 'rules',
+      targets: [
+        {
+          target: '~/.claude/rules',
+          mode: 'merge',
+          synced: 0,
+          skipped: 0,
+          pruned: 0,
+          warnings: ['kept 1 file from /src/rules, which is empty'],
+        },
+      ],
+    };
+
+    const totals = sumEntry(entry);
+
+    expect(buildSyncToast('Extras synced', 'Extras sync failed', totals, false, t)).toContain(
+      'kept 1 file from /src/rules, which is empty',
+    );
+    expect(syncToastType(totals)).toBe('warning');
   });
 });

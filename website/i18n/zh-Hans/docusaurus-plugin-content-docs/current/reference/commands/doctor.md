@@ -124,8 +124,9 @@ Version
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | skills source 第一层的每个 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 关闭时（默认）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。开启时：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目标缺失、指向 source 根目录或其上级目录、与 sync target 重叠） |
 | Leftovers | 只在有残留时显示：安装、更新或 `collect` 中断后，留在 skills source 的隐藏 `.skillshare-*` 文件夹。它们不会被列为 skill，`commit`、`push` 和 `pull` 也会略过。Doctor 不会删除它们，而是建议运行 `skillshare uninstall <folder>` 移到回收站；如果那是该 skill 仅存的一份，则建议把文件夹改回原名。在 `--json` 中，这项检查是 `leftover_folders` |
+| Lockfile | 仅 project 模式：只在无法读取 `.skillshare/skills.lock.json` 时显示，例如合并冲突之后，并视为错误。在 `--json` 中，这项检查是 `lockfile` |
 | Links | System can create symlinks |
-| Git | Repository status and remote configuration |
+| Git | [`git_root`](./commit.md#git-root-scope) 所选文件夹的仓库状态与 remote 配置。遇到 `commit` 和 `push` 会拒绝的情况时会警告：`git_root` 的值无效、仓库在其他文件夹，或有自己的 `.git` 的子文件夹既未被 ignore 也不是 submodule |
 
 Source link 检查在 global 与 project mode 都会执行。source 根目录按 discovery 的方式解析，只检查第一层项目。没有这类链接时不会增加输出。每个链接在 `doctor --json` 中也会以 `undeclared_source_links` 检查出现，status 为 `info`；被策略跳过的链接则为 `warning`。
 
@@ -136,6 +137,7 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
   - “N skills not synced” 只统计 `sync` 会放置的 skill；`sync` 有意跳过的（`standard` 或 `prefixed` 命名下名称无效）不计入
 - Agents：同步模式、已链接数量、drift 检测。在未开启 Developer Mode 的 Windows 上，`merge` 会显示为 `copy`；最新的受管理副本会计为 linked。skillshare 不拥有、但内容相同的本地文件会被保留。在 copy fallback 中，agent 计数会以 `local preserved` 单独显示，例如 `0/1 linked, 1 local preserved`。
 - 没有损坏的 symlinks
+- 损坏的 target 链接：skills、agents 或 extras 文件夹本身或其上层文件夹是指向不存在位置的链接时，`sync` 无法使用它，因此会报错，并列出该链接和位置。symlink 模式下只检查文件夹上层的链接
 - 针对意外本地冲突的重复 skill 检查：
   - `merge` 模式：跳过（本地 skills 是预期存在的）
   - `copy` 模式：忽略由 manifest 管理的副本；只警告本地冲突的副本
@@ -204,7 +206,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。
 
-`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
+`shared_target_paths` 比较已配置的路径。它也会跟随链接，设置不同的 target 通过链接使用同一个文件夹时同样会报告。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
 
 在全局模式下，`cross_target_discovery` 也会拿[已注册项目](./project.md)的每个 target，对照其工具在该项目里读取的文件夹来检查：`app@goose` 会读取 `app@claude` 写入的 `.claude/skills`。全局 `sync` 和 dashboard 也会计入这些重叠。共用同一文件夹的工具合为一个 target，它会读取每个工具读取的内容；只有所有工具都按名称只保留一个 skill 时，才视为如此。项目的 target 不能单独移除，所以建议会如上所述，把该工具从项目中移除。
 
@@ -301,7 +303,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 - 最近一次备份的时间戳（global mode）
 - Trash 状态（条目数量、总大小、最旧条目的存续时间）
 - Skill 列表上限（global mode）：state 目录下的 `listing/pending.json` 日志或 `listing/state.json` 记录无法读取时报错，在修复之前，每次 global `sync` 都无法写入 Agent 的[列表键](./sync.md#skill-listing-limits)；否则在 skillshare 写入过键时，显示写入了多少个键
-- targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。
+- targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。指向[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)的链接也是警告，因为 `sync` 会保留它们。
 
 :::note Project Mode
 当某个项目存在 `.skillshare/config.yaml` 时，`skillshare doctor` 会自动以 project mode 运行。
@@ -324,7 +326,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target 已链接的 skills 数量少于 source（例如在安装新 skills 之后）：
+Target 应有的 skill 尚未就位（例如在安装新 skills 之后）：
 
 ```bash
 skillshare sync
@@ -351,6 +353,8 @@ skillshare sync  # Will prune orphaned symlinks
 如果该行显示的是 `behind an unavailable source link, kept until it is back`，说明这个 skill 位于某个[被跟随的 source link](../targets/configuration.md#follow_source_links) 背后，而该链接的目标暂时不可用。无需清理：挂载硬盘或恢复 checkout 后运行 `skillshare sync` 即可。
 
 被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
+
+如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
 
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 

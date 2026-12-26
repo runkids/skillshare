@@ -102,7 +102,7 @@ The timestamp is the folder name shown by `--list`. The whole snapshot is delete
 
 ### File History {#file-history}
 
-Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups), or a skill or agent file in your source that the dashboard editor, the dashboard's target setting, or MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) changes — it saves the old content. `backup files` lists and restores those versions. A local file that `sync extras --force` replaces is saved the same way.
+Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups), `config.yaml` when you save it in the dashboard's editor, or a skill or agent file in your source that the dashboard editor, the dashboard's target setting, or MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) changes — it saves the old content. `backup files` lists and restores those versions. A local file that `sync extras --force` replaces is saved the same way.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -135,6 +135,7 @@ The reason says what skillshare was about to do:
 | `history` | `edit` | An edit saved from the dashboard or over MCP |
 | `history` | `collect` | Collecting a target's changes into the shared file |
 | `history` | `attach` | The shared file replaced it when first attached |
+| `history` | `delete` | Deleting a note or completed handoff |
 | `history` | `restore` | Restoring an older version |
 | `history` | `pull` | `init` replacing the file with the one from the repository it connects to |
 | `history` | `migrate` | A sync saving the config without the MCP settings 0.23.0 retired. See [Upgrading Pi from 0.22](/docs/reference/commands/mcp#pi-migration) |
@@ -146,7 +147,7 @@ Versions saved by older releases have no reason. The last 10 of each kind are ke
 
 `restore` saves the current content first as a new version with reason `restore`, then writes the chosen one. If the path is a symlink, it refuses unless you add `--unlink`, which replaces the link with a regular file.
 
-`backup files` follows the mode: inside a project (or with `-p`) it lists only files in that project or in its skills and agents sources (which may live elsewhere), and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
+`backup files` follows the mode: inside a project (or with `-p`) it lists project files, its skills and agents sources and its own handoff backups, and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
 
 ## Dashboard {#dashboard}
 
@@ -158,7 +159,7 @@ Versions saved by older releases have no reason. The last 10 of each kind are ke
 
 ![Settings › Backup › Files: preview an earlier CLAUDE.md version before restoring](/img/backup-files-preview.png)
 
-In project mode the page covers only the project: its agent snapshots in `.skillshare/backups/`, files inside the project, and the backups of its MCP configs. Deleted skills and agents are not here; they go to the **Trash** tab of **Skills** and **Agents**.
+In project mode the page covers only the project: its agent snapshots in `.skillshare/backups/`, files inside the project, its handoffs, and the backups of its MCP configs. Deleted skills and agents are not here; they go to the **Trash** tab of **Skills** and **Agents**.
 
 ## Options
 

@@ -143,7 +143,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-Orphan cleanup works the same way — broken symlinks or copied files that no longer have a source are pruned automatically.
+Orphan cleanup works the same way — broken symlinks or copied files that no longer have a source are pruned automatically, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders).
 
 ### Converting agents with an extension {#extensions}
 

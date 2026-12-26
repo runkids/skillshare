@@ -780,6 +780,32 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 	}
 }
 
+// An earlier version left the plugin's source on a skill it let go, so update overwrote the edits.
+func TestLoadMetadata_FinishesOlderReleases(t *testing.T) {
+	dir := t.TempDir()
+	hashes := map[string]string{"SKILL.md": "sha256:0"}
+	store := NewMetadataStore()
+	store.Set("tools/notes", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", Group: "tools", Into: "tools", FileHashes: hashes})
+	store.Set("owned", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/owned", Bundle: "pack", FileHashes: hashes})
+	store.Set("subdir", &MetadataEntry{Source: "./pack/one", Type: "local-subdir", Subdir: "one", FileHashes: hashes})
+	store.Set("remote", &MetadataEntry{Source: "o/r/x", Type: "github", RepoURL: "https://github.com/o/r", Subdir: "x", FileHashes: hashes})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadMetadata(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := loaded.Get("tools/notes"); e == nil || !reflect.DeepEqual(*e, MetadataEntry{Group: "tools", Into: "tools"}) {
+		t.Errorf("released skill = %+v, want only its place", e)
+	}
+	for _, name := range []string{"owned", "subdir", "remote"} {
+		if e := loaded.Get(name); e == nil || e.Source == "" || len(e.FileHashes) == 0 {
+			t.Errorf("%s lost its source: %+v", name, e)
+		}
+	}
+}
+
 // Every writer goes through Save, so none can replace records it could not read.
 func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
 	dir := t.TempDir()
@@ -794,5 +820,16 @@ func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != broken {
 		t.Errorf("Save replaced the file with %q", got)
+	}
+}
+
+// Older versions stored a grouped skill under its name alone.
+func TestMetadataStore_ForgetSkillWithoutFolder_LegacyKey(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("kid", &MetadataEntry{Source: "a", Group: "web"})
+	store.AuditAccepted = map[string][]string{"web/kid": {"x"}, "web/other": {"y"}}
+
+	if !store.ForgetSkillWithoutFolder(t.TempDir(), "web/kid") || len(store.Entries) != 0 || len(store.AuditAccepted) != 1 {
+		t.Errorf("entries = %v, accepted = %v; want none and only web/other", store.List(), store.AuditAccepted)
 	}
 }

@@ -101,7 +101,7 @@ timestamp 就是 `--list` 显示的文件夹名称。整个快照都会被删除
 
 ### 文件历史 {#file-history}
 
-skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。`sync extras --force` 替换的本地文件也会以同样方式保存。
+skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，在 dashboard 编辑器中保存的 `config.yaml`，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。`sync extras --force` 替换的本地文件也会以同样方式保存。
 
 ```bash
 skillshare backup files                                   # 有已保存版本的文件
@@ -134,6 +134,7 @@ reason 说明 skillshare 当时要做什么：
 | `history` | `edit` | 从 dashboard 或通过 MCP 保存编辑之前 |
 | `history` | `collect` | 把某个 target 的修改收进共享文件之前 |
 | `history` | `attach` | 共享文件第一次接上并替换它之前 |
+| `history` | `delete` | 删除笔记或已完成的交接之前 |
 | `history` | `restore` | 还原某个较早版本之前 |
 | `history` | `pull` | `init` 用所连接 repo 中的文件替换它之前 |
 | `history` | `migrate` | 同步保存不含 0.23.0 已停用 MCP 设置的配置之前。参见[从 0.22 升级 Pi](/docs/reference/commands/mcp#pi-migration) |
@@ -145,7 +146,7 @@ reason 说明 skillshare 当时要做什么：
 
 `restore` 会先把当前内容保存为一个 reason 为 `restore` 的新版本，然后写入所选版本。如果路径是 symlink，除非加上 `--unlink`（把链接替换为常规文件），否则会拒绝执行。
 
-`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills 和 agents source（可能位于其他位置）中的文件，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
+`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills 和 agents source（可能位于其他位置）中的文件，另含这个项目自己的交接备份，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
 
 ## Dashboard {#dashboard}
 
@@ -157,7 +158,7 @@ reason 说明 skillshare 当时要做什么：
 
 ![设置 › 备份 › 文件：恢复前预览较早的 CLAUDE.md 版本](/img/backup-files-preview.png)
 
-在 project mode 下，此页面只涵盖该项目：`.skillshare/backups/` 中的 agent 快照、项目内的文件，以及其 MCP 配置的备份。已删除的 skills 和 agents 不在这里；它们会进入 **Skill** 和 **Agent** 页面的 **回收站** 标签页。
+在 project mode 下，此页面只涵盖该项目：`.skillshare/backups/` 中的 agent 快照、项目内的文件、该项目的交接，以及其 MCP 配置的备份。已删除的 skills 和 agents 不在这里；它们会进入 **Skill** 和 **Agent** 页面的 **回收站** 标签页。
 
 ## Options
 

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,7 +80,6 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectLock()()
 
 	opts := install.InstallOptions{
 		Quiet:          true,
@@ -98,7 +99,23 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		opts.Lock = lock
 	}
 
-	result, err := install.InstallFromConfig(serverInstallContext{s}, opts)
+	ctx := serverInstallContext{s}
+	var result install.ConfigInstallResult
+	var warnings []string
+	var err error
+	if s.IsProjectMode() {
+		opts.Moved, warnings, err = install.FollowTeamMoves(ctx, false)
+	}
+	if err != nil {
+		result.MovedSkills = slices.Sorted(maps.Keys(opts.Moved))
+	} else {
+		defer s.trackProjectLock()()
+		result, err = install.InstallFromConfig(ctx, opts)
+	}
+	// The records change even when nothing was installed.
+	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
+		s.skillsStore = st
+	}
 	failures := make([]map[string]string, len(result.Failures))
 	for i, f := range result.Failures {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
@@ -125,6 +142,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installed_skills": result.InstalledSkills,
 		"failed_skills":    result.FailedSkills,
 		"skipped_skills":   result.SkippedSkills,
+		"moved_skills":     result.MovedSkills,
 	}, msg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -136,6 +154,8 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installedRepos":      result.InstalledRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
+		"moved":               len(result.MovedSkills),
+		"warnings":            warnings,
 		"failed":              result.FailedSkills,
 		"failures":            failures,
 	})

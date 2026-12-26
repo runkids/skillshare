@@ -225,7 +225,12 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 		if err != nil {
 			return http.StatusBadRequest, err
 		}
+		f := syncpkg.ExtraFile{Source: path, Target: it.Path, Mode: "import"}
+		if err := syncpkg.RememberMovedImport(f, changes[1].Before, changes[1].After, changes[0].After); err != nil {
+			return http.StatusInternalServerError, err
+		}
 		if err := instructions.Apply(changes); err != nil {
+			syncpkg.ForgetMovedImport(f)
 			return http.StatusInternalServerError, err
 		}
 		extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: filepath.Dir(it.Path), As: filepath.Base(it.Path), Mode: "import"})
@@ -241,7 +246,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 		return http.StatusInternalServerError, err
 	}
 	s.cfg.Extras = append(s.cfg.Extras, *extra)
-	if err := s.assignTarget(target, []string{extra.Name}); err != nil {
+	if err := s.assignTarget(target, []string{extra.Name}, ""); err != nil {
 		// The shared file exists; keep it in the config so it is not orphaned.
 		if saveErr := s.saveAndReloadConfig(); saveErr != nil {
 			err = fmt.Errorf("%w; %v", err, saveErr)
@@ -324,10 +329,8 @@ type sharedCopyResult struct {
 	Error    string   `json:"error,omitempty"`
 }
 
-// syncSharedCopies rewrites the targets of a shared file that get it as a
-// copy (copy mode, or a link mode copying because file links are
-// unavailable), as a sync of that file would. A copy the user edited is kept
-// as a drift backup first. Callers must hold s.mu.
+// syncSharedCopies updates local copies and embedded blocks. Imports and
+// links read the source directly. Callers must hold s.mu.
 func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 	names := map[string]string{}
 	for _, t := range s.instructionTargets() {
@@ -337,7 +340,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 	out := []sharedCopyResult{}
 	for j := range extra.Targets {
 		f := instructions.ExtraFile(extra, j, res)
-		if f.Mode != "copy" {
+		if f.Mode != "copy" && f.Mode != "prepend" && f.Mode != "append" {
 			continue
 		}
 		r := sharedCopyResult{Target: names[filepath.Clean(f.Target)]}
@@ -358,7 +361,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 
 // assignTarget attaches exactly want to the named target. Callers must hold
 // s.mu and save the config afterwards.
-func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg.FileWarning) error {
+func (s *Server) assignTarget(name string, want []string, mode string, warnings ...*[]syncpkg.FileWarning) error {
 	it, found, ok := s.targetInstructions(name)
 	if !found {
 		return fmt.Errorf("target not found: %s", name)
@@ -369,7 +372,7 @@ func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg
 	if _, linked := s.cfg.Targets[it.SameAs]; linked {
 		return fmt.Errorf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs)
 	}
-	extras, err := instructions.Assign(s.cfg.Extras, instructions.Target{Name: name, File: it.Path, Import: it.Import}, want, s.instructionsResolver(), warnings...)
+	extras, err := instructions.Assign(s.cfg.Extras, instructions.Target{Name: name, File: it.Path, Import: it.Import, Mode: mode}, want, s.instructionsResolver(), warnings...)
 	s.cfg.Extras = extras
 	return err
 }
@@ -382,6 +385,9 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	var body struct {
 		Targets []string `json:"targets"`
 		Extras  []string `json:"extras"`
+		Mode    string   `json:"mode"`
+		DryRun  bool     `json:"dry_run"`
+		Token   string   `json:"token"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -400,7 +406,11 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Validate every target before attaching any of them, including connect-all.
+	if body.Mode != "" && !checkSharedMode(w, body.Mode) {
+		return
+	}
 	planned := s.cfg.Extras
+	changes := []instructionChange{}
 	for _, name := range body.Targets {
 		it, found, ok := s.targetInstructions(name)
 		if !found || !ok {
@@ -417,19 +427,42 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 				return
 			}
 		}
-		var err error
-		planned, err = instructions.PlanAssign(planned, instructions.Target{Name: name, File: it.Path, Import: it.Import}, body.Extras, s.instructionsResolver())
+		if err := config.ValidateImportMode(body.Mode, name, it.Import); err != nil {
+			writeCodedError(w, 400, "instructions_import_unavailable", err.Error(), map[string]string{"target": name})
+			return
+		}
+		target := instructions.Target{Name: name, File: it.Path, Import: it.Import, Mode: body.Mode}
+		next, err := instructions.PlanAssign(planned, target, body.Extras, s.instructionsResolver())
 		if err != nil {
 			if !writeExtraTargetConflict(w, err, name) {
 				writeCodedError(w, http.StatusBadRequest, "instructions_assign_failed", err.Error(), map[string]string{"detail": err.Error()})
 			}
 			return
 		}
+		// Direct writes must pass the same file checks as a reviewed assignment.
+		c, err := previewAssignment(planned, next, target, body.Extras, s.instructionsResolver())
+		if errors.Is(err, errInstructionDirectory) {
+			writeCodedError(w, http.StatusConflict, "instructions_target_directory", err.Error(), map[string]string{"path": it.Path})
+			return
+		}
+		if err != nil {
+			writeInstructionPlanError(w, err)
+			return
+		}
+		if c != nil && (body.DryRun || body.Token != "") {
+			changes = append(changes, *c)
+		}
+		planned = next
+	}
+	if body.DryRun || body.Token != "" {
+		if !reviewInstructionPlan(w, body.DryRun, body.Token, changes, []any{"assign", s.cfg.Extras, planned, body.Targets, body.Extras, body.Mode}) {
+			return
+		}
 	}
 	warnings := []syncpkg.FileWarning{}
 	errs := []string{}
 	for _, name := range body.Targets {
-		if err := s.assignTarget(name, body.Extras, &warnings); err != nil {
+		if err := s.assignTarget(name, body.Extras, body.Mode, &warnings); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
@@ -501,7 +534,7 @@ func (s *Server) handleRestoreSharedInstructions(w http.ResponseWriter, r *http.
 		}
 	}
 	var errs []string
-	if err := s.assignTarget(body.Target, keep); err != nil {
+	if err := s.assignTarget(body.Target, keep, ""); err != nil {
 		errs = append(errs, err.Error())
 	}
 	s.saveSharedAfterChange(w, start, "instructions-restore", map[string]any{"name": name, "target": body.Target, "scope": "ui"}, errs)

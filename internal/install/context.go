@@ -81,6 +81,7 @@ type ConfigInstallResult struct {
 	SkippedRepos        int
 	InstalledSkills     []string
 	SkippedSkills       []string
+	MovedSkills         []string // moved to this path, and also in one of the other lists
 	FailedSkills        []string
 	Failures            []SkillFailure // why each FailedSkills entry failed
 }

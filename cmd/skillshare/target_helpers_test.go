@@ -422,3 +422,11 @@ func TestCopiesLeftWarning_FolderLinkToEmptySourceLeavesNothing(t *testing.T) {
 		t.Error("source with a skill: want the warning naming opencode")
 	}
 }
+
+func TestSkillsUnlinkKind_InspectionError(t *testing.T) {
+	root := t.TempDir()
+	// An embedded NUL makes Lstat return EINVAL on Unix and Windows, even as root.
+	if got := skillsUnlinkKind(filepath.Join(root, "skills\x00"), root); got != unlinkSkillLinks {
+		t.Fatalf("expected inspection error to reach DetachSkillsTarget, got kind %v", got)
+	}
+}

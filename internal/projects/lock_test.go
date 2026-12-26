@@ -45,6 +45,31 @@ func TestLockConfig_SymlinkSharesLock(t *testing.T) {
 	release()
 }
 
+// A caller with a deadline waits that long; others give up after lockWait.
+func TestLockConfig_CallerDeadlineReplacesTheDefault(t *testing.T) {
+	defer func(wait time.Duration) { lockWait = wait }(lockWait)
+	lockWait = 50 * time.Millisecond
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	path := filepath.Join(dir, "config.yaml")
+	held, err := LockConfig(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held()
+	if _, err := LockConfig(context.Background(), path); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("without a deadline: %v, want it to give up", err)
+	}
+	time.AfterFunc(4*lockWait, held)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	release, err := LockConfig(ctx, path)
+	if err != nil {
+		t.Fatalf("with a longer deadline: %v", err)
+	}
+	release()
+}
+
 func TestLockConfig_StaysOutOfConfigFolder(t *testing.T) {
 	dir := t.TempDir()
 	state := filepath.Join(t.TempDir(), "state")

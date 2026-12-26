@@ -11,9 +11,10 @@ import { PageSkeleton } from '../Skeleton';
 import Spinner from '../Spinner';
 import { useToast } from '../Toast';
 import { formatDateTime, formatSize, useI18n, plural } from '../../i18n';
+import { useAppContext } from '../../context/AppContext';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
-import { fileBackupErrorMessage, kindTone, reasonKey } from './backupView';
+import { fileBackupErrorMessage, fileLabel, handoffName, kindTone, reasonKey } from './backupView';
 import FileRestoreDialog from './FileRestoreDialog';
 import { invalidate } from '../../lib/queryEvents';
 
@@ -25,6 +26,7 @@ function comparablePath(path: string) {
 /** Earlier versions of single files skillshare rewrote: files on the left, one file's versions on the right. */
 export default function FileBackups() {
   const { t } = useI18n();
+  const { isProjectMode } = useAppContext();
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.fileBackups.all,
     queryFn: () => api.listFileBackups(),
@@ -69,7 +71,7 @@ export default function FileBackups() {
                   <AgentTile target={f.target} iconSize={16} fallback={<FileText size={15} />} />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
                     <span className="truncate font-mono text-[13px] font-semibold" title={f.path}>
-                      {shortenHome(f.path)}
+                      {fileLabel(f.path)}
                     </span>
                     <span className="truncate text-xs text-ink-3">{ownerLine(f)}</span>
                   </span>
@@ -87,6 +89,11 @@ export default function FileBackups() {
   function ownerLine(f: FileBackup) {
     const shared = f.extra ? t('backup.files.owner.shared', { name: f.extra }) : '';
     if (f.source) return shared;
+    // Two projects can have a handoff of the same name.
+    if (handoffName(f.path))
+      return isProjectMode
+        ? t('memory.handoff.title')
+        : `${t('memory.handoff.title')} · ${f.project ? shortenHome(f.project) : t('app.global')}`;
     return [f.target ?? t('backup.files.owner.other'), shared].filter(Boolean).join(' · ');
   }
 }
@@ -106,7 +113,7 @@ function Versions({ file }: { file: FileBackup }) {
       <div className="ss-gh !min-h-[52px]">
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="truncate font-mono font-semibold" title={file.path}>
-            {shortenHome(file.path)}
+            {fileLabel(file.path)}
           </span>
           <span className="text-xs text-ink-3">
             {t(plural('backup.files.versionsCount', data?.versions.length ?? file.versions), {
@@ -157,7 +164,7 @@ function Versions({ file }: { file: FileBackup }) {
               )}
               {v.none ? (
                 <span className="text-xs text-ink-3">{t('backup.files.noFile')}</span>
-              ) : v.preview && !v.link_to ? (
+              ) : v.preview && v.preview !== '---' && !v.link_to ? (
                 <span className="truncate font-mono text-xs text-ink-3">{v.preview}</span>
               ) : null}
             </span>
@@ -175,7 +182,7 @@ function Versions({ file }: { file: FileBackup }) {
           onClose={() => setRestoring(null)}
           onDone={() => {
             setRestoring(null);
-            toast(t('backup.files.toast.restored', { path: shortenHome(file.path) }), 'success');
+            toast(t('backup.files.toast.restored', { path: fileLabel(file.path) }), 'success');
             void invalidate(queryClient, 'managedFilesChanged');
           }}
         />

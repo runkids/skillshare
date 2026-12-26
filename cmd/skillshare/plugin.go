@@ -226,12 +226,8 @@ func runPluginCommand(args []string) error {
 			return err
 		}
 	}
-	bundleSvc := bundleServiceFromPluginService(s)
-	isBundleTarget := false
-	if o.request.Name != "" {
-		isBundleTarget, _ = bundleSvc.HasBundle(o.request.Name)
-	}
 	interactive := mcpInteractive(mcpOptions{json: o.json, noTUI: o.noTUI})
+	isBundleTarget, _ := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
 	if interactive && !o.dryRun && !isBundleTarget {
 		if o.request.Action == "list" {
 			return runPluginManager(s)
@@ -243,6 +239,22 @@ func runPluginCommand(args []string) error {
 	return s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
 }
 
+func pluginBundleTarget(s *plugin.Service, bundles *bundle.Service, r plugin.Request) (bool, error) {
+	if r.Name == "" {
+		return false, nil
+	}
+	has, err := bundles.HasBundle(r.Name)
+	if err != nil || !has || len(r.Targets) == 0 || (r.Action != "update" && r.Action != "check") {
+		return has, err
+	}
+	inv, err := s.Packages()
+	if err != nil {
+		return false, err
+	}
+	// Removing a native plugin from its last target leaves an entry with no bindings.
+	return len(inv.Packages[r.Name].Bindings) == 0, nil
+}
+
 func executePlugin(s *plugin.Service, o pluginOptions) error {
 	ctx := context.Background()
 	r := o.request
@@ -250,9 +262,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	// check and update include the unpacked bundles. An invalid bundles: entry or
 	// an unreadable state file fails them here, instead of the bundle branches
 	// below skipping the bundles.
+	var namedBundle bool
 	if r.Action == "check" || r.Action == "update" {
-		if _, err := bundleSvc.List(); err != nil {
+		_, err := bundleSvc.List()
+		if err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
+		}
+		// A targeted revision belongs to the native preview, even after removal.
+		if len(r.Targets) == 0 || o.revision == "" {
+			namedBundle, err = pluginBundleTarget(s, bundleSvc, r)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	switch r.Action {
@@ -400,7 +421,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return nil
 	case "check":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				results, err := bundleSvc.Check(ctx, r.Name)
 				if err != nil {
 					return err
@@ -438,7 +459,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 	case "update":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				start := time.Now()
 				results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 					Names:          []string{r.Name},
@@ -519,6 +540,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				packages, packagesErr := s.BoundPackages(ctx)
 				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
+					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
+					if err != nil {
+						logPluginOperation(s, "remove", err, start)
+						return err
+					}
+					defer release()
 					res, err := bundleSvc.Remove(r.Name, o.dryRun, o.force)
 					if !o.dryRun {
 						_ = oplog.Write(s.ConfigPath, oplog.OpsFile, oplog.NewEntry("plugin remove", statusFromErr(err), time.Since(start)))

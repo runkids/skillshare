@@ -159,7 +159,7 @@ func TestSync_TargetNamingStandard_FollowsACollisionBothWays(t *testing.T) {
 				}
 			}
 
-			if err := os.RemoveAll(backend); err != nil {
+			if err := os.RemoveAll(filepath.Dir(backend)); err != nil {
 				t.Fatal(err)
 			}
 			sb.RunCLI("sync").AssertSuccess(t)

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, Plus, RefreshCw } from 'lucide-react';
+import { FolderPlus, Info, Plus } from 'lucide-react';
 import { api } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
+import MemoryActions from '../components/memory/MemoryActions';
 import MemoryNotes from '../components/memory/MemoryNotes';
+import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
+import ReadingPath from '../components/ReadingPath';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
 import { useT } from '../i18n';
@@ -17,11 +20,12 @@ import { isAgentsExtra } from '../components/instructions/instructionsView';
 import { AddExtraDialog, type FilePrefill } from '../components/extras/AddExtraDialog';
 import ExtrasList from '../components/extras/ExtrasList';
 import { useExtrasEnv } from '../components/extras/useExtrasEnv';
+import { shortenHome } from '../lib/paths';
 import { invalidate } from '../lib/queryEvents';
 import Tabs, { TabLink } from '../components/Tabs';
 
 export default function ExtrasPage() {
-  const { isProjectMode } = useAppContext();
+  const { isProjectMode, projectRoot } = useAppContext();
   const t = useT();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -31,7 +35,7 @@ export default function ExtrasPage() {
       : params.get('tab') === 'instructions'
         ? 'instructions'
         : 'folders';
-  const [creatingNote, setCreatingNote] = useState(false);
+  const [memoryDialog, setMemoryDialog] = useState<MemoryDialog | null>(null);
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.extras,
     queryFn: () => api.listExtras(),
@@ -105,19 +109,7 @@ export default function ExtrasPage() {
               {t(isProjectMode ? 'instructions.projectShared.new' : 'instructions.shared.new')}
             </Button>
           ) : (
-            <>
-              <Button
-                variant="ghost"
-                onClick={() => void invalidate(queryClient, 'memoryRefreshed')}
-              >
-                <RefreshCw size={15} />
-                {t('memory.refresh')}
-              </Button>
-              <Button variant="primary" onClick={() => setCreatingNote(true)}>
-                <Plus size={15} />
-                {t('memory.new')}
-              </Button>
-            </>
+            <MemoryActions onOpen={setMemoryDialog} />
           )
         }
       />
@@ -134,8 +126,20 @@ export default function ExtrasPage() {
         </TabLink>
       </Tabs>
 
+      {tab !== 'folders' && (
+        <div className="mb-7 flex flex-col gap-4">
+          <p className="-mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-ink-2">
+            <Info size={14} className="mt-1 shrink-0 text-ink-3" />
+            {t(
+              `${tab === 'memory' ? 'memory' : 'readingPath'}.scope.${isProjectMode ? 'project' : 'global'}`,
+              { path: shortenHome(projectRoot ?? '') },
+            )}
+          </p>
+          <ReadingPath page={tab} />
+        </div>
+      )}
       {tab === 'memory' ? (
-        <MemoryNotes creating={creatingNote} setCreating={setCreatingNote} />
+        <MemoryNotes dialog={memoryDialog} setDialog={setMemoryDialog} />
       ) : tab === 'instructions' ? (
         isProjectMode ? (
           <ProjectInstructions creating={creatingShared} setCreating={setCreatingShared} />
