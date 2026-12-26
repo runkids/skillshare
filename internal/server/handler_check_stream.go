@@ -30,7 +30,7 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Snapshot config under RLock, then release before slow I/O.
+	// Snapshot config under RLock, then release before the check.
 	s.mu.RLock()
 	sourceDir := s.skillsSource()
 	agentsDir := s.agentsSource()

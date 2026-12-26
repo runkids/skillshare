@@ -551,6 +551,21 @@ describe('UpdatePage', () => {
     expect(await screen.findByText('server failed')).toBeInTheDocument();
   });
 
+  it('keeps the reason of a failed check on each row', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, _onDone, onError) => {
+      queueMicrotask(() => onError(new Error('invalid skills.lock.json')));
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+
+    const row = await findRow('agent-browser');
+    expect(await row.findByText('invalid skills.lock.json')).toBeInTheDocument();
+  });
+
   it('lists skills deleted upstream and prunes them', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     vi.mocked(api.batchUninstall).mockResolvedValue({ results: [] } as never);

@@ -140,7 +140,7 @@ func checkInstallRecords(sourceDir, projectRoot string) error {
 }
 
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
-	// Snapshot config under RLock, then release before I/O.
+	// Snapshot config under RLock, then release before the check.
 	s.mu.RLock()
 	sourceDir := s.skillsSource()
 	projectRoot := s.projectRoot
