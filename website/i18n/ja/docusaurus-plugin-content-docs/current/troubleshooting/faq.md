@@ -303,6 +303,8 @@ targets:
    のみが削除され、ローカルの（非シンボリックリンクの）Skill は保持される
 4. **Config を更新する** — config.yaml から Target を削除する
 
+ドライブが接続されていないなどの理由で source フォルダーを利用できない場合は、コピーし戻すことができないため、`--force` を付けない限り Target は残ります。
+
 これが、`rm -rf ~/.claude/skills` は Source ファイルを削除してしまうのに対し、
 `skillshare target remove` が安全である理由です。
 

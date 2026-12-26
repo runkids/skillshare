@@ -494,7 +494,7 @@ func copyDirectoryWithState(src, dst string, active map[string]bool, opts *copyD
 		}
 
 		relPath, _ := filepath.Rel(src, path)
-		relPath = strings.ReplaceAll(relPath, "\\", "/")
+		relPath = filepath.ToSlash(relPath)
 		dstPath := filepath.Join(dst, relPath)
 
 		// Ignore rules match paths relative to the skill root, like the
