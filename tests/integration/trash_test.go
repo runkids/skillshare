@@ -283,3 +283,162 @@ targets: {}
 		t.Errorf("the restored repo is not ignored:\n%s", got)
 	}
 }
+
+// trashedSkillAndAgent uninstalls a skill and an agent with the given names, so
+// both kinds of trash hold one entry.
+func trashedSkillAndAgent(t *testing.T, skill, agent string) *testutil.Sandbox {
+	t.Helper()
+	sb := testutil.NewSandbox(t)
+	t.Cleanup(sb.Cleanup)
+	sb.CreateSkill(skill, map[string]string{"SKILL.md": "# Skill"})
+	createAgentSource(t, sb, map[string]string{agent + ".md": "# Agent"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("uninstall", "-g", skill, "--force").AssertSuccess(t)
+	sb.RunCLI("uninstall", "-g", "agents", agent, "--force").AssertSuccess(t)
+	return sb
+}
+
+func TestTrash_All_RestoresAnAgent(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	result := sb.RunCLI("trash", "--all", "restore", "tutor")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare sync agents")
+	if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "tutor.md")) {
+		t.Error("the agent should be back in the agents source")
+	}
+}
+
+func TestTrash_All_DeletesAnAgent(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	sb.RunCLI("trash", "--all", "delete", "tutor").AssertSuccess(t)
+	sb.RunCLI("trash", "agents", "list", "--no-tui").AssertAnyOutputContains(t, "Trash is empty")
+	sb.RunCLI("trash", "list", "--no-tui").AssertAnyOutputContains(t, "notes")
+}
+
+func TestTrash_All_RefusesANameOfBothKinds(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "tutor", "tutor")
+
+	for _, action := range []string{"restore", "delete"} {
+		result := sb.RunCLI("trash", "--all", action, "tutor")
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "'trash skills' or 'trash agents'")
+	}
+	sb.RunCLI("trash", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+
+	sb.RunCLI("trash", "agents", "delete", "tutor").AssertSuccess(t)
+	sb.RunCLI("trash", "--all", "restore", "tutor").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "tutor", "SKILL.md")) {
+		t.Error("the skill should be back once only it has the name")
+	}
+}
+
+func TestTrash_All_EmptiesBothKinds(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	result := sb.RunCLIWithInput("n\n", "trash", "--all", "empty")
+	result.AssertAnyOutputContains(t, "2 items (1 skill, 1 agent)")
+	sb.RunCLI("trash", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+
+	result = sb.RunCLI("trash", "--all", "empty", "--force")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Emptied trash: 2 items")
+	sb.RunCLI("trash", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "Trash is empty")
+}
+
+func TestTrash_Empty_KeepsAgentsWithoutAll(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	result := sb.RunCLI("trash", "empty", "--force")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Emptied trash: 1 item")
+	sb.RunCLI("trash", "agents", "list", "--no-tui").AssertAnyOutputContains(t, "tutor")
+}
+
+func TestTrash_All_EmptyNamesOnlyTheKindsItHolds(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+	sb.RunCLI("trash", "delete", "notes").AssertSuccess(t)
+
+	result := sb.RunCLIWithInput("n\n", "trash", "--all", "empty")
+	result.AssertAnyOutputContains(t, "1 item (1 agent)")
+}
+
+func TestTrash_All_EmptyNamesOnlySkills(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+	sb.RunCLI("trash", "agents", "delete", "tutor").AssertSuccess(t)
+
+	result := sb.RunCLIWithInput("n\n", "trash", "--all", "empty")
+	result.AssertAnyOutputContains(t, "1 item (1 skill)")
+	result = sb.RunCLIWithInput("n\n", "trash", "empty")
+	result.AssertAnyOutputContains(t, "delete 1 item from trash")
+}
+
+func TestTrash_All_NameInNeitherTrash(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	for _, action := range []string{"restore", "delete"} {
+		result := sb.RunCLI("trash", "--all", action, "missing")
+		result.AssertExitCode(t, 1)
+		result.AssertAnyOutputContains(t, "'missing' not found in trash")
+	}
+}
+
+func TestTrash_All_RefusesANamedKindToo(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	for _, args := range [][]string{
+		{"trash", "agents", "empty", "--all", "--force"},
+		{"trash", "skills", "--all", "empty", "--force"},
+		{"trash", "agents", "--all", "delete", "notes"},
+		{"trash", "agents", "--all", "rm", "notes"},
+		{"trash", "agents", "--all", "restore", "notes"},
+	} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "not both")
+	}
+	sb.RunCLI("trash", "agents", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+}
+
+func TestTrash_All_ProjectMode(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "global-notes", "global-tutor")
+	project := sb.SetupProjectDir("claude")
+	agent := filepath.Join(project, ".skillshare", "agents", "tutor.md")
+	sb.WriteFile(agent, "# Agent")
+	sb.RunCLIInDir(project, "uninstall", "-p", "agents", "tutor", "--force").AssertSuccess(t)
+
+	sb.RunCLIInDir(project, "trash", "-p", "--all", "restore", "tutor").AssertSuccess(t)
+	if !sb.FileExists(agent) {
+		t.Error("the agent should be back in the project")
+	}
+	sb.RunCLIInDir(project, "uninstall", "-p", "agents", "tutor", "--force").AssertSuccess(t)
+	result := sb.RunCLIInDir(project, "trash", "-p", "--all", "empty", "--force")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Emptied trash: 1 item")
+	sb.RunCLI("trash", "-g", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+}
+
+func TestTrash_All_RestoresTheNewestVersion(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Newer"})
+	sb.RunCLI("uninstall", "-g", "notes", "--force").AssertSuccess(t)
+
+	sb.RunCLI("trash", "--all", "restore", "notes").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(sb.SourcePath, "notes", "SKILL.md")); got != "# Newer" {
+		t.Errorf("restored %q, want the newest version", got)
+	}
+}
+
+// trash.FindByName matches a name in another Unicode form. The command must use
+// it, with and without --all.
+func TestTrash_FindsANameInAnotherUnicodeForm(t *testing.T) {
+	for _, args := range [][]string{{"trash"}, {"trash", "--all"}} {
+		sb := trashedSkillAndAgent(t, "cafe\u0301", "tutor")
+
+		sb.RunCLI(append(args, "restore", "caf\u00e9")...).AssertSuccess(t)
+		if !sb.FileExists(filepath.Join(sb.SourcePath, "cafe\u0301", "SKILL.md")) {
+			t.Errorf("%v: the skill should be back", args)
+		}
+	}
+}
